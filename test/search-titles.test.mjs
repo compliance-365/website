@@ -27,3 +27,34 @@ for (const { file, must } of PAGES) {
     assert.ok(desc && desc.length <= 160, `description is ${desc?.length} characters`);
   });
 }
+
+// The RFFR guide answers "what is rffr", "rffr meaning" and "rffr milestone
+// 3", which had impressions but no page. Its facts come from DEWR's RFFR
+// pages; these pin the ones a provider plans around.
+test('the RFFR guide exists, cites DEWR and is linked from the RFFR pages', () => {
+  const src = read('src/pages/resources/rffr-guide.astro');
+  const title = pick(src, /const pageTitle = '([^']+)'/);
+  const desc = pick(src, /const pageDesc = '([^']+)'/);
+  assert.match(title, /What Is RFFR\?/);
+  assert.match(title, /Right Fit For Risk/);
+  assert.ok(title.length <= 65 && desc.length <= 160, `${title.length} / ${desc.length}`);
+  assert.match(src, /dewr\.gov\.au\/right-fit-risk-cyber-security-accreditation/);
+  for (const fact of [/within 9 months of the Deed Commencement Date/, /2,000 or more/, /Milestones 1, 2 and 3/, /within 5 business days/i, /third anniversary/]) {
+    assert.match(src, fact);
+  }
+  assert.match(src, /FAQPage/);
+  for (const p of ['src/pages/services/rffr.astro', 'src/pages/resources/index.astro', 'src/components/RelatedResources.astro']) {
+    assert.match(read(p), /rffr-guide/, `${p} links the guide`);
+  }
+});
+
+test('the ISO 27001 cost guide adds up and answers the cost question', () => {
+  const src = read('src/pages/resources/iso27001-cost-australia.astro');
+  // Components 1 and 2 ($25k–$85k + $8k–$22k) must sum to the stated sub-total.
+  assert.match(src, /Mid-market range: \$25,000–\$85,000/);
+  assert.match(src, /Mid-market range: \$8,000–\$22,000/);
+  assert.match(src, /\$33,000–\$107,000 for readiness and the certification audit \(Components 1 and 2\)/);
+  assert.doesNotMatch(src, /\$40,000–\$130,000 in external costs \(Components 1\+2\)/);
+  assert.match(src, /FAQPage/);
+  assert.match(src, /How much does ISO 27001 certification cost in Australia\?/);
+});
