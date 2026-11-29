@@ -33,6 +33,7 @@ const SITEMAP_EXCLUDE = [
   'https://www.compliance365.com.au/services.html',
   'https://www.compliance365.com.au/about.html',
   'https://www.compliance365.com.au/resources/readiness-checklist/',
+  'https://www.compliance365.com.au/blog/asd-essentials-published/',
 ];
 
 export default defineConfig({
@@ -107,6 +108,11 @@ export default defineConfig({
     // The two vendor-named comparison pages became one general page.
     '/checkpoint-console/compare/vanta-alternative/': '/checkpoint-console/compare/grc-platforms/',
     '/checkpoint-console/compare/drata-alternative/': '/checkpoint-console/compare/grc-platforms/',
+    // A short news post with nearly the same title as the fuller ASD
+    // Essentials guide. Two pages on one topic split Google's signals and it
+    // indexed neither (Search Console: crawled, currently not indexed), so
+    // the post now points at the guide, which covers everything it said.
+    '/blog/asd-essentials-published/': '/resources/asd-essentials-framework/',
   },
   // No code blocks on the site; Shiki's inline styles conflict with the CSP.
   markdown: { syntaxHighlight: false },

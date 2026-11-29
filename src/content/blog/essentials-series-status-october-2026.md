@@ -9,7 +9,7 @@ image: "/assets/illus-essential-eight.svg"
 ---
 
 <div style="background:#f0fdf4;border:1px solid #16a34a;border-radius:12px;padding:16px 22px;margin:24px 0">
-  <p style="margin:0"><strong>Update, 15 October 2026:</strong> ASD has now published the Essentials. See <a href="/blog/asd-essentials-published/">ASD has published the Essentials: what changed</a>. This post is kept as it stood on 10 October.</p>
+  <p style="margin:0"><strong>Update, 15 October 2026:</strong> ASD has now published the Essentials. See <a href="/resources/asd-essentials-framework/">ASD has published the Essentials: what it means for your Essential Eight work</a>. This post is kept as it stood on 10 October.</p>
 </div>
 
 <div style="background:#FAF7F1;border-radius:12px;padding:22px 26px;margin:24px 0;box-shadow:0 2px 8px rgba(0,0,0,0.04)">
