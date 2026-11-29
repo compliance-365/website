@@ -126,7 +126,7 @@ import { fileURLToPath } from 'node:url';
 import CheckpointLib from '../public/checkpoint/lib.js';
 
 const { signEntitlementPayload, verifyEntitlementSignature, evaluateEntitlement, bytesToBase64, addDaysToDateStr, normalizeEntitlementType, canonicalJson, sha256Hex } = CheckpointLib;
-const ENTITLEMENT_TYPES = ['client', 'partner', 'demo'];
+const ENTITLEMENT_TYPES = ['client', 'partner', 'demo', 'msp'];
 const DEMO_DEFAULT_TRIAL_DAYS = 30;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -345,7 +345,7 @@ async function recordEntitlementIssuance(payload, args) {
 
 async function cmdIssue(args) {
   const tenant = args.tenant;
-  const frameworksArg = args.frameworks;
+  let frameworksArg = args.frameworks;
   var expiry = args.expiry;
   const graceDaysArg = args['grace-days'];
   const keyPath = args.key || join(HERE, 'entitlement-private.json');
@@ -372,6 +372,9 @@ async function cmdIssue(args) {
     if (frameworksArg) console.log('Note: --type ' + type + ' always grants every framework and add-on module — the --frameworks you passed is ignored.');
     frameworks = GRANTABLE_IDS.slice();
   } else {
+    /* msp: the MSP's own frameworks (the console itself needs none), so
+       the ISO 27001 baseline is enough when nothing else is named. */
+    if (!frameworksArg && type === 'msp') frameworksArg = 'iso27001';
     if (!frameworksArg) fail('--frameworks is required (comma-separated, e.g. iso27001,soc2 — add-on modules like "ai" go in this same list).');
     frameworks = frameworksArg.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
     const bad = frameworks.filter(function (f) { return GRANTABLE_IDS.indexOf(f) === -1; });
@@ -449,6 +452,8 @@ async function cmdIssue(args) {
   console.log('');
   if (type === 'partner') {
     console.log('This is a partner activation — unlocks the Partner Console. Use it for Compliance365\'s own tenant only.');
+  } else if (type === 'msp') {
+    console.log('This is an MSP activation — opens the console at /owner/ in MSP mode (their clients and delivery, none of Compliance365\'s revenue, prices or licence issuing). In Checkpoint itself it grants the frameworks listed, like a client file.');
   } else if (type === 'demo') {
     console.log('This is a demo/trial activation — the client sees a "Trial — N days remaining" banner until it expires, then standard read-only degradation. See ISSUANCE.md for reissuing as \'client\' once they purchase.');
   }

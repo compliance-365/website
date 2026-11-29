@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.198.0',
+    date: '2026-11-29',
+    entries: [
+      'MSP console: a managed service provider with an MSP licence can open the console at /owner/ to see every client they look after on one screen: the roster with Sync all, where each client is on the path to certification, what needs attention, internal audits and client health. Compliance365\u2019s own revenue, prices, licence issuing and error reports are not shown.',
+      'See the MSP console with sample clients: /owner/?demo=1 opens it on a portfolio of fictional companies, with no sign-in. A \u201cSample data\u201d marker stays on screen and on the monthly report, and nothing is read from or saved to Microsoft 365.'
+    ]
+  },
+  {
     version: '1.197.0',
     date: '2026-11-27',
     entries: [
