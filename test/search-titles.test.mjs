@@ -58,3 +58,16 @@ test('the ISO 27001 cost guide adds up and answers the cost question', () => {
   assert.match(src, /FAQPage/);
   assert.match(src, /How much does ISO 27001 certification cost in Australia\?/);
 });
+
+test('the RFFR guide describes the SoA template as DEWR issues it', () => {
+  const src = read('src/pages/resources/rffr-guide.astro');
+  const rffr = JSON.parse(read('src/data/rffr-controls.json'));
+  // Counts come from the control data the SoA library uses, so the two pages agree.
+  assert.match(src, /\{c\.ismTotal\}/);
+  assert.match(src, /\{c\.rffrCore\}/);
+  assert.equal(rffr.counts.deeds, 7);
+  assert.equal((src.match(/^  '[^']+',$/gm) || []).length, rffr.counts.deeds, 'one line per deed obligation');
+  for (const fact of [/Category 1 completes three worksheets and Category 2A completes two/, /risk can't be transferred/, /very few outstanding controls at the final milestone/, /ISO\/IEC 27001:2022/, /What is RFFR Milestone 3\?/, /formally called the Accreditation stage/, /External Systems Assurance Framework \(ESAF\)/]) {
+    assert.match(src, fact);
+  }
+});

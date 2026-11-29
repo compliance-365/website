@@ -4,7 +4,9 @@
 // and "rffr milestone 3" with no page answering them. Facts here are taken
 // from DEWR's own RFFR pages (process for accreditation, provider
 // classification, accreditation maintenance, re-accreditation), read
-// 29 November 2026. Re-check them against DEWR before changing timeframes.
+// 29 November 2026, and from DEWR's SoA template based on the ISM (June
+// 2026). Re-check them against DEWR before changing timeframes, and update
+// the template figures each time DEWR issues a new SoA template.
 import Base from '../../layouts/BaseLayout.astro';
 import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
@@ -17,6 +19,26 @@ const ctaUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com
 const c = rffr.counts;
 const url = 'https://www.compliance365.com.au/resources/rffr-guide/';
 const dewr = 'https://www.dewr.gov.au/right-fit-risk-cyber-security-accreditation';
+
+// From DEWR's SoA template based on the ISM (June 2026), template dated 9 June 2026.
+const soa = { ism: 'June 2026', preNa: 217, updated: 118 };
+
+const obligations = [
+  'Identity positively confirmed before employment and on an ongoing basis',
+  'Competency verified against qualifications, certifications and experience',
+  'Police and Working with Vulnerable People checks, per each state and territory',
+  'A valid right to work in Australia',
+  'Check results considered only where they affect the inherent requirements of the job',
+  'IT administrators are Australian citizens or permanent residents',
+  'Services data not accessed, transferred or stored outside Australia without written approval',
+];
+
+const statuses = [
+  { s: 'Fully implemented', d: 'Applicable and working. Describe how.' },
+  { s: 'Partially implemented', d: 'Applicable but not fully effective, or only on some assets. Needs a plan, a date and a person responsible.' },
+  { s: 'Not implemented', d: 'Applicable but not in place. Needs a plan, a date and a person responsible.' },
+  { s: 'Not applicable', d: 'Outside your ISMS scope. Needs a justification the department accepts.' },
+];
 
 const pageTitle = 'What Is RFFR? Right Fit For Risk Accreditation Explained';
 const pageDesc = 'What Right Fit For Risk (RFFR) is, who needs it, the provider categories, the accreditation stages and milestones, and what annual maintenance involves.';
@@ -73,8 +95,16 @@ const faqs = [
     a: 'DEWR numbers the milestones each category must complete in its provider classification table: Category 1 completes Milestones 1, 2 and 3, and smaller categories complete a subset. The department confirms exactly which deliverables you owe at your Categorisation Meeting. In time terms, initial assessment closes within 3 months of the Deed Commencement Date and accreditation is due within 9 months.',
   },
   {
+    q: 'What is RFFR Milestone 3?',
+    a: 'Milestone 3 is the implementation and accreditation stage: your controls are in place and the department assesses you for accreditation. Under DEWR\'s updated External Systems Assurance Framework (ESAF) it is formally called the Accreditation stage. It must be reached within 9 months of the Deed Commencement Date, and the department expects very few outstanding controls by then.',
+  },
+  {
     q: 'How long do we have to get accredited?',
     a: 'Accreditation must be obtained within 9 months of the Deed Commencement Date, and deliverables are due at least 6 weeks before that deadline. For a Category 1 provider starting without ISO 27001, that leaves little slack: the Stage 1 audit report is needed within the first 2 months.',
+  },
+  {
+    q: 'Can we mark a control "Not applicable" because our IT provider handles it?',
+    a: 'No. The SoA template is explicit: a control run by a third party such as a managed service provider must still be marked fully or partially implemented, with details, because risk cannot be transferred. "Not applicable" is only for controls outside your scope, such as technology you don\'t use.',
   },
   {
     q: 'Can we use our own templates?',
@@ -157,7 +187,7 @@ const breadcrumbLd = {
         The SoA has three parts: the RFFR obligations that come from the program deeds, the controls from the Australian Government Information Security Manual (ISM) that apply to OFFICIAL and OFFICIAL: Sensitive information, and, for Category 1, the ISO/IEC 27001 Annex A controls. The current SoA holds {c.ismTotal} ISM controls and {c.deeds} deed obligations. You can browse every one in our <a href={`${base}resources/rffr-soa-controls/`}>RFFR SoA control library</a>.
       </p>
       <p class="muted">
-        RFFR applies to the head provider and flows down the supply chain. Subcontractors and third-party IT vendors that collect, store or process Services data carry it too.
+        RFFR sits under DEWR's External Systems Assurance Framework (ESAF), which sets the security and privacy requirements for provider IT systems used to deliver Services. RFFR is the process for meeting them. It applies to the head provider and flows down the supply chain. Subcontractors and third-party IT vendors that collect, store or process Services data carry it too.
       </p>
     </div>
   </section>
@@ -190,11 +220,69 @@ const breadcrumbLd = {
     </div>
   </section>
 
-  <section class="section" id="stages">
+  <section class="section" id="soa">
+    <div class="container" style="max-width:900px;">
+      <h2>Inside the RFFR Statement of Applicability</h2>
+      <p class="muted">
+        DEWR publishes an Excel SoA template and updates it shortly after each quarterly ISM release. The current one is based on the ISM ({soa.ism}). Use the latest version: the template itself says to fetch a new one if yours is more than three months old. Category 1 completes three worksheets and Category 2A completes two.
+      </p>
+      <div class="grid-2" style="margin-top:1.5rem;">
+        <div class="card" style="border-left:4px solid #BE4A1E;">
+          <h3>1. RFFR Obligations</h3>
+          <p class="muted small">{obligations.length} requirements from the program deeds, all flagged as RFFR Core Expectations:</p>
+          <ul class="muted small" style="padding-left:1.1rem;">
+            {obligations.map((o) => <li>{o}</li>)}
+          </ul>
+        </div>
+        <div class="card">
+          <h3>2. ISM controls</h3>
+          <p class="muted small">
+            Every ISM control for Non-Classified and OFFICIAL: Sensitive information: {c.ismTotal} in the current template, {soa.updated} of them new or changed in the {soa.ism} release. {c.rffrCore} are flagged as supporting the RFFR Core Expectations, so do those first. The Essential Eight maturity levels are shown against each control for reference.
+          </p>
+          <p class="muted small">
+            {soa.preNa} controls come pre-marked "Not applicable" for a typical provider. Don't take that as given: the template says you must confirm each one against your own risk assessment.
+          </p>
+          <h3 style="margin-top:1.25rem;">3. ISO 27001 Annex A (Category 1 only)</h3>
+          <p class="muted small">
+            You copy in the Annex A controls from the standard. Either the 2013 or 2022 version is accepted for now, but if you're certifying for the first time you'll be assessed against ISO/IEC 27001:2022. Category 2A completes this sheet only if it chooses to certify.
+          </p>
+        </div>
+      </div>
+
+      <h3 style="margin-top:2.5rem;">The four statuses</h3>
+      <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;font-size:0.9rem;min-width:520px;">
+          <tbody>
+            {statuses.map((x) => (
+              <tr style="border-bottom:1px solid #DDD8CF;vertical-align:top;">
+                <td style="padding:0.6rem;font-weight:700;white-space:nowrap;">{x.s}</td><td style="padding:0.6rem;">{x.d}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h3 style="margin-top:2.5rem;">What the department won't accept as "Not applicable"</h3>
+      <p class="muted">
+        Two common shortcuts get rejected. If you meet a control's intent some other way, it isn't "Not applicable": describe the alternative control, and mark it partial with a plan if it falls short. And if a managed service provider runs the control for you, it's still yours. Mark it implemented or partial and describe it, because risk can't be transferred to a third party. Valid reasons are things like "we don't use that technology" or "we don't perform that business function".
+      </p>
+      <p class="muted">
+        For policy controls, reference the document by filename and summarise what it says. For technical controls, say how it's implemented, on which systems, and name the product. Plans need a completion date (dd/mm/yyyy) and a named person.
+      </p>
+      <p class="muted small">
+        Source: DEWR, <a href={`${dewr}/resources/soa-template`} rel="noopener">RFFR SoA template</a>. Browse every control in our <a href={`${base}resources/rffr-soa-controls/`}>RFFR SoA library</a>.
+      </p>
+    </div>
+  </section>
+
+  <section class="section" id="stages" style="background:#FAF7F1;">
     <div class="container" style="max-width:900px;">
       <h2>The stages and milestones</h2>
       <p class="muted">
         Timeframes run from your Deed Commencement Date. DEWR's classification table numbers the milestones each category must complete: Category 1 completes Milestones 1, 2 and 3, and smaller categories complete a subset. Your Categorisation Meeting confirms exactly what you owe and when.
+      </p>
+      <p class="muted">
+        <strong>What is RFFR Milestone 3?</strong> It's the implementation and accreditation stage: the point where your controls are in place and the department assesses you for accreditation. Under DEWR's updated <a href={`https://www.dewr.gov.au/right-fit-for-risk/external-systems-assurance-framework-esaf`} rel="noopener">External Systems Assurance Framework (ESAF)</a>, it's formally called the Accreditation stage, so you'll see both names. The SoA template says the department "expects very few outstanding controls at the final milestone", so plan to have nearly every applicable control in place by then, and update your SoA between milestones.
       </p>
       <ol style="display:grid;gap:1rem;padding-left:1.25rem;margin-top:1.5rem;">
         {stages.map((s) => (
@@ -211,7 +299,7 @@ const breadcrumbLd = {
     </div>
   </section>
 
-  <section class="section" id="maintenance" style="background:#FAF7F1;">
+  <section class="section" id="maintenance">
     <div class="container" style="max-width:900px;">
       <h2>Staying accredited</h2>
       <p class="muted">
@@ -226,7 +314,7 @@ const breadcrumbLd = {
     </div>
   </section>
 
-  <section class="section" id="iso27001">
+  <section class="section" id="iso27001" style="background:#FAF7F1;">
     <div class="container" style="max-width:900px;">
       <h2>RFFR, ISO 27001 and the Essential Eight</h2>
       <p class="muted">
@@ -238,7 +326,7 @@ const breadcrumbLd = {
     </div>
   </section>
 
-  <section class="section" id="faq" style="background:#FAF7F1;">
+  <section class="section" id="faq">
     <div class="container" style="max-width:900px;">
       <h2 class="center">RFFR: common questions</h2>
       <div style="display:grid;gap:1rem;margin-top:2rem;">
