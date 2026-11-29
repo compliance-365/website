@@ -17,7 +17,7 @@ jobs:
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Submit sitemap to Google & Bing + IndexNow
+      - name: Submit to IndexNow (Bing and others)
         env:
           SITE: https://www.compliance365.com.au
           SITEMAP: https://www.compliance365.com.au/sitemap-index.xml
@@ -26,11 +26,9 @@ jobs:
         run: |
           set -e
 
-          echo "Ping Google sitemap…"
-          curl -fsS "https://www.google.com/ping?sitemap=${SITEMAP}" || true
-
-          echo "Ping Bing sitemap…"
-          curl -fsS "https://www.bing.com/ping?sitemap=${SITEMAP}" || true
+          # Google and Bing retired their sitemap "ping" URLs in 2023, so
+          # the old pings did nothing. Google reads the sitemap named in
+          # robots.txt and in Search Console; IndexNow (below) covers Bing.
 
           echo "IndexNow: submit homepage + sitemap"
           JSON=$(jq -n \
