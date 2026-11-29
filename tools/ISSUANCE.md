@@ -350,10 +350,10 @@ other module's pack, or the signature scheme, at all.
 
 ---
 
-## 8. Licence types — client, partner, demo
+## 8. Licence types — client, partner, demo, msp
 
 Every activation payload carries a `type` field: `'client'` |
-`'partner'` | `'demo'`, defaulting to `'client'` if the field is
+`'partner'` | `'demo'` | `'msp'`, defaulting to `'client'` if the field is
 missing entirely (`lib.js`'s `normalizeEntitlementType()`) — every file
 issued before this field existed keeps behaving exactly as it always
 did, no reissuing needed just because this shipped. `--type` on the
@@ -363,7 +363,26 @@ did, no reissuing needed just because this shipped. `--type` on the
 node tools/issue-entitlement.mjs issue --type client   ...   # default — today's behaviour
 node tools/issue-entitlement.mjs issue --type partner  --i-know  ...
 node tools/issue-entitlement.mjs issue --type demo     ...
+node tools/issue-entitlement.mjs issue --type msp      ...   # a managed service provider's own tenant
 ```
+
+**`msp`** — for a managed service provider that runs Checkpoint for its
+own clients. It opens the console at `/owner/` in **MSP mode**: the
+client roster, Sync all, Delivery, the module matrix and client health,
+but none of Compliance365's own revenue board, prices, client costs,
+renewals runway, licence issuing, welcome packs or error reports. In
+Checkpoint itself it behaves exactly like a `client` file and grants the
+`--frameworks` you list (the ISO 27001 baseline if you list none). Like
+`partner`, a newer self-serve client file never displaces it, so when
+the MSP adds a framework for its own use, reissue the `msp` file. The
+signing endpoint does not issue this type; use the CLI. The MSP needs
+its own app registration consented in each client tenant and a guest
+account with read access to each client's Checkpoint site, the same as
+a partner sync.
+
+To show the MSP console without any real client on screen, open
+`/owner/?demo=1`: a sample portfolio of fictional companies, no
+sign-in, nothing read or saved, and a "Sample data" marker throughout.
 
 **`client`** — a normal paying client. Exactly what this tool has
 always done: `--frameworks` names what they've purchased, `--expiry`

@@ -5788,7 +5788,13 @@
     return Math.round((b - a) / 86400000);
   }
 
-  var ENTITLEMENT_TYPES = ['client', 'partner', 'demo'];
+  /* 'msp' (1.198.0): a managed service provider's licence. In the client
+     app it behaves exactly like 'client' (the frameworks it lists, for
+     the MSP's own tenant); in public/owner/ it opens the console in MSP
+     mode, which shows the MSP's clients and delivery but none of
+     Compliance365's own revenue, prices or licence issuing. See
+     ownerConsoleMode() below. */
+  var ENTITLEMENT_TYPES = ['client', 'partner', 'demo', 'msp'];
   /* payload.type didn't exist before this feature — every activation
      issued earlier has no `type` field at all, and must keep behaving
      exactly as it always did. Normalising an absent/unrecognised value
@@ -5941,7 +5947,11 @@
       var e = c.evalResult || {};
       return {
         usable: (e.status === 'valid' || e.status === 'grace') ? 1 : 0,
-        partner: e.type === 'partner' ? 1 : 0,
+        /* An MSP licence is the same kind of console grant as a partner
+           one, so it is protected from a newer self-serve client file
+           in the same way. It carries the MSP's own frameworks, so
+           reissue it (rather than a client file) when they add one. */
+        partner: (e.type === 'partner' || e.type === 'msp') ? 1 : 0,
         issuedAt: String(e.issuedAt || '')
       };
     }
@@ -15555,8 +15565,261 @@
     return out;
   }
 
+  /* ============================================================
+     Owner console: which mode it opens in, and the MSP demo
+     ------------------------------------------------------------
+     'partner' is Compliance365's own console (everything, including
+     revenue, prices and licence issuing). 'msp' is a managed service
+     provider's console: its clients and their delivery only. Anything
+     else does not open the console at all. */
+  function ownerConsoleMode(type) {
+    return type === 'partner' ? 'full' : type === 'msp' ? 'msp' : null;
+  }
+
+  /* The sample portfolio /owner/?demo=1 shows: fictional companies, so
+     the MSP console can be shown to a prospect without putting a real
+     client's name or progress on screen. Deterministic for a given
+     `today` (no Math.random), so tests and screenshots are stable.
+     Every company name, contact and tenant here is made up. Contact
+     addresses use the reserved .example domain, so a status-note email
+     draft can never reach anyone. The console always shows a "Sample
+     data" marker while this is on screen (owner.js), and nothing in it
+     is written anywhere. Returns the same shape loadPartnerConsoleData()
+     returns from SharePoint: { clients, entitlements, prices,
+     errorReports, health }. */
+  var MSP_DEMO_CLIENTS = [
+    /* [name, contact, profile, extra frameworks, headcount] — profile
+       keys are in MSP_DEMO_PROFILES below. */
+    ['Banksia Ridge Freight', 'Priya Natarajan', 'certified', ['essential8'], 64],
+    ['Tallowood Accounting Partners', 'Hamish Doyle', 'certified-ai', [], 38],
+    ['Coral Bay Dental Group', 'Mei Lin Tan', 'stage1-soon', ['iso27701'], 52],
+    ['Ironbark Civil Contractors', 'Shane Kowalski', 'behind', ['essential8'], 120],
+    ['Southerly Buster Marketing', 'Ava Brennan', 'operate', ['iso42001'], 22],
+    ['Wombat Hollow Childcare', 'Georgia Pappas', 'document', ['privacyact'], 45],
+    ['Paperbark Legal', 'Tom Whitlock', 'certified-renewal', ['iso27701'], 31],
+    ['Saltbush Agricultural Supplies', 'Ned Fairweather', 'stalled', [], 77],
+    ['Quandong Health Clinics', 'Dr Amira Haddad', 'check', ['iso27701', 'privacyact'], 140],
+    ['Blue Gum Property Management', 'Lachlan Reid', 'assess', [], 28],
+    ['Lyrebird Software', 'Sasha Ivanov', 'certified-ai', ['soc2'], 46],
+    ['Mallee Fowl Engineering', 'Bec Thornton', 'assess', ['essential8'], 59],
+    ['Red Cedar Financial Planning', 'Oliver Grant', 'stage2', [], 19],
+    ['Kurrajong Aged Living', 'Margaret Okafor', 'audit-findings', ['privacyact'], 210],
+    ['Silver Wattle Logistics', 'Daniel Nguyen', 'operate', ['essential8'], 88],
+    ['Tidewater Marine Services', 'Fiona McLeod', 'setup', [], 35],
+    ['Brolga Data Analytics', 'Arjun Mehta', 'check', ['iso42001'], 27],
+    ['Sandstone Architects Studio', 'Isla Romano', 'certified', [], 24],
+    ['Bottlebrush Physiotherapy', 'Kate Sullivan', 'document', ['privacyact'], 18],
+    ['Cockatoo Creek Wines', 'Marco Bellini', 'sync-error', [], 41],
+    ['Stringybark Building Group', 'Craig Hollis', 'assess', [], 96],
+    ['Pelican Point Insurance Brokers', 'Leanne Cho', 'stage1-soon', [], 33],
+    ['Spinifex Mining Services', 'Jarrah Wilson', 'certified', ['essential8'], 230],
+    ['Riverbend Community Housing', 'Naomi Clarke', 'assess', ['privacyact'], 63],
+    ['Grevillea Recruitment', 'Ben Ashworth', 'operate', [], 29],
+    ['Black Swan Medical Imaging', 'Dr Ravi Pillai', 'check', ['iso27701'], 112],
+    ['Coolabah Transport', 'Steve Mancini', 'stale', ['essential8'], 154],
+    ['Magpie Lane Education', 'Holly Barker', 'document', [], 70],
+    ['Waratah Cloud Services', 'Elena Petrova', 'certified-ai', ['soc2', 'iso27701'], 58],
+    ['Emu Flat Manufacturing', 'Rob Kennedy', 'setup', ['essential8'], 132],
+    ['Northern Rivers Allied Health', 'Tegan Moore', 'operate', ['iso27701'], 49],
+    ['Geebung Wealth Advisers', 'Andrew Liu', 'stage2', [], 16],
+    ['Tuart Hill Veterinary', 'Sophie Duval', 'trial', [], 21],
+    ['Ghost Gum Energy', 'Kieran Walsh', 'trial', ['essential8'], 85],
+    ['Kingfisher Bay Travel', 'Chloe Martin', 'prospect', [], 26],
+    ['Rosella Payroll Services', 'Imogen Fraser', 'prospect', ['iso27701'], 34]
+  ];
+  /* done = steps finished on the 17-step path; behind = steps behind
+     plan; moved = days since progress last moved; act = days since
+     anyone worked in Checkpoint; cert = certified (days ago issued). */
+  var MSP_DEMO_PROFILES = {
+    'setup': { done: 1, behind: 0, moved: 3, act: 1, week: 2 },
+    'document': { done: 3, behind: 0, moved: 5, act: 2, week: 5 },
+    'assess': { done: 6, behind: 1, moved: 6, act: 3, week: 9 },
+    'operate': { done: 10, behind: 0, moved: 4, act: 1, week: 14 },
+    'check': { done: 13, behind: 0, moved: 2, act: 1, week: 19, ia: 'soon' },
+    'stage1-soon': { done: 14, behind: 0, moved: 3, act: 1, week: 21, stage1: 18, ia: 'done' },
+    'stage2': { done: 16, behind: 0, moved: 2, act: 1, week: 26, stage1: -24, stage2: 40, ia: 'done', stage1Ready: true },
+    'behind': { done: 5, behind: 4, moved: 12, act: 9, week: 13, atRisk: true },
+    'stalled': { done: 7, behind: 2, moved: 38, act: 26, week: 16 },
+    'audit-findings': { done: 13, behind: 1, moved: 6, act: 2, week: 20, ia: 'findings' },
+    'sync-error': { done: 8, behind: 0, moved: 9, act: 4, week: 12, syncError: 'Sign-in to the client tenant failed: the guest account no longer has access to the Checkpoint site' },
+    'stale': { done: 9, behind: 1, moved: 22, act: 20, week: 15, syncAge: 21 },
+    'certified': { done: 17, cert: 210, ia: 'done' },
+    'certified-ai': { done: 17, cert: 300, ai: 'builds', ia: 'done' },
+    'certified-renewal': { done: 17, cert: 1010, ia: 'done', renewal: 40 },
+    'trial': { done: 2, behind: 0, moved: 4, act: 2, week: 2 },
+    'prospect': null
+  };
+  function buildMspDemoPortfolio(today) {
+    today = /^\d{4}-\d{2}-\d{2}$/.test(String(today || '')) ? String(today) : new Date().toISOString().slice(0, 10);
+    var seed = 20261204;
+    var rnd = function () {
+      seed = (seed + 0x6D2B79F5) | 0;
+      var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    var int = function (lo, hi) { return lo + Math.floor(rnd() * (hi - lo + 1)); };
+    var day = function (n) { return addDaysToDateStr(today, n); };
+    var hex = function (n) { var s = ''; while (s.length < n) s += Math.floor(rnd() * 16).toString(16); return s; };
+    var guid = function () { return hex(8) + '-' + hex(4) + '-4' + hex(3) + '-a' + hex(3) + '-' + hex(12); };
+    var slug = function (name) { return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); };
+    var steps = certificationPathSteps({ entitled: ['iso27001'], today: today });
+    var CLAUSE_TOTALS = [5, 4, 6, 5, 6, 4, 3];
+    var clients = [], entitlements = [], health = [];
+
+    MSP_DEMO_CLIENTS.forEach(function (row, i) {
+      var name = row[0], contact = row[1], prof = MSP_DEMO_PROFILES[row[2]], extra = row[3], headcount = row[4];
+      var id = 'demo-' + (i + 1), tenantId = guid();
+      var modules = ['iso27001'].concat(extra);
+      var first = contact.replace(/^Dr /, '').split(' ')[0].toLowerCase();
+      var c = {
+        _sp: id, name: name, tenantId: tenantId, sitePath: '', status: row[2] === 'prospect' ? 'Prospect' : row[2] === 'trial' ? 'Trial' : 'Active',
+        contactName: contact, contactEmail: first + '@' + slug(name) + '.example', notes: '',
+        modules: [], lastSynced: '', lastSyncedBy: '', onboarded: false, score: null, lastScanDate: '',
+        readinessByFw: {}, appVersion: '', driftAlerts: 0, syncError: '', nextBestModule: '', nextBestModulePct: null,
+        scoreHistory: [], packSentAt: '', progress: null, progressHistory: [], headcount: headcount, locations: headcount > 150 ? 3 : headcount > 60 ? 2 : 1,
+        scopeNotes: '', rolesConfiguredAt: '', lastActivationFileJson: '', lastActivationFileName: '', blocked: false, blockedAt: '', blockedReason: '',
+        demo: true
+      };
+      var expiry = prof && prof.renewal ? day(prof.renewal) : day(int(70, 360));
+      entitlements.push({
+        _sp: 'demo-ent-' + (i + 1), tenantId: tenantId, type: row[2] === 'trial' ? 'demo' : 'client', modules: modules,
+        issuedAt: addDaysToDateStr(expiry, -365), expiry: row[2] === 'trial' ? day(int(33, 45)) : expiry, hash: '',
+        manualStatus: '', renewedBy: '', paymentStatus: 'Paid', invoiceDueDate: '', paidDate: addDaysToDateStr(expiry, -350), agreedPrice: null
+      });
+      if (!prof) { clients.push(c); return; }
+
+      var certified = !!prof.cert;
+      var done = prof.done;
+      var f = done / steps.length;
+      var syncAge = prof.syncAge || int(0, 3);
+      c.lastSynced = day(-syncAge) + 'T0' + int(1, 8) + ':' + int(10, 59) + ':00.000Z';
+      c.lastSyncedBy = 'MSP account manager';
+      c.onboarded = true;
+      c.appVersion = '1.198.0';
+      c.packSentAt = day(-(prof.week || 40) * 7 - 3) + 'T00:00:00.000Z';
+      c.rolesConfiguredAt = done > 1 ? day(-(prof.week || 40) * 7 + 4) + 'T00:00:00.000Z' : '';
+      c.modules = modules.slice();
+      c.score = certified ? int(80, 93) : prof.behind > 2 || prof.moved > 20 ? int(48, 62) : Math.min(90, Math.round(70 + f * 18 + int(0, 4)));
+      c.lastScanDate = day(-(prof.act ? Math.min(prof.act, 40) : int(1, 6)));
+      c.driftAlerts = certified ? int(0, 1) : (prof.behind > 2 || prof.moved > 20 ? int(1, 3) : int(0, 1));
+      c.scoreHistory = [{ date: day(-60), score: Math.max(20, c.score - int(6, 14)) }, { date: day(-30), score: Math.max(20, c.score - int(1, 6)) }, { date: day(-syncAge), score: c.score }];
+      if (prof.syncError) { c.syncError = prof.syncError; c.lastSynced = day(-1) + 'T02:14:00.000Z'; }
+
+      var pathSteps = steps.map(function (s, k) { return { label: s.label, phase: s.phase, done: k < done }; });
+      var clauseRows = function (frac) {
+        return CLAUSE_TOTALS.map(function (t, k) {
+          var met = Math.max(0, Math.min(t, Math.round(t * frac + (k < 3 ? 1 : -0.4))));
+          return { status: met === t ? 'Implemented' : met ? 'In treatment' : 'Not started', met: met, total: t };
+        });
+      };
+      var controls = function (applicable, frac) {
+        var impl = Math.round(applicable * frac), prog = Math.round((applicable - impl) * 0.45);
+        var out = [];
+        for (var k = 0; k < applicable; k++) out.push({ app: true, st: k < impl ? 'Implemented' : k < impl + prog ? 'In treatment' : 'Not started' });
+        return out;
+      };
+      var clauseFrac = certified ? 1 : Math.min(0.95, f * 1.05);
+      var annexFrac = certified ? 0.97 : Math.min(0.9, f * 0.92);
+      var clausesByFw = { iso27001: clauseRows(clauseFrac) }, controlsByFw = { iso27001: controls(int(84, 91), annexFrac) };
+      ['iso27701', 'iso42001'].forEach(function (fw) {
+        if (modules.indexOf(fw) === -1) return;
+        var frac = Math.max(0.1, clauseFrac - 0.3);
+        clausesByFw[fw] = clauseRows(frac);
+        controlsByFw[fw] = controls(fw === 'iso42001' ? 38 : 49, Math.max(0.05, annexFrac - 0.3));
+      });
+      var overdueActions = prof.ia === 'findings' ? 7 : prof.behind > 2 ? int(6, 9) : prof.moved > 20 ? int(3, 5) : int(0, 2);
+      var actions = [];
+      for (var a = 0; a < overdueActions + int(4, 9); a++) actions.push({ status: 'Open', due: a < overdueActions ? day(-int(3, 40)) : day(int(5, 60)) });
+      var risks = [];
+      var riskCount = done >= 7 ? int(11, 18) : done >= 5 ? int(6, 10) : 0;
+      for (var r = 0; r < riskCount; r++) risks.push({ status: 'Open' });
+      var docTotal = done >= 3 ? int(24, 31) : done >= 2 ? int(8, 16) : 0;
+      var docs = [];
+      for (var dn = 0; dn < docTotal; dn++) docs.push({ status: (done >= 4 || dn < docTotal / 2) ? 'Approved' : 'Draft' });
+
+      var lapsed = prof.moved > 20 ? 3 : prof.behind > 2 ? 2 : certified ? int(0, 1) : int(0, 2);
+      var gaps = [];
+      for (var g = 0; g < lapsed; g++) gaps.push({ severity: g === 0 && (prof.moved > 20 || prof.ia === 'findings') ? 'fail' : 'warn' });
+      var healthScore = ismsHealthScore({ gaps: gaps, staleEvidence: prof.moved > 20 ? 6 : int(0, 3), overdueActions: overdueActions, openActions: actions.length, missedReviews: prof.moved > 30 ? 1 : 0 });
+
+      var delivery = {
+        plan: certified ? null : { week: prof.week, behind: prof.behind, readyBy: day(int(30, 70) + prof.behind * 14 + (17 - done) * 6), target: prof.atRisk ? day(55) : '', atRisk: !!prof.atRisk, milestonesLate: [] },
+        bookings: {}, certs: {},
+        objectives: done >= 9 ? [{ status: 'On track' }, { status: 'On track' }, { status: prof.behind || prof.ia === 'findings' ? 'At risk' : 'On track' }, { status: 'Achieved' }] : [],
+        ownersOverdue: overdueActions > 4 ? int(2, 4) : overdueActions ? 1 : 0,
+        lastActivity: day(-(prof.act || int(1, 5))),
+        aiUse: prof.ai || (modules.indexOf('iso42001') !== -1 ? 'builds' : certified ? 'none' : int(0, 2) === 0 ? 'none' : 'tools'),
+        stage1Ready: !!prof.stage1Ready, stage2Ready: false, auditorOverdue: 0,
+        health: healthScore
+      };
+      if (prof.stage1) delivery.bookings.stage1 = day(prof.stage1);
+      if (prof.stage2) delivery.bookings.stage2 = day(prof.stage2);
+      if (certified) {
+        var issued = day(-prof.cert), expires = addDaysToDateStr(issued, 1095);
+        var nextDue = prof.cert < 365 ? addDaysToDateStr(issued, 365) : prof.cert < 730 ? addDaysToDateStr(issued, 730) : expires;
+        delivery.certs.iso27001 = { issued: issued, expires: expires, nextAudit: prof.cert < 365 ? 'Surveillance audit 1' : prof.cert < 730 ? 'Surveillance audit 2' : 'Recertification audit', nextDue: nextDue, booked: !prof.renewal };
+        delivery.objectives = [{ status: 'Achieved' }, { status: 'On track' }, { status: 'On track' }];
+        if (prof.ai) delivery.aiUse = prof.ai;
+      }
+      if (prof.ia) {
+        var nextPlanned = prof.ia === 'soon' ? day(9) : day(int(40, 80));
+        delivery.audit = {
+          next: { id: 'IA-' + (prof.ia === 'soon' ? '01' : '03'), planned: nextPlanned, overdue: false, scope: prof.ia === 'soon' ? 'Clauses 4-10 (management system)' : 'Annex A.8 (technological controls)', total: prof.ia === 'soon' ? 24 : 0, assessed: 0, evidenceAsked: prof.ia !== 'soon', invitesSent: false },
+          last: prof.ia === 'soon' ? null : { id: 'IA-02', completed: day(-int(30, 70)), major: prof.ia === 'findings' ? 1 : 0, minor: prof.ia === 'findings' ? 4 : int(0, 2), ofi: int(2, 6) },
+          planned: 4,
+          findings: prof.ia === 'findings' ? { open: 5, overdue: 2, major: 1 } : { open: int(0, 2), overdue: 0, major: 0 },
+          radar: prof.ia === 'findings'
+            ? { major: 1, minor: 3, ofi: 2, fresh: 3, top: [{ sev: 'Major', ref: 'A.5.15', title: 'Access reviews not completed for two quarters' }] }
+            : { major: 0, minor: int(0, 2), ofi: int(1, 3), fresh: int(0, 1), top: [] }
+        };
+      }
+      if (modules.indexOf('essential8') !== -1) {
+        var assessed = Math.round(32 * Math.min(1, 0.4 + f));
+        delivery.essentials = { pct: Math.round(45 + f * 40), assessed: assessed, cells: 32, reviewsDue: certified ? 0 : int(0, 3) };
+      }
+
+      c.progress = buildProgressSnapshot({
+        today: today, pathSteps: pathSteps, clausesByFw: clausesByFw, controlsByFw: controlsByFw,
+        docs: docs, assets: { total: done >= 5 ? int(38, 140) : int(0, 12), noOwner: done >= 5 ? int(0, 3) : 0 },
+        risks: risks, actions: actions,
+        scopeStatement: done >= 1 ? 'The information security management system covering the services ' + name + ' delivers to its customers, run from its head office.' : '',
+        delivery: delivery
+      });
+      c.progress.at = c.lastSynced;
+
+      /* Weekly history up to where they are now, ending on the day
+         progress last moved. */
+      var head = progressHeadline(c.progress);
+      var points = Math.min(10, Math.max(2, prof.week || 10));
+      var movedOn = day(-(prof.moved || int(4, 12)));
+      for (var h = points - 1; h >= 0; h--) {
+        var frac2 = (points - h) / points;
+        c.progressHistory.push({ d: addDaysToDateStr(movedOn, -h * 7), path: Math.round(head.path * frac2), clauses: Math.round((head.clauses || 0) * frac2), annexA: Math.round((head.annexA || 0) * frac2) });
+      }
+
+      modules.forEach(function (fw) {
+        var an = c.progress.annexA[fw];
+        c.readinessByFw[fw] = an ? an.pct : Math.round(40 + f * 45);
+      });
+      if (certified && modules.indexOf('iso27701') === -1) { c.nextBestModule = 'iso27701'; c.nextBestModulePct = int(58, 74); }
+      else if (done >= 10 && modules.indexOf('essential8') === -1 && int(0, 1)) { c.nextBestModule = 'essential8'; c.nextBestModulePct = int(52, 66); }
+
+      var setupWarn = prof.moved > 20 || prof.syncError;
+      health.push({
+        _sp: 'demo-health-' + (i + 1), tenantId: tenantId, domains: [slug(name) + '.example'], clientName: name, appVersion: '1.198.0',
+        status: setupWarn ? 'warning' : 'healthy', headline: setupWarn ? (prof.syncError ? 'Guest access to the Checkpoint site has changed' : 'The scheduled posture scan has not run for three weeks') : '',
+        flags: { activation: 'pass', permissions: 'pass', lists: 'pass', library: 'pass', packs: 'pass', evidence: 'pass', scan: setupWarn ? 'warn' : 'pass', capabilities: 'pass' },
+        details: [], lastScanDate: c.lastScanDate, frameworks: modules, reportedAt: day(-Math.min(syncAge, prof.act || 1)) + 'T00:00:00.000Z'
+      });
+      clients.push(c);
+    });
+    return { clients: clients, entitlements: entitlements, prices: [], errorReports: [], health: health };
+  }
+
   return {
     normaliseDateInput: normaliseDateInput,
+    ownerConsoleMode: ownerConsoleMode, buildMspDemoPortfolio: buildMspDemoPortfolio, MSP_DEMO_CLIENTS: MSP_DEMO_CLIENTS,
     band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, oauthConsentRiskResult: oauthConsentRiskResult, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
     suggestVendorCriticality: suggestVendorCriticality, parseMapTokens: parseMapTokens,
     sharedEvidenceClosure: sharedEvidenceClosure, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,

@@ -170,6 +170,17 @@ function showModal(opts) {
 (function () {
   var CONFIG = window.CHECKPOINT_CONFIG;
   var ENTITLEMENT_STATE = null;
+  /* Which console this is (lib ownerConsoleMode): 'full' for a partner
+     activation, 'msp' for a managed service provider's. MSP mode shows
+     the MSP's own clients and delivery, and none of Compliance365's
+     revenue, prices, licence issuing or error reports. */
+  var MODE = 'full';
+  /* /owner/?demo=1 opens MSP mode on a sample portfolio of fictional
+     companies (lib buildMspDemoPortfolio), with no sign-in. Nothing is
+     read from or written to Microsoft 365, and a "Sample data" marker
+     stays on screen the whole time. */
+  var DEMO = /[?&]demo=1(&|#|$)/.test(location.search);
+  function isMsp() { return MODE === 'msp'; }
   var siteId = null;
   var lists = {}; /* partner list key -> SharePoint list id, this session */
   var provisionOpts = { scopes: CONFIG.scopesProvision };
@@ -635,8 +646,8 @@ function showModal(opts) {
         note = '<div class="appetite-banner" style="display:block;margin-top:10px"><b>Activation expired ' + fmtDateY(ENTITLEMENT_STATE.expiry) + '</b> — renew to keep this console usable.</div>';
       } else if (ENTITLEMENT_STATE.status === 'grace') {
         note = '<div class="appetite-banner" style="display:block;margin-top:10px"><b>Activation expired ' + fmtDateY(ENTITLEMENT_STATE.expiry) + '</b> — in its grace period until <b>' + fmtDateY(ENTITLEMENT_STATE.graceUntil) + '</b>.</div>';
-      } else if (ENTITLEMENT_STATE.type !== 'partner') {
-        note = '<div class="appetite-banner" style="display:block;margin-top:10px"><b>This activation is not type "partner"</b> — the owner console stays locked until a partner-type file is applied.</div>';
+      } else if (!window.CheckpointLib.ownerConsoleMode(ENTITLEMENT_STATE.type)) {
+        note = '<div class="appetite-banner" style="display:block;margin-top:10px"><b>This activation is not a partner or MSP licence</b> — the console stays locked until a partner or MSP activation file is applied.</div>';
       }
       html = warnBanner +
         '<div class="d-kv"><span>Type</span><b>' + esc(ENTITLEMENT_STATE.type) + '</b></div>' +
@@ -1275,13 +1286,13 @@ function showModal(opts) {
       : '<p style="color:var(--paper-faint);font-size:12.5px">No clients flagged red or amber right now.</p>';
 
     var upsellHtml = upsell.length
-      ? '<div class="card" style="padding:0 10px"><table><thead><tr><th scope="col">Client</th><th scope="col">Suggested module</th><th scope="col">Readiness</th><th scope="col">Opportunity</th></tr></thead><tbody>' +
+      ? '<div class="card" style="padding:0 10px"><table><thead><tr><th scope="col">Client</th><th scope="col">Suggested module</th><th scope="col">Readiness</th>' + (isMsp() ? '' : '<th scope="col">Opportunity</th>') + '</tr></thead><tbody>' +
         upsell.slice(0, DASH_CAP).map(function (u) {
           return '<tr>' +
             '<td class="id-t"><button class="lnk" data-action="OwnerApp.partnerOpenClientDrawerByTenant" data-id="' + esc(u.tenantId) + '" style="font-weight:700">' + esc(u.name) + '</button></td>' +
             '<td>' + esc(fwName(u.moduleId)) + '</td>' +
             '<td style="font-variant-numeric:tabular-nums"><b>' + u.pct + '%</b></td>' +
-            '<td style="font-variant-numeric:tabular-nums;font-weight:700">' + (u.value == null ? '<span class="src" title="No price on file for this module — add one in Prices">Unpriced</span>' : esc(fmtMoneyFull(u.value))) + '</td>' +
+            (isMsp() ? '' : '<td style="font-variant-numeric:tabular-nums;font-weight:700">' + (u.value == null ? '<span class="src" title="No price on file for this module — add one in Prices">Unpriced</span>' : esc(fmtMoneyFull(u.value))) + '</td>') +
             '</tr>';
         }).join('') + '</tbody></table></div>' + overflowNote(upsell)
       : '<p style="color:var(--paper-faint);font-size:12.5px">No strong upsell signal yet — a client needs at least a few synced controls cross-mapped to an unlicensed framework before a suggestion appears here.</p>';
@@ -1313,16 +1324,20 @@ function showModal(opts) {
       : '<p style="color:var(--paper-faint);font-size:12.5px">Every client is on track against plan.</p>';
 
     el.innerHTML =
-      '<div class="src" style="margin-bottom:14px">As at ' + esc(fmtAsAt()) + '.</div>' +
+      '<div class="src" style="margin-bottom:14px">As at ' + esc(fmtAsAt()) + '.' + (DEMO ? ' <b>Sample data: every company here is fictional.</b>' : '') + '</div>' +
       '<div class="grid kpis" style="margin-bottom:24px">' +
       '<div class="card kpi"><div class="kpi-num"><b>' + clients.length + '</b></div><span>Clients on the roster</span></div>' +
-      '<div class="card kpi"><div class="kpi-num"><b>' + esc(fmtMoneyCompact(rev.activeAnnualRevenue)) + '</b></div><span>Active annualised revenue</span></div>' +
+      (isMsp()
+        ? '<div class="card kpi"><div class="kpi-num"><b style="color:var(--pass)">' + deliveryRows().filter(function (r) { return r.stage === 'Certified'; }).length + '</b></div><span>Certified</span></div>'
+        : '<div class="card kpi"><div class="kpi-num"><b>' + esc(fmtMoneyCompact(rev.activeAnnualRevenue)) + '</b></div><span>Active annualised revenue</span></div>') +
       '<div class="card kpi"><div class="kpi-num"><b style="color:' + (atRisk.length ? 'var(--fail)' : 'var(--pass)') + '">' + atRisk.length + '</b></div><span>Clients needing attention</span><div class="sub">Red + amber health</div></div>' +
-      '<div class="card kpi"><div class="kpi-num"><b style="color:var(--gold-light)">' + esc(fmtMoneyCompact(upsellTotal)) + '</b></div><span>Upsell opportunity</span><div class="sub">' + upsell.length + ' client(s), priced modules only</div></div>' +
+      (isMsp()
+        ? '<div class="card kpi"><div class="kpi-num"><b style="color:var(--gold-light)">' + upsell.length + '</b></div><span>Ready for another framework</span><div class="sub">From each client\'s own readiness</div></div>'
+        : '<div class="card kpi"><div class="kpi-num"><b style="color:var(--gold-light)">' + esc(fmtMoneyCompact(upsellTotal)) + '</b></div><span>Upsell opportunity</span><div class="sub">' + upsell.length + ' client(s), priced modules only</div></div>') +
       '</div>' +
       '<div class="grid dash-2" style="margin-bottom:20px">' +
       '<div><h3 style="margin-bottom:10px">Needs attention</h3>' + atRiskHtml + '</div>' +
-      '<div><h3 style="margin-bottom:10px">Upsell opportunities</h3>' + upsellHtml + '</div>' +
+      '<div><h3 style="margin-bottom:10px">' + (isMsp() ? 'Ready for another framework' : 'Upsell opportunities') + '</h3>' + upsellHtml + '</div>' +
       '</div>' +
       '<div style="margin-bottom:20px"><h3 style="margin-bottom:10px">Delivery: clients off track</h3>' + deliveryHtml + '</div>' +
       '<div><h3 style="margin-bottom:10px">Renewals due within 90 days</h3>' + dueSoonHtml + '</div>';
@@ -1383,7 +1398,7 @@ function showModal(opts) {
       'a.btn{display:inline-block;background:#BE4A1E;color:#fff;text-decoration:none;padding:5px 10px;border-radius:6px;font-size:12px;font-weight:700}.muted{color:#6B6860;font-size:12px}' +
       '@media print{body{padding:0}a.btn,.noprint{display:none}}</style></head><body>' +
       '<p class="noprint" style="text-align:right"><a class="btn" href="#" onclick="window.print();return false">Print or save as PDF</a></p>' +
-      '<h1>Portfolio report: ' + e(month) + '</h1><p class="sub">' + rows.length + ' active client' + (rows.length === 1 ? '' : 's') + ', from each client’s last sync. Generated ' + e(today) + '.</p>' +
+      '<h1>Portfolio report: ' + e(month) + '</h1><p class="sub">' + rows.length + ' active client' + (rows.length === 1 ? '' : 's') + ', from each client’s last sync. Generated ' + e(today) + '.' + (DEMO ? ' <b>Sample data: every company in this report is fictional.</b>' : '') + '</p>' +
       '<div class="kpis">' + kpi(rows.length, 'Active clients') + kpi(cert, 'Certified') + kpi(behind, 'Behind plan') + kpi(red, 'Need attention now') + kpi(iaDue, 'Internal audits in 30 days') + '</div>' +
       '<h2>Clients</h2><table><thead><tr><th>Client</th><th>Stage</th><th>Path</th><th>Annex A</th>' + (anyEss ? '<th>ASD Essentials</th>' : '') + '<th>Last sync</th><th>Needs attention</th></tr></thead><tbody>' +
       sorted.map(function (r) {
@@ -1847,7 +1862,7 @@ function showModal(opts) {
     }, 0);
     el.innerHTML =
       '<span class="chip" style="' + (redCount ? 'color:var(--fail);border-color:var(--fail)' : '') + '"><b data-count="' + redCount + '">0</b> client' + (redCount === 1 ? '' : 's') + ' red</span> ' +
-      '<span class="chip">' + renewals60.length + ' renewal' + (renewals60.length === 1 ? '' : 's') + ' in 60 days worth ' + esc(fmtMoneyCompact(renewals60Value)) + '</span> ' +
+      '<span class="chip">' + renewals60.length + ' renewal' + (renewals60.length === 1 ? '' : 's') + ' in 60 days' + (isMsp() ? '' : ' worth ' + esc(fmtMoneyCompact(renewals60Value))) + '</span> ' +
       (unknownCount ? '<span class="chip" style="color:var(--paper-faint)">' + unknownCount + ' never synced</span>' : '');
     runCountUps(el);
   }
@@ -2297,6 +2312,12 @@ function showModal(opts) {
      itself (syncError, shown in the roster's health dot) exactly as it
      always was. */
   async function syncOneClient(c, opts) {
+    /* Demo: no tenant to sign in to. Says so rather than pretending. */
+    if (DEMO) {
+      await new Promise(function (r) { setTimeout(r, 120); });
+      c.lastSynced = new Date().toISOString(); c.lastSyncedBy = 'Demo user'; c.syncError = '';
+      return { ok: true, id: c._sp, name: c.name, demo: true };
+    }
     try {
       var summary = await partnerFetchClientSummary(c.tenantId, c.sitePath, opts || {});
       c.name = summary.name || c.name;
@@ -2588,6 +2609,46 @@ function showModal(opts) {
   }
 
   /* ================= bootstrap ================= */
+  /* Shows or hides what only Compliance365's own console has. Elements
+     marked data-full-only in index.html are hidden by CSS in MSP mode. */
+  function applyMode() {
+    document.body.classList.toggle('msp-mode', isMsp());
+    var label = document.getElementById('ownerProdLabel');
+    if (label) label.textContent = isMsp() ? 'MSP Console' : 'Owner Console';
+    var badge = document.getElementById('demoBadge');
+    if (badge) badge.hidden = !DEMO;
+    document.title = (isMsp() ? 'Checkpoint MSP Console' : 'Checkpoint Owner Console') + (DEMO ? ' (sample data)' : '') + ' — Compliance365';
+    /* A tab hidden in this mode must not stay selected. */
+    var on = document.querySelector('.owner-tab.on');
+    if (on && on.hasAttribute('data-full-only') && isMsp()) OwnerApp.go('dashboard');
+  }
+
+  /* Demo: every Graph call is answered here, so nothing can reach a
+     tenant. Writes succeed in memory only (an edit shows until the page
+     is reloaded); reads fail, which nothing in demo mode makes. */
+  function installDemoGraph() {
+    var n = 0;
+    var stub = async function (path, opts) {
+      var m = opts && opts.method ? String(opts.method).toUpperCase() : 'GET';
+      if (m !== 'GET') return { id: 'demo-new-' + (++n) };
+      throw new Error('Sample data: nothing is read from Microsoft 365 in the demo');
+    };
+    window.Graph.g = stub;
+    window.Graph.gAll = function () { return stub('', {}); };
+    window.Graph.getAccount = function () { return { name: 'Demo user', username: 'demo' }; };
+  }
+  function startDemo() {
+    installDemoGraph();
+    MODE = 'msp';
+    ENTITLEMENT_STATE = { status: 'valid', type: 'msp', frameworks: ['iso27001'], tenantId: 'Sample MSP (demo)', issuedAt: todayStr(), expiry: addDaysLocal(todayStr(), 365) };
+    PARTNER_DATA = window.CheckpointLib.buildMspDemoPortfolio(todayStr());
+    applyMode();
+    renderLicensePanel();
+    showScreen('appShell');
+    refreshInsightViews();
+  }
+  function addDaysLocal(d, n) { return window.CheckpointLib.addDaysToDateStr(d, n); }
+
   function showScreen(id) {
     /* The gate screens are centred flex columns per their CSS
        (.gate{display:flex;flex-direction:column;...}); appShell is a
@@ -2614,7 +2675,7 @@ function showModal(opts) {
     var tenantRaw = _clientSettingsCacheForPanel && _clientSettingsCacheForPanel.raw;
 
     var resolved = await resolveBestActivation(acceptIds, tenantRaw);
-    var verified = !!(resolved.winner && resolved.winner.evalResult.type === 'partner');
+    var verified = !!(resolved.winner && window.CheckpointLib.ownerConsoleMode(resolved.winner.evalResult.type));
 
     /* Local-dev-only preview (never in a real build — see devflag.js) —
        lets a developer see this console's UI on a real test tenant
@@ -2633,6 +2694,8 @@ function showModal(opts) {
     busy(false);
 
     if (!verified) { showScreen('activationGate'); return; }
+    MODE = window.CheckpointLib.ownerConsoleMode(ENTITLEMENT_STATE && ENTITLEMENT_STATE.type) || 'full';
+    applyMode();
 
     busy(true);
     var found = await findExistingPartnerLists().catch(function () { return {}; });
@@ -2751,7 +2814,7 @@ function showModal(opts) {
       await afterSignIn();
     },
 
-    removeLocalLicense: function () {
+    removeLocalLicense: DEMO ? function () { toast('The sample console has no licence to remove.'); } : function () {
       removeLocalActivation();
       clearPersistenceFailure('local');
       audit('Activation removed', 'Activation', 'file', ENTITLEMENT_STATE ? ENTITLEMENT_STATE.expiry : '', 'Removed from this browser\'s local storage only.');
@@ -2759,7 +2822,10 @@ function showModal(opts) {
       renderLicensePanel();
     },
 
-    partnerRefresh: async function () { PARTNER_DATA = null; await renderConsole(); },
+    partnerRefresh: async function () {
+      if (DEMO) { PARTNER_DATA = window.CheckpointLib.buildMspDemoPortfolio(todayStr()); refreshInsightViews(); toast('Sample data reloaded'); return; }
+      PARTNER_DATA = null; await renderConsole();
+    },
 
     partnerPromptAddClient: async function () {
       var v = await showModal({
@@ -2932,7 +2998,7 @@ function showModal(opts) {
       var btn = document.getElementById('partnerSync-' + id);
       if (btn) { btn.disabled = true; btn.textContent = 'Syncing…'; }
       var r = await syncOneClient(c, {});
-      toast(r.ok ? 'Synced <b>' + esc(c.name) + '</b>' : '<b>Sync failed:</b> ' + esc(r.error));
+      toast(r.ok ? (r.demo ? 'Sample client: nothing was contacted. A real sync reads the client\'s own Checkpoint.' : 'Synced <b>' + esc(c.name) + '</b>') : '<b>Sync failed:</b> ' + esc(r.error));
       refreshInsightViews();
     },
 
@@ -3033,7 +3099,7 @@ function showModal(opts) {
       var c = (PARTNER_DATA.clients || []).find(function (x) { return x._sp === id; });
       if (!c) return;
       var ent = partnerLatestEntitlementFor(c.tenantId);
-      var annualCost = ent && ent.type === 'client' ? window.CheckpointLib.entitlementAnnualValue(ent.modules, pricesMap(), ent.agreedPrice) : null;
+      var annualCost = ent && ent.type === 'client' && !isMsp() ? window.CheckpointLib.entitlementAnnualValue(ent.modules, pricesMap(), ent.agreedPrice) : null;
       var hasAgreed = !!(ent && window.CheckpointLib.isAgreedPrice(ent.agreedPrice));
       var clausePct = (c.progress && c.progress.clauses) || {};
       var readinessRows = Object.keys(c.readinessByFw || {}).map(function (fw) {
@@ -3047,17 +3113,18 @@ function showModal(opts) {
       document.getElementById('drawer').innerHTML =
         '<button class="x" data-action="OwnerApp.closeDrawer">' + icon('close') + '</button>' +
         '<div class="id-t">' + esc(c.tenantId) + '</div><h2>' + esc(c.name) + '</h2>' +
+        (c.demo ? '<div class="chip" style="margin-bottom:10px">Sample data: fictional company</div>' : '') +
         (function () { var fl = window.CheckpointLib.clientAttentionFlags({ name: c.name, modules: ent ? ent.modules : (c.modules || []), progress: c.progress, progressHistory: c.progressHistory, lastSynced: c.lastSynced }, todayStr()); return fl.length ? '<div class="d-sec"><h4>Needs attention</h4>' + flagList(fl) + '</div>' : ''; })() +
         '<div class="d-sec"><h4>Onboarding progress</h4>' + checklistRows + '</div>' +
         '<div class="d-sec"><h4>Licence</h4>' +
         '<div class="d-kv"><span>Status</span><b>' + esc(c.status) + '</b></div>' +
         (ent ? '<div class="d-kv"><span>Type</span><b>' + esc(ent.type) + '</b></div><div class="d-kv"><span>Expiry</span><b>' + fmtDateY(ent.expiry) + '</b></div>'
-          : '<div class="d-kv"><span>Entitlement record</span><b>None — record one from the console or via the CLI\'s --record flag</b></div>') +
+          : '<div class="d-kv"><span>Entitlement record</span><b>' + (isMsp() ? 'None on file' : 'None — record one from the console or via the CLI\'s --record flag') + '</b></div>') +
         '<div class="d-kv"><span>Modules licensed (frameworks subscribed)</span><b>' + partnerModuleChips(ent ? ent.modules : []) + '</b></div>' +
         (annualCost != null ? '<div class="d-kv"><span>Annual cost</span><b>' + esc(fmtMoneyFull(annualCost)) +
           '<div class="src" style="font-weight:400">' + (hasAgreed ? 'agreed price' : 'from the price list') + '</div>' +
           '<button class="btn ghost sm" style="margin-top:4px" data-action="OwnerApp.partnerEditAgreedPrice" data-id="' + esc(ent._sp) + '">' + (hasAgreed ? 'Change' : 'Set agreed price') + '</button></b></div>' : '') +
-        (ent && ent.type === 'client' ? '<div class="d-kv"><span>Payment</span><b>' + renderPaymentCell(ent) + '</b></div>' : '') +
+        (ent && ent.type === 'client' && !isMsp() ? '<div class="d-kv"><span>Payment</span><b>' + renderPaymentCell(ent) + '</b></div>' : '') +
         (c.blocked
           ? '<div class="d-kv"><span>Access</span><b style="color:var(--fail)">Revoked' + (c.blockedAt ? ' — ' + fmtDate(c.blockedAt.slice(0, 10)) : '') + '</b></div>' + (c.blockedReason ? '<div class="src" style="margin-top:2px">Reason: ' + esc(c.blockedReason) + '</div>' : '')
           : '') +
@@ -3086,11 +3153,11 @@ function showModal(opts) {
         '<button class="btn sm" data-action="OwnerApp.partnerSyncClient" data-id="' + esc(c._sp) + '">Sync now</button>' +
         '<button class="btn ghost sm" data-action="OwnerApp.partnerEditClient" data-id="' + esc(c._sp) + '">Edit</button>' +
         '<button class="btn ghost sm" data-action="OwnerApp.partnerStatusNote" data-id="' + esc(c._sp) + '">Status note</button>' +
-        '<button class="btn ghost sm" data-action="OwnerApp.partnerPromptWelcomePack" data-id="' + esc(c._sp) + '">Send welcome pack</button>' +
+        (isMsp() ? '' : '<button class="btn ghost sm" data-action="OwnerApp.partnerPromptWelcomePack" data-id="' + esc(c._sp) + '">Send welcome pack</button>') +
         (c.rolesConfiguredAt
           ? '<button class="btn ghost sm" data-action="OwnerApp.partnerResetRolesConfigured" data-id="' + esc(c._sp) + '">Roles configured ✓ (undo)</button>'
           : '<button class="btn ghost sm" data-action="OwnerApp.partnerMarkRolesConfigured" data-id="' + esc(c._sp) + '">Mark roles configured</button>') +
-        (c.blocked
+        (isMsp() ? '' : c.blocked
           ? '<button class="btn sm" data-action="OwnerApp.partnerRestoreAccess" data-id="' + esc(c._sp) + '">Restore access</button>'
           : '<button class="btn ghost sm" style="color:var(--fail);border-color:var(--fail)" data-action="OwnerApp.partnerRevokeAccess" data-id="' + esc(c._sp) + '">Revoke access</button>') +
         '</div>';
@@ -3698,6 +3765,7 @@ function showModal(opts) {
   });
 
   (async function init() {
+    if (DEMO) { startDemo(); return; }
     var hasMsal = typeof msal !== 'undefined';
     if (!CONFIG.clientId || !hasMsal) {
       var note = document.getElementById('gateNote');
