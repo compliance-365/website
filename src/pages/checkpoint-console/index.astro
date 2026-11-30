@@ -239,11 +239,12 @@ const tourPhases = [
       Run it yourself from <strong style="color:#FAF7F1;">{fmtAud(MODULES.find((m) => m.id === 'iso27001').prices.micro)}/year</strong> per framework, or get it at no extra cost as part of a consulting engagement — same tool either way. It's provisioned in your tenant on day one, and it stays there: if you ever stop paying us or working with us, your registers, evidence and audit trail don't get walled off in our database, because there is no our database. They're already yours.
     </p>
     <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-top:2rem;">
-      <a href="#demo" class="btn-hdk-primary">Try the live demo — no sign-up</a>
+      <a href={demoUrl} target="_blank" rel="noopener" class="btn-hdk-primary">Try the live demo — no sign-up</a>
       <a href={`${base}pricing/`} class="btn-hdk-ghost">See self-serve pricing</a>
       <a href={ctaUrl} class="btn-hdk-ghost">Book a walkthrough</a>
     </div>
-    <p style="margin-top:1rem;font-size:0.9rem;color:rgba(250,247,241,.55);">Unlike many GRC platforms, nothing here is gated behind a sales call — the demo below is the actual console. Prefer the mechanics first? <a href={`${base}checkpoint-console/how-it-works/`} style="color:#F0A97F;border-bottom:1px solid rgba(240, 169, 127,.4);text-decoration:none;">See how it works, end to end →</a></p>
+    <p style="margin-top:1rem;font-size:0.9rem;color:rgba(250,247,241,.55);">Unlike many GRC platforms, nothing here is gated behind a sales call — the demo is the actual console. Prefer the mechanics first? <a href={`${base}checkpoint-console/how-it-works/`} style="color:#F0A97F;border-bottom:1px solid rgba(240, 169, 127,.4);text-decoration:none;">See how it works, end to end →</a></p>
+    <p style="margin-top:.5rem;font-size:0.9rem;color:rgba(250,247,241,.68);">Managed service provider? <a href={`${base}checkpoint-console/for-msps/`} style="color:#F0A97F;border-bottom:1px solid rgba(240, 169, 127,.4);text-decoration:none;">See Checkpoint for MSPs →</a></p>
   </div>
 </section>
 
@@ -490,10 +491,10 @@ const tourPhases = [
   <div class="container center">
     <h2>See it with your own data</h2>
     <p class="muted" style="max-width:640px;margin:1.5rem auto;">
-      Try the demo in two clicks, or book a 30-minute walkthrough and we'll run a read-only posture scan against your real tenant — you'll leave with your actual gaps, not a sales deck.
+      Try the demo in one click, or book a 30-minute walkthrough and we'll run a read-only posture scan against your real tenant — you'll leave with your actual gaps, not a sales deck.
     </p>
     <div style="display:flex;gap:1rem;flex-wrap:wrap;justify-content:center;margin-top:2rem;">
-      <a href="#demo" class="btn btn-primary large">Try the live demo</a>
+      <a href={demoUrl} target="_blank" rel="noopener" class="btn btn-primary large">Try the live demo</a>
       <a href={ctaUrl} class="btn btn-outline large">Book a walkthrough</a>
     </div>
   </div>

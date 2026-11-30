@@ -1384,9 +1384,22 @@ const faqLd = {
     s.onerror = function(){ stage.classList.add('no3d'); };
     document.head.appendChild(s);
   }
-  function wake(){
+  /* On a phone the ring sits well below the hero copy, so a first scroll
+     used to fetch ~600KB the visitor might never scroll down to. Now it
+     loads only once the visitor has interacted AND the ring is about to
+     scroll into view. */
+  var woke = false, near = !('IntersectionObserver' in window);
+  function go(){
+    if (!woke || !near) return;
     if ('requestIdleCallback' in window) requestIdleCallback(loadRing, { timeout: 500 });
     else setTimeout(loadRing, 50);
+  }
+  function wake(){ woke = true; go(); }
+  if (!near) {
+    var io = new IntersectionObserver(function(es){
+      if (es.some(function(e){ return e.isIntersecting; })) { near = true; io.disconnect(); go(); }
+    }, { rootMargin: '200px 0px' });
+    io.observe(stage);
   }
   WAKE.forEach(function(ev){ window.addEventListener(ev, wake, { capture: true, passive: true }); });
 

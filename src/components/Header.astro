@@ -55,6 +55,10 @@ const latestPosts = (await getPosts())
       <span class="brand-name">COMPLIANCE<span class="brand-365">365</span></span>
     </a>
 
+    <!-- Below 1180px the menu folds away, and with it the call button.
+         This keeps one short "Book a call" in view on phones and tablets. -->
+    <a href={ctaUrl} class="btn-cta-compact">Book a call</a>
+
     <!-- Mobile toggle -->
     <button
       class="nav-toggle"
@@ -595,6 +599,8 @@ const latestPosts = (await getPosts())
     flex-shrink: 0;
   }
 
+  .btn-cta-compact { display: none; }
+
   /* ── Mobile toggle ── */
   .nav-toggle {
     display: none;
@@ -626,7 +632,24 @@ const latestPosts = (await getPosts())
      used to wrap "Free Resources" and push the page sideways between
      1020 and 1180px. */
   @media (max-width: 1180px) {
-    .nav-toggle { display: inline-flex; }
+    .nav-toggle { display: inline-flex; flex-shrink: 0; }
+    .btn-cta-compact {
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+      margin-left: auto;
+      margin-right: -4px;
+      padding: 7px 11px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.78rem;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      text-decoration: none;
+      color: var(--on-accent, #fff);
+      background: #BE4A1E;
+    }
+    .btn-cta-compact:hover { background: #A63A12; }
     .nav {
       position: absolute;
       top: 67px;
@@ -698,6 +721,12 @@ const latestPosts = (await getPosts())
       margin-left: 0;
     }
     .nav-link.active::after { display: none; }
+  }
+
+  /* The brand, the compact call button and the menu toggle need about
+     370px; below that the button waits in the menu. */
+  @media (max-width: 369px) {
+    .btn-cta-compact { display: none; }
   }
 
   .sr-only {
