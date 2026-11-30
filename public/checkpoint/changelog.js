@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.202.0',
+    date: '2026-11-30',
+    entries: [
+      'New menu layout, Areas, in Settings, Organisation. The sidebar shows eight areas (Home, Risks and actions, Suppliers and assets, Controls, Documents, Audits and reviews, and so on) and the screens in the area you are in appear as tabs across the top of the page. Each area remembers the screen you last used. Nothing is removed: every screen, link and search result works as before.',
+      'Your current menu does not change: List stays the layout until an administrator picks Areas. The demo can be opened in Areas with a link ending &menu=areas.'
+    ]
+  },
+  {
     version: '1.201.0',
     date: '2026-11-30',
     entries: [

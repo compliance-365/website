@@ -2779,3 +2779,26 @@ button.cc-card:focus-visible{outline:2px solid var(--gold-light);outline-offset:
 .cc-card h3.cc-sub{margin-top:8px;padding-top:12px;border-top:1px solid var(--line)}
 .cc-msp{align-items:start}
 .cc-msp .cc-bar-row{grid-template-columns:minmax(0,1fr) 140px 30px}
+
+/* ===== Menu layout: Areas (1.202.0) ===============================
+   body.nav-areas, set from the per-organisation Menu layout setting.
+   Each sidebar group reads as one area entry; only the current area
+   (and the always-present Integrations and Settings) lists its
+   screens. Those screens also appear as tabs above the page heading.
+   The List layout is untouched. */
+body.nav-areas .nav-scroll .nav-group:not(.area-on):not([data-group="admin"]) > .nav-item{display:none!important}
+body.nav-areas .nav-scroll .nav-group{margin-top:2px;padding-top:0;border-top:none}
+body.nav-areas .nav-scroll .nav-group > .nav-label{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;font-size:var(--fs-2);font-weight:500;letter-spacing:0;text-transform:none;color:var(--paper-dim);padding:8px 22px;border-left:3px solid transparent}
+body.nav-areas .nav-scroll .nav-group > .nav-label::-webkit-details-marker{display:none}
+body.nav-areas .nav-scroll .nav-group > .nav-label:hover{color:var(--paper);background:var(--surface-hover)}
+body.nav-areas .nav-scroll .nav-group.area-on > .nav-label{color:var(--paper);font-weight:600}
+body.nav-areas .nav-scroll .nav-group.area-on > .nav-item{padding-left:34px}
+body.nav-areas .nav-scroll .nav-group[data-group="admin"]{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.area-tabs{display:flex;gap:2px;margin:0 0 18px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.area-tabs::-webkit-scrollbar{display:none}
+.area-tab{flex:none;background:none;border:none;border-bottom:2px solid transparent;margin-bottom:-1px;padding:8px 12px;font:inherit;font-size:var(--fs-2);color:var(--paper-dim);cursor:pointer;white-space:nowrap}
+.area-tab:hover{color:var(--paper)}
+.area-tab[aria-selected="true"]{color:var(--paper);font-weight:600;border-bottom-color:var(--gold)}
+.area-tab:focus-visible{outline:2px solid var(--gold-light);outline-offset:-2px}
+.area-tab .n{margin-left:4px;font-size:var(--fs-1);color:var(--accent-ink);font-weight:700}
+body.nav-areas summary.nav-label::before{content:none}
