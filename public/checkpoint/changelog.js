@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.200.0',
+    date: '2026-11-30',
+    entries: [
+      'A cleaner, more consistent look on every screen. Buttons come in three clear weights, so the one thing to do stands out in orange and everything else steps back. Status and severity show as a coloured dot and a word, with a diamond for Critical. Filters are simple chips, and section titles read as titles instead of orange capitals.',
+      'More of each page is your work: headings sit higher, page help is quieter, tables are more compact, and text sizes and corner shapes follow one consistent scale.',
+      'Theme now has three choices in Settings, Organisation: Dark, Light, or Match my device, which follows each person\u2019s computer and switches with it. Checkpoint stays dark until someone changes it.'
+    ]
+  },
+  {
     version: '1.199.0',
     date: '2026-11-30',
     entries: [
