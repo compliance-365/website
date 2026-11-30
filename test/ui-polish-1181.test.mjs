@@ -73,7 +73,7 @@ describe('in the demo', { skip: skipReason || false }, () => {
     const { ctx, page, errors } = await open({ width: 1440, height: 900 }, ['dash', 'risks', 'mytasks']);
     // A page seen before: the intro paragraph is hidden and lives in About this page.
     assert.equal(await page.locator('#v-dash .vhead > p').isVisible(), false);
-    assert.match(await page.locator('#v-dash .pg-about').evaluate((d) => d.textContent), /Live assurance position/);
+    assert.match(await page.locator('#v-dash .pg-about').evaluate((d) => d.textContent), /Where you are with certification and what to do next/);
     // The Dashboard has no Next step bar; Do next is the one list. The path card has one button.
     assert.equal(await page.locator('#v-dash .next-step-bar').count(), 0);
     assert.equal(await page.locator('#guidedSetup .gs-actions .btn, .gs-compact .gs-actions .btn').count(), 1);

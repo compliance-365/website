@@ -7117,6 +7117,9 @@ function showModal(opts) {
     var mode = ismsStart();
     var certified = certifiedFrameworks().length > 0;
     if (mode === 'new' || mode === 'done' || (!mode && certified)) { el.style.display = 'none'; el.innerHTML = ''; return; }
+    /* Never answered, but already well into building from scratch: the
+       question no longer applies, so it stops taking up the Dashboard. */
+    if (!mode && window.CheckpointLib.ismsTransferQuestionStale({ partsDone: guidedBuildPartsDone(), approvedDocs: (window._docs || S.documents || []).filter(function (d) { return d && /approved/i.test(d.status || ''); }).length })) { el.style.display = 'none'; el.innerHTML = ''; return; }
     el.style.display = '';
     if (!mode) {
       el.innerHTML = '<h3>Already running a certified ISMS?</h3>' +
@@ -7203,9 +7206,9 @@ function showModal(opts) {
     var gNext = gst && gst.items.find(function (i) { return !i.done; });
     var pct = gb.pct;
     el.innerHTML = '<div class="gs-compact"><div class="gs-compact-main"><h3>Your path to certification</h3>' +
-      '<div class="gs-stage"><b>Stage ' + gst.n + ' of ' + gb.stages.length + ': ' + esc(gst.title) + '</b></div>' +
+      '<div class="gs-stage"><b>Part ' + gst.n + ' of ' + gb.stages.length + ': ' + esc(gst.title) + '</b></div>' +
       '<div class="gs-bar"><i style="width:' + pct + '%"></i></div>' +
-      '<span class="src">Week ' + plan.week + ' of your plan · ' + gb.pct + '% built · ' + gb.stages.filter(function (x) { return x.done; }).length + ' of ' + gb.stages.length + ' stages done' + (lateMs.length ? ' · <span style="color:var(--fail)">' + lateMs.length + ' milestone' + (lateMs.length === 1 ? '' : 's') + ' late</span>' : plan.behind.length ? ' · <span style="color:var(--fail)">' + plan.behind.length + ' behind plan</span>' : ' · on plan') + (plan.target ? ' · Stage 1 target ' + fmtDate(plan.target) : ' · Stage 1 ready by ' + fmtDate(readyBy)) + '</span>' +
+      '<span class="src">Week ' + plan.week + ' of your plan · ' + gb.pct + '% built · ' + gb.stages.filter(function (x) { return x.done; }).length + ' of ' + gb.stages.length + ' parts done' + (lateMs.length ? ' · <span style="color:var(--fail)">' + lateMs.length + ' milestone' + (lateMs.length === 1 ? '' : 's') + ' late</span>' : plan.behind.length ? ' · <span style="color:var(--fail)">' + plan.behind.length + ' behind plan</span>' : ' · on plan') + (plan.target ? ' · Stage 1 audit target ' + fmtDate(plan.target) : ' · ready for the Stage 1 audit by ' + fmtDate(readyBy)) + '</span>' +
       '<div class="gs-next"><b>Next:</b> ' + esc(gNext ? gNext.label : next.label) + '</div></div>' +
       '<div class="gs-actions"><button class="btn sm" data-action="App.openBuild">Continue</button></div></div>' +
       '<details class="gs-detail"' + (window._gsOpen ? ' open' : '') + ' data-toggle-key="_gsOpen"><summary class="src">The plan and all ' + steps.length + ' steps</summary>' + stepperHtml + nextHtml + listHtml + '</details>';
@@ -7600,8 +7603,8 @@ function showModal(opts) {
       return '<button class="dh-tile" data-action="' + action + '"' + (id ? ' data-id="' + id + '"' : '') + '><b' + (tone ? ' style="color:' + tone + '"' : '') + '>' + value + '</b><span>' + esc(label) + '</span><span class="src">' + esc(sub) + '</span></button>';
     };
     el.innerHTML =
-      tile(ready == null ? '—' : ready + '<small>%</small>', 'Ready for ' + (fw ? fwName(fw) : 'certification'), 'Applicable controls implemented', '', 'App.goSoaFw', fw || '') +
-      tile(health ? health.score + '<small>/100</small>' : '—', 'ISMS health', health && health.factors[0] ? health.factors[0].label : 'Nothing has lapsed', health ? (health.band === 'good' ? 'var(--pass)' : health.band === 'watch' ? 'var(--warn)' : 'var(--fail)') : '', 'App.go', 'clauses') +
+      tile(ready == null ? '—' : ready + '<small>%</small>', 'Ready for ' + (fw ? fwName(fw) : 'certification'), 'Controls in place', '', 'App.goSoaFw', fw || '') +
+      tile(health ? health.score + '<small>/100</small>' : '—', 'Security programme health', health && health.factors[0] ? health.factors[0].label : 'Nothing is overdue', health ? (health.band === 'good' ? 'var(--pass)' : health.band === 'watch' ? 'var(--warn)' : 'var(--fail)') : '', 'App.go', 'clauses') +
       tile(na ? L.daysBetweenDateStr(today, na.date) + '<small> days</small>' : '—', 'Next audit', na ? na.label + ', ' + fmtDate(na.date) : 'None booked', '', 'App.go', 'audits') +
       tile(String(mine), 'Waiting on you', mine ? 'In My tasks' : 'Nothing assigned to you', mine ? 'var(--warn)' : '', 'App.go', 'mytasks');
   }
@@ -7686,6 +7689,10 @@ function showModal(opts) {
       ack: { label: 'Send the approved policies to staff to acknowledge', why: 'Everyone confirms they have read the policies that apply to them (Clause 7.3).', done: !!((S.attestations || []).length && !waiting.length), detail: waiting.length ? waiting.length + ' approved polic' + (waiting.length === 1 ? 'y' : 'ies') + ' not sent yet' : !(S.attestations || []).length ? 'Nothing sent yet' : '' }
     };
   }
+  /* Build parts finished so far (0 if the build cannot be worked out). */
+  function guidedBuildPartsDone() {
+    try { return buildState().stages.filter(function (x) { return x.done; }).length; } catch (e) { return 0; }
+  }
   function buildState(steps) {
     return window.CheckpointLib.guidedBuild(steps || gettingStartedSteps(), buildExtras());
   }
@@ -7709,10 +7716,10 @@ function showModal(opts) {
     el.innerHTML = '<div class="gb">' +
       '<ol class="gb-stages">' + b.stages.map(function (x, i) {
         return '<li><button class="gb-stage' + (i === idx ? ' on' : '') + (x.done ? ' done' : '') + (i === b.current && !b.complete ? ' cur' : '') + '" data-action="App.openBuild" data-id="' + i + '"' + (i === idx ? ' aria-current="step"' : '') + '>' +
-          '<span class="gb-n" aria-hidden="true">' + (x.done ? icon('check') : x.n) + '</span><span>' + esc(x.title) + '<span class="sr-only">' + (x.done ? ', done' : i === b.current ? ', current stage' : '') + '</span></span></button></li>';
+          '<span class="gb-n" aria-hidden="true">' + (x.done ? icon('check') : x.n) + '</span><span>' + esc(x.title) + '<span class="sr-only">' + (x.done ? ', done' : i === b.current ? ', current part' : '') + '</span></span></button></li>';
       }).join('') + '</ol>' +
       '<div class="gb-panel card">' +
-        '<p class="gb-kicker">Stage ' + st.n + ' of ' + b.stages.length + (st.done ? ' · done' : '') + ' · ' + b.pct + '% of the build complete</p>' +
+        '<p class="gb-kicker">Part ' + st.n + ' of ' + b.stages.length + (st.done ? ' · done' : '') + ' · ' + b.pct + '% of the build complete</p>' +
         '<h2>' + esc(st.title) + '</h2><p class="gb-plain">' + esc(st.plain) + '</p>' +
         '<ul class="gb-items">' + st.items.map(function (it) {
           return '<li class="' + (it.done ? 'done' : it === nextItem ? 'now' : '') + '"><span class="gb-tick" aria-hidden="true">' + (it.done ? icon('check') : '') + '</span>' +
@@ -7720,7 +7727,7 @@ function showModal(opts) {
             '<span class="src">' + esc(it.why) + (it.detail ? ' ' + esc(it.detail) + '.' : '') + '</span></div>' +
             (it.done || ro ? '' : buildItemButton(it, it === nextItem)) + '</li>';
         }).join('') + '</ul>' +
-        '<div class="gb-clauses"><span class="src">This stage completes ISO 27001 clause' + (st.clauses.length === 1 ? '' : 's') + ':</span> ' +
+        '<div class="gb-clauses"><span class="src">This part completes ISO 27001 clause' + (st.clauses.length === 1 ? '' : 's') + ':</span> ' +
           st.clauses.map(function (code) {
             var c = clauses.find(function (x) { return x.id === code; });
             if (!c) return '<span class="chip">' + esc(code) + '</span>';
@@ -8190,8 +8197,8 @@ function showModal(opts) {
          strip read as the calmest one. */
       '<div class="card kpi" data-action="App.goRisksSeverity" data-id="HighCritical"><div class="kpi-num"><b data-count="' + crit + '" style="color:' + (crit ? 'var(--fail)' : 'var(--gold-light)') + '">' + crit + '</b>' + critTrendHtml + '</div><span>High / critical residual risks</span><div class="sub">' + S.risks.filter(function (r) { return r.status !== 'Closed'; }).length + ' open risks total</div></div>' +
       '<div class="card kpi" data-action="App.goActionsFilter" data-id="Overdue"><div class="kpi-num"><b data-count="' + od + '" style="color:' + (od ? 'var(--fail)' : 'var(--gold-light)') + '">' + od + '</b>' + odTrendHtml + '</div><span>Overdue actions</span><div class="sub">' + (od ? ('0–7d: ' + b1 + ' · 8–30d: ' + b2 + ' · 30+d: ' + b3) : openActs.length + ' open actions') + '</div></div>' +
-      '<div class="card kpi" data-action="App.go" data-id="soa"><div class="kpi-num"><b data-count="' + overdueControls + '" style="color:' + (overdueControls ? 'var(--fail)' : 'var(--gold-light)') + '">' + overdueControls + '</b></div><span>Controls overdue for review</span><div class="sub">Implemented, not re-verified within cadence — <a href="#" data-action="App.go" data-id="soa" style="color:inherit;text-decoration:underline">open the SoA →</a></div></div>' +
-      '<div class="card kpi" data-action="App.go" data-id="soa"><div class="kpi-num"><b data-count="' + unjustifiedExclusions + '" style="color:' + (unjustifiedExclusions ? 'var(--fail)' : 'var(--gold-light)') + '">' + unjustifiedExclusions + '</b></div><span>Exclusions missing justification</span><div class="sub">Auditors check this first — <a href="#" data-action="App.go" data-id="soa" style="color:inherit;text-decoration:underline">open the SoA →</a></div></div>';
+      '<div class="card kpi" data-action="App.go" data-id="soa"><div class="kpi-num"><b data-count="' + overdueControls + '" style="color:' + (overdueControls ? 'var(--fail)' : 'var(--gold-light)') + '">' + overdueControls + '</b></div><span>Controls due for a re-check</span><div class="sub">In place, but not checked again on schedule — <a href="#" data-action="App.go" data-id="soa" style="color:inherit;text-decoration:underline">open the SoA →</a></div></div>' +
+      '<div class="card kpi" data-action="App.go" data-id="soa"><div class="kpi-num"><b data-count="' + unjustifiedExclusions + '" style="color:' + (unjustifiedExclusions ? 'var(--fail)' : 'var(--gold-light)') + '">' + unjustifiedExclusions + '</b></div><span>Controls left out with no reason given</span><div class="sub">An auditor checks this first — <a href="#" data-action="App.go" data-id="soa" style="color:inherit;text-decoration:underline">open the SoA →</a></div></div>';
     runCountUps(document.getElementById('kpiRow'));
     runCountUps(document.getElementById('kpiRowOps'));
     updateFavicon();
