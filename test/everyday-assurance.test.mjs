@@ -174,7 +174,11 @@ describe('in the browser', { skip: skipReason || false }, () => {
     await page.goto(baseUrl + '/checkpoint/index.html?demo=1', { waitUntil: 'networkidle' });
     await page.waitForSelector('#nextActionsList .dn-row');
     const gaps = await page.locator('#nextActionsCard').innerText();
-    assert.match(gaps, /Do next[\s\S]*Requirement/i);
+    assert.match(gaps, /Do next/i);
+    // Lapsed requirements are ranked into the list (some sit under "N more").
+    // Until 1.199.0 the card's blurb said "lapsed requirements", which hid
+    // whether a Requirement row was really there; check the rows themselves.
+    assert.match(await page.locator('#nextActionsList').textContent(), /Requirement/);
     await page.locator('#nextActionsList .dn-row button').first().click();
     await page.waitForTimeout(200);
     assert.ok(!(await page.locator('#v-dash').evaluate((e) => e.classList.contains('on'))), 'the fix button opens the page that fixes it');

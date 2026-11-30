@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.199.0',
+    date: '2026-11-30',
+    entries: [
+      'The Dashboard speaks plainer English: \u201cControls in place\u201d, \u201cSecurity programme health\u201d, \u201cControls due for a re-check\u201d and \u201cControls left out with no reason given\u201d replace the auditor terms, and Do next is simply your next steps, most important first.',
+      'The guided build is counted in parts (\u201cPart 2 of 10\u201d) so it is no longer confused with the Stage 1 and Stage 2 certification audits, and the plan says when you will be ready for the Stage 1 audit.',
+      'The \u201cAlready running a certified ISMS?\u201d question stops showing once you are clearly building from scratch (two parts of the build done, or a document approved), so it no longer takes up the Dashboard.'
+    ]
+  },
+  {
     version: '1.198.0',
     date: '2026-11-29',
     entries: [

@@ -1078,7 +1078,8 @@ describe('a control\'s exclusion justification can actually be written, not just
     // anywhere" check while throwing at render time.
     assert.match(fnMatch[1], /var unjustifiedExclusions = entitledFrameworks\(\)/, 'renderDash() no longer computes an unjustified-exclusions count — this was added so the gap is an ambient dashboard signal, not something only discovered while generating an Auditor Pack');
     assert.match(fnMatch[1], /!c\.app && !c\.just/, 'the unjustified-exclusions count no longer filters on "not applicable and no justification" — check the filter predicate wasn\'t changed to something that no longer matches an actual exclusion gap');
-    assert.match(fnMatch[1], /Exclusions missing justification/, 'the Dashboard KPI row no longer shows the "Exclusions missing justification" tile');
+    // 1.199.0: the tile now reads "Controls left out with no reason given" (plain English).
+    assert.match(fnMatch[1], /Controls left out with no reason given/, 'the Dashboard KPI row no longer shows the exclusions-without-a-reason tile');
   });
 });
 

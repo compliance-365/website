@@ -77,7 +77,7 @@ describe('in the browser', { skip: skipReason || false }, () => {
     await page.goto(baseUrl + '/checkpoint/index.html?demo=1', { waitUntil: 'networkidle' });
     await page.waitForSelector('#dashHeadline .dh-tile');
     const head = await page.locator('#dashHeadline').innerText();
-    assert.match(head, /Ready for ISO 27001[\s\S]*ISMS health[\s\S]*Next audit[\s\S]*Waiting on you/i);
+    assert.match(head, /Ready for ISO 27001[\s\S]*Security programme health[\s\S]*Next audit[\s\S]*Waiting on you/i);
     assert.match(await page.locator('#nextActionsCard').innerText(), /Do next/i);
     assert.ok(await page.locator('#nextActionsList > .dn-row').count() <= 5, 'five at most before "more"');
     assert.equal(await page.locator('#appetiteBanner').isVisible(), false, 'folded into Do next');

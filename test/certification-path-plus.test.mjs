@@ -174,7 +174,7 @@ describe('in the browser', { skip: skipReason || false }, () => {
     await page.fill('#modalBox input[type=date]', target);
     await confirm(page);
     await page.waitForTimeout(300);
-    assert.match(await page.locator('#gettingStartedCard .gs-compact').innerText(), /Stage 1 target/);
+    assert.match(await page.locator('#gettingStartedCard .gs-compact').innerText(), /Stage 1 audit target|ready for the Stage 1 audit by/);
     await page.evaluate(() => { document.querySelector('#gettingStartedCard details.gs-detail').open = true; });
     const ms = await page.locator('#gettingStartedCard .gs-ms').innerText();
     assert.match(ms, /Working back from Stage 1 on[\s\S]*The ISMS documented[\s\S]*Internal audit completed[\s\S]*Management review held[\s\S]*Ready for Stage 1/);

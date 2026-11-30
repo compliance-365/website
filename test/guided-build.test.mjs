@@ -77,11 +77,11 @@ describe('in the browser', { skip: skipReason || false }, () => {
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.goto(baseUrl + '/checkpoint/index.html?demo=1', { waitUntil: 'networkidle' });
     await page.waitForTimeout(500);
-    assert.match(await page.locator('#gettingStartedCard .gs-compact').innerText(), /Stage \d+ of 10: [\s\S]*Week \d+ of your plan[\s\S]*Next:/);
+    assert.match(await page.locator('#gettingStartedCard .gs-compact').innerText(), /Part \d+ of 10: [\s\S]*Week \d+ of your plan[\s\S]*Next:/);
     await page.click('#gettingStartedCard [data-action="App.openBuild"]');
     await page.waitForSelector('#buildBody .gb-panel');
     assert.equal(await page.locator('#buildBody .gb-stage').count(), 10);
-    assert.match(await page.locator('.gb-panel').innerText(), /Stage \d+ of 10[\s\S]*This stage completes ISO 27001 clause/i);
+    assert.match(await page.locator('.gb-panel').innerText(), /Part \d+ of 10[\s\S]*This part completes ISO 27001 clause/i);
     // Stage 3: the risk framework, a top management decision.
     await page.click('.gb-stage >> nth=2');
     const panel = page.locator('.gb-panel');
