@@ -1248,6 +1248,45 @@ function showModal(opts) {
      at DASH_CAP rows with an explicit "+N more" note — never a silent
      truncation that reads as "that's everything." */
   var DASH_CAP = 6;
+  /* Command centre (1.201.0): client health as a picture. A stacked
+     bar of red / amber / green / not yet known across the whole roster,
+     then the clients in the worst shape, each with its posture score as
+     a bar and its recorded trend. Ordering and trend come from
+     CheckpointLib.clientHealthBars and scoreSparkline (tested). */
+  function clientHealthChartHtml(withHealth) {
+    var L = window.CheckpointLib;
+    var counts = { red: 0, amber: 0, green: 0, unknown: 0 };
+    withHealth.forEach(function (r) { var k = counts[r.health.color] != null ? r.health.color : 'unknown'; counts[k]++; });
+    var total = withHealth.length || 1;
+    var seg = [['red', 'Red'], ['amber', 'Amber'], ['green', 'Green'], ['unknown', 'Not yet known']].filter(function (s) { return counts[s[0]]; });
+    var bar = '<div class="cc-hb-stack" role="img" aria-label="' + seg.map(function (s) { return counts[s[0]] + ' ' + s[1].toLowerCase(); }).join(', ') + '">' +
+      seg.map(function (s) { return '<i class="cc-hb-' + s[0] + '" style="flex-grow:' + counts[s[0]] + '"></i>'; }).join('') + '</div>' +
+      '<div class="cc-hb-keys">' + seg.map(function (s) { return '<span><i class="cc-hb-' + s[0] + '"></i>' + counts[s[0]] + ' ' + esc(s[1].toLowerCase()) + ' (' + Math.round(counts[s[0]] * 100 / total) + '%)</span>'; }).join('') + '</div>';
+    /* Where clients are on the path, largest group first. */
+    var stages = {};
+    deliveryRows().forEach(function (r) { stages[r.stage] = (stages[r.stage] || 0) + 1; });
+    var stageList = Object.keys(stages).sort(function (a, b) { return stages[b] - stages[a] || a.localeCompare(b); }).slice(0, 6);
+    var stageMax = stageList.length ? stages[stageList[0]] : 1;
+    var stageHtml = stageList.length ? '<h3 class="cc-sub">Where clients are</h3>' + stageList.map(function (s) {
+      return '<div class="cc-bar-row"><span>' + esc(s) + '</span><span class="cc-bar"><i style="width:' + Math.round(stages[s] * 100 / stageMax) + '%"></i></span><b>' + stages[s] + '</b></div>';
+    }).join('') : '';
+    var rows = L.clientHealthBars(withHealth.map(function (r) { return { name: r.c.name, score: r.c.score, health: r.health.color, scoreHistory: r.c.scoreHistory, _sp: r.c._sp }; }), 8);
+    var bySp = {}; withHealth.forEach(function (r) { bySp[r.c.name] = r.c._sp; });
+    var list = rows.length ? rows.map(function (r) {
+      var hs = r.history.map(function (h) { return Number(h.score); });
+      var sp = L.scoreSparkline(r.history, 64, 20, 2, hs.length ? [Math.min.apply(null, hs) - 5, Math.max.apply(null, hs) + 5] : null);
+      return '<div class="cc-hb-row"><i class="dot cc-hb-' + (r.health || 'unknown') + '"></i>' +
+        '<button class="lnk" data-action="OwnerApp.partnerOpenClientDrawer" data-id="' + esc(bySp[r.name] || '') + '">' + esc(r.name) + '</button>' +
+        '<span class="cc-bar"><i style="width:' + r.score + '%"></i></span><b>' + r.score + '</b>' +
+        '<svg class="cc-hb-spark" viewBox="0 0 64 20" aria-hidden="true">' + (sp.n > 1 ? '<path d="' + sp.line + '" class="cc-spark-line"/>' : '') + '</svg>' +
+        '<span class="cc-hb-change">' + (r.change > 0 ? '+' + r.change : r.change < 0 ? String(r.change) : '') + '</span></div>';
+    }).join('') : '<p class="src">No posture scores synced yet.</p>';
+    return '<div class="grid dash-2 cc-msp" id="ccClientHealth" style="margin-bottom:20px">' +
+      '<div class="card cc-card"><h3>Client health</h3>' + bar + stageHtml + '</div>' +
+      '<div class="card cc-card"><h3>Lowest posture scores <span class="src">worst health first</span></h3>' + list + '</div>' +
+      '</div>';
+  }
+
   function renderDashboard() {
     var el = document.getElementById('ownerDashboardWrap');
     if (!el) return;
@@ -1335,6 +1374,7 @@ function showModal(opts) {
         ? '<div class="card kpi"><div class="kpi-num"><b style="color:var(--gold-light)">' + upsell.length + '</b></div><span>Ready for another framework</span><div class="sub">From each client\'s own readiness</div></div>'
         : '<div class="card kpi"><div class="kpi-num"><b style="color:var(--gold-light)">' + esc(fmtMoneyCompact(upsellTotal)) + '</b></div><span>Upsell opportunity</span><div class="sub">' + upsell.length + ' client(s), priced modules only</div></div>') +
       '</div>' +
+      clientHealthChartHtml(withHealth) +
       '<div class="grid dash-2" style="margin-bottom:20px">' +
       '<div><h3 style="margin-bottom:10px">Needs attention</h3>' + atRiskHtml + '</div>' +
       '<div><h3 style="margin-bottom:10px">' + (isMsp() ? 'Ready for another framework' : 'Upsell opportunities') + '</h3>' + upsellHtml + '</div>' +
