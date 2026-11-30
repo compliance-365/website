@@ -972,7 +972,7 @@ function showModal(opts) {
     'addIncident', 'updateIncidentDetails', 'recordIncidentAssessment', 'closeIncident',
     'addCalItem', 'completeCalItem', 'editCalItem', 'setupOperatingRhythm', 'regenerateForPractice', 'adoptSuggestedObjectives', 'adoptSuggestedOpportunities', 'planAuditProgramme', 'annexAcceptScanProven', 'setAuditResult', 'setAuditNote', 'fileReviewMinutes', 'fileAuditReport', 'fileClauseSnapshots', 'toggleOwnerDigest', 'sendOwnerRemindersNow', 'requestAnnexEvidence', 'bookCertificationAudit', 'grantAuditorAccess', 'removeAuditorAccess', 'setRiskAppetite', 'setScanCadence',
     'toggleDigestEnabled', 'setDigestFrequency', 'saveDigestRecipients', 'sendDigestNow',
-    'toggleSod', 'setDispTargetLevel', 'setDispIrapIsm', 'raiseIrapFinding', 'toggleSoc2Category', 'setNistDepth', 'setSoc2ReportType', 'setSoc2ObservationStart', 'setThreshold', 'toggleFeature', 'toggleLightTheme',
+    'toggleSod', 'setDispTargetLevel', 'setDispIrapIsm', 'raiseIrapFinding', 'toggleSoc2Category', 'setNistDepth', 'setSoc2ReportType', 'setSoc2ObservationStart', 'setThreshold', 'toggleFeature', 'toggleLightTheme', 'setThemeMode',
     'toggleThreatIntelStack',
     'toggleEntitlement', 'acknowledgeAlert', 'runScan', 'runScanFromDash', 'setE8TargetLevel', 'toggleE8How',
     'confirmE8Suggestion', 'dismissE8Suggestion', 'confirmIs18Suggestion', 'dismissIs18Suggestion',
@@ -6883,7 +6883,7 @@ function showModal(opts) {
       var cert = all[fw];
       if (!cert || !cert.issued) {
         return '<div class="card" style="margin-bottom:16px"><h3>' + esc(fwName(fw)) + '</h3>' +
-          '<p style="color:var(--paper-dim);font-size:12.5px">Not certified yet. Once the certification body issues the certificate, record it here and Checkpoint schedules the rest of the three-year cycle.</p>' +
+          '<p style="color:var(--paper-dim);font-size:var(--fs-2)">Not certified yet. Once the certification body issues the certificate, record it here and Checkpoint schedules the rest of the three-year cycle.</p>' +
           (fw === 'iso27001' || fw === 'iso42001' ? certGateHtml(fw) : '') +
           '<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn sm" data-action="App.certApplication" data-id="' + fw + '">Application form answers</button><button class="btn ghost sm" data-action="App.bookCertificationAudit" data-id="' + fw + '">Book Stage 1 / Stage 2</button><button class="btn ghost sm" data-action="App.go" data-id="auditor">Auditor access</button><button class="btn ghost sm" data-action="App.recordCertificate" data-id="' + fw + '">Record certificate</button></div>' +
           '<p class="src" style="margin-top:8px">Application form answers fills in what the certification body\u2019s application asks (scope, people, suppliers, legal requirements and the complexity factors that set the audit time) from your ISMS.</p></div>';
@@ -6897,7 +6897,7 @@ function showModal(opts) {
       }).join('');
       return '<div class="card" style="margin-bottom:16px">' +
         '<div class="fw-admin-row"><div><h3 style="margin:0">' + esc(fwName(fw)) + ' — certified</h3>' +
-        '<p style="color:var(--paper-dim);font-size:12.5px;margin:4px 0 0">' + esc(cert.body || 'Certification body not recorded') + (cert.number ? ' · certificate ' + esc(cert.number) : '') +
+        '<p style="color:var(--paper-dim);font-size:var(--fs-2);margin:4px 0 0">' + esc(cert.body || 'Certification body not recorded') + (cert.number ? ' · certificate ' + esc(cert.number) : '') +
         ' · issued ' + fmtDateY(cert.issued) + ' · expires ' + fmtDateY(cyc.expires) + (cyc.expiresDays !== null ? ' (' + (cyc.expiresDays >= 0 ? cyc.expiresDays + ' days' : 'expired') + ')' : '') + '</p>' +
         (cert.scope ? '<p class="src" style="margin:4px 0 0">Scope: ' + esc(cert.scope) + '</p>' : '') +
         '</div><button class="btn ghost sm" data-action="App.recordCertificate" data-id="' + fw + '">Edit</button></div>' +
@@ -6935,7 +6935,7 @@ function showModal(opts) {
     el.style.display = '';
     el.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">' +
         '<div><h3 style="margin-bottom:4px">What Checkpoint did in the last 12 months</h3>' +
-        '<p style="margin:0;color:var(--paper-dim);font-size:13px">About <b style="color:var(--paper)">' + v.hours + ' hour' + (v.hours === 1 ? '' : 's') + '</b> of compliance work, estimated conservatively.</p></div>' +
+        '<p style="margin:0;color:var(--paper-dim);font-size:var(--fs-2)">About <b style="color:var(--paper)">' + v.hours + ' hour' + (v.hours === 1 ? '' : 's') + '</b> of compliance work, estimated conservatively.</p></div>' +
         '<button class="btn ghost sm" data-action="App.copyValueSummary">Copy summary</button>' +
       '</div>' +
       '<table class="tbl" style="margin-top:10px"><thead><tr><th>Work</th><th>Count</th><th>Hours</th></tr></thead><tbody>' +
@@ -7186,11 +7186,11 @@ function showModal(opts) {
     var planHtml = msHtml + '<div style="margin:0 0 12px"><p class="src" style="margin:0 0 6px"><b>Week ' + plan.week + ' of your plan</b> (' + fmtDate(plan.weekStart) + ' to ' + fmtDate(plan.weekEnd) + '). ' + (plan.target ? 'Stage 1 target ' : 'Ready for Stage 1 by ') + fmtDate(readyBy) + ' on this plan.</p>' +
       (plan.behind.length ? '<div class="src" style="color:var(--fail);margin:6px 0 2px">Behind plan (' + plan.behind.length + ')</div>' + plan.behind.filter(function (x) { return x.id !== next.id; }).slice(0, 4).map(planRow).join('') : '') +
       (plan.thisWeek.length ? '<div class="src" style="margin:6px 0 2px">Due this week</div>' + plan.thisWeek.filter(function (x) { return x.id !== next.id; }).map(planRow).join('') : '') + '</div>';
-    var nextHtml = planHtml + '<div class="gs-row" style="border:1px solid var(--gold);border-radius:10px;padding:12px 14px;margin-bottom:12px">' +
+    var nextHtml = planHtml + '<div class="gs-row" style="border:1px solid var(--gold);border-radius:var(--r-md);padding:12px 14px;margin-bottom:12px">' +
       '<span class="gs-check"></span>' +
       '<div class="gs-text"><b>Next: ' + esc(next.label) + '</b><span>' + esc(next.why) + (next.detail ? ' — ' + esc(next.detail) + '.' : '') + '</span></div>' +
       pathStepButton(next, true) + '</div>';
-    var listHtml = '<details style="margin-top:4px"><summary style="cursor:pointer;color:var(--paper-dim);font-size:12.5px">All ' + steps.length + ' steps</summary>' +
+    var listHtml = '<details style="margin-top:4px"><summary style="cursor:pointer;color:var(--paper-dim);font-size:var(--fs-2)">All ' + steps.length + ' steps</summary>' +
       steps.map(function (s) {
         return '<div class="gs-row' + (s.done ? ' done' : '') + '">' +
           '<span class="gs-check">' + (s.done ? icon('check') : '') + '</span>' +
@@ -7288,7 +7288,7 @@ function showModal(opts) {
     var wrap = document.getElementById('monitorSetupPanel');
     if (!wrap) return;
     if (Store.kind !== 'sharepoint') {
-      wrap.innerHTML = '<p style="color:var(--paper-dim);font-size:12.5px">Demo mode has no tenant to deploy the monitor into — this guide fills itself in from live tenant data once you sign in for real.</p>';
+      wrap.innerHTML = '<p style="color:var(--paper-dim);font-size:var(--fs-2)">Demo mode has no tenant to deploy the monitor into — this guide fills itself in from live tenant data once you sign in for real.</p>';
       return;
     }
     var acc = Graph.getAccount();
@@ -7311,7 +7311,7 @@ function showModal(opts) {
       copyRow('List prefix', listPrefix, 'msListPrefix') +
       copyRow('Site ID (for the grant request below)', siteId, 'msSiteId');
 
-    var permsHtml = '<pre id="msPerms" style="white-space:pre-wrap;font-size:11px;background:var(--surface-2);border-radius:6px;padding:8px;margin:6px 0">' +
+    var permsHtml = '<pre id="msPerms" style="white-space:pre-wrap;font-size:var(--fs-1);background:var(--surface-2);border-radius:var(--r-sm);padding:8px;margin:6px 0">' +
       esc(window.CheckpointLib.MONITOR_APP_PERMISSIONS.join('\n')) + '</pre>' +
       '<button class="btn ghost sm" data-action="App.copyEl" data-id="msPerms">Copy permission list</button>';
 
@@ -7320,7 +7320,7 @@ function showModal(opts) {
     var grantHtml =
       '<div class="d-kv" style="padding:0 0 6px"><span>App registration Client ID (from step 1, once created)</span></div>' +
       '<input type="text" value="' + esc(clientId) + '" placeholder="paste the Application (client) ID here" aria-label="App registration Client ID" data-change-action="App.setMonitorClientId" style="width:100%;margin-bottom:6px">' +
-      '<pre id="msGrant" style="white-space:pre-wrap;font-size:11px;background:var(--surface-2);border-radius:6px;padding:8px;margin:6px 0">' + esc(grantSnippet) + '</pre>' +
+      '<pre id="msGrant" style="white-space:pre-wrap;font-size:var(--fs-1);background:var(--surface-2);border-radius:var(--r-sm);padding:8px;margin:6px 0">' + esc(grantSnippet) + '</pre>' +
       '<button class="btn ghost sm" data-action="App.copyEl" data-id="msGrant">Copy request</button>';
 
     var STEPS = [
@@ -7336,17 +7336,17 @@ function showModal(opts) {
       var checked = forced || !!state[s.key];
       return '<label style="display:flex;gap:8px;align-items:flex-start;padding:5px 0">' +
         '<input type="checkbox" data-change-action="App.toggleMonitorSetupStep" data-id="' + s.key + '"' + (checked ? ' checked' : '') + (forced ? ' disabled' : '') + ' style="margin-top:3px">' +
-        '<span style="font-size:12.5px;color:' + (checked ? 'var(--paper-dim)' : 'var(--paper)') + ';' + (checked ? 'text-decoration:line-through' : '') + '">' + esc(s.label) + '</span></label>';
+        '<span style="font-size:var(--fs-2);color:' + (checked ? 'var(--paper-dim)' : 'var(--paper)') + ';' + (checked ? 'text-decoration:line-through' : '') + '">' + esc(s.label) + '</span></label>';
     }).join('');
 
     var deployUrl = 'https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fcompliance-365%2Fwebsite%2Fmain%2Fpublic%2Fcheckpoint%2Fazure%2Fazuredeploy.json';
     var readmeUrl = 'https://github.com/compliance-365/website/blob/main/public/checkpoint/azure/README.md';
 
     wrap.innerHTML =
-      '<p style="color:var(--paper-dim);font-size:12.5px;margin:2px 0 10px">No automated scans recorded yet. Deploying the scheduled monitor keeps posture current in this tenant with nobody signed in — six steps, and Checkpoint fills in what it already knows below. <a href="' + readmeUrl + '" target="_blank" rel="noopener" style="color:var(--gold-light)">Full reference →</a></p>' +
-      '<details><summary style="cursor:pointer;font-size:12.5px;color:var(--gold-light);margin-bottom:8px">Values you’ll need</summary>' + valuesHtml + '</details>' +
-      '<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12.5px;color:var(--gold-light);margin-bottom:8px">Permissions to add (step 2)</summary>' + permsHtml + '</details>' +
-      '<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12.5px;color:var(--gold-light);margin-bottom:8px">Sites.Selected grant request (step 3)</summary>' + grantHtml + '</details>' +
+      '<p style="color:var(--paper-dim);font-size:var(--fs-2);margin:2px 0 10px">No automated scans recorded yet. Deploying the scheduled monitor keeps posture current in this tenant with nobody signed in — six steps, and Checkpoint fills in what it already knows below. <a href="' + readmeUrl + '" target="_blank" rel="noopener" style="color:var(--gold-light)">Full reference →</a></p>' +
+      '<details><summary style="cursor:pointer;font-size:var(--fs-2);color:var(--gold-light);margin-bottom:8px">Values you’ll need</summary>' + valuesHtml + '</details>' +
+      '<details style="margin-top:8px"><summary style="cursor:pointer;font-size:var(--fs-2);color:var(--gold-light);margin-bottom:8px">Permissions to add (step 2)</summary>' + permsHtml + '</details>' +
+      '<details style="margin-top:8px"><summary style="cursor:pointer;font-size:var(--fs-2);color:var(--gold-light);margin-bottom:8px">Sites.Selected grant request (step 3)</summary>' + grantHtml + '</details>' +
       '<div style="margin-top:10px">' + stepsHtml + '</div>' +
       '<div style="margin-top:10px"><a class="btn sm" href="' + deployUrl + '" target="_blank" rel="noopener">Deploy to Azure →</a></div>';
   }
@@ -8387,10 +8387,10 @@ function showModal(opts) {
               '<button class="btn ghost sm" data-action="App.acknowledgeAlert" data-id="' + a.id + '">Acknowledge</button>' +
               '</div>' +
               '<div class="d-kv" style="padding:2px 0"><span>' + esc(a.prev) + ' → <b style="color:' + driftColor + '">' + esc(a.next) + '</b></span><span>detected ' + fmtDate(a.detected) + '</span></div>' +
-              (a.note ? '<div style="color:var(--paper-dim);font-size:11.5px;margin-top:2px">' + esc(a.note) + '</div>' : '') +
+              (a.note ? '<div style="color:var(--paper-dim);font-size:var(--fs-1);margin-top:2px">' + esc(a.note) + '</div>' : '') +
             '</div>';
           }).join('')
-        : '<p style="color:var(--paper-dim);font-size:12.5px">No drift detected since your last scan.</p>';
+        : '<p style="color:var(--paper-dim);font-size:var(--fs-2)">No drift detected since your last scan.</p>';
     }
 
     /* governance card — internal audit programme + management review cadence */
@@ -8513,7 +8513,7 @@ function showModal(opts) {
     var data = window.CheckpointLib.fingerprintFromRows(fingerprintRowsFor(activeFw));
     var svgWrap = document.getElementById('fpSvgWrap');
     if (svgWrap) {
-      svgWrap.innerHTML = data.total ? window.ReportEngine.charts.fingerprint(data, { interactive: true, palette: 'app' }) : '<p style="color:var(--paper-faint);font-size:12.5px">No applicable controls yet for ' + esc(fwName(activeFw)) + '.</p>';
+      svgWrap.innerHTML = data.total ? window.ReportEngine.charts.fingerprint(data, { interactive: true, palette: 'app' }) : '<p style="color:var(--paper-faint);font-size:var(--fs-2)">No applicable controls yet for ' + esc(fwName(activeFw)) + '.</p>';
       initSvgTooltip(svgWrap);
       runCountUps(svgWrap);
     }
@@ -8963,7 +8963,7 @@ function showModal(opts) {
           var fws = (r.mappedTo || []).reduce(function (acc, m) { if (m.fw !== r.fw && acc.indexOf(m.fw) === -1) acc.push(m.fw); return acc; }, []);
           return '<div class="cx-row"><div><b>' + esc(r.id) + '</b> ' + esc(r.t || '') + '<div class="src">' + esc(r.st || 'Not started') + ' · also counts for ' + esc(fws.slice(0, 3).map(fwName).join(', ') + (fws.length > 3 ? ' and ' + (fws.length - 3) + ' more' : '')) + '</div></div><b class="cx-n">+' + fws.length + '</b></div>';
         }).join('')
-      : '<p style="color:var(--paper-faint);font-size:12.5px;margin:0">' + (entitled.length > 1 ? 'Every control with cross-framework value is already implemented.' : 'Enable a second framework to see which controls satisfy more than one.') + '</p>';
+      : '<p style="color:var(--paper-faint);font-size:var(--fs-2);margin:0">' + (entitled.length > 1 ? 'Every control with cross-framework value is already implemented.' : 'Enable a second framework to see which controls satisfy more than one.') + '</p>';
   }
 
   /* One check's display state, shared by the row renderer and the
@@ -9368,7 +9368,7 @@ function showModal(opts) {
     var head = '<h3>How an attacker could get in</h3><p class="src" style="margin:0 0 10px">Common routes into a Microsoft 365 organisation, built from this scan. A path shows when every link in it has a failing or partial check: a likely route, not evidence of a compromise. Technique IDs are from MITRE ATT&amp;CK.</p>';
     if (!m.paths.length) { el.innerHTML = '<div class="card">' + head + '<p style="margin:0">No complete path in this scan: each one has at least one link your settings already break.</p></div>'; return; }
     var chk = function (id) { return '<button class="chip st-Intreatment" style="cursor:pointer;background:transparent" data-action="App.openCheck" data-id="' + esc(id) + '">' + esc(checkLabel(id)) + '</button>'; };
-    var fix = m.fixFirst ? '<div class="gs-row" style="border:1px solid var(--gold);border-radius:10px;padding:10px 12px;margin-bottom:10px"><div class="gs-text"><b>Fix first: ' + esc(checkLabel(m.fixFirst.check)) + '</b><span>' + esc(attackFixFirstText(m.fixFirst, m.paths.length)) + '</span></div>' +
+    var fix = m.fixFirst ? '<div class="gs-row" style="border:1px solid var(--gold);border-radius:var(--r-md);padding:10px 12px;margin-bottom:10px"><div class="gs-text"><b>Fix first: ' + esc(checkLabel(m.fixFirst.check)) + '</b><span>' + esc(attackFixFirstText(m.fixFirst, m.paths.length)) + '</span></div>' +
       '<button class="btn sm" data-action="App.openCheck" data-id="' + esc(m.fixFirst.check) + '">Open the check</button></div>' : '';
     el.innerHTML = '<div class="card">' + head + fix + m.paths.map(function (p) {
       return '<details style="border-top:1px solid var(--line);padding:8px 0"><summary style="cursor:pointer"><span class="chip sev-' + (p.severity === 'High' ? 'High' : 'Medium') + '">' + p.severity + '</span> <b>' + esc(p.title) + '</b></summary>' +
@@ -9424,7 +9424,7 @@ function showModal(opts) {
     var el = document.getElementById('coverageRows');
     if (!el) return;
     if (!CAP) {
-      el.innerHTML = '<p style="color:var(--paper-faint);font-size:12.5px">Coverage check hasn\'t run yet.</p>';
+      el.innerHTML = '<p style="color:var(--paper-faint);font-size:var(--fs-2)">Coverage check hasn\'t run yet.</p>';
       return;
     }
     var keys = CAPABILITY_KEYS;
@@ -9468,7 +9468,7 @@ function showModal(opts) {
     }
     rowsEl.innerHTML = results.map(function (r) {
       return '<tr><td><span class="chip ' + (r.pass ? 'st-Implemented' : 'st-Open') + '">' + (r.pass ? 'Pass' : 'Fail') + '</span></td>' +
-        '<td>' + esc(r.group) + '</td><td>' + esc(r.name) + '</td><td style="color:var(--paper-faint);font-size:11.5px">' + esc(r.detail || '') + '</td></tr>';
+        '<td>' + esc(r.group) + '</td><td>' + esc(r.name) + '</td><td style="color:var(--paper-faint);font-size:var(--fs-1)">' + esc(r.detail || '') + '</td></tr>';
     }).join('');
   }
 
@@ -9492,7 +9492,7 @@ function showModal(opts) {
             (READONLY ? '' : '<button class="btn sm" data-action="App.aiLinkInterpreted" data-id="' + esc(m.code) + '">Link as evidence</button>') +
             '</div>';
         }).join('')
-      : '<p style="color:var(--paper-dim);font-size:12.5px">No control in ' + esc(fwName(d.fw)) + ' was proposed for this artefact. That is a real answer, not a failure — evidence that maps to nothing you have in scope is evidence for something else.</p>';
+      : '<p style="color:var(--paper-dim);font-size:var(--fs-2)">No control in ' + esc(fwName(d.fw)) + ' was proposed for this artefact. That is a real answer, not a failure — evidence that maps to nothing you have in scope is evidence for something else.</p>';
     el.innerHTML = '<div class="card" style="margin-top:16px">' +
       '<div class="chip st-Intreatment" style="margin-bottom:8px">' + esc(disclaimer) + '</div>' +
       '<h3>' + esc(d.name) + '</h3>' +
@@ -9502,7 +9502,7 @@ function showModal(opts) {
       (d.droppedCount ? '<div class="d-kv"><span>Discarded</span><b>' + d.droppedCount + ' proposed code' + (d.droppedCount === 1 ? '' : 's') + ' that do not exist in your register</b></div>' : '') +
       mapped +
       '<div class="card" style="margin-top:14px;border-color:rgba(224,138,110,.35)"><h4 style="margin-bottom:6px">What this artefact does NOT evidence</h4>' +
-      '<p style="font-size:12.5px;color:var(--paper-dim);line-height:1.7">' + esc(d.gaps) + '</p></div>' +
+      '<p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.7">' + esc(d.gaps) + '</p></div>' +
       '<button class="btn ghost sm" style="margin-top:12px" data-action="App.aiClearInterpretation">Clear</button>' +
       '</div>';
   }
@@ -9694,7 +9694,7 @@ function showModal(opts) {
     var groups = proposalGroups();
     renderScanSummary();
     if (!groups.length) {
-      w.innerHTML = S.lastResults ? '<div class="card" style="color:var(--paper-dim);font-size:13px">No new findings require risk treatment. The register already covers the current posture.</div>' : '';
+      w.innerHTML = S.lastResults ? '<div class="card" style="color:var(--paper-dim);font-size:var(--fs-2)">No new findings require risk treatment. The register already covers the current posture.</div>' : '';
       return;
     }
     var aiOn = !!(S.entitlements && S.entitlements.ai);
@@ -10089,7 +10089,7 @@ function showModal(opts) {
     var groups = _leaverGroups || [];
     var body;
     if (!groups.length) {
-      body = '<p style="color:var(--paper-dim);font-size:13px">' + icon('check') + ' Every owner is an active person in Microsoft 365, or a team.</p>';
+      body = '<p style="color:var(--paper-dim);font-size:var(--fs-2)">' + icon('check') + ' Every owner is an active person in Microsoft 365, or a team.</p>';
     } else {
       body = groups.map(function (g, i) {
         var byKind = {};
@@ -10106,7 +10106,7 @@ function showModal(opts) {
     document.getElementById('drawer').innerHTML =
       '<button class="x" data-action="App.closeDrawer">' + icon('close') + '</button>' +
       '<div class="id-t">A.5.11 Return of assets · A.6.5 Responsibilities after termination</div><h2>Owners who have left</h2>' +
-      '<p style="font-size:12.5px;color:var(--paper-dim);line-height:1.6">Owners whose Microsoft 365 account is disabled, across risks, actions, suppliers, assets, requirements, controls, clauses, objectives and activities. Hand each person’s items to someone else in one step; every change is logged against the record.</p>' + body;
+      '<p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.6">Owners whose Microsoft 365 account is disabled, across risks, actions, suppliers, assets, requirements, controls, clauses, objectives and activities. Hand each person’s items to someone else in one step; every change is logged against the record.</p>' + body;
   }
 
   async function finishCalItem(c, rdef, evidenceUrl, markImplemented) {
@@ -10336,7 +10336,7 @@ function showModal(opts) {
     document.getElementById('drawer').innerHTML =
       '<button class="x" data-action="App.closeDrawer">' + icon('close') + '</button>' +
       '<div class="id-t">A.5.18 Access rights · A.8.2 Privileged access · A.6.5 Leavers</div><h2>Access review</h2>' +
-      '<p style="font-size:12.5px;color:var(--paper-dim);line-height:1.6">Who still has access, and whether they should. Checkpoint reads Microsoft 365 and never changes it: removals become actions for your administrator.</p>' + body;
+      '<p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.6">Who still has access, and whether they should. Checkpoint reads Microsoft 365 and never changes it: removals become actions for your administrator.</p>' + body;
   }
   async function accessReviewBulk(k, mode) {
     var r = openAccessReview();
@@ -10410,7 +10410,7 @@ function showModal(opts) {
     }
     document.getElementById('drawer').innerHTML = '<button class="x" data-action="App.closeDrawer">' + icon('close') + '</button>' +
       '<div class="id-t">A.8.32 Change management</div><h2>Change sample</h2>' +
-      '<p style="font-size:12.5px;color:var(--paper-dim);line-height:1.6">The sample an auditor draws: merged pull requests, each checked for an approval by someone other than its author, passing checks, and a link to the request behind it. From the GitHub collector, read-only.</p>' + body;
+      '<p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.6">The sample an auditor draws: merged pull requests, each checked for an approval by someone other than its author, passing checks, and a link to the request behind it. From the GitHub collector, read-only.</p>' + body;
   }
 
   /* ===== Phishing simulation follow-up (A.6.3) =====
@@ -10453,7 +10453,7 @@ function showModal(opts) {
     document.getElementById('drawer').innerHTML =
       '<button class="x" data-action="App.closeDrawer">' + icon('close') + '</button>' +
       '<div class="id-t">A.8.13 Information backup</div><h2>Restore tests</h2>' +
-      '<p style="font-size:12.5px;color:var(--paper-dim);line-height:1.6">An auditor asks for proof that backups can be restored, not just that they run. Test one data set at a time; Checkpoint suggests which, checks the result against its recovery objectives, and files the record as evidence.</p>' +
+      '<p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.6">An auditor asks for proof that backups can be restored, not just that they run. Test one data set at a time; Checkpoint suggests which, checks the result against its recovery objectives, and files the record as evidence.</p>' +
       '<div class="d-sec"><h4>Data sets · ' + cov.tested + ' of ' + cov.total + ' tested in the last year</h4>' +
       '<table class="ar-table"><thead><tr><th scope="col">Data set</th><th scope="col">Recover within</th><th scope="col">Last test</th></tr></thead><tbody>' +
       cov.rows.map(function (r) {
@@ -10542,7 +10542,7 @@ function showModal(opts) {
     document.getElementById('drawer').innerHTML =
       '<button class="x" data-action="App.closeDrawer">' + icon('close') + '</button>' +
       '<div class="id-t">Annual review · ' + (it ? q.length + ' to go' : 'done') + (done ? ' · ' + done + ' reviewed this session' : '') + '</div><h2>Review register</h2>' +
-      '<p style="font-size:12.5px;color:var(--paper-dim);line-height:1.6">Your documents say these registers are reviewed at least once a year. Step through each record not reviewed in the last 12 months, oldest first. <b>Keep</b> records today as its review date, and every decision is logged.</p>' +
+      '<p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.6">Your documents say these registers are reviewed at least once a year. Step through each record not reviewed in the last 12 months, oldest first. <b>Keep</b> records today as its review date, and every decision is logged.</p>' +
       tabs + card;
   }
 
@@ -10558,7 +10558,7 @@ function showModal(opts) {
   function recordHistoryHtml(type, ids, limit) {
     var all = window.CheckpointLib.recordHistory(S.auditLog || [], type, ids);
     var rows = limit ? all.slice(0, limit) : all;
-    if (!rows.length) return '<div class="d-sec"><h4>History</h4><p style="font-size:12.5px;color:var(--paper-dim)">No changes logged yet. From now on every change is recorded here, from the tamper-evident audit log.</p></div>';
+    if (!rows.length) return '<div class="d-sec"><h4>History</h4><p style="font-size:var(--fs-2);color:var(--paper-dim)">No changes logged yet. From now on every change is recorded here, from the tamper-evident audit log.</p></div>';
     return '<div class="d-sec"><h4>History' + (all.length > 1 ? ' (' + all.length + ')' : '') + '</h4>' + rows.map(function (e) {
       return '<div class="d-kv hist-row"><span>' + fmtDate(String(e.entryDateTime || '').slice(0, 10)) + '<div class="src">' + esc(e.actor || '') + '</div></span>' +
         '<b>' + esc(e.action) + (e.before || e.after ? '<div class="src">' + (e.before ? esc(e.before) + ' → ' : '') + esc(e.after || '') + '</div>' : '') + '</b></div>';
@@ -11219,7 +11219,7 @@ function showModal(opts) {
         return '<div class="d-kv"><span>' + esc(q.label) + '</span><b' + (flag[q.id] ? ' style="color:var(--' + flag[q.id] + ')"' : '') + '>' + (flag[q.id] ? icon('flag') + ' ' : '') + val +
           (notes[q.id] ? '<span class="src" style="display:block;font-weight:400;margin-top:2px;white-space:normal">\u201c' + esc(notes[q.id]) + '\u201d</span>' : '') + '</b></div>';
       }).join('');
-      return qRows ? '<div style="margin-top:8px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--paper-faint)">' + esc(sec.label) + '</div>' + qRows : '';
+      return qRows ? '<div style="margin-top:8px;font-size:var(--fs-1);letter-spacing:.08em;text-transform:uppercase;color:var(--paper-faint)">' + esc(sec.label) + '</div>' + qRows : '';
     }).join('');
     var aiTierHtml = '';
     if (a.usesAi === 'Yes') {
@@ -11639,12 +11639,12 @@ function showModal(opts) {
       var qs = window.CheckpointLib.AI_ACT_QUESTIONS.filter(function (q) { return q.tier === g.tier; });
       var checkedCount = qs.filter(function (q) { return existingAnswers && existingAnswers[q.id]; }).length;
       return '<details class="aiact-group"' + (checkedCount ? ' open' : '') + ' style="margin-bottom:6px">' +
-        '<summary style="cursor:pointer;font-size:11px;font-weight:700;color:var(--paper-dim);text-transform:uppercase;letter-spacing:.03em;padding:4px 0">' +
+        '<summary style="cursor:pointer;font-size:var(--fs-1);font-weight:700;color:var(--paper-dim);text-transform:uppercase;letter-spacing:.03em;padding:4px 0">' +
         esc(g.label) + (checkedCount ? ' <span style="color:var(--gold-light);text-transform:none;letter-spacing:normal">— ' + checkedCount + ' checked</span>' : '') +
         '</summary><div style="padding-top:2px">' +
         qs.map(function (q) {
           var checked = existingAnswers && existingAnswers[q.id] ? ' checked' : '';
-          return '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--paper-dim);margin-bottom:4px;cursor:pointer">' +
+          return '<label style="display:flex;gap:8px;align-items:flex-start;font-size:var(--fs-2);color:var(--paper-dim);margin-bottom:4px;cursor:pointer">' +
             '<input type="checkbox" data-change-action="App.recomputeAiActSuggestion" data-qid="' + q.id + '" style="margin-top:2px"' + checked + '>' +
             '<span><b style="color:var(--paper)">' + esc(q.clause) + '</b> — ' + esc(q.label) + '</span></label>';
         }).join('') + '</div></details>';
@@ -12141,7 +12141,7 @@ function showModal(opts) {
     var sorted = (a.exceptions || []).slice().sort(function (x, y) { return x.date < y.date ? 1 : x.date > y.date ? -1 : 0; });
     var shown = sorted.slice(0, 10);
     return '<div class="d-sec"><h4>Assurance exceptions</h4>' +
-      '<p style="font-size:12.5px;color:var(--paper-dim);line-height:1.6">' + esc(a.basis) + '</p>' +
+      '<p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.6">' + esc(a.basis) + '</p>' +
       shown.map(function (ex) {
         var lbl = ex.result === 'fail' ? 'Fail' : ex.result === 'review' ? 'Review' : ex.result;
         var cls = ex.result === 'fail' ? 'st-Open' : 'st-Intreatment';
@@ -13808,7 +13808,7 @@ function showModal(opts) {
     rows.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
     return '<div class="card" style="padding:6px 16px;margin-top:16px"><h3 class="my-group">Done <span class="src">' + rows.length + '</span></h3>' +
       rows.slice(0, 8).map(function (r) {
-        return '<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);font-size:13px"><div><span class="src">' + esc(r.kind) + '</span><div style="color:var(--paper)">' + esc(r.title) + '</div></div><span class="src" style="flex:0 0 auto">' + icon('check') + ' ' + fmtDate(r.date) + '</span></div>';
+        return '<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);font-size:var(--fs-2)"><div><span class="src">' + esc(r.kind) + '</span><div style="color:var(--paper)">' + esc(r.title) + '</div></div><span class="src" style="flex:0 0 auto">' + icon('check') + ' ' + fmtDate(r.date) + '</span></div>';
       }).join('') + '</div>';
   }
   function renderMyTasks() {
@@ -13856,7 +13856,7 @@ function showModal(opts) {
        practitioner's, not something they can act on. */
     var progressCard = RESTRICTED_ACCESS ? '' :
       '<div class="card" style="padding:14px 16px;margin-bottom:16px"><b>Progress towards certification</b>' +
-      '<div style="height:10px;border-radius:6px;background:var(--line);margin:8px 0 4px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:var(--gold)"></div></div>' +
+      '<div style="height:10px;border-radius:var(--r-sm);background:var(--line);margin:8px 0 4px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:var(--gold)"></div></div>' +
       '<span class="src">' + done + ' of ' + steps.length + ' steps done (' + pct + '%)</span></div>';
     el.innerHTML = settings + progressCard +
       '<div class="card" style="padding:6px 16px">' +
@@ -13923,7 +13923,7 @@ function showModal(opts) {
       admin = '<div class="card" style="padding:14px 16px"><h3 style="margin:0 0 6px">Auditor access</h3>' +
         '<p class="src" style="margin:0 0 10px">Give the certification body’s auditor read-only access for the audit window. Checkpoint tells you what to set up and reminds you to remove it afterwards.</p>' +
         (rows.length ? rows.map(function (a) {
-          return '<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:13px"><div><b>' + esc(a.name || a.email) + '</b> <span class="src">' + esc(a.email) + (a.body ? ' · ' + esc(a.body) : '') + ' · ' + (a.from ? fmtDate(a.from) + ' to ' : 'until ') + fmtDate(a.to) + '</span>' +
+          return '<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:var(--fs-2)"><div><b>' + esc(a.name || a.email) + '</b> <span class="src">' + esc(a.email) + (a.body ? ' · ' + esc(a.body) : '') + ' · ' + (a.from ? fmtDate(a.from) + ' to ' : 'until ') + fmtDate(a.to) + '</span>' +
             '<div class="src" style="' + (a.state === 'expired' ? 'color:var(--fail)' : '') + '">' + ({ active: 'Active', upcoming: 'Not started yet', expired: 'Window ended: remove their access now' })[a.state] + '</div></div>' +
             '<button class="btn ghost sm" data-action="App.removeAuditorAccess" data-id="' + esc(a.email) + '">Remove</button></div>';
         }).join('') : '<p class="src">No auditor has access.</p>') +
@@ -14146,7 +14146,7 @@ function showModal(opts) {
     var v = window.CheckpointLib.auditRequestView(S.auditRequests || [], new Date().toISOString().slice(0, 10));
     var chip = { overdue: '<span class="chip st-Open">Overdue</span>', open: '<span class="chip st-Inprogress">Open</span>', answered: '<span class="chip st-Implemented">Answered</span>', closed: '<span class="chip st-Notstarted">Closed</span>' };
     var rows = v.rows.map(function (r) {
-      return '<div style="padding:10px 0;border-top:1px solid var(--line);font-size:13px">' +
+      return '<div style="padding:10px 0;border-top:1px solid var(--line);font-size:var(--fs-2)">' +
         '<div style="display:flex;gap:10px;justify-content:space-between;align-items:flex-start"><div><span class="id-t">' + esc(r.id) + '</span> <b>' + esc(r.title) + '</b> ' + chip[r.state] +
         '<div class="src">' + (r.requestedBy ? esc(r.requestedBy) + ' · ' : '') + 'asked ' + fmtDate(r.requested) + (r.due ? ' · due ' + fmtDate(r.due) : '') + (r.owner ? ' · ' + esc(r.owner) : '') + '</div>' +
         (r.request && r.request !== r.title ? '<div style="color:var(--paper-dim);margin-top:4px">' + esc(r.request) + '</div>' : '') +
@@ -14832,7 +14832,7 @@ function showModal(opts) {
       var docs = tcDocs();
       dRows.innerHTML = docs.length ? docs.map(function (d, i) {
         return '<div class="d-kv"><span>' + esc(d.name) + ' <span class="src">— ' + (d.access === 'public' && d.url ? 'public' : 'on request') + '</span></span><button class="btn ghost sm" data-action="App.removeTrustDoc" data-id="' + i + '">Remove</button></div>';
-      }).join('') : '<p style="color:var(--paper-faint);font-size:12.5px">No documents listed yet. Add your certificate, policies, or a penetration test summary; mark sensitive ones "on request".</p>';
+      }).join('') : '<p style="color:var(--paper-faint);font-size:var(--fs-2)">No documents listed yet. Add your certificate, policies, or a penetration test summary; mark sensitive ones "on request".</p>';
     }
 
     var vRows = document.getElementById('tcVendorRows');
@@ -14840,7 +14840,7 @@ function showModal(opts) {
       var vendors = S.vendors || [];
       vRows.innerHTML = vendors.length ? vendors.map(function (v) {
         return '<div class="d-kv"><span>' + esc(v.name) + ' <span class="src">— ' + esc(v.service) + '</span></span><button class="toggle' + (v.publicListed ? ' on' : '') + '" role="switch" aria-checked="' + (v.publicListed ? 'true' : 'false') + '" aria-label="' + esc(v.name + ' publicly listed') + '" data-action="App.toggleVendorPublicListed" data-id="' + v.id + '"></button></div>';
-      }).join('') : '<p style="color:var(--paper-faint);font-size:12.5px">No suppliers in the register yet.</p>';
+      }).join('') : '<p style="color:var(--paper-faint);font-size:var(--fs-2)">No suppliers in the register yet.</p>';
     }
   }
 
@@ -15534,7 +15534,7 @@ function showModal(opts) {
         if (!READONLY && e.schedule) acts.push('<button class="btn ghost sm" data-action="App.setupOperatingRhythm">Schedule it</button>');
         if (e.overdue) acts.push('<button class="btn ghost sm" data-action="App.go" data-id="calendar">Open the calendar</button>');
         return '<div class="proposed-card"><h4>' + esc(d.name) + ' <span class="chip ' + (DOC_STATUS_CLASS[d.status] || 'st-Proposed') + '">' + esc(d.status) + '</span></h4>' +
-          '<ul style="margin:4px 0 8px 18px;font-size:12.5px;color:var(--paper-dim);line-height:1.6">' + e.lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' + acts.join(' ') + '</div>';
+          '<ul style="margin:4px 0 8px 18px;font-size:var(--fs-2);color:var(--paper-dim);line-height:1.6">' + e.lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' + acts.join(' ') + '</div>';
       }).join('');
   }
 
@@ -15713,15 +15713,15 @@ function showModal(opts) {
       return String(r.upn || '').toLowerCase() === String(upn).toLowerCase() && r.status === 'Acknowledged';
     });
     if (!upn) {
-      box.innerHTML = '<p style="font-size:13px;color:var(--paper-faint);margin:0">Sign in to see the policies assigned to you.</p>';
+      box.innerHTML = '<p style="font-size:var(--fs-2);color:var(--paper-faint);margin:0">Sign in to see the policies assigned to you.</p>';
       return;
     }
     if (!mine.length) {
-      box.innerHTML = '<p style="font-size:13px;color:var(--pass);margin:0">' + icon('check') + ' Nothing outstanding — you have acknowledged every policy assigned to you' +
+      box.innerHTML = '<p style="font-size:var(--fs-2);color:var(--pass);margin:0">' + icon('check') + ' Nothing outstanding — you have acknowledged every policy assigned to you' +
         (done.length ? ' (' + done.length + ' on record).' : '.') + '</p>';
       return;
     }
-    box.innerHTML = '<p style="font-size:12.5px;color:var(--paper-dim);margin:0 0 12px">' + mine.length + ' polic' + (mine.length === 1 ? 'y needs' : 'ies need') +
+    box.innerHTML = '<p style="font-size:var(--fs-2);color:var(--paper-dim);margin:0 0 12px">' + mine.length + ' polic' + (mine.length === 1 ? 'y needs' : 'ies need') +
       ' your acknowledgement. Read each one, then confirm — your name and the date are recorded against that exact version.</p>' +
       mine.map(function (r) {
         return '<div class="d-kv" style="align-items:center;gap:12px;flex-wrap:wrap">' +
@@ -15846,7 +15846,7 @@ function showModal(opts) {
     var list = policiesAwaitingAcknowledgement();
     card.style.display = list.length ? '' : 'none';
     if (!list.length) { body.innerHTML = ''; return; }
-    body.innerHTML = '<p style="font-size:12.5px;color:var(--paper-dim);margin:0 0 10px">An auditor asks how staff know about each policy. These approved versions have not been sent for acknowledgement yet. Once sent, Checkpoint chases anyone outstanding every week until everyone has acknowledged.</p>' +
+    body.innerHTML = '<p style="font-size:var(--fs-2);color:var(--paper-dim);margin:0 0 10px">An auditor asks how staff know about each policy. These approved versions have not been sent for acknowledgement yet. Once sent, Checkpoint chases anyone outstanding every week until everyone has acknowledged.</p>' +
       list.map(function (p) {
         return '<div class="d-kv ack-row" style="align-items:center;gap:12px;flex-wrap:wrap">' +
           '<span style="flex:1;min-width:200px;color:var(--paper)">' + esc(String(p.name).replace(/\.html$/i, '')) + ' <span class="src">v' + esc(p.version || '—') + '</span>' +
@@ -15924,18 +15924,18 @@ function showModal(opts) {
     var box = document.getElementById('myTrainingBody');
     if (!box) return;
     var upn = myUpn();
-    if (!upn) { box.innerHTML = '<p style="font-size:13px;color:var(--paper-faint);margin:0">Sign in to see the training assigned to you.</p>'; return; }
+    if (!upn) { box.innerHTML = '<p style="font-size:var(--fs-2);color:var(--paper-faint);margin:0">Sign in to see the training assigned to you.</p>'; return; }
     var mine = myOutstandingTraining();
     var done = (S.training || []).filter(function (t) {
       return String(t.upn || '').toLowerCase() === String(upn).toLowerCase() && t.status === 'Completed';
     });
     if (!mine.length) {
-      box.innerHTML = '<p style="font-size:13px;color:var(--pass);margin:0">' + icon('check') + ' Nothing outstanding — you have completed every course assigned to you' +
+      box.innerHTML = '<p style="font-size:var(--fs-2);color:var(--pass);margin:0">' + icon('check') + ' Nothing outstanding — you have completed every course assigned to you' +
         (done.length ? ' (' + done.length + ' on record).' : '.') + '</p>';
       return;
     }
     var today = new Date().toISOString().slice(0, 10);
-    box.innerHTML = '<p style="font-size:12.5px;color:var(--paper-dim);margin:0 0 12px">' + mine.length + ' course' + (mine.length === 1 ? '' : 's') +
+    box.innerHTML = '<p style="font-size:var(--fs-2);color:var(--paper-dim);margin:0 0 12px">' + mine.length + ' course' + (mine.length === 1 ? '' : 's') +
       ' assigned to you. Each ends in a short comprehension check — you can retake it as many times as you need.</p>' +
       mine.map(function (t) {
         var c = courseById(t.courseId);
@@ -15956,7 +15956,7 @@ function showModal(opts) {
     if (!el) return;
     var courses = coursesForTenant();
     if (!courses.length) {
-      el.innerHTML = '<p style="font-size:12.5px;color:var(--paper-faint)">No courses match this tenant\'s licensed frameworks.</p>';
+      el.innerHTML = '<p style="font-size:var(--fs-2);color:var(--paper-faint)">No courses match this tenant\'s licensed frameworks.</p>';
       return;
     }
     el.innerHTML = courses.map(function (c) {
@@ -16864,7 +16864,7 @@ function showModal(opts) {
         '<td>' + esc(o.owner || '—') + '</td>' +
         '<td style="color:' + (overdue ? 'var(--fail)' : 'inherit') + '">' + fmtDate(o.due) + (overdue ? ' ' + icon('flag') : '') + '</td>' +
         '<td><span class="chip ' + objectiveStatusCls(o.status) + '">' + esc(o.status) + '</span></td>' +
-        '<td style="color:var(--paper-dim);font-size:12px">' + esc(o.notes || '—') + '</td>' +
+        '<td style="color:var(--paper-dim);font-size:var(--fs-2)">' + esc(o.notes || '—') + '</td>' +
         '<td style="white-space:nowrap"><button class="btn ghost sm" data-action="App.editObjective" data-id="' + esc(o.id) + '">Edit</button></td></tr>';
     }).join('');
     revealRows(wrap);
@@ -17261,7 +17261,7 @@ function showModal(opts) {
     var cls = function (v) { return v === 'Yes' ? 'st-Implemented' : v === 'No' ? 'st-Notstarted' : 'st-Intreatment'; };
     wrap.innerHTML = list.map(function (r) {
       return '<tr><td class="src">' + esc(r.id) + '</td>' +
-        '<td style="color:var(--paper);max-width:380px">' + esc(r.title) + '<div class="src">' + esc(r.type) + (r.jurisdiction ? ' · ' + esc(r.jurisdiction) : '') + '</div>' + (r.requirement ? '<div style="font-size:12px;color:var(--paper-dim);margin-top:3px">' + esc(r.requirement) + '</div>' : '') + '</td>' +
+        '<td style="color:var(--paper);max-width:380px">' + esc(r.title) + '<div class="src">' + esc(r.type) + (r.jurisdiction ? ' · ' + esc(r.jurisdiction) : '') + '</div>' + (r.requirement ? '<div style="font-size:var(--fs-2);color:var(--paper-dim);margin-top:3px">' + esc(r.requirement) + '</div>' : '') + '</td>' +
         '<td><span class="chip ' + cls(r.applies) + '">' + esc(r.applies) + '</span></td>' +
         '<td>' + (r.owner ? esc(r.owner) : (r.applies === 'No' ? '—' : '<span class="verify-stale">' + icon('flag') + ' None</span>')) + '</td>' +
         '<td class="src">' + esc((r.controls || []).join(', ') || '—') + '</td>' +
@@ -17592,8 +17592,8 @@ function showModal(opts) {
     var count = function (fn) { return items.filter(fn).length; };
     var aiReady = !!(S.entitlements && S.entitlements.ai) && (function () { var c = aiGetConfig(); return c.enabled && c.endpoint && c.deployment; })();
     var aiNote = (S.entitlements && S.entitlements.ai)
-      ? (aiReady ? '<button class="btn ghost sm" id="qrAiBtn" data-action="App.qrDraftWithAi">Draft with AI</button>' : '<span style="font-size:12px;color:var(--paper-faint)">AI drafting is available once the AI assistant is configured (AI tools).</span>')
-      : '<span style="font-size:12px;color:var(--paper-faint)">The AI add-on can draft prose for the remaining answers from this same evidence.</span>';
+      ? (aiReady ? '<button class="btn ghost sm" id="qrAiBtn" data-action="App.qrDraftWithAi">Draft with AI</button>' : '<span style="font-size:var(--fs-2);color:var(--paper-faint)">AI drafting is available once the AI assistant is configured (AI tools).</span>')
+      : '<span style="font-size:var(--fs-2);color:var(--paper-faint)">The AI add-on can draft prose for the remaining answers from this same evidence.</span>';
     el.innerHTML =
       '<div class="grid kpis" style="margin:0 0 16px">' +
         kpiTile({ value: items.length, label: 'Questions', sub: _qr.customer ? _qr.customer : 'this questionnaire' }) +
@@ -17613,7 +17613,7 @@ function showModal(opts) {
           '<td style="color:var(--paper);max-width:320px">' + esc(it.question) +
             (it.topics.length ? '<div class="src" style="margin-top:4px">' + esc(it.topics.join(' · ')) + '</div>' : '') + '</td>' +
           '<td><span class="chip ' + qrVerdictCls(it.verdict) + '">' + esc(it.verdict) + '</span>' +
-            '<details style="margin-top:6px;font-size:12px;color:var(--paper-dim)"><summary>Why</summary>' + detail + '</details></td>' +
+            '<details style="margin-top:6px;font-size:var(--fs-2);color:var(--paper-dim)"><summary>Why</summary>' + detail + '</details></td>' +
           '<td><textarea class="mini" id="qrAns-' + i + '" aria-label="Answer to question ' + (i + 1) + '" style="width:100%;min-height:74px;font-family:Manrope" placeholder="' + (it.verdict === 'Yes' ? '' : 'The evidence does not support a yes on its own. Write what is true.') + '">' + esc(it.answer || '') + '</textarea>' +
             '<div class="src" style="margin-top:4px' + (it.evidenceChanged && !it.approvedId ? ';color:var(--fail)' : '') + '">' + esc(qrSourceLabel(it)) + '</div>' +
             it.cautions.map(function (c) { return '<div class="src" style="margin-top:2px;color:var(--warn)">' + esc(c) + '</div>'; }).join('') + '</td>' +
@@ -17633,7 +17633,7 @@ function showModal(opts) {
     wrap.innerHTML = list.map(function (a) {
       return '<tr><td class="src">' + esc(a.id) + '</td>' +
         '<td style="color:var(--paper);max-width:280px">' + esc(a.question) + (a.topics ? '<div class="src">' + esc(a.topics) + '</div>' : '') + '</td>' +
-        '<td style="font-size:12.5px;color:var(--paper-dim);max-width:380px">' + esc(a.answer) + '</td>' +
+        '<td style="font-size:var(--fs-2);color:var(--paper-dim);max-width:380px">' + esc(a.answer) + '</td>' +
         '<td>' + (a.verdict ? '<span class="chip ' + qrVerdictCls(a.verdict) + '">' + esc(a.verdict) + '</span>' : '—') + '</td>' +
         '<td class="src">' + esc(a.approvedBy || '—') + '<br>' + fmtDate(a.approvedDate) + (a.timesUsed ? '<br>used ' + a.timesUsed + '×' : '') + '</td>' +
         '<td style="white-space:nowrap"><button class="btn ghost sm" data-action="App.editAnswer" data-id="' + esc(a.id) + '">Edit</button> <button class="btn ghost sm" data-action="App.deleteAnswer" data-id="' + esc(a.id) + '">Delete</button></td></tr>';
@@ -17779,14 +17779,14 @@ function showModal(opts) {
   function reviewInputsHtml(str, notes) {
     var parsed = window.CheckpointLib.parseReviewInputs(str);
     notes = notes || {};
-    if (parsed.legacy) return '<p style="font-size:12px;color:var(--paper-dim);line-height:1.7">' + esc(parsed.legacy) + '</p>';
+    if (parsed.legacy) return '<p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.7">' + esc(parsed.legacy) + '</p>';
     var sections = window.CheckpointLib.MR_INPUT_SECTIONS.filter(function (s) { return parsed[s.key] || notes[s.key]; });
-    if (!sections.length) return '<p style="font-size:12px;color:var(--paper-faint)">No structured inputs recorded.</p>';
+    if (!sections.length) return '<p style="font-size:var(--fs-2);color:var(--paper-faint)">No structured inputs recorded.</p>';
     return sections.map(function (s) {
       var n = notes[s.key] || {};
       return '<div style="margin-bottom:10px"><div class="src"><b style="color:var(--paper-dim)">' + esc(s.clause) + '</b> — ' + esc(s.label) +
         (n.verdict ? ' <span class="chip ' + (n.verdict === 'action' ? 'sev-High' : 'st-Implemented') + '">' + (n.verdict === 'action' ? 'Action needed' : 'Noted') + '</span>' : '') + '</div>' +
-        (parsed[s.key] ? '<p style="font-size:12px;color:var(--paper-dim);line-height:1.6;margin:2px 0 0">' + esc(parsed[s.key]) + '</p>' : '') +
+        (parsed[s.key] ? '<p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.6;margin:2px 0 0">' + esc(parsed[s.key]) + '</p>' : '') +
         (n.note ? '<p style="font-size:12px;line-height:1.6;margin:4px 0 0"><b>Discussed:</b> ' + esc(n.note) + '</p>' : '') + '</div>';
     }).join('');
   }
@@ -17796,11 +17796,11 @@ function showModal(opts) {
     var L = window.CheckpointLib, rec = L.parseReviewRecord(r.record);
     if (!rec.v) return '';
     var cl = L.mrConclusionLabel(rec);
-    return '<div class="d-sec"><h4>Chair</h4><p style="font-size:12px;color:var(--paper-dim)">' + esc(rec.chair || 'Not recorded') + '</p></div>' +
+    return '<div class="d-sec"><h4>Chair</h4><p style="font-size:var(--fs-2);color:var(--paper-dim)">' + esc(rec.chair || 'Not recorded') + '</p></div>' +
       '<div class="d-sec"><h4>Is the ISMS suitable, adequate and effective? (Clause 9.3)</h4>' +
         L.MR_CONCLUSIONS.map(function (x) { var c = (rec.conclusion || {})[x.key] || {}; return '<div class="d-kv"><span>' + esc(x.label) + '</span><b>' + esc(L.MR_ANSWERS[c.answer] || '—') + (c.comment ? '<span class="src"> · ' + esc(c.comment) + '</span>' : '') + '</b></div>'; }).join('') +
         '<p class="src" style="margin-top:6px">' + esc(cl.text) + '</p></div>' +
-      '<div class="d-sec"><h4>Sign-off</h4><p style="font-size:12px;color:var(--paper-dim)">' + (rec.signedOffBy ? 'Signed off by ' + esc(rec.signedOffBy) + ' on ' + esc(fmtDateY(rec.signedOffDate)) : 'Awaiting sign-off by the chair') + '</p></div>';
+      '<div class="d-sec"><h4>Sign-off</h4><p style="font-size:var(--fs-2);color:var(--paper-dim)">' + (rec.signedOffBy ? 'Signed off by ' + esc(rec.signedOffBy) + ' on ' + esc(fmtDateY(rec.signedOffDate)) : 'Awaiting sign-off by the chair') + '</p></div>';
   }
 
   function reviewInputsToText(str) {
@@ -17967,7 +17967,7 @@ function showModal(opts) {
     if (!missing.length) { card.style.display = 'none'; card.innerHTML = ''; return; }
     var total = window.CheckpointLib.operatingRhythmFor(ent).length;
     card.style.display = '';
-    card.innerHTML = '<h3>Operating rhythm</h3><p style="font-size:12.5px;color:var(--paper-dim);line-height:1.7;margin:0 0 10px">' +
+    card.innerHTML = '<h3>Operating rhythm</h3><p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.7;margin:0 0 10px">' +
       (missing.length === total ? 'Auditors check that controls are working by sampling the records of recurring activities. ' : '') +
       missing.length + ' recommended activit' + (missing.length === 1 ? 'y is' : 'ies are') + ' not yet scheduled: ' +
       esc(missing.map(function (m) { return m.title; }).join('; ')) + '. Completing each one with its evidence verifies the controls it covers.</p>' +
@@ -18408,7 +18408,7 @@ function showModal(opts) {
         '<text x="' + padL + '" y="' + (H - 6) + '" fill="var(--paper-faint)" font-size="10.5">' + esc(fmtDate(first.date)) + '</text>' +
         '<text x="' + (W - padR) + '" y="' + (H - 6) + '" text-anchor="end" fill="var(--paper-faint)" font-size="10.5">' + esc(fmtDate(last.date)) + '</text>' +
       '</svg>' +
-      '<p style="font-size:11.5px;color:var(--paper-faint);margin:6px 0 0">' +
+      '<p style="font-size:var(--fs-1);color:var(--paper-faint);margin:6px 0 0">' +
         '<span style="color:var(--accent-fill)">—</span> mean annual loss &nbsp; ' +
         '<span style="color:var(--warn)">—</span> P90 &nbsp;·&nbsp; ' + hist.length + ' scans with a recorded figure' +
       '</p>';
@@ -18424,7 +18424,7 @@ function showModal(opts) {
     var openRisks = quantRiskOpenRisks();
     if (!openRisks.length) {
       kpiEl.innerHTML = '';
-      if (lecEl) lecEl.innerHTML = '<p style="color:var(--paper-faint);font-size:13px">No open risks to simulate.</p>';
+      if (lecEl) lecEl.innerHTML = '<p style="color:var(--paper-faint);font-size:var(--fs-2)">No open risks to simulate.</p>';
       if (rowsEl) rowsEl.innerHTML = '<tr><td colspan="7" style="color:var(--paper-faint)">No open risks.</td></tr>';
       if (assumptionsEl) assumptionsEl.innerHTML = '';
       return;
@@ -18484,7 +18484,7 @@ function showModal(opts) {
           '<td style="white-space:nowrap">' +
             (custom
               ? '<span class="chip" title="This risk uses assumptions entered for this tenant, not the default band">Tenant figures</span> '
-              : '<span style="color:var(--paper-faint);font-size:11.5px">Band default</span> ') +
+              : '<span style="color:var(--paper-faint);font-size:var(--fs-1)">Band default</span> ') +
             '<button class="btn ghost sm" data-action="App.editRiskFinancials" data-id="' + esc(r.id) + '">Edit</button>' +
           '</td></tr>';
       }).join('');
@@ -18516,7 +18516,7 @@ function showModal(opts) {
     var kpiEl = document.getElementById('tiKpiRow');
     if (!ranked.length) {
       if (kpiEl) kpiEl.innerHTML = '';
-      el.innerHTML = '<div class="card" style="color:var(--paper-faint);font-size:12.5px">No current advisories for the products this feed tracks.</div>';
+      el.innerHTML = '<div class="card" style="color:var(--paper-faint);font-size:var(--fs-2)">No current advisories for the products this feed tracks.</div>';
       return;
     }
     var view = L.threatIntelTriage(ranked, threatTriage(), today), c = view.counts;
@@ -18553,7 +18553,7 @@ function showModal(opts) {
           '<div class="ti-meta">' + cve + ' · Added ' + esc(fmtDateY(it.dateAdded)) + (it.dueDate ? ' · <span' + (it.pastDue ? ' style="color:var(--fail)"' : '') + '>CISA fix-by ' + esc(fmtDateY(it.dueDate)) + '</span>' : '') + '</div></div>' +
         '<div class="ti-side">' + status + btn + '</div></div>';
     }).join('');
-    el.innerHTML = head + (rows || '<div class="card" style="color:var(--paper-faint);font-size:12.5px">Nothing matches this filter.</div>');
+    el.innerHTML = head + (rows || '<div class="card" style="color:var(--paper-faint);font-size:var(--fs-2)">Nothing matches this filter.</div>');
     runCountUps(kpiEl);
   }
   /* The A.5.7 record: what the feed showed, and what was decided about
@@ -18614,11 +18614,11 @@ function showModal(opts) {
     }
 
     if (!CONFIG.threatIntelUrl) {
-      listEl.innerHTML = '<div class="card" style="color:var(--paper-faint);font-size:12.5px">Threat intel isn\'t configured for this deployment yet — see lambda/DEPLOY-THREAT-INTEL.md.</div>';
+      listEl.innerHTML = '<div class="card" style="color:var(--paper-faint);font-size:var(--fs-2)">Threat intel isn\'t configured for this deployment yet — see lambda/DEPLOY-THREAT-INTEL.md.</div>';
       return;
     }
 
-    listEl.innerHTML = '<div class="card" style="color:var(--paper-faint);font-size:12.5px">Loading current advisories…</div>';
+    listEl.innerHTML = '<div class="card" style="color:var(--paper-faint);font-size:var(--fs-2)">Loading current advisories…</div>';
     fetch(CONFIG.threatIntelUrl).then(function (res) { return res.json(); }).then(function (data) {
       var currentListEl = document.getElementById('tiListWrap');
       if (!currentListEl) return; // navigated away before this resolved
@@ -18626,7 +18626,7 @@ function showModal(opts) {
     }).catch(function () {
       var currentListEl = document.getElementById('tiListWrap');
       if (!currentListEl) return;
-      currentListEl.innerHTML = '<div class="card" style="color:var(--paper-faint);font-size:12.5px">Couldn\'t load the live feed right now. Check <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener" style="color:var(--gold-light)">CISA\'s Known Exploited Vulnerabilities catalog</a> or <a href="https://www.cyber.gov.au" target="_blank" rel="noopener" style="color:var(--gold-light)">cyber.gov.au</a> directly.</div>';
+      currentListEl.innerHTML = '<div class="card" style="color:var(--paper-faint);font-size:var(--fs-2)">Couldn\'t load the live feed right now. Check <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener" style="color:var(--gold-light)">CISA\'s Known Exploited Vulnerabilities catalog</a> or <a href="https://www.cyber.gov.au" target="_blank" rel="noopener" style="color:var(--gold-light)">cyber.gov.au</a> directly.</div>';
     });
   }
 
@@ -18654,7 +18654,7 @@ function showModal(opts) {
     var roadmapEl = document.getElementById('boardRoadmap');
     if (roadmapEl) {
       if (!primaryFw) {
-        roadmapEl.innerHTML = '<p style="color:var(--paper-faint);font-size:13px">Enable a framework to see its certification roadmap.</p>';
+        roadmapEl.innerHTML = '<p style="color:var(--paper-faint);font-size:var(--fs-2)">Enable a framework to see its certification roadmap.</p>';
       } else {
         var evidencedCount = pApp.filter(function (c) { return c.st === 'Implemented' && (c.verified || c.evidenceUrl); }).length;
         var evidencedPct = pApp.length ? Math.round(evidencedCount / pApp.length * 100) : 0;
@@ -18673,7 +18673,7 @@ function showModal(opts) {
       risksEl.innerHTML = topRisks.length ? topRisks.map(function (r) {
         var q = residual(r), rb = band(q.L * q.I);
         return '<div class="d-kv clickable" data-action="App.openRisk" data-id="' + r.id + '"><span>' + esc(r.title) + '</span><b><span class="chip sev-' + rb + '">' + rb + '</span></b></div>';
-      }).join('') : '<p style="color:var(--paper-faint);font-size:13px">No open risks.</p>';
+      }).join('') : '<p style="color:var(--paper-faint);font-size:var(--fs-2)">No open risks.</p>';
     }
 
     var msEl = document.getElementById('boardMilestones');
@@ -19043,7 +19043,7 @@ function showModal(opts) {
       return '<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">' +
         '<button class="toggle' + (checked ? ' on' : '') + '" role="switch" aria-checked="' + (checked ? 'true' : 'false') + '" aria-label="' + esc(AI_CONTEXT_SECTION_LABELS[key] || key) + '" data-action="App.aiToggleContext" data-id="' + key + '"></button>' +
         '<span>' + esc(AI_CONTEXT_SECTION_LABELS[key] || key) + '</span></div>';
-    }).join('') || '<span style="font-size:12.5px;color:var(--paper-faint)">No register context is available to this option.</span>';
+    }).join('') || '<span style="font-size:var(--fs-2);color:var(--paper-faint)">No register context is available to this option.</span>';
   }
 
   /* AI tools hub (v1.81.0) — one config card, four tools sharing it
@@ -19124,11 +19124,11 @@ function showModal(opts) {
     if (!el) return;
     el.innerHTML = _copilotHistory.map(function (m) {
       if (m.role === 'user') {
-        return '<div style="text-align:right;margin-bottom:10px"><div style="display:inline-block;background:var(--gold-light);color:#0B0B0C;padding:8px 12px;border-radius:10px;max-width:85%;font-size:13px;text-align:left">' + esc(m.text) + '</div></div>';
+        return '<div style="text-align:right;margin-bottom:10px"><div style="display:inline-block;background:var(--gold-light);color:#0B0B0C;padding:8px 12px;border-radius:var(--r-md);max-width:85%;font-size:var(--fs-2);text-align:left">' + esc(m.text) + '</div></div>';
       }
       return '<div style="margin-bottom:14px"><div class="chip st-Intreatment" style="margin-bottom:6px">' + esc(window.CheckpointAI.DISCLAIMER) + '</div>' +
         '<div style="font-size:13px;line-height:1.6">' + escAiText(m.text) + '</div></div>';
-    }).join('') || '<p style="color:var(--paper-faint);font-size:12.5px">Ask a question, or pick a starter below.</p>';
+    }).join('') || '<p style="color:var(--paper-faint);font-size:var(--fs-2)">Ask a question, or pick a starter below.</p>';
     el.scrollTop = el.scrollHeight;
   }
 
@@ -19252,7 +19252,7 @@ function showModal(opts) {
     var tabsEl = document.getElementById('evidenceSimFwTabs');
     var entitled = entitledFrameworks();
     if (!entitled.length) {
-      tabsEl.innerHTML = '<span style="color:var(--paper-faint);font-size:13px">No frameworks purchased yet — enable one from the Frameworks view.</span>';
+      tabsEl.innerHTML = '<span style="color:var(--paper-faint);font-size:var(--fs-2)">No frameworks purchased yet — enable one from the Frameworks view.</span>';
       document.getElementById('evidenceSimResult').innerHTML = '';
       return;
     }
@@ -19271,7 +19271,7 @@ function showModal(opts) {
     if (!rows.length) { el.innerHTML = ''; return; }
     var readyCount = rows.filter(function (r) { return r.status === 'ready'; }).length;
     el.innerHTML = '<div class="chip st-Intreatment" style="margin-bottom:12px">' + esc(window.CheckpointAI.DISCLAIMER) + '</div>' +
-      '<p style="font-size:13px;color:var(--paper-dim);margin-bottom:12px">' + readyCount + ' of ' + rows.length + ' item(s) have evidence on hand right now.</p>' +
+      '<p style="font-size:var(--fs-2);color:var(--paper-dim);margin-bottom:12px">' + readyCount + ' of ' + rows.length + ' item(s) have evidence on hand right now.</p>' +
       '<div class="card" style="padding:0 10px;margin-bottom:16px"><table><thead><tr><th scope="col">Evidence requested</th><th scope="col">Related control</th><th scope="col">Status</th></tr></thead><tbody>' +
       rows.map(function (r) {
         var statusChip = r.status === 'ready' ? '<span class="chip st-Implemented">Ready</span>' : '<span class="chip st-Open">Missing</span>';
@@ -19368,7 +19368,7 @@ function showModal(opts) {
       var tenantRaw = (document.getElementById('clientName') || { getAttribute: function () { return ''; } }).getAttribute('data-tenant') || '';
       var lbl = 'display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--paper-faint);font-weight:700;margin:0 0 6px';
       reportEl.innerHTML = '<h3>Client branding</h3>' +
-        '<p style="font-size:12.5px;color:var(--paper-dim);margin:0 0 16px">How this client appears across the console, Boardroom Mode and every generated report — display name, logo, accent colour, classification marking and printed footer. Everything here is per-tenant: each client’s Checkpoint carries their own branding.</p>' +
+        '<p style="font-size:var(--fs-2);color:var(--paper-dim);margin:0 0 16px">How this client appears across the console, Boardroom Mode and every generated report — display name, logo, accent colour, classification marking and printed footer. Everything here is per-tenant: each client’s Checkpoint carries their own branding.</p>' +
 
         '<div style="margin-bottom:16px"><span style="' + lbl + '">Client display name</span>' +
         '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">' +
@@ -19379,7 +19379,7 @@ function showModal(opts) {
 
         '<div style="margin-bottom:16px"><span style="' + lbl + '">Client logo</span>' +
         '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">' +
-        (logoUrl ? '<img src="' + esc(logoUrl) + '" alt="Client logo" style="max-height:40px;max-width:160px;object-fit:contain;background:#fff;border-radius:4px;padding:4px">' : '<span style="font-size:12.5px;color:var(--paper-faint)">No logo set — reports show the client name only.</span>') +
+        (logoUrl ? '<img src="' + esc(logoUrl) + '" alt="Client logo" style="max-height:40px;max-width:160px;object-fit:contain;background:#fff;border-radius:4px;padding:4px">' : '<span style="font-size:var(--fs-2);color:var(--paper-faint)">No logo set — reports show the client name only.</span>') +
         '<input type="file" id="clientLogoFileInput" class="mini" accept="image/*" aria-label="Client logo image file">' +
         '<button class="btn sm" data-action="App.uploadClientLogo">Upload logo</button>' +
         (logoUrl ? '<button class="btn ghost sm" data-action="App.clearClientLogo">Clear</button>' : '') +
@@ -19399,8 +19399,8 @@ function showModal(opts) {
 
         '<div style="margin-bottom:16px"><span style="' + lbl + '">Report accent colour</span>' +
         '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">' +
-        '<input type="color" id="clientBrandColorInput" aria-label="Client brand colour" value="' + esc(brandColorCurrent || '#BE4A1E') + '" style="width:44px;height:32px;padding:2px;border:1px solid var(--line);border-radius:6px;background:transparent;cursor:pointer">' +
-        '<span style="font-size:12.5px;color:var(--paper-dim)">' + (brandColorCurrent ? 'Client colour <b style="font-family:monospace">' + esc(brandColorCurrent) + '</b>' : 'Checkpoint gold (default)') + '</span>' +
+        '<input type="color" id="clientBrandColorInput" aria-label="Client brand colour" value="' + esc(brandColorCurrent || '#BE4A1E') + '" style="width:44px;height:32px;padding:2px;border:1px solid var(--line);border-radius:var(--r-sm);background:transparent;cursor:pointer">' +
+        '<span style="font-size:var(--fs-2);color:var(--paper-dim)">' + (brandColorCurrent ? 'Client colour <b style="font-family:monospace">' + esc(brandColorCurrent) + '</b>' : 'Checkpoint gold (default)') + '</span>' +
         '<button class="btn ghost sm" data-action="App.setClientBrandColor">Save</button>' +
         (brandColorCurrent ? '<button class="btn ghost sm" data-action="App.clearClientBrandColor">Reset to gold</button>' : '') +
         '</div>' +
@@ -19435,9 +19435,11 @@ function showModal(opts) {
 
     var themeEl = document.getElementById('themeRow');
     if (themeEl) {
-      var isLightNow = document.documentElement.getAttribute('data-theme') === 'light';
-      themeEl.innerHTML = '<div><b>Light theme</b><p>Paper surfaces, ink text, the same gold accent — an alternative to the default dark theme. Also available from the command palette.</p></div>' +
-        '<button class="toggle' + (isLightNow ? ' on' : '') + '" id="themeToggleBtn" role="switch" aria-checked="' + (isLightNow ? 'true' : 'false') + '" aria-label="Light theme" data-action="App.toggleLightTheme"></button>';
+      var modeNow = themeMode();
+      themeEl.innerHTML = '<div><b>Theme</b><p>Dark, light, or match each person\u2019s computer setting. Also available from the command palette.</p></div>' +
+        '<select class="mini" id="themeModeSelect" aria-label="Theme" data-change-action="App.setThemeMode">' +
+        [['false', 'Dark'], ['true', 'Light'], ['auto', 'Match my device']].map(function (o) { return '<option value="' + o[0] + '"' + (modeNow === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
+        '</select>';
     }
 
     var sodEl = document.getElementById('sodRow');
@@ -20050,9 +20052,9 @@ function showModal(opts) {
      wall — "Open raw file" next to this is the actual complete
      record, this is a summary of it. */
   function renderEvidenceData(data) {
-    if (!data || typeof data !== 'object') return '<p style="font-size:12.5px;color:var(--paper-faint)">No data.</p>';
+    if (!data || typeof data !== 'object') return '<p style="font-size:var(--fs-2);color:var(--paper-faint)">No data.</p>';
     var keys = Object.keys(data);
-    if (!keys.length) return '<p style="font-size:12.5px;color:var(--paper-faint)">No data.</p>';
+    if (!keys.length) return '<p style="font-size:var(--fs-2);color:var(--paper-faint)">No data.</p>';
     /* Scalar top-level fields (device-checkin's total/stale/never,
        say) are grouped into one compact block rather than a heading
        per number — the common shape for a simple count-based check,
@@ -20065,9 +20067,9 @@ function showModal(opts) {
       : '';
     var structuredHtml = keys.filter(function (k) { return scalarKeys.indexOf(k) === -1; }).map(function (key) {
       var v = data[key];
-      var heading = '<h5 style="margin:14px 0 6px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--paper-faint)">' + esc(humanizeKey(key)) + '</h5>';
+      var heading = '<h5 style="margin:14px 0 6px;font-size:var(--fs-1);letter-spacing:.1em;text-transform:uppercase;color:var(--paper-faint)">' + esc(humanizeKey(key)) + '</h5>';
       if (Array.isArray(v)) {
-        if (!v.length) return heading + '<p style="font-size:12.5px;color:var(--paper-faint)">None.</p>';
+        if (!v.length) return heading + '<p style="font-size:var(--fs-2);color:var(--paper-faint)">None.</p>';
         var allObjects = v.every(function (x) { return x && typeof x === 'object' && !Array.isArray(x); });
         if (allObjects) {
           var cols = [];
@@ -20085,7 +20087,7 @@ function showModal(opts) {
             '</tbody></table>' +
             (more > 0 ? '<p class="src" style="margin-top:4px">+ ' + more + ' more — see the raw file for the full list.</p>' : '');
         }
-        return heading + '<p style="font-size:12.5px;color:var(--paper-dim)">' +
+        return heading + '<p style="font-size:var(--fs-2);color:var(--paper-dim)">' +
           v.slice(0, EVIDENCE_TABLE_ROW_CAP).map(function (x) { return esc(evidenceCellValue(x)); }).join(', ') +
           (v.length > EVIDENCE_TABLE_ROW_CAP ? ', …' : '') + '</p>';
       }
@@ -20096,7 +20098,7 @@ function showModal(opts) {
           return '<div class="d-kv"><span>' + esc(humanizeKey(k)) + '</span><b>' + esc(evidenceCellValue(v[k])) + '</b></div>';
         }).join('');
       }
-      return heading + '<p style="font-size:12.5px;color:var(--paper-dim)">' + esc(evidenceCellValue(v)) + '</p>';
+      return heading + '<p style="font-size:var(--fs-2);color:var(--paper-dim)">' + esc(evidenceCellValue(v)) + '</p>';
     }).join('');
     return scalarHtml + structuredHtml;
   }
@@ -20512,14 +20514,28 @@ function showModal(opts) {
        (Store.setSetting) — demo mode already only ever writes that to
        this browser, never a real Settings list, so there's no separate
        "in-memory for demo" branch needed. */
+    /* Dark, Light or Match my device (1.200.0). Stored in the same
+       lightTheme setting as before: 'true', 'false', or 'auto'. Anything
+       else, including no value at all, stays dark, so no existing
+       tenant's look changes until someone picks. */
+    setThemeMode: async function (value) {
+      value = ['true', 'false', 'auto'].indexOf(value) !== -1 ? value : 'false';
+      S.settings.lightTheme = value;
+      try { await Store.setSetting('lightTheme', value); } catch (e) { warn(e); }
+      applyThemeAttribute(themeModeIsLight(value));
+      /* Both heatmaps bake their cell text colour in at render time
+         (see toggleLightTheme below). */
+      renderDash();
+      renderRisks();
+    },
     toggleLightTheme: async function () {
       var isLight = document.documentElement.getAttribute('data-theme') !== 'light';
       applyThemeAttribute(isLight);
       var value = isLight ? 'true' : 'false';
+      var modeSel = document.getElementById('themeModeSelect');
+      if (modeSel) modeSel.value = value;
       S.settings.lightTheme = value;
       try { await Store.setSetting('lightTheme', value); } catch (e) { warn(e); }
-      var toggleBtn = document.getElementById('themeToggleBtn');
-      if (toggleBtn) { toggleBtn.classList.toggle('on', isLight); toggleBtn.setAttribute('aria-checked', isLight ? 'true' : 'false'); }
       /* BOTH heatmaps, not just the Dashboard's. There are two —
          renderDash() draws #heat and renderRisks() draws #riskHeat —
          and each bakes a per-cell text colour into an inline style at
@@ -21906,7 +21922,7 @@ function showModal(opts) {
                 (u.evidenceUrl && isSafeUrl(u.evidenceUrl) ? '<div style="margin-top:2px"><a href="' + esc(u.evidenceUrl) + '" target="_blank" rel="noopener" class="evidence-link">Evidence ' + icon('external') + '</a></div>' : '') +
                 '</b></div>';
             }).join('')
-          : '<p style="color:var(--paper-dim);font-size:12.5px">No updates recorded yet — use "Add update" to start the progress log an auditor would read.</p>') +
+          : '<p style="color:var(--paper-dim);font-size:var(--fs-2)">No updates recorded yet — use "Add update" to start the progress log an auditor would read.</p>') +
         '</div>' + recordHistoryHtml('Action', [a.id], 8);
       openDrawerUi('Action ' + a.id);
     },
@@ -21995,10 +22011,10 @@ function showModal(opts) {
         '<button class="x" data-action="App.closeDrawer">' + icon('close') + '</button>' +
         '<div class="id-t">CHECKPOINT' + (window.CHECKPOINT_VERSION ? ' · v' + esc(window.CHECKPOINT_VERSION) : '') + '</div><h2>What\'s new</h2>' +
         (list.length ? list.map(function (rel) {
-          return '<div class="d-sec"><h4>v' + esc(rel.version) + ' — ' + fmtDate(rel.date) + '</h4><ul style="margin:8px 0 0 18px;font-size:12.5px;color:var(--paper-dim);line-height:1.7">' +
+          return '<div class="d-sec"><h4>v' + esc(rel.version) + ' — ' + fmtDate(rel.date) + '</h4><ul style="margin:8px 0 0 18px;font-size:var(--fs-2);color:var(--paper-dim);line-height:1.7">' +
             rel.entries.map(function (e) { return '<li style="margin-bottom:6px">' + esc(e) + '</li>'; }).join('') +
             '</ul></div>';
-        }).join('') : '<div class="d-sec"><p style="color:var(--paper-dim);font-size:12.5px">No changelog available.</p></div>');
+        }).join('') : '<div class="d-sec"><p style="color:var(--paper-dim);font-size:var(--fs-2)">No changelog available.</p></div>');
       openDrawerUi('What\'s new');
     },
 
@@ -22029,8 +22045,8 @@ function showModal(opts) {
             return '<div class="d-kv"><span>' + esc(def.label) + '</span><b><span class="chip ' + cls + '">' + lbl + '</span></b></div>';
           }).join('') + '</div>';
         }
-        guidanceHtml = '<div class="d-sec"><h4>How to implement this</h4><p style="font-size:12.5px;color:var(--paper-dim);line-height:1.7">' + esc(g.how) + '</p>' +
-          '<p style="margin-top:10px;font-size:12.5px;color:var(--paper-dim)"><b style="color:var(--paper)">Evidence an auditor expects:</b> ' + esc(g.evidence) + '</p>' + linkHtml + '</div>' + checksHtml;
+        guidanceHtml = '<div class="d-sec"><h4>How to implement this</h4><p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.7">' + esc(g.how) + '</p>' +
+          '<p style="margin-top:10px;font-size:var(--fs-2);color:var(--paper-dim)"><b style="color:var(--paper)">Evidence an auditor expects:</b> ' + esc(g.evidence) + '</p>' + linkHtml + '</div>' + checksHtml;
       }
       document.getElementById('drawer').innerHTML =
         '<button class="x" data-action="App.closeDrawer">' + icon('close') + '</button>' +
@@ -22098,7 +22114,7 @@ function showModal(opts) {
       drawerEl.innerHTML =
         '<button class="x" data-action="App.closeDrawer">' + icon('close') + '</button>' +
         '<div class="id-t">' + esc(c.id) + '</div><h2>Evidence</h2>' +
-        '<div class="d-sec"><p style="font-size:12.5px;color:var(--paper-dim)">Loading…</p></div>';
+        '<div class="d-sec"><p style="font-size:var(--fs-2);color:var(--paper-dim)">Loading…</p></div>';
       openDrawerUi('Evidence — ' + c.id);
       try {
         var rawField = await Graph.fetchSharedItemField(c.evidenceUrl, 'DocEvidenceJson');
@@ -22136,7 +22152,7 @@ function showModal(opts) {
         drawerEl.innerHTML =
           '<button class="x" data-action="App.closeDrawer">' + icon('close') + '</button>' +
           '<div class="id-t">' + esc(c.id) + '</div><h2>Evidence</h2>' +
-          '<div class="d-sec"><p style="font-size:12.5px;color:var(--fail)">Could not load a preview: ' + esc(e.message || e) + '</p>' +
+          '<div class="d-sec"><p style="font-size:var(--fs-2);color:var(--fail)">Could not load a preview: ' + esc(e.message || e) + '</p>' +
           '<p style="margin-top:8px"><a href="' + esc(c.evidenceUrl) + '" target="_blank" rel="noopener" class="evidence-link">Open the raw file instead ' + icon('external') + '</a></p>' +
           liveLinkErrHtml + '</div>';
       }
@@ -23246,7 +23262,7 @@ function showModal(opts) {
       document.getElementById('drawer').innerHTML =
         '<button class="x" data-action="App.closeDrawer">' + icon('close') + '</button>' +
         '<div class="id-t">' + v.id + ' · ' + esc(v.criticality) + ' criticality</div><h2>' + esc(v.name) + '</h2>' +
-        '<p style="color:var(--paper-dim);font-size:13px;margin-top:6px">' + esc(v.service) + '</p>' +
+        '<p style="color:var(--paper-dim);font-size:var(--fs-2);margin-top:6px">' + esc(v.service) + '</p>' +
         '<div class="d-sec"><h4>Review</h4>' +
         '<div class="d-kv"><span>Status</span><b><span class="chip st-' + v.reviewStatus.replace(/ /g, '') + '">' + esc(v.reviewStatus) + '</span></b></div>' +
         '<div class="d-kv"><span>Last reviewed</span><b>' + (v.lastReviewed ? fmtDate(v.lastReviewed) : 'Never') + '</b></div>' +
@@ -23552,8 +23568,8 @@ function showModal(opts) {
       if (!out) return;
       out.innerHTML =
         '<div class="d-kv"><span>Suggested tier</span><b><span class="chip sev-' + result.tier + '">' + esc(result.tier) + '</span></b></div>' +
-        (result.reasons.length ? '<div style="font-size:11.5px;color:var(--paper-dim);margin-top:4px">' + result.reasons.map(esc).join('<br>') + '</div>' : '') +
-        '<div style="font-size:11px;color:var(--paper-dim);margin-top:6px;font-style:italic">Screening aid based on our reading of the EU AI Act — not legal advice. Confirm borderline or high-stakes classifications with counsel.</div>';
+        (result.reasons.length ? '<div style="font-size:var(--fs-1);color:var(--paper-dim);margin-top:4px">' + result.reasons.map(esc).join('<br>') + '</div>' : '') +
+        '<div style="font-size:var(--fs-1);color:var(--paper-dim);margin-top:6px;font-style:italic">Screening aid based on our reading of the EU AI Act — not legal advice. Confirm borderline or high-stakes classifications with counsel.</div>';
     },
 
     editAiSystem: function (id) {
@@ -23659,12 +23675,12 @@ function showModal(opts) {
       var answered = a.aiActAnswers && Object.keys(a.aiActAnswers).some(function (k) { return a.aiActAnswers[k]; });
       var timeline = window.CheckpointLib.aiActTimeline(a.riskTier);
       var aiActSection = '<div class="d-sec"><h4>EU AI Act obligations</h4>' +
-          (answered ? '<div style="font-size:11.5px;color:var(--paper-dim);margin-bottom:6px">Why the tool suggested ' + esc(classification.tier) + ': ' + classification.reasons.map(esc).join('; ') + '</div>' +
+          (answered ? '<div style="font-size:var(--fs-1);color:var(--paper-dim);margin-bottom:6px">Why the tool suggested ' + esc(classification.tier) + ': ' + classification.reasons.map(esc).join('; ') + '</div>' +
             classification.obligations.map(function (o) { return '<div class="d-kv"><span>' + esc(o) + '</span></div>'; }).join('') : '') +
           '<div class="d-kv"><span>' + esc(window.CheckpointLib.AI_ACT_LITERACY) + '</span></div>' +
-          '<div style="font-size:11.5px;color:var(--paper-dim);margin:8px 0 4px">When they apply (' + esc(a.riskTier) + ' tier):</div>' +
+          '<div style="font-size:var(--fs-1);color:var(--paper-dim);margin:8px 0 4px">When they apply (' + esc(a.riskTier) + ' tier):</div>' +
           timeline.map(function (t) { return '<div class="d-kv"><span>' + esc(t.label) + '</span><b>' + (t.date ? (t.applies ? 'Applies since ' : 'From ') + esc(fmtDateY(t.date)) : '') + '</b></div>'; }).join('') +
-          '<div style="font-size:11px;color:var(--paper-dim);margin-top:6px;font-style:italic">Screening aid, not legal advice. Dates reflect the AI Act as amended by the 2026 Digital Omnibus; confirm borderline or high-stakes classifications with counsel.</div></div>';
+          '<div style="font-size:var(--fs-1);color:var(--paper-dim);margin-top:6px;font-style:italic">Screening aid, not legal advice. Dates reflect the AI Act as amended by the 2026 Digital Omnibus; confirm borderline or high-stakes classifications with counsel.</div></div>';
       var iaSum = window.CheckpointLib.aiImpactSummary(a);
       var iaSection = '<div class="d-sec"><h4>Impact assessment</h4>' +
         '<div class="d-kv"><span>Status</span><b><span class="chip st-' + a.impactAssessmentStatus.replace(/ /g, '') + '">' + esc(a.impactAssessmentStatus) + '</span></b></div>' +
@@ -23679,7 +23695,7 @@ function showModal(opts) {
       document.getElementById('drawer').innerHTML =
         '<button class="x" data-action="App.closeDrawer">' + icon('close') + '</button>' +
         '<div class="id-t">' + a.id + ' · ' + esc(a.riskTier) + ' risk (EU AI Act)</div><h2>' + esc(a.name) + '</h2>' +
-        '<p style="color:var(--paper-dim);font-size:13px;margin-top:6px">' + esc(a.purpose) + '</p>' +
+        '<p style="color:var(--paper-dim);font-size:var(--fs-2);margin-top:6px">' + esc(a.purpose) + '</p>' +
         '<div class="d-sec"><h4>Governance</h4>' +
         '<div class="d-kv"><span>Last reviewed</span><b>' + (a.lastReviewed ? fmtDate(a.lastReviewed) : 'Never') + '</b></div>' +
         '<div class="d-kv"><span>Owner</span><b>' + esc(a.owner) + '</b></div>' +
@@ -24873,7 +24889,7 @@ function showModal(opts) {
     previewTrustCenter: function () {
       var el = document.getElementById('tcResult');
       if (!el) return;
-      el.innerHTML = '<div class="card"><h3>Preview</h3><p class="src" style="margin:4px 0 10px">Exactly what readers will see. Nothing is published until you generate the page and share it.</p><iframe id="tcPreview" title="Trust Center preview" sandbox="" style="width:100%;height:720px;border:1px solid var(--line);border-radius:8px;background:#fff"></iframe></div>';
+      el.innerHTML = '<div class="card"><h3>Preview</h3><p class="src" style="margin:4px 0 10px">Exactly what readers will see. Nothing is published until you generate the page and share it.</p><iframe id="tcPreview" title="Trust Center preview" sandbox="" style="width:100%;height:720px;border:1px solid var(--line);border-radius:var(--r-sm);background:#fff"></iframe></div>';
       document.getElementById('tcPreview').srcdoc = trustCenterPage();
     },
 
@@ -24890,7 +24906,7 @@ function showModal(opts) {
         toast('Trust Center page generated');
         App.previewTrustCenter();
         var el = document.getElementById('tcResult');
-        if (el) el.insertAdjacentHTML('afterbegin', '<div class="card" style="margin-bottom:12px"><h3>Generated</h3><p style="font-size:13px;color:var(--paper-dim)">Saved to Documents \u2192 Trust Center as <b>' + esc(filename) + '</b>.' + (uploaded && uploaded.webUrl && isSafeUrl(uploaded.webUrl) ? ' <a class="lnk" href="' + esc(uploaded.webUrl) + '" target="_blank" rel="noopener">Open it</a>.' : '') + ' To publish it, host the file on your website (for example trust.yourcompany.com) or share it from SharePoint with "Anyone with the link".</p></div>');
+        if (el) el.insertAdjacentHTML('afterbegin', '<div class="card" style="margin-bottom:12px"><h3>Generated</h3><p style="font-size:var(--fs-2);color:var(--paper-dim)">Saved to Documents \u2192 Trust Center as <b>' + esc(filename) + '</b>.' + (uploaded && uploaded.webUrl && isSafeUrl(uploaded.webUrl) ? ' <a class="lnk" href="' + esc(uploaded.webUrl) + '" target="_blank" rel="noopener">Open it</a>.' : '') + ' To publish it, host the file on your website (for example trust.yourcompany.com) or share it from SharePoint with "Anyone with the link".</p></div>');
       } catch (e) { warn(e); }
       busy(false);
     },
@@ -25013,10 +25029,10 @@ function showModal(opts) {
         log('Auditor pack generated: <b>' + esc(filename) + '</b>.');
         toast('Auditor pack generated');
         document.getElementById('apResult').innerHTML =
-          '<div class="card"><h3>Generated</h3><p style="font-size:13px;color:var(--paper-dim)">Saved to Documents → Auditor Pack as <b>' + esc(filename) + '</b>. Intended to remain valid until <b>' + validUntil + '</b>.</p>' +
-          '<p style="font-size:13px;color:var(--paper-dim);margin-top:8px"><a href="' + esc(uploaded.url) + '" target="_blank" rel="noopener" class="evidence-link">Open the file ' + icon('external') + '</a></p>' +
+          '<div class="card"><h3>Generated</h3><p style="font-size:var(--fs-2);color:var(--paper-dim)">Saved to Documents → Auditor Pack as <b>' + esc(filename) + '</b>. Intended to remain valid until <b>' + validUntil + '</b>.</p>' +
+          '<p style="font-size:var(--fs-2);color:var(--paper-dim);margin-top:8px"><a href="' + esc(uploaded.url) + '" target="_blank" rel="noopener" class="evidence-link">Open the file ' + icon('external') + '</a></p>' +
           '<h4 style="margin-top:14px;font-size:13px">Next step — share with the auditor</h4>' +
-          '<p style="font-size:12.5px;color:var(--paper-dim)">In SharePoint, open the file, choose <b>Share</b>, set <b>Anyone with the link</b> (or <b>Specific people</b> for the auditor\'s email), and set an <b>expiration date</b> — SharePoint enforces that expiry natively; Checkpoint does not track or revoke it. If any evidence files are linked above, share those the same way or grant access to their folders.</p></div>';
+          '<p style="font-size:var(--fs-2);color:var(--paper-dim)">In SharePoint, open the file, choose <b>Share</b>, set <b>Anyone with the link</b> (or <b>Specific people</b> for the auditor\'s email), and set an <b>expiration date</b> — SharePoint enforces that expiry natively; Checkpoint does not track or revoke it. If any evidence files are linked above, share those the same way or grant access to their folders.</p></div>';
       } catch (e) { warn(e); }
       busy(false);
     },
@@ -25117,20 +25133,20 @@ function showModal(opts) {
       var head;
       if (r.ok && r.altered.length === 0 && r.broken.length === 0) {
         head = '<h3 style="color:var(--pass);margin-top:0">Integrity verified</h3>' +
-          '<p style="color:var(--paper-dim);font-size:12.5px;margin:2px 0 14px">' +
+          '<p style="color:var(--paper-dim);font-size:var(--fs-2);margin:2px 0 14px">' +
           (r.unchained
             ? 'Every chained entry hashes correctly against the one before it. The ' + r.unchained + ' earliest entr' + (r.unchained === 1 ? 'y predates' : 'ies predate') + ' integrity chaining and carry no hash — they are not covered by this proof.'
             : 'Every entry hashes correctly against the one before it. Nothing in this log has been altered or removed since it was written.') +
           '</p>';
       } else {
         head = '<h3 style="color:var(--fail);margin-top:0">Integrity check failed</h3>' +
-          '<p style="color:var(--paper-dim);font-size:12.5px;margin:2px 0 14px">' +
+          '<p style="color:var(--paper-dim);font-size:var(--fs-2);margin:2px 0 14px">' +
           (r.altered.length ? r.altered.length + ' entr' + (r.altered.length === 1 ? 'y has' : 'ies have') + ' been edited since being written (first: ' + esc(when(r.altered[0])) + '). ' : '') +
           (r.broken.length ? r.broken.length + ' entr' + (r.broken.length === 1 ? 'y refers' : 'ies refer') + ' to a predecessor that is no longer present — the shape a deleted row leaves (first: ' + esc(when(r.broken[0])) + '). ' : '') +
           'Investigate before relying on this log as evidence.</p>';
       }
 
-      var note = '<p style="color:var(--paper-faint);font-size:11.5px;margin:14px 0 0;line-height:1.6">' +
+      var note = '<p style="color:var(--paper-faint);font-size:var(--fs-1);margin:14px 0 0;line-height:1.6">' +
         'Each entry stores the hash of the entry before it, so editing or deleting history breaks every hash that follows. ' +
         'This proves the log is internally consistent — it cannot, on its own, detect someone who rewrote the whole chain. ' +
         'Exporting the log (and keeping that copy outside this tenant) is what closes that gap: a rewritten chain no longer matches the copy an auditor already holds.</p>';
@@ -28163,7 +28179,7 @@ function showModal(opts) {
         '<div class="d-kv"><span>Planned</span><b>' + fmtDate(a.planned) + '</b></div>' +
         '<div class="d-kv"><span>Status</span><b>' + a.status + '</b></div>' +
         (a.completed ? '<div class="d-kv"><span>Completed</span><b>' + fmtDate(a.completed) + '</b></div>' : '') + '</div>' +
-        (a.summary ? '<div class="d-sec"><h4>Outcome</h4><p style="font-size:12px;color:var(--paper-dim);line-height:1.7">' + esc(a.summary) + '</p></div>' : '') +
+        (a.summary ? '<div class="d-sec"><h4>Outcome</h4><p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.7">' + esc(a.summary) + '</p></div>' : '') +
         '<div class="d-sec"><h4>Findings raised</h4>' + (refActions.length ? refActions.map(function (x) {
           return '<div class="d-kv"><span>' + x.id + ' — ' + esc(x.title) + '</span><b><span class="chip ' + typeCls(x.type || 'Action') + '">' + esc(x.type || 'Action') + '</span></b></div>';
         }).join('') : '<div class="d-kv"><span>None</span></div>') + '</div>' +
@@ -28691,11 +28707,11 @@ function showModal(opts) {
         '<div class="d-kv"><span>Reported by</span><b>' + esc(n.reportedBy) + '</b></div>' +
         '<div class="d-kv"><span>Discovered via</span><b>' + esc(n.discoveredVia === 'Vendor notification' ? 'Supplier notification' : n.discoveredVia) + '</b></div>' +
         (n.closedDate ? '<div class="d-kv"><span>Closed</span><b>' + fmtDate(n.closedDate) + '</b></div>' : '') + '</div>' +
-        (n.description ? '<div class="d-sec"><h4>What happened</h4><p style="font-size:12px;color:var(--paper-dim);line-height:1.7">' + esc(n.description) + '</p></div>' : '') +
-        (n.affectedSystems ? '<div class="d-sec"><h4>Affected systems / data</h4><p style="font-size:12px;color:var(--paper-dim);line-height:1.7">' + esc(n.affectedSystems) + '</p></div>' : '') +
-        (n.containmentActions ? '<div class="d-sec"><h4>Containment actions</h4><p style="font-size:12px;color:var(--paper-dim);line-height:1.7">' + esc(n.containmentActions) + '</p></div>' : '') +
-        (n.rootCause ? '<div class="d-sec"><h4>Root cause</h4><p style="font-size:12px;color:var(--paper-dim);line-height:1.7">' + esc(n.rootCause) + '</p></div>' : '') +
-        (n.lessonsLearned ? '<div class="d-sec"><h4>Lessons learned</h4><p style="font-size:12px;color:var(--paper-dim);line-height:1.7">' + esc(n.lessonsLearned) + '</p></div>' : '') +
+        (n.description ? '<div class="d-sec"><h4>What happened</h4><p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.7">' + esc(n.description) + '</p></div>' : '') +
+        (n.affectedSystems ? '<div class="d-sec"><h4>Affected systems / data</h4><p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.7">' + esc(n.affectedSystems) + '</p></div>' : '') +
+        (n.containmentActions ? '<div class="d-sec"><h4>Containment actions</h4><p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.7">' + esc(n.containmentActions) + '</p></div>' : '') +
+        (n.rootCause ? '<div class="d-sec"><h4>Root cause</h4><p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.7">' + esc(n.rootCause) + '</p></div>' : '') +
+        (n.lessonsLearned ? '<div class="d-sec"><h4>Lessons learned</h4><p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.7">' + esc(n.lessonsLearned) + '</p></div>' : '') +
         (n.actionRefs && n.actionRefs.length ? '<div class="d-sec"><h4>Linked actions</h4>' + n.actionRefs.map(function (ref) {
           var act = S.actions.find(function (x) { return x.id === ref; });
           return '<div class="d-kv"><span>' + ref + (act ? ' — ' + esc(act.title) : '') + '</span></div>';
@@ -29647,10 +29663,10 @@ function showModal(opts) {
         '<button class="x" data-action="App.closeDrawer">' + icon('close') + '</button>' +
         '<div class="id-t">' + r.id + '</div><h2>Management review — ' + fmtDate(r.date) + '</h2>' +
         reviewRecordHtml(r) +
-        '<div class="d-sec"><h4>Attendees</h4><p style="font-size:12px;color:var(--paper-dim)">' + esc(r.attendees) + '</p></div>' +
+        '<div class="d-sec"><h4>Attendees</h4><p style="font-size:var(--fs-2);color:var(--paper-dim)">' + esc(r.attendees) + '</p></div>' +
         '<div class="d-sec"><h4>Inputs at time of review (Clause 9.3.2)</h4>' + reviewInputsHtml(r.inputs, window.CheckpointLib.parseReviewRecord(r.record).inputNotes) + '</div>' +
-        '<div class="d-sec"><h4>Decisions & actions agreed</h4><p style="font-size:12px;color:var(--paper-dim);line-height:1.7">' + (r.decisions ? esc(r.decisions) : 'None recorded') + '</p></div>' +
-        '<div class="d-sec"><h4>Next review due</h4><p style="font-size:12px;color:var(--paper-dim)">' + (r.nextDue ? fmtDate(r.nextDue) : 'Not set') + '</p></div>' +
+        '<div class="d-sec"><h4>Decisions & actions agreed</h4><p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.7">' + (r.decisions ? esc(r.decisions) : 'None recorded') + '</p></div>' +
+        '<div class="d-sec"><h4>Next review due</h4><p style="font-size:var(--fs-2);color:var(--paper-dim)">' + (r.nextDue ? fmtDate(r.nextDue) : 'Not set') + '</p></div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><button class="btn sm" data-action="App.reviewMinutes" data-id="' + esc(r.id) + '">Minutes</button>' +
         (READONLY ? '' : '<button class="btn ghost sm" data-action="App.fileReviewMinutes" data-id="' + esc(r.id) + '">Save minutes as Clause 9.3 evidence</button>') +
         (READONLY || window.CheckpointLib.parseReviewRecord(r.record).signedOffBy ? '' : '<button class="btn ghost sm" data-action="App.signOffReview" data-id="' + esc(r.id) + '">Sign off the minutes</button>') + '</div>';
@@ -31229,11 +31245,11 @@ function showModal(opts) {
       var target = document.getElementById('checkExplain-' + id);
       if (!target) return;
       if (!(cfg.enabled && cfg.endpoint && cfg.deployment)) {
-        target.innerHTML = '<div class="card" style="margin:0 2px 10px;font-size:12.5px;color:var(--paper-dim)">AI assistant not configured — see <a href="AI-SETUP.md" target="_blank" rel="noopener">AI-SETUP.md</a>.</div>';
+        target.innerHTML = '<div class="card" style="margin:0 2px 10px;font-size:var(--fs-2);color:var(--paper-dim)">AI assistant not configured — see <a href="AI-SETUP.md" target="_blank" rel="noopener">AI-SETUP.md</a>.</div>';
         return;
       }
       if (Store.kind === 'demo') {
-        target.innerHTML = '<div class="card" style="margin:0 2px 10px;font-size:12.5px;color:var(--paper-faint)">Explanations aren\'t available in demo mode — this previews the layout only.</div>';
+        target.innerHTML = '<div class="card" style="margin:0 2px 10px;font-size:var(--fs-2);color:var(--paper-faint)">Explanations aren\'t available in demo mode — this previews the layout only.</div>';
         return;
       }
       var r = checkResult(c);
@@ -31241,7 +31257,7 @@ function showModal(opts) {
       var tpl = c.tpl && TPL[c.tpl];
       var relatedControls = tpl ? tpl.risk.controls.map(function (code) { var ctl = S.controls.find(function (x) { return x.id === code; }); return { code: code, title: ctl ? ctl.t : '' }; }) : [];
       var checkDetail = { area: c.area, label: c.label, result: resultLabel, note: (S.lastNotes && S.lastNotes[c.id]) || '', relatedControls: relatedControls };
-      target.innerHTML = '<div class="card" style="margin:0 2px 10px;font-size:12.5px;color:var(--paper-dim)">Asking…</div>';
+      target.innerHTML = '<div class="card" style="margin:0 2px 10px;font-size:var(--fs-2);color:var(--paper-dim)">Asking…</div>';
       try {
         var res = await window.CheckpointAI.chat('explain', 'Explain this posture check finding in plain language for a non-technical stakeholder, and suggest concrete remediation steps.', { checkDetail: checkDetail, scanSummary: aiBuildDataBag().scanSummary });
         _checkExplainCache[id] = res.text;
@@ -31251,7 +31267,7 @@ function showModal(opts) {
           : e.code === 'auth_error' ? 'Not authorised — check the Cognitive Services OpenAI User role assignment (see AI-SETUP.md).'
           : e.code === 'rate_limited' ? 'The AI endpoint is rate-limiting requests — try again shortly.'
           : ('Could not get an explanation: ' + (e.message || e));
-        target.innerHTML = '<div class="card" style="margin:0 2px 10px;font-size:12.5px;color:var(--fail)">' + esc(friendly) + '</div>';
+        target.innerHTML = '<div class="card" style="margin:0 2px 10px;font-size:var(--fs-2);color:var(--fail)">' + esc(friendly) + '</div>';
       }
     },
 
@@ -31265,9 +31281,9 @@ function showModal(opts) {
       var target = document.getElementById('riskInsight-' + tpl);
       if (!target || !(S.entitlements && S.entitlements.ai)) return;
       var cfg = aiGetConfig();
-      if (!(cfg.enabled && cfg.endpoint && cfg.deployment)) { target.innerHTML = '<div class="card" style="margin-top:10px;font-size:12.5px;color:var(--paper-dim)">AI assistant not configured — see AI-SETUP.md.</div>'; return; }
-      if (Store.kind === 'demo') { target.innerHTML = '<div class="card" style="margin-top:10px;font-size:12.5px;color:var(--paper-faint)">AI insight isn\'t available in demo mode — this previews the layout only.</div>'; return; }
-      target.innerHTML = '<div class="card" style="margin-top:10px;font-size:12.5px;color:var(--paper-dim)">Asking…</div>';
+      if (!(cfg.enabled && cfg.endpoint && cfg.deployment)) { target.innerHTML = '<div class="card" style="margin-top:10px;font-size:var(--fs-2);color:var(--paper-dim)">AI assistant not configured — see AI-SETUP.md.</div>'; return; }
+      if (Store.kind === 'demo') { target.innerHTML = '<div class="card" style="margin-top:10px;font-size:var(--fs-2);color:var(--paper-faint)">AI insight isn\'t available in demo mode — this previews the layout only.</div>'; return; }
+      target.innerHTML = '<div class="card" style="margin-top:10px;font-size:var(--fs-2);color:var(--paper-dim)">Asking…</div>';
       try {
         var prompt = 'Review this proposed risk register entry and give a short second opinion: is the suggested likelihood/impact reasonable for this tenant\'s context, and are the proposed treatment actions the right priorities? Risk: "' + t.risk.title + '" (likelihood ' + t.risk.L + ', impact ' + t.risk.I + '). Proposed actions: ' + t.actions.map(function (a) { return a.t; }).join('; ') + '.';
         var res = await window.CheckpointAI.chat('risk', prompt, { risks: aiBuildDataBag().risks, scanSummary: aiBuildDataBag().scanSummary });
@@ -31278,7 +31294,7 @@ function showModal(opts) {
           : e.code === 'auth_error' ? 'Not authorised — check the Cognitive Services OpenAI User role assignment.'
           : e.code === 'rate_limited' ? 'The AI endpoint is rate-limiting requests — try again shortly.'
           : ('Could not get insight: ' + (e.message || e));
-        target.innerHTML = '<div class="card" style="margin-top:10px;font-size:12.5px;color:var(--fail)">' + esc(friendly) + '</div>';
+        target.innerHTML = '<div class="card" style="margin-top:10px;font-size:var(--fs-2);color:var(--fail)">' + esc(friendly) + '</div>';
       }
     },
 
@@ -32149,6 +32165,22 @@ function showModal(opts) {
      tag) — shared by the boot-time restore above and
      App.toggleLightTheme below, so there's exactly one place that
      knows what "turning the theme on" actually touches. */
+  function themeMode() { return window.CheckpointLib.themeModeOf(S && S.settings && S.settings.lightTheme); }
+  function deviceIsLight() { try { return !!(window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches); } catch (e) { return false; } }
+  function themeModeIsLight(mode) { return window.CheckpointLib.themeModeIsLight(mode, deviceIsLight()); }
+  /* Match my device follows the computer live, e.g. when macOS switches
+     to light at sunrise. */
+  try {
+    if (window.matchMedia) {
+      var _themeMq = matchMedia('(prefers-color-scheme: light)');
+      var _onThemeMq = function () {
+        if (themeMode() !== 'auto') return;
+        applyThemeAttribute(themeModeIsLight('auto'));
+        try { renderDash(); renderRisks(); } catch (e) { warn(e); }
+      };
+      if (_themeMq.addEventListener) _themeMq.addEventListener('change', _onThemeMq); else if (_themeMq.addListener) _themeMq.addListener(_onThemeMq);
+    }
+  } catch (e) { /* no matchMedia: the stored choice still applies */ }
   function applyThemeAttribute(isLight) {
     var root = document.documentElement;
     if (isLight) root.setAttribute('data-theme', 'light'); else root.removeAttribute('data-theme');
@@ -32203,7 +32235,7 @@ function showModal(opts) {
        exists once Store.load() (an async SharePoint/localStorage read)
        has resolved; there's no synchronous "before first paint" hook
        available for a value that can live in a remote Settings list. */
-    applyThemeAttribute((S.settings && S.settings.lightTheme) === 'true');
+    applyThemeAttribute(themeModeIsLight(themeMode()));
     document.getElementById('gate').style.display = 'none';
     document.getElementById('wizard').style.display = 'none';
     document.getElementById('notActivated').style.display = 'none';
@@ -33183,7 +33215,7 @@ function showModal(opts) {
     var el = document.getElementById(elId || 'licensePanel');
     if (!el) return;
     if (Store.kind === 'demo') {
-      el.innerHTML = '<p style="color:var(--paper-faint);font-size:12.5px">Demo mode uses the free toggle above — activation files apply to a real tenant only.</p>';
+      el.innerHTML = '<p style="color:var(--paper-faint);font-size:var(--fs-2)">Demo mode uses the free toggle above — activation files apply to a real tenant only.</p>';
       return;
     }
     var localRaw = readLocalActivation();
@@ -33200,7 +33232,7 @@ function showModal(opts) {
         '. <button class="btn ghost sm" data-action="App.retryLicensePersistence" style="margin-left:6px">Retry</button></div>';
     }
     if (!ENTITLEMENT_STATE) {
-      el.innerHTML = warnBanner + '<p style="color:var(--paper-faint);font-size:12.5px">No activation currently held for this tenant — ISO 27001 is enabled as the included baseline. Stored: ' + where + '.</p>' +
+      el.innerHTML = warnBanner + '<p style="color:var(--paper-faint);font-size:var(--fs-2)">No activation currently held for this tenant — ISO 27001 is enabled as the included baseline. Stored: ' + where + '.</p>' +
         (inLocal || inTenant ? '<button class="btn ghost sm" data-action="App.removeLocalLicense" style="margin-top:8px">Remove licence from this browser</button>' : '');
       return;
     }
@@ -34201,7 +34233,7 @@ function showModal(opts) {
             return '<div class="wiz-gap-row"><span class="wiz-gap-title">' + esc(c.id) + ' — ' + esc(c.t) + '</span><span class="chip st-Notstarted">' + esc(c.st) + '</span></div>';
           }).join('') + '</div>'
         : '') +
-      '<div class="card"><h3 style="margin-bottom:10px">Suggested next actions</h3><ol style="padding-left:18px;color:var(--paper-dim);font-size:13px;line-height:1.9">' +
+      '<div class="card"><h3 style="margin-bottom:10px">Suggested next actions</h3><ol style="padding-left:18px;color:var(--paper-dim);font-size:var(--fs-2);line-height:1.9">' +
       nextActions.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol></div>';
   }
 
