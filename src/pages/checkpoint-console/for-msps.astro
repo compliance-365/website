@@ -1,0 +1,96 @@
+---
+// Checkpoint for managed service providers: what an MSP gets (the MSP
+// console across every client, guest sign-in, the firm's own name on
+// reports, ticketing, settings baselines), how it is deployed (one
+// Checkpoint per client tenant), and a one-click way into the sample MSP
+// console at /owner/?demo=1. Channel prices are not published here: the
+// page asks for the price card instead.
+import Base from '../../layouts/BaseLayout.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+
+const base = import.meta.env.BASE_URL || '/';
+const mspDemo = `${base}owner/?demo=1`;
+const clientDemo = `${base}checkpoint/?demo=1`;
+const url = 'https://www.compliance365.com.au/checkpoint-console/for-msps/';
+const breadcrumbs = [
+  { name: 'Home', url: 'https://www.compliance365.com.au/' },
+  { name: 'Checkpoint', url: 'https://www.compliance365.com.au/checkpoint-console/' },
+  { name: 'For MSPs', url },
+];
+const features = [
+  { t: 'Every client on one screen', d: 'The MSP console shows your whole roster: who is off track, whose posture score has dropped, who has a renewal or audit coming, and who is ready for another framework.' },
+  { t: 'Delivery tracking', d: 'Where each client sits on the path to certification, what is behind plan, and the overdue actions and open nonconformities that need you.' },
+  { t: 'Guest sign-in to each client', d: 'Your team signs in to a client’s Checkpoint as a guest in that client’s Microsoft 365. No shared passwords and no separate accounts to manage.' },
+  { t: 'Your firm on the reports', d: 'Set your firm’s name and logo and they appear on report covers and under “Prepared by”, including the monthly service report.' },
+  { t: 'Actions into your ticketing', d: 'Send an action to ConnectWise, HaloPSA, Autotask or any tool with an email-to-ticket address, and keep the ticket link on the action.' },
+  { t: 'One baseline across clients', d: 'Export one client’s settings (thresholds, cadences, framework targets, report marking) and import them into the next, reviewing each change first.' },
+];
+---
+<Base
+  title="Checkpoint for MSPs: ISO 27001 and Essential Eight Across Clients"
+  description="Run ISO 27001, Essential Eight and privacy compliance for every client from one MSP console, with each client's records kept in their own Microsoft 365."
+  ogImage="https://www.compliance365.com.au/og/og-checkpoint.png"
+  breadcrumbs={breadcrumbs}
+>
+<Header />
+<main id="main-content" tabindex="-1">
+
+<section class="section msp-hero">
+  <div class="container">
+    <p class="msp-eyebrow"><a href={base + 'checkpoint-console/'}>Checkpoint</a> · For MSPs</p>
+    <h1>Compliance as a service for your Microsoft 365 clients</h1>
+    <p class="msp-lead">Your clients are being asked for ISO 27001, the Essential Eight and Privacy Act evidence. Checkpoint lets you deliver it as a managed service: one console across every client, with each client’s registers and evidence kept in their own Microsoft 365 tenant.</p>
+    <div class="msp-actions">
+      <a class="btn btn-primary large" href={mspDemo} target="_blank" rel="noopener">See the MSP console</a>
+      <a class="btn large" href={base + 'book/'}>Book a partner call</a>
+    </div>
+    <p class="msp-note">The MSP console opens on a portfolio of fictional sample clients. No sign-in, and nothing is read from or saved to Microsoft 365.</p>
+  </div>
+</section>
+
+<section class="section msp-body">
+  <div class="container">
+    <h2 class="msp-h">What your team gets</h2>
+    <ul class="msp-grid">
+      {features.map((f) => (<li><b>{f.t}</b><span>{f.d}</span></li>))}
+    </ul>
+
+    <div class="msp-sec">
+      <h2>How it is set up</h2>
+      <p>Each client runs its own Checkpoint in its own Microsoft 365 tenant, stored as SharePoint lists the client already owns. Your team is added to each client as a guest, and the MSP console reads each client’s Checkpoint when you sync. There is no shared database holding all your clients’ data, so one client’s records never sit beside another’s.</p>
+      <p>Checkpoint needs the client to be on Microsoft 365. It does not support clients who run only on Google Workspace.</p>
+      <p>Want to see what your client sees? <a href={clientDemo} target="_blank" rel="noopener">Open the client console demo</a>.</p>
+    </div>
+
+    <div class="msp-sec">
+      <h2>Pricing for partners</h2>
+      <p>Partner pricing is per client tenant per year, with lower rates as your client count grows. Ask us for the partner price card and we will walk you through it against your own client list.</p>
+      <div class="msp-actions">
+        <a class="btn btn-primary" href={base + 'book/'}>Book a partner call</a>
+        <a class="btn" href={base + 'contact/'}>Ask for the price card</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+<Footer />
+</Base>
+
+<style>
+  .msp-hero { padding-top: 3rem; padding-bottom: 1rem; }
+  .msp-eyebrow { font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; color: var(--accent-ink, #A63A12); margin: 0 0 .8rem; }
+  .msp-eyebrow a { color: inherit; }
+  .msp-lead { max-width: 68ch; font-size: 1.1rem; line-height: 1.7; }
+  .msp-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.5rem 0 .6rem; }
+  .msp-note { font-size: .92rem; color: #4A4740; max-width: 68ch; }
+  .msp-body { padding-top: 0; }
+  .msp-h { font-size: 1.45rem; margin-top: 1.5rem; }
+  .msp-grid { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: .9rem; }
+  .msp-grid li { display: grid; gap: .3rem; padding: 1.1rem 1.2rem; border: 1px solid #DDD8CF; border-radius: 12px; background: #fff; }
+  .msp-grid span { color: #4A4740; font-size: .92rem; line-height: 1.55; }
+  .msp-sec { max-width: 72ch; margin-top: 2.25rem; }
+  .msp-sec h2 { font-size: 1.45rem; border-bottom: 2px solid #DDD8CF; padding-bottom: .5rem; }
+  .msp-sec p { line-height: 1.7; }
+</style>

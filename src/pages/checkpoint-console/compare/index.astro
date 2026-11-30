@@ -29,6 +29,13 @@ const breadcrumbs = [
         <li><a href={`${base}checkpoint-console/compare/${c.slug}/`}><b>{c.h1}</b><span>{c.description}</span></a></li>
       ))}
     </ul>
+    <div class="cmp-cta">
+      <p><b>Easier to judge for yourself?</b> Open the real console with sample data. No sign-up, nothing installed.</p>
+      <div class="cmp-cta-btns">
+        <a class="btn btn-primary" href={base + 'checkpoint/?demo=1'} target="_blank" rel="noopener">Try the live demo</a>
+        <a class="btn btn-outline" href={base + 'book/'}>Book a walkthrough</a>
+      </div>
+    </div>
   </div>
 </section>
 </main>
@@ -38,5 +45,8 @@ const breadcrumbs = [
   .cmp-list { list-style: none; padding: 0; display: grid; gap: .75rem; margin-top: 1.5rem; }
   .cmp-list a { display: grid; gap: .25rem; padding: 1.1rem 1.25rem; border: 1px solid #DDD8CF; border-radius: 12px; background: #fff; text-decoration: none; color: inherit; }
   .cmp-list a:hover { border-color: #BE4A1E; }
+  .cmp-cta { margin-top: 2rem; padding: 1.25rem 1.4rem; border-left: 4px solid #BE4A1E; background: #FAF7F1; border-radius: 8px; }
+  .cmp-cta p { margin: 0 0 .9rem; line-height: 1.65; }
+  .cmp-cta-btns { display: flex; flex-wrap: wrap; gap: .75rem; }
   .cmp-list span { color: #4A4740; font-size: .95rem; line-height: 1.55; }
 </style>

@@ -52,6 +52,13 @@ const breadcrumbs = [
         </dl>
       </div>
     ))}
+    <aside class="gl-cta" aria-label="Next step">
+      <p><b>Working out where you stand?</b> Our free checklists score you as you answer, with no sign-up to start. Or talk it through with a consultant for 30 minutes.</p>
+      <div class="gl-cta-btns">
+        <a class="btn btn-primary" href={base + 'checklist/'}>Take a free readiness check</a>
+        <a class="btn btn-outline" href={base + 'book/'}>Book a free call</a>
+      </div>
+    </aside>
   </div>
 </section>
 </main>
@@ -60,6 +67,9 @@ const breadcrumbs = [
 
 <style>
   .gl-hero { padding-top: 3rem; padding-bottom: 1rem; }
+  .gl-cta { max-width: 860px; margin-top: 2.5rem; padding: 1.25rem 1.4rem; border-left: 4px solid #BE4A1E; background: #FAF7F1; border-radius: 8px; }
+  .gl-cta p { margin: 0 0 .9rem; line-height: 1.65; }
+  .gl-cta-btns { display: flex; flex-wrap: wrap; gap: .75rem; }
   .gl-eyebrow { font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; color: var(--accent-ink, #A63A12); margin: 0 0 .8rem; }
   .gl-lead { max-width: 68ch; font-size: 1.05rem; line-height: 1.7; }
   .gl-letters { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1.25rem; }
