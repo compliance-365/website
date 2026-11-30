@@ -1,0 +1,47 @@
+<!-- Cover: common IS18 challenges — baseline, six challenges, a return you can sign -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" font-family="Manrope, Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#BE4A1E" stop-opacity=".12"/><stop offset="1" stop-color="#F0A97F" stop-opacity=".10"/></linearGradient></defs>
+  <rect width="960" height="420" rx="20" fill="url(#bg)"/>
+  <g transform="translate(50,70)">
+    <text x="0" y="0" font-size="13" font-weight="800" fill="#A63A12" letter-spacing="2">1 · BASELINE</text>
+    <g transform="translate(0,22)">
+      <rect width="200" height="270" rx="16" fill="#fff" stroke="#EDE6DA"/>
+      <g transform="translate(24,34)" font-size="12" font-weight="700" fill="#0B0B0C">
+        <rect width="152" height="16" rx="8" fill="#FAF7F1"/><rect width="110" height="16" rx="8" fill="#2F7D4A"/>
+        <rect y="36" width="152" height="16" rx="8" fill="#FAF7F1"/><rect y="36" width="70" height="16" rx="8" fill="#BE4A1E"/>
+        <rect y="72" width="152" height="16" rx="8" fill="#FAF7F1"/><rect y="72" width="96" height="16" rx="8" fill="#F0A97F"/>
+        <rect y="108" width="152" height="16" rx="8" fill="#FAF7F1"/><rect y="108" width="46" height="16" rx="8" fill="#BE4A1E"/>
+        <text x="0" y="170">Where you stand</text>
+        <text x="0" y="190" font-weight="500" fill="#6B6860">against every requirement</text>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(270,206)"><path d="M0 0h44" stroke="#BE4A1E" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10"/><path d="M36 -12l16 12-16 12" fill="none" stroke="#BE4A1E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g transform="translate(340,70)">
+    <text x="0" y="0" font-size="13" font-weight="800" fill="#A63A12" letter-spacing="2">2 · SIX CHALLENGES</text>
+    <g transform="translate(0,22)">
+      <rect width="320" height="270" rx="16" fill="#fff" stroke="#EDE6DA"/>
+      <g font-size="13" font-weight="700" fill="#0B0B0C">
+        <g transform="translate(20,20)"><rect width="280" height="32" rx="9" fill="#FBEFE8"/><text x="12" y="21">1  Evidence, not missing controls</text></g>
+        <g transform="translate(20,60)"><rect width="280" height="32" rx="9" fill="#FBEFE8"/><text x="12" y="21">2  Your provider's controls</text></g>
+        <g transform="translate(20,100)"><rect width="280" height="32" rx="9" fill="#FBEFE8"/><text x="12" y="21">3  E8 for each environment</text></g>
+        <g transform="translate(20,140)"><rect width="280" height="32" rx="9" fill="#FBEFE8"/><text x="12" y="21">4  Departures, not silence</text></g>
+        <g transform="translate(20,180)"><rect width="280" height="32" rx="9" fill="#FBEFE8"/><text x="12" y="21">5  Two incident reporting tests</text></g>
+        <g transform="translate(20,220)"><rect width="280" height="32" rx="9" fill="#FBEFE8"/><text x="12" y="21">6  Cost the minimum honestly</text></g>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(680,206)"><path d="M0 0h44" stroke="#BE4A1E" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10"/><path d="M36 -12l16 12-16 12" fill="none" stroke="#BE4A1E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g transform="translate(750,70)">
+    <text x="0" y="0" font-size="13" font-weight="800" fill="#A63A12" letter-spacing="2">3 · RETURN</text>
+    <g transform="translate(0,22)">
+      <rect width="160" height="270" rx="16" fill="#0B0B0C"/>
+      <rect x="30" y="34" width="100" height="128" rx="8" fill="#FAF7F1"/>
+      <g stroke="#DDD8CF" stroke-width="6" stroke-linecap="round"><path d="M46 62h68M46 82h68M46 102h48"/></g>
+      <circle cx="110" cy="146" r="20" fill="#2F7D4A"/>
+      <path d="M100 146l7 7 13-14" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="80" y="210" text-anchor="middle" font-size="13" font-weight="800" fill="#FAF7F1">Signed with</text>
+      <text x="80" y="230" text-anchor="middle" font-size="13" font-weight="800" fill="#F0A97F">confidence</text>
+    </g>
+  </g>
+</svg>
