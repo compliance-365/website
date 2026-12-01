@@ -61,7 +61,7 @@ describe('asset retirement', () => {
     assert.match(store, /\{ name: 'Retirement', text: \{ allowMultipleLines: true \} \}/);
     assert.match(store, /Retirement: a\.retirement \? JSON\.stringify\(a\.retirement\) : ''/);
     assert.match(store, /retirement: window\.CheckpointLib\.parseRetirement\(f\.Retirement\)/);
-    assert.match(store, /Assets: \['Retirement'\]/);
+    assert.match(store, /Assets: \['Retirement', 'Scope'\]/);
   });
 });
 
@@ -124,7 +124,7 @@ describe('markup', () => {
   });
   test('writing handlers are read-only aware and retiring is not a plain status change', () => {
     for (const a of ['retireAsset', 'keepAsset', 'restoreAsset', 'handOver', 'registerReviewKeep']) assert.match(app, new RegExp("'" + a + "'"));
-    assert.match(app, /options: a\.status === 'Retired' \? \['Retired', 'Active'\] : \['Active', 'Not found in last sync'\]/);
+    assert.match(app, /options: a\.status === 'Retired' \? \['Retired', 'Active'\] : \['Active', 'Not found in last sync', 'Not in scope'\]/);
     assert.match(app, /key: 'disposals', label: 'Asset disposal records'/);
   });
 });

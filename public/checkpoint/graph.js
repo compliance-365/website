@@ -2320,13 +2320,36 @@ window.Graph = (function () {
         sps = (await gCapped('/servicePrincipals?$select=id,displayName,appOwnerOrganizationId,servicePrincipalType,tags&$top=999', 5000)).rows
           .filter(function (x) { return (x.tags || []).indexOf('WindowsAzureActiveDirectoryIntegratedApp') !== -1; });
       }
-      sps.filter(function (x) { return x.servicePrincipalType === 'Application' && MICROSOFT_TENANT_IDS.indexOf(x.appOwnerOrganizationId) === -1; })
-        .forEach(function (x) { items.push({ source: 'Entra', sourceId: x.id, name: x.displayName || x.id, type: 'Application', location: 'Entra enterprise application' }); });
+      var apps = sps.filter(function (x) { return x.servicePrincipalType === 'Application' && MICROSOFT_TENANT_IDS.indexOf(x.appOwnerOrganizationId) === -1; });
+      /* Each app's owner in Entra, where one is set, fills a blank owner on
+         the register (never replaces one). Read in batches; a failure here
+         just leaves owners blank. */
+      var ownerOf = {};
+      try {
+        var res = await graphBatch(apps.map(function (x) { return { url: '/servicePrincipals/' + x.id + '/owners?$select=displayName,userPrincipalName,mail&$top=5' }; }));
+        res.forEach(function (r, i) {
+          var o = r && r.status === 200 && r.body && (r.body.value || []).find(function (u) { return u.userPrincipalName || u.mail; });
+          if (o) ownerOf[apps[i].id] = o.userPrincipalName || o.mail;
+        });
+      } catch (e) { /* owners stay blank */ }
+      apps.forEach(function (x) { items.push({ source: 'Entra', sourceId: x.id, name: x.displayName || x.id, type: 'Application', location: 'Entra enterprise application', owner: ownerOf[x.id] || '' }); });
     } catch (e) { errors.Entra = e.message; }
     try {
       var sites = await gAll('/sites?search=*&$select=id,displayName,name,webUrl&$top=999', { scopes: CONFIG.scopesProvision });
+      /* A team site's Microsoft 365 group carries its Purview sensitivity
+         label; matched by name, the label suggests the site's
+         classification (only where none is set yet). */
+      var labelOf = {};
+      try {
+        var grps = await gAll("/groups?$filter=groupTypes/any(c:c eq 'Unified')&$select=displayName,assignedLabels&$top=999");
+        grps.forEach(function (gp) { var l = (gp.assignedLabels || [])[0]; if (l && l.displayName) labelOf[String(gp.displayName).toLowerCase()] = l.displayName; });
+      } catch (e) { /* no labels read: classification stays blank */ }
       sites.filter(function (x) { return x.webUrl && x.webUrl.indexOf('-my.sharepoint.com') === -1; })
-        .forEach(function (x) { items.push({ source: 'SharePoint', sourceId: x.id, name: x.displayName || x.name || x.webUrl, type: 'Information location', location: x.webUrl }); });
+        .forEach(function (x) {
+          var nm = x.displayName || x.name || x.webUrl, label = labelOf[String(nm).toLowerCase()] || '';
+          items.push({ source: 'SharePoint', sourceId: x.id, name: nm, type: 'Information location', location: x.webUrl,
+            classification: window.CheckpointLib.classificationFromLabel(label), label: label });
+        });
     } catch (e) { errors.SharePoint = e.message; }
     return { items: items, errors: errors };
   }

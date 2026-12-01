@@ -12,11 +12,29 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
-    version: '1.202.0',
-    date: '2026-11-30',
+    version: '1.204.0',
+    date: '2026-12-01',
     entries: [
       'New menu layout, Areas, in Settings, Organisation. The sidebar shows eight areas (Home, Risks and actions, Suppliers and assets, Controls, Documents, Audits and reviews, and so on) and the screens in the area you are in appear as tabs across the top of the page. Each area remembers the screen you last used. Nothing is removed: every screen, link and search result works as before.',
       'Your current menu does not change: List stays the layout until an administrator picks Areas. The demo can be opened in Areas with a link ending &menu=areas.'
+    ]
+  },
+  {
+    version: '1.203.0',
+    date: '2026-12-01',
+    entries: [
+      'Asset register: Add common information assets offers the information an auditor expects in the inventory (customer records, staff records, source code, financial records, credentials and more), each with a suggested classification and criticality. The register prompts for it while it has no information assets.',
+      'Syncing from Microsoft 365 now fills a blank owner from the app\u2019s owner in Entra, and a blank classification from the Purview sensitivity label on a team site. It never replaces an owner or classification someone has set.',
+      'Synced apps that look like sign-in or admin tooling (PowerShell tools, sign-in connectors, integrations) are suggested for Not in scope, with the list ticked and a reason filled in for you to confirm.',
+      'An asset now shows the supplier behind it, or that it has no supplier record, and the risks that name it.'
+    ]
+  },
+  {
+    version: '1.202.0',
+    date: '2026-12-01',
+    entries: [
+      'Asset register: mark an asset Not in scope, with the reason, for anything the ISMS does not cover, such as sign-in apps, admin tools or personal apps found by the sync. It stays on the register under its own filter, drops out of the owner, classification and review counts, and a sync leaves it there. Bring into scope reverses it. Use Edit for one asset, or Mark not in scope (under More) for several at once.',
+      'Asset register: Set owner for several gives one owner, and optionally a classification and criticality, to many assets at once. Assets without an owner are ticked to start.'
     ]
   },
   {

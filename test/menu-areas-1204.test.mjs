@@ -1,4 +1,4 @@
-// Checkpoint 1.202.0: the Areas menu layout. Eight areas in the sidebar,
+// Checkpoint 1.204.0: the Areas menu layout. Eight areas in the sidebar,
 // the current area's screens as tabs across the top of the page. A
 // per-organisation setting; a tenant with no choice saved keeps the List
 // layout, so no live client's menu moves until an administrator picks it.

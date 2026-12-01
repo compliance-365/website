@@ -2780,7 +2780,7 @@ button.cc-card:focus-visible{outline:2px solid var(--gold-light);outline-offset:
 .cc-msp{align-items:start}
 .cc-msp .cc-bar-row{grid-template-columns:minmax(0,1fr) 140px 30px}
 
-/* ===== Menu layout: Areas (1.202.0) ===============================
+/* ===== Menu layout: Areas (1.204.0) ===============================
    body.nav-areas, set from the per-organisation Menu layout setting.
    Each sidebar group reads as one area entry; only the current area
    (and the always-present Integrations and Settings) lists its

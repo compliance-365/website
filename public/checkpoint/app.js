@@ -1016,7 +1016,7 @@ function showModal(opts) {
      Viewer rather than left visible-but-dead-ended, since there's
      nothing useful behind them once the submit button is disabled. */
   var HIDE_ACTIONS = new Set([
-    'toggleAddAction', 'toggleAddAudit', 'toggleAddReview', 'recordManagementReview', 'importBaseline', 'emailTicket', 'setTicketEmail', 'setPartnerName', 'uploadPartnerLogo', 'clearPartnerLogo', 'toggleAddCalItem', 'toggleAddIncident',
+    'toggleAddAction', 'toggleAddAudit', 'toggleAddReview', 'recordManagementReview', 'addInformationAssets', 'dismissAssetPlumbing', 'bulkAssetOwner', 'markAssetsOutOfScope', 'bringAssetIntoScope', 'importBaseline', 'emailTicket', 'setTicketEmail', 'setPartnerName', 'uploadPartnerLogo', 'clearPartnerLogo', 'toggleAddCalItem', 'toggleAddIncident',
     'toggleAddVendor', 'toggleAddAiSystem', 'toggleAddRisk', 'toggleNewCampaign', 'toggleNewTraining',
     'toggleAddObjective', 'toggleAddAsset', 'toggleObjectiveLibrary'
   ]);
@@ -5117,7 +5117,7 @@ function showModal(opts) {
      anything the register cannot see. */
   function technologyDraftFromRegister() {
     var names = (S && S.assets || []).filter(function (a) {
-      return a && a.status !== 'Retired' && ['Application', 'Cloud service', 'Information location'].indexOf(a.type) !== -1;
+      return a && a.status !== 'Retired' && a.status !== 'Not in scope' && ['Application', 'Cloud service', 'Information location'].indexOf(a.type) !== -1;
     }).map(function (a) { return a.name; }).filter(Boolean);
     if (!names.length) return '';
     return 'Microsoft 365 and the following systems from the asset register: ' + names.slice(0, 40).join(', ') + '. ' + window.CheckpointLib.pendingMarker('the hosting platform and region for the products, and code repositories');
@@ -8010,7 +8010,7 @@ function showModal(opts) {
         clauses: visibleClauses().map(function (c) { return { owner: c.own }; }),
         documents: (window._docs || []).filter(function (d) { return docStatusOf(d) !== 'Superseded'; }).map(function (d) { return { owner: d.owner }; }),
         vendors: (S.vendors || []).map(function (v) { return { owner: v.owner }; }),
-        assets: (S.assets || []).filter(function (a) { return a.status !== 'Retired'; }).map(function (a) { return { owner: a.owner }; }),
+        assets: (S.assets || []).filter(function (a) { return a.status !== 'Retired' && a.status !== 'Not in scope'; }).map(function (a) { return { owner: a.owner }; }),
         objectives: (S.objectives || []).filter(function (o) { return o.status !== 'Achieved'; }).map(function (o) { return { owner: o.owner }; }),
         calendar: (S.calendar || []).filter(function (c) { return window.CheckpointLib.calendarItemLive(c); }).map(function (c) { return { owner: c.owner, overdue: !!(c.nextDue && c.nextDue < today) }; }),
         legal: (S.legal || []).filter(function (l) { return l.applies !== 'No'; }).map(function (l) { return { owner: l.owner }; }),
@@ -10163,7 +10163,7 @@ function showModal(opts) {
     (S.risks || []).forEach(function (r) { if (r.status !== 'Closed') add('risk', r, r.id, r.title); });
     (S.actions || []).forEach(function (a) { if (['Done', 'Closed', 'Cancelled'].indexOf(a.status) === -1) add('action', a, a.id, a.title); });
     (S.vendors || []).forEach(function (v) { add('vendor', v, v.id, v.name); });
-    (S.assets || []).forEach(function (a) { if (a.status !== 'Retired') add('asset', a, a.id, a.name); });
+    (S.assets || []).forEach(function (a) { if (a.status !== 'Retired' && a.status !== 'Not in scope') add('asset', a, a.id, a.name); });
     (S.legal || []).forEach(function (r) { if (r.applies !== 'No') add('legal', r, r.id, r.title); });
     (S.controls || []).forEach(function (c) { if (c.app) add('control', c, c.id, c.t, c.fw + '|' + c.id, 'own'); });
     (S.clauses || []).forEach(function (c) { add('clause', c, clauseLabel(c), c.t, clauseLabel(c), 'own'); });
@@ -17276,7 +17276,7 @@ function showModal(opts) {
     var pill = function (t, label, n) { return '<button class="f-pill' + (_assetFilter === t ? ' on' : '') + '" aria-pressed="' + (_assetFilter === t) + '" data-action="App.setAssetFilter" data-id="' + esc(t) + '">' + esc(label) + ' ' + n + '</button>'; };
     document.getElementById('assetFilter').innerHTML = types.map(function (t) {
       return pill(t, t === 'all' ? 'All' : t, t === 'all' ? sum.total : (sum.byType[t] || 0));
-    }).join('') + (sum.missing ? pill('missing', 'Not found in last sync', sum.missing) : '') + (retired.total ? pill('retired', 'Retired', retired.total) : '');
+    }).join('') + (sum.missing ? pill('missing', 'Not found in last sync', sum.missing) : '') + (sum.notInScope ? pill('notinscope', 'Not in scope', sum.notInScope) : '') + (retired.total ? pill('retired', 'Retired', retired.total) : '');
     var queue = document.getElementById('assetMissingQueue');
     if (queue) {
       var missingIds = (S.assets || []).filter(function (a) { return a.status === 'Not found in last sync'; }).map(function (a) { return a.id; });
@@ -17285,6 +17285,18 @@ function showModal(opts) {
           (_assetFilter !== 'missing' ? '<button class="btn ghost sm" data-action="App.setAssetFilter" data-id="missing">Review</button>' : '') +
           '<button class="btn ghost sm" data-action="App.retireAsset" data-id="' + esc(missingIds.join(',')) + '">' + (missingIds.length > 1 ? 'Retire all ' + missingIds.length : 'Retire') + '</button>' + '</div>'
         : '';
+      var plumbing = (S.assets || []).filter(window.CheckpointLib.assetLooksLikePlumbing);
+      var dismissedPl = String((S.settings && S.settings.assetPlumbingDismissed) || '').split(',');
+      plumbing = plumbing.filter(function (a) { return dismissedPl.indexOf(a.id) === -1; });
+      if (plumbing.length && !READONLY && _assetFilter !== 'retired' && _assetFilter !== 'notinscope') {
+        queue.innerHTML += '<div class="card asset-queue"><span>' + icon('flag') + ' ' + plumbing.length + ' synced app' + (plumbing.length === 1 ? ' looks' : 's look') + ' like sign-in or admin tooling rather than a business system (' + esc(plumbing.slice(0, 3).map(function (a) { return a.name; }).join(', ')) + (plumbing.length > 3 ? ', \u2026' : '') + '). Mark them not in scope?</span>' +
+          '<button class="btn ghost sm" data-action="App.markAssetsOutOfScope" data-id="plumbing">Review</button><button class="btn quiet sm" data-action="App.dismissAssetPlumbing">Not now</button></div>';
+      }
+      var sumNow = assetSummary();
+      if (!sumNow.information && !READONLY && _assetFilter !== 'retired' && _assetFilter !== 'notinscope') {
+        queue.innerHTML += '<div class="card asset-queue"><span>' + icon('flag') + ' No information assets yet. An A.5.9 inventory is mainly the information itself (customer records, staff records, source code), which no sync can find.</span>' +
+          '<button class="btn ghost sm" data-action="App.addInformationAssets">Add common information assets</button></div>';
+      }
     }
     if (_assetFilter === 'retired' && !tidyOn('assets')) {
       wrap.innerHTML = retired.rows.length ? retired.rows.map(function (x) { return retiredAssetRow(x.asset, x.gaps); }).join('') :
@@ -17295,6 +17307,8 @@ function showModal(opts) {
     var list = (S.assets || []).filter(function (a) {
       if (tidyOn('assets')) return tidyKeep('assets', a.id);
       if (a.status === 'Retired') return false;
+      if (_assetFilter === 'notinscope') return a.status === 'Not in scope';
+      if (a.status === 'Not in scope') return false;
       if (_assetFilter === 'missing') return a.status === 'Not found in last sync';
       return _assetFilter === 'all' || a.type === _assetFilter;
     });
@@ -17304,6 +17318,15 @@ function showModal(opts) {
     }
     wrap.innerHTML = list.map(function (a) {
       if (a.status === 'Retired') return retiredAssetRow(a, window.CheckpointLib.retirementGaps(a));
+      if (a.status === 'Not in scope') {
+        var sc = a.scope || {};
+        return '<tr class="asset-retired"><td class="src">' + esc(a.id) + '</td>' +
+          '<td style="max-width:300px"><button class="lnk asset-name" data-action="App.openAsset" data-id="' + esc(a.id) + '">' + esc(a.name) + '</button></td>' +
+          '<td>' + esc(a.type) + '</td>' +
+          '<td colspan="3"><span class="chip st-Notstarted">Not in scope</span> <span class="src">' + (sc.reason ? esc(sc.reason) : 'No reason recorded') + (sc.by ? ' \u00b7 ' + esc(sc.by) : '') + (sc.date ? ', ' + fmtDate(sc.date) : '') + '</span></td>' +
+          '<td class="src">' + esc(a.source) + '</td>' +
+          '<td style="white-space:nowrap">' + (READONLY ? '' : '<button class="btn ghost sm" data-action="App.bringAssetIntoScope" data-id="' + esc(a.id) + '">Bring into scope</button>') + '</td></tr>';
+      }
       var flag = a.status === 'Not found in last sync';
       return '<tr><td class="src">' + esc(a.id) + '</td>' +
         '<td style="color:var(--paper);max-width:300px"><button class="lnk asset-name" data-action="App.openAsset" data-id="' + esc(a.id) + '">' + esc(a.name) + '</button>' + (a.location ? '<div class="src">' + esc(a.location) + '</div>' : '') + (flag ? '<div class="src" style="color:var(--fail)">' + icon('flag') + ' Not found in the last sync — disposed of, or no longer managed?</div>' : '') + '</td>' +
@@ -17317,6 +17340,23 @@ function showModal(opts) {
           '<button class="btn ghost sm" data-action="App.editAsset" data-id="' + esc(a.id) + '">Edit</button>') + '</td></tr>';
     }).join('');
     revealRows(wrap);
+  }
+  /* The supplier behind an application asset and the risks that name the
+     asset, so the auditor sees one joined-up picture. A supplier matches
+     on one of its Microsoft 365 apps, or on its name. */
+  function assetLinksHtml(a) {
+    var nm = String(a.name || '').toLowerCase();
+    var vendors = (S.vendors || []).filter(function (v) {
+      var vn = String(v.name || '').toLowerCase();
+      return (v.apps || []).some(function (x) { return String(x).toLowerCase() === nm; }) || (vn.length >= 4 && (nm.indexOf(vn) === 0 || vn.indexOf(nm) === 0) && nm.length >= 4);
+    });
+    var risks = (S.risks || []).filter(function (r) { return (r.assetRefs || []).indexOf(a.id) !== -1; });
+    var appLike = a.type === 'Application' || a.type === 'Cloud service';
+    if (!vendors.length && !risks.length && !appLike) return '';
+    return '<div class="d-sec"><h4>Linked records</h4>' +
+      (appLike ? '<div class="d-kv"><span>Supplier</span><b>' + (vendors.length ? vendors.map(function (v) { return '<button class="lnk" data-action="App.openVendor" data-id="' + esc(v.id) + '">' + esc(v.id + ' ' + v.name) + '</button>'; }).join(', ') : '<span style="color:var(--warn)">No supplier record</span> <button class="lnk" data-action="App.go" data-id="vendors">Supplier risk</button>') + '</b></div>' : '') +
+      '<div class="d-kv"><span>Risks</span><b>' + (risks.length ? risks.map(function (r) { return '<button class="lnk" data-action="App.openRisk" data-id="' + esc(r.id) + '">' + esc(r.id) + '</button>'; }).join(', ') : '—') + '</b></div>' +
+      '<p class="src" style="margin:4px 0 0">A risk links to this asset through its \u201cAssets affected\u201d field.</p></div>';
   }
   function nextRegId(list, prefix) {
     var max = (list || []).reduce(function (m, x) { var n = parseInt(String(x.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
@@ -27488,15 +27528,18 @@ function showModal(opts) {
           { id: 'classification', label: 'Classification', type: 'select', value: a.classification, options: [''].concat(window.CheckpointLib.ASSET_CLASSIFICATIONS) },
           { id: 'criticality', label: 'Criticality', type: 'select', value: a.criticality, options: ['', 'Low', 'Medium', 'High', 'Critical'] },
           { id: 'location', label: 'Where it is held', value: a.location },
-          { id: 'status', label: 'Status' + (a.status === 'Retired' ? '' : ' — to retire it, use Retire, which records the disposal'), type: 'select', value: a.status, options: a.status === 'Retired' ? ['Retired', 'Active'] : ['Active', 'Not found in last sync'] },
+          { id: 'status', label: 'Status' + (a.status === 'Retired' ? '' : ' — to retire it, use Retire, which records the disposal'), type: 'select', value: a.status, options: a.status === 'Retired' ? ['Retired', 'Active'] : ['Active', 'Not found in last sync', 'Not in scope'] },
+          { id: 'scopeReason', label: 'If not in scope: why (an auditor reads this)', type: 'textarea', value: (a.scope && a.scope.reason) || '', placeholder: 'e.g. Personal app with no company data; test tool outside the ISMS scope' },
           { id: 'reviewed', label: 'Mark as reviewed today', type: 'select', value: 'Yes', options: ['Yes', 'No'] },
           { id: 'notes', label: 'Notes', type: 'textarea', value: a.notes }
         ],
         confirmText: 'Save changes',
-        validate: function (v) { return v.name ? null : 'Enter the asset.'; }
+        validate: function (v) { return !v.name ? 'Enter the asset.' : v.status === 'Not in scope' && !String(v.scopeReason || '').trim() ? 'Say why it is not in scope.' : null; }
       });
       if (!v) return;
       var before = a.owner + ' / ' + a.classification + ' / ' + a.status;
+      if (v.status === 'Not in scope') a.scope = { reason: String(v.scopeReason).trim().slice(0, 500), by: currentActor().name, date: new Date().toISOString().slice(0, 10) };
+      else if (a.status === 'Not in scope') a.scope = null;
       busy(true);
       try {
         a.name = v.name; a.type = v.type; a.owner = v.owner; a.classification = v.classification; a.criticality = v.criticality;
@@ -27514,6 +27557,112 @@ function showModal(opts) {
     /* One asset, or several (comma-separated ids) sharing one record:
        retiring is a disposal record an auditor can sample, not a
        status flip. Also completes or corrects an existing record. */
+    /* Several assets out of the ISMS at once, one reason for all: the
+       synced apps that are sign-in plumbing, test tools, personal apps. */
+    /* One owner (and optionally a classification and criticality) for
+       several assets at once: the usual state after the first sync is
+       dozens of synced apps with no owner. */
+    dismissAssetPlumbing: async function () {
+      var ids = (S.assets || []).filter(window.CheckpointLib.assetLooksLikePlumbing).map(function (a) { return a.id; });
+      var cur = String((S.settings && S.settings.assetPlumbingDismissed) || '').split(',').filter(Boolean);
+      var next = cur.concat(ids.filter(function (id) { return cur.indexOf(id) === -1; })).join(',');
+      S.settings.assetPlumbingDismissed = next;
+      try { await Store.setSetting('assetPlumbingDismissed', next); } catch (e) { warn(e); }
+      renderAssets();
+    },
+    /* The information an A.5.9 inventory is mostly about, which no sync
+       can see: pick from a common list, each added with a suggested
+       classification and criticality to adjust. */
+    addInformationAssets: async function () {
+      var have = (S.assets || []).map(function (a) { return String(a.name).toLowerCase(); });
+      var starters = window.CheckpointLib.INFORMATION_ASSET_STARTERS.filter(function (x) { return have.indexOf(x.name.toLowerCase()) === -1; });
+      if (!starters.length) { toast('Every common information asset is already on the register.'); return; }
+      var fields = starters.map(function (x, i) { return { id: 's_' + i, label: x.name + '  (' + x.classification + ', ' + x.criticality + ')', type: 'checkbox', value: false }; });
+      fields.push({ id: 'owner', label: 'Owner for the ones you add (optional; set each later otherwise)', list: 'peopleList' });
+      var v = await showModal({
+        title: 'Add common information assets',
+        message: 'Tick the information your organisation holds. Each is added as an Information asset with the classification and criticality shown, which you can change. Add where it is held afterwards.',
+        fields: fields, confirmText: 'Add',
+        validate: function (x) { return starters.some(function (s2, i) { return x['s_' + i]; }) ? null : 'Tick at least one.'; }
+      });
+      if (!v) return;
+      var pick = starters.filter(function (x, i) { return v['s_' + i]; });
+      busy(true);
+      for (var i = 0; i < pick.length; i++) {
+        var x = pick[i];
+        var a = { id: nextRegId(S.assets || [], 'AST-'), name: x.name, type: 'Information', owner: String(v.owner || '').trim(), classification: x.classification, criticality: x.criticality,
+          location: '', source: 'Manual', sourceId: '', status: 'Active', lastSynced: '', lastReviewed: new Date().toISOString().slice(0, 10), notes: '' };
+        try { await Store.addAsset(a); audit('Asset added', 'Asset', a.id, '', a.name + ' (common information asset)'); } catch (e) { warn(e); }
+      }
+      busy(false);
+      toast(pick.length + ' information asset' + (pick.length === 1 ? '' : 's') + ' added. Add where each is held, and an owner if you have not.');
+      renderAssets(); renderNavCounts();
+    },
+    bulkAssetOwner: async function () {
+      var live = (S.assets || []).filter(function (a) { return a.status !== 'Retired' && a.status !== 'Not in scope' && (_assetFilter === 'all' || _assetFilter === 'missing' ? true : a.type === _assetFilter); });
+      if (!live.length) { toast('No assets in this view.'); return; }
+      live.sort(function (x, y) { return (x.owner ? 1 : 0) - (y.owner ? 1 : 0); });
+      var shown = live.slice(0, 60);
+      var fields = [{ id: 'owner', label: 'Owner', list: 'peopleList', placeholder: 'Name or email' },
+        { id: 'classification', label: 'Classification (optional)', type: 'select', value: '', options: [''].concat(window.CheckpointLib.ASSET_CLASSIFICATIONS) },
+        { id: 'criticality', label: 'Criticality (optional)', type: 'select', value: '', options: ['', 'Low', 'Medium', 'High', 'Critical'] }]
+        .concat(shown.map(function (a) { return { id: 'a_' + a.id, label: a.id + '  ' + a.name + (a.owner ? '  (owner: ' + a.owner + ')' : '  (no owner)'), type: 'checkbox', value: !a.owner }; }));
+      var v = await showModal({
+        title: 'Set owner for several assets',
+        message: 'Assets without an owner are ticked. Classification and criticality are only changed if you choose one.' + (live.length > 60 ? ' Showing 60; filter by type to see others.' : ''),
+        fields: fields, confirmText: 'Save',
+        validate: function (x) { return !String(x.owner || '').trim() ? 'Enter the owner.' : !shown.some(function (a) { return x['a_' + a.id]; }) ? 'Tick at least one asset.' : null; }
+      });
+      if (!v) return;
+      var pick = shown.filter(function (a) { return v['a_' + a.id]; });
+      busy(true);
+      for (var i = 0; i < pick.length; i++) {
+        var a = pick[i], before = a.owner + ' / ' + a.classification;
+        a.owner = String(v.owner).trim();
+        if (v.classification) a.classification = v.classification;
+        if (v.criticality) a.criticality = v.criticality;
+        a.lastReviewed = new Date().toISOString().slice(0, 10);
+        try { await Store.updateAsset(a); audit('Asset updated', 'Asset', a.id, before, a.owner + ' / ' + a.classification + ' (bulk)'); } catch (e) { warn(e); }
+      }
+      busy(false);
+      toast(pick.length + ' asset' + (pick.length === 1 ? '' : 's') + ' updated.');
+      renderAssets(); renderNavCounts();
+    },
+    markAssetsOutOfScope: async function (mode) {
+      var plumbingOnly = mode === 'plumbing';
+      var live = (S.assets || []).filter(function (a) { return plumbingOnly ? window.CheckpointLib.assetLooksLikePlumbing(a) : a.status !== 'Retired' && a.status !== 'Not in scope' && (_assetFilter === 'all' || _assetFilter === 'missing' ? true : a.type === _assetFilter); });
+      if (!live.length) { toast('No assets in this view to mark.'); return; }
+      var shown = live.slice(0, 60);
+      var fields = shown.map(function (a) { return { id: 'a_' + a.id, label: a.id + '  ' + a.name + (a.owner ? '' : '  (no owner)'), type: 'checkbox', value: plumbingOnly }; });
+      fields.push({ id: 'reason', label: 'Why they are not in scope (an auditor reads this)', type: 'textarea', value: plumbingOnly ? 'Sign-in or administration tooling that holds no company data; not a business system in the ISMS scope.' : '', placeholder: 'e.g. Microsoft and vendor sign-in apps with no company data; not part of the ISMS scope' });
+      var v = await showModal({
+        title: 'Mark assets not in scope',
+        message: 'Tick the assets the ISMS does not cover. They stay on the register under Not in scope with your reason, and drop out of the owner, classification and review counts. A sync leaves them there; Bring into scope reverses it.' + (live.length > 60 ? ' Showing the first 60; filter by type to see others.' : ''),
+        fields: fields, confirmText: 'Mark not in scope',
+        validate: function (x) { return !shown.some(function (a) { return x['a_' + a.id]; }) ? 'Tick at least one asset.' : !String(x.reason || '').trim() ? 'Say why they are not in scope.' : null; }
+      });
+      if (!v) return;
+      var pick = shown.filter(function (a) { return v['a_' + a.id]; });
+      var rec = { reason: String(v.reason).trim().slice(0, 500), by: currentActor().name, date: new Date().toISOString().slice(0, 10) };
+      busy(true);
+      for (var i = 0; i < pick.length; i++) {
+        var a = pick[i], prev = a.status;
+        a.status = 'Not in scope'; a.scope = Object.assign({}, rec);
+        try { await Store.updateAsset(a); audit('Asset marked not in scope', 'Asset', a.id, prev, rec.reason); } catch (e) { warn(e); }
+      }
+      busy(false);
+      toast(pick.length + ' asset' + (pick.length === 1 ? '' : 's') + ' marked not in scope.');
+      renderAssets(); renderNavCounts();
+    },
+    bringAssetIntoScope: async function (id) {
+      var a = (S.assets || []).find(function (x) { return x.id === id; });
+      if (!a) return;
+      var prev = (a.scope && a.scope.reason) || '';
+      a.status = 'Active'; a.scope = null;
+      try { await Store.updateAsset(a); audit('Asset brought into scope', 'Asset', a.id, 'Not in scope: ' + prev, 'Active'); } catch (e) { warn(e); }
+      toast('<b>' + esc(a.id) + '</b> is back in scope. Give it an owner and classification.');
+      renderAssets(); renderNavCounts();
+    },
     retireAsset: async function (ids) {
       var list = String(ids || '').split(',').map(function (id) { return (S.assets || []).find(function (x) { return x.id === id.trim(); }); }).filter(Boolean);
       if (!list.length) return;
@@ -27583,6 +27732,8 @@ function showModal(opts) {
         kv('Status', a.status) + kv('Owner', a.owner) + kv('Classification', a.classification) + kv('Criticality', a.criticality) + kv('Where it is held', a.location) +
         kv('Last synced', a.lastSynced ? fmtDate(a.lastSynced) : '') + kv('Last reviewed', a.lastReviewed ? fmtDate(a.lastReviewed) : '') +
         (a.notes ? '<div class="src" style="margin-top:6px">' + esc(a.notes) + '</div>' : '') +
+        (a.scope && a.status === 'Not in scope' ? kv('Not in scope because', a.scope.reason) : '') +
+        assetLinksHtml(a) +
         (a.status === 'Retired' ? '<div class="d-sec"><h4>Disposal record (A.7.14)</h4>' +
           kv('Retired', r && r.date ? fmtDate(r.date) : '') + kv('Reason', r && r.reason) + kv('What happened to the data', r && r.method) +
           '<div class="d-kv"><span>Evidence</span><b>' + (r && r.evidenceUrl && isSafeUrl(r.evidenceUrl) ? '<a href="' + esc(r.evidenceUrl) + '" target="_blank" rel="noopener">Open ' + icon('external') + '</a>' : '—') + '</b></div>' +
@@ -33931,7 +34082,7 @@ function showModal(opts) {
     if (S) applyGuidedNav();
   }
 
-  /* ===== Menu layout: Areas (1.202.0) =====
+  /* ===== Menu layout: Areas (1.204.0) =====
      A per-organisation setting (Settings, Organisation). In Areas the
      sidebar shows each group as one entry, only the current area's
      screens stay listed under it, and those screens also appear as tabs
