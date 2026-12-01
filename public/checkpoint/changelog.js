@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.201.0',
+    date: '2026-12-01',
+    entries: [
+      'Asset register: mark an asset Not in scope, with the reason, for anything the ISMS does not cover, such as sign-in apps, admin tools or personal apps found by the sync. It stays on the register under its own filter, drops out of the owner, classification and review counts, and a sync leaves it there. Bring into scope reverses it. Use Edit for one asset, or Mark not in scope (under More) for several at once.',
+      'Asset register: Set owner for several gives one owner, and optionally a classification and criticality, to many assets at once. Assets without an owner are ticked to start.'
+    ]
+  },
+  {
     version: '1.200.0',
     date: '2026-11-30',
     entries: [

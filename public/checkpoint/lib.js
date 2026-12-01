@@ -9371,7 +9371,7 @@
       add('noDpa', live.filter(function (v) { return vendorHandlesPersonalData(v) && !v.dpa; }), '1 supplier with personal information and no data processing agreement', 'suppliers with personal information and no data processing agreement');
       add('unknownOwner', live.filter(unknownOwner), '1 owner to link to Microsoft 365', 'owners to link to Microsoft 365');
     } else if (kind === 'assets') {
-      live = (rows || []).filter(function (a) { return a && a.status !== 'Retired' && a.status !== 'Missing'; });
+      live = (rows || []).filter(function (a) { return a && a.status !== 'Retired' && a.status !== 'Missing' && a.status !== ASSET_NOT_IN_SCOPE; });
       add('noOwner', live.filter(noOwner), '1 asset without an owner', 'assets without an owner');
       add('noClass', live.filter(function (a) { return !a.classification; }), '1 asset not classified', 'assets not classified');
       add('notFound', live.filter(function (a) { return a.status === 'Not found in last sync'; }), '1 asset not found in the last sync', 'assets not found in the last sync');
@@ -10951,6 +10951,11 @@
      a device missing from Intune is itself something to look into. A
      synced asset someone has retired stays retired on every later sync. */
   var ASSET_TYPES = ['Information', 'Application', 'Cloud service', 'Device', 'Information location', 'Other'];
+  /* An asset the ISMS deliberately does not cover (a personal app, test
+     plumbing, a system outside the scope statement), with the reason
+     recorded. Left out of the owner, classification and review counts,
+     and of tidying, but kept on the register so the decision is visible. */
+  var ASSET_NOT_IN_SCOPE = 'Not in scope';
   var ASSET_CLASSIFICATIONS = ['Public', 'Internal', 'Confidential', 'Restricted'];
 
   function mergeDiscoveredAssets(existing, discovered, today) {
@@ -10967,7 +10972,8 @@
       /* Retired is a person's decision (a laptop disposed of, or a synced
          app that is sign-in plumbing rather than an asset), so a sync that
          still finds it leaves it retired instead of reviving it. */
-      if (cur && cur.status === 'Retired') return;
+      /* Not in scope is a decision too, with its reason: a sync leaves it. */
+      if (cur && (cur.status === 'Retired' || cur.status === ASSET_NOT_IN_SCOPE)) return;
       if (!cur) {
         toAdd.push({ name: d.name, type: d.type, owner: d.owner || '', classification: d.classification || '', criticality: d.criticality || '',
           location: d.location || '', source: d.source, sourceId: d.sourceId, status: 'Active', lastSynced: today, lastReviewed: '', notes: d.notes || '' });
@@ -10999,7 +11005,7 @@
   /* What the register can honestly claim for A.5.9, and what is still
      missing. Retired assets are history, not inventory. */
   function assetRegisterSummary(assets, today, reviewDays) {
-    var live = (assets || []).filter(function (a) { return a && a.status !== 'Retired'; });
+    var live = (assets || []).filter(function (a) { return a && a.status !== 'Retired' && a.status !== ASSET_NOT_IN_SCOPE; });
     var noOwner = live.filter(function (a) { return !String(a.owner || '').trim(); });
     var unclassified = live.filter(function (a) { return (a.type === 'Information' || a.type === 'Information location') && !a.classification; });
     var info = live.filter(function (a) { return a.type === 'Information'; });
@@ -11015,6 +11021,7 @@
       total: live.length, information: info.length, noOwner: noOwner.length, unclassified: unclassified.length,
       missing: missing.length, unreviewed: stale.length, byType: byType,
       retired: (assets || []).filter(function (a) { return a && a.status === 'Retired'; }).length,
+      notInScope: (assets || []).filter(function (a) { return a && a.status === ASSET_NOT_IN_SCOPE; }).length,
       /* Ready for an auditor: at least one INFORMATION asset (a device
          list alone is not an A.5.9 inventory), and every live asset owned. */
       ready: info.length > 0 && noOwner.length === 0
@@ -11115,7 +11122,7 @@
     var limit = addDaysIso(today, -(typeof days === 'number' ? days : 365));
     var q = [];
     var stale = function (x) { return !x.lastReviewed || String(x.lastReviewed).slice(0, 10) < limit; };
-    (d.assets || []).forEach(function (a) { if (a && a.status !== 'Retired' && stale(a)) q.push({ kind: 'asset', id: a.id, title: a.name, owner: a.owner || '', lastReviewed: a.lastReviewed || '' }); });
+    (d.assets || []).forEach(function (a) { if (a && a.status !== 'Retired' && a.status !== ASSET_NOT_IN_SCOPE && stale(a)) q.push({ kind: 'asset', id: a.id, title: a.name, owner: a.owner || '', lastReviewed: a.lastReviewed || '' }); });
     (d.vendors || []).forEach(function (v) { if (v && v.status !== 'Retired' && v.status !== 'Offboarded' && (!v.lastReviewed || vendorNextReview(v, today) <= today)) q.push({ kind: 'vendor', id: v.id, title: v.name, owner: v.owner || '', lastReviewed: v.lastReviewed || '' }); });
     (d.legal || []).forEach(function (r) { if (r && r.applies !== 'No' && stale(r)) q.push({ kind: 'legal', id: r.id, title: r.title, owner: r.owner || '', lastReviewed: r.lastReviewed || '' }); });
     (d.risks || []).forEach(function (r) { if (r && r.status !== 'Closed' && stale(r)) q.push({ kind: 'risk', id: r.id, title: r.title, owner: r.owner || '', lastReviewed: r.lastReviewed || '' }); });
@@ -15155,7 +15162,7 @@
     if (incOld.length) add({ id: 'incident-open', kind: 'incidents', sev: 'OFI', ref: 'A.5.26', refs: ['A.5.26'].concat(incOld),
       title: incOld.length + ' incident' + (incOld.length === 1 ? ' has' : 's have') + ' been open for over 30 days',
       detail: listSome(incOld) + '.', fix: { action: 'App.openIncident', id: incOld[0], label: 'Open ' + incOld[0] } });
-    var ownerless = (d.assets || []).filter(function (x) { return x && x.status !== 'Retired' && !String(x.owner || '').trim(); }).map(function (x) { return x.id; });
+    var ownerless = (d.assets || []).filter(function (x) { return x && x.status !== 'Retired' && x.status !== ASSET_NOT_IN_SCOPE && !String(x.owner || '').trim(); }).map(function (x) { return x.id; });
     if (ownerless.length) add({ id: 'asset-ownerless', kind: 'assets', sev: 'OFI', ref: 'A.5.9', refs: ['A.5.9'],
       title: ownerless.length + ' asset' + (ownerless.length === 1 ? ' has' : 's have') + ' no owner',
       detail: listSome(ownerless) + '. Every asset in the inventory needs an owner (A.5.9).', fix: { action: 'App.go', id: 'assets', label: 'Open assets' } });
@@ -15839,7 +15846,7 @@
     normaliseDateInput: normaliseDateInput,
     themeModeOf: themeModeOf, themeModeIsLight: themeModeIsLight,
     ownerConsoleMode: ownerConsoleMode, ismsTransferQuestionStale: ismsTransferQuestionStale, buildMspDemoPortfolio: buildMspDemoPortfolio, MSP_DEMO_CLIENTS: MSP_DEMO_CLIENTS,
-    band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, oauthConsentRiskResult: oauthConsentRiskResult, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
+    band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, oauthConsentRiskResult: oauthConsentRiskResult, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
     suggestVendorCriticality: suggestVendorCriticality, parseMapTokens: parseMapTokens,
     sharedEvidenceClosure: sharedEvidenceClosure, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
     controlsForCheck: controlsForCheck, operatingEffectiveness: operatingEffectiveness,
