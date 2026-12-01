@@ -7099,6 +7099,7 @@
     'device-checkin': 'biz-device', 'ctx-lost-device': 'biz-device',
     'patch': 'biz-attack-undetected', 'edr-coverage': 'biz-attack-undetected', 'xdr-incidents': 'biz-attack-undetected',
     'email-spf': 'biz-account-takeover', 'email-dmarc': 'biz-account-takeover', 'email-dkim': 'biz-account-takeover', 'app-credentials': 'biz-third-party',
+    'mail-forwarding': 'biz-data-exposure', 'password-expiry': 'biz-account-takeover', 'sspr': 'biz-account-takeover', 'break-glass': 'biz-privileged-access',
     'sharing': 'biz-data-exposure', 'labels': 'biz-data-exposure', 'retention': 'biz-data-exposure', 'ca-cas': 'biz-data-exposure',
     'riskyapps': 'biz-third-party', 'oauth-consent': 'biz-third-party', 'supplier': 'biz-third-party', 'ctx-saas-supplier': 'biz-third-party',
     'gh-branch-review': 'biz-insecure-product', 'gh-change-sample': 'biz-insecure-product', 'gh-dependabot': 'biz-insecure-product', 'ctx-source-code': 'biz-insecure-product',
@@ -13699,6 +13700,16 @@
       else add('scan', 'Posture scan', 'pass', 'Last scan ' + fd(s.lastDate) + '.');
     }
 
+    /* The scheduled monitor going quiet (1.204.0): shown only once it
+       has run at least once, so a tenant without it sees nothing. */
+    var mo = input.monitor;
+    if (mo && mo.lastDate) {
+      var moCad = parseInt(mo.cadenceDays, 10) || 30;
+      var moAge = today ? daysBetweenDateStr(mo.lastDate, today) : 0;
+      if (moAge > moCad + 2) add('monitor', 'Scheduled monitor', 'warn', 'The scheduled monitor last recorded a scan ' + fd(mo.lastDate) + ', ' + plural(moAge, 'day') + ' ago, so it may have stopped. Common causes: its client secret expired, the Azure Function was stopped, or a permission was removed.', 'openMonitorSetup');
+      else add('monitor', 'Scheduled monitor', 'pass', 'Last automated scan ' + fd(mo.lastDate) + '.');
+    }
+
     var c = input.capabilities;
     if (!c) add('capabilities', 'Microsoft 365 capabilities', 'info', 'Not checked yet.');
     else if ((c.unavailable || []).length) add('capabilities', 'Microsoft 365 capabilities', 'info', plural(c.unavailable.length, 'area') + ' not available in this tenant\'s licensing (' + c.unavailable.slice(0, 4).join(', ') + (c.unavailable.length > 4 ? ', …' : '') + '). Checks there are marked manual, not failed.');
@@ -16099,6 +16110,67 @@
         : parts.join('. ') };
   }
 
+  /* Password expiry (1.204.0). domains: Graph /domains rows. Microsoft
+     and NIST SP 800-63B both advise against forced periodic password
+     changes once MFA is in place; 2147483647 is Entra's "never expire".
+     A domain with no value set is reported, not guessed. Federated
+     domains take their password rules from the identity provider. */
+  var NEVER_EXPIRES = 2147483647;
+  function passwordExpiryResult(domains) {
+    var managed = (domains || []).filter(function (d) { return d.isVerified !== false && String(d.authenticationType || 'Managed').toLowerCase() === 'managed'; });
+    if (!managed.length) return { result: 'manual', note: 'No cloud-managed domains to check. Password rules come from your federated identity provider.' };
+    var expiring = managed.filter(function (d) { return typeof d.passwordValidityPeriodInDays === 'number' && d.passwordValidityPeriodInDays < NEVER_EXPIRES; });
+    var unset = managed.filter(function (d) { return typeof d.passwordValidityPeriodInDays !== 'number'; });
+    if (expiring.length) return { result: 'review', note: 'Passwords expire every ' + expiring[0].passwordValidityPeriodInDays + ' days on ' + emailDomainsLine(expiring.map(function (d) { return d.id; })) +
+      '. Microsoft and NIST advise against forced periodic changes when MFA is on, as they lead to weaker, predictable passwords. Keep expiry only if a contract or framework you follow requires it.' };
+    if (unset.length === managed.length) return { result: 'manual', note: 'The password expiry policy is not set on any domain. Check it in the Microsoft 365 admin center (Settings > Org settings > Security & privacy > Password expiration policy).' };
+    return { result: 'pass', note: 'Passwords are set never to expire on ' + plural0(managed.length - unset.length, 'domain') + ', with MFA as the control, as Microsoft and NIST advise' };
+  }
+  function plural0(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+
+  /* Self-service password reset (1.204.0). rows: the same
+     userRegistrationDetails report mfa-registration reads. With SSPR on,
+     a user who has not registered reset methods can only reset through
+     the help desk, the route attackers impersonate staff to use. */
+  function ssprRegistrationResult(rows, reviewPct) {
+    var users = (rows || []).filter(function (r) { return r.userType !== 'guest'; });
+    if (!users.length) return { result: 'manual', note: 'The authentication methods registration report returned no users.' };
+    var enabled = users.filter(function (r) { return r.isSsprEnabled; });
+    if (!enabled.length) return { result: 'review', enabled: 0, note: 'Self-service password reset is not turned on for anyone, so every reset goes through the help desk. Make sure the help desk verifies identity before resetting a password or MFA method, or turn SSPR on.' };
+    var ready = enabled.filter(function (r) { return r.isSsprCapable || r.isSsprRegistered; }).length;
+    var pct = Math.round(ready / enabled.length * 100);
+    var floor = reviewPct || 80;
+    return { result: pct >= floor ? 'pass' : pct >= 50 ? 'review' : 'fail', enabled: enabled.length, pct: pct,
+      note: pct + '% of ' + enabled.length + ' user(s) with self-service password reset turned on have registered reset methods' + (pct >= floor ? '' : '. The rest can only reset through the help desk') };
+  }
+
+  /* Emergency access (break-glass) accounts (1.204.0). Microsoft
+     recommends two cloud-only Global Administrator accounts that stay
+     usable if Conditional Access or MFA fails, and since mandatory MFA
+     for admin portals, protected with a passkey (FIDO2) or certificate.
+     Read from data the scan already has: the Global Administrators, and
+     the enabled Conditional Access policies that require MFA for all
+     users. An admin excluded from every one of those, directly or
+     through an excluded group, is treated as an emergency account.
+       gaMembers: [{ id, userPrincipalName }]
+       mfaPolicies: enabled CA policies requiring MFA for all users
+       groupMembers: { groupId: [userId] } for groups those policies exclude */
+  function breakGlassResult(gaMembers, mfaPolicies, groupMembers) {
+    if (!mfaPolicies || !mfaPolicies.length) return { result: 'manual', accounts: [], note: 'No enabled Conditional Access policy requires MFA for all users, so there is nothing for an emergency access account to be excluded from. Record your emergency access accounts and how they are protected.' };
+    var gm = groupMembers || {};
+    function excluded(p, id) {
+      var u = (p.conditions && p.conditions.users) || {};
+      if ((u.excludeUsers || []).indexOf(id) !== -1) return true;
+      return (u.excludeGroups || []).some(function (g) { return (gm[g] || []).indexOf(id) !== -1; });
+    }
+    var accounts = (gaMembers || []).filter(function (m) {
+      return mfaPolicies.every(function (p) { return excluded(p, m.id); });
+    }).map(function (m) { return m.userPrincipalName || m.displayName || m.id; });
+    if (!accounts.length) return { result: 'review', accounts: accounts, note: 'No Global Administrator is excluded from the MFA Conditional Access policies. If a policy or the MFA service fails, nobody may be able to sign in to fix it. Microsoft recommends two emergency access accounts, protected with a passkey (FIDO2) or certificate. If yours are protected another way, record that.' };
+    if (accounts.length > 2) return { result: 'review', accounts: accounts, note: accounts.length + ' Global Administrators are excluded from every MFA Conditional Access policy (' + emailDomainsLine(accounts) + '). Microsoft recommends two emergency access accounts; any others should not be exempt.' };
+    return { result: 'pass', accounts: accounts, note: accounts.length + ' emergency access account(s) excluded from the MFA policies: ' + accounts.join(', ') + '. Confirm each uses a passkey (FIDO2) or certificate, is monitored for sign-ins, and is tested at least every 90 days' };
+  }
+
   /* Theme choice (1.200.0). The lightTheme setting holds 'true'
      (light), 'false' (dark) or 'auto' (match the device). Anything else,
      including no value, is dark, so an existing tenant's look never
@@ -16113,6 +16185,7 @@
     normaliseDateInput: normaliseDateInput,
     themeModeOf: themeModeOf, themeModeIsLight: themeModeIsLight,
     emailSpfResult: emailSpfResult, emailDmarcResult: emailDmarcResult, emailDkimResult: emailDkimResult, appCredentialResult: appCredentialResult,
+    passwordExpiryResult: passwordExpiryResult, ssprRegistrationResult: ssprRegistrationResult, breakGlassResult: breakGlassResult,
     ringArcs: ringArcs, readinessParts: readinessParts, scoreSparkline: scoreSparkline, riskGrid: riskGrid, upcomingTimeline: upcomingTimeline, clientHealthBars: clientHealthBars,
     ownerConsoleMode: ownerConsoleMode, ismsTransferQuestionStale: ismsTransferQuestionStale, buildMspDemoPortfolio: buildMspDemoPortfolio, MSP_DEMO_CLIENTS: MSP_DEMO_CLIENTS,
     band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, oauthConsentRiskResult: oauthConsentRiskResult, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,

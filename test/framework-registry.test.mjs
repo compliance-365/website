@@ -607,7 +607,9 @@ describe('content packs — checks no pack maps', { skip: SKIP }, () => {
     // 5 -> 9 with the 1.204.0 email and app-credential checks. They
     // map to ISO 27001 (A.5.14, A.5.17, A.8.20, A.8.24) and reach other
     // frameworks through its cross-maps; no premium pack maps them yet.
-    assert.equal(unmapped.length, 9, 'unmapped checks:\n  ' + unmapped.join('\n  '));
+    // 9 -> 12: the four batch-two checks join, and RFFR maps email-spf
+    // to ISM-0574 (SPF specifies the authorised email servers).
+    assert.equal(unmapped.length, 12, 'unmapped checks:\n  ' + unmapped.join('\n  '));
   });
 });
 
@@ -681,11 +683,15 @@ describe('CHECK_DEFS — posture-check definitions', () => {
     // 'email-dmarc' and 'email-dkim', read from public DNS for the
     // tenant's verified domains, and 'app-credentials', read from app
     // registrations under Directory.Read.All. No new scope or licence.
-    assert.equal(CHECK_DEFS.length, 76);
+    // 76 -> 80 (56 -> 60) with 'mail-forwarding' (Secure Score name
+    // match), 'password-expiry' (/domains), 'sspr' (the registration
+    // report mfa-registration already reads) and 'break-glass' (Global
+    // Admins against the CA policies already read). No new scope.
+    assert.equal(CHECK_DEFS.length, 80);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'aws').length, 10);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'github').length, 8);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresModule === 'iso42001').length, 2);
-    assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability !== 'aws' && c.requiresCapability !== 'github' && !c.requiresModule).length, 56);
+    assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability !== 'aws' && c.requiresCapability !== 'github' && !c.requiresModule).length, 60);
   });
 
   test('every AWS check id is namespaced, so it can never collide with a Microsoft check', () => {

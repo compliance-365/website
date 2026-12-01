@@ -116,3 +116,68 @@ describe('overdue scan runs by itself', () => {
     assert.match(app, /MUTATING_ACTIONS = new Set\(\[[\s\S]*'toggleAutoScan'/);
   });
 });
+
+describe('password expiry', () => {
+  const run = (rows) => L.passwordExpiryResult(rows);
+  test('never-expire passes, a period is a review, unset everywhere is manual', () => {
+    assert.equal(run([{ id: 'a.example', isVerified: true, authenticationType: 'Managed', passwordValidityPeriodInDays: 2147483647 }]).result, 'pass');
+    assert.match(run([{ id: 'a.example', isVerified: true, authenticationType: 'Managed', passwordValidityPeriodInDays: 90 }]).note, /every 90 days/);
+    assert.equal(run([{ id: 'a.example', isVerified: true, authenticationType: 'Managed', passwordValidityPeriodInDays: 90 }]).result, 'review');
+    assert.equal(run([{ id: 'a.example', isVerified: true, authenticationType: 'Managed' }]).result, 'manual');
+  });
+  test('federated domains are left to the identity provider', () => {
+    assert.equal(run([{ id: 'a.example', isVerified: true, authenticationType: 'Federated', passwordValidityPeriodInDays: 30 }]).result, 'manual');
+  });
+});
+
+describe('self-service password reset', () => {
+  const u = (enabled, ready) => ({ userType: 'member', isSsprEnabled: enabled, isSsprRegistered: ready, isSsprCapable: ready });
+  test('scored on registered users among those with SSPR on', () => {
+    assert.equal(L.ssprRegistrationResult([u(true, true), u(true, true), u(true, true), u(true, true), u(true, false)], 80).result, 'pass');
+    assert.equal(L.ssprRegistrationResult([u(true, true), u(true, false), u(true, false)], 80).result, 'fail');
+    assert.equal(L.ssprRegistrationResult([u(true, true), u(true, true), u(true, false)], 80).result, 'review');
+  });
+  test('SSPR off for everyone is a review about help desk resets; guests are ignored', () => {
+    const r = L.ssprRegistrationResult([u(false, false), { userType: 'guest', isSsprEnabled: true }], 80);
+    assert.equal(r.result, 'review');
+    assert.match(r.note, /help desk/);
+  });
+});
+
+describe('break-glass accounts', () => {
+  const ga = [{ id: 'u1', userPrincipalName: 'bg1@a.example' }, { id: 'u2', userPrincipalName: 'bg2@a.example' }, { id: 'u3', userPrincipalName: 'admin@a.example' }];
+  const pol = (users, groups) => ({ conditions: { users: { includeUsers: ['All'], excludeUsers: users || [], excludeGroups: groups || [] } } });
+  test('admins excluded from every MFA policy, directly or by group, are the emergency accounts', () => {
+    const r = L.breakGlassResult(ga, [pol(['u1']), pol([], ['g1'])], { g1: ['u1', 'u2'] });
+    assert.deepEqual(r.accounts, ['bg1@a.example']);
+    assert.equal(r.result, 'pass');
+    assert.equal(L.breakGlassResult(ga, [pol(['u1', 'u2'])]).result, 'pass');
+  });
+  test('none is a review, more than two is a review, no MFA policy is manual', () => {
+    assert.equal(L.breakGlassResult(ga, [pol([])]).result, 'review');
+    assert.equal(L.breakGlassResult(ga, [pol(['u1', 'u2', 'u3'])]).result, 'review');
+    assert.equal(L.breakGlassResult(ga, []).result, 'manual');
+  });
+});
+
+describe('scheduled monitor going quiet', () => {
+  const run = (monitor) => L.setupHealthChecks({ monitor }, '2026-12-01').find((c) => c.id === 'monitor');
+  test('warns once the last automated scan is past the cadence, silent without a monitor', () => {
+    assert.equal(run({ lastDate: '2026-11-20', cadenceDays: '30' }).status, 'pass');
+    const w = run({ lastDate: '2026-10-01', cadenceDays: '30' });
+    assert.equal(w.status, 'warn');
+    assert.equal(w.fix, 'openMonitorSetup');
+    assert.match(w.detail, /client secret expired/);
+    assert.equal(run(undefined), undefined);
+    assert.match(app, /if \(fix === 'openMonitorSetup'\)/);
+  });
+});
+
+describe('batch two wiring', () => {
+  test('the four checks are registered and scanned', () => {
+    for (const id of ['mail-forwarding', 'password-expiry', 'sspr', 'break-glass']) {
+      assert.ok(window.CHECK_DEFS.some((c) => c.id === id && c.scored), id);
+      assert.match(graph, new RegExp("(set|fromSecureScore)\\('" + id + "'"), id + ' scan');
+    }
+  });
+});

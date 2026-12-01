@@ -805,6 +805,10 @@ window.CHECK_DEFS = [
   { id: 'email-spf',   area: 'Email', label: 'SPF published for every email domain',              tpl: 'email-spf',   scored: true },
   { id: 'email-dmarc', area: 'Email', label: 'DMARC set to quarantine or reject',                 tpl: 'email-dmarc', scored: true },
   { id: 'email-dkim',  area: 'Email', label: 'DKIM signing records published',                    tpl: 'email-dkim',  scored: true },
+  { id: 'mail-forwarding', area: 'Email', label: 'Automatic forwarding to external addresses blocked', tpl: 'mail-forwarding', scored: true, requiresCapability: 'secureScore' },
+  { id: 'password-expiry', area: 'Identity', label: 'Passwords do not force periodic changes (MFA is the control)', tpl: null, scored: true },
+  { id: 'sspr',        area: 'Identity', label: 'Self-service password reset ready for users', tpl: 'sspr', scored: true, requiresCapability: 'mfaRegistrationReport' },
+  { id: 'break-glass', area: 'Identity', label: 'Emergency access (break-glass) accounts in place', tpl: 'break-glass', scored: true, requiresCapability: 'conditionalAccess' },
   { id: 'app-credentials', area: 'Apps & Data', label: 'No app secret or certificate about to expire', tpl: 'app-credentials', scored: true },
   /* Monitoring (2) */
   { id: 'logging',    area: 'Monitoring', label: 'Unified audit logging enabled',              tpl: null,        scored: true, requiresCapability: 'secureScore' },
@@ -1380,6 +1384,10 @@ window.CHECK_CONTROLS = {
   'email-dmarc': ['A.5.14', 'A.8.20'],
   'email-dkim': ['A.5.14', 'A.8.24'],
   'app-credentials': ['A.5.17', 'A.8.24'],
+  'mail-forwarding': ['A.5.14', 'A.8.12'],
+  'password-expiry': ['A.5.17'],
+  'sspr': ['A.5.17'],
+  'break-glass': ['A.8.2'],
   'admins': ['A.8.2'],
   'pim': ['A.8.2', 'A.5.18'],
   'guests': ['A.5.16'],
@@ -1733,7 +1741,8 @@ window.DemoStore = (function () {
         'logging': 'pass', 'alerts': 'review', 'xdr-incidents': 'fail', 'edr-coverage': 'review', 'phish-sim': 'pass',
         'privacy-srr': 'fail', 'retention': 'review',
         'ai-inventory': 'review',
-        'email-spf': 'pass', 'email-dmarc': 'review', 'email-dkim': 'pass', 'app-credentials': 'fail'
+        'email-spf': 'pass', 'email-dmarc': 'review', 'email-dkim': 'pass', 'app-credentials': 'fail',
+        'mail-forwarding': 'pass', 'password-expiry': 'review', 'sspr': 'review', 'break-glass': 'pass'
       };
     /* Each older set is expressed as a DIFF from the one after it.
        Spelling out three near-identical 33-key literals would make a
@@ -1792,6 +1801,10 @@ window.DemoStore = (function () {
         'email-dmarc': 'DMARC on meridianhealth.example only monitors (p=none), so spoofed mail is still delivered',
         'email-dkim': 'Microsoft 365 DKIM records published on all 2 domain(s). Confirm signing is turned on in the Defender portal',
         'app-credentials': '1 app(s) have no credential valid beyond 30 days: Payroll Export Connector (2026-12-14)',
+        'mail-forwarding': '100% on 1 related Secure Score control (best-effort substring match on Secure Score control names — verify in portal)',
+        'password-expiry': 'Passwords expire every 90 days on meridianhealth.example. Microsoft and NIST advise against forced periodic changes when MFA is on, as they lead to weaker, predictable passwords. Keep expiry only if a contract or framework you follow requires it.',
+        'sspr': '71% of 186 user(s) with self-service password reset turned on have registered reset methods. The rest can only reset through the help desk',
+        'break-glass': '2 emergency access account(s) excluded from the MFA policies: bg-admin1@meridianhealth.example, bg-admin2@meridianhealth.example. Confirm each uses a passkey (FIDO2) or certificate, is monitored for sign-ins, and is tested at least every 90 days',
         'ca-cas': 'No Conditional Access policy applies Defender for Cloud Apps session control — confirm cloud service adoption is governed another way (e.g. a supplier-review gate, or Defender for Cloud Apps discovery run separately)',
         'guests': '14 guest users in the directory', 'riskyusers': '2 risky user(s) currently flagged and unresolved',
         'compliance-policy': '3 compliance policies configured', 'device-checkin': '14 of 214 device(s) have not checked in for over 30 days (2 never have) — their compliance state is stale evidence', 'device-config': '11 device configuration profiles deployed (showing first page)', 'riskyapps': '2 app grant(s) with a high-privilege scope (of 31 total grants): Timesheet Sync Pro (unverified publisher), Contoso CRM Connector (verified: Contoso Software Ltd)',

@@ -529,6 +529,18 @@ function showModal(opts) {
       risk: { title: 'Outgoing email is not signed with our own domain key', cat: 'Data', cia: ['I'], L: 2, I: 3, controls: ['A.5.14', 'A.8.24'] },
       actions: [{ t: 'Publish the two Microsoft 365 DKIM CNAME records and turn on DKIM signing in the Defender portal', pr: 'Medium', days: 30, control: 'A.5.14' }]
     },
+    'mail-forwarding': {
+      risk: { title: 'Mail is forwarded automatically to outside addresses without review', cat: 'Data', cia: ['C'], L: 3, I: 4, controls: ['A.5.14', 'A.8.12'] },
+      actions: [{ t: 'Set the outbound anti-spam policy\u2019s automatic forwarding to Off, and allow named exceptions only where approved', pr: 'High', days: 14, control: 'A.5.14' }]
+    },
+    'sspr': {
+      risk: { title: 'Password resets go through the help desk, where a caller can impersonate staff', cat: 'Access', cia: ['C', 'I'], L: 3, I: 3, controls: ['A.5.17'] },
+      actions: [{ t: 'Ask users to register self-service password reset methods, and require the help desk to verify identity before any reset', pr: 'Medium', days: 30, control: 'A.5.17' }]
+    },
+    'break-glass': {
+      risk: { title: 'A Conditional Access or MFA failure could lock every administrator out', cat: 'Access', cia: ['A'], L: 2, I: 5, controls: ['A.8.2'] },
+      actions: [{ t: 'Set up two cloud-only emergency access Global Administrator accounts protected with a passkey (FIDO2), alert on their sign-ins and test them every 90 days', pr: 'High', days: 30, control: 'A.8.2' }]
+    },
     'app-credentials': {
       risk: { title: 'An integration stops working when its app secret or certificate expires', cat: 'Ops', cia: ['A'], L: 3, I: 3, controls: ['A.5.17', 'A.8.24'] },
       actions: [{ t: 'Add a new secret or certificate to each expiring app, update the service that uses it, then remove the old one; keep new secrets to 12 months or less', pr: 'High', days: 14, control: 'A.5.17' }]
@@ -2318,6 +2330,8 @@ function showModal(opts) {
 
     var last = S.scans && S.scans[S.scans.length - 1];
     input.scan = { lastDate: last ? last.date : '', cadenceDays: (S.settings && S.settings.scanCadenceDays) || '30' };
+    var lastAutoScan = (S.scans || []).filter(function (x) { return x.source === 'automated'; }).pop();
+    if (lastAutoScan && !demo) input.monitor = { lastDate: lastAutoScan.date, cadenceDays: (S.settings && S.settings.scanCadenceDays) || '30' };
 
     if (CAP) {
       /* aws/github are optional collectors a client deploys, not
@@ -24552,6 +24566,7 @@ function showModal(opts) {
         return;
       }
       if (fix === 'openAccessHelp') return App.openAccessHelp();
+      if (fix === 'openMonitorSetup') { App.go('integrations'); return; }
       if (fix === 'openActivation') {
         App.go('frameworks');
         var lp = document.getElementById('licensePanel');

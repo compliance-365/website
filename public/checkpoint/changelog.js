@@ -17,6 +17,8 @@ window.CHECKPOINT_CHANGELOG = [
     entries: [
       'Posture scan: three new email checks read the public DNS of your verified domains. SPF must end in -all or ~all, DMARC must be set to quarantine or reject, and the two Microsoft 365 DKIM records must be published. Only the domain names are sent, to Cloudflare\u2019s public DNS service.',
       'Posture scan: a new check lists app registrations whose last secret or certificate expires within 30 days, before the integration stops working, and client secrets valid for more than two years.',
+      'Posture scan: four more checks. Automatic forwarding of mail to outside addresses (from Secure Score), password expiry (Microsoft and NIST advise against forced changes when MFA is on), self-service password reset registration, and emergency access (break-glass) Global Administrator accounts excluded from the MFA policies.',
+      'Setup health warns when the scheduled monitor has stopped recording scans, for example after its client secret expires.',
       'An overdue posture scan now runs by itself in the background when a practitioner opens Checkpoint, once per session. Turn it off next to the scan reminder in Settings.'
     ]
   },
