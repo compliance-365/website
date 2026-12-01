@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.201.0',
+    date: '2026-11-30',
+    entries: [
+      'The Dashboard opens with four charts under the headline: a ring showing how many of your main framework\u2019s controls are in place, in progress or not started (with bars for the other frameworks you are working towards); your posture score over time; where your open risks sit on the likelihood and impact grid; and what falls due in the next 30 days. Click a chart to open the screen behind it.',
+      'MSP console: the Dashboard shows client health across the whole roster as one bar, where clients are on the path to certification, and the clients in the worst shape with their posture score and recent trend.'
+    ]
+  },
+  {
     version: '1.200.0',
     date: '2026-11-30',
     entries: [
