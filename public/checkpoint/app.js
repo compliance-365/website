@@ -541,6 +541,10 @@ function showModal(opts) {
       risk: { title: 'A Conditional Access or MFA failure could lock every administrator out', cat: 'Access', cia: ['A'], L: 2, I: 5, controls: ['A.8.2'] },
       actions: [{ t: 'Set up two cloud-only emergency access Global Administrator accounts protected with a passkey (FIDO2), alert on their sign-ins and test them every 90 days', pr: 'High', days: 30, control: 'A.8.2' }]
     },
+    'az-defender': {
+      risk: { title: 'Azure resources are not configured to Microsoft\u2019s security recommendations', cat: 'Ops', cia: ['C', 'I', 'A'], L: 3, I: 4, controls: ['A.8.9', 'A.8.8'] },
+      actions: [{ t: 'Work through the highest-impact Defender for Cloud recommendations on the lowest-scoring subscription', pr: 'High', days: 30, control: 'A.8.9' }]
+    },
     'app-credentials': {
       risk: { title: 'An integration stops working when its app secret or certificate expires', cat: 'Ops', cia: ['A'], L: 3, I: 3, controls: ['A.5.17', 'A.8.24'] },
       actions: [{ t: 'Add a new secret or certificate to each expiring app, update the service that uses it, then remove the old one; keep new secrets to 12 months or less', pr: 'High', days: 14, control: 'A.5.17' }]
@@ -1006,7 +1010,7 @@ function showModal(opts) {
     'toggleDigestEnabled', 'setDigestFrequency', 'saveDigestRecipients', 'sendDigestNow',
     'toggleSod', 'setDispTargetLevel', 'setDispIrapIsm', 'raiseIrapFinding', 'toggleSoc2Category', 'setNistDepth', 'setSoc2ReportType', 'setSoc2ObservationStart', 'setThreshold', 'toggleFeature', 'toggleLightTheme', 'setThemeMode', 'setMenuLayout',
     'toggleThreatIntelStack',
-    'toggleEntitlement', 'acknowledgeAlert', 'runScan', 'runScanFromDash', 'toggleAutoScan', 'setE8TargetLevel', 'toggleE8How',
+    'toggleEntitlement', 'acknowledgeAlert', 'runScan', 'runScanFromDash', 'toggleAutoScan', 'connectAzure', 'disconnectAzure', 'setE8TargetLevel', 'toggleE8How',
     'confirmE8Suggestion', 'dismissE8Suggestion', 'confirmIs18Suggestion', 'dismissIs18Suggestion',
     'confirmRffrSuggestion', 'dismissRffrSuggestion', 'confirmIso42001Suggestion', 'dismissIso42001Suggestion',
     'confirmIso27701Suggestion', 'dismissIso27701Suggestion',
@@ -7515,7 +7519,7 @@ function showModal(opts) {
     var tenantId = (acc && acc.tenantId) || '';
     var host = (Store.getSiteHostname && Store.getSiteHostname()) || '';
     var path = typeof CONFIG !== 'undefined' && CONFIG.site && CONFIG.site !== 'root' ? CONFIG.site : '';
-    var checks = function (prefix) { return (window.CHECK_DEFS || []).filter(function (c) { return prefix ? String(c.id).indexOf(prefix) === 0 : !/^(aws|gh)-/.test(c.id); }).length; };
+    var checks = function (prefix) { return (window.CHECK_DEFS || []).filter(function (c) { return prefix ? String(c.id).indexOf(prefix) === 0 : !/^(aws|gh|az)-/.test(c.id); }).length; };
     var status = function (date, staleDays) {
       if (!date) return { cls: 'off', text: 'Not set up' };
       var age = window.CheckpointLib.daysBetweenDateStr(date, today);
@@ -7538,6 +7542,11 @@ function showModal(opts) {
       card({ name: 'Scheduled monitor (Azure)', what: 'An Azure Function in your own subscription: posture scans, drift alerts, owner reminders, the leadership security meeting and supplier renewals, with nobody signed in.', st: status(lastAuto, 45), meta: 'Daily, in your Azure subscription', body: lastAuto ? '<p class="src">Reporting: an automated scan was recorded on ' + fmtDate(lastAuto) + '. Deployment steps are in azure/README.md.</p>' : '<div id="monitorSetupPanel"></div>' }) +
       card({ name: 'AWS', what: 'An AWS Lambda in your own AWS account that checks root and user MFA, access key age, CloudTrail, Config, GuardDuty, S3 public access, EBS and RDS encryption and open admin ports.', st: status(aws, 7), meta: checks('aws-') + ' checks · read-only IAM policy · results merge into the day\u2019s posture scan',
         body: awsSetupHtml(tenantId, host, path, code, envTable) + (demo ? '<p class="src">In a real tenant the tenant ID and SharePoint values are filled in for you.</p>' : '') }) +
+      card({ name: 'Azure (Defender for Cloud)', what: 'The Microsoft Defender for Cloud secure score of each Azure subscription, read during a posture scan as the person scanning.',
+        st: (S.settings && S.settings.azureConnected === 'true') ? { cls: 'on', text: 'Connected' } : { cls: 'off', text: 'Not connected' }, meta: checks('az-') + ' check · read-only · needs Reader or Security Reader on the subscriptions',
+        body: (S.settings && S.settings.azureConnected === 'true')
+          ? '<p style="margin:0 0 8px">Each posture scan reads the secure score of up to 20 subscriptions. A scan by someone without access to Azure shows this check as manual.</p><button class="btn ghost sm" data-action="App.disconnectAzure">Disconnect Azure</button>'
+          : '<p style="margin:0 0 8px">Connecting asks you once to allow Checkpoint to read Azure (Azure Service Management, delegated). An administrator may need to approve it for the organisation. Checkpoint reads only the secure score.</p>' + (demo ? '<p class="src">Not available in the demo.</p>' : '<button class="btn sm" data-action="App.connectAzure">Connect Azure</button>') }) +
       card({ name: 'GitHub', what: 'A scheduled GitHub Actions workflow in your own organisation: branch reviews, required checks, secret scanning, Dependabot, code scanning, organisation 2FA, and a sample of merged changes for A.8.32.', st: status(gh, 7), meta: checks('gh-') + ' checks · read-only GitHub App · results merge into the day\u2019s posture scan',
         body: githubSetupHtml(tenantId, host, path) +
           (latestChangeSample() ? '<p style="margin-top:10px"><button class="btn ghost sm" data-action="App.openChangeSample">Change sample (A.8.32)</button></p>' : '') }) +
@@ -20784,6 +20793,7 @@ function showModal(opts) {
           var out = await Graph.runPostureChecks(null, S.settings);
           S.lastResults = out.results;
           S.lastNotes = out.notes;
+          S.lastFacts = out.facts || null;
         } catch (e) { warn(e); document.getElementById('gCap').textContent = 'Scan failed'; _scanBusy = false; return; }
         document.getElementById('gCap').textContent = 'Capturing evidence…';
         try { await captureAutoEvidence(out.raw, todayIso); } catch (e) { warn(e); }
@@ -21206,7 +21216,7 @@ function showModal(opts) {
             };
           }
         } catch (e) { warn(e); /* a scan must never fail over its own trend snapshot */ }
-        var detail = JSON.stringify({ results: S.lastResults, notes: S.lastNotes, readiness: readiness, readinessByFw: readinessByFw, critRisks: critNow, overdueActions: odNow, source: 'manual', projection: projection, riskSnapshot: riskSnapshot, ale: aleSnapshot });
+        var detail = JSON.stringify({ results: S.lastResults, notes: S.lastNotes, facts: Store.kind === 'sharepoint' ? (S.lastFacts || undefined) : undefined, readiness: readiness, readinessByFw: readinessByFw, critRisks: critNow, overdueActions: odNow, source: 'manual', projection: projection, riskSnapshot: riskSnapshot, ale: aleSnapshot });
         Store.addScan({ date: today, score: target, detail: detail, readiness: readiness, readinessByFw: readinessByFw, critRisks: critNow, overdueActions: odNow, source: 'manual', projection: projection, riskSnapshot: riskSnapshot, ale: aleSnapshot }).catch(warn);
       }
       log('Posture scan completed — score <b>' + target + '</b>. ' + (S.proposed.length ? S.proposed.length + ' finding(s) proposed for the risk register.' : 'No new findings.'));
@@ -30513,6 +30523,22 @@ function showModal(opts) {
       renderDash(); renderFrameworksAdmin();
     },
 
+    connectAzure: async function () {
+      S.settings.azureConnected = 'true';
+      try { await Store.setSetting('azureConnected', 'true'); } catch (e) { warn(e); }
+      audit('Setting changed', 'Setting', 'azureConnected', 'false', 'true');
+      toast('Connecting Azure. Microsoft may ask you to sign in and allow access.');
+      await Graph.connectAzure();
+      renderIntegrations();
+    },
+    disconnectAzure: async function () {
+      S.settings.azureConnected = 'false';
+      try { await Store.setSetting('azureConnected', 'false'); } catch (e) { warn(e); }
+      audit('Setting changed', 'Setting', 'azureConnected', 'true', 'false');
+      toast('Azure disconnected. The next scan will not read Defender for Cloud.');
+      renderIntegrations();
+    },
+
     toggleAutoScan: async function () {
       var next = ((S.settings && S.settings.autoScanOverdue) || 'true') === 'false' ? 'true' : 'false';
       S.settings.autoScanOverdue = next;
@@ -33609,6 +33635,7 @@ function showModal(opts) {
       if (c.requiresModule) return !!(S.entitlements && S.entitlements[c.requiresModule]);
       if (c.requiresCapability === 'aws') return awsOn;
       if (c.requiresCapability === 'github') return ghOn;
+      if (c.requiresCapability === 'azure') return !!(S.settings && S.settings.azureConnected === 'true');
       if (!c.requiresCapability) return true;
       var cap = CAP && CAP[c.requiresCapability];
       return !(cap && cap.status === 'not-deployed');
@@ -33620,6 +33647,7 @@ function showModal(opts) {
     var scored = relevant.filter(function (c) { return c.scored !== false; });
     var automatable = scored.filter(function (c) {
       if (!c.requiresCapability) return true;
+      if (c.requiresCapability === 'azure') return true; /* only relevant once connected */
       return !!(CAP && CAP[c.requiresCapability] && CAP[c.requiresCapability].available);
     });
     return { automatable: automatable.length, total: relevant.length };

@@ -551,6 +551,9 @@ function numSetting(settings, key, def) {
    short since the full reasoning lives there. */
 async function runPostureChecks(g, gAll, settings) {
   const results = {}, notes = {};
+  /* Facts kept with the scan so the next run can spot key changes that
+     don't move a check's result (see keyChanges()). */
+  const facts = {};
   function set(id, r, n) { results[id] = r; notes[id] = n || ''; }
 
   const maxGlobalAdmins = numSetting(settings, 'maxGlobalAdmins', 4);
@@ -666,8 +669,9 @@ async function runPostureChecks(g, gAll, settings) {
   }
 
   try {
-    const role = await g("/directoryRoles(roleTemplateId='62e90394-69f5-4237-9190-012177145e10')/members?$select=id");
+    const role = await g("/directoryRoles(roleTemplateId='62e90394-69f5-4237-9190-012177145e10')/members?$select=id,userPrincipalName");
     const n = (role.value || []).length;
+    facts.globalAdmins = (role.value || []).map(m => m.userPrincipalName || m.id).filter(Boolean).sort();
     set('admins', n <= maxGlobalAdmins ? 'pass' : n <= maxGlobalAdmins * 2 ? 'review' : 'fail',
       n + ' Global Administrator' + (n === 1 ? '' : 's') + ' (target ≤' + maxGlobalAdmins + ' — Microsoft recommends 2–4 emergency-access/Global Admin accounts)');
   } catch (e) { set('admins', 'review', 'Could not read directory roles: ' + e.message); }
@@ -1164,6 +1168,7 @@ async function runPostureChecks(g, gAll, settings) {
       const notCapable = regRows.filter(r => r.isMfaCapable !== true);
       const adminGaps = notCapable.filter(r => r.isAdmin === true);
       const mfaPct = Math.round((regRows.length - notCapable.length) / regRows.length * 100);
+      facts.mfaCapablePct = mfaPct;
       const adminNames = adminGaps.map(r => r.userPrincipalName).filter(Boolean).sort();
       const gapNames = notCapable.map(r => r.userPrincipalName).filter(Boolean).sort();
       let mfaResult;
@@ -1231,7 +1236,7 @@ async function runPostureChecks(g, gAll, settings) {
           ', leaver ' + (leaver ? 'automated' : 'not automated') + ', mover ' + (mover ? 'automated' : 'not automated'));
   } catch (e) { set('lifecycle-workflows', 'review', 'Could not read Lifecycle Workflows: ' + e.message); }
 
-  return { results, notes };
+  return { results, notes, facts };
 }
 
 /* Does a check's result represent a control getting WORSE?
@@ -1256,6 +1261,26 @@ async function runPostureChecks(g, gAll, settings) {
  * identity lost an app role — not that a control changed. Emailing that
  * with the same urgency as MFA being switched off is how an alert queue
  * stops being read. */
+/* Key changes (1.205.0): changes worth an alert even when no check's
+ * result moves. A new Global Administrator while the count is still
+ * under the limit, or MFA coverage slipping a few points within the
+ * same band, would never show as drift. Compared only against a
+ * previous scan that recorded the same fact, so the first run after
+ * this ships is silent. Mirrored by lib.js's keyChanges(). */
+function keyChanges(prevFacts, facts, mfaDropPts) {
+  const out = [];
+  const p = prevFacts || {}, f = facts || {};
+  if (Array.isArray(p.globalAdmins) && Array.isArray(f.globalAdmins)) {
+    const added = f.globalAdmins.filter(x => p.globalAdmins.indexOf(x) === -1);
+    if (added.length) out.push({ id: 'admins', label: 'New Global Administrator' + (added.length === 1 ? '' : 's'), from: p.globalAdmins.length + ' admins', to: f.globalAdmins.length + ' admins', note: 'Added since the last scan: ' + added.join(', ') + '. Confirm each was approved.' });
+  }
+  const drop = Number(mfaDropPts) > 0 ? Number(mfaDropPts) : 5;
+  if (typeof p.mfaCapablePct === 'number' && typeof f.mfaCapablePct === 'number' && p.mfaCapablePct - f.mfaCapablePct >= drop) {
+    out.push({ id: 'mfa-registration', label: 'MFA coverage dropped', from: p.mfaCapablePct + '%', to: f.mfaCapablePct + '%', note: 'The share of users able to complete MFA fell by ' + (p.mfaCapablePct - f.mfaCapablePct) + ' points since the last scan.' });
+  }
+  return out;
+}
+
 const DRIFT_RANK = { fail: 0, review: 1, pass: 2 };
 function isDowngrade(prev, next) {
   if (prev === undefined || next === undefined || prev === next) return false;
@@ -2639,7 +2664,7 @@ module.exports = async function (context, myTimer) {
     } catch (e) {
       context.log.error('Checkpoint posture monitor: could not resolve the optional lists — training check, register-derived checks and governance sweep skipped this run: ' + (e && e.message ? e.message : e));
     }
-    const { results, notes } = await runPostureChecks(g, gAll, settings);
+    const { results, notes, facts } = await runPostureChecks(g, gAll, settings);
 
     const training = await runTrainingCheck(g, context, siteId, optional.Training, today);
     if (training) { results.training = training.result; notes.training = training.note; }
@@ -2660,8 +2685,8 @@ module.exports = async function (context, myTimer) {
     const prevScans = await g(`/sites/${siteId}/lists/${lists.Scans}/items?$expand=fields&$top=999`);
     const sorted = (prevScans.value || []).slice().sort((a, b) => (a.fields.ScanDate || '').localeCompare(b.fields.ScanDate || ''));
     const prev = sorted[sorted.length - 1];
-    let prevResults = {};
-    if (prev && prev.fields.Detail) { try { prevResults = JSON.parse(prev.fields.Detail).results || {}; } catch (e) { /* ignore malformed prior detail */ } }
+    let prevResults = {}, prevFacts = {};
+    if (prev && prev.fields.Detail) { try { const pd = JSON.parse(prev.fields.Detail); prevResults = pd.results || {}; prevFacts = pd.facts || {}; } catch (e) { /* ignore malformed prior detail */ } }
 
     const drifted = [];
     for (const id of SCORED_CHECK_IDS) {
@@ -2681,6 +2706,22 @@ module.exports = async function (context, myTimer) {
       });
       drifted.push({ label: CHECK_LABELS[id] || id, note: notes[id] || '', from: prevResults[id], to: results[id] });
     }
+    for (const c of keyChanges(prevFacts, facts, numSetting(settings, 'mfaDropAlertPts', 5))) {
+      await g(`/sites/${siteId}/lists/${lists.Alerts}/items`, {
+        method: 'POST',
+        body: { fields: {
+          Title: 'Change: ' + c.label,
+          CheckId: c.id,
+          CheckLabel: c.label,
+          PreviousStatus: c.from,
+          NewStatus: c.to,
+          Note: c.note,
+          DetectedDate: today,
+          Acknowledged: false
+        } }
+      });
+      drifted.push({ label: c.label, note: c.note, from: c.from, to: c.to });
+    }
     const alertsWritten = drifted.length;
 
     /* Drift is emailed on the same NOTIFY_FROM/NOTIFY_TO settings the
@@ -2694,7 +2735,7 @@ module.exports = async function (context, myTimer) {
        notify() never throws. */
     if (drifted.length) {
       await notify(g, context,
-        'Checkpoint: ' + drifted.length + ' control' + (drifted.length === 1 ? '' : 's') + ' degraded',
+        'Checkpoint: ' + drifted.length + ' security change' + (drifted.length === 1 ? '' : 's') + ' to review',
         '<p>The Checkpoint scheduled monitor detected the following on ' + today + ' (tenant posture score ' + score + '/100):</p><ul>' +
           drifted.map(d => '<li><b>' + esc(d.label) + '</b> — ' + esc(d.from) + ' &rarr; ' + esc(d.to) + (d.note ? '<br>' + esc(d.note) : '') + '</li>').join('') +
           '</ul><p>Open Checkpoint to acknowledge or action these.</p>');
@@ -2706,7 +2747,7 @@ module.exports = async function (context, myTimer) {
         Title: 'Scan ' + today,
         ScanDate: today,
         Score: score,
-        Detail: JSON.stringify({ results, notes, source: 'automated' })
+        Detail: JSON.stringify({ results, notes, facts, source: 'automated' })
       } }
     });
 
@@ -2805,6 +2846,6 @@ module.exports.__test = {
   runPostureChecks, runRegisterChecks, readDocumentRegister,
   backupCheckResult, bcpCheckResult, supplierCheckResult, policyCheckResult, independentReviewResult, incidentLessonsResult,
   recurringActivityState, documentRegisterSummary, documentReviewState,
-  SCORED_CHECK_IDS, CHECK_LABELS, buildEvidenceLink, EVIDENCE_PAGE_URL, isDowngrade, gCapped, PRIV_ROLE_ACTIVITY_EXCLUDE,
+  SCORED_CHECK_IDS, CHECK_LABELS, buildEvidenceLink, EVIDENCE_PAGE_URL, isDowngrade, keyChanges, gCapped, PRIV_ROLE_ACTIVITY_EXCLUDE,
   buildVendorLink, VENDOR_QUESTIONNAIRE_PAGE_URL, runWeeklyBackup, chaseAcknowledgements, supplierQuestionnaireEmail
 };

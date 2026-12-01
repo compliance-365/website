@@ -46,7 +46,7 @@ test('the counts the pages quote match Checkpoint', () => {
   const defs = w.CHECK_DEFS;
   // "60 checks" is the scan every tenant runs; checks tied to a module
   // (requiresModule) run only with it and are described on its page.
-  const m365 = defs.filter((c) => !/^(aws|gh)-/.test(c.id) && !c.requiresModule).length;
+  const m365 = defs.filter((c) => !/^(aws|gh|az)-/.test(c.id) && !c.requiresModule).length;
   assert.equal(m365, 60);
   assert.deepEqual(defs.filter((c) => c.requiresModule).map((c) => c.id), ['ai-inventory', 'ai-impact']);
   assert.equal(defs.filter((c) => /^aws-/.test(c.id)).length, 10);

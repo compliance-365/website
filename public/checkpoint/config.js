@@ -146,6 +146,11 @@ window.CHECKPOINT_CONFIG = {
      is what actually grants access, not this scope string. No API key
      is ever used or stored; this is the only auth path ai.js has. */
   scopesAi: ['https://cognitiveservices.azure.com/.default'],
+  /* Requested only when someone connects Azure in Integrations (opt-in,
+     1.205.0). Azure Resource Manager, delegated: Checkpoint reads the
+     Defender for Cloud secure score of each subscription the signed-in
+     person can see (Reader or Security Reader), nothing else. */
+  scopesAzure: ['https://management.azure.com/user_impersonation'],
   /* Requested only by the owner console's "New client" form, only when
      signingEndpoint.url below is actually configured — an App ID URI
      scope (e.g. 'api://<function-app-id>/Sign.Entitlement') on OUR OWN

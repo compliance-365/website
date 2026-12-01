@@ -136,6 +136,15 @@ Delegated permissions**. Everything except `Sites.Manage.All` and
 > where an admin has consented) can complete sign-in. That is the intended
 > onboarding gate.
 
+**Optional: Azure (Defender for Cloud).** For the opt-in Azure check
+(Integrations → Azure), also add **API permissions → Add a permission →
+Azure Service Management → Delegated → `user_impersonation`**. It is only
+requested when someone presses **Connect Azure**, and Checkpoint uses it
+only to read each subscription's Defender for Cloud secure score. The
+person scanning needs Reader or Security Reader on the subscriptions.
+Without the permission on the app registration, Connect Azure fails with
+a consent error and nothing else changes.
+
 ---
 
 ## 3. Configure and deploy

@@ -1,0 +1,62 @@
+name: ISM release check
+
+# Monthly: is there an ISM release newer than the one the DISP/IRAP pack
+# was built from? If so, open an issue (once) with the steps to update.
+on:
+  schedule:
+    - cron: "23 22 3 * *"   # 3rd of each month, 22:23 UTC (morning of the 4th in Australia)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: compliance-365/Checkpoint-Content
+          token: ${{ secrets.CHECKPOINT_CONTENT_PAT }}
+          path: checkpoint-content
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Compare the newest ISM release with the packs
+        id: ism
+        run: |
+          set -e
+          git ls-remote --tags https://github.com/AustralianCyberSecurityCentre/ism-oscal > ism-tags.txt
+          verdict=$(node scripts/check-ism-release.mjs checkpoint-content ism-tags.txt)
+          echo "$verdict"
+          echo "latest=$(echo "$verdict" | jq -r .latest)" >> "$GITHUB_OUTPUT"
+          echo "disp=$(echo "$verdict" | jq -r .disp)" >> "$GITHUB_OUTPUT"
+          echo "rffr=$(echo "$verdict" | jq -r .rffr)" >> "$GITHUB_OUTPUT"
+          echo "behind=$(echo "$verdict" | jq -r .behind)" >> "$GITHUB_OUTPUT"
+      - name: Open an issue when the DISP/IRAP pack is behind
+        if: steps.ism.outputs.behind == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST: ${{ steps.ism.outputs.latest }}
+          DISP: ${{ steps.ism.outputs.disp }}
+          RFFR: ${{ steps.ism.outputs.rffr }}
+        run: |
+          set -e
+          title="ISM $LATEST released: update the DISP/IRAP pack"
+          if gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq 'length' | grep -qv '^0$'; then
+            echo "An open issue already exists for $LATEST."; exit 0
+          fi
+          cat > body.md <<BODY
+          The ACSC has published ISM $LATEST. The DISP/IRAP pack was built from ISM $DISP.
+
+          To update:
+          1. Clone https://github.com/AustralianCyberSecurityCentre/ism-oscal at tag v$LATEST.
+          2. From the website repo, with the content repo linked as checkpoint-content/: \`python3 scripts/build_disp_ism.py <ism-oscal checkout>\`. Withdrawn controls are kept and marked withdrawn.
+          3. Review the diff, then open a pull request in Checkpoint-Content.
+
+          RFFR follows the ISM release in DEWR's RFFR workbook (currently ISM $RFFR). Check DEWR's RFFR page for a new workbook; if there is one, re-run \`scripts/build_rffr_pack.py\` with it.
+          BODY
+          sed -i 's/^          //' body.md
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file body.md

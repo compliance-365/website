@@ -98,6 +98,15 @@ async function main() {
 
   writeFileSync(join(PACKS_OUT_DIR, 'manifest.json'), JSON.stringify(manifest, null, 2));
   console.log('build-content-packs: built ' + built + ' pack(s)' + (skipped.length ? ', skipped ' + skipped.length + ' (no module key on file: ' + skipped.join(', ') + ')' : '') + ', wrote packs/manifest.json');
+  /* The live deploy sets REQUIRE_ALL_PACKS=1. With keys present, a
+     framework with no key is a mistake (rffr, cps234 and privacyact once
+     shipped with no content for exactly this reason), so the deploy
+     stops rather than going live without it. A checkout with no keys
+     at all still builds, as above. */
+  if (skipped.length && process.env.REQUIRE_ALL_PACKS === '1') {
+    console.error('build-content-packs: ERROR: no module key for ' + skipped.join(', ') + '. Add the key to the MODULE_KEYS_JSON secret (and the signing Lambda), or this framework ships with no content.');
+    process.exitCode = 1;
+  }
 }
 
 main();

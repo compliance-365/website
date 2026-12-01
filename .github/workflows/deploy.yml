@@ -163,7 +163,7 @@ jobs:
             echo "Check the CHECKPOINT_CONTENT_PAT secret and the checkout step above."
             exit 1
           fi
-          echo "Premium content checkout verified — all 11 framework files present ✅"
+          echo "Premium content checkout verified — all 12 framework files present ✅"
 
       - name: Build encrypted premium content packs
         # `npx astro build` above does NOT run npm's postbuild lifecycle script
@@ -177,7 +177,12 @@ jobs:
         # hit, and exactly why this step was missing: the workflow already had
         # its hash-checkpoint-assets.mjs equivalent above, but nothing ever
         # added this one alongside it.
+        # REQUIRE_ALL_PACKS: when the module keys are present, a framework
+        # file with no key fails the deploy instead of shipping without
+        # content (see the end of build-content-packs.mjs).
         run: node scripts/build-content-packs.mjs
+        env:
+          REQUIRE_ALL_PACKS: '1'
 
       - name: Full-text file for AI assistants (llms-full.txt)
         run: node scripts/build-llms-full.mjs dist

@@ -85,7 +85,8 @@ const KNOWN_CAPABILITY_KEYS = ['conditionalAccess', 'identityProtection', 'pim',
 // optional AWS collector has ever written an aws-* result for this tenant.
 // Listed separately so the guard below still catches a genuine typo in a
 // requiresCapability value, rather than being loosened to accept anything.
-const DERIVED_CAPABILITY_KEYS = ['aws', 'github'];
+// 'azure' is on once a client connects Azure in Integrations (1.205.0).
+const DERIVED_CAPABILITY_KEYS = ['aws', 'github', 'azure'];
 const ALL_CAPABILITY_KEYS = [...KNOWN_CAPABILITY_KEYS, ...DERIVED_CAPABILITY_KEYS];
 
 describe('premium content is not shipped in the bundle', { skip: SKIP }, () => {
@@ -609,7 +610,8 @@ describe('content packs — checks no pack maps', { skip: SKIP }, () => {
     // frameworks through its cross-maps; no premium pack maps them yet.
     // 9 -> 12: the four batch-two checks join, and RFFR maps email-spf
     // to ISM-0574 (SPF specifies the authorised email servers).
-    assert.equal(unmapped.length, 12, 'unmapped checks:\n  ' + unmapped.join('\n  '));
+    // 12 -> 13 with 'az-defender'.
+    assert.equal(unmapped.length, 13, 'unmapped checks:\n  ' + unmapped.join('\n  '));
   });
 });
 
@@ -687,11 +689,16 @@ describe('CHECK_DEFS — posture-check definitions', () => {
     // match), 'password-expiry' (/domains), 'sspr' (the registration
     // report mfa-registration already reads) and 'break-glass' (Global
     // Admins against the CA policies already read). No new scope.
-    assert.equal(CHECK_DEFS.length, 80);
+    // 80 -> 81 with 'az-defender', shown and run only once a client
+    // connects Azure in Integrations (requiresCapability 'azure', like
+    // the AWS and GitHub collectors), so the 60 every tenant runs is
+    // unchanged.
+    assert.equal(CHECK_DEFS.length, 81);
+    assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'azure').length, 1);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'aws').length, 10);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'github').length, 8);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresModule === 'iso42001').length, 2);
-    assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability !== 'aws' && c.requiresCapability !== 'github' && !c.requiresModule).length, 60);
+    assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability !== 'aws' && c.requiresCapability !== 'github' && c.requiresCapability !== 'azure' && !c.requiresModule).length, 60);
   });
 
   test('every AWS check id is namespaced, so it can never collide with a Microsoft check', () => {
