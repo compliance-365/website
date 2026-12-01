@@ -2729,7 +2729,10 @@ window.SpStore = (function () {
       { name: 'Source', text: {} }, { name: 'SourceId', text: {} }, { name: 'Status', text: {} },
       { name: 'LastSynced', text: {} }, { name: 'LastReviewed', text: {} }, { name: 'Notes', text: { allowMultipleLines: true } },
       /* JSON { date, reason, method, evidenceUrl, by, note } once retired (A.7.14). */
-      { name: 'Retirement', text: { allowMultipleLines: true } }
+      { name: 'Retirement', text: { allowMultipleLines: true } },
+      /* JSON { reason, by, date } when marked not in scope: an asset the
+         ISMS does not cover, with the reason an auditor reads. */
+      { name: 'Scope', text: { allowMultipleLines: true } }
     ],
     /* Legal, statutory, regulatory and contractual requirements, ISO
        27001 A.5.31 / Clause 4.2. Title carries the requirement's name;
@@ -3383,7 +3386,7 @@ window.SpStore = (function () {
     /* Resources: what each objective needs (Clause 6.2 b). */
     Objectives: ['Resources', 'Cia'],
     /* Retirement: the disposal record (A.7.14). */
-    Assets: ['Retirement'],
+    Assets: ['Retirement', 'Scope'],
     /* Method and QuizLog: training formats and per-question effectiveness. */
     Training: ['Method', 'QuizLog']
   };
@@ -3679,7 +3682,7 @@ window.SpStore = (function () {
     var f = { Title: String(a.name || '').slice(0, 255), AssetType: a.type || 'Other', Owner: a.owner || '', Classification: a.classification || '',
       Criticality: a.criticality || '', Location: a.location || '', Source: a.source || 'Manual', SourceId: a.sourceId || '',
       Status: a.status || 'Active', LastSynced: a.lastSynced || '', LastReviewed: a.lastReviewed || '', Notes: a.notes || '',
-      Retirement: a.retirement ? JSON.stringify(a.retirement) : '' };
+      Retirement: a.retirement ? JSON.stringify(a.retirement) : '', Scope: a.scope ? JSON.stringify(a.scope) : '' };
     if (withRef) f.RefId = a.id;
     return f;
   }
@@ -3919,7 +3922,7 @@ window.SpStore = (function () {
         }).sort(function (a, b) { return (a.date || '').localeCompare(b.date || ''); }),
         assets: assetItems.map(function (i) {
           var f = i.fields;
-          return { _sp: i.id, id: f.RefId, name: f.Title || '', type: f.AssetType || 'Other', owner: f.Owner || '', classification: f.Classification || '', criticality: f.Criticality || '', location: f.Location || '', source: f.Source || 'Manual', sourceId: f.SourceId || '', status: f.Status || 'Active', lastSynced: f.LastSynced || '', lastReviewed: f.LastReviewed || '', notes: f.Notes || '', retirement: window.CheckpointLib.parseRetirement(f.Retirement) };
+          return { _sp: i.id, id: f.RefId, name: f.Title || '', type: f.AssetType || 'Other', owner: f.Owner || '', classification: f.Classification || '', criticality: f.Criticality || '', location: f.Location || '', source: f.Source || 'Manual', sourceId: f.SourceId || '', status: f.Status || 'Active', lastSynced: f.LastSynced || '', lastReviewed: f.LastReviewed || '', notes: f.Notes || '', retirement: window.CheckpointLib.parseRetirement(f.Retirement), scope: window.CheckpointLib.parseRetirement(f.Scope) };
         }).sort(function (a, b) { return String(a.id).localeCompare(String(b.id), undefined, { numeric: true }); }),
         ropa: ropaItems.map(function (i) {
           var f = i.fields;
