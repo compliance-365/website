@@ -1720,6 +1720,58 @@ window.Graph = (function () {
       }
     }
 
+    /* --- Email authentication: SPF, DMARC, DKIM (1.204.0) ---
+       Read from public DNS, the same records any receiving mail server
+       reads, through Cloudflare's DNS-over-HTTPS service (no account, no
+       key; only the domain names are sent). The domains are the tenant's
+       verified ones, minus onmicrosoft.com, which Microsoft runs. At
+       most 20, so a tenant with hundreds of parked domains doesn't stall
+       the scan. */
+    async function dnsTxt(name, type) {
+      try {
+        var res = await fetch('https://cloudflare-dns.com/dns-query?name=' + encodeURIComponent(name) + '&type=' + (type || 'TXT'),
+          { headers: { Accept: 'application/dns-json' } });
+        if (!res.ok) return null;
+        var j = await res.json();
+        if (j.Status !== 0 && j.Status !== 3) return null; /* 3 = no such name: an answer, not a failure */
+        return (j.Answer || []).filter(function (a) { return a.type === (type === 'CNAME' ? 5 : 16); })
+          .map(function (a) { return String(a.data || '').replace(/^"|"$/g, '').replace(/"\s*"/g, ''); });
+      } catch (e) { return null; }
+    }
+    var mailDomains = [];
+    try {
+      var tInfo = await tenantInfo();
+      mailDomains = ((tInfo && tInfo.verifiedDomains) || [])
+        .filter(function (d) { return !/\.onmicrosoft\.com$/i.test(d); }).slice(0, 20);
+    } catch (e) { mailDomains = []; }
+    if (!mailDomains.length) {
+      var noDomains = 'The tenant has no custom domain, so there is no domain of yours to check.';
+      set('email-spf', 'manual', noDomains); set('email-dmarc', 'manual', noDomains); set('email-dkim', 'manual', noDomains);
+    } else {
+      var dnsRows = await Promise.all(mailDomains.map(async function (d) {
+        var r = await Promise.all([dnsTxt(d), dnsTxt('_dmarc.' + d), dnsTxt('selector1._domainkey.' + d, 'CNAME'), dnsTxt('selector2._domainkey.' + d, 'CNAME')]);
+        return { domain: d, spf: r[0], dmarc: r[1], selector1: r[2] === null ? null : r[2].length > 0, selector2: r[3] === null ? null : r[3].length > 0 };
+      }));
+      raw['email-spf'] = raw['email-dmarc'] = raw['email-dkim'] = { domains: dnsRows };
+      var spfR = window.CheckpointLib.emailSpfResult(dnsRows.map(function (r) { return { domain: r.domain, txt: r.spf }; }));
+      var dmarcR = window.CheckpointLib.emailDmarcResult(dnsRows.map(function (r) { return { domain: r.domain, txt: r.dmarc }; }));
+      var dkimR = window.CheckpointLib.emailDkimResult(dnsRows);
+      set('email-spf', spfR.result, spfR.note);
+      set('email-dmarc', dmarcR.result, dmarcR.note);
+      set('email-dkim', dkimR.result, dkimR.note);
+    }
+
+    /* --- App registration secrets and certificates (1.204.0) ---
+       Directory.Read.All, already granted, reads app registrations. */
+    try {
+      var appRows = await gAll('/applications?$select=displayName,appId,passwordCredentials,keyCredentials&$top=999');
+      var appR = window.CheckpointLib.appCredentialResult(appRows, new Date().toISOString(), 30, 730);
+      raw['app-credentials'] = { expiring: appR.expiring, longLived: appR.longLived, expiredOnly: appR.expiredOnly, withCredentials: appR.withCreds };
+      set('app-credentials', appR.result, appR.note);
+    } catch (e) {
+      set('app-credentials', 'manual', 'App registrations could not be read (' + ((e && e.message) || 'error') + '). Check expiring secrets under Entra ID > App registrations.');
+    }
+
     /* --- Checks with no MICROSOFT GRAPH signal ---
 
        These five are not unautomatable — they are scored from

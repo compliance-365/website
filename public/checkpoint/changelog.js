@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.204.0',
+    date: '2026-12-01',
+    entries: [
+      'Posture scan: three new email checks read the public DNS of your verified domains. SPF must end in -all or ~all, DMARC must be set to quarantine or reject, and the two Microsoft 365 DKIM records must be published. Only the domain names are sent, to Cloudflare\u2019s public DNS service.',
+      'Posture scan: a new check lists app registrations whose last secret or certificate expires within 30 days, before the integration stops working, and client secrets valid for more than two years.',
+      'An overdue posture scan now runs by itself in the background when a practitioner opens Checkpoint, once per session. Turn it off next to the scan reminder in Settings.'
+    ]
+  },
+  {
     version: '1.203.0',
     date: '2026-12-01',
     entries: [

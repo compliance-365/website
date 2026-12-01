@@ -344,6 +344,10 @@ function showModal(opts) {
      demo mode). ?selftest=1, same query-flag convention as ?demo and
      ?role=viewer above. */
   var SELFTEST_MODE = false;
+  var _autoScanStarted = false; /* the overdue scan runs by itself at most once per session */
+  function autoScanAllowed() {
+    return Store.kind === 'sharepoint' && !READONLY && ((S.settings && S.settings.autoScanOverdue) || 'true') !== 'false';
+  }
   var READONLY_REASON = null; /* 'viewer' | 'expired' | null */
   function recomputeReadOnly() {
     var expiredPastGrace = !!(ENTITLEMENT_STATE && ENTITLEMENT_STATE.status === 'expired');
@@ -512,6 +516,22 @@ function showModal(opts) {
     'ca-cas': {
       risk: { title: 'Cloud service adoption is not technically governed at sign-in', cat: 'Data', cia: ['C'], L: 2, I: 3, controls: ['A.5.23'] },
       actions: [{ t: 'Confirm how cloud service adoption is governed, or add a Conditional Access policy applying Defender for Cloud Apps session control', pr: 'Medium', days: 45, control: 'A.5.23' }]
+    },
+    'email-spf': {
+      risk: { title: 'Anyone can send email that appears to come from our domain', cat: 'Data', cia: ['I'], L: 3, I: 4, controls: ['A.5.14', 'A.8.20'] },
+      actions: [{ t: 'Publish one SPF record per domain listing every service that sends our mail, ending in -all (or ~all while testing)', pr: 'High', days: 14, control: 'A.5.14' }]
+    },
+    'email-dmarc': {
+      risk: { title: 'Spoofed email using our domain is delivered to customers and staff', cat: 'Data', cia: ['I'], L: 3, I: 4, controls: ['A.5.14', 'A.8.20'] },
+      actions: [{ t: 'Publish DMARC, review the reports, then move the policy to p=quarantine and p=reject', pr: 'High', days: 30, control: 'A.5.14' }]
+    },
+    'email-dkim': {
+      risk: { title: 'Outgoing email is not signed with our own domain key', cat: 'Data', cia: ['I'], L: 2, I: 3, controls: ['A.5.14', 'A.8.24'] },
+      actions: [{ t: 'Publish the two Microsoft 365 DKIM CNAME records and turn on DKIM signing in the Defender portal', pr: 'Medium', days: 30, control: 'A.5.14' }]
+    },
+    'app-credentials': {
+      risk: { title: 'An integration stops working when its app secret or certificate expires', cat: 'Ops', cia: ['A'], L: 3, I: 3, controls: ['A.5.17', 'A.8.24'] },
+      actions: [{ t: 'Add a new secret or certificate to each expiring app, update the service that uses it, then remove the old one; keep new secrets to 12 months or less', pr: 'High', days: 14, control: 'A.5.17' }]
     },
     'admins': {
       risk: { title: 'Excess Global Administrator assignments widen the blast radius', cat: 'Access', cia: ['C', 'I', 'A'], L: 3, I: 5, controls: ['A.8.2'] },
@@ -974,7 +994,7 @@ function showModal(opts) {
     'toggleDigestEnabled', 'setDigestFrequency', 'saveDigestRecipients', 'sendDigestNow',
     'toggleSod', 'setDispTargetLevel', 'setDispIrapIsm', 'raiseIrapFinding', 'toggleSoc2Category', 'setNistDepth', 'setSoc2ReportType', 'setSoc2ObservationStart', 'setThreshold', 'toggleFeature', 'toggleLightTheme', 'setThemeMode',
     'toggleThreatIntelStack',
-    'toggleEntitlement', 'acknowledgeAlert', 'runScan', 'runScanFromDash', 'setE8TargetLevel', 'toggleE8How',
+    'toggleEntitlement', 'acknowledgeAlert', 'runScan', 'runScanFromDash', 'toggleAutoScan', 'setE8TargetLevel', 'toggleE8How',
     'confirmE8Suggestion', 'dismissE8Suggestion', 'confirmIs18Suggestion', 'dismissIs18Suggestion',
     'confirmRffrSuggestion', 'dismissRffrSuggestion', 'confirmIso42001Suggestion', 'dismissIso42001Suggestion',
     'confirmIso27701Suggestion', 'dismissIso27701Suggestion',
@@ -8402,9 +8422,22 @@ function showModal(opts) {
       var cadence = parseInt((S.settings && S.settings.scanCadenceDays) || '30', 10) || 30;
       var sinceLast = last ? daysSince(last.date) : Infinity;
       var due = sinceLast >= cadence;
-      scanDueEl.innerHTML = due
-        ? '<b>Posture scan is overdue</b> — ' + (last ? 'last run ' + sinceLast + ' days ago' : 'none has ever been run') + ' (reminder set to every ' + cadence + ' days). <a href="#" data-action="App.go" data-id="scan" style="color:inherit;text-decoration:underline">Run it now →</a>'
-        : '';
+      /* Overdue and allowed to: run it in the background, once per
+         session, rather than only nagging. A viewer can't save a scan,
+         and the demo has no tenant to read. A tenant with no scan yet
+         is left to run its first one deliberately. */
+      var autoNow = due && last && autoScanAllowed() && !_autoScanStarted;
+      if (autoNow) {
+        _autoScanStarted = true;
+        setTimeout(function () {
+          App.runScan().then(function () { toast('The overdue posture scan ran automatically. <a href="#" data-action="App.go" data-id="scan">See the results</a>'); })
+            .catch(function (e) { warn(e); });
+        }, 1500);
+      }
+      scanDueEl.innerHTML = !due ? ''
+        : _autoScanStarted
+          ? '<b>Posture scan was overdue</b> (last run ' + sinceLast + ' days ago), so it is running now in the background. <a href="#" data-action="App.go" data-id="scan" style="color:inherit;text-decoration:underline">Watch it →</a>'
+          : '<b>Posture scan is overdue</b> — ' + (last ? 'last run ' + sinceLast + ' days ago' : 'none has ever been run') + ' (reminder set to every ' + cadence + ' days). <a href="#" data-action="App.go" data-id="scan" style="color:inherit;text-decoration:underline">Run it now →</a>';
       scanDueEl.style.display = due ? 'block' : 'none';
     }
 
@@ -19424,7 +19457,7 @@ function showModal(opts) {
   function baselineKeys() {
     var keys = (window.THRESHOLD_DEFS || []).map(function (d) { return d.key; })
       .concat((window.FEATURE_DEFS || []).map(function (d) { return d.key; }))
-      .concat(['riskAppetite', 'sodEnforced', 'docReviewLevel', 'riskAcceptSecond', 'scanCadenceDays', 'e8TargetLevel', 'nistDepth', 'dispTargetLevel', 'soc2Categories', 'soc2ReportType',
+      .concat(['riskAppetite', 'sodEnforced', 'docReviewLevel', 'riskAcceptSecond', 'scanCadenceDays', 'autoScanOverdue', 'e8TargetLevel', 'nistDepth', 'dispTargetLevel', 'soc2Categories', 'soc2ReportType',
         'maxGlobalAdmins', 'maxGuests', 'maxPermanentPrivileged', 'deviceCompliancePassPct', 'deviceComplianceReviewPct', 'riskyUsersReviewMax', 'incidentTriageDays', 'deviceStaleDays',
         'deviceEncryptionPassPct', 'deviceEncryptionReviewPct', 'dormantAccountDays', 'dormantAccountReviewMax', 'mfaCoverageReviewPct', 'auditLogWindowDays', 'controlReviewCadenceDays',
         'digestEnabled', 'digestFrequency', 'ownerDigestEnabled', 'reportClassification', 'reportFooterText', 'partnerName', 'partnerLogoUrl', 'ticketEmail', 'policyTemplateLayout']);
@@ -19602,10 +19635,15 @@ function showModal(opts) {
     var cadenceEl = document.getElementById('scanCadenceRow');
     if (cadenceEl) {
       var cadenceCurrent = (S.settings && S.settings.scanCadenceDays) || '30';
-      cadenceEl.innerHTML = '<div><b>Posture scan reminder</b><p>The Dashboard flags a scan as overdue after this many days. There\'s no backend to run scans unattended — this is a nudge on load, not a schedule. See POWER-AUTOMATE.md for flows that act on Checkpoint\'s lists.</p></div>' +
+      var autoScanOn = ((S.settings && S.settings.autoScanOverdue) || 'true') !== 'false';
+      cadenceEl.innerHTML = '<div><b>Posture scan reminder</b><p>A scan is overdue after this many days. ' +
+        (autoScanOn ? 'When a practitioner opens Checkpoint and the scan is overdue, it runs by itself in the background.' : 'The Dashboard shows a reminder; someone runs the scan.') +
+        ' For scans while nobody has Checkpoint open, set up the scheduled monitor in Integrations.</p></div>' +
+        '<div style="display:flex;gap:10px;align-items:center">' +
         '<select class="mini" data-change-action="App.setScanCadence" aria-label="Posture scan cadence">' +
         ['7', '14', '30', '60', '90'].map(function (s) { return '<option' + (cadenceCurrent === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') +
-        '</select>';
+        '</select>' +
+        '<button class="toggle' + (autoScanOn ? ' on' : '') + '" role="switch" aria-checked="' + (autoScanOn ? 'true' : 'false') + '" aria-label="Run the scan automatically when overdue" title="Run the scan automatically when overdue" data-action="App.toggleAutoScan"></button></div>';
     }
 
     var digestEl = document.getElementById('digestRow');
@@ -30430,6 +30468,14 @@ function showModal(opts) {
       log('Risk appetite set to <b>' + esc(level) + '</b>.');
       toast('Risk appetite set to <b>' + esc(level) + '</b>');
       renderDash(); renderFrameworksAdmin();
+    },
+
+    toggleAutoScan: async function () {
+      var next = ((S.settings && S.settings.autoScanOverdue) || 'true') === 'false' ? 'true' : 'false';
+      S.settings.autoScanOverdue = next;
+      try { await Store.setSetting('autoScanOverdue', next); } catch (e) { warn(e); }
+      toast(next === 'true' ? 'An overdue scan now runs by itself when a practitioner opens Checkpoint' : 'Overdue scans now only show a reminder');
+      renderFrameworksAdmin(); renderDash();
     },
 
     setScanCadence: async function (days) {

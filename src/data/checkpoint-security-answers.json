@@ -37,6 +37,13 @@
       "control": "Only when the visitor presses Send"
     },
     {
+      "what": "Email security check",
+      "when": "During a posture scan",
+      "sends": "The names of your verified email domains (never onmicrosoft.com), to look up their public SPF, DMARC and DKIM records. The same records any mail server on the internet reads.",
+      "to": "Cloudflare DNS (cloudflare-dns.com), a public DNS resolver",
+      "control": "Fixed in the app"
+    },
+    {
       "what": "The app itself",
       "when": "When Checkpoint opens",
       "sends": "A normal download of the app's own files (HTML, JavaScript, CSS). They contain no client data.",
@@ -202,7 +209,7 @@
       "items": [
         {
           "q": "Which third parties process data for Checkpoint?",
-          "a": "GitHub (hosting the app's files, no client data), Amazon Web Services in Sydney (the functions in the table above) and, for self-serve purchases only, Paddle (payment). Microsoft is not our subprocessor for your data: Checkpoint uses your own Microsoft 365 tenant under your agreement with Microsoft."
+          "a": "GitHub (hosting the app's files, no client data), Amazon Web Services in Sydney (the functions in the table above) Cloudflare’s public DNS service (looking up your email domains’ public records during a scan, nothing else) and, for self-serve purchases only, Paddle (payment). Microsoft is not our subprocessor for your data: Checkpoint uses your own Microsoft 365 tenant under your agreement with Microsoft."
         }
       ]
     },

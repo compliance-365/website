@@ -799,6 +799,13 @@ window.CHECK_DEFS = [
   { id: 'dlp',        area: 'Apps & Data', label: 'Data loss prevention policy coverage',       tpl: null,        scored: true, requiresCapability: 'secureScore' },
   { id: 'encryption', area: 'Apps & Data', label: 'Sensitive content encryption in use',        tpl: null,        scored: true, requiresCapability: 'secureScore' },
   { id: 'sharing',    area: 'Apps & Data', label: 'External sharing restricted (SharePoint/OneDrive)', tpl: 'sharing', scored: true, requiresCapability: 'sharePointSettings' },
+  /* Email (3) and app credentials (1.204.0). The email checks read the
+     public DNS of the tenant's verified domains; app-credentials reads
+     app registrations under Directory.Read.All. No new scope, no licence. */
+  { id: 'email-spf',   area: 'Email', label: 'SPF published for every email domain',              tpl: 'email-spf',   scored: true },
+  { id: 'email-dmarc', area: 'Email', label: 'DMARC set to quarantine or reject',                 tpl: 'email-dmarc', scored: true },
+  { id: 'email-dkim',  area: 'Email', label: 'DKIM signing records published',                    tpl: 'email-dkim',  scored: true },
+  { id: 'app-credentials', area: 'Apps & Data', label: 'No app secret or certificate about to expire', tpl: 'app-credentials', scored: true },
   /* Monitoring (2) */
   { id: 'logging',    area: 'Monitoring', label: 'Unified audit logging enabled',              tpl: null,        scored: true, requiresCapability: 'secureScore' },
   { id: 'alerts',     area: 'Monitoring', label: 'Security alerts triaged & threat protection enabled', tpl: null, scored: true, requiresCapability: 'secureScore' },
@@ -975,6 +982,10 @@ window.DEFAULT_SETTINGS = {
   docReviewLevel: '',
   riskAcceptSecond: 'false',
   scanCadenceDays: '30',
+  /* Run the posture scan by itself when a practitioner opens Checkpoint
+     and the last scan is older than scanCadenceDays (1.204.0). Once per
+     session; never for a read-only viewer or in the demo. */
+  autoScanOverdue: 'true',
   /* Light "paper" theme — 'true'|'false'. Read once at boot (bootUi()
      in app.js, before the first render) to set the data-theme
      attribute without a flash of the wrong theme; toggled via the
@@ -1365,6 +1376,10 @@ window.CHECK_CONTROLS = {
   'ca-sif': ['A.8.2', 'A.8.5'],
   'ca-tou': ['A.5.10'],
   'ca-cas': ['A.5.23'],
+  'email-spf': ['A.5.14', 'A.8.20'],
+  'email-dmarc': ['A.5.14', 'A.8.20'],
+  'email-dkim': ['A.5.14', 'A.8.24'],
+  'app-credentials': ['A.5.17', 'A.8.24'],
   'admins': ['A.8.2'],
   'pim': ['A.8.2', 'A.5.18'],
   'guests': ['A.5.16'],
@@ -1717,7 +1732,8 @@ window.DemoStore = (function () {
         'wdac': 'fail', 'macro': 'pass', 'riskyapps': 'review', 'oauth-consent': 'review', 'labels': 'review', 'dlp': 'review', 'encryption': 'manual', 'sharing': 'fail',
         'logging': 'pass', 'alerts': 'review', 'xdr-incidents': 'fail', 'edr-coverage': 'review', 'phish-sim': 'pass',
         'privacy-srr': 'fail', 'retention': 'review',
-        'ai-inventory': 'review'
+        'ai-inventory': 'review',
+        'email-spf': 'pass', 'email-dmarc': 'review', 'email-dkim': 'pass', 'app-credentials': 'fail'
       };
     /* Each older set is expressed as a DIFF from the one after it.
        Spelling out three near-identical 33-key literals would make a
@@ -1772,6 +1788,10 @@ window.DemoStore = (function () {
         'ca-risk': 'No Conditional Access policy enforces sign-in-risk or user-risk based access controls',
         'ca-sif': 'No Conditional Access policy enforces sign-in frequency for privileged directory roles — a stolen or persisted admin session can remain valid indefinitely',
         'ca-tou': 'No Conditional Access policy requires Terms of Use acceptance — confirm acceptable-use acknowledgment is captured another way (e.g. HR onboarding, a signed policy register)',
+        'email-spf': 'SPF published and ending in -all or ~all on all 2 domain(s)',
+        'email-dmarc': 'DMARC on meridianhealth.example only monitors (p=none), so spoofed mail is still delivered',
+        'email-dkim': 'Microsoft 365 DKIM records published on all 2 domain(s). Confirm signing is turned on in the Defender portal',
+        'app-credentials': '1 app(s) have no credential valid beyond 30 days: Payroll Export Connector (2026-12-14)',
         'ca-cas': 'No Conditional Access policy applies Defender for Cloud Apps session control — confirm cloud service adoption is governed another way (e.g. a supplier-review gate, or Defender for Cloud Apps discovery run separately)',
         'guests': '14 guest users in the directory', 'riskyusers': '2 risky user(s) currently flagged and unresolved',
         'compliance-policy': '3 compliance policies configured', 'device-checkin': '14 of 214 device(s) have not checked in for over 30 days (2 never have) — their compliance state is stale evidence', 'device-config': '11 device configuration profiles deployed (showing first page)', 'riskyapps': '2 app grant(s) with a high-privilege scope (of 31 total grants): Timesheet Sync Pro (unverified publisher), Contoso CRM Connector (verified: Contoso Software Ltd)',
