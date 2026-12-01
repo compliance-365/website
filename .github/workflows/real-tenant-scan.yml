@@ -1,0 +1,49 @@
+name: Real-tenant scan test
+
+# Monthly: run the posture checks, read-only, against the Microsoft 365
+# test tenant, so a change in what Microsoft Graph returns is found here
+# rather than by a client. Skips until the three TEST_TENANT_* secrets
+# exist. Opens an issue (once) when a check breaks.
+on:
+  schedule:
+    - cron: "41 21 5 * *"   # 5th of each month, 21:41 UTC (morning of the 6th in Australia)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    env:
+      TENANT_ID: ${{ secrets.TEST_TENANT_ID }}
+      CLIENT_ID: ${{ secrets.TEST_TENANT_CLIENT_ID }}
+      CLIENT_SECRET: ${{ secrets.TEST_TENANT_CLIENT_SECRET }}
+    steps:
+      - name: Skip when the test tenant is not configured
+        if: env.TENANT_ID == ''
+        run: echo "TEST_TENANT_ID, TEST_TENANT_CLIENT_ID and TEST_TENANT_CLIENT_SECRET are not set. Nothing to run."
+      - uses: actions/checkout@v4
+        if: env.TENANT_ID != ''
+      - uses: actions/setup-node@v4
+        if: env.TENANT_ID != ''
+        with:
+          node-version: 22
+      - name: Scan the test tenant
+        id: scan
+        if: env.TENANT_ID != ''
+        env:
+          SUMMARY_FILE: scan-summary.md
+        run: node scripts/real-tenant-scan.mjs
+      - name: Open an issue when a check broke
+        if: failure() && env.TENANT_ID != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Real-tenant scan: a posture check broke"
+          if [ "$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq 'length')" != "0" ]; then
+            echo "An open issue already exists."; exit 0
+          fi
+          { cat scan-summary.md 2>/dev/null || echo "The scan did not finish; see the workflow log."; echo; echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; } > body.md
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file body.md

@@ -181,3 +181,23 @@ describe('batch two wiring', () => {
     }
   });
 });
+
+describe('Microsoft Defender for Cloud (opt-in)', () => {
+  test('scored on the lowest subscription; unreadable is manual', () => {
+    assert.equal(L.azureDefenderResult([{ name: 'Prod', pct: 85 }, { name: 'Dev', pct: 90 }]).result, 'pass');
+    assert.equal(L.azureDefenderResult([{ name: 'Prod', pct: 85 }, { name: 'Dev', pct: 40 }]).result, 'fail');
+    assert.equal(L.azureDefenderResult([{ name: 'Prod', pct: 60 }]).result, 'review');
+    assert.equal(L.azureDefenderResult([{ name: 'Prod', pct: null }]).result, 'manual');
+    assert.equal(L.azureDefenderResult([]).result, 'manual');
+    assert.match(L.azureDefenderResult([{ name: 'Prod', pct: 85 }, { name: 'X', pct: null }]).note, /1 subscription\(s\) had no score/);
+  });
+  test('off until connected, read silently in the scan, and allowed by the CSP', () => {
+    assert.equal(window.DEFAULT_SETTINGS.azureConnected, 'false');
+    assert.match(graph, /if \(settings && settings\.azureConnected === 'true'\) \{/);
+    assert.match(graph, /acquireTokenSilent\(\{ scopes: CONFIG\.scopesAzure/);
+    assert.match(app, /if \(c\.requiresCapability === 'azure'\) return !!\(S\.settings && S\.settings\.azureConnected === 'true'\);/);
+    assert.match(read('public/checkpoint/index.html'), /connect-src [^;]*https:\/\/management\.azure\.com/);
+    assert.match(read('public/checkpoint/config.js'), /scopesAzure: \['https:\/\/management\.azure\.com\/user_impersonation'\]/);
+    ['connectAzure', 'disconnectAzure'].forEach((a) => assert.match(app, new RegExp("MUTATING_ACTIONS = new Set\\(\\[[\\s\\S]*'" + a + "'")));
+  });
+});

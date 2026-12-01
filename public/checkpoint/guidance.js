@@ -508,13 +508,13 @@ window.GUIDANCE = {
     how: "Patch operating systems and applications on a defined cadence, tightened for anything internet-facing, using Intune update rings or your existing patch management tooling. Checkpoint's patch check reads your Secure Score signal for patch currency on every scan, so gaps here surface automatically.",
     evidence: "The Intune update-ring configuration, a patch compliance report, and Checkpoint's patch scan result.",
     link: "https://intune.microsoft.com",
-    checks: ["patch", "gh-dependabot"]
+    checks: ["patch", "gh-dependabot", "az-defender"]
   },
   'A.8.9': {
     how: "Define and enforce secure configuration baselines for devices and key services — Intune security baselines are a fast way to apply Microsoft-recommended hardening across the fleet — and track configuration drift rather than assuming a one-time setup stays correct. Where AWS is in scope, AWS Config is the equivalent: it records resource configuration state so drift is detectable rather than assumed away.",
     evidence: "The Intune security baseline assignment and a compliance/drift report against it.",
     link: "https://intune.microsoft.com",
-    checks: ["device-config", "aws-config"]
+    checks: ["device-config", "aws-config", "az-defender"]
   },
   'A.8.10': {
     how: "Ensure information is actually deleted when it's no longer needed — Purview retention policies can auto-delete at the end of a retention period, and Intune can remotely wipe a device. Don't rely on 'we'll get to it eventually'; set an automated end state for data that has a defined lifecycle.",

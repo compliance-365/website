@@ -151,6 +151,20 @@ window.Graph = (function () {
      acquires a token — it has no MSAL instance of its own. */
   async function aiToken() { return token(CONFIG.scopesAi); }
 
+  /* Azure Resource Manager (1.205.0). connectAzure() asks for consent
+     (a redirect, once); the scan only ever asks silently, so a scan never
+     navigates away. */
+  async function connectAzure() { return token(CONFIG.scopesAzure); }
+  async function azureTokenSilent() {
+    if (!msalApp || !account || !CONFIG.scopesAzure) return null;
+    try { return (await msalApp.acquireTokenSilent({ scopes: CONFIG.scopesAzure, account: account })).accessToken; } catch (e) { return null; }
+  }
+  async function arm(path, tok) {
+    var res = await fetch('https://management.azure.com' + path, { headers: { Authorization: 'Bearer ' + tok } });
+    if (!res.ok) { var err = new Error('Azure ' + res.status); err.status = res.status; throw err; }
+    return res.json();
+  }
+
   /* Bearer token for OUR OWN provisioning Lambda's caller-tenant check
      (lambda/provision.js's resolveCallerTenantId()) — the same
      scopesReadOnly token already granted at sign-in, exposed here so
@@ -1755,6 +1769,33 @@ window.Graph = (function () {
       }
     }
 
+    /* --- Microsoft Defender for Cloud (1.205.0), only once Azure is
+       connected in Integrations. Left unset otherwise, so it is not
+       shown or scored for a client without Azure. At most 20
+       subscriptions. --- */
+    if (settings && settings.azureConnected === 'true') {
+      var azTok = await azureTokenSilent();
+      if (!azTok) {
+        set('az-defender', 'manual', 'Azure is connected but no Azure sign-in was available. Reconnect Azure in Integrations.');
+      } else {
+        try {
+          var subs = ((await arm('/subscriptions?api-version=2022-12-01', azTok)).value || []).filter(function (x) { return x.state === 'Enabled'; }).slice(0, 20);
+          var azRows = await Promise.all(subs.map(async function (sub) {
+            try {
+              var sc = await arm('/subscriptions/' + sub.subscriptionId + '/providers/Microsoft.Security/secureScores/ascScore?api-version=2020-01-01', azTok);
+              var pct = sc && sc.properties && sc.properties.score && sc.properties.score.percentage;
+              return { name: sub.displayName || sub.subscriptionId, pct: typeof pct === 'number' ? Math.round(pct * 100) : null };
+            } catch (e) { return { name: sub.displayName || sub.subscriptionId, pct: null }; }
+          }));
+          var azR = window.CheckpointLib.azureDefenderResult(azRows);
+          raw['az-defender'] = { subscriptions: azRows };
+          set('az-defender', azR.result, azR.note);
+        } catch (e) {
+          set('az-defender', 'manual', 'Azure subscriptions could not be read (' + ((e && e.message) || 'error') + '). The person scanning needs Reader or Security Reader on the subscriptions.');
+        }
+      }
+    }
+
     /* --- Password expiry (1.205.0): Directory.Read.All reads domains. --- */
     try {
       var domRows = await gAll('/domains?$select=id,isVerified,authenticationType,passwordValidityPeriodInDays');
@@ -1842,7 +1883,13 @@ window.Graph = (function () {
     set('audit-review',     'manual', 'Independent review currency is scored from the Checkpoint audit programme');
     set('incident-lessons', 'manual', 'Post-incident write-up completeness is scored from the Checkpoint incident register');
 
-    return { results: results, notes: notes, raw: raw, secureScore: ss ? { current: ss.currentScore, max: ss.maxScore } : null };
+    /* Kept with the scan so the scheduled monitor can alert on a new
+       Global Administrator or an MFA coverage drop since this scan
+       (keyChanges() in azure/PostureMonitor/index.js). */
+    var facts = {};
+    if (raw['admins'] && raw['admins'].globalAdministrators) facts.globalAdmins = raw['admins'].globalAdministrators.map(function (m) { return m.userPrincipalName || m.id; }).filter(Boolean).sort();
+    if (raw['mfa-registration'] && typeof raw['mfa-registration'].pct === 'number') facts.mfaCapablePct = raw['mfa-registration'].pct;
+    return { results: results, notes: notes, raw: raw, facts: facts, secureScore: ss ? { current: ss.currentScore, max: ss.maxScore } : null };
   }
 
   /* Signed-in tenant's identity — id (Entra tenant GUID), displayName,
@@ -2511,7 +2558,7 @@ window.Graph = (function () {
     init: init, signIn: signIn, signOut: signOut, getAccount: getAccount,
     rememberLogin: rememberLogin, redirectError: redirectError,
     freshCapabilities: freshCapabilities, capabilitiesRefreshing: capabilitiesRefreshing,
-    g: g, gAll: gAll, runPostureChecks: runPostureChecks, tenantName: tenantName, tenantInfo: tenantInfo,
+    g: g, gAll: gAll, runPostureChecks: runPostureChecks, connectAzure: connectAzure, tenantName: tenantName, tenantInfo: tenantInfo,
     uploadSmallFile: uploadSmallFile, uploadSmallFileTo: uploadSmallFileTo, uploadFileToPath: uploadFileToPath, listDriveFiles: listDriveFiles,
     batch: graphBatch, grantedScopes: grantedScopes, ensureFolderPath: ensureFolderPath, listChildFolders: listChildFolders, createChildFolders: createChildFolders, listChildrenMany: listChildrenMany,
     setDriveItemFields: setDriveItemFields, fetchSharedItemField: fetchSharedItemField, fetchDownloadUrl: fetchDownloadUrl, sendMail: sendMail,

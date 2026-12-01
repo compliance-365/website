@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.206.0',
+    date: '2026-12-01',
+    entries: [
+      'Azure: connect it in Integrations and each posture scan reads the Microsoft Defender for Cloud secure score of your subscriptions, scored on the lowest. Off until someone connects it.',
+      'The scheduled monitor now alerts, by email and in Teams or Slack, on a new Global Administrator since the last scan and on MFA coverage dropping 5 points or more, even when no check\u2019s result changes.'
+    ]
+  },
+  {
     version: '1.205.0',
     date: '2026-12-01',
     entries: [

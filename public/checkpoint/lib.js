@@ -7099,7 +7099,7 @@
     'device-checkin': 'biz-device', 'ctx-lost-device': 'biz-device',
     'patch': 'biz-attack-undetected', 'edr-coverage': 'biz-attack-undetected', 'xdr-incidents': 'biz-attack-undetected',
     'email-spf': 'biz-account-takeover', 'email-dmarc': 'biz-account-takeover', 'email-dkim': 'biz-account-takeover', 'app-credentials': 'biz-third-party',
-    'mail-forwarding': 'biz-data-exposure', 'password-expiry': 'biz-account-takeover', 'sspr': 'biz-account-takeover', 'break-glass': 'biz-privileged-access',
+    'az-defender': 'biz-insecure-product', 'mail-forwarding': 'biz-data-exposure', 'password-expiry': 'biz-account-takeover', 'sspr': 'biz-account-takeover', 'break-glass': 'biz-privileged-access',
     'sharing': 'biz-data-exposure', 'labels': 'biz-data-exposure', 'retention': 'biz-data-exposure', 'ca-cas': 'biz-data-exposure',
     'riskyapps': 'biz-third-party', 'oauth-consent': 'biz-third-party', 'supplier': 'biz-third-party', 'ctx-saas-supplier': 'biz-third-party',
     'gh-branch-review': 'biz-insecure-product', 'gh-change-sample': 'biz-insecure-product', 'gh-dependabot': 'biz-insecure-product', 'ctx-source-code': 'biz-insecure-product',
@@ -16171,6 +16171,21 @@
     return { result: 'pass', accounts: accounts, note: accounts.length + ' emergency access account(s) excluded from the MFA policies: ' + accounts.join(', ') + '. Confirm each uses a passkey (FIDO2) or certificate, is monitored for sign-ins, and is tested at least every 90 days' };
   }
 
+  /* Microsoft Defender for Cloud (1.205.0). rows: [{ name, pct }] per
+     Azure subscription, pct the secure score as a percentage or null
+     when it could not be read (Defender for Cloud not enabled, or no
+     access). Scored on the lowest subscription, so a well-run
+     subscription cannot hide a neglected one. */
+  function azureDefenderResult(rows) {
+    var read = (rows || []).filter(function (r) { return typeof r.pct === 'number'; });
+    if (!(rows || []).length) return { result: 'manual', note: 'No Azure subscriptions are visible to the person scanning.' };
+    if (!read.length) return { result: 'manual', note: 'No Defender for Cloud secure score could be read for ' + plural0(rows.length, 'subscription') + '. Check Defender for Cloud is turned on and the person scanning has Security Reader.' };
+    var low = read.slice().sort(function (a, b) { return a.pct - b.pct; })[0];
+    var unread = rows.length - read.length;
+    return { result: low.pct >= 80 ? 'pass' : low.pct >= 50 ? 'review' : 'fail', lowest: low,
+      note: 'Defender for Cloud secure score ' + read.map(function (r) { return r.name + ' ' + r.pct + '%'; }).join(', ') + (unread ? '. ' + unread + ' subscription(s) had no score' : '') };
+  }
+
   /* Menu layout (1.204.0). 'areas' shows the sidebar as its eight
      areas and the screens of the current area as tabs across the top of
      the page; 'list' is the sidebar every tenant had before. A tenant
@@ -16203,7 +16218,7 @@
   return {
     normaliseDateInput: normaliseDateInput,
     emailSpfResult: emailSpfResult, emailDmarcResult: emailDmarcResult, emailDkimResult: emailDkimResult, appCredentialResult: appCredentialResult,
-    passwordExpiryResult: passwordExpiryResult, ssprRegistrationResult: ssprRegistrationResult, breakGlassResult: breakGlassResult,
+    passwordExpiryResult: passwordExpiryResult, azureDefenderResult: azureDefenderResult, ssprRegistrationResult: ssprRegistrationResult, breakGlassResult: breakGlassResult,
     themeModeOf: themeModeOf, themeModeIsLight: themeModeIsLight, menuLayoutOf: menuLayoutOf, areaTabs: areaTabs,
     ringArcs: ringArcs, readinessParts: readinessParts, scoreSparkline: scoreSparkline, riskGrid: riskGrid, upcomingTimeline: upcomingTimeline, clientHealthBars: clientHealthBars,
     ownerConsoleMode: ownerConsoleMode, ismsTransferQuestionStale: ismsTransferQuestionStale, buildMspDemoPortfolio: buildMspDemoPortfolio, MSP_DEMO_CLIENTS: MSP_DEMO_CLIENTS,

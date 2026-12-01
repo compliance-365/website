@@ -523,7 +523,9 @@ SharePoint; it's logged and the run continues.
 Off by default, and independent of email — a tenant can turn on either,
 both, or neither. When connected, the monitor posts to a Teams channel:
 
-- **alerts as they are raised** — posture drift and every governance-
+- **alerts as they are raised** — posture drift, key changes (a new
+  Global Administrator since the last scan, or MFA coverage down 5 points
+  or more; set `mfaDropAlertPts` in Settings to change that), and every governance-
   sweep finding (overdue actions, policies past review, lapsed supplier
   reviews and so on), the same items the email notification carries;
 - **the compliance digest**, on the same schedule as the email digest

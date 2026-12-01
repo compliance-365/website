@@ -810,6 +810,9 @@ window.CHECK_DEFS = [
   { id: 'sspr',        area: 'Identity', label: 'Self-service password reset ready for users', tpl: 'sspr', scored: true, requiresCapability: 'mfaRegistrationReport' },
   { id: 'break-glass', area: 'Identity', label: 'Emergency access (break-glass) accounts in place', tpl: 'break-glass', scored: true, requiresCapability: 'conditionalAccess' },
   { id: 'app-credentials', area: 'Apps & Data', label: 'No app secret or certificate about to expire', tpl: 'app-credentials', scored: true },
+  /* Azure (1.205.0): only for a client who connects Azure in
+     Integrations, like the AWS and GitHub collectors. */
+  { id: 'az-defender', area: 'Cloud (Azure)', label: 'Microsoft Defender for Cloud secure score', tpl: 'az-defender', scored: true, requiresCapability: 'azure' },
   /* Monitoring (2) */
   { id: 'logging',    area: 'Monitoring', label: 'Unified audit logging enabled',              tpl: null,        scored: true, requiresCapability: 'secureScore' },
   { id: 'alerts',     area: 'Monitoring', label: 'Security alerts triaged & threat protection enabled', tpl: null, scored: true, requiresCapability: 'secureScore' },
@@ -990,6 +993,8 @@ window.DEFAULT_SETTINGS = {
      and the last scan is older than scanCadenceDays (1.205.0). Once per
      session; never for a read-only viewer or in the demo. */
   autoScanOverdue: 'true',
+  /* 'true' once someone connects Azure in Integrations (1.205.0). */
+  azureConnected: 'false',
   /* Light "paper" theme — 'true'|'false'. Read once at boot (bootUi()
      in app.js, before the first render) to set the data-theme
      attribute without a flash of the wrong theme; toggled via the
@@ -1388,6 +1393,7 @@ window.CHECK_CONTROLS = {
   'password-expiry': ['A.5.17'],
   'sspr': ['A.5.17'],
   'break-glass': ['A.8.2'],
+  'az-defender': ['A.8.9', 'A.8.8'],
   'admins': ['A.8.2'],
   'pim': ['A.8.2', 'A.5.18'],
   'guests': ['A.5.16'],
