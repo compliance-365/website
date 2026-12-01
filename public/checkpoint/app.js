@@ -7584,6 +7584,91 @@ function showModal(opts) {
     return { all: all, top: all.slice(0, 5) };
   }
   /* Four numbers that say where things stand. */
+  /* ===== Command centre (1.201.0) =====
+     The chart row under the Dashboard headline: how far the main
+     framework's controls have got, the posture score over time, where
+     the open risks sit, and what falls due in the next 30 days. Every
+     figure is the same one the rest of the Dashboard and the registers
+     show; this row only draws them. Geometry lives in lib.js
+     (ringArcs, readinessParts, scoreSparkline, riskGrid,
+     upcomingTimeline) so it is tested without a browser. */
+  function dashChartsTimelineItems(today) {
+    var L = window.CheckpointLib, items = [];
+    (S.calendar || []).forEach(function (c) { if (L.calendarItemLive(c) && c.nextDue) items.push({ date: c.nextDue, label: c.title || 'Scheduled activity', kind: /audit|stage [12]/i.test((c.notes || '') + ' ' + (c.title || '')) ? 'audit' : 'review' }); });
+    (S.audits || []).forEach(function (a) { if (a.status === 'Planned' && a.planned) items.push({ date: a.planned, label: 'Internal audit', kind: 'audit' }); });
+    (S.actions || []).forEach(function (a) { if (['Done', 'Closed', 'Cancelled', 'Completed'].indexOf(a.status) === -1 && a.due) items.push({ date: a.due, label: a.title || a.id || 'Action', kind: 'action' }); });
+    return { shown: L.upcomingTimeline(items, today, 30, 6), total: L.upcomingTimeline(items, today, 30, 1000).length };
+  }
+  function renderDashCharts() {
+    var el = document.getElementById('dashCharts');
+    if (!el) return;
+    var L = window.CheckpointLib;
+    var today = new Date().toISOString().slice(0, 10);
+    var ent = entitledFrameworks();
+    if (!ent.length) { el.innerHTML = ''; el.style.display = 'none'; return; }
+    el.style.display = '';
+
+    /* 1. Controls in place, as a ring, for the framework the headline
+       reports on; the next three frameworks being worked towards as bars. */
+    var fw = ent.indexOf('iso27001') !== -1 ? 'iso27001' : ent[0];
+    var parts = L.readinessParts(frameworkAppRows(fw));
+    var C = 2 * Math.PI * 34;
+    var arcs = L.ringArcs([{ key: 'inPlace', pct: parts.pct.inPlace }, { key: 'inProgress', pct: parts.pct.inProgress }], C);
+    var ring = '<svg class="cc-ring" viewBox="0 0 84 84" role="img" aria-label="' + esc(fwName(fw)) + ': ' + parts.pct.inPlace + '% of controls in place">' +
+      '<circle cx="42" cy="42" r="34" fill="none" class="cc-ring-track" stroke-width="9"/>' +
+      arcs.map(function (a) { return a.dash ? '<circle cx="42" cy="42" r="34" fill="none" class="cc-arc-' + a.key + '" stroke-width="9" stroke-dasharray="' + a.dash + ' ' + (C - a.dash).toFixed(2) + '" stroke-dashoffset="' + a.offset + '" transform="rotate(-90 42 42)"/>' : ''; }).join('') +
+      '<text x="42" y="47" text-anchor="middle" class="cc-ring-num">' + parts.pct.inPlace + '%</text></svg>';
+    var targets = String((S.settings && S.settings.targetFrameworks) || '').split(',').filter(Boolean);
+    var others = [];
+    try {
+      var stats = {};
+      ent.forEach(function (f) { stats[f] = { pct: L.readinessPct(frameworkAppRows(f)) }; });
+      others = L.pursuedFrameworks(ent, stats, targets).filter(function (f) { return f !== fw; }).slice(0, 3).map(function (f) { return { fw: f, pct: stats[f].pct }; });
+    } catch (e) { warn(e); }
+    var card1 = '<button type="button" class="card cc-card" data-action="App.goSoaFw" data-id="' + esc(fw) + '"><h3>Controls in place</h3>' +
+      '<div class="cc-ring-row">' + ring + '<div class="cc-legend">' +
+      '<div><i class="cc-key cc-key-inPlace"></i>' + parts.inPlace + ' in place</div>' +
+      '<div><i class="cc-key cc-key-inProgress"></i>' + parts.inProgress + ' in progress</div>' +
+      '<div><i class="cc-key cc-key-notStarted"></i>' + parts.notStarted + ' not started</div>' +
+      '<div class="src">' + esc(fwName(fw)) + ', ' + parts.total + ' applicable</div></div></div>' +
+      (others.length ? '<div class="cc-bars">' + others.map(function (o) { return '<div class="cc-bar-row"><span>' + esc(fwName(o.fw)) + '</span><span class="cc-bar"><i style="width:' + o.pct + '%"></i></span><b>' + o.pct + '%</b></div>'; }).join('') + '</div>' : '') +
+      '</button>';
+
+    /* 2. Posture score over time, from the scans already recorded. */
+    var scans = (S.scans || []).slice(-12).map(function (s) { return { date: s.date, score: s.score }; });
+    var sp = L.scoreSparkline(scans, 300, 96, 6);
+    var trendTxt = !sp.n ? 'No scan yet. Run one to start the trend.' :
+      sp.n === 1 ? 'One scan so far, on ' + fmtDate(sp.last.date) + '.' :
+      (sp.change > 0 ? 'Up ' + sp.change : sp.change < 0 ? 'Down ' + (-sp.change) : 'No change') + (sp.change ? ' point' + (Math.abs(sp.change) === 1 ? '' : 's') : '') + ' since ' + fmtDate(sp.first.date) + ', over ' + sp.n + ' scans.';
+    var card2 = '<button type="button" class="card cc-card" data-action="App.go" data-id="scan"><h3>Posture score <span class="src">' + (sp.last ? sp.last.score + ' / 100' : '') + '</span></h3>' +
+      '<svg class="cc-spark" viewBox="0 0 300 96" preserveAspectRatio="none" role="img" aria-label="Posture score over the last ' + sp.n + ' scans">' +
+      '<line x1="0" y1="27" x2="300" y2="27" class="cc-grid"/><line x1="0" y1="48" x2="300" y2="48" class="cc-grid"/><line x1="0" y1="69" x2="300" y2="69" class="cc-grid"/>' +
+      (sp.n > 1 ? '<path d="' + sp.area + '" class="cc-spark-area"/><path d="' + sp.line + '" class="cc-spark-line" vector-effect="non-scaling-stroke"/>' : '') +
+      (sp.last ? '<circle cx="' + sp.last.x + '" cy="' + sp.last.y + '" r="4" class="cc-spark-dot"/>' : '') +
+      '</svg>' + (sp.n > 1 ? '<div class="cc-axis"><span>' + esc(fmtDate(sp.first.date)) + '</span><span>' + esc(fmtDate(sp.last.date)) + '</span></div>' : '') +
+      '<p class="src">' + esc(trendTxt) + '</p></button>';
+
+    /* 3. Open risks on the residual matrix. */
+    var grid = L.riskGrid(openResidualPairs());
+    var openN = (S.risks || []).filter(function (r) { return r.status !== 'Closed'; }).length;
+    var card3 = '<button type="button" class="card cc-card" data-action="App.go" data-id="risks"><h3>Residual risk <span class="src">' + openN + ' open</span></h3>' +
+      '<div class="cc-heat" role="img" aria-label="Open risks by residual likelihood and impact">' +
+      grid.map(function (row) { return row.map(function (c) { return '<i class="cc-cell cc-' + c.band + (c.n ? ' cc-has' : '') + '" title="Likelihood ' + c.L + ', impact ' + c.I + ': ' + c.n + ' risk' + (c.n === 1 ? '' : 's') + '">' + (c.n || '') + '</i>'; }).join(''); }).join('') +
+      '</div><p class="src">Higher impact at the top, more likely to the right.</p></button>';
+
+    /* 4. The next 30 days. */
+    var tlAll = dashChartsTimelineItems(today), tl = tlAll.shown;
+    var card4 = '<div class="card cc-card cc-wide"><h3>Next 30 days <span class="src">' + tlAll.total + ' due' + (tlAll.total > tl.length ? ', soonest ' + tl.length + ' shown' : '') + '</span></h3>' +
+      (tl.length ? '<div class="cc-tl" aria-hidden="true"><div class="cc-tl-line"></div>' +
+        [0, 7, 14, 21, 30].map(function (d) { return '<span class="cc-tl-tick" style="left:' + (d / 30 * 100).toFixed(1) + '%">' + (d ? (d === 30 ? '30 days' : d / 7 + ' wk') : 'Today') + '</span>'; }).join('') +
+        tl.map(function (t) { return '<i class="cc-tl-dot cc-tl-' + t.kind + '" style="left:' + t.pct + '%"></i>'; }).join('') +
+        '</div><ul class="cc-tl-list">' +
+        tl.map(function (t) { return '<li><i class="cc-tl-dot cc-tl-' + t.kind + '"></i><b>' + esc(fmtDate(t.date)) + '</b><span>' + esc(t.label) + '</span></li>'; }).join('') +
+        '</ul>' : '<p class="src">Nothing falls due in the next 30 days.</p>') + '</div>';
+
+    el.innerHTML = card1 + card2 + card3 + card4;
+  }
+
   function renderDashHeadline() {
     var el = document.getElementById('dashHeadline');
     if (!el) return;
@@ -8049,6 +8134,7 @@ function showModal(opts) {
   function renderDash() {
     try { renderEssentialsDash(); } catch (e) { warn(e); }
     renderDashHeadline();
+    try { renderDashCharts(); } catch (e) { warn(e); }
     renderNextForYou();
     renderDashForYou();
     renderCertDashCard();

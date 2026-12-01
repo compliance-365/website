@@ -15871,6 +15871,107 @@
     return { clients: clients, entitlements: entitlements, prices: [], errorReports: [], health: health };
   }
 
+  /* ===== Command centre charts (1.201.0) =====
+     Pure geometry for the Dashboard's chart row and the MSP console's
+     client health chart, so the numbers each mark is drawn from can be
+     tested without a browser. Every function takes plain values and
+     returns plain values; the app only turns them into SVG. */
+
+  /* A ring split into consecutive arcs. parts: [{ key, pct }] in drawing
+     order, pct 0-100 (clamped, and the total capped at 100). Returns each
+     arc's dash length and its offset along a circle of the given
+     circumference, ready for stroke-dasharray / stroke-dashoffset. */
+  function ringArcs(parts, circumference) {
+    var c = Number(circumference) || 0, used = 0;
+    return (parts || []).map(function (p) {
+      var pct = Math.max(0, Math.min(100 - used, Number(p.pct) || 0));
+      var arc = { key: p.key, pct: pct, dash: +(c * pct / 100).toFixed(2), offset: (+(-c * used / 100).toFixed(2)) || 0 };
+      used += pct;
+      return arc;
+    });
+  }
+
+  /* Controls in place / in progress / not started for one framework's
+     applicable controls, as whole percentages that always add to 100
+     (the largest remainder takes the rounding). */
+  function readinessParts(rows) {
+    var list = rows || [], n = list.length;
+    if (!n) return { total: 0, inPlace: 0, inProgress: 0, notStarted: 0, pct: { inPlace: 0, inProgress: 0, notStarted: 0 } };
+    var inPlace = list.filter(function (c) { return c.st === 'Implemented'; }).length;
+    var inProgress = list.filter(function (c) { return c.st === 'In progress' || c.st === 'Partially implemented'; }).length;
+    var notStarted = n - inPlace - inProgress;
+    var raw = [['inPlace', inPlace], ['inProgress', inProgress], ['notStarted', notStarted]].map(function (x) { var v = x[1] * 100 / n; return { k: x[0], f: Math.floor(v), r: v - Math.floor(v) }; });
+    var left = 100 - raw.reduce(function (s, x) { return s + x.f; }, 0);
+    raw.slice().sort(function (a, b) { return b.r - a.r; }).slice(0, left).forEach(function (x) { x.f++; });
+    var pct = {}; raw.forEach(function (x) { pct[x.k] = x.f; });
+    return { total: n, inPlace: inPlace, inProgress: inProgress, notStarted: notStarted, pct: pct };
+  }
+
+  /* A 0-100 score history as a sparkline in a w x h box, on a fixed
+     0-100 scale (unless a range is passed) so two charts side by side
+     compare honestly. points:
+     [{ date, score }] oldest first. Returns the line and area paths, the
+     last point (for its marker) and the change from first to last. */
+  function scoreSparkline(points, w, h, pad, range) {
+    var pts = (points || []).filter(function (p) { return p && isFinite(Number(p.score)); });
+    var W = Number(w) || 100, H = Number(h) || 40, P = pad == null ? 4 : Number(pad);
+    if (!pts.length) return { line: '', area: '', last: null, change: 0, n: 0 };
+    /* range [lo, hi] narrows the scale for a thumbnail too small to show
+       a few points' movement on 0-100; the full-size chart never passes it. */
+    var lo = range ? Math.max(0, Number(range[0]) || 0) : 0, hi = range ? Math.min(100, Number(range[1]) || 100) : 100;
+    if (hi <= lo) { lo = 0; hi = 100; }
+    var y = function (s) { return +(H - P - ((Math.max(lo, Math.min(hi, Number(s))) - lo) / (hi - lo)) * (H - 2 * P)).toFixed(1); };
+    var x = function (i) { return pts.length === 1 ? +(W - P).toFixed(1) : +(P + i * (W - 2 * P) / (pts.length - 1)).toFixed(1); };
+    var coords = pts.map(function (p, i) { return [x(i), y(p.score)]; });
+    var line = 'M' + coords.map(function (c) { return c[0] + ',' + c[1]; }).join(' L');
+    var area = line + ' L' + coords[coords.length - 1][0] + ',' + (H - P) + ' L' + coords[0][0] + ',' + (H - P) + ' Z';
+    var lastPt = pts[pts.length - 1];
+    return { line: line, area: area, last: { x: coords[coords.length - 1][0], y: coords[coords.length - 1][1], score: Number(lastPt.score), date: lastPt.date || '' }, change: Math.round(Number(lastPt.score) - Number(pts[0].score)), first: pts[0], n: pts.length };
+  }
+
+  /* Open risks on a 5 x 5 likelihood x impact grid. pairs: [{ L, I }].
+     Rows run from impact 5 (top) to 1, columns from likelihood 1 to 5,
+     the way the ISO 27005 matrix is read. Each cell carries its count,
+     its score and the band that score falls in. */
+  function riskGrid(pairs) {
+    var counts = {};
+    (pairs || []).forEach(function (p) {
+      var L = Math.round(Number(p && p.L)), I = Math.round(Number(p && p.I));
+      if (L >= 1 && L <= 5 && I >= 1 && I <= 5) counts[L + ':' + I] = (counts[L + ':' + I] || 0) + 1;
+    });
+    var rows = [];
+    for (var I = 5; I >= 1; I--) {
+      var row = [];
+      for (var L = 1; L <= 5; L++) row.push({ L: L, I: I, n: counts[L + ':' + I] || 0, score: L * I, band: band(L * I) });
+      rows.push(row);
+    }
+    return rows;
+  }
+
+  /* What falls due in the next `days` days, placed along a line from
+     today (0) to the end of the window (100). items: [{ date, label,
+     kind }]. Overdue and undated items are left out (they belong in My
+     tasks, not on a forward look); the soonest `max` are kept. */
+  function upcomingTimeline(items, today, days, max) {
+    var D = Number(days) || 30, M = Number(max) || 6;
+    return (items || []).filter(function (it) { return it && /^\d{4}-\d{2}-\d{2}/.test(String(it.date || '')); })
+      .map(function (it) { var d = daysBetweenDateStr(today, String(it.date).slice(0, 10)); return { date: String(it.date).slice(0, 10), label: it.label || '', kind: it.kind || '', days: d, pct: +(Math.max(0, Math.min(1, d / D)) * 100).toFixed(1) }; })
+      .filter(function (it) { return it.days >= 0 && it.days <= D; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.label.localeCompare(b.label); })
+      .slice(0, M);
+  }
+
+  /* MSP console: clients ordered worst health first, each with its
+     score and its change across its recorded history. clients:
+     [{ name, score, health, scoreHistory: [{ date, score }] }]. */
+  function clientHealthBars(clients, max) {
+    var rank = { red: 0, amber: 1, green: 2 };
+    return (clients || []).filter(function (c) { return c && isFinite(Number(c.score)); })
+      .map(function (c) { var h = (c.scoreHistory || []).filter(function (p) { return p && isFinite(Number(p.score)); }); return { name: c.name || '', score: Math.max(0, Math.min(100, Math.round(Number(c.score)))), health: c.health || '', change: h.length > 1 ? Math.round(Number(h[h.length - 1].score) - Number(h[0].score)) : 0, history: h }; })
+      .sort(function (a, b) { var ra = rank[a.health] == null ? 3 : rank[a.health], rb = rank[b.health] == null ? 3 : rank[b.health]; return ra - rb || a.score - b.score || a.name.localeCompare(b.name); })
+      .slice(0, Number(max) || 10);
+  }
+
   /* Theme choice (1.200.0). The lightTheme setting holds 'true'
      (light), 'false' (dark) or 'auto' (match the device). Anything else,
      including no value, is dark, so an existing tenant's look never
@@ -15884,6 +15985,7 @@
   return {
     normaliseDateInput: normaliseDateInput,
     themeModeOf: themeModeOf, themeModeIsLight: themeModeIsLight,
+    ringArcs: ringArcs, readinessParts: readinessParts, scoreSparkline: scoreSparkline, riskGrid: riskGrid, upcomingTimeline: upcomingTimeline, clientHealthBars: clientHealthBars,
     ownerConsoleMode: ownerConsoleMode, ismsTransferQuestionStale: ismsTransferQuestionStale, buildMspDemoPortfolio: buildMspDemoPortfolio, MSP_DEMO_CLIENTS: MSP_DEMO_CLIENTS,
     band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, oauthConsentRiskResult: oauthConsentRiskResult, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
     suggestVendorCriticality: suggestVendorCriticality, parseMapTokens: parseMapTokens,

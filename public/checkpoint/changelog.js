@@ -12,7 +12,7 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
-    version: '1.202.0',
+    version: '1.203.0',
     date: '2026-12-01',
     entries: [
       'Asset register: Add common information assets offers the information an auditor expects in the inventory (customer records, staff records, source code, financial records, credentials and more), each with a suggested classification and criticality. The register prompts for it while it has no information assets.',
@@ -22,11 +22,19 @@ window.CHECKPOINT_CHANGELOG = [
     ]
   },
   {
-    version: '1.201.0',
+    version: '1.202.0',
     date: '2026-12-01',
     entries: [
       'Asset register: mark an asset Not in scope, with the reason, for anything the ISMS does not cover, such as sign-in apps, admin tools or personal apps found by the sync. It stays on the register under its own filter, drops out of the owner, classification and review counts, and a sync leaves it there. Bring into scope reverses it. Use Edit for one asset, or Mark not in scope (under More) for several at once.',
       'Asset register: Set owner for several gives one owner, and optionally a classification and criticality, to many assets at once. Assets without an owner are ticked to start.'
+    ]
+  },
+  {
+    version: '1.201.0',
+    date: '2026-11-30',
+    entries: [
+      'The Dashboard opens with four charts under the headline: a ring showing how many of your main framework\u2019s controls are in place, in progress or not started (with bars for the other frameworks you are working towards); your posture score over time; where your open risks sit on the likelihood and impact grid; and what falls due in the next 30 days. Click a chart to open the screen behind it.',
+      'MSP console: the Dashboard shows client health across the whole roster as one bar, where clients are on the path to certification, and the clients in the worst shape with their posture score and recent trend.'
     ]
   },
   {
