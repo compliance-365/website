@@ -12,6 +12,16 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.202.0',
+    date: '2026-12-01',
+    entries: [
+      'Asset register: Add common information assets offers the information an auditor expects in the inventory (customer records, staff records, source code, financial records, credentials and more), each with a suggested classification and criticality. The register prompts for it while it has no information assets.',
+      'Syncing from Microsoft 365 now fills a blank owner from the app\u2019s owner in Entra, and a blank classification from the Purview sensitivity label on a team site. It never replaces an owner or classification someone has set.',
+      'Synced apps that look like sign-in or admin tooling (PowerShell tools, sign-in connectors, integrations) are suggested for Not in scope, with the list ticked and a reason filled in for you to confirm.',
+      'An asset now shows the supplier behind it, or that it has no supplier record, and the risks that name it.'
+    ]
+  },
+  {
     version: '1.201.0',
     date: '2026-12-01',
     entries: [
