@@ -7098,6 +7098,8 @@
     'device-encryption': 'biz-device', 'device-jailbroken': 'biz-device', 'wdac': 'biz-device', 'ca-device': 'biz-device',
     'device-checkin': 'biz-device', 'ctx-lost-device': 'biz-device',
     'patch': 'biz-attack-undetected', 'edr-coverage': 'biz-attack-undetected', 'xdr-incidents': 'biz-attack-undetected',
+    'email-spf': 'biz-account-takeover', 'email-dmarc': 'biz-account-takeover', 'email-dkim': 'biz-account-takeover', 'app-credentials': 'biz-third-party',
+    'mail-forwarding': 'biz-data-exposure', 'password-expiry': 'biz-account-takeover', 'sspr': 'biz-account-takeover', 'break-glass': 'biz-privileged-access',
     'sharing': 'biz-data-exposure', 'labels': 'biz-data-exposure', 'retention': 'biz-data-exposure', 'ca-cas': 'biz-data-exposure',
     'riskyapps': 'biz-third-party', 'oauth-consent': 'biz-third-party', 'supplier': 'biz-third-party', 'ctx-saas-supplier': 'biz-third-party',
     'gh-branch-review': 'biz-insecure-product', 'gh-change-sample': 'biz-insecure-product', 'gh-dependabot': 'biz-insecure-product', 'ctx-source-code': 'biz-insecure-product',
@@ -13698,6 +13700,16 @@
       else add('scan', 'Posture scan', 'pass', 'Last scan ' + fd(s.lastDate) + '.');
     }
 
+    /* The scheduled monitor going quiet (1.205.0): shown only once it
+       has run at least once, so a tenant without it sees nothing. */
+    var mo = input.monitor;
+    if (mo && mo.lastDate) {
+      var moCad = parseInt(mo.cadenceDays, 10) || 30;
+      var moAge = today ? daysBetweenDateStr(mo.lastDate, today) : 0;
+      if (moAge > moCad + 2) add('monitor', 'Scheduled monitor', 'warn', 'The scheduled monitor last recorded a scan ' + fd(mo.lastDate) + ', ' + plural(moAge, 'day') + ' ago, so it may have stopped. Common causes: its client secret expired, the Azure Function was stopped, or a permission was removed.', 'openMonitorSetup');
+      else add('monitor', 'Scheduled monitor', 'pass', 'Last automated scan ' + fd(mo.lastDate) + '.');
+    }
+
     var c = input.capabilities;
     if (!c) add('capabilities', 'Microsoft 365 capabilities', 'info', 'Not checked yet.');
     else if ((c.unavailable || []).length) add('capabilities', 'Microsoft 365 capabilities', 'info', plural(c.unavailable.length, 'area') + ' not available in this tenant\'s licensing (' + c.unavailable.slice(0, 4).join(', ') + (c.unavailable.length > 4 ? ', …' : '') + '). Checks there are marked manual, not failed.');
@@ -15972,6 +15984,193 @@
       .slice(0, Number(max) || 10);
   }
 
+  /* Email authentication (1.205.0). The scan reads the public DNS of
+     each verified domain (not onmicrosoft.com) and scores what a
+     receiving mail server would see. These take the looked-up records,
+     so the rules are testable without a network:
+       domains: [{ domain, txt: [strings] }]; txt null = lookup failed.
+     A domain that sends no mail still needs SPF "-all" and a DMARC
+     reject policy, or anyone can send as it. */
+  function emailDomainsLine(list) {
+    return list.length <= 4 ? list.join(', ') : list.slice(0, 4).join(', ') + ' and ' + (list.length - 4) + ' more';
+  }
+  function emailSpfResult(domains) {
+    var looked = (domains || []).filter(function (d) { return Array.isArray(d.txt); });
+    if (!looked.length) return { result: 'manual', note: 'The domains’ DNS records could not be read. Check SPF in your DNS host.', problems: [] };
+    var missing = [], multiple = [], weak = [];
+    looked.forEach(function (d) {
+      var spf = d.txt.filter(function (t) { return /^v=spf1(\s|$)/i.test(String(t).trim()); });
+      if (!spf.length) { missing.push(d.domain); return; }
+      if (spf.length > 1) { multiple.push(d.domain); return; }
+      var rec = ' ' + spf[0].toLowerCase() + ' ';
+      var all = /\s([+?~-]?)all\s/.exec(rec);
+      if (all ? (all[1] === '' || all[1] === '+' || all[1] === '?') : !/\sredirect=/.test(rec)) weak.push(d.domain);
+    });
+    var parts = [];
+    if (missing.length) parts.push('No SPF record on ' + emailDomainsLine(missing));
+    if (multiple.length) parts.push('More than one SPF record on ' + emailDomainsLine(multiple) + ' (receivers then ignore SPF)');
+    if (weak.length) parts.push('SPF on ' + emailDomainsLine(weak) + ' does not end in -all or ~all, so it does not tell receivers to reject other senders');
+    var result = missing.length || multiple.length ? 'fail' : weak.length ? 'review' : 'pass';
+    return { result: result, problems: missing.concat(multiple, weak),
+      note: result === 'pass' ? 'SPF published and ending in -all or ~all on all ' + looked.length + ' domain(s)' : parts.join('. ') };
+  }
+  function dmarcTags(rec) {
+    var tags = {};
+    String(rec).split(';').forEach(function (p) {
+      var i = p.indexOf('=');
+      if (i > 0) tags[p.slice(0, i).trim().toLowerCase()] = p.slice(i + 1).trim().toLowerCase();
+    });
+    return tags;
+  }
+  /* domains: [{ domain, txt }] where txt is the _dmarc.<domain> lookup.
+     A subdomain with no record of its own is covered by its parent's
+     policy (DMARC's organisational-domain rule), so it is not reported
+     as missing when the parent is in the list and has one. */
+  function emailDmarcResult(domains) {
+    var looked = (domains || []).filter(function (d) { return Array.isArray(d.txt); });
+    if (!looked.length) return { result: 'manual', note: 'The domains’ DNS records could not be read. Check DMARC in your DNS host.', problems: [] };
+    var recOf = {};
+    looked.forEach(function (d) {
+      recOf[d.domain.toLowerCase()] = d.txt.filter(function (t) { return /^v=dmarc1\s*(;|$)/i.test(String(t).trim()); });
+    });
+    var missing = [], multiple = [], monitor = [], partial = [];
+    looked.forEach(function (d) {
+      var name = d.domain.toLowerCase(), recs = recOf[name];
+      if (!recs.length) {
+        var parent = Object.keys(recOf).filter(function (p) { return name !== p && name.slice(-(p.length + 1)) === '.' + p && recOf[p].length === 1; })[0];
+        if (!parent) missing.push(d.domain);
+        return;
+      }
+      if (recs.length > 1) { multiple.push(d.domain); return; }
+      var t = dmarcTags(recs[0]);
+      if (t.p !== 'quarantine' && t.p !== 'reject') { monitor.push(d.domain); return; }
+      if (t.pct && Number(t.pct) < 100) partial.push(d.domain);
+    });
+    var parts = [];
+    if (missing.length) parts.push('No DMARC record on ' + emailDomainsLine(missing));
+    if (multiple.length) parts.push('More than one DMARC record on ' + emailDomainsLine(multiple) + ' (receivers then ignore DMARC)');
+    if (monitor.length) parts.push('DMARC on ' + emailDomainsLine(monitor) + ' only monitors (p=none), so spoofed mail is still delivered');
+    if (partial.length) parts.push('DMARC on ' + emailDomainsLine(partial) + ' applies to only part of the mail (pct below 100)');
+    var result = missing.length || multiple.length ? 'fail' : monitor.length || partial.length ? 'review' : 'pass';
+    return { result: result, problems: missing.concat(multiple, monitor, partial),
+      note: result === 'pass' ? 'DMARC set to quarantine or reject on all ' + looked.length + ' domain(s)' : parts.join('. ') };
+  }
+  /* domains: [{ domain, selector1, selector2 }], each true (CNAME
+     published), false (not published) or null (lookup failed).
+     Microsoft 365 signs a custom domain's mail with its own key only
+     once both selector CNAMEs are published and signing is turned on.
+     DNS shows the first half; whether signing is on is visible only in
+     the Defender portal, so a pass still says to confirm it there. */
+  function emailDkimResult(domains) {
+    var looked = (domains || []).filter(function (d) { return d.selector1 !== null && d.selector1 !== undefined; });
+    if (!looked.length) return { result: 'manual', note: 'The domains’ DNS records could not be read. Check DKIM in the Microsoft Defender portal.', problems: [] };
+    var missing = looked.filter(function (d) { return !(d.selector1 && d.selector2); }).map(function (d) { return d.domain; });
+    return { result: missing.length ? 'review' : 'pass', problems: missing,
+      note: missing.length
+        ? 'Microsoft 365 DKIM records (selector1 and selector2) are not published for ' + emailDomainsLine(missing) + '. Mail from these domains is not signed with the domain’s own key unless another email service signs it'
+        : 'Microsoft 365 DKIM records published on all ' + looked.length + ' domain(s). Confirm signing is turned on in the Defender portal' };
+  }
+
+  /* App registration secrets and certificates (1.205.0). An app whose
+     last credential expires stops working, usually an integration that
+     fails silently; a secret that lasts years is a password nobody
+     rotates. apps: Graph /applications rows with passwordCredentials
+     and keyCredentials. An app with a newer credential already added
+     is not "expiring": that is a rotation in progress. */
+  function appCredentialResult(apps, todayIso, soonDays, maxSecretDays) {
+    var today = Date.parse(String(todayIso).slice(0, 10) + 'T00:00:00Z');
+    var soon = today + (soonDays || 30) * 864e5;
+    var longMs = (maxSecretDays || 730) * 864e5;
+    var expiring = [], longLived = [], expiredOnly = 0, withCreds = 0;
+    (apps || []).forEach(function (a) {
+      var creds = (a.passwordCredentials || []).map(function (c) { return { c: c, secret: true }; })
+        .concat((a.keyCredentials || []).map(function (c) { return { c: c, secret: false }; }));
+      var ends = creds.map(function (x) { return Date.parse(x.c.endDateTime); }).filter(function (n) { return !isNaN(n); });
+      if (!ends.length) return;
+      withCreds++;
+      var last = Math.max.apply(null, ends);
+      var name = a.displayName || a.appId || 'Unnamed app';
+      if (last < today) { expiredOnly++; return; }
+      if (last <= soon) expiring.push({ name: name, end: new Date(last).toISOString().slice(0, 10) });
+      if (creds.some(function (x) {
+        var s = Date.parse(x.c.startDateTime), e = Date.parse(x.c.endDateTime);
+        return x.secret && e >= today && !isNaN(s) && e - s > longMs;
+      })) longLived.push(name);
+    });
+    expiring.sort(function (a, b) { return a.end < b.end ? -1 : 1; });
+    var parts = [];
+    if (expiring.length) parts.push(expiring.length + ' app(s) have no credential valid beyond ' + (soonDays || 30) + ' days: ' +
+      expiring.slice(0, 5).map(function (e) { return e.name + ' (' + e.end + ')'; }).join(', ') + (expiring.length > 5 ? ' and ' + (expiring.length - 5) + ' more' : ''));
+    if (longLived.length) parts.push(longLived.length + ' app(s) have a client secret valid for more than ' + Math.round(longMs / 864e5 / 365) + ' years: ' + emailDomainsLine(longLived));
+    if (expiredOnly) parts.push(expiredOnly + ' app(s) have only expired credentials (remove them if no longer used)');
+    var result = expiring.length ? 'fail' : longLived.length ? 'review' : 'pass';
+    return { result: result, expiring: expiring, longLived: longLived, expiredOnly: expiredOnly, withCreds: withCreds,
+      note: result === 'pass'
+        ? (withCreds ? 'No app secret or certificate expires within ' + (soonDays || 30) + ' days across ' + withCreds + ' app(s) with credentials' : 'No app registrations have secrets or certificates') + (expiredOnly ? '. ' + parts[parts.length - 1] : '')
+        : parts.join('. ') };
+  }
+
+  /* Password expiry (1.205.0). domains: Graph /domains rows. Microsoft
+     and NIST SP 800-63B both advise against forced periodic password
+     changes once MFA is in place; 2147483647 is Entra's "never expire".
+     A domain with no value set is reported, not guessed. Federated
+     domains take their password rules from the identity provider. */
+  var NEVER_EXPIRES = 2147483647;
+  function passwordExpiryResult(domains) {
+    var managed = (domains || []).filter(function (d) { return d.isVerified !== false && String(d.authenticationType || 'Managed').toLowerCase() === 'managed'; });
+    if (!managed.length) return { result: 'manual', note: 'No cloud-managed domains to check. Password rules come from your federated identity provider.' };
+    var expiring = managed.filter(function (d) { return typeof d.passwordValidityPeriodInDays === 'number' && d.passwordValidityPeriodInDays < NEVER_EXPIRES; });
+    var unset = managed.filter(function (d) { return typeof d.passwordValidityPeriodInDays !== 'number'; });
+    if (expiring.length) return { result: 'review', note: 'Passwords expire every ' + expiring[0].passwordValidityPeriodInDays + ' days on ' + emailDomainsLine(expiring.map(function (d) { return d.id; })) +
+      '. Microsoft and NIST advise against forced periodic changes when MFA is on, as they lead to weaker, predictable passwords. Keep expiry only if a contract or framework you follow requires it.' };
+    if (unset.length === managed.length) return { result: 'manual', note: 'The password expiry policy is not set on any domain. Check it in the Microsoft 365 admin center (Settings > Org settings > Security & privacy > Password expiration policy).' };
+    return { result: 'pass', note: 'Passwords are set never to expire on ' + plural0(managed.length - unset.length, 'domain') + ', with MFA as the control, as Microsoft and NIST advise' };
+  }
+  function plural0(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+
+  /* Self-service password reset (1.205.0). rows: the same
+     userRegistrationDetails report mfa-registration reads. With SSPR on,
+     a user who has not registered reset methods can only reset through
+     the help desk, the route attackers impersonate staff to use. */
+  function ssprRegistrationResult(rows, reviewPct) {
+    var users = (rows || []).filter(function (r) { return r.userType !== 'guest'; });
+    if (!users.length) return { result: 'manual', note: 'The authentication methods registration report returned no users.' };
+    var enabled = users.filter(function (r) { return r.isSsprEnabled; });
+    if (!enabled.length) return { result: 'review', enabled: 0, note: 'Self-service password reset is not turned on for anyone, so every reset goes through the help desk. Make sure the help desk verifies identity before resetting a password or MFA method, or turn SSPR on.' };
+    var ready = enabled.filter(function (r) { return r.isSsprCapable || r.isSsprRegistered; }).length;
+    var pct = Math.round(ready / enabled.length * 100);
+    var floor = reviewPct || 80;
+    return { result: pct >= floor ? 'pass' : pct >= 50 ? 'review' : 'fail', enabled: enabled.length, pct: pct,
+      note: pct + '% of ' + enabled.length + ' user(s) with self-service password reset turned on have registered reset methods' + (pct >= floor ? '' : '. The rest can only reset through the help desk') };
+  }
+
+  /* Emergency access (break-glass) accounts (1.205.0). Microsoft
+     recommends two cloud-only Global Administrator accounts that stay
+     usable if Conditional Access or MFA fails, and since mandatory MFA
+     for admin portals, protected with a passkey (FIDO2) or certificate.
+     Read from data the scan already has: the Global Administrators, and
+     the enabled Conditional Access policies that require MFA for all
+     users. An admin excluded from every one of those, directly or
+     through an excluded group, is treated as an emergency account.
+       gaMembers: [{ id, userPrincipalName }]
+       mfaPolicies: enabled CA policies requiring MFA for all users
+       groupMembers: { groupId: [userId] } for groups those policies exclude */
+  function breakGlassResult(gaMembers, mfaPolicies, groupMembers) {
+    if (!mfaPolicies || !mfaPolicies.length) return { result: 'manual', accounts: [], note: 'No enabled Conditional Access policy requires MFA for all users, so there is nothing for an emergency access account to be excluded from. Record your emergency access accounts and how they are protected.' };
+    var gm = groupMembers || {};
+    function excluded(p, id) {
+      var u = (p.conditions && p.conditions.users) || {};
+      if ((u.excludeUsers || []).indexOf(id) !== -1) return true;
+      return (u.excludeGroups || []).some(function (g) { return (gm[g] || []).indexOf(id) !== -1; });
+    }
+    var accounts = (gaMembers || []).filter(function (m) {
+      return mfaPolicies.every(function (p) { return excluded(p, m.id); });
+    }).map(function (m) { return m.userPrincipalName || m.displayName || m.id; });
+    if (!accounts.length) return { result: 'review', accounts: accounts, note: 'No Global Administrator is excluded from the MFA Conditional Access policies. If a policy or the MFA service fails, nobody may be able to sign in to fix it. Microsoft recommends two emergency access accounts, protected with a passkey (FIDO2) or certificate. If yours are protected another way, record that.' };
+    if (accounts.length > 2) return { result: 'review', accounts: accounts, note: accounts.length + ' Global Administrators are excluded from every MFA Conditional Access policy (' + emailDomainsLine(accounts) + '). Microsoft recommends two emergency access accounts; any others should not be exempt.' };
+    return { result: 'pass', accounts: accounts, note: accounts.length + ' emergency access account(s) excluded from the MFA policies: ' + accounts.join(', ') + '. Confirm each uses a passkey (FIDO2) or certificate, is monitored for sign-ins, and is tested at least every 90 days' };
+  }
+
   /* Menu layout (1.204.0). 'areas' shows the sidebar as its eight
      areas and the screens of the current area as tabs across the top of
      the page; 'list' is the sidebar every tenant had before. A tenant
@@ -16003,6 +16202,8 @@
 
   return {
     normaliseDateInput: normaliseDateInput,
+    emailSpfResult: emailSpfResult, emailDmarcResult: emailDmarcResult, emailDkimResult: emailDkimResult, appCredentialResult: appCredentialResult,
+    passwordExpiryResult: passwordExpiryResult, ssprRegistrationResult: ssprRegistrationResult, breakGlassResult: breakGlassResult,
     themeModeOf: themeModeOf, themeModeIsLight: themeModeIsLight, menuLayoutOf: menuLayoutOf, areaTabs: areaTabs,
     ringArcs: ringArcs, readinessParts: readinessParts, scoreSparkline: scoreSparkline, riskGrid: riskGrid, upcomingTimeline: upcomingTimeline, clientHealthBars: clientHealthBars,
     ownerConsoleMode: ownerConsoleMode, ismsTransferQuestionStale: ismsTransferQuestionStale, buildMspDemoPortfolio: buildMspDemoPortfolio, MSP_DEMO_CLIENTS: MSP_DEMO_CLIENTS,

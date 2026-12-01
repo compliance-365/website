@@ -754,6 +754,30 @@ window.Graph = (function () {
       set('admins', 'review', 'Could not read directory roles: ' + e.message);
     }
 
+    /* --- Emergency access (break-glass) accounts (1.205.0): the Global
+       Administrators just read, against the enabled CA policies that
+       require MFA for all users (already fetched above). Members of
+       excluded groups cost one call per group, at most 10 groups. */
+    if (!capabilities.conditionalAccess.available) {
+      set('break-glass', 'manual', capabilities.conditionalAccess.note);
+    } else if (caFetchFailed || !gaMembers.length) {
+      set('break-glass', 'manual', 'Conditional Access policies or Global Administrators could not be read.');
+    } else {
+      var mfaAllPolicies = enabled.filter(function (p) {
+        var grants = (p.grantControls && p.grantControls.builtInControls) || [];
+        var inc = (p.conditions && p.conditions.users && p.conditions.users.includeUsers) || [];
+        return (grants.indexOf('mfa') > -1 || (p.grantControls && p.grantControls.authenticationStrength)) && inc.indexOf('All') > -1;
+      });
+      var exGroups = {};
+      mfaAllPolicies.forEach(function (p) { ((p.conditions && p.conditions.users && p.conditions.users.excludeGroups) || []).forEach(function (gid) { exGroups[gid] = []; }); });
+      await Promise.all(Object.keys(exGroups).slice(0, 10).map(async function (gid) {
+        try { exGroups[gid] = (await gAll('/groups/' + gid + '/transitiveMembers?$select=id')).map(function (m) { return m.id; }); } catch (e) { /* unreadable group: its members are not counted as excluded */ }
+      }));
+      var bg = window.CheckpointLib.breakGlassResult(gaMembers, mfaAllPolicies, exGroups);
+      raw['break-glass'] = { accounts: bg.accounts };
+      set('break-glass', bg.result, bg.note);
+    }
+
     /* --- PIM: permanent vs eligible privileged role assignments.
        roleAssignmentScheduleInstances covers every currently-active
        assignment, whether it's a standing permanent grant
@@ -1168,7 +1192,7 @@ window.Graph = (function () {
         ss = (scores.value || [])[0] || null;
       } catch (e) { /* handled below — fromSecureScore() already degrades a null ss to a clean 'manual' with its own specific note per check */ }
     }
-    raw['patch'] = raw['macro'] = raw['logging'] = raw['wdac'] = raw['alerts'] = raw['dlp'] = raw['encryption'] = { secureScore: ss };
+    raw['mail-forwarding'] = raw['patch'] = raw['macro'] = raw['logging'] = raw['wdac'] = raw['alerts'] = raw['dlp'] = raw['encryption'] = { secureScore: ss };
 
     /* Map our check ids → Secure Score control names (best-effort — these
        are still just name-based matches, never a guarantee the mapped
@@ -1195,7 +1219,11 @@ window.Graph = (function () {
          treat a pass/fail here as a weaker signal than the exact-match
          checks above and always verify in the Purview portal. */
       dlp:        { exact: [], contains: ['dlp', 'data loss prevention', 'sensitivity label', 'information protection'] },
-      encryption: { exact: [], contains: ['encrypt', 'rights management', 'irm', 'byok'] }
+      encryption: { exact: [], contains: ['encrypt', 'rights management', 'irm', 'byok'] },
+      /* External auto-forwarding (1.205.0). Graph exposes no read of the
+         outbound spam policy's forwarding setting, so this rests on the
+         Secure Score control for it, matched by name, like dlp above. */
+      'mail-forwarding': { exact: [], contains: ['forward'] }
     };
     function fromSecureScore(id, manualNote) {
       if (!ss || !ss.controlScores) { set(id, 'manual', manualNote); return; }
@@ -1378,6 +1406,7 @@ window.Graph = (function () {
     }
     if (!alertsScored) fromSecureScore('alerts', 'Verify Defender/Purview threat protection policies and alert triage cadence');
     fromSecureScore('dlp',        'Verify Data Loss Prevention policy coverage in Microsoft Purview');
+    fromSecureScore('mail-forwarding', 'Check that automatic forwarding to external addresses is off in the Defender portal (Policies & rules > Threat policies > Anti-spam > outbound policy).');
     /* 'encryption' prefers a DIRECT read of which sensitivity labels
        apply protection (hasProtection on the tenant-wide label list, GA
        on v1.0) over a substring match on Secure Score control names.
@@ -1661,9 +1690,14 @@ window.Graph = (function () {
        that quietly undoes the policy. */
     if (!capabilities.mfaRegistrationReport.available) {
       set('mfa-registration', 'manual', capabilities.mfaRegistrationReport.note);
+      set('sspr', 'manual', capabilities.mfaRegistrationReport.note);
     } else {
       try {
         var regRows = await gAll('/reports/authenticationMethods/userRegistrationDetails?$top=999');
+        /* SSPR readiness from the same report: no extra call. */
+        var ssprR = window.CheckpointLib.ssprRegistrationResult(regRows, 80);
+        raw['sspr'] = { enabled: ssprR.enabled, pct: ssprR.pct };
+        set('sspr', ssprR.result, ssprR.note);
         var mfar = window.CheckpointLib.mfaRegistrationResult(regRows, mfaCoverageReviewPct);
         raw['mfa-registration'] = { total: mfar.total, capable: mfar.capable, notCapable: mfar.notCapable, pct: mfar.pct, admins: mfar.admins, adminsNotCapable: mfar.adminsNotCapable, gaps: mfar.gaps };
         set('mfa-registration', mfar.result,
@@ -1682,6 +1716,7 @@ window.Graph = (function () {
                 : ''));
       } catch (e) {
         set('mfa-registration', 'review', 'Could not read the authentication methods registration report: ' + e.message);
+        if (results['sspr'] === undefined) set('sspr', 'review', 'Could not read the authentication methods registration report: ' + e.message);
       }
     }
 
@@ -1718,6 +1753,68 @@ window.Graph = (function () {
       } catch (e) {
         set('retention', 'review', 'Retention labels not readable: ' + e.message);
       }
+    }
+
+    /* --- Password expiry (1.205.0): Directory.Read.All reads domains. --- */
+    try {
+      var domRows = await gAll('/domains?$select=id,isVerified,authenticationType,passwordValidityPeriodInDays');
+      var pwR = window.CheckpointLib.passwordExpiryResult(domRows);
+      raw['password-expiry'] = { domains: domRows.map(function (d) { return { id: d.id, days: d.passwordValidityPeriodInDays }; }) };
+      set('password-expiry', pwR.result, pwR.note);
+    } catch (e) {
+      set('password-expiry', 'manual', 'Domains could not be read (' + ((e && e.message) || 'error') + '). Check the password expiration policy in the Microsoft 365 admin center.');
+    }
+
+    /* --- Email authentication: SPF, DMARC, DKIM (1.205.0) ---
+       Read from public DNS, the same records any receiving mail server
+       reads, through Cloudflare's DNS-over-HTTPS service (no account, no
+       key; only the domain names are sent). The domains are the tenant's
+       verified ones, minus onmicrosoft.com, which Microsoft runs. At
+       most 20, so a tenant with hundreds of parked domains doesn't stall
+       the scan. */
+    async function dnsTxt(name, type) {
+      try {
+        var res = await fetch('https://cloudflare-dns.com/dns-query?name=' + encodeURIComponent(name) + '&type=' + (type || 'TXT'),
+          { headers: { Accept: 'application/dns-json' } });
+        if (!res.ok) return null;
+        var j = await res.json();
+        if (j.Status !== 0 && j.Status !== 3) return null; /* 3 = no such name: an answer, not a failure */
+        return (j.Answer || []).filter(function (a) { return a.type === (type === 'CNAME' ? 5 : 16); })
+          .map(function (a) { return String(a.data || '').replace(/^"|"$/g, '').replace(/"\s*"/g, ''); });
+      } catch (e) { return null; }
+    }
+    var mailDomains = [];
+    try {
+      var tInfo = await tenantInfo();
+      mailDomains = ((tInfo && tInfo.verifiedDomains) || [])
+        .filter(function (d) { return !/\.onmicrosoft\.com$/i.test(d); }).slice(0, 20);
+    } catch (e) { mailDomains = []; }
+    if (!mailDomains.length) {
+      var noDomains = 'The tenant has no custom domain, so there is no domain of yours to check.';
+      set('email-spf', 'manual', noDomains); set('email-dmarc', 'manual', noDomains); set('email-dkim', 'manual', noDomains);
+    } else {
+      var dnsRows = await Promise.all(mailDomains.map(async function (d) {
+        var r = await Promise.all([dnsTxt(d), dnsTxt('_dmarc.' + d), dnsTxt('selector1._domainkey.' + d, 'CNAME'), dnsTxt('selector2._domainkey.' + d, 'CNAME')]);
+        return { domain: d, spf: r[0], dmarc: r[1], selector1: r[2] === null ? null : r[2].length > 0, selector2: r[3] === null ? null : r[3].length > 0 };
+      }));
+      raw['email-spf'] = raw['email-dmarc'] = raw['email-dkim'] = { domains: dnsRows };
+      var spfR = window.CheckpointLib.emailSpfResult(dnsRows.map(function (r) { return { domain: r.domain, txt: r.spf }; }));
+      var dmarcR = window.CheckpointLib.emailDmarcResult(dnsRows.map(function (r) { return { domain: r.domain, txt: r.dmarc }; }));
+      var dkimR = window.CheckpointLib.emailDkimResult(dnsRows);
+      set('email-spf', spfR.result, spfR.note);
+      set('email-dmarc', dmarcR.result, dmarcR.note);
+      set('email-dkim', dkimR.result, dkimR.note);
+    }
+
+    /* --- App registration secrets and certificates (1.205.0) ---
+       Directory.Read.All, already granted, reads app registrations. */
+    try {
+      var appRows = await gAll('/applications?$select=displayName,appId,passwordCredentials,keyCredentials&$top=999');
+      var appR = window.CheckpointLib.appCredentialResult(appRows, new Date().toISOString(), 30, 730);
+      raw['app-credentials'] = { expiring: appR.expiring, longLived: appR.longLived, expiredOnly: appR.expiredOnly, withCredentials: appR.withCreds };
+      set('app-credentials', appR.result, appR.note);
+    } catch (e) {
+      set('app-credentials', 'manual', 'App registrations could not be read (' + ((e && e.message) || 'error') + '). Check expiring secrets under Entra ID > App registrations.');
     }
 
     /* --- Checks with no MICROSOFT GRAPH signal ---
