@@ -6874,6 +6874,57 @@
     } catch (e) { return false; }
   }
 
+  /* One-click monitor setup (1.207.0). The Graph application
+     permissions given to the monitor's managed identity: the app
+     registration list plus AuditLog.Read.All (README.md §2 table), which
+     the sign-in and audit-log checks need. */
+  var MONITOR_SETUP_ROLES = MONITOR_APP_PERMISSIONS.concat(['AuditLog.Read.All']);
+  var MONITOR_REGIONS = [
+    { value: 'australiaeast', label: 'Australia East (Sydney)' },
+    { value: 'australiasoutheast', label: 'Australia Southeast (Melbourne)' },
+    { value: 'newzealandnorth', label: 'New Zealand North' },
+    { value: 'southeastasia', label: 'Southeast Asia (Singapore)' },
+    { value: 'uksouth', label: 'UK South' },
+    { value: 'eastus', label: 'East US' }
+  ];
+  /* A Function App name is part of a public hostname, so it must be
+     unique across Azure: derived from the tenant ID, 2–60 characters of
+     lowercase letters, digits and hyphens. */
+  function monitorAppName(tenantId) {
+    var t = String(tenantId || '').toLowerCase().replace(/[^a-f0-9]/g, '').slice(0, 10) || Math.random().toString(16).slice(2, 12);
+    return 'checkpoint-monitor-' + t;
+  }
+  function monitorAppNameOk(name) { return /^[a-z0-9][a-z0-9-]{0,58}[a-z0-9]$/.test(String(name || '')); }
+  function monitorPackageUrl(version) {
+    return 'https://github.com/compliance-365/website/releases/download/monitor-v' + encodeURIComponent(String(version || '').trim()) + '/checkpoint-monitor.zip';
+  }
+  function monitorDeployParameters(o) {
+    var p = {
+      functionAppName: o.name, location: o.region, tenantId: o.tenantId, clientId: '',
+      authMode: 'managedIdentity', packageUrl: o.packageUrl, clientSecret: '',
+      spHostname: o.spHostname, spSitePath: o.spSitePath || '', listPrefix: o.listPrefix || 'Checkpoint'
+    };
+    var out = {};
+    Object.keys(p).forEach(function (k) { out[k] = { value: p[k] }; });
+    return out;
+  }
+  /* Which of the needed Graph roles the identity does not hold yet, as
+     appRole ids. appRoles: Graph's own service principal appRoles;
+     held: the identity's current appRoleAssignments. Unknown names are
+     returned separately rather than silently skipped. */
+  function monitorRolesToAssign(appRoles, held, wanted) {
+    var byName = {};
+    (appRoles || []).forEach(function (r) { if (r && r.value && (r.allowedMemberTypes || ['Application']).indexOf('Application') !== -1) byName[r.value] = r.id; });
+    var have = {};
+    (held || []).forEach(function (a) { have[a.appRoleId] = true; });
+    var assign = [], unknown = [];
+    (wanted || MONITOR_SETUP_ROLES).forEach(function (n) {
+      if (!byName[n]) unknown.push(n);
+      else if (!have[byName[n]]) assign.push({ name: n, id: byName[n] });
+    });
+    return { assign: assign, unknown: unknown };
+  }
+
   function monitorGrantSnippet(siteId, clientId, appDisplayName) {
     var body = {
       roles: ['write'],
@@ -16217,6 +16268,7 @@
 
   return {
     normaliseDateInput: normaliseDateInput,
+    MONITOR_SETUP_ROLES: MONITOR_SETUP_ROLES, MONITOR_REGIONS: MONITOR_REGIONS, monitorAppName: monitorAppName, monitorAppNameOk: monitorAppNameOk, monitorPackageUrl: monitorPackageUrl, monitorDeployParameters: monitorDeployParameters, monitorRolesToAssign: monitorRolesToAssign,
     emailSpfResult: emailSpfResult, emailDmarcResult: emailDmarcResult, emailDkimResult: emailDkimResult, appCredentialResult: appCredentialResult,
     passwordExpiryResult: passwordExpiryResult, azureDefenderResult: azureDefenderResult, ssprRegistrationResult: ssprRegistrationResult, breakGlassResult: breakGlassResult,
     themeModeOf: themeModeOf, themeModeIsLight: themeModeIsLight, menuLayoutOf: menuLayoutOf, areaTabs: areaTabs,

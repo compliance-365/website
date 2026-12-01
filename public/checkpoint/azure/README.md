@@ -50,6 +50,30 @@ with its **own, narrower, additional** set of application permissions,
 opt-in by deploying this template. Skipping this deployment leaves the
 interactive app's footprint exactly as it was.
 
+## 0. The quick way: Checkpoint sets it up (1.207.0)
+
+In Checkpoint, **Integrations → Scheduled monitor (Azure) → Set up the
+monitor**. For a Global Administrator who also has Owner or Contributor
+on an Azure subscription. Checkpoint, in the browser and inside your own
+tenant:
+
+1. registers the Microsoft.Web, Microsoft.Storage and Microsoft.Insights
+   resource providers on the subscription if they are not already;
+2. creates `rg-checkpoint-monitor` and deploys `azuredeploy.json` with
+   `authMode: managedIdentity` and `packageUrl` set to the
+   `monitor-v<version>` release zip (`.github/workflows/monitor-release.yml`),
+   so there is no code to publish by hand;
+3. gives the Function App's **managed identity** the Graph application
+   permissions in §2 (no app registration, no client secret to copy or
+   expire);
+4. grants that identity `write` on the Checkpoint site only (§3).
+
+The pop-up asks for three permissions used only during setup:
+`AppRoleAssignment.ReadWrite.All`, `Application.Read.All` and
+`Sites.FullControl.All`. Running it again is safe: resources are updated
+in place and grants that exist are skipped. The manual steps below are
+the alternative.
+
 ## 1. Register the monitor's app registration
 
 In the client's Entra tenant (**not** Compliance365's):

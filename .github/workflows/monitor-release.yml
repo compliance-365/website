@@ -1,0 +1,39 @@
+name: Monitor code release
+
+# Publishes the scheduled monitor's code (public/checkpoint/azure) as a
+# zip on a GitHub release named monitor-v<VERSION>. Checkpoint's one-click
+# monitor setup points a client's Function App at that zip
+# (WEBSITE_RUN_FROM_PACKAGE), so nobody has to deploy code by hand. One
+# release per Checkpoint version, never replaced: a client's Function App
+# keeps running the exact code it was set up with.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'public/checkpoint/VERSION'
+      - 'public/checkpoint/azure/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and publish the package once per version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          v=$(tr -d '[:space:]' < public/checkpoint/VERSION)
+          tag="monitor-v$v"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$tag already exists; releases are never replaced."; exit 0
+          fi
+          (cd public/checkpoint/azure && zip -r -X "$GITHUB_WORKSPACE/checkpoint-monitor.zip" host.json package.json PostureMonitor EvidenceSubmit VendorQuestionnaireSubmit lib -x '*.test.*' 'local.settings.json')
+          unzip -l checkpoint-monitor.zip | tail -3
+          gh release create "$tag" checkpoint-monitor.zip --repo "$GITHUB_REPOSITORY" \
+            --title "Scheduled monitor $v" \
+            --notes "Code for Checkpoint's scheduled monitor at version $v, used by the one-click setup (Integrations, Scheduled monitor). See public/checkpoint/azure/README.md."

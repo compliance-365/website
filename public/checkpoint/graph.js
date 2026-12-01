@@ -159,6 +159,46 @@ window.Graph = (function () {
     if (!msalApp || !account || !CONFIG.scopesAzure) return null;
     try { return (await msalApp.acquireTokenSilent({ scopes: CONFIG.scopesAzure, account: account })).accessToken; } catch (e) { return null; }
   }
+  /* One-click monitor setup (1.207.0). Permissions used only while a
+     Global Administrator sets the monitor up, asked for in a pop-up at
+     that moment and never part of everyday sign-in: AppRoleAssignment.
+     ReadWrite.All and Application.Read.All to give the monitor's
+     managed identity its read permissions, Sites.FullControl.All to
+     grant it this one SharePoint site. */
+  var MONITOR_SETUP_SCOPES = ['https://graph.microsoft.com/AppRoleAssignment.ReadWrite.All', 'https://graph.microsoft.com/Application.Read.All', 'https://graph.microsoft.com/Sites.FullControl.All'];
+  async function popupToken(scopes) {
+    try { return (await msalApp.acquireTokenSilent({ scopes: scopes, account: account })).accessToken; }
+    catch (e) { return (await msalApp.acquireTokenPopup({ scopes: scopes, account: account })).accessToken; }
+  }
+  async function monitorSetupGraphToken() { return popupToken(MONITOR_SETUP_SCOPES); }
+  async function azureTokenForSetup() { return popupToken(CONFIG.scopesAzure); }
+  async function armRequest(method, path, tok, body) {
+    var res = await fetch('https://management.azure.com' + path, {
+      method: method,
+      headers: Object.assign({ Authorization: 'Bearer ' + tok }, body ? { 'Content-Type': 'application/json' } : {}),
+      body: body ? JSON.stringify(body) : undefined
+    });
+    var text = await res.text();
+    var json = null; try { json = text ? JSON.parse(text) : null; } catch (e) { json = null; }
+    if (!res.ok) {
+      var msg = (json && json.error && (json.error.message || json.error.code)) || ('Azure ' + res.status);
+      var err = new Error(msg); err.status = res.status; err.code = json && json.error && json.error.code; throw err;
+    }
+    return json;
+  }
+  async function graphWithToken(method, path, tok, body) {
+    var res = await fetch('https://graph.microsoft.com/v1.0' + path, {
+      method: method,
+      headers: Object.assign({ Authorization: 'Bearer ' + tok }, body ? { 'Content-Type': 'application/json' } : {}),
+      body: body ? JSON.stringify(body) : undefined
+    });
+    var text = await res.text();
+    var json = null; try { json = text ? JSON.parse(text) : null; } catch (e) { json = null; }
+    if (!res.ok) {
+      var err = new Error((json && json.error && json.error.message) || ('Graph ' + res.status)); err.status = res.status; err.code = json && json.error && json.error.code; throw err;
+    }
+    return json;
+  }
   async function arm(path, tok) {
     var res = await fetch('https://management.azure.com' + path, { headers: { Authorization: 'Bearer ' + tok } });
     if (!res.ok) { var err = new Error('Azure ' + res.status); err.status = res.status; throw err; }
@@ -2558,7 +2598,7 @@ window.Graph = (function () {
     init: init, signIn: signIn, signOut: signOut, getAccount: getAccount,
     rememberLogin: rememberLogin, redirectError: redirectError,
     freshCapabilities: freshCapabilities, capabilitiesRefreshing: capabilitiesRefreshing,
-    g: g, gAll: gAll, runPostureChecks: runPostureChecks, connectAzure: connectAzure, tenantName: tenantName, tenantInfo: tenantInfo,
+    g: g, gAll: gAll, runPostureChecks: runPostureChecks, connectAzure: connectAzure, monitorSetupGraphToken: monitorSetupGraphToken, azureTokenForSetup: azureTokenForSetup, armRequest: armRequest, graphWithToken: graphWithToken, tenantName: tenantName, tenantInfo: tenantInfo,
     uploadSmallFile: uploadSmallFile, uploadSmallFileTo: uploadSmallFileTo, uploadFileToPath: uploadFileToPath, listDriveFiles: listDriveFiles,
     batch: graphBatch, grantedScopes: grantedScopes, ensureFolderPath: ensureFolderPath, listChildFolders: listChildFolders, createChildFolders: createChildFolders, listChildrenMany: listChildrenMany,
     setDriveItemFields: setDriveItemFields, fetchSharedItemField: fetchSharedItemField, fetchDownloadUrl: fetchDownloadUrl, sendMail: sendMail,

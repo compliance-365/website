@@ -1010,7 +1010,7 @@ function showModal(opts) {
     'toggleDigestEnabled', 'setDigestFrequency', 'saveDigestRecipients', 'sendDigestNow',
     'toggleSod', 'setDispTargetLevel', 'setDispIrapIsm', 'raiseIrapFinding', 'toggleSoc2Category', 'setNistDepth', 'setSoc2ReportType', 'setSoc2ObservationStart', 'setThreshold', 'toggleFeature', 'toggleLightTheme', 'setThemeMode', 'setMenuLayout',
     'toggleThreatIntelStack',
-    'toggleEntitlement', 'acknowledgeAlert', 'runScan', 'runScanFromDash', 'toggleAutoScan', 'connectAzure', 'disconnectAzure', 'setE8TargetLevel', 'toggleE8How',
+    'toggleEntitlement', 'acknowledgeAlert', 'runScan', 'runScanFromDash', 'toggleAutoScan', 'connectAzure', 'disconnectAzure', 'setupMonitorAuto', 'setE8TargetLevel', 'toggleE8How',
     'confirmE8Suggestion', 'dismissE8Suggestion', 'confirmIs18Suggestion', 'dismissIs18Suggestion',
     'confirmRffrSuggestion', 'dismissRffrSuggestion', 'confirmIso42001Suggestion', 'dismissIso42001Suggestion',
     'confirmIso27701Suggestion', 'dismissIso27701Suggestion',
@@ -7380,7 +7380,15 @@ function showModal(opts) {
     var deployUrl = 'https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fcompliance-365%2Fwebsite%2Fmain%2Fpublic%2Fcheckpoint%2Fazure%2Fazuredeploy.json';
     var readmeUrl = 'https://github.com/compliance-365/website/blob/main/public/checkpoint/azure/README.md';
 
-    wrap.innerHTML =
+    var autoSetup = null;
+    try { autoSetup = JSON.parse((S.settings && S.settings.monitorAutoSetup) || 'null'); } catch (e) { autoSetup = null; }
+    var autoHtml = '<div class="card" style="margin:4px 0 14px;padding:14px 16px">' +
+      '<b>Set it up for me</b><p style="color:var(--paper-dim);font-size:var(--fs-2);margin:4px 0 10px">For a Global Administrator with an Azure subscription. Checkpoint creates the monitor in your subscription, gives it its own Azure identity (no client secret to copy or renew), grants it the read permissions below and this SharePoint site, and loads its code. About five minutes; Microsoft asks you to approve once.</p>' +
+      (autoSetup ? '<p class="src" style="margin:0 0 8px">Set up ' + esc(fmtDate(autoSetup.date)) + ' as <code>' + esc(autoSetup.name) + '</code>. The first scan runs at the next scheduled time (17:00 UTC), or <a href="' + esc(autoSetup.portalUrl || '#') + '" target="_blank" rel="noopener" style="color:var(--gold-light)">run it now in the Azure Portal</a> (PostureMonitor, Code + Test, Test/Run).</p>' : '') +
+      '<div id="monitorAutoProgress" class="src" style="margin:0 0 8px;white-space:pre-line"></div>' +
+      '<button class="btn sm" data-action="App.setupMonitorAuto">' + (autoSetup ? 'Run the setup again' : 'Set up the monitor') + '</button></div>' +
+      '<p style="color:var(--paper-dim);font-size:var(--fs-2);margin:0 0 6px"><b>Or set it up by hand</b> (no Global Administrator, or you would rather use a client secret):</p>';
+    wrap.innerHTML = autoHtml +
       '<p style="color:var(--paper-dim);font-size:var(--fs-2);margin:2px 0 10px">No automated scans recorded yet. Deploying the scheduled monitor keeps posture current in this tenant with nobody signed in — six steps, and Checkpoint fills in what it already knows below. <a href="' + readmeUrl + '" target="_blank" rel="noopener" style="color:var(--gold-light)">Full reference →</a></p>' +
       '<details><summary style="cursor:pointer;font-size:var(--fs-2);color:var(--gold-light);margin-bottom:8px">Values you’ll need</summary>' + valuesHtml + '</details>' +
       '<details style="margin-top:8px"><summary style="cursor:pointer;font-size:var(--fs-2);color:var(--gold-light);margin-bottom:8px">Permissions to add (step 2)</summary>' + permsHtml + '</details>' +
@@ -30521,6 +30529,129 @@ function showModal(opts) {
       log('Risk appetite set to <b>' + esc(level) + '</b>.');
       toast('Risk appetite set to <b>' + esc(level) + '</b>');
       renderDash(); renderFrameworksAdmin();
+    },
+
+    /* One-click scheduled monitor setup (1.207.0): see the comment on
+       monitorSetupGraphToken() in graph.js for the permissions it asks
+       for. Every step is safe to run again: existing resources are
+       updated in place and existing grants are skipped. */
+    setupMonitorAuto: async function () {
+      if (Store.kind !== 'sharepoint') { toast('The monitor is set up from a live tenant, not the demo.'); return; }
+      var L = window.CheckpointLib;
+      var prog = function (line) {
+        var el = document.getElementById('monitorAutoProgress');
+        if (el) el.textContent = (el.textContent ? el.textContent + '\n' : '') + line;
+      };
+      var progEl = document.getElementById('monitorAutoProgress'); if (progEl) progEl.textContent = '';
+      var acc = Graph.getAccount();
+      var tenantId = (acc && acc.tenantId) || '';
+      var siteId = (Store.getSiteId && Store.getSiteId()) || '';
+      var hostname = (Store.getSiteHostname && Store.getSiteHostname()) || '';
+      if (!tenantId || !siteId || !hostname) { toast('Checkpoint could not read this tenant\u2019s site details. Reload and try again.'); return; }
+      var azTok, subs;
+      try {
+        azTok = await Graph.azureTokenForSetup();
+        subs = ((await Graph.armRequest('GET', '/subscriptions?api-version=2022-12-01', azTok)).value || []).filter(function (x) { return x.state === 'Enabled'; });
+      } catch (e) {
+        toast('Azure could not be reached: ' + esc(e.message || String(e)) + '. If a pop-up was blocked, allow pop-ups for this site and try again.');
+        return;
+      }
+      if (!subs.length) {
+        await showModal({ title: 'No Azure subscription', message: 'Your account has no active Azure subscription, and the monitor needs one to run in (a pay-as-you-go subscription costs a few dollars a month for this). Create one in the Azure Portal (Subscriptions, Add) in this same tenant, or ask whoever manages your Azure to give you Owner or Contributor on one, then try again.', confirmText: 'OK' });
+        return;
+      }
+      var v = await showModal({
+        title: 'Set up the scheduled monitor',
+        message: 'Checkpoint will create a resource group named rg-checkpoint-monitor with a small Function App (pay-per-use hosting, storage and logging) in the subscription you choose, then give it read-only access to Microsoft 365 and write access to this Checkpoint site only. Microsoft will ask you to approve the setup permissions in a pop-up.',
+        fields: [
+          { id: 'sub', label: 'Azure subscription', type: 'select', value: subs[0].subscriptionId, options: subs.map(function (x) { return { value: x.subscriptionId, label: x.displayName + ' (' + x.subscriptionId.slice(0, 8) + '\u2026)' }; }) },
+          { id: 'region', label: 'Region', type: 'select', value: 'australiaeast', options: L.MONITOR_REGIONS },
+          { id: 'name', label: 'Function App name (unique across Azure)', type: 'text', value: L.monitorAppName(tenantId) }
+        ],
+        confirmText: 'Set up the monitor',
+        validate: function (x) { return L.monitorAppNameOk(x.name) ? null : 'Use 2\u201360 lowercase letters, digits and hyphens, starting and ending with a letter or digit.'; }
+      });
+      if (!v) return;
+      var sub = v.sub, rg = 'rg-checkpoint-monitor', name = v.name;
+      var base = '/subscriptions/' + sub;
+      try {
+        prog('Asking Microsoft for the setup permissions\u2026');
+        var gTok = await Graph.monitorSetupGraphToken();
+
+        prog('Preparing the subscription\u2026');
+        var providers = ['Microsoft.Web', 'Microsoft.Storage', 'Microsoft.Insights'];
+        for (var i = 0; i < providers.length; i++) {
+          await Graph.armRequest('POST', base + '/providers/' + providers[i] + '/register?api-version=2021-04-01', azTok);
+        }
+        for (var tries = 0; tries < 40; tries++) {
+          var states = await Promise.all(providers.map(function (ns) { return Graph.armRequest('GET', base + '/providers/' + ns + '?api-version=2021-04-01', azTok); }));
+          if (states.every(function (x) { return x.registrationState === 'Registered'; })) break;
+          await new Promise(function (r) { setTimeout(r, 5000); });
+        }
+
+        prog('Creating the resource group and Function App (2\u20134 minutes)\u2026');
+        await Graph.armRequest('PUT', base + '/resourcegroups/' + rg + '?api-version=2021-04-01', azTok, { location: v.region, tags: { createdBy: 'Compliance365 Checkpoint' } });
+        var template = await (await fetch('azure/azuredeploy.json', { cache: 'no-store' })).json();
+        var depName = 'checkpoint-monitor-' + new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+        var depPath = base + '/resourcegroups/' + rg + '/providers/Microsoft.Resources/deployments/' + depName + '?api-version=2021-04-01';
+        await Graph.armRequest('PUT', depPath, azTok, { properties: { mode: 'Incremental', template: template, parameters: L.monitorDeployParameters({
+          name: name, region: v.region, tenantId: tenantId, packageUrl: L.monitorPackageUrl(window.CHECKPOINT_VERSION),
+          spHostname: hostname, spSitePath: CONFIG.site === 'root' ? '' : CONFIG.site, listPrefix: CONFIG.listPrefix || 'Checkpoint'
+        }) } });
+        var dep = null;
+        for (var t2 = 0; t2 < 120; t2++) {
+          await new Promise(function (r) { setTimeout(r, 5000); });
+          dep = await Graph.armRequest('GET', depPath, azTok);
+          var st = dep && dep.properties && dep.properties.provisioningState;
+          if (st === 'Succeeded' || st === 'Failed' || st === 'Canceled') break;
+        }
+        if (!dep || dep.properties.provisioningState !== 'Succeeded') {
+          var why = (dep && dep.properties && dep.properties.error && dep.properties.error.message) || 'it did not finish in time';
+          try {
+            var ops = await Graph.armRequest('GET', base + '/resourcegroups/' + rg + '/providers/Microsoft.Resources/deployments/' + depName + '/operations?api-version=2021-04-01', azTok);
+            var bad = (ops.value || []).filter(function (o) { return o.properties && o.properties.provisioningState === 'Failed'; })[0];
+            var sm = bad && bad.properties.statusMessage;
+            if (sm) why = (sm.error && sm.error.message) || JSON.stringify(sm).slice(0, 300);
+          } catch (e) { /* keep the summary message */ }
+          throw new Error('The Azure deployment failed: ' + why);
+        }
+        var principalId = dep.properties.outputs && dep.properties.outputs.principalId && dep.properties.outputs.principalId.value;
+        if (!principalId) throw new Error('The Function App was created but its identity was not returned.');
+
+        prog('Giving the monitor its Microsoft 365 read permissions\u2026');
+        var graphSp = await Graph.graphWithToken('GET', "/servicePrincipals(appId='00000003-0000-0000-c000-000000000000')?$select=id,appRoles", gTok);
+        var mi = null;
+        for (var t3 = 0; t3 < 12 && !mi; t3++) {
+          try { mi = await Graph.graphWithToken('GET', '/servicePrincipals/' + principalId + '?$select=id,appId,displayName', gTok); }
+          catch (e) { await new Promise(function (r) { setTimeout(r, 5000); }); }
+        }
+        if (!mi) throw new Error('The monitor\u2019s identity has not appeared in Entra yet. Wait a minute and run the setup again; finished steps are skipped.');
+        var held = (await Graph.graphWithToken('GET', '/servicePrincipals/' + principalId + '/appRoleAssignments', gTok)).value || [];
+        var plan = L.monitorRolesToAssign(graphSp.appRoles, held);
+        for (var j = 0; j < plan.assign.length; j++) {
+          await Graph.graphWithToken('POST', '/servicePrincipals/' + principalId + '/appRoleAssignments', gTok, { principalId: principalId, resourceId: graphSp.id, appRoleId: plan.assign[j].id });
+        }
+
+        prog('Granting it this Checkpoint site only\u2026');
+        var perms = (await Graph.graphWithToken('GET', '/sites/' + siteId + '/permissions', gTok)).value || [];
+        var already = perms.some(function (pm) { return (pm.grantedToIdentitiesV2 || pm.grantedToIdentities || []).some(function (gi) { return gi.application && gi.application.id === mi.appId; }); });
+        if (!already) {
+          await Graph.graphWithToken('POST', '/sites/' + siteId + '/permissions', gTok, { roles: ['write'], grantedToIdentities: [{ application: { id: mi.appId, displayName: mi.displayName || name } }] });
+        }
+
+        var portalUrl = 'https://portal.azure.com/#resource' + base + '/resourceGroups/' + rg + '/providers/Microsoft.Web/sites/' + name + '/functionsList';
+        var record = { name: name, subscription: sub, resourceGroup: rg, region: v.region, date: new Date().toISOString().slice(0, 10), version: window.CHECKPOINT_VERSION, portalUrl: portalUrl };
+        S.settings.monitorAutoSetup = JSON.stringify(record);
+        try { await Store.setSetting('monitorAutoSetup', S.settings.monitorAutoSetup); } catch (e) { warn(e); }
+        audit('Scheduled monitor set up', 'Setting', 'monitorAutoSetup', '', name);
+        prog('Done' + (plan.unknown.length ? ' (not available in this tenant: ' + plan.unknown.join(', ') + ')' : '') + '. The first scan runs at 17:00 UTC.');
+        toast('The scheduled monitor is set up. Its first scan runs at 17:00 UTC, or start it now from the Azure Portal.');
+        renderIntegrations();
+      } catch (e) {
+        warn(e);
+        prog('Stopped: ' + (e.message || String(e)));
+        toast('The monitor setup stopped: ' + esc(e.message || String(e)) + '. Fix that and run it again; finished steps are skipped.');
+      }
     },
 
     connectAzure: async function () {
