@@ -754,7 +754,7 @@ window.Graph = (function () {
       set('admins', 'review', 'Could not read directory roles: ' + e.message);
     }
 
-    /* --- Emergency access (break-glass) accounts (1.204.0): the Global
+    /* --- Emergency access (break-glass) accounts (1.205.0): the Global
        Administrators just read, against the enabled CA policies that
        require MFA for all users (already fetched above). Members of
        excluded groups cost one call per group, at most 10 groups. */
@@ -1220,7 +1220,7 @@ window.Graph = (function () {
          checks above and always verify in the Purview portal. */
       dlp:        { exact: [], contains: ['dlp', 'data loss prevention', 'sensitivity label', 'information protection'] },
       encryption: { exact: [], contains: ['encrypt', 'rights management', 'irm', 'byok'] },
-      /* External auto-forwarding (1.204.0). Graph exposes no read of the
+      /* External auto-forwarding (1.205.0). Graph exposes no read of the
          outbound spam policy's forwarding setting, so this rests on the
          Secure Score control for it, matched by name, like dlp above. */
       'mail-forwarding': { exact: [], contains: ['forward'] }
@@ -1755,7 +1755,7 @@ window.Graph = (function () {
       }
     }
 
-    /* --- Password expiry (1.204.0): Directory.Read.All reads domains. --- */
+    /* --- Password expiry (1.205.0): Directory.Read.All reads domains. --- */
     try {
       var domRows = await gAll('/domains?$select=id,isVerified,authenticationType,passwordValidityPeriodInDays');
       var pwR = window.CheckpointLib.passwordExpiryResult(domRows);
@@ -1765,7 +1765,7 @@ window.Graph = (function () {
       set('password-expiry', 'manual', 'Domains could not be read (' + ((e && e.message) || 'error') + '). Check the password expiration policy in the Microsoft 365 admin center.');
     }
 
-    /* --- Email authentication: SPF, DMARC, DKIM (1.204.0) ---
+    /* --- Email authentication: SPF, DMARC, DKIM (1.205.0) ---
        Read from public DNS, the same records any receiving mail server
        reads, through Cloudflare's DNS-over-HTTPS service (no account, no
        key; only the domain names are sent). The domains are the tenant's
@@ -1806,7 +1806,7 @@ window.Graph = (function () {
       set('email-dkim', dkimR.result, dkimR.note);
     }
 
-    /* --- App registration secrets and certificates (1.204.0) ---
+    /* --- App registration secrets and certificates (1.205.0) ---
        Directory.Read.All, already granted, reads app registrations. */
     try {
       var appRows = await gAll('/applications?$select=displayName,appId,passwordCredentials,keyCredentials&$top=999');

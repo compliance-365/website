@@ -1004,7 +1004,7 @@ function showModal(opts) {
     'addIncident', 'updateIncidentDetails', 'recordIncidentAssessment', 'closeIncident',
     'addCalItem', 'completeCalItem', 'editCalItem', 'setupOperatingRhythm', 'regenerateForPractice', 'adoptSuggestedObjectives', 'adoptSuggestedOpportunities', 'planAuditProgramme', 'annexAcceptScanProven', 'setAuditResult', 'setAuditNote', 'fileReviewMinutes', 'fileAuditReport', 'fileClauseSnapshots', 'toggleOwnerDigest', 'sendOwnerRemindersNow', 'requestAnnexEvidence', 'bookCertificationAudit', 'grantAuditorAccess', 'removeAuditorAccess', 'setRiskAppetite', 'setScanCadence',
     'toggleDigestEnabled', 'setDigestFrequency', 'saveDigestRecipients', 'sendDigestNow',
-    'toggleSod', 'setDispTargetLevel', 'setDispIrapIsm', 'raiseIrapFinding', 'toggleSoc2Category', 'setNistDepth', 'setSoc2ReportType', 'setSoc2ObservationStart', 'setThreshold', 'toggleFeature', 'toggleLightTheme', 'setThemeMode',
+    'toggleSod', 'setDispTargetLevel', 'setDispIrapIsm', 'raiseIrapFinding', 'toggleSoc2Category', 'setNistDepth', 'setSoc2ReportType', 'setSoc2ObservationStart', 'setThreshold', 'toggleFeature', 'toggleLightTheme', 'setThemeMode', 'setMenuLayout',
     'toggleThreatIntelStack',
     'toggleEntitlement', 'acknowledgeAlert', 'runScan', 'runScanFromDash', 'toggleAutoScan', 'setE8TargetLevel', 'toggleE8How',
     'confirmE8Suggestion', 'dismissE8Suggestion', 'confirmIs18Suggestion', 'dismissIs18Suggestion',
@@ -19606,6 +19606,15 @@ function showModal(opts) {
         '<p class="src" style="margin-top:6px">Optional line printed in the footer of every report page. Leave blank to repeat the classification marking there.</p></div>';
     }
 
+    var layoutEl = document.getElementById('menuLayoutRow');
+    if (layoutEl) {
+      var layoutNow = menuLayout();
+      layoutEl.innerHTML = '<div><b>Menu layout</b><p>Areas shows eight areas in the sidebar and the screens in each area as tabs across the top of the page. List shows every screen in the sidebar, as before. Applies to everyone in this organisation; nothing is removed either way, and every screen is also in search (Ctrl K).</p></div>' +
+        '<select class="mini" id="menuLayoutSelect" aria-label="Menu layout" data-change-action="App.setMenuLayout">' +
+        [['list', 'List'], ['areas', 'Areas']].map(function (o) { return '<option value="' + o[0] + '"' + (layoutNow === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
+        '</select>';
+    }
+
     var themeEl = document.getElementById('themeRow');
     if (themeEl) {
       var modeNow = themeMode();
@@ -20462,6 +20471,7 @@ function showModal(opts) {
       renderPageGuide(v);
       renderNextStepBar(v);
       applyGuidedNav();
+      renderAreaTabs(v);
       scheduleScrollRegions();
       syncTopbarHeight();
       renderSavedViews(v);
@@ -21821,6 +21831,24 @@ function showModal(opts) {
       audit('Setting changed', 'Setting', 'riskAcceptSecond', next === 'true' ? 'false' : 'true', next);
       toast(next === 'true' ? 'Risk acceptances are now sent to the person accepting them.' : 'Risk acceptances can be recorded directly again.');
       renderFrameworksAdmin();
+    },
+    setMenuLayout: async function (value) {
+      value = value === 'areas' ? 'areas' : 'list';
+      var before = menuLayout();
+      S.settings.menuLayout = value;
+      try { await Store.setSetting('menuLayout', value); } catch (e) { warn(e); }
+      audit('Setting changed', 'Setting', 'menuLayout', before, value);
+      applyMenuLayout();
+      toast(value === 'areas' ? 'Menu layout: areas, with each area\u2019s screens as tabs.' : 'Menu layout: every screen in the sidebar.');
+    },
+    goArea: function (group) {
+      var grp = document.querySelector('.nav-scroll .nav-group[data-group="' + String(group).replace(/[^a-z0-9-]/gi, '') + '"]');
+      if (!grp) return;
+      var items = Array.prototype.filter.call(grp.querySelectorAll('.nav-item[data-v]'), navItemAvailable);
+      if (!items.length) return;
+      var last = _areaLast[group];
+      var pick = last && items.some(function (b) { return b.dataset.v === last; }) ? last : items[0].dataset.v;
+      App.go(pick);
     },
     toggleNavMode: function () {
       try { localStorage.setItem(NAV_MODE_KEY, navMode() === 'simple' ? 'full' : 'simple'); } catch (e) { }
@@ -32534,6 +32562,7 @@ function showModal(opts) {
        has resolved; there's no synchronous "before first paint" hook
        available for a value that can live in a remote Settings list. */
     applyThemeAttribute(themeModeIsLight(themeMode()));
+    try { applyMenuLayout(); } catch (e) { warn(e); }
     document.getElementById('gate').style.display = 'none';
     document.getElementById('wizard').style.display = 'none';
     document.getElementById('notActivated').style.display = 'none';
@@ -34114,6 +34143,63 @@ function showModal(opts) {
     if (S) applyGuidedNav();
   }
 
+  /* ===== Menu layout: Areas (1.204.0) =====
+     A per-organisation setting (Settings, Organisation). In Areas the
+     sidebar shows each group as one entry, only the current area's
+     screens stay listed under it, and those screens also appear as tabs
+     across the top of the page. Nothing is removed: every view, link,
+     deep link (?view=) and command palette entry is unchanged. */
+  var _areaLast = {};
+  function menuLayout() {
+    var pick = '';
+    if (Store && Store.kind === 'demo') { try { pick = new URLSearchParams(location.search).get('menu') || ''; } catch (e) { pick = ''; } }
+    return window.CheckpointLib.menuLayoutOf(S && S.settings && S.settings.menuLayout, pick);
+  }
+  function navItemAvailable(el) {
+    if (!el || !el.dataset || !el.dataset.v) return false;
+    if (el.hidden || el.style.display === 'none' || el.classList.contains('nav-built')) return false;
+    var simple = document.body.classList.contains('nav-simple');
+    var grp = el.closest('.nav-group');
+    if (simple && (el.classList.contains('nav-full') || (grp && grp.classList.contains('nav-full')))) return false;
+    if (simple && el.classList.contains('nav-later')) return false;
+    return !!document.getElementById('v-' + el.dataset.v);
+  }
+  function renderAreaTabs(v) {
+    document.querySelectorAll('.area-tabs').forEach(function (x) { x.remove(); });
+    document.querySelectorAll('.nav-scroll .nav-group.area-on').forEach(function (g) { g.classList.remove('area-on'); });
+    if (menuLayout() !== 'areas') return;
+    v = v || currentView();
+    var item = document.querySelector('.nav-scroll .nav-item[data-v="' + v + '"]');
+    var grp = item && item.closest('.nav-group');
+    if (!grp) return;
+    grp.classList.add('area-on');
+    _areaLast[grp.dataset.group] = v;
+    if (grp.dataset.group === 'admin') return;
+    var tabs = window.CheckpointLib.areaTabs(Array.prototype.map.call(grp.querySelectorAll('.nav-item[data-v]'), function (b) {
+      var n = b.querySelector('.n');
+      var label = Array.prototype.filter.call(b.childNodes, function (c) { return c.nodeType === 3; }).map(function (c) { return c.textContent; }).join('');
+      return { v: b.dataset.v, label: label, count: n ? n.textContent : '', available: navItemAvailable(b) };
+    }), v);
+    var head = document.querySelector('#v-' + v + ' .vhead');
+    if (!head || !tabs.length) return;
+    var labelEl = grp.querySelector('.nav-label');
+    var bar = document.createElement('div');
+    bar.className = 'area-tabs';
+    bar.setAttribute('role', 'tablist');
+    bar.setAttribute('aria-label', labelEl ? labelEl.textContent.trim() : 'This area');
+    bar.innerHTML = tabs.map(function (tb) {
+      return '<button class="area-tab" role="tab" aria-selected="' + (tb.on ? 'true' : 'false') + '" data-action="App.go" data-id="' + esc(tb.v) + '">' + esc(tb.label) + (tb.count ? ' <span class="n">' + esc(tb.count) + '</span>' : '') + '</button>';
+    }).join('');
+    head.insertBefore(bar, head.firstChild);
+  }
+  function applyMenuLayout() {
+    var on = menuLayout() === 'areas';
+    document.body.classList.toggle('nav-areas', on);
+    var sel = document.getElementById('menuLayoutSelect');
+    if (sel) sel.value = on ? 'areas' : 'list';
+    renderAreaTabs();
+  }
+
   function applyNavGroupState() {
     applyNavMode();
     var state = loadNavGroupState();
@@ -34854,8 +34940,19 @@ function showModal(opts) {
     if (box) box.addEventListener('input', function () { _settingsQ = box.value; applySettingsSection(); });
     applySettingsSection();
   })();
+  /* Areas layout: an area's heading opens the area (its last-used
+     screen, else its first) instead of folding the group. */
+  document.querySelectorAll('.nav-scroll .nav-group[data-group] > .nav-label').forEach(function (label) {
+    label.addEventListener('click', function (e) {
+      if (!document.body.classList.contains('nav-areas')) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      App.goArea(label.parentElement.dataset.group);
+    });
+  });
   document.querySelectorAll('details.nav-group[data-group] > summary').forEach(function (summary) {
     summary.addEventListener('click', function () {
+      if (document.body.classList.contains('nav-areas')) return;
       var details = summary.parentElement;
       setTimeout(function () {
         var state = loadNavGroupState();

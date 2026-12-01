@@ -13700,7 +13700,7 @@
       else add('scan', 'Posture scan', 'pass', 'Last scan ' + fd(s.lastDate) + '.');
     }
 
-    /* The scheduled monitor going quiet (1.204.0): shown only once it
+    /* The scheduled monitor going quiet (1.205.0): shown only once it
        has run at least once, so a tenant without it sees nothing. */
     var mo = input.monitor;
     if (mo && mo.lastDate) {
@@ -15984,7 +15984,7 @@
       .slice(0, Number(max) || 10);
   }
 
-  /* Email authentication (1.204.0). The scan reads the public DNS of
+  /* Email authentication (1.205.0). The scan reads the public DNS of
      each verified domain (not onmicrosoft.com) and scores what a
      receiving mail server would see. These take the looked-up records,
      so the rules are testable without a network:
@@ -16071,7 +16071,7 @@
         : 'Microsoft 365 DKIM records published on all ' + looked.length + ' domain(s). Confirm signing is turned on in the Defender portal' };
   }
 
-  /* App registration secrets and certificates (1.204.0). An app whose
+  /* App registration secrets and certificates (1.205.0). An app whose
      last credential expires stops working, usually an integration that
      fails silently; a secret that lasts years is a password nobody
      rotates. apps: Graph /applications rows with passwordCredentials
@@ -16110,7 +16110,7 @@
         : parts.join('. ') };
   }
 
-  /* Password expiry (1.204.0). domains: Graph /domains rows. Microsoft
+  /* Password expiry (1.205.0). domains: Graph /domains rows. Microsoft
      and NIST SP 800-63B both advise against forced periodic password
      changes once MFA is in place; 2147483647 is Entra's "never expire".
      A domain with no value set is reported, not guessed. Federated
@@ -16128,7 +16128,7 @@
   }
   function plural0(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
 
-  /* Self-service password reset (1.204.0). rows: the same
+  /* Self-service password reset (1.205.0). rows: the same
      userRegistrationDetails report mfa-registration reads. With SSPR on,
      a user who has not registered reset methods can only reset through
      the help desk, the route attackers impersonate staff to use. */
@@ -16144,7 +16144,7 @@
       note: pct + '% of ' + enabled.length + ' user(s) with self-service password reset turned on have registered reset methods' + (pct >= floor ? '' : '. The rest can only reset through the help desk') };
   }
 
-  /* Emergency access (break-glass) accounts (1.204.0). Microsoft
+  /* Emergency access (break-glass) accounts (1.205.0). Microsoft
      recommends two cloud-only Global Administrator accounts that stay
      usable if Conditional Access or MFA fails, and since mandatory MFA
      for admin portals, protected with a passkey (FIDO2) or certificate.
@@ -16171,6 +16171,25 @@
     return { result: 'pass', accounts: accounts, note: accounts.length + ' emergency access account(s) excluded from the MFA policies: ' + accounts.join(', ') + '. Confirm each uses a passkey (FIDO2) or certificate, is monitored for sign-ins, and is tested at least every 90 days' };
   }
 
+  /* Menu layout (1.204.0). 'areas' shows the sidebar as its eight
+     areas and the screens of the current area as tabs across the top of
+     the page; 'list' is the sidebar every tenant had before. A tenant
+     with no choice saved keeps 'list', so nobody's menu moves until an
+     administrator picks Areas in Settings. The demo can be opened in
+     either with &menu=areas or &menu=list (urlPick, demo only). */
+  function menuLayoutOf(v, urlPick) {
+    if (v === 'areas' || v === 'list') return v;
+    return urlPick === 'areas' ? 'areas' : 'list';
+  }
+  /* The tabs for one area: items [{ v, label, count, available }] in
+     menu order, current = the screen showing. Only screens this person
+     can open; no tab row for an area with a single screen. */
+  function areaTabs(items, current) {
+    var list = (items || []).filter(function (it) { return it && it.v && it.available; })
+      .map(function (it) { return { v: it.v, label: String(it.label || '').trim(), count: String(it.count || '').trim(), on: it.v === current }; });
+    return list.length > 1 ? list : [];
+  }
+
   /* Theme choice (1.200.0). The lightTheme setting holds 'true'
      (light), 'false' (dark) or 'auto' (match the device). Anything else,
      including no value, is dark, so an existing tenant's look never
@@ -16183,9 +16202,9 @@
 
   return {
     normaliseDateInput: normaliseDateInput,
-    themeModeOf: themeModeOf, themeModeIsLight: themeModeIsLight,
     emailSpfResult: emailSpfResult, emailDmarcResult: emailDmarcResult, emailDkimResult: emailDkimResult, appCredentialResult: appCredentialResult,
     passwordExpiryResult: passwordExpiryResult, ssprRegistrationResult: ssprRegistrationResult, breakGlassResult: breakGlassResult,
+    themeModeOf: themeModeOf, themeModeIsLight: themeModeIsLight, menuLayoutOf: menuLayoutOf, areaTabs: areaTabs,
     ringArcs: ringArcs, readinessParts: readinessParts, scoreSparkline: scoreSparkline, riskGrid: riskGrid, upcomingTimeline: upcomingTimeline, clientHealthBars: clientHealthBars,
     ownerConsoleMode: ownerConsoleMode, ismsTransferQuestionStale: ismsTransferQuestionStale, buildMspDemoPortfolio: buildMspDemoPortfolio, MSP_DEMO_CLIENTS: MSP_DEMO_CLIENTS,
     band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, oauthConsentRiskResult: oauthConsentRiskResult, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,

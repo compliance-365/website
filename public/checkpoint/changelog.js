@@ -12,7 +12,7 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
-    version: '1.204.0',
+    version: '1.205.0',
     date: '2026-12-01',
     entries: [
       'Posture scan: three new email checks read the public DNS of your verified domains. SPF must end in -all or ~all, DMARC must be set to quarantine or reject, and the two Microsoft 365 DKIM records must be published. Only the domain names are sent, to Cloudflare\u2019s public DNS service.',
@@ -20,6 +20,14 @@ window.CHECKPOINT_CHANGELOG = [
       'Posture scan: four more checks. Automatic forwarding of mail to outside addresses (from Secure Score), password expiry (Microsoft and NIST advise against forced changes when MFA is on), self-service password reset registration, and emergency access (break-glass) Global Administrator accounts excluded from the MFA policies.',
       'Setup health warns when the scheduled monitor has stopped recording scans, for example after its client secret expires.',
       'An overdue posture scan now runs by itself in the background when a practitioner opens Checkpoint, once per session. Turn it off next to the scan reminder in Settings.'
+    ]
+  },
+  {
+    version: '1.204.0',
+    date: '2026-12-01',
+    entries: [
+      'New menu layout, Areas, in Settings, Organisation. The sidebar shows eight areas (Home, Risks and actions, Suppliers and assets, Controls, Documents, Audits and reviews, and so on) and the screens in the area you are in appear as tabs across the top of the page. Each area remembers the screen you last used. Nothing is removed: every screen, link and search result works as before.',
+      'Your current menu does not change: List stays the layout until an administrator picks Areas. The demo can be opened in Areas with a link ending &menu=areas.'
     ]
   },
   {

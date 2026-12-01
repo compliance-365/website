@@ -1,4 +1,4 @@
-// Posture scan additions (1.204.0): email authentication read from
+// Posture scan additions (1.205.0): email authentication read from
 // public DNS (SPF, DMARC, DKIM), expiring app registration credentials,
 // and an overdue scan that runs by itself for a practitioner.
 import { test, describe } from 'node:test';

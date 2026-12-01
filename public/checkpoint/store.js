@@ -799,7 +799,7 @@ window.CHECK_DEFS = [
   { id: 'dlp',        area: 'Apps & Data', label: 'Data loss prevention policy coverage',       tpl: null,        scored: true, requiresCapability: 'secureScore' },
   { id: 'encryption', area: 'Apps & Data', label: 'Sensitive content encryption in use',        tpl: null,        scored: true, requiresCapability: 'secureScore' },
   { id: 'sharing',    area: 'Apps & Data', label: 'External sharing restricted (SharePoint/OneDrive)', tpl: 'sharing', scored: true, requiresCapability: 'sharePointSettings' },
-  /* Email (3) and app credentials (1.204.0). The email checks read the
+  /* Email (3) and app credentials (1.205.0). The email checks read the
      public DNS of the tenant's verified domains; app-credentials reads
      app registrations under Directory.Read.All. No new scope, no licence. */
   { id: 'email-spf',   area: 'Email', label: 'SPF published for every email domain',              tpl: 'email-spf',   scored: true },
@@ -987,7 +987,7 @@ window.DEFAULT_SETTINGS = {
   riskAcceptSecond: 'false',
   scanCadenceDays: '30',
   /* Run the posture scan by itself when a practitioner opens Checkpoint
-     and the last scan is older than scanCadenceDays (1.204.0). Once per
+     and the last scan is older than scanCadenceDays (1.205.0). Once per
      session; never for a read-only viewer or in the demo. */
   autoScanOverdue: 'true',
   /* Light "paper" theme — 'true'|'false'. Read once at boot (bootUi()
