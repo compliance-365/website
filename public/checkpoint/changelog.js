@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.210.0',
+    date: '2026-12-02',
+    entries: [
+      'Risk register: the heatmap now shows your open risks before treatment (inherent) beside after treatment (residual), so you can see where treatment has moved them. A line underneath says how many risks treatment has reduced, or says plainly when it has not reduced any yet. Click a cell in either heatmap to filter the table. Under both, four counts: Critical now, High now, overdue treatment actions and risks never reviewed.',
+      'Actions register: a new chart, Open actions by owner, shows who holds each open action and when it falls due (overdue, within 30 days, later, or no due date), with the owners holding the most overdue at the top. Click an owner to see only their open actions in the table. It sits above the due runway in the charts under the table.',
+      'Financial risk analysis has moved from More to Risks & actions, next to the Risk register it is worked out from. In the Areas menu it now appears as a tab beside the Risk register and Actions register. As before, it shows with the Full menu. Links and searches to it work as they did.'
+    ]
+  },
+  {
     version: '1.208.0',
     date: '2026-12-02',
     entries: [
