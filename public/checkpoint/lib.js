@@ -2095,6 +2095,8 @@
     if (num) return num[1];
     if (/essential eight/i.test(n)) return 'E8';
     if (/soc ?2/i.test(n)) return 'SOC 2';
+    var first = n.split(/[\s\/]+/)[0];
+    if (/^[A-Z0-9]{2,5}$/.test(first)) return first;
     var words = n.replace(/[^A-Za-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
     return words.map(function (w) { return w.charAt(0).toUpperCase(); }).join('').slice(0, 4) || '?';
   }
@@ -2132,170 +2134,253 @@
      external requests, readable on a phone, prints cleanly, follows the
      reader's light/dark preference.
      opts.embed: the compact version for an iframe on the client's own
-     website (no hero, transparent background, links open in a new tab).
-     opts.theme: 'light' | 'dark' forces a scheme (used by the preview). */
+     website (no hero, no side menu, transparent background, links open
+     in a new tab).
+     opts.theme: 'light' | 'dark' forces a scheme (used by the preview).
+     opts.font: a data:font/woff2 URL for the display face (the app
+     passes Bricolage Grotesque); without it the page falls back to the
+     system font, so the file never makes an outside request. */
   function trustCenterHtml(m, opts) {
     var o = opts || {}, e = trustEsc, acc = m.accent, embed = !!o.embed;
     var theme = o.theme === 'dark' || o.theme === 'light' ? o.theme : '';
+    var font = /^data:font\/woff2;base64,[A-Za-z0-9+\/=]+$/.test(o.font || '') ? o.font : '';
     var snap = trustSnapshot(m);
     var mail = function (subject, body) { return m.contactEmail ? 'mailto:' + encodeURIComponent(m.contactEmail).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subject) + (body ? '&body=' + encodeURIComponent(body) : '') : ''; };
     var reqBody = function (what) { return 'Hello,\n\nI would like to request: ' + what + '.\n\nMy name:\nMy organisation:\nWhy I need it:\n\nI understand you may ask me to sign a confidentiality agreement first.\n'; };
     var reqAll = mail(m.company + ': security documentation request', reqBody('your security documentation'));
-    var nav = [];
-    if (m.frameworks.length) nav.push(['compliance', 'Compliance']);
-    if (m.areas.length || m.posture) nav.push(['security', 'Security']);
-    if (m.activity.length) nav.push(['activity', 'Activity']);
-    if (m.documents.length) nav.push(['documents', 'Documents']);
-    if (m.subprocessors.length) nav.push(['subprocessors', 'Sub-processors']);
-    if (m.dataLocation) nav.push(['privacy', 'Privacy']);
-    if (m.faq.length) nav.push(['faq', 'FAQ']);
-    var navHtml = nav.length > 1 ? '<nav class="subnav" aria-label="Sections"><div class="wrap">' + nav.map(function (n) { return '<a href="#' + n[0] + '">' + e(n[1]) + '</a>'; }).join('') + (reqAll ? '<a class="navcta" href="' + e(reqAll) + '">Request documents</a>' : '') + '</div></nav>' : '';
-    var brand = '<div class="brand">' + (m.logoUrl ? '<img src="' + e(m.logoUrl) + '" alt="' + e(m.company) + ' logo">' : '<span class="mono" aria-hidden="true">' + e(m.company.charAt(0).toUpperCase()) + '</span>') + '<span class="bname">' + e(m.company) + '</span><span class="tag">Trust Center</span></div>';
+    var ask = mail(m.company + ': security question');
+    var updated = trustDate(m.generated, true);
 
-    /* The snapshot: counts of what the page goes on to show, nothing else. */
+    var nav = [];
+    if (m.frameworks.length) nav.push(['compliance', 'Compliance', 'governance']);
+    if (m.areas.length || m.posture) nav.push(['security', 'Security practices', 'identity']);
+    if (m.activity.length) nav.push(['activity', 'Programme activity', 'pulse']);
+    if (m.documents.length) nav.push(['documents', 'Documents', 'doc']);
+    if (m.subprocessors.length) nav.push(['subprocessors', 'Sub-processors', 'infra']);
+    if (m.dataLocation) nav.push(['privacy', 'Privacy & data', 'pin']);
+    if (m.faq.length) nav.push(['faq', 'FAQ', 'mail']);
+
+    var logo = m.logoUrl ? '<span class="logo"><img src="' + e(m.logoUrl) + '" alt="' + e(m.company) + ' logo"></span>' : '<span class="mono" aria-hidden="true">' + e(m.company.charAt(0).toUpperCase()) + '</span>';
+    var brand = '<div class="brand">' + logo + '<span class="bname">' + e(m.company) + '</span><span class="sep" aria-hidden="true"></span><span class="tag">Trust Center</span></div>';
+
+    /* Framework shields: the hero's centrepiece. Certified ones are
+       solid; ones in progress are outlined, with their progress. */
+    var shield = function (f, big) {
+      var ok = f.status === 'certified', code = e(trustSealCode(f.name));
+      var pre = /^ISO\b/i.test(f.name) ? 'ISO/IEC' : '';
+      var w = big ? 88 : 64, h = big ? 100 : 72;
+      return '<svg class="shield ' + (ok ? 'ok' : 'prog') + '" width="' + w + '" height="' + h + '" viewBox="0 0 88 100" aria-hidden="true">' +
+        '<path d="M44 3 8 15v28c0 26 15.5 45 36 54 20.5-9 36-28 36-54V15L44 3Z" class="sh-b"/>' +
+        '<path d="M44 11 15 21v22c0 21.5 12.4 37.6 29 45.6C60.6 80.6 73 64.5 73 43V21L44 11Z" class="sh-i"/>' +
+        (pre ? '<text x="44" y="40" class="sh-p">' + pre + '</text>' : '') +
+        '<text x="44" y="' + (pre ? 59 : 55) + '" class="sh-c' + (code.length > 5 ? ' sm' : '') + '">' + code + '</text>' +
+        (ok ? '<g transform="translate(44 79)"><circle r="9.5" class="sh-k"/><path d="m-4.2 0 2.9 2.9L4.6-3" class="sh-t"/></g>' : '') + '</svg>';
+    };
+
     var stats = [];
     if (snap.certified.length) stats.push(['ok', String(snap.certified.length), snap.certified.length === 1 ? 'Current certification' : 'Current certifications']);
     if (snap.inProgress.length) stats.push(['prog', String(snap.inProgress.length), snap.inProgress.length === 1 ? 'Standard in progress' : 'Standards in progress']);
     if (snap.practices) stats.push(['', String(snap.practices), snap.practices === 1 ? 'Security practice in place' : 'Security practices in place']);
     if (snap.verified) stats.push(['ok', String(snap.verified), 'Verified by automated checks']);
-    var chips = m.frameworks.map(function (f) { return '<span class="chip ' + (f.status === 'certified' ? 'ok' : 'prog') + '"><i></i>' + e(f.name) + '</span>'; }).join('');
-    var snapHtml = (stats.length || chips) ? '<aside class="snap" aria-label="At a glance"><div class="snaph">' + trustIcon('governance', 18) + '<span>At a glance</span></div>' +
-      (stats.length ? '<div class="stats">' + stats.map(function (s) { return '<div class="stat ' + s[0] + '"><b>' + e(s[1]) + '</b><span>' + e(s[2]) + '</span></div>'; }).join('') + '</div>' : '') +
-      (chips ? '<div class="chips">' + chips + '</div>' : '') +
-      (snap.monitored ? '<p class="live"><span class="dot" aria-hidden="true"></span>Security configuration checked automatically every day</p>' : '') +
-      '</aside>' : '';
+    if (!snap.verified && snap.lastAudit) stats.push(['', trustDate(snap.lastAudit).replace(/^(\w{3})\w*/, '$1'), 'Last internal audit']);
+    var statbar = stats.length ? '<section class="statbar" aria-label="At a glance"><span class="sblabel">At a glance</span><div class="sbrow">' + stats.map(function (s) { return '<div class="stat ' + s[0] + '"><b>' + e(s[1]) + '</b><span>' + e(s[2]) + '</span></div>'; }).join('') + '</div></section>' : '';
+
+    var status = snap.monitored
+      ? '<span class="status"><span class="dot" aria-hidden="true"></span>Security configuration checked automatically every day</span>'
+      : '<span class="status quiet">Updated ' + e(updated) + '</span>';
+
+    var shown = m.frameworks.slice(0, 9);
+    var hbadges = shown.length ? '<div class="hbadges' + (shown.length < 3 ? ' few n' + shown.length : '') + '" aria-label="Standards">' + shown.map(function (f, i) {
+      return '<div class="hb" style="animation-delay:' + (0.15 + i * 0.07).toFixed(2) + 's">' + shield(f, true) + '<b>' + e(f.name) + '</b><span class="' + (f.status === 'certified' ? 'ok' : 'prog') + '">' + (f.status === 'certified' ? 'Certified' : f.pct != null ? e(f.pct) + '% implemented' : 'In progress') + '</span></div>';
+    }).join('') + (m.frameworks.length > shown.length ? '<div class="hb more"><b>+' + (m.frameworks.length - shown.length) + ' more</b></div>' : '') + '</div>' : '';
 
     var head = embed
-      ? '<header class="ehead"><div class="wrap">' + brand + (stats.length ? '<div class="estats">' + stats.map(function (s) { return '<span class="stat ' + s[0] + '"><b>' + e(s[1]) + '</b> ' + e(s[2]) + '</span>'; }).join('') + '</div>' : '') + '</div></header>'
-      : '<header class="hero"><div class="glow" aria-hidden="true"></div><div class="wrap">' + brand +
-        '<div class="hgrid"><div class="htext"><p class="eyebrow">Security · Privacy · Compliance</p><h1>Security, privacy and compliance at ' + e(m.company) + '</h1>' +
+      ? '<header class="ehead">' + brand + status + '</header>'
+      : '<header class="hero"><div class="hbg" aria-hidden="true"></div><div class="wrap">' +
+        '<div class="topbar">' + brand + (reqAll ? '<a class="btn glass sm" href="' + e(reqAll) + '">Request access</a>' : '') + '</div>' +
+        '<div class="hgrid' + (hbadges ? '' : ' solo') + '"><div class="htext">' + status +
+        '<h1>Security and trust at <span class="hl">' + e(m.company) + '</span></h1>' +
         '<p class="lede">' + e(m.tagline || 'How we protect the information our customers trust us with: the standards we work to, the practices we follow and the documents available to you.') + '</p>' +
-        '<div class="cta">' + (reqAll ? '<a class="btn" href="' + e(reqAll) + '">Request security documents ' + trustIcon('arrow', 16) + '</a><a class="btn ghost" href="' + e(mail(m.company + ': security question')) + '">Contact our security team</a>' : '') + '</div>' +
-        '<p class="upd">Last updated ' + e(trustDate(m.generated, true)) + '</p></div>' + snapHtml + '</div></div></header>';
+        '<div class="cta">' + (reqAll ? '<a class="btn" href="' + e(reqAll) + '">Request security documents ' + trustIcon('arrow', 16) + '</a><a class="btn glass" href="' + e(ask) + '">Contact our security team</a>' : '') + '</div>' +
+        '<p class="upd">Last updated ' + e(updated) + '</p></div>' + hbadges + '</div></div></header>';
+
+    var num = 0;
+    var shead = function (id, title, sub, extra) {
+      num++;
+      return '<div class="shead' + (extra ? ' row' : '') + '"><div><span class="snum">' + (num < 10 ? '0' : '') + num + '</span><h2>' + title + '</h2>' + (sub ? '<p class="sub">' + sub + '</p>' : '') + '</div>' + (extra || '') + '</div>';
+    };
 
     var sec = [];
     if (m.frameworks.length) {
-      sec.push('<section id="compliance"><div class="shead"><h2>Compliance</h2><p class="sub">The standards our information security programme is built to. A standard shows as certified only when a current certificate is held.</p></div><div class="grid">' + m.frameworks.map(function (f) {
+      sec.push('<section id="compliance">' + shead('compliance', 'Compliance', 'The standards our information security programme is built to. A standard shows as certified only when a current certificate is held.') + '<div class="fwgrid">' + m.frameworks.map(function (f) {
         var lines = [];
-        var code = e(trustSealCode(f.name));
-        var visual;
         if (f.status === 'certified') {
           if (f.body) lines.push(['Certified by', e(f.body)]);
           if (f.number) lines.push(['Certificate', e(f.number)]);
           if (f.issued) lines.push(['Issued', e(trustDate(f.issued, true))]);
           if (f.expires) lines.push(['Valid until', e(trustDate(f.expires, true))]);
           if (f.scope) lines.push(['Scope', e(f.scope)]);
-          visual = '<span class="seal" aria-hidden="true"><svg viewBox="0 0 56 56" width="56" height="56"><circle cx="28" cy="28" r="26" class="sring"/><circle cx="28" cy="28" r="21" class="sfill"/></svg><em>' + code + '</em></span>';
         } else {
           if (f.target) lines.push(['Certification audit', 'Planned for ' + e(trustDate(f.target))]);
           if (f.pct != null) lines.push(['Implemented', e(f.pct) + '% of applicable controls implemented']);
-          var C = 2 * Math.PI * 22, dash = f.pct != null ? (C * f.pct / 100).toFixed(1) : 0;
-          visual = '<span class="ring" aria-hidden="true"><svg viewBox="0 0 56 56" width="56" height="56"><circle cx="28" cy="28" r="22" class="rtrack"/>' + (f.pct != null ? '<circle cx="28" cy="28" r="22" class="rbar" stroke-dasharray="' + dash + ' ' + C.toFixed(1) + '" transform="rotate(-90 28 28)"/>' : '') + '</svg><em>' + (f.pct != null ? e(f.pct) + '%' : code) + '</em></span>';
         }
-        return '<article class="card badge ' + (f.status === 'certified' ? 'ok' : 'prog') + '"><div class="bh">' + visual + '<div><h3>' + e(f.name) + '</h3><span class="pill">' + e(f.label) + '</span></div></div>' + (lines.length ? '<dl class="meta">' + lines.map(function (l) { return '<div><dt>' + l[0] + '</dt><dd>' + l[1] + '</dd></div>'; }).join('') + '</dl>' : '') + '</article>';
+        var bar = f.status !== 'certified' && f.pct != null ? '<div class="bar" role="img" aria-label="' + e(f.pct) + '% implemented"><i style="--w:' + e(f.pct) + '%"></i></div>' : '';
+        return '<article class="card fw ' + (f.status === 'certified' ? 'ok' : 'prog') + '"><div class="fwh">' + shield(f, false) + '<div><h3>' + e(f.name) + '</h3><span class="pill"><span class="pd" aria-hidden="true"></span>' + e(f.label) + '</span></div></div>' + bar + (lines.length ? '<dl class="meta">' + lines.map(function (l) { return '<div><dt>' + l[0] + '</dt><dd>' + l[1] + '</dd></div>'; }).join('') + '</dl>' : '') + '</article>';
       }).join('') + '</div></section>');
     }
     if (m.areas.length || m.posture) {
-      sec.push('<section id="security"><div class="shead"><h2>Security practices</h2><p class="sub">Each practice below is confirmed by our own records and, where marked, by an automated check of our systems.</p></div>' +
+      sec.push('<section id="security">' + shead('security', 'Security practices', 'Each practice below is confirmed by our own records and, where marked, by an automated check of our systems.') +
         (m.posture ? '<div class="note">' + trustIcon('pulse', 20) + '<span><b>Overall security posture: ' + e(m.posture.band) + '.</b> ' + (m.posture.automated ? 'Our configuration is checked automatically every day.' : 'Our configuration is reviewed regularly.') + '</span></div>' : '') +
-        '<div class="grid areas">' + m.areas.map(function (a) {
+        '<div class="areas">' + m.areas.map(function (a) {
           var v = a.items.filter(function (it) { return it.checked; }).length;
-          return '<article class="card area"><div class="ah"><span class="aico">' + trustIcon(a.key, 20) + '</span><div><h3>' + e(a.label) + '</h3><span class="acount">' + a.items.length + ' in place' + (v ? ' · ' + v + ' verified automatically' : '') + '</span></div></div><ul class="ticks">' + a.items.map(function (it) { return '<li><span class="tk">' + trustIcon('check', 16) + '</span><span><b>' + e(it.topic) + '.</b> ' + e(it.statement) + (it.checked ? ' <span class="chk">Verified automatically</span>' : '') + '</span></li>'; }).join('') + '</ul></article>';
+          return '<article class="card area"><div class="ah"><span class="aico">' + trustIcon(a.key, 22) + '</span><div><h3>' + e(a.label) + '</h3><span class="acount">' + a.items.length + ' in place' + (v ? ' · ' + v + ' verified automatically' : '') + '</span></div></div><ul class="ticks">' + a.items.map(function (it) { return '<li><span class="tk">' + trustIcon('check', 14) + '</span><span><b>' + e(it.topic) + '.</b> ' + e(it.statement) + (it.checked ? ' <span class="chk">' + trustIcon('check', 11) + 'Verified automatically</span>' : '') + '</span></li>'; }).join('') + '</ul></article>';
         }).join('') + '</div></section>');
     }
     if (m.activity.length) {
-      sec.push('<section id="activity"><div class="shead"><h2>Programme activity</h2><p class="sub">Our security programme is run, reviewed and tested on a regular cycle.</p></div><div class="card"><ol class="timeline">' + m.activity.slice().sort(function (a, b) { return (a.when ? 0 : 1) - (b.when ? 0 : 1) || String(b.date || '').localeCompare(String(a.date || '')); }).map(function (a) {
+      sec.push('<section id="activity">' + shead('activity', 'Programme activity', 'Our security programme is run, reviewed and tested on a regular cycle.') + '<div class="card"><ol class="timeline">' + m.activity.slice().sort(function (a, b) { return (a.when ? 0 : 1) - (b.when ? 0 : 1) || String(b.date || '').localeCompare(String(a.date || '')); }).map(function (a) {
         return '<li><span class="when">' + e(a.when || trustDate(a.date)) + '</span><span class="what">' + e(a.label) + '</span></li>';
       }).join('') + '</ol></div></section>');
     }
     if (m.documents.length) {
       var reqCount = m.documents.filter(function (d) { return d.access !== 'public'; }).length;
-      sec.push('<section id="documents"><div class="shead row"><div><h2>Documents</h2><p class="sub">Public documents open straight away. The rest are shared on request, under a confidentiality agreement where needed.</p></div>' + (reqAll && reqCount > 1 ? '<a class="btn sm" href="' + e(reqAll) + '">Request all</a>' : '') + '</div><div class="docgrid">' + m.documents.map(function (d) {
+      sec.push('<section id="documents">' + shead('documents', 'Documents', 'Public documents open straight away. The rest are shared on request, under a confidentiality agreement where needed.', reqAll && reqCount > 1 ? '<a class="btn sm" href="' + e(reqAll) + '">Request all</a>' : '') + '<div class="card list">' + m.documents.map(function (d) {
         var pub = d.access === 'public';
-        var link = pub ? '<a class="btn sm ghost" href="' + e(d.url) + '">View ' + trustIcon('arrow', 14) + '</a>' : (m.contactEmail ? '<a class="btn sm ghost" href="' + e(mail(m.company + ': request for ' + d.name, reqBody(d.name))) + '">Request</a>' : '<span class="muted">On request</span>');
-        return '<article class="card doc"><span class="dicon ' + (pub ? 'pub' : 'req') + '">' + trustIcon(pub ? 'doc' : 'lock', 20) + '</span><span class="dname">' + e(d.name) + '<span class="muted">' + (pub ? 'Public' : 'Available on request') + '</span></span>' + link + '</article>';
+        var link = pub ? '<a class="btn sm line" href="' + e(d.url) + '">View ' + trustIcon('arrow', 14) + '</a>' : (m.contactEmail ? '<a class="btn sm line" href="' + e(mail(m.company + ': request for ' + d.name, reqBody(d.name))) + '">Request</a>' : '<span class="muted">On request</span>');
+        return '<div class="doc"><span class="dicon ' + (pub ? 'pub' : 'req') + '">' + trustIcon(pub ? 'doc' : 'lock', 20) + '</span><span class="dname">' + e(d.name) + '<span class="muted">' + (pub ? 'Public' : 'Available on request') + '</span></span>' + link + '</div>';
       }).join('') + '</div></section>');
     }
     if (m.subprocessors.length) {
-      sec.push('<section id="subprocessors"><div class="shead"><h2>Sub-processors</h2><p class="sub">Third parties that process information on our behalf.</p></div><div class="card tbl"><table><thead><tr><th>Provider</th><th>Purpose</th><th>Information handled</th></tr></thead><tbody>' + m.subprocessors.map(function (s) {
-        return '<tr><td><b>' + e(s.name) + '</b></td><td>' + e(s.service) + '</td><td>' + e(s.data || '—') + '</td></tr>';
+      sec.push('<section id="subprocessors">' + shead('subprocessors', 'Sub-processors', 'Third parties that process information on our behalf.') + '<div class="card tbl"><table><thead><tr><th>Provider</th><th>Purpose</th><th>Information handled</th></tr></thead><tbody>' + m.subprocessors.map(function (s) {
+        return '<tr><td><span class="sp"><span class="spm" aria-hidden="true">' + e(String(s.name || '?').charAt(0).toUpperCase()) + '</span><b>' + e(s.name) + '</b></span></td><td>' + e(s.service) + '</td><td>' + e(s.data || '—') + '</td></tr>';
       }).join('') + '</tbody></table></div></section>');
     }
     if (m.dataLocation) {
-      sec.push('<section id="privacy"><div class="shead"><h2>Privacy &amp; data location</h2></div><div class="card loc"><span class="aico">' + trustIcon('pin', 20) + '</span><p>Customer information is stored in <b>' + e(m.dataLocation) + '</b>.' + (m.contactEmail ? ' For privacy questions or requests about your personal information, contact <a href="' + e(mail(m.company + ': privacy request')) + '">' + e(m.contactEmail) + '</a>.' : '') + '</p></div></section>');
+      sec.push('<section id="privacy">' + shead('privacy', 'Privacy &amp; data location', '') + '<div class="card loc"><span class="aico">' + trustIcon('pin', 22) + '</span><div><span class="locl">Where customer data is stored</span><p>Customer information is stored in <b>' + e(m.dataLocation) + '</b>.' + (m.contactEmail ? ' For privacy questions or requests about your personal information, contact <a href="' + e(mail(m.company + ': privacy request')) + '">' + e(m.contactEmail) + '</a>.' : '') + '</p></div></div></section>');
     }
     if (m.faq.length) {
-      sec.push('<section id="faq"><div class="shead"><h2>Frequently asked questions</h2></div><div class="faq">' + m.faq.map(function (f) { return '<details class="card"><summary>' + e(f.q) + '</summary><p>' + e(f.a) + '</p></details>'; }).join('') + '</div></section>');
+      sec.push('<section id="faq">' + shead('faq', 'Frequently asked questions', '') + '<div class="faq">' + m.faq.map(function (f) { return '<details class="card"><summary>' + e(f.q) + '</summary><p>' + e(f.a) + '</p></details>'; }).join('') + '</div></section>');
     }
-    if (!sec.length) sec.push('<section><div class="card"><p>Details of our security programme are available on request' + (m.contactEmail ? ' from <a href="' + e(mail(m.company + ': security question')) + '">' + e(m.contactEmail) + '</a>' : '') + '.</p></div></section>');
+    if (!sec.length) sec.push('<section><div class="card"><p>Details of our security programme are available on request' + (m.contactEmail ? ' from <a href="' + e(ask) + '">' + e(m.contactEmail) + '</a>' : '') + '.</p></div></section>');
 
-    var light = '--bg:#f6f7f9;--card:#fff;--ink:#0f172a;--dim:#475569;--faint:#8592a6;--line:#e5e9f0;--soft:#f1f4f8;--ok:#047857;--okbg:#e9f9f1;--pr:#a16207;--prbg:#fff7e0;--shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px -12px rgba(15,23,42,.12)';
-    var dark = '--bg:#0a0e16;--card:#111827;--ink:#e6ebf2;--dim:#a6b0c2;--faint:#6b7891;--line:#1f2a3a;--soft:#0f1724;--ok:#34d399;--okbg:#0a2a20;--pr:#fbbf24;--prbg:#2b2006;--shadow:0 1px 2px rgba(0,0,0,.3)';
-    var css = ':root{--acc:' + acc + ';' + light + '}' +
+    var side = (!embed && nav.length > 1) ? '<aside class="side"><nav class="snav" aria-label="Sections"><span class="slabel">On this page</span>' + nav.map(function (n) { return '<a href="#' + n[0] + '">' + trustIcon(n[2], 16) + '<span>' + e(n[1]) + '</span></a>'; }).join('') + '</nav>' +
+      (reqAll ? '<div class="sreq"><b>Need our security documents?</b><p>Ask for policies, reports and certificates in one email.</p><a class="btn sm" href="' + e(reqAll) + '">Request access</a></div>' : '') + '</aside>' : '';
+    var mnav = (!embed && nav.length > 1) ? '<nav class="mnav" aria-label="Sections"><div>' + nav.map(function (n) { return '<a href="#' + n[0] + '">' + e(n[1]) + '</a>'; }).join('') + '</div></nav>' : '';
+
+    var foot = embed
+      ? '<footer class="efoot">This page reflects ' + e(m.company) + '’s records as of ' + e(updated) + '. Certifications are shown only where a current certificate is held.</footer>'
+      : '<footer class="foot"><div class="wrap">' + (m.contactEmail ? '<div class="fcta"><div><h2>Questions about our security?</h2><p>Our security team answers directly. Found a security issue? Tell us at <a href="' + e(mail(m.company + ': security issue report')) + '">' + e(m.contactEmail) + '</a>.</p></div><a class="btn" href="' + e(ask) + '">Contact our security team ' + trustIcon('arrow', 16) + '</a></div>' : '') +
+        '<div class="fine"><span>' + logo + e(m.company) + ' Trust Center</span><span>This page reflects ' + e(m.company) + '’s records as of ' + e(updated) + '. Certifications are shown only where a current certificate is held.</span></div></div></footer>';
+
+    var light = '--bg:#FAF7F1;--card:#ffffff;--ink:#0E0E12;--dim:#4A4A55;--faint:#8A8794;--line:#E9E4DA;--soft:#F3EFE7;--ok:#0F7A55;--okbg:#E5F5EC;--pr:#A45A00;--prbg:#FDF1DD;--shadow:0 1px 0 rgba(14,14,18,.03),0 12px 32px -18px rgba(14,14,18,.22)';
+    var dark = '--bg:#0B0B0E;--card:#15151B;--ink:#F3F0EA;--dim:#B3AFBA;--faint:#77737F;--line:#26252E;--soft:#1C1B22;--ok:#4ADE9A;--okbg:#0E2A1F;--pr:#F7B955;--prbg:#2C2110;--shadow:0 1px 0 rgba(255,255,255,.03),0 16px 40px -20px rgba(0,0,0,.8)';
+    var disp = (font ? '"C365 Display",' : '') + '"Bricolage Grotesque",ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+    var css = (font ? '@font-face{font-family:"C365 Display";src:url(' + font + ') format("woff2");font-weight:200 800;font-display:swap}' : '') +
+      ':root{--acc:' + acc + ';--disp:' + disp + ';' + light + '}' +
       '@media (prefers-color-scheme:dark){:root:not([data-theme=light]){' + dark + '}}:root[data-theme=dark]{' + dark + '}' +
-      '*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:' + (embed ? 'transparent' : 'var(--bg)') + ';color:var(--ink);font:15px/1.6 ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}' +
-      '.wrap{max-width:1120px;margin:0 auto;padding:0 28px}a{color:var(--acc)}.ico{flex:none;vertical-align:middle}' +
-      '.hero{position:relative;overflow:hidden;background:#0a0f1c;color:#fff;padding:32px 0 0}' +
-      '.glow{position:absolute;inset:0;background:radial-gradient(60% 80% at 85% 10%,' + acc + '55 0%,transparent 60%),radial-gradient(50% 70% at 0% 100%,#1e3a8a40 0%,transparent 60%),linear-gradient(180deg,rgba(255,255,255,.02),transparent);pointer-events:none}' +
-      '.hero .wrap{position:relative}' +
-      '.brand{display:flex;align-items:center;gap:12px;margin-bottom:44px;flex-wrap:wrap}.brand img{max-height:40px;max-width:170px;object-fit:contain;background:#fff;border-radius:8px;padding:4px 8px}' +
-      '.mono{width:38px;height:38px;border-radius:10px;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:750;box-shadow:0 6px 18px -6px var(--acc)}.bname{font-weight:650;font-size:16px}' +
-      '.tag{font-size:11px;letter-spacing:.12em;text-transform:uppercase;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:3px 10px;color:rgba(255,255,255,.85)}' +
-      '.hgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:48px;align-items:start;padding-bottom:40px}' +
-      '.eyebrow{margin:0 0 12px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.6);font-weight:600}' +
-      '.hero h1{font-size:clamp(28px,4.2vw,46px);line-height:1.08;margin:0 0 16px;letter-spacing:-.02em;font-weight:760}.lede{color:rgba(255,255,255,.8);font-size:17.5px;max-width:58ch;margin:0 0 28px}' +
-      '.cta{display:flex;flex-wrap:wrap;gap:10px}.upd{color:rgba(255,255,255,.55);font-size:13px;margin:22px 0 0}' +
-      '.btn{display:inline-flex;align-items:center;gap:8px;background:var(--acc);color:#fff;text-decoration:none;font-weight:620;font-size:14px;padding:12px 18px;border-radius:10px;box-shadow:0 8px 20px -10px var(--acc);transition:transform .15s,box-shadow .15s}.btn:hover{transform:translateY(-1px)}' +
-      '.btn.ghost{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.3);color:#fff;box-shadow:none}' +
-      '.card .btn.ghost,section .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}.card .btn.ghost:hover{border-color:var(--acc);color:var(--acc)}.btn.sm{padding:7px 13px;font-size:13px;border-radius:8px}' +
-      '.snap{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:20px 22px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 30px 60px -30px rgba(0,0,0,.6)}' +
-      '.snaph{display:flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.7);font-weight:650;margin-bottom:14px}' +
-      '.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.snap .stat{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 14px}.snap .stat b{display:block;font-size:28px;line-height:1.1;font-weight:750;letter-spacing:-.02em}.snap .stat span{font-size:12.5px;color:rgba(255,255,255,.68)}' +
-      '.snap .stat.ok b{color:#6ee7b7}.snap .stat.prog b{color:#fcd34d}' +
-      '.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:999px;padding:4px 10px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}.chip i{width:7px;height:7px;border-radius:50%;background:#fcd34d}.chip.ok i{background:#34d399}' +
-      '.live{display:flex;align-items:center;gap:8px;margin:14px 0 0;font-size:12.5px;color:rgba(255,255,255,.72)}.dot{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,.18)}' +
-      '.subnav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line)}' +
-      '.subnav .wrap{display:flex;gap:2px;overflow-x:auto;align-items:center}.subnav a{color:var(--dim);text-decoration:none;font-size:14px;font-weight:550;padding:14px 12px;white-space:nowrap;border-bottom:2px solid transparent}.subnav a:hover{color:var(--ink);border-bottom-color:var(--acc)}' +
-      '.subnav .navcta{margin-left:auto;color:var(--acc);font-weight:650}' +
-      'main{padding:8px 0 56px}section{padding-top:48px;scroll-margin-top:56px}.shead{margin-bottom:20px}.shead.row{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}' +
-      'h2{font-size:26px;margin:0 0 6px;letter-spacing:-.02em;font-weight:720}.sub{color:var(--dim);margin:0;max-width:70ch}' +
-      '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}' +
-      '.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 24px;box-shadow:var(--shadow)}' +
-      '.card h3{font-size:16.5px;margin:0;letter-spacing:-.01em}.bh{display:flex;gap:16px;align-items:center}.bh h3{font-size:18px;margin-bottom:6px}' +
-      '.seal,.ring{position:relative;flex:none;width:56px;height:56px;display:grid;place-items:center}.seal svg,.ring svg{position:absolute;inset:0}' +
-      '.seal em,.ring em{position:relative;font-style:normal;font-size:11px;font-weight:750;letter-spacing:-.01em}' +
-      '.sring{fill:none;stroke:var(--ok);stroke-width:2;stroke-dasharray:3 3;opacity:.6}.sfill{fill:var(--okbg);stroke:var(--ok);stroke-width:1.5}.seal em{color:var(--ok)}' +
-      '.rtrack{fill:none;stroke:var(--soft);stroke-width:5}.rbar{fill:none;stroke:var(--pr);stroke-width:5;stroke-linecap:round}.ring em{color:var(--pr);font-size:12.5px}' +
-      '.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:650;border-radius:999px;padding:3px 10px}.ok .pill{background:var(--okbg);color:var(--ok)}.prog .pill{background:var(--prbg);color:var(--pr)}' +
-      '.meta{margin:18px 0 0;padding:14px 0 0;border-top:1px solid var(--line);display:grid;gap:6px;font-size:13.5px}.meta div{display:flex;gap:12px}.meta dt{flex:none;width:120px;color:var(--faint)}.meta dd{margin:0;color:var(--dim)}' +
-      '.note{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:12px;padding:14px 18px;margin-bottom:16px;color:var(--dim)}.note b{color:var(--ink)}.note .ico{color:var(--acc);margin-top:2px}' +
-      '.ah{display:flex;gap:12px;align-items:center;margin-bottom:14px}.aico{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--acc)}.acount{font-size:12.5px;color:var(--faint)}' +
-      '.ticks{list-style:none;margin:0;padding:0}.ticks li{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:14px;color:var(--dim)}.ticks li:first-child{border-top:0}.ticks b{color:var(--ink)}' +
-      '.tk{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--okbg);color:var(--ok);margin-top:2px}.tk .ico{width:13px;height:13px}' +
-      '.chk{display:inline-flex;font-size:11px;font-weight:650;color:var(--ok);background:var(--okbg);border-radius:999px;padding:1px 8px;margin-left:4px;white-space:nowrap}' +
-      '.timeline{list-style:none;margin:0;padding:0 0 0 4px}.timeline li{position:relative;display:flex;gap:20px;padding:10px 0 10px 24px}.timeline li:before{content:"";position:absolute;left:0;top:17px;width:10px;height:10px;border-radius:50%;background:var(--card);border:2px solid var(--acc)}' +
-      '.timeline li:after{content:"";position:absolute;left:5px;top:31px;bottom:-11px;width:2px;background:var(--line)}.timeline li:last-child:after{display:none}.when{flex:none;width:130px;color:var(--faint);font-size:13.5px;font-weight:600}.what{color:var(--ink)}' +
-      '.docgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}.doc{display:flex;align-items:center;gap:14px;padding:16px 18px}' +
-      '.dicon{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center}.dicon.pub{background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--acc)}.dicon.req{background:var(--soft);color:var(--dim)}' +
-      '.dname{flex:1;display:flex;flex-direction:column;font-weight:620;line-height:1.35}.muted{color:var(--faint);font-size:12.5px;font-weight:450}' +
-      '.tbl{padding:0;overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);padding:14px 22px;border-bottom:1px solid var(--line);background:var(--soft)}td{padding:14px 22px;border-bottom:1px solid var(--line);color:var(--dim);vertical-align:top}tr:last-child td{border-bottom:0}td b{color:var(--ink)}' +
-      '.loc{display:flex;gap:14px;align-items:flex-start}.loc p{margin:8px 0 0}' +
-      '.faq{display:grid;gap:10px}.faq details{padding:16px 22px}.faq summary{cursor:pointer;font-weight:620;list-style:none;display:flex;justify-content:space-between;gap:12px}.faq summary::-webkit-details-marker{display:none}.faq summary:after{content:"+";color:var(--acc);font-size:20px;line-height:1}.faq details[open] summary:after{content:"\\2013"}.faq p{color:var(--dim);margin:10px 0 0}' +
-      'footer{border-top:1px solid var(--line);color:var(--faint);font-size:12.5px;padding:24px 0 44px}footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}' +
-      '.ehead{padding:20px 0 4px}.ehead .brand{margin-bottom:12px}.ehead .bname{color:var(--ink)}.ehead .tag{color:var(--dim);border-color:var(--line)}.estats{display:flex;flex-wrap:wrap;gap:8px}.estats .stat{font-size:13px;color:var(--dim);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px}.estats .stat.ok b{color:var(--ok)}.estats .stat.prog b{color:var(--pr)}' +
-      (embed ? '.subnav{position:static}section{padding-top:32px}' : '') +
-      '@media (max-width:860px){.hgrid{grid-template-columns:1fr;gap:28px}}' +
-      '@media (max-width:600px){.wrap{padding:0 16px}.brand{margin-bottom:28px}.timeline li{flex-direction:column;gap:2px}.when{width:auto}th,td{padding:10px 14px}.meta div{flex-direction:column;gap:0}.docgrid,.grid{grid-template-columns:1fr}.subnav .navcta{display:none}}' +
-      '@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}' +
-      '@media print{.hero{background:none;color:#000}.glow{display:none}.hero .lede,.upd,.eyebrow{color:#333}.snap{background:none;border-color:#ccc;color:#000}.snap .stat span,.snaph,.live{color:#333}.cta,.subnav,.btn{display:none}.card{box-shadow:none;break-inside:avoid}body{background:#fff}section{padding-top:24px}}';
+      '*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:' + (embed ? 'transparent' : 'var(--bg)') + ';color:var(--ink);font:15.5px/1.65 ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}' +
+      '.wrap{max-width:1200px;margin:0 auto;padding:0 32px}a{color:var(--acc)}.ico{flex:none;vertical-align:middle}h1,h2,h3{font-family:var(--disp)}' +
+      /* hero */
+      '.hero{position:relative;overflow:hidden;background:#07070A;color:#F6F3EE;padding:22px 0 120px;isolation:isolate}' +
+      '.hbg{position:absolute;inset:0;z-index:-1;background:radial-gradient(900px 520px at 88% -10%,color-mix(in srgb,' + acc + ' 70%,transparent),transparent 62%),radial-gradient(700px 500px at -10% 110%,color-mix(in srgb,' + acc + ' 28%,transparent),transparent 60%),#07070A}' +
+      '.hbg:after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(ellipse 80% 70% at 70% 30%,#000 20%,transparent 75%);mask-image:radial-gradient(ellipse 80% 70% at 70% 30%,#000 20%,transparent 75%)}' +
+      '.topbar{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:22px;border-bottom:1px solid rgba(255,255,255,.08)}' +
+      '.brand{display:flex;align-items:center;gap:12px;min-width:0}.bname{font-family:var(--disp);font-weight:650;font-size:17px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.logo{display:grid;place-items:center;height:40px;padding:5px 10px;background:#fff;border-radius:10px}.logo img{max-height:30px;max-width:150px;object-fit:contain;display:block}' +
+      '.mono{flex:none;width:40px;height:40px;border-radius:11px;background:linear-gradient(145deg,color-mix(in srgb,' + acc + ' 80%,#fff),' + acc + ');color:#fff;display:grid;place-items:center;font-family:var(--disp);font-weight:750;font-size:19px;box-shadow:0 10px 24px -10px ' + acc + ',inset 0 1px 0 rgba(255,255,255,.35)}' +
+      '.sep{width:1px;height:20px;background:rgba(255,255,255,.2)}.tag{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.7);font-weight:600;white-space:nowrap}' +
+      '.hgrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:56px;align-items:center;padding-top:72px}.hgrid.solo{grid-template-columns:minmax(0,1fr)}' +
+      '.status{display:inline-flex;align-items:center;gap:10px;font-size:13px;font-weight:600;color:#D9F7E8;background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.28);border-radius:999px;padding:6px 14px 6px 12px;margin-bottom:26px}' +
+      '.status.quiet{color:rgba(255,255,255,.78);background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14)}' +
+      '.dot{position:relative;width:8px;height:8px;border-radius:50%;background:#34D399}.dot:after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid #34D399;opacity:0;animation:ping 2.4s cubic-bezier(0,0,.2,1) infinite}' +
+      '.hero h1{font-size:clamp(38px,5.6vw,72px);line-height:1.02;margin:0 0 22px;letter-spacing:-.035em;font-weight:720}.hl{background:linear-gradient(100deg,#fff 0%,color-mix(in srgb,' + acc + ' 45%,#fff) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}' +
+      '.lede{color:rgba(246,243,238,.74);font-size:clamp(16.5px,1.5vw,19px);line-height:1.6;max-width:56ch;margin:0 0 34px}' +
+      '.cta{display:flex;flex-wrap:wrap;gap:12px}.upd{color:rgba(255,255,255,.45);font-size:13px;margin:26px 0 0}' +
+      '.htext>*{animation:rise .7s cubic-bezier(.2,.7,.2,1) both}.htext>:nth-child(2){animation-delay:.06s}.htext>:nth-child(3){animation-delay:.12s}.htext>:nth-child(4){animation-delay:.18s}.htext>:nth-child(5){animation-delay:.24s}' +
+      '.hbadges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.hbadges.few{grid-template-columns:repeat(2,minmax(0,210px));justify-content:center}.hbadges.n1{grid-template-columns:minmax(0,240px)}.few .hb{padding:30px 16px 24px}' +
+      '.hb{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:22px 12px 18px;border-radius:20px;background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.025));border:1px solid rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 30px 60px -40px rgba(0,0,0,.9);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:rise .8s cubic-bezier(.2,.7,.2,1) both}' +
+      '.hb b{font-family:var(--disp);font-size:15px;font-weight:650;letter-spacing:-.01em;line-height:1.2}.hb span{font-size:12px;font-weight:650}.hb span.ok{color:#6EE7B7}.hb span.prog{color:#FCD34D}.hb.more{justify-content:center;color:rgba(255,255,255,.7)}' +
+      '.shield{display:block;filter:drop-shadow(0 12px 18px rgba(0,0,0,.35))}.sh-b{fill:url(#tcShOk)}.shield.prog .sh-b{fill:rgba(255,255,255,.06);stroke:rgba(252,211,77,.55);stroke-width:2;stroke-dasharray:5 4}' +
+      '.sh-i{fill:none;stroke:rgba(255,255,255,.35);stroke-width:1.2}.shield.prog .sh-i{stroke:rgba(255,255,255,.12)}' +
+      '.sh-p{font:700 9px/1 ui-sans-serif,-apple-system,"Segoe UI",sans-serif;letter-spacing:.08em;fill:rgba(255,255,255,.85);text-anchor:middle}' +
+      '.sh-c{font-family:var(--disp);font-weight:760;font-size:19px;letter-spacing:-.02em;fill:#fff;text-anchor:middle}.sh-c.sm{font-size:14px}.shield.prog .sh-c{fill:#FDE68A}.shield.prog .sh-p{fill:rgba(253,230,138,.8)}' +
+      '.sh-k{fill:#fff}.sh-t{fill:none;stroke:#0F7A55;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}' +
+      /* buttons */
+      '.btn{display:inline-flex;align-items:center;gap:8px;background:var(--acc);color:#fff;text-decoration:none;font-weight:650;font-size:15px;padding:14px 22px;border-radius:12px;box-shadow:0 14px 30px -14px var(--acc),inset 0 1px 0 rgba(255,255,255,.22);transition:transform .2s,box-shadow .2s,background .2s;white-space:nowrap}' +
+      '.btn:hover{transform:translateY(-2px);box-shadow:0 18px 36px -14px var(--acc),inset 0 1px 0 rgba(255,255,255,.22)}.btn .ico{transition:transform .2s}.btn:hover .ico{transform:translateX(3px)}' +
+      '.btn.glass{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);color:#fff;box-shadow:none}.btn.glass:hover{background:rgba(255,255,255,.14)}' +
+      '.btn.sm{padding:9px 15px;font-size:13.5px;border-radius:10px}.btn.line{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none}.btn.line:hover{border-color:var(--acc);color:var(--acc)}' +
+      /* stat bar overlapping the hero */
+      '.statbar{position:relative;z-index:2;margin:-64px auto 0;max-width:1136px;background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:0 40px 80px -40px rgba(14,14,18,.45),var(--shadow);padding:22px 30px 26px;animation:rise .8s .25s cubic-bezier(.2,.7,.2,1) both}' +
+      '.sblabel{display:block;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);font-weight:700;margin-bottom:10px}' +
+      '.sbrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.statbar .stat{padding:4px 24px 0;border-left:1px solid var(--line)}.statbar .stat:first-child{padding-left:0;border-left:0}' +
+      '.statbar .stat b{display:block;font-family:var(--disp);font-size:46px;line-height:1.05;font-weight:720;letter-spacing:-.04em}.statbar .stat span{font-size:13.5px;color:var(--dim)}' +
+      '.statbar .stat.ok b{color:var(--ok)}.statbar .stat.prog b{color:var(--pr)}' +
+      /* layout */
+      '.layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:64px;padding-top:40px;padding-bottom:40px}' +
+      '.side{position:relative}.snav,.sreq{position:sticky;top:24px}.snav{display:flex;flex-direction:column;gap:2px;padding-top:44px}' +
+      '.slabel{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);font-weight:700;padding:0 12px 10px}' +
+      '.snav a{display:flex;align-items:center;gap:10px;color:var(--dim);text-decoration:none;font-size:14.5px;font-weight:550;padding:9px 12px;border-radius:10px;transition:background .15s,color .15s}.snav a:hover{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}.snav a .ico{color:var(--faint)}.snav a:hover .ico{color:var(--acc)}' +
+      '.sreq{top:auto;margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}.sreq b{font-family:var(--disp);font-size:15.5px}.sreq p{margin:6px 0 14px;font-size:13.5px;color:var(--dim);line-height:1.5}' +
+      '.mnav{display:none}main{min-width:0}' +
+      'section{padding-top:56px;scroll-margin-top:24px}.shead{margin-bottom:24px}.shead.row{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}' +
+      '.snum{display:inline-block;font-family:var(--disp);font-size:13px;font-weight:700;color:var(--acc);letter-spacing:.06em;margin-bottom:8px}' +
+      'h2{font-size:clamp(28px,3vw,38px);line-height:1.1;margin:0 0 10px;letter-spacing:-.03em;font-weight:700}.sub{color:var(--dim);margin:0;max-width:64ch;font-size:16px}' +
+      '.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:26px 28px;box-shadow:var(--shadow);transition:transform .25s,box-shadow .25s,border-color .25s}' +
+      '.card h3{font-size:19px;margin:0;letter-spacing:-.02em;font-weight:680;line-height:1.25}' +
+      /* frameworks */
+      '.fwgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px}.fw:hover,.area:hover{transform:translateY(-3px);box-shadow:0 26px 50px -28px rgba(14,14,18,.35)}' +
+      '.fw.ok{border-color:color-mix(in srgb,var(--ok) 35%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--ok) 7%,var(--card)),var(--card) 55%)}' +
+      '.fwh{display:flex;gap:16px;align-items:center}.fwh h3{margin-bottom:8px}.fw .shield{filter:none}.fw .shield.prog .sh-b{fill:var(--prbg);stroke:var(--pr)}.fw .shield.prog .sh-c{fill:var(--pr)}.fw .shield.prog .sh-p{fill:var(--pr)}.fw .shield.prog .sh-i{stroke:color-mix(in srgb,var(--pr) 25%,transparent)}' +
+      '.pill{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:650;border-radius:999px;padding:4px 11px}.pd{width:7px;height:7px;border-radius:50%;background:currentColor}.ok .pill{background:var(--okbg);color:var(--ok)}.prog .pill{background:var(--prbg);color:var(--pr)}' +
+      '.bar{height:6px;border-radius:999px;background:var(--soft);margin:20px 0 0;overflow:hidden}.bar i{display:block;height:100%;width:var(--w);border-radius:inherit;background:linear-gradient(90deg,color-mix(in srgb,var(--pr) 70%,#fff),var(--pr));animation:grow 1.2s .3s cubic-bezier(.2,.7,.2,1) both}' +
+      '.meta{margin:20px 0 0;padding:16px 0 0;border-top:1px solid var(--line);display:grid;gap:8px;font-size:14px}.meta div{display:flex;gap:14px}.meta dt{flex:none;width:128px;color:var(--faint)}.meta dd{margin:0;color:var(--ink)}' +
+      /* practices */
+      '.note{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:14px;padding:16px 20px;margin-bottom:18px;color:var(--dim)}.note b{color:var(--ink)}.note .ico{color:var(--acc);margin-top:2px}' +
+      '.areas{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:18px}' +
+      '.ah{display:flex;gap:14px;align-items:center;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--line)}.aico{flex:none;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(145deg,color-mix(in srgb,var(--acc) 16%,transparent),color-mix(in srgb,var(--acc) 6%,transparent));color:var(--acc);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 18%,transparent)}.acount{font-size:13px;color:var(--faint)}' +
+      '.ticks{list-style:none;margin:0;padding:0;display:grid;gap:12px}.ticks li{display:flex;gap:12px;font-size:14.5px;color:var(--dim);line-height:1.55}.ticks b{color:var(--ink)}' +
+      '.tk{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--ok);color:#fff;margin-top:1px}' +
+      '.chk{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:650;color:var(--ok);background:var(--okbg);border-radius:999px;padding:2px 9px 2px 7px;margin-left:4px;white-space:nowrap;vertical-align:1px}' +
+      /* timeline */
+      '.timeline{list-style:none;margin:0;padding:0 0 0 6px}.timeline li{position:relative;display:flex;gap:24px;padding:12px 0 12px 30px}' +
+      '.timeline li:before{content:"";position:absolute;left:0;top:19px;width:12px;height:12px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 5px color-mix(in srgb,var(--acc) 15%,transparent)}' +
+      '.timeline li:after{content:"";position:absolute;left:5px;top:36px;bottom:-14px;width:2px;background:linear-gradient(var(--line),var(--line))}.timeline li:last-child:after{display:none}' +
+      '.when{flex:none;width:150px;color:var(--ink);font-family:var(--disp);font-weight:650;font-size:15px}.what{color:var(--dim)}' +
+      /* documents */
+      '.list{padding:6px 10px}.doc{display:flex;align-items:center;gap:16px;padding:14px 16px;border-radius:14px;transition:background .15s}.doc+.doc{border-top:1px solid var(--line)}.doc:hover{background:var(--soft)}' +
+      '.dicon{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center}.dicon.pub{background:color-mix(in srgb,var(--acc) 13%,transparent);color:var(--acc)}.dicon.req{background:var(--soft);color:var(--dim);box-shadow:inset 0 0 0 1px var(--line)}' +
+      '.dname{flex:1;display:flex;flex-direction:column;font-weight:650;line-height:1.35}.muted{color:var(--faint);font-size:13px;font-weight:450}' +
+      /* table, privacy, faq */
+      '.tbl{padding:0;overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14.5px}th{text-align:left;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);padding:16px 24px;border-bottom:1px solid var(--line)}td{padding:16px 24px;border-bottom:1px solid var(--line);color:var(--dim);vertical-align:middle}tr:last-child td{border-bottom:0}td b{color:var(--ink)}' +
+      '.sp{display:flex;align-items:center;gap:12px}.spm{flex:none;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:var(--soft);color:var(--ink);font-family:var(--disp);font-weight:700;box-shadow:inset 0 0 0 1px var(--line)}' +
+      '.loc{display:flex;gap:18px;align-items:flex-start}.locl{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);font-weight:700;margin-top:2px}.loc p{margin:6px 0 0;font-size:16px;color:var(--dim)}.loc b{color:var(--ink)}' +
+      '.faq{display:grid;gap:12px}.faq details{padding:20px 26px}.faq summary{cursor:pointer;font-weight:650;font-size:16px;list-style:none;display:flex;justify-content:space-between;gap:12px}.faq summary::-webkit-details-marker{display:none}.faq summary:after{content:"+";color:var(--acc);font-size:22px;line-height:1;transition:transform .2s}.faq details[open] summary:after{transform:rotate(45deg)}.faq p{color:var(--dim);margin:12px 0 0}' +
+      /* footer */
+      '.foot{background:#07070A;color:#F6F3EE;margin-top:72px;padding:64px 0 36px;position:relative;overflow:hidden}.foot:before{content:"";position:absolute;inset:0;background:radial-gradient(600px 300px at 90% 0%,color-mix(in srgb,' + acc + ' 35%,transparent),transparent 70%);pointer-events:none}.foot .wrap{position:relative}' +
+      '.fcta{display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap;padding-bottom:40px;border-bottom:1px solid rgba(255,255,255,.1)}.fcta h2{color:#fff;margin:0 0 6px}.fcta p{margin:0;color:rgba(255,255,255,.66)}.fcta a:not(.btn){color:#fff}' +
+      '.fine{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:24px;font-size:13px;color:rgba(255,255,255,.5)}.fine>span:first-child{display:flex;align-items:center;gap:10px;color:rgba(255,255,255,.8);font-weight:600}.fine .mono{width:26px;height:26px;font-size:13px;border-radius:7px}.fine .logo{height:28px;padding:3px 7px}.fine .logo img{max-height:20px}' +
+      /* embed */
+      '.ehead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 0 20px}.ehead .bname{color:var(--ink)}.ehead .sep{background:var(--line)}.ehead .tag{color:var(--faint)}.ehead .status{margin:0;color:var(--ok);background:var(--okbg);border-color:color-mix(in srgb,var(--ok) 30%,transparent)}.ehead .status.quiet{color:var(--dim);background:var(--soft);border-color:var(--line)}' +
+      '.efoot{color:var(--faint);font-size:12.5px;padding:28px 0 8px}' +
+      (embed ? '.wrap{padding:0 4px}.statbar{margin:0 0 8px;animation:none}section{padding-top:40px}' : '') +
+      '@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}@keyframes grow{from{width:0}}@keyframes ping{0%{transform:scale(.6);opacity:.9}80%,100%{transform:scale(2.2);opacity:0}}' +
+      '@media (max-width:1020px){.layout{grid-template-columns:minmax(0,1fr);gap:0;padding-top:8px}.side{display:none}.mnav{display:block;position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line);margin-top:24px}.mnav div{display:flex;gap:4px;overflow-x:auto;max-width:1200px;margin:0 auto;padding:0 24px}.mnav a{color:var(--dim);text-decoration:none;font-size:14px;font-weight:600;padding:14px 10px;white-space:nowrap}.mnav a:hover{color:var(--acc)}}' +
+      '@media (max-width:900px){.hgrid{grid-template-columns:minmax(0,1fr);gap:40px;padding-top:48px}.hero{padding-bottom:100px}}' +
+      '@media (max-width:600px){.wrap{padding:0 18px}.topbar .btn,.sep,.tag{display:none}.hbadges{grid-template-columns:repeat(2,minmax(0,1fr))}.statbar{margin:-56px 14px 0;padding:18px 20px}.sbrow{grid-template-columns:1fr 1fr;gap:16px 0}.statbar .stat{padding:0 14px}.statbar .stat:nth-child(odd){padding-left:0;border-left:0}.statbar .stat b{font-size:36px}' +
+        '.card{padding:20px}.areas,.fwgrid{grid-template-columns:minmax(0,1fr)}.timeline li{flex-direction:column;gap:2px}.when{width:auto}th,td{padding:12px 14px}.meta div{flex-direction:column;gap:0}.doc{flex-wrap:wrap;padding:14px 8px}.btn{white-space:normal}}' +
+      '@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}}' +
+      '@media print{.hero{background:none;color:#000;padding-bottom:20px}.hbg,.foot:before{display:none}.hero .lede,.upd,.tag{color:#333}.hl{color:#000;background:none}.hb{background:none;border-color:#ccc;color:#000;box-shadow:none}.status{color:#000;border-color:#ccc;background:none}.shield{filter:none}.shield.prog .sh-c,.shield.prog .sh-p{fill:#A45A00}.cta,.side,.mnav,.btn,.fcta{display:none}.layout{grid-template-columns:1fr}.statbar{margin:0;box-shadow:none}.card{box-shadow:none;break-inside:avoid}body{background:#fff}.foot{background:none;color:#333}.fine{color:#333}section{padding-top:24px}*{animation:none!important}}';
 
     var desc = 'Security, privacy and compliance at ' + m.company;
     var url = /^https:\/\/[^\s"<>]+$/i.test(m.publicUrl || '') ? m.publicUrl : '';
+    var defs = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="tcShOk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34D399"/><stop offset="1" stop-color="#047857"/></linearGradient></defs></svg>';
     return '<!DOCTYPE html><html lang="en"' + (theme ? ' data-theme="' + theme + '"' : '') + '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + e(m.company) + ' Trust Center</title>' +
-      '<meta name="description" content="' + e(desc) + '"><meta property="og:type" content="website"><meta property="og:title" content="' + e(m.company + ' Trust Center') + '"><meta property="og:description" content="' + e(m.tagline || desc) + '">' + (url ? '<meta property="og:url" content="' + e(url) + '">' : '') +
-      (embed ? '<base target="_blank">' : '') + '<style>' + css + '</style></head><body>' +
-      head + navHtml + '<main class="wrap">' + sec.join('') + '</main>' +
-      '<footer><div class="wrap"><span>This page reflects ' + e(m.company) + '’s records as of ' + e(trustDate(m.generated, true)) + '. Certifications are shown only where a current certificate is held.</span>' + (m.contactEmail ? '<span>Found a security issue? Tell us at <a href="' + e(mail(m.company + ': security issue report')) + '">' + e(m.contactEmail) + '</a>.</span>' : '') + '</div></footer></body></html>';
+      '<meta name="description" content="' + e(desc) + '"><meta name="theme-color" content="#07070A"><meta property="og:type" content="website"><meta property="og:title" content="' + e(m.company + ' Trust Center') + '"><meta property="og:description" content="' + e(m.tagline || desc) + '">' + (url ? '<meta property="og:url" content="' + e(url) + '">' : '') +
+      (embed ? '<base target="_blank">' : '') + '<style>' + css + '</style></head><body>' + defs +
+      (embed
+        ? '<div class="wrap">' + head + statbar + '<main>' + sec.join('') + '</main>' + foot + '</div>'
+        : head + '<div class="wrap">' + statbar + '</div>' + mnav + '<div class="wrap layout">' + side + '<main>' + sec.join('') + '</main></div>' + foot) +
+      '</body></html>';
   }
 
   /* A small badge for the client's own website footer or security page:

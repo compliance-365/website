@@ -131,6 +131,29 @@ describe('trust center: on the client website', () => {
     for (const h of [page, embed]) assert.ok(!/<script|<link |@import|src="http/i.test(h), 'still self-contained');
     assert.equal(L.trustCenterModel(base({ publicUrl: 'http://a.example/' })).publicUrl, '', 'only https addresses are kept');
   });
+  test('the display font is built into the file, never fetched', () => {
+    const m = L.trustCenterModel(base({ frameworks: [{ fw: 'iso27001', name: 'ISO 27001', pct: 50, pursued: true }] }));
+    const withFont = L.trustCenterHtml(m, { font: 'data:font/woff2;base64,AAAA' });
+    assert.match(withFont, /@font-face\{font-family:"C365 Display";src:url\(data:font\/woff2;base64,AAAA\)/);
+    for (const bad of ['https://evil.example/f.woff2', 'data:font/woff2;base64,AA)}body{x', 'data:text/html;base64,AAAA']) {
+      assert.ok(!/@font-face/.test(L.trustCenterHtml(m, { font: bad })), 'only a woff2 data URL is accepted: ' + bad);
+    }
+    assert.ok(!/@font-face/.test(L.trustCenterHtml(m)), 'no font, system fallback');
+  });
+  test('the hero shows a shield per standard, ticked only when certified', () => {
+    const fws = [{ fw: 'iso27001', name: 'ISO 27001', pct: 90, pursued: true }, { fw: 'essential8', name: 'Essential Eight', pct: 40, pursued: true }, { fw: 'dispirap', name: 'DISP / IRAP', pct: 20, pursued: true }];
+    const html = L.trustCenterHtml(L.trustCenterModel(base({ frameworks: fws, certs: { iso27001: { issued: '2026-01-10', expires: '2029-01-09' } } })));
+    const hero = html.slice(html.indexOf('class="hbadges'), html.indexOf('</header>'));
+    assert.equal((hero.match(/class="shield ok"/g) || []).length, 1);
+    assert.equal((hero.match(/class="shield prog"/g) || []).length, 2);
+    assert.equal((hero.match(/class="sh-k"/g) || []).length, 1, 'one tick, on the certified standard');
+    assert.match(hero, />E8</);
+    assert.match(hero, />DISP</);
+    assert.match(hero, /Certified<\/span>/);
+    assert.match(hero, /40% implemented/);
+    assert.match(html, /class="side"[\s\S]*On this page/, 'a side menu on the full page');
+    assert.ok(!/class="side"/.test(L.trustCenterHtml(L.trustCenterModel(base({ frameworks: fws })), { embed: true })), 'no side menu when embedded');
+  });
   test('theme override, document request emails and activity order', () => {
     const m = L.trustCenterModel(base({ documents: [{ name: 'Pen test summary' }, { name: 'Policy' }], activity: { monitoring: true, internalAudit: '2026-03-01', training: '2026-09-01' } }));
     assert.match(L.trustCenterHtml(m, { theme: 'dark' }), /<html lang="en" data-theme="dark">/);

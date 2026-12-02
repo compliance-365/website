@@ -15067,6 +15067,7 @@ function showModal(opts) {
     }
     renderTrustPublish();
     App.previewTrustCenter();
+    if (!tcFont.data) loadTrustFont().then(function () { if (tcFont.data && document.getElementById('tcPreview')) App.previewTrustCenter(); });
   }
 
   /* Preview choices (what the reader's screen looks like). Viewing only:
@@ -15147,7 +15148,34 @@ function showModal(opts) {
     };
   }
   function trustCenterPage(opts) {
-    return window.CheckpointLib.trustCenterHtml(window.CheckpointLib.trustCenterModel(trustCenterInput()), opts);
+    return window.CheckpointLib.trustCenterHtml(window.CheckpointLib.trustCenterModel(trustCenterInput()), Object.assign({ font: tcFont.data }, opts || {}));
+  }
+  /* The Trust Center page carries Checkpoint's display face (Bricolage
+     Grotesque) inside the file as a data URL, so it looks the same on any
+     web host and still makes no outside request. The font's address is
+     read from this app's own stylesheet, because the build renames it. */
+  var tcFont = { data: '', loading: null };
+  function loadTrustFont() {
+    if (tcFont.data || tcFont.loading) return tcFont.loading || Promise.resolve();
+    var href = 'fonts/bricolage.woff2';
+    try {
+      Array.prototype.forEach.call(document.styleSheets, function (sh) {
+        var rules; try { rules = sh.cssRules; } catch (e) { return; }
+        Array.prototype.forEach.call(rules || [], function (r) {
+          if (r.type === 5 && /Bricolage/i.test(r.cssText)) {
+            var mm = /url\(["']?([^"')]+\.woff2)["']?\)/.exec(r.cssText);
+            if (mm) href = new URL(mm[1], sh.href || location.href).href;
+          }
+        });
+      });
+    } catch (e) { /* fall back to the default path */ }
+    tcFont.loading = fetch(href).then(function (r) { if (!r.ok) throw new Error('font ' + r.status); return r.blob(); }).then(function (b) {
+      return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res(String(fr.result || '')); }; fr.onerror = function () { res(''); }; fr.readAsDataURL(b); });
+    }).then(function (url) {
+      var b64 = String(url).split(',')[1] || '';
+      if (b64) tcFont.data = 'data:font/woff2;base64,' + b64;
+    }).catch(function () { /* the page falls back to the system font */ }).then(function () { tcFont.loading = null; });
+    return tcFont.loading;
   }
 
   function renderAuditorPack() {
@@ -25264,17 +25292,20 @@ function showModal(opts) {
     },
     /* Opens the page on its own, at full size. A blob page with no
        scripts in it, so it cannot reach this app. */
-    openTrustCenterTab: function () {
+    openTrustCenterTab: async function () {
+      await loadTrustFont();
       var url = URL.createObjectURL(new Blob([trustCenterPage({ theme: tcPrev.theme === 'auto' ? '' : tcPrev.theme, embed: tcPrev.variant === 'embed' })], { type: 'text/html;charset=utf-8' }));
       var w = window.open(url, '_blank', 'noopener');
       if (!w) toast('Your browser blocked the new tab. Use Download page instead.');
       setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
     },
-    downloadTrustCenter: function () {
+    downloadTrustCenter: async function () {
+      await loadTrustFont();
       downloadBlob('trust-center-' + new Date().toISOString().slice(0, 10) + '.html', new Blob([trustCenterPage()], { type: 'text/html;charset=utf-8' }));
       toast('Trust Center page downloaded');
     },
-    downloadTrustWebsiteFiles: function () {
+    downloadTrustWebsiteFiles: async function () {
+      await loadTrustFont();
       downloadBlob('index.html', new Blob([trustCenterPage()], { type: 'text/html;charset=utf-8' }));
       setTimeout(function () { downloadBlob('embed.html', new Blob([trustCenterPage({ embed: true })], { type: 'text/html;charset=utf-8' })); }, 400);
       try { audit('Trust Center website files downloaded', 'Document', 'index.html, embed.html', '', 'Sections: ' + TRUST_CENTER_TOGGLES.filter(function (t) { return tcOn(t.key); }).map(function (t) { return t.label; }).join(', ')); } catch (e) { warn(e); }
@@ -25283,7 +25314,8 @@ function showModal(opts) {
     /* A print-ready copy for a customer's procurement team: the light
        version of the page, printed from a hidden frame. The frame may
        not run scripts; only this app calls print() on it. */
-    printTrustCenter: function () {
+    printTrustCenter: async function () {
+      await loadTrustFont();
       var old = document.getElementById('tcPrintFrame');
       if (old) old.remove();
       var f = document.createElement('iframe');
@@ -25301,6 +25333,7 @@ function showModal(opts) {
       if (Store.kind === 'demo') { toast('Saving files isn\'t available in demo mode. Use Preview to see the page.'); App.previewTrustCenter(); return; }
       busy(true);
       try {
+        await loadTrustFont();
         var html = trustCenterPage();
         var filename = 'trust-center-' + new Date().toISOString().slice(0, 10) + '.html';
         var file = new File([html], filename, { type: 'text/html;charset=utf-8' });
