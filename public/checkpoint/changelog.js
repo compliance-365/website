@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.211.0',
+    date: '2026-12-02',
+    entries: [
+      'Trust Center: put it on your own website. Set the page address, download two files (the full page and a compact version for embedding), upload them to a folder on your site, then copy a ready-made badge for your footer. The badge names only the standards you are certified to. An embed code lets you place the page inside an existing Security page instead. Nothing is published by Checkpoint: you choose what goes on your site.',
+      'Trust Center: a new premium design. A bold dark header with your logo, big headline type in Checkpoint\u2019s display font (built into the file), and a shield for each standard: solid with a tick when you hold a current certificate, outlined with your progress when you are working towards it. An \u201cAt a glance\u201d bar counts only what the page goes on to show. A side menu follows the reader down the page, practice areas get icons, documents show which are public and which are on request with a pre-filled request email, and the page ends with a clear \u201cQuestions about our security?\u201d contact. Gentle motion, switched off for readers who prefer reduced motion.',
+      'Trust Center: a live preview that updates as you switch sections on and off. View it as a desktop, tablet or phone, in light or dark, as the full page or the embedded version, or open it in a new tab. Download the page, or save it as a PDF for a customer\u2019s procurement team.'
+    ]
+  },
+  {
     version: '1.210.0',
     date: '2026-12-02',
     entries: [

@@ -15048,6 +15048,7 @@ function showModal(opts) {
     setVal('tcContactEmail', 'trustCenterContactEmail');
     setVal('tcTagline', 'trustCenterTagline');
     setVal('tcDataLocation', 'trustCenterDataLocation');
+    setVal('tcPublicUrl', 'trustCenterPublicUrl');
 
     var dRows = document.getElementById('tcDocRows');
     if (dRows) {
@@ -15064,6 +15065,44 @@ function showModal(opts) {
         return '<div class="d-kv"><span>' + esc(v.name) + ' <span class="src">— ' + esc(v.service) + '</span></span><button class="toggle' + (v.publicListed ? ' on' : '') + '" role="switch" aria-checked="' + (v.publicListed ? 'true' : 'false') + '" aria-label="' + esc(v.name + ' publicly listed') + '" data-action="App.toggleVendorPublicListed" data-id="' + v.id + '"></button></div>';
       }).join('') : '<p style="color:var(--paper-faint);font-size:var(--fs-2)">No suppliers in the register yet.</p>';
     }
+    renderTrustPublish();
+    App.previewTrustCenter();
+    if (!tcFont.data) loadTrustFont().then(function () { if (tcFont.data && document.getElementById('tcPreview')) App.previewTrustCenter(); });
+  }
+
+  /* Preview choices (what the reader's screen looks like). Viewing only:
+     nothing here is saved. */
+  var tcPrev = { device: 'desktop', theme: 'auto', variant: 'page' };
+  var tcBadgeStyle = 'light';
+  var TC_DEVICES = { desktop: { label: 'Desktop', w: '100%', h: 760 }, tablet: { label: 'Tablet', w: '820px', h: 760 }, phone: { label: 'Phone', w: '390px', h: 760 } };
+
+  /* "Put it on your website": the recommended route (host the page on
+     your own site, add the badge) plus the optional iframe embed. */
+  function renderTrustPublish() {
+    var el = document.getElementById('tcPublish');
+    if (!el) return;
+    var L = window.CheckpointLib;
+    var m = L.trustCenterModel(trustCenterInput());
+    var url = m.publicUrl;
+    var badge = L.trustBadgeHtml(m, url, tcBadgeStyle);
+    var embed = L.trustEmbedSnippet(m, url);
+    var seg = function (cur, opts, action) {
+      return '<span class="tc-seg" role="group">' + opts.map(function (o) { return '<button class="' + (o[0] === cur ? 'on' : '') + '" aria-pressed="' + (o[0] === cur ? 'true' : 'false') + '" data-action="' + action + '" data-id="' + o[0] + '">' + esc(o[1]) + '</button>'; }).join('') + '</span>';
+    };
+    el.innerHTML = '<h3>Put it on your website</h3>' +
+      '<p class="src" style="margin:4px 0 14px">Recommended: host the page on your own website and add the badge to your site footer. The page is one file with no scripts and no outside requests, so it works on any web host and passes strict security settings. Your records stay in your Microsoft 365; only what is switched on here is published.</p>' +
+      '<ol class="tc-steps">' +
+        '<li><b>Set the page address.</b> Where the page will live, for example <code>https://yourcompany.com/trust/</code> or <code>https://trust.yourcompany.com/</code>. ' + (url ? 'Currently <b>' + esc(url) + '</b>.' : '<span style="color:var(--warn,#d97706)">Not set yet: add it under Page details below.</span>') + '</li>' +
+        '<li><b>Download the website files</b> and upload both to that folder: <code>index.html</code> (the full page) and <code>embed.html</code> (a compact version for embedding). <div style="margin-top:8px"><button class="btn sm" data-action="App.downloadTrustWebsiteFiles">Download website files</button></div></li>' +
+        '<li><b>Add the badge</b> to your site footer or security page. It names only the standards you are certified to.' +
+          (badge ? '<div class="tc-badge-row"><div class="tc-badge-stage ' + tcBadgeStyle + '" id="tcBadgePreview">' + badge + '</div>' + seg(tcBadgeStyle, [['light', 'Light'], ['dark', 'Dark']], 'App.setTrustBadgeStyle') + '</div>' +
+            '<textarea class="mini tc-code" id="tcBadgeCode" readonly rows="3" aria-label="Badge code">' + esc(badge) + '</textarea><button class="btn ghost sm" data-action="App.copyEl" data-id="tcBadgeCode">Copy badge code</button>'
+            : '<div class="src" style="margin-top:6px">The badge code appears once the page address is set.</div>') + '</li>' +
+        '<li><b>Optional: embed it in an existing page</b> (for example your Security page) instead of linking to it.' +
+          (embed ? '<textarea class="mini tc-code" id="tcEmbedCode" readonly rows="2" aria-label="Embed code">' + esc(embed) + '</textarea><button class="btn ghost sm" data-action="App.copyEl" data-id="tcEmbedCode">Copy embed code</button>'
+            : '<div class="src" style="margin-top:6px">The embed code appears once the page address is set.</div>') + '</li>' +
+      '</ol>' +
+      '<p class="src" style="margin-top:12px">The page is a snapshot dated the day you download it. When your certifications, practices or documents change, download the files again and replace them. Checkpoint does not update your website for you.</p>';
   }
 
   /* Everything trustCenterModel() needs, read from S. */
@@ -15085,6 +15124,7 @@ function showModal(opts) {
       tagline: (S.settings && S.settings.trustCenterTagline) || '',
       contactEmail: (S.settings && S.settings.trustCenterContactEmail) || '',
       dataLocation: (S.settings && S.settings.trustCenterDataLocation) || '',
+      publicUrl: (S.settings && S.settings.trustCenterPublicUrl) || '',
       logoUrl: (S.settings && S.settings.clientLogoUrl) || '',
       accent: clientBrandColor(),
       show: { certs: tcOn('trustCenterShowCerts'), pct: tcOn('trustCenterShowSoaPct'), programme: tcOn('trustCenterShowProgramme'), posture: tcOn('trustCenterShowPosture'), activity: tcOn('trustCenterShowActivity'), documents: tcOn('trustCenterShowDocuments'), subprocessors: tcOn('trustCenterShowSubProcessors'), faq: tcOn('trustCenterShowFaq') },
@@ -15107,8 +15147,35 @@ function showModal(opts) {
       posture: last ? { score: last.score, automated: !!(auto && window.CheckpointLib.daysBetweenDateStr(auto.date, today) <= 7) } : null
     };
   }
-  function trustCenterPage() {
-    return window.CheckpointLib.trustCenterHtml(window.CheckpointLib.trustCenterModel(trustCenterInput()));
+  function trustCenterPage(opts) {
+    return window.CheckpointLib.trustCenterHtml(window.CheckpointLib.trustCenterModel(trustCenterInput()), Object.assign({ font: tcFont.data }, opts || {}));
+  }
+  /* The Trust Center page carries Checkpoint's display face (Bricolage
+     Grotesque) inside the file as a data URL, so it looks the same on any
+     web host and still makes no outside request. The font's address is
+     read from this app's own stylesheet, because the build renames it. */
+  var tcFont = { data: '', loading: null };
+  function loadTrustFont() {
+    if (tcFont.data || tcFont.loading) return tcFont.loading || Promise.resolve();
+    var href = 'fonts/bricolage.woff2';
+    try {
+      Array.prototype.forEach.call(document.styleSheets, function (sh) {
+        var rules; try { rules = sh.cssRules; } catch (e) { return; }
+        Array.prototype.forEach.call(rules || [], function (r) {
+          if (r.type === 5 && /Bricolage/i.test(r.cssText)) {
+            var mm = /url\(["']?([^"')]+\.woff2)["']?\)/.exec(r.cssText);
+            if (mm) href = new URL(mm[1], sh.href || location.href).href;
+          }
+        });
+      });
+    } catch (e) { /* fall back to the default path */ }
+    tcFont.loading = fetch(href).then(function (r) { if (!r.ok) throw new Error('font ' + r.status); return r.blob(); }).then(function (b) {
+      return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res(String(fr.result || '')); }; fr.onerror = function () { res(''); }; fr.readAsDataURL(b); });
+    }).then(function (url) {
+      var b64 = String(url).split(',')[1] || '';
+      if (b64) tcFont.data = 'data:font/woff2;base64,' + b64;
+    }).catch(function () { /* the page falls back to the system font */ }).then(function () { tcFont.loading = null; });
+    return tcFont.loading;
   }
 
   function renderAuditorPack() {
@@ -25143,13 +25210,17 @@ function showModal(opts) {
         trustCenterCompanyName: document.getElementById('tcCompanyName').value.trim(),
         trustCenterContactEmail: document.getElementById('tcContactEmail').value.trim(),
         trustCenterTagline: document.getElementById('tcTagline').value.trim().slice(0, 300),
-        trustCenterDataLocation: document.getElementById('tcDataLocation').value.trim().slice(0, 120)
+        trustCenterDataLocation: document.getElementById('tcDataLocation').value.trim().slice(0, 120),
+        trustCenterPublicUrl: ((document.getElementById('tcPublicUrl') || {}).value || '').trim().slice(0, 300)
       };
       if (vals.trustCenterContactEmail && !isValidEmail(vals.trustCenterContactEmail)) { toast('Enter a valid contact email, or leave it blank.', 'error'); return; }
+      if (vals.trustCenterPublicUrl && !/^https:\/\/[^\s"'<>]+$/i.test(vals.trustCenterPublicUrl)) { toast('The page address must start with https://, or leave it blank.', 'error'); return; }
       busy(true);
       try { for (var k in vals) { S.settings[k] = vals[k]; await Store.setSetting(k, vals[k]); } } catch (e) { warn(e); }
       busy(false);
       toast('Trust Center settings saved');
+      renderTrustPublish();
+      App.previewTrustCenter();
     },
 
     addTrustDoc: async function () {
@@ -25196,14 +25267,73 @@ function showModal(opts) {
     previewTrustCenter: function () {
       var el = document.getElementById('tcResult');
       if (!el) return;
-      el.innerHTML = '<div class="card"><h3>Preview</h3><p class="src" style="margin:4px 0 10px">Exactly what readers will see. Nothing is published until you generate the page and share it.</p><iframe id="tcPreview" title="Trust Center preview" sandbox="" style="width:100%;height:720px;border:1px solid var(--line);border-radius:var(--r-sm);background:#fff"></iframe></div>';
-      document.getElementById('tcPreview').srcdoc = trustCenterPage();
+      var dev = TC_DEVICES[tcPrev.device] || TC_DEVICES.desktop;
+      var seg = function (key, opts) {
+        return '<span class="tc-seg" role="group" aria-label="' + esc(key) + '">' + opts.map(function (o) { var on = tcPrev[key] === o[0]; return '<button class="' + (on ? 'on' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '" data-action="App.setTrustPreview" data-id="' + key + ':' + o[0] + '">' + esc(o[1]) + '</button>'; }).join('') + '</span>';
+      };
+      el.innerHTML = '<div class="card tc-preview"><div class="tc-prevbar"><div><h3>Live preview</h3><p class="src" style="margin:2px 0 0">Exactly what readers will see. It updates as you change what is shown. Nothing is published until you put it on your website.</p></div>' +
+        '<div class="tc-prevctl">' + seg('device', [['desktop', 'Desktop'], ['tablet', 'Tablet'], ['phone', 'Phone']]) + seg('theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]) + seg('variant', [['page', 'Full page'], ['embed', 'Embedded']]) +
+        '<button class="btn ghost sm" data-action="App.openTrustCenterTab">Open in a new tab</button></div></div>' +
+        '<div class="tc-stage ' + esc(tcPrev.device) + '"><div class="tc-device" style="width:' + dev.w + '"><div class="tc-chrome" aria-hidden="true"><i></i><i></i><i></i><span>' + esc((trustCenterInput().publicUrl || 'yourcompany.com/trust/').replace(/^https:\/\//, '')) + (tcPrev.variant === 'embed' ? 'embed.html' : '') + '</span></div>' +
+        '<iframe id="tcPreview" title="Trust Center preview" sandbox="" style="width:100%;height:' + dev.h + 'px;border:0;display:block;background:' + (tcPrev.variant === 'embed' ? 'var(--ink-2,#fff)' : '#fff') + '"></iframe></div></div></div>';
+      document.getElementById('tcPreview').srcdoc = trustCenterPage({ theme: tcPrev.theme === 'auto' ? '' : tcPrev.theme, embed: tcPrev.variant === 'embed' });
+    },
+    setTrustPreview: function (v) {
+      var parts = String(v || '').split(':');
+      var allowed = { device: ['desktop', 'tablet', 'phone'], theme: ['auto', 'light', 'dark'], variant: ['page', 'embed'] };
+      if (!allowed[parts[0]] || allowed[parts[0]].indexOf(parts[1]) < 0) return;
+      tcPrev[parts[0]] = parts[1];
+      App.previewTrustCenter();
+    },
+    setTrustBadgeStyle: function (v) {
+      if (v !== 'light' && v !== 'dark') return;
+      tcBadgeStyle = v;
+      renderTrustPublish();
+    },
+    /* Opens the page on its own, at full size. A blob page with no
+       scripts in it, so it cannot reach this app. */
+    openTrustCenterTab: async function () {
+      await loadTrustFont();
+      var url = URL.createObjectURL(new Blob([trustCenterPage({ theme: tcPrev.theme === 'auto' ? '' : tcPrev.theme, embed: tcPrev.variant === 'embed' })], { type: 'text/html;charset=utf-8' }));
+      var w = window.open(url, '_blank', 'noopener');
+      if (!w) toast('Your browser blocked the new tab. Use Download page instead.');
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    },
+    downloadTrustCenter: async function () {
+      await loadTrustFont();
+      downloadBlob('trust-center-' + new Date().toISOString().slice(0, 10) + '.html', new Blob([trustCenterPage()], { type: 'text/html;charset=utf-8' }));
+      toast('Trust Center page downloaded');
+    },
+    downloadTrustWebsiteFiles: async function () {
+      await loadTrustFont();
+      downloadBlob('index.html', new Blob([trustCenterPage()], { type: 'text/html;charset=utf-8' }));
+      setTimeout(function () { downloadBlob('embed.html', new Blob([trustCenterPage({ embed: true })], { type: 'text/html;charset=utf-8' })); }, 400);
+      try { audit('Trust Center website files downloaded', 'Document', 'index.html, embed.html', '', 'Sections: ' + TRUST_CENTER_TOGGLES.filter(function (t) { return tcOn(t.key); }).map(function (t) { return t.label; }).join(', ')); } catch (e) { warn(e); }
+      toast('Downloaded index.html and embed.html. Upload both to the same folder on your website.');
+    },
+    /* A print-ready copy for a customer's procurement team: the light
+       version of the page, printed from a hidden frame. The frame may
+       not run scripts; only this app calls print() on it. */
+    printTrustCenter: async function () {
+      await loadTrustFont();
+      var old = document.getElementById('tcPrintFrame');
+      if (old) old.remove();
+      var f = document.createElement('iframe');
+      f.id = 'tcPrintFrame';
+      f.setAttribute('sandbox', 'allow-same-origin allow-modals');
+      f.setAttribute('aria-hidden', 'true');
+      f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+      f.onload = function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('Could not open the print dialog. Use Download page, open it and print to PDF.'); } };
+      document.body.appendChild(f);
+      f.srcdoc = trustCenterPage({ theme: 'light' });
+      toast('Choose "Save as PDF" in the print dialog');
     },
 
     generateTrustCenter: async function () {
       if (Store.kind === 'demo') { toast('Saving files isn\'t available in demo mode. Use Preview to see the page.'); App.previewTrustCenter(); return; }
       busy(true);
       try {
+        await loadTrustFont();
         var html = trustCenterPage();
         var filename = 'trust-center-' + new Date().toISOString().slice(0, 10) + '.html';
         var file = new File([html], filename, { type: 'text/html;charset=utf-8' });
@@ -25213,7 +25343,7 @@ function showModal(opts) {
         toast('Trust Center page generated');
         App.previewTrustCenter();
         var el = document.getElementById('tcResult');
-        if (el) el.insertAdjacentHTML('afterbegin', '<div class="card" style="margin-bottom:12px"><h3>Generated</h3><p style="font-size:var(--fs-2);color:var(--paper-dim)">Saved to Documents \u2192 Trust Center as <b>' + esc(filename) + '</b>.' + (uploaded && uploaded.webUrl && isSafeUrl(uploaded.webUrl) ? ' <a class="lnk" href="' + esc(uploaded.webUrl) + '" target="_blank" rel="noopener">Open it</a>.' : '') + ' To publish it, host the file on your website (for example trust.yourcompany.com) or share it from SharePoint with "Anyone with the link".</p></div>');
+        if (el) el.insertAdjacentHTML('afterbegin', '<div class="card" style="margin-bottom:12px"><h3>Saved</h3><p style="font-size:var(--fs-2);color:var(--paper-dim)">A dated copy is in Documents \u2192 Trust Center as <b>' + esc(filename) + '</b>.' + (uploaded && uploaded.webUrl && isSafeUrl(uploaded.webUrl) ? ' <a class="lnk" href="' + esc(uploaded.webUrl) + '" target="_blank" rel="noopener">Open it</a>.' : '') + ' Keep it as a record of what you published. To publish, use Put it on your website below.</p></div>');
       } catch (e) { warn(e); }
       busy(false);
     },

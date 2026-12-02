@@ -1644,11 +1644,15 @@
 
     <!-- TRUST CENTER -->
     <section class="view" id="v-trustcenter">
-      <div class="vhead"><div class="rule"></div><h1>Trust Center</h1><p>A public page for your customers and prospects: the standards you hold or are working towards, your security practices, programme activity, documents they can request, and (if you choose) your sub-processors. Every statement is taken from your own records; nothing is claimed that they do not evidence. Checkpoint generates the page as one self-contained file. <b>Publishing it is your decision</b>: host it on your website or share it from SharePoint.</p></div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
-        <button class="btn" data-action="App.previewTrustCenter">Preview</button>
-        <button class="btn ghost" data-action="App.generateTrustCenter">Generate and save to Documents</button>
+      <div class="vhead"><div class="rule"></div><h1>Trust Center</h1><p>A public page for your customers and prospects: the standards you hold or are working towards, your security practices, programme activity, documents they can request, and (if you choose) your sub-processors. Every statement is taken from your own records; nothing is claimed that they do not evidence. <b>Publishing it is your decision</b>: Checkpoint never publishes anything itself. You put the page on your own website and add a badge that links to it.</p></div>
+      <div class="tc-actions">
+        <button class="btn" data-action="App.previewTrustCenter">Refresh preview</button>
+        <button class="btn ghost" data-action="App.downloadTrustCenter">Download page</button>
+        <button class="btn ghost" data-action="App.printTrustCenter">Save as PDF</button>
+        <button class="btn ghost" data-action="App.generateTrustCenter">Save a copy to Documents</button>
       </div>
+      <div id="tcResult" style="margin-bottom:16px"></div>
+      <div class="card tc-publish" id="tcPublish" style="max-width:1040px;margin-bottom:16px"></div>
       <div class="card" style="max-width:760px;margin-bottom:16px">
         <h3>Page details</h3>
         <div class="d-kv" style="padding-top:10px"><span>Company name</span></div>
@@ -1658,7 +1662,9 @@
         <div class="d-kv"><span>Security contact email (powers the Request buttons)</span></div>
         <input class="mini" id="tcContactEmail" placeholder="e.g. security@yourcompany.com" style="width:100%;margin-bottom:10px">
         <div class="d-kv"><span>Where customer data is stored (optional)</span></div>
-        <input class="mini" id="tcDataLocation" maxlength="120" placeholder="e.g. Australia (Microsoft Azure Australia East)" style="width:100%">
+        <input class="mini" id="tcDataLocation" maxlength="120" placeholder="e.g. Australia (Microsoft Azure Australia East)" style="width:100%;margin-bottom:10px">
+        <div class="d-kv"><span>Page address on your website (for the badge and embed code)</span></div>
+        <input class="mini" id="tcPublicUrl" maxlength="300" placeholder="e.g. https://yourcompany.com/trust/" style="width:100%">
         <div style="margin-top:14px"><button class="btn ghost sm" data-action="App.saveTrustCenterSettings">Save details</button></div>
       </div>
       <div class="card" style="max-width:760px;margin-bottom:16px">
@@ -1676,7 +1682,6 @@
         <p style="font-size:12.5px;color:var(--paper-dim);margin-top:6px">Only used when "Sub-processors" is switched on above. Choose which suppliers from the Supplier risk register are named.</p>
         <div id="tcVendorRows" style="margin-top:10px"></div>
       </div>
-      <div id="tcResult" style="margin-top:16px"></div>
     </section>
 
     <!-- AUDITOR PACK -->

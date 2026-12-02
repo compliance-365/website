@@ -1989,6 +1989,7 @@
       logoUrl: /^data:image\//.test(i.logoUrl || '') ? i.logoUrl : '',
       accent: /^#[0-9a-fA-F]{6}$/.test(i.accent || '') ? i.accent : '#BE4A1E',
       generated: today, dataLocation: String(i.dataLocation || '').trim(),
+      publicUrl: /^https:\/\/[^\s"'<>]+$/i.test(String(i.publicUrl || '').trim()) ? String(i.publicUrl).trim() : '',
       frameworks: [], areas: [], documents: [], subprocessors: [], faq: [], activity: [], posture: null
     };
     if (show.certs !== false) {
@@ -2065,111 +2066,345 @@
     return (withDay ? Number(m[3]) + ' ' : '') + months[Number(m[2]) - 1] + ' ' + m[1];
   }
 
+  /* Line icons for the page (24px grid, stroke only, no external files). */
+  var TRUST_ICONS = {
+    identity: '<path d="M15 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/><path d="M5 20a7 7 0 0 1 14 0"/><path d="M17.5 11.5 19 13l3-3"/>',
+    data: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v3"/>',
+    endpoint: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+    infra: '<rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/>',
+    resilience: '<path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/>',
+    dev: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
+    people: '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2a5 5 0 0 1 5.5 5.8"/>',
+    governance: '<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/>',
+    doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    pin: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    pulse: '<path d="M3 12h4l3-7 4 14 3-7h4"/>'
+  };
+  function trustIcon(name, size) {
+    return '<svg class="ico" width="' + (size || 20) + '" height="' + (size || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (TRUST_ICONS[name] || TRUST_ICONS.governance) + '</svg>';
+  }
+  /* Short code shown inside a standard's seal: "27001", "E8", "SOC 2". */
+  function trustSealCode(name) {
+    var n = String(name || '');
+    var num = /(\d{4,5})/.exec(n);
+    if (num) return num[1];
+    if (/essential eight/i.test(n)) return 'E8';
+    if (/soc ?2/i.test(n)) return 'SOC 2';
+    var first = n.split(/[\s\/]+/)[0];
+    if (/^[A-Z0-9]{2,5}$/.test(first)) return first;
+    var words = n.replace(/[^A-Za-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
+    return words.map(function (w) { return w.charAt(0).toUpperCase(); }).join('').slice(0, 4) || '?';
+  }
+
+  /* The headline numbers for the page's snapshot panel and the badge.
+     Every number is a count of something the model already shows, so
+     the snapshot can never claim more than the page beneath it. */
+  function trustSnapshot(m) {
+    var fw = (m && m.frameworks) || [], areas = (m && m.areas) || [], act = (m && m.activity) || [];
+    var practices = 0, verified = 0;
+    areas.forEach(function (a) { (a.items || []).forEach(function (it) { practices++; if (it.checked) verified++; }); });
+    var audit = act.filter(function (a) { return /internal audit/i.test(a.label) && a.date; })[0];
+    return {
+      certified: fw.filter(function (f) { return f.status === 'certified'; }).map(function (f) { return f.name; }),
+      inProgress: fw.filter(function (f) { return f.status !== 'certified'; }).map(function (f) { return f.name; }),
+      practices: practices, verified: verified,
+      monitored: act.some(function (a) { return /checked automatically/i.test(a.label); }),
+      lastAudit: audit ? audit.date : '',
+      documents: ((m && m.documents) || []).length
+    };
+  }
+
+  /* Where the embeddable version lives, given the address of the hosted
+     page: the same folder, file embed.html. https only; '' otherwise. */
+  function trustEmbedUrl(publicUrl) {
+    var u = String(publicUrl || '').trim();
+    if (!/^https:\/\/[^\s"'<>]+$/i.test(u)) return '';
+    u = u.replace(/[?#].*$/, '');
+    if (/\/[^\/]+\.html?$/i.test(u)) u = u.replace(/[^\/]+$/, '');
+    if (!/\/$/.test(u)) u += '/';
+    return u + 'embed.html';
+  }
+
   /* The page itself: one self-contained HTML file, no scripts, no
      external requests, readable on a phone, prints cleanly, follows the
-     reader's light/dark preference. */
-  function trustCenterHtml(m) {
-    var e = trustEsc, acc = m.accent;
-    var mail = function (subject) { return m.contactEmail ? 'mailto:' + encodeURIComponent(m.contactEmail).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subject) : ''; };
-    var reqAll = mail(m.company + ': security documentation request');
+     reader's light/dark preference.
+     opts.embed: the compact version for an iframe on the client's own
+     website (no hero, no side menu, transparent background, links open
+     in a new tab).
+     opts.theme: 'light' | 'dark' forces a scheme (used by the preview).
+     opts.font: a data:font/woff2 URL for the display face (the app
+     passes Bricolage Grotesque); without it the page falls back to the
+     system font, so the file never makes an outside request. */
+  function trustCenterHtml(m, opts) {
+    var o = opts || {}, e = trustEsc, acc = m.accent, embed = !!o.embed;
+    var theme = o.theme === 'dark' || o.theme === 'light' ? o.theme : '';
+    var font = /^data:font\/woff2;base64,[A-Za-z0-9+\/=]+$/.test(o.font || '') ? o.font : '';
+    var snap = trustSnapshot(m);
+    var mail = function (subject, body) { return m.contactEmail ? 'mailto:' + encodeURIComponent(m.contactEmail).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subject) + (body ? '&body=' + encodeURIComponent(body) : '') : ''; };
+    var reqBody = function (what) { return 'Hello,\n\nI would like to request: ' + what + '.\n\nMy name:\nMy organisation:\nWhy I need it:\n\nI understand you may ask me to sign a confidentiality agreement first.\n'; };
+    var reqAll = mail(m.company + ': security documentation request', reqBody('your security documentation'));
+    var ask = mail(m.company + ': security question');
+    var updated = trustDate(m.generated, true);
+
     var nav = [];
-    if (m.frameworks.length) nav.push(['compliance', 'Compliance']);
-    if (m.areas.length) nav.push(['security', 'Security']);
-    if (m.activity.length) nav.push(['activity', 'Activity']);
-    if (m.documents.length) nav.push(['documents', 'Documents']);
-    if (m.subprocessors.length) nav.push(['subprocessors', 'Sub-processors']);
-    if (m.dataLocation) nav.push(['privacy', 'Privacy']);
-    if (m.faq.length) nav.push(['faq', 'FAQ']);
-    var head = '<header class="hero"><div class="wrap">' +
-      '<div class="brand">' + (m.logoUrl ? '<img src="' + e(m.logoUrl) + '" alt="' + e(m.company) + ' logo">' : '<span class="mono" aria-hidden="true">' + e(m.company.charAt(0).toUpperCase()) + '</span>') + '<span class="bname">' + e(m.company) + '</span><span class="tag">Trust Center</span></div>' +
-      '<h1>Security, privacy and compliance at ' + e(m.company) + '</h1>' +
-      '<p class="lede">' + e(m.tagline || 'How we protect the information our customers trust us with: the standards we work to, the practices we follow and the documents available to you.') + '</p>' +
-      '<div class="cta">' + (reqAll ? '<a class="btn" href="' + e(reqAll) + '">Request security documents</a><a class="btn ghost" href="' + e(mail(m.company + ': security question')) + '">Contact our security team</a>' : '') + '</div>' +
-      '<p class="upd">Last updated ' + e(trustDate(m.generated, true)) + '</p>' +
-      '</div>' + (nav.length > 1 ? '<nav class="subnav" aria-label="Sections"><div class="wrap">' + nav.map(function (n) { return '<a href="#' + n[0] + '">' + e(n[1]) + '</a>'; }).join('') + '</div></nav>' : '') + '</header>';
+    if (m.frameworks.length) nav.push(['compliance', 'Compliance', 'governance']);
+    if (m.areas.length || m.posture) nav.push(['security', 'Security practices', 'identity']);
+    if (m.activity.length) nav.push(['activity', 'Programme activity', 'pulse']);
+    if (m.documents.length) nav.push(['documents', 'Documents', 'doc']);
+    if (m.subprocessors.length) nav.push(['subprocessors', 'Sub-processors', 'infra']);
+    if (m.dataLocation) nav.push(['privacy', 'Privacy & data', 'pin']);
+    if (m.faq.length) nav.push(['faq', 'FAQ', 'mail']);
+
+    var logo = m.logoUrl ? '<span class="logo"><img src="' + e(m.logoUrl) + '" alt="' + e(m.company) + ' logo"></span>' : '<span class="mono" aria-hidden="true">' + e(m.company.charAt(0).toUpperCase()) + '</span>';
+    var brand = '<div class="brand">' + logo + '<span class="bname">' + e(m.company) + '</span><span class="sep" aria-hidden="true"></span><span class="tag">Trust Center</span></div>';
+
+    /* Framework shields: the hero's centrepiece. Certified ones are
+       solid; ones in progress are outlined, with their progress. */
+    var shield = function (f, big) {
+      var ok = f.status === 'certified', code = e(trustSealCode(f.name));
+      var pre = /^ISO\b/i.test(f.name) ? 'ISO/IEC' : '';
+      var w = big ? 88 : 64, h = big ? 100 : 72;
+      return '<svg class="shield ' + (ok ? 'ok' : 'prog') + '" width="' + w + '" height="' + h + '" viewBox="0 0 88 100" aria-hidden="true">' +
+        '<path d="M44 3 8 15v28c0 26 15.5 45 36 54 20.5-9 36-28 36-54V15L44 3Z" class="sh-b"/>' +
+        '<path d="M44 11 15 21v22c0 21.5 12.4 37.6 29 45.6C60.6 80.6 73 64.5 73 43V21L44 11Z" class="sh-i"/>' +
+        (pre ? '<text x="44" y="40" class="sh-p">' + pre + '</text>' : '') +
+        '<text x="44" y="' + (pre ? 59 : 55) + '" class="sh-c' + (code.length > 5 ? ' sm' : '') + '">' + code + '</text>' +
+        (ok ? '<g transform="translate(44 79)"><circle r="9.5" class="sh-k"/><path d="m-4.2 0 2.9 2.9L4.6-3" class="sh-t"/></g>' : '') + '</svg>';
+    };
+
+    var stats = [];
+    if (snap.certified.length) stats.push(['ok', String(snap.certified.length), snap.certified.length === 1 ? 'Current certification' : 'Current certifications']);
+    if (snap.inProgress.length) stats.push(['prog', String(snap.inProgress.length), snap.inProgress.length === 1 ? 'Standard in progress' : 'Standards in progress']);
+    if (snap.practices) stats.push(['', String(snap.practices), snap.practices === 1 ? 'Security practice in place' : 'Security practices in place']);
+    if (snap.verified) stats.push(['ok', String(snap.verified), 'Verified by automated checks']);
+    if (!snap.verified && snap.lastAudit) stats.push(['', trustDate(snap.lastAudit).replace(/^(\w{3})\w*/, '$1'), 'Last internal audit']);
+    var statbar = stats.length ? '<section class="statbar" aria-label="At a glance"><span class="sblabel">At a glance</span><div class="sbrow">' + stats.map(function (s) { return '<div class="stat ' + s[0] + '"><b>' + e(s[1]) + '</b><span>' + e(s[2]) + '</span></div>'; }).join('') + '</div></section>' : '';
+
+    var status = snap.monitored
+      ? '<span class="status"><span class="dot" aria-hidden="true"></span>Security configuration checked automatically every day</span>'
+      : '<span class="status quiet">Updated ' + e(updated) + '</span>';
+
+    var shown = m.frameworks.slice(0, 9);
+    var hbadges = shown.length ? '<div class="hbadges' + (shown.length < 3 ? ' few n' + shown.length : '') + '" aria-label="Standards">' + shown.map(function (f, i) {
+      return '<div class="hb" style="animation-delay:' + (0.15 + i * 0.07).toFixed(2) + 's">' + shield(f, true) + '<b>' + e(f.name) + '</b><span class="' + (f.status === 'certified' ? 'ok' : 'prog') + '">' + (f.status === 'certified' ? 'Certified' : f.pct != null ? e(f.pct) + '% implemented' : 'In progress') + '</span></div>';
+    }).join('') + (m.frameworks.length > shown.length ? '<div class="hb more"><b>+' + (m.frameworks.length - shown.length) + ' more</b></div>' : '') + '</div>' : '';
+
+    var head = embed
+      ? '<header class="ehead">' + brand + status + '</header>'
+      : '<header class="hero"><div class="hbg" aria-hidden="true"></div><div class="wrap">' +
+        '<div class="topbar">' + brand + (reqAll ? '<a class="btn glass sm" href="' + e(reqAll) + '">Request access</a>' : '') + '</div>' +
+        '<div class="hgrid' + (hbadges ? '' : ' solo') + '"><div class="htext">' + status +
+        '<h1>Security and trust at <span class="hl">' + e(m.company) + '</span></h1>' +
+        '<p class="lede">' + e(m.tagline || 'How we protect the information our customers trust us with: the standards we work to, the practices we follow and the documents available to you.') + '</p>' +
+        '<div class="cta">' + (reqAll ? '<a class="btn" href="' + e(reqAll) + '">Request security documents ' + trustIcon('arrow', 16) + '</a><a class="btn glass" href="' + e(ask) + '">Contact our security team</a>' : '') + '</div>' +
+        '<p class="upd">Last updated ' + e(updated) + '</p></div>' + hbadges + '</div></div></header>';
+
+    var num = 0;
+    var shead = function (id, title, sub, extra) {
+      num++;
+      return '<div class="shead' + (extra ? ' row' : '') + '"><div><span class="snum">' + (num < 10 ? '0' : '') + num + '</span><h2>' + title + '</h2>' + (sub ? '<p class="sub">' + sub + '</p>' : '') + '</div>' + (extra || '') + '</div>';
+    };
 
     var sec = [];
     if (m.frameworks.length) {
-      sec.push('<section id="compliance"><h2>Compliance</h2><p class="sub">The standards our information security programme is built to.</p><div class="grid">' + m.frameworks.map(function (f) {
+      sec.push('<section id="compliance">' + shead('compliance', 'Compliance', 'The standards our information security programme is built to. A standard shows as certified only when a current certificate is held.') + '<div class="fwgrid">' + m.frameworks.map(function (f) {
         var lines = [];
         if (f.status === 'certified') {
-          if (f.body) lines.push('Certified by ' + e(f.body));
-          if (f.number) lines.push('Certificate ' + e(f.number));
-          if (f.expires) lines.push('Valid until ' + e(trustDate(f.expires, true)));
-          if (f.scope) lines.push('Scope: ' + e(f.scope));
+          if (f.body) lines.push(['Certified by', e(f.body)]);
+          if (f.number) lines.push(['Certificate', e(f.number)]);
+          if (f.issued) lines.push(['Issued', e(trustDate(f.issued, true))]);
+          if (f.expires) lines.push(['Valid until', e(trustDate(f.expires, true))]);
+          if (f.scope) lines.push(['Scope', e(f.scope)]);
         } else {
-          if (f.target) lines.push('Certification audit planned for ' + e(trustDate(f.target)));
-          if (f.pct != null) lines.push(e(f.pct) + '% of applicable controls implemented');
+          if (f.target) lines.push(['Certification audit', 'Planned for ' + e(trustDate(f.target))]);
+          if (f.pct != null) lines.push(['Implemented', e(f.pct) + '% of applicable controls implemented']);
         }
-        return '<div class="card badge ' + (f.status === 'certified' ? 'ok' : 'prog') + '"><div class="bh"><span class="seal" aria-hidden="true">' + (f.status === 'certified' ? '&#10003;' : '&#9711;') + '</span><div><b>' + e(f.name) + '</b><span class="pill">' + e(f.label) + '</span></div></div>' + (lines.length ? '<ul class="meta">' + lines.map(function (l) { return '<li>' + l + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+        var bar = f.status !== 'certified' && f.pct != null ? '<div class="bar" role="img" aria-label="' + e(f.pct) + '% implemented"><i style="--w:' + e(f.pct) + '%"></i></div>' : '';
+        return '<article class="card fw ' + (f.status === 'certified' ? 'ok' : 'prog') + '"><div class="fwh">' + shield(f, false) + '<div><h3>' + e(f.name) + '</h3><span class="pill"><span class="pd" aria-hidden="true"></span>' + e(f.label) + '</span></div></div>' + bar + (lines.length ? '<dl class="meta">' + lines.map(function (l) { return '<div><dt>' + l[0] + '</dt><dd>' + l[1] + '</dd></div>'; }).join('') + '</dl>' : '') + '</article>';
       }).join('') + '</div></section>');
     }
     if (m.areas.length || m.posture) {
-      sec.push('<section id="security"><h2>Security practices</h2><p class="sub">Each practice below is confirmed by our own records and, where marked, by an automated check of our systems.</p>' +
-        (m.posture ? '<div class="note"><b>Overall security posture: ' + e(m.posture.band) + '.</b> ' + (m.posture.automated ? 'Our configuration is checked automatically every day.' : 'Our configuration is reviewed regularly.') + '</div>' : '') +
-        '<div class="grid areas">' + m.areas.map(function (a) {
-          return '<div class="card"><h3>' + e(a.label) + '</h3><ul class="ticks">' + a.items.map(function (it) { return '<li><span class="tk" aria-hidden="true">&#10003;</span><span><b>' + e(it.topic) + '.</b> ' + e(it.statement) + (it.checked ? ' <span class="chk">Verified automatically</span>' : '') + '</span></li>'; }).join('') + '</ul></div>';
+      sec.push('<section id="security">' + shead('security', 'Security practices', 'Each practice below is confirmed by our own records and, where marked, by an automated check of our systems.') +
+        (m.posture ? '<div class="note">' + trustIcon('pulse', 20) + '<span><b>Overall security posture: ' + e(m.posture.band) + '.</b> ' + (m.posture.automated ? 'Our configuration is checked automatically every day.' : 'Our configuration is reviewed regularly.') + '</span></div>' : '') +
+        '<div class="areas">' + m.areas.map(function (a) {
+          var v = a.items.filter(function (it) { return it.checked; }).length;
+          return '<article class="card area"><div class="ah"><span class="aico">' + trustIcon(a.key, 22) + '</span><div><h3>' + e(a.label) + '</h3><span class="acount">' + a.items.length + ' in place' + (v ? ' · ' + v + ' verified automatically' : '') + '</span></div></div><ul class="ticks">' + a.items.map(function (it) { return '<li><span class="tk">' + trustIcon('check', 14) + '</span><span><b>' + e(it.topic) + '.</b> ' + e(it.statement) + (it.checked ? ' <span class="chk">' + trustIcon('check', 11) + 'Verified automatically</span>' : '') + '</span></li>'; }).join('') + '</ul></article>';
         }).join('') + '</div></section>');
     }
     if (m.activity.length) {
-      sec.push('<section id="activity"><h2>Programme activity</h2><p class="sub">Our security programme is run, reviewed and tested on a regular cycle.</p><div class="card"><ul class="timeline">' + m.activity.map(function (a) {
-        return '<li><span class="when">' + e(a.when || trustDate(a.date)) + '</span><span>' + e(a.label) + '</span></li>';
-      }).join('') + '</ul></div></section>');
+      sec.push('<section id="activity">' + shead('activity', 'Programme activity', 'Our security programme is run, reviewed and tested on a regular cycle.') + '<div class="card"><ol class="timeline">' + m.activity.slice().sort(function (a, b) { return (a.when ? 0 : 1) - (b.when ? 0 : 1) || String(b.date || '').localeCompare(String(a.date || '')); }).map(function (a) {
+        return '<li><span class="when">' + e(a.when || trustDate(a.date)) + '</span><span class="what">' + e(a.label) + '</span></li>';
+      }).join('') + '</ol></div></section>');
     }
     if (m.documents.length) {
-      sec.push('<section id="documents"><h2>Documents</h2><p class="sub">Some documents are available on request, under a confidentiality agreement where needed.</p><div class="card"><ul class="docs">' + m.documents.map(function (d) {
-        var link = d.access === 'public' ? '<a class="btn sm ghost" href="' + e(d.url) + '">View</a>' : (m.contactEmail ? '<a class="btn sm ghost" href="' + e(mail(m.company + ': request for ' + d.name)) + '">Request</a>' : '<span class="muted">On request</span>');
-        return '<li><span class="dicon" aria-hidden="true">&#128196;</span><span class="dname">' + e(d.name) + '<span class="muted">' + (d.access === 'public' ? 'Public' : 'Available on request') + '</span></span>' + link + '</li>';
-      }).join('') + '</ul></div></section>');
+      var reqCount = m.documents.filter(function (d) { return d.access !== 'public'; }).length;
+      sec.push('<section id="documents">' + shead('documents', 'Documents', 'Public documents open straight away. The rest are shared on request, under a confidentiality agreement where needed.', reqAll && reqCount > 1 ? '<a class="btn sm" href="' + e(reqAll) + '">Request all</a>' : '') + '<div class="card list">' + m.documents.map(function (d) {
+        var pub = d.access === 'public';
+        var link = pub ? '<a class="btn sm line" href="' + e(d.url) + '">View ' + trustIcon('arrow', 14) + '</a>' : (m.contactEmail ? '<a class="btn sm line" href="' + e(mail(m.company + ': request for ' + d.name, reqBody(d.name))) + '">Request</a>' : '<span class="muted">On request</span>');
+        return '<div class="doc"><span class="dicon ' + (pub ? 'pub' : 'req') + '">' + trustIcon(pub ? 'doc' : 'lock', 20) + '</span><span class="dname">' + e(d.name) + '<span class="muted">' + (pub ? 'Public' : 'Available on request') + '</span></span>' + link + '</div>';
+      }).join('') + '</div></section>');
     }
     if (m.subprocessors.length) {
-      sec.push('<section id="subprocessors"><h2>Sub-processors</h2><p class="sub">Third parties that process information on our behalf.</p><div class="card tbl"><table><thead><tr><th>Provider</th><th>Purpose</th><th>Information handled</th></tr></thead><tbody>' + m.subprocessors.map(function (s) {
-        return '<tr><td><b>' + e(s.name) + '</b></td><td>' + e(s.service) + '</td><td>' + e(s.data || '—') + '</td></tr>';
+      sec.push('<section id="subprocessors">' + shead('subprocessors', 'Sub-processors', 'Third parties that process information on our behalf.') + '<div class="card tbl"><table><thead><tr><th>Provider</th><th>Purpose</th><th>Information handled</th></tr></thead><tbody>' + m.subprocessors.map(function (s) {
+        return '<tr><td><span class="sp"><span class="spm" aria-hidden="true">' + e(String(s.name || '?').charAt(0).toUpperCase()) + '</span><b>' + e(s.name) + '</b></span></td><td>' + e(s.service) + '</td><td>' + e(s.data || '—') + '</td></tr>';
       }).join('') + '</tbody></table></div></section>');
     }
     if (m.dataLocation) {
-      sec.push('<section id="privacy"><h2>Privacy &amp; data location</h2><div class="card"><p>Customer information is stored in <b>' + e(m.dataLocation) + '</b>.' + (m.contactEmail ? ' For privacy questions or requests about your personal information, contact <a href="' + e(mail(m.company + ': privacy request')) + '">' + e(m.contactEmail) + '</a>.' : '') + '</p></div></section>');
+      sec.push('<section id="privacy">' + shead('privacy', 'Privacy &amp; data location', '') + '<div class="card loc"><span class="aico">' + trustIcon('pin', 22) + '</span><div><span class="locl">Where customer data is stored</span><p>Customer information is stored in <b>' + e(m.dataLocation) + '</b>.' + (m.contactEmail ? ' For privacy questions or requests about your personal information, contact <a href="' + e(mail(m.company + ': privacy request')) + '">' + e(m.contactEmail) + '</a>.' : '') + '</p></div></div></section>');
     }
     if (m.faq.length) {
-      sec.push('<section id="faq"><h2>Frequently asked questions</h2><div class="faq">' + m.faq.map(function (f) { return '<details class="card"><summary>' + e(f.q) + '</summary><p>' + e(f.a) + '</p></details>'; }).join('') + '</div></section>');
+      sec.push('<section id="faq">' + shead('faq', 'Frequently asked questions', '') + '<div class="faq">' + m.faq.map(function (f) { return '<details class="card"><summary>' + e(f.q) + '</summary><p>' + e(f.a) + '</p></details>'; }).join('') + '</div></section>');
     }
-    if (!sec.length) sec.push('<section><div class="card"><p>Details of our security programme are available on request' + (m.contactEmail ? ' from <a href="' + e(mail(m.company + ': security question')) + '">' + e(m.contactEmail) + '</a>' : '') + '.</p></div></section>');
+    if (!sec.length) sec.push('<section><div class="card"><p>Details of our security programme are available on request' + (m.contactEmail ? ' from <a href="' + e(ask) + '">' + e(m.contactEmail) + '</a>' : '') + '.</p></div></section>');
 
-    var css = ':root{--acc:' + acc + ';--bg:#f7f8fa;--card:#fff;--ink:#0f172a;--dim:#475569;--faint:#94a3b8;--line:#e2e8f0;--ok:#047857;--okbg:#ecfdf5;--pr:#92400e;--prbg:#fffbeb}' +
-      '@media (prefers-color-scheme:dark){:root{--bg:#0b0f17;--card:#121826;--ink:#e2e8f0;--dim:#a3aec2;--faint:#64748b;--line:#1f2937;--ok:#34d399;--okbg:#06281f;--pr:#fbbf24;--prbg:#2a1e05}}' +
-      '*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}' +
-      '.wrap{max-width:1040px;margin:0 auto;padding:0 24px}a{color:var(--acc)}' +
-      '.hero{background:linear-gradient(135deg,#0b1220 0%,#111a2e 60%,' + acc + ' 160%);color:#fff;padding:36px 0 0}' +
-      '.brand{display:flex;align-items:center;gap:12px;margin-bottom:40px}.brand img{max-height:40px;max-width:170px;object-fit:contain;background:#fff;border-radius:6px;padding:4px 8px}' +
-      '.mono{width:36px;height:36px;border-radius:8px;background:var(--acc);display:grid;place-items:center;font-weight:700}.bname{font-weight:650;font-size:16px}' +
-      '.tag{font-size:11px;letter-spacing:.12em;text-transform:uppercase;border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:3px 10px;color:rgba(255,255,255,.85)}' +
-      '.hero h1{font-size:clamp(26px,4vw,40px);line-height:1.15;margin:0 0 14px;max-width:24ch;letter-spacing:-.01em}.lede{color:rgba(255,255,255,.82);font-size:17px;max-width:62ch;margin:0 0 26px}' +
-      '.cta{display:flex;flex-wrap:wrap;gap:10px}.upd{color:rgba(255,255,255,.6);font-size:13px;margin:22px 0 0;padding-bottom:28px}' +
-      '.btn{display:inline-block;background:var(--acc);color:#fff;text-decoration:none;font-weight:600;font-size:14px;padding:11px 18px;border-radius:8px}.btn.ghost{background:transparent;border:1px solid rgba(255,255,255,.4);color:#fff}' +
-      '.card .btn.ghost{border-color:var(--line);color:var(--ink)}.btn.sm{padding:6px 12px;font-size:13px}' +
-      '.subnav{border-top:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.18)}.subnav .wrap{display:flex;gap:4px;overflow-x:auto}.subnav a{color:rgba(255,255,255,.85);text-decoration:none;font-size:14px;padding:13px 12px;white-space:nowrap}.subnav a:hover{color:#fff}' +
-      'main{padding:12px 0 40px}section{padding-top:36px;scroll-margin-top:8px}h2{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}.sub{color:var(--dim);margin:0 0 18px}' +
-      '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}' +
-      '.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;box-shadow:0 1px 2px rgba(15,23,42,.04)}' +
-      '.card h3{font-size:16px;margin:0 0 12px}.bh{display:flex;gap:14px;align-items:flex-start}.bh b{display:block;font-size:17px}' +
-      '.seal{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:18px;font-weight:700}.ok .seal{background:var(--okbg);color:var(--ok)}.prog .seal{background:var(--prbg);color:var(--pr)}' +
-      '.pill{display:inline-block;margin-top:4px;font-size:12px;font-weight:600;border-radius:999px;padding:2px 10px}.ok .pill{background:var(--okbg);color:var(--ok)}.prog .pill{background:var(--prbg);color:var(--pr)}' +
-      '.meta{list-style:none;margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--line);color:var(--dim);font-size:13.5px}.meta li{padding:2px 0}' +
-      '.note{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:14px 18px;margin-bottom:16px}' +
-      '.ticks{list-style:none;margin:0;padding:0}.ticks li{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:14px;color:var(--dim)}.ticks li:first-child{border-top:0}.ticks b{color:var(--ink)}' +
-      '.tk{flex:none;color:var(--ok);font-weight:700}.chk{display:inline-block;font-size:11px;font-weight:600;color:var(--ok);background:var(--okbg);border-radius:999px;padding:0 8px;margin-left:4px}' +
-      '.timeline{list-style:none;margin:0;padding:0}.timeline li{display:flex;gap:18px;padding:9px 0;border-top:1px solid var(--line)}.timeline li:first-child{border-top:0}.when{flex:none;width:130px;color:var(--dim);font-size:13.5px}' +
-      '.docs{list-style:none;margin:0;padding:0}.docs li{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.docs li:first-child{border-top:0}.dname{flex:1;display:flex;flex-direction:column;font-weight:600}.muted{color:var(--faint);font-size:12.5px;font-weight:400}' +
-      '.tbl{padding:0;overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:12px 20px;border-bottom:1px solid var(--line)}td{padding:12px 20px;border-bottom:1px solid var(--line);color:var(--dim);vertical-align:top}tr:last-child td{border-bottom:0}td b{color:var(--ink)}' +
-      '.faq{display:grid;gap:10px}.faq summary{cursor:pointer;font-weight:600}.faq p{color:var(--dim);margin:10px 0 0}' +
-      'footer{border-top:1px solid var(--line);color:var(--faint);font-size:12.5px;padding:22px 0 40px}' +
-      '@media (max-width:600px){.wrap{padding:0 16px}.brand{margin-bottom:28px}.timeline li{flex-direction:column;gap:2px}.when{width:auto}th,td{padding:10px 14px}}' +
-      '@media print{.hero{background:none;color:#000}.hero .lede,.upd{color:#333}.cta,.subnav{display:none}.card{box-shadow:none;break-inside:avoid}body{background:#fff}}';
+    var side = (!embed && nav.length > 1) ? '<aside class="side"><nav class="snav" aria-label="Sections"><span class="slabel">On this page</span>' + nav.map(function (n) { return '<a href="#' + n[0] + '">' + trustIcon(n[2], 16) + '<span>' + e(n[1]) + '</span></a>'; }).join('') + '</nav>' +
+      (reqAll ? '<div class="sreq"><b>Need our security documents?</b><p>Ask for policies, reports and certificates in one email.</p><a class="btn sm" href="' + e(reqAll) + '">Request access</a></div>' : '') + '</aside>' : '';
+    var mnav = (!embed && nav.length > 1) ? '<nav class="mnav" aria-label="Sections"><div>' + nav.map(function (n) { return '<a href="#' + n[0] + '">' + e(n[1]) + '</a>'; }).join('') + '</div></nav>' : '';
 
-    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + e(m.company) + ' Trust Center</title>' +
-      '<meta name="description" content="' + e('Security, privacy and compliance at ' + m.company) + '"><style>' + css + '</style></head><body>' +
-      head + '<main class="wrap">' + sec.join('') + '</main>' +
-      '<footer><div class="wrap">This page reflects ' + e(m.company) + '’s records as of ' + e(trustDate(m.generated, true)) + '. Certifications are shown only where a current certificate is held. ' + (m.contactEmail ? 'Questions: <a href="' + e(mail(m.company + ': security question')) + '">' + e(m.contactEmail) + '</a>.' : '') + '</div></footer></body></html>';
+    var foot = embed
+      ? '<footer class="efoot">This page reflects ' + e(m.company) + '’s records as of ' + e(updated) + '. Certifications are shown only where a current certificate is held.</footer>'
+      : '<footer class="foot"><div class="wrap">' + (m.contactEmail ? '<div class="fcta"><div><h2>Questions about our security?</h2><p>Our security team answers directly. Found a security issue? Tell us at <a href="' + e(mail(m.company + ': security issue report')) + '">' + e(m.contactEmail) + '</a>.</p></div><a class="btn" href="' + e(ask) + '">Contact our security team ' + trustIcon('arrow', 16) + '</a></div>' : '') +
+        '<div class="fine"><span>' + logo + e(m.company) + ' Trust Center</span><span>This page reflects ' + e(m.company) + '’s records as of ' + e(updated) + '. Certifications are shown only where a current certificate is held.</span></div></div></footer>';
+
+    var light = '--bg:#FAF7F1;--card:#ffffff;--ink:#0E0E12;--dim:#4A4A55;--faint:#8A8794;--line:#E9E4DA;--soft:#F3EFE7;--ok:#0F7A55;--okbg:#E5F5EC;--pr:#A45A00;--prbg:#FDF1DD;--shadow:0 1px 0 rgba(14,14,18,.03),0 12px 32px -18px rgba(14,14,18,.22)';
+    var dark = '--bg:#0B0B0E;--card:#15151B;--ink:#F3F0EA;--dim:#B3AFBA;--faint:#77737F;--line:#26252E;--soft:#1C1B22;--ok:#4ADE9A;--okbg:#0E2A1F;--pr:#F7B955;--prbg:#2C2110;--shadow:0 1px 0 rgba(255,255,255,.03),0 16px 40px -20px rgba(0,0,0,.8)';
+    var disp = (font ? '"C365 Display",' : '') + '"Bricolage Grotesque",ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+    var css = (font ? '@font-face{font-family:"C365 Display";src:url(' + font + ') format("woff2");font-weight:200 800;font-display:swap}' : '') +
+      ':root{--acc:' + acc + ';--disp:' + disp + ';' + light + '}' +
+      '@media (prefers-color-scheme:dark){:root:not([data-theme=light]){' + dark + '}}:root[data-theme=dark]{' + dark + '}' +
+      '*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:' + (embed ? 'transparent' : 'var(--bg)') + ';color:var(--ink);font:15.5px/1.65 ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}' +
+      '.wrap{max-width:1200px;margin:0 auto;padding:0 32px}a{color:var(--acc)}.ico{flex:none;vertical-align:middle}h1,h2,h3{font-family:var(--disp)}' +
+      /* hero */
+      '.hero{position:relative;overflow:hidden;background:#07070A;color:#F6F3EE;padding:22px 0 120px;isolation:isolate}' +
+      '.hbg{position:absolute;inset:0;z-index:-1;background:radial-gradient(900px 520px at 88% -10%,color-mix(in srgb,' + acc + ' 70%,transparent),transparent 62%),radial-gradient(700px 500px at -10% 110%,color-mix(in srgb,' + acc + ' 28%,transparent),transparent 60%),#07070A}' +
+      '.hbg:after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(ellipse 80% 70% at 70% 30%,#000 20%,transparent 75%);mask-image:radial-gradient(ellipse 80% 70% at 70% 30%,#000 20%,transparent 75%)}' +
+      '.topbar{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:22px;border-bottom:1px solid rgba(255,255,255,.08)}' +
+      '.brand{display:flex;align-items:center;gap:12px;min-width:0}.bname{font-family:var(--disp);font-weight:650;font-size:17px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.logo{display:grid;place-items:center;height:40px;padding:5px 10px;background:#fff;border-radius:10px}.logo img{max-height:30px;max-width:150px;object-fit:contain;display:block}' +
+      '.mono{flex:none;width:40px;height:40px;border-radius:11px;background:linear-gradient(145deg,color-mix(in srgb,' + acc + ' 80%,#fff),' + acc + ');color:#fff;display:grid;place-items:center;font-family:var(--disp);font-weight:750;font-size:19px;box-shadow:0 10px 24px -10px ' + acc + ',inset 0 1px 0 rgba(255,255,255,.35)}' +
+      '.sep{width:1px;height:20px;background:rgba(255,255,255,.2)}.tag{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.7);font-weight:600;white-space:nowrap}' +
+      '.hgrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:56px;align-items:center;padding-top:72px}.hgrid.solo{grid-template-columns:minmax(0,1fr)}' +
+      '.status{display:inline-flex;align-items:center;gap:10px;font-size:13px;font-weight:600;color:#D9F7E8;background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.28);border-radius:999px;padding:6px 14px 6px 12px;margin-bottom:26px}' +
+      '.status.quiet{color:rgba(255,255,255,.78);background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14)}' +
+      '.dot{position:relative;width:8px;height:8px;border-radius:50%;background:#34D399}.dot:after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid #34D399;opacity:0;animation:ping 2.4s cubic-bezier(0,0,.2,1) infinite}' +
+      '.hero h1{font-size:clamp(38px,5.6vw,72px);line-height:1.02;margin:0 0 22px;letter-spacing:-.035em;font-weight:720}.hl{background:linear-gradient(100deg,#fff 0%,color-mix(in srgb,' + acc + ' 45%,#fff) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}' +
+      '.lede{color:rgba(246,243,238,.74);font-size:clamp(16.5px,1.5vw,19px);line-height:1.6;max-width:56ch;margin:0 0 34px}' +
+      '.cta{display:flex;flex-wrap:wrap;gap:12px}.upd{color:rgba(255,255,255,.45);font-size:13px;margin:26px 0 0}' +
+      '.htext>*{animation:rise .7s cubic-bezier(.2,.7,.2,1) both}.htext>:nth-child(2){animation-delay:.06s}.htext>:nth-child(3){animation-delay:.12s}.htext>:nth-child(4){animation-delay:.18s}.htext>:nth-child(5){animation-delay:.24s}' +
+      '.hbadges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.hbadges.few{grid-template-columns:repeat(2,minmax(0,210px));justify-content:center}.hbadges.n1{grid-template-columns:minmax(0,240px)}.few .hb{padding:30px 16px 24px}' +
+      '.hb{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:22px 12px 18px;border-radius:20px;background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.025));border:1px solid rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 30px 60px -40px rgba(0,0,0,.9);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:rise .8s cubic-bezier(.2,.7,.2,1) both}' +
+      '.hb b{font-family:var(--disp);font-size:15px;font-weight:650;letter-spacing:-.01em;line-height:1.2}.hb span{font-size:12px;font-weight:650}.hb span.ok{color:#6EE7B7}.hb span.prog{color:#FCD34D}.hb.more{justify-content:center;color:rgba(255,255,255,.7)}' +
+      '.shield{display:block;filter:drop-shadow(0 12px 18px rgba(0,0,0,.35))}.sh-b{fill:url(#tcShOk)}.shield.prog .sh-b{fill:rgba(255,255,255,.06);stroke:rgba(252,211,77,.55);stroke-width:2;stroke-dasharray:5 4}' +
+      '.sh-i{fill:none;stroke:rgba(255,255,255,.35);stroke-width:1.2}.shield.prog .sh-i{stroke:rgba(255,255,255,.12)}' +
+      '.sh-p{font:700 9px/1 ui-sans-serif,-apple-system,"Segoe UI",sans-serif;letter-spacing:.08em;fill:rgba(255,255,255,.85);text-anchor:middle}' +
+      '.sh-c{font-family:var(--disp);font-weight:760;font-size:19px;letter-spacing:-.02em;fill:#fff;text-anchor:middle}.sh-c.sm{font-size:14px}.shield.prog .sh-c{fill:#FDE68A}.shield.prog .sh-p{fill:rgba(253,230,138,.8)}' +
+      '.sh-k{fill:#fff}.sh-t{fill:none;stroke:#0F7A55;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}' +
+      /* buttons */
+      '.btn{display:inline-flex;align-items:center;gap:8px;background:var(--acc);color:#fff;text-decoration:none;font-weight:650;font-size:15px;padding:14px 22px;border-radius:12px;box-shadow:0 14px 30px -14px var(--acc),inset 0 1px 0 rgba(255,255,255,.22);transition:transform .2s,box-shadow .2s,background .2s;white-space:nowrap}' +
+      '.btn:hover{transform:translateY(-2px);box-shadow:0 18px 36px -14px var(--acc),inset 0 1px 0 rgba(255,255,255,.22)}.btn .ico{transition:transform .2s}.btn:hover .ico{transform:translateX(3px)}' +
+      '.btn.glass{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);color:#fff;box-shadow:none}.btn.glass:hover{background:rgba(255,255,255,.14)}' +
+      '.btn.sm{padding:9px 15px;font-size:13.5px;border-radius:10px}.btn.line{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none}.btn.line:hover{border-color:var(--acc);color:var(--acc)}' +
+      /* stat bar overlapping the hero */
+      '.statbar{position:relative;z-index:2;margin:-64px auto 0;max-width:1136px;background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:0 40px 80px -40px rgba(14,14,18,.45),var(--shadow);padding:22px 30px 26px;animation:rise .8s .25s cubic-bezier(.2,.7,.2,1) both}' +
+      '.sblabel{display:block;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);font-weight:700;margin-bottom:10px}' +
+      '.sbrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.statbar .stat{padding:4px 24px 0;border-left:1px solid var(--line)}.statbar .stat:first-child{padding-left:0;border-left:0}' +
+      '.statbar .stat b{display:block;font-family:var(--disp);font-size:46px;line-height:1.05;font-weight:720;letter-spacing:-.04em}.statbar .stat span{font-size:13.5px;color:var(--dim)}' +
+      '.statbar .stat.ok b{color:var(--ok)}.statbar .stat.prog b{color:var(--pr)}' +
+      /* layout */
+      '.layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:64px;padding-top:40px;padding-bottom:40px}' +
+      '.side{position:relative}.snav,.sreq{position:sticky;top:24px}.snav{display:flex;flex-direction:column;gap:2px;padding-top:44px}' +
+      '.slabel{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);font-weight:700;padding:0 12px 10px}' +
+      '.snav a{display:flex;align-items:center;gap:10px;color:var(--dim);text-decoration:none;font-size:14.5px;font-weight:550;padding:9px 12px;border-radius:10px;transition:background .15s,color .15s}.snav a:hover{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}.snav a .ico{color:var(--faint)}.snav a:hover .ico{color:var(--acc)}' +
+      '.sreq{top:auto;margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}.sreq b{font-family:var(--disp);font-size:15.5px}.sreq p{margin:6px 0 14px;font-size:13.5px;color:var(--dim);line-height:1.5}' +
+      '.mnav{display:none}main{min-width:0}' +
+      'section{padding-top:56px;scroll-margin-top:24px}.shead{margin-bottom:24px}.shead.row{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}' +
+      '.snum{display:inline-block;font-family:var(--disp);font-size:13px;font-weight:700;color:var(--acc);letter-spacing:.06em;margin-bottom:8px}' +
+      'h2{font-size:clamp(28px,3vw,38px);line-height:1.1;margin:0 0 10px;letter-spacing:-.03em;font-weight:700}.sub{color:var(--dim);margin:0;max-width:64ch;font-size:16px}' +
+      '.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:26px 28px;box-shadow:var(--shadow);transition:transform .25s,box-shadow .25s,border-color .25s}' +
+      '.card h3{font-size:19px;margin:0;letter-spacing:-.02em;font-weight:680;line-height:1.25}' +
+      /* frameworks */
+      '.fwgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px}.fw:hover,.area:hover{transform:translateY(-3px);box-shadow:0 26px 50px -28px rgba(14,14,18,.35)}' +
+      '.fw.ok{border-color:color-mix(in srgb,var(--ok) 35%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--ok) 7%,var(--card)),var(--card) 55%)}' +
+      '.fwh{display:flex;gap:16px;align-items:center}.fwh h3{margin-bottom:8px}.fw .shield{filter:none}.fw .shield.prog .sh-b{fill:var(--prbg);stroke:var(--pr)}.fw .shield.prog .sh-c{fill:var(--pr)}.fw .shield.prog .sh-p{fill:var(--pr)}.fw .shield.prog .sh-i{stroke:color-mix(in srgb,var(--pr) 25%,transparent)}' +
+      '.pill{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:650;border-radius:999px;padding:4px 11px}.pd{width:7px;height:7px;border-radius:50%;background:currentColor}.ok .pill{background:var(--okbg);color:var(--ok)}.prog .pill{background:var(--prbg);color:var(--pr)}' +
+      '.bar{height:6px;border-radius:999px;background:var(--soft);margin:20px 0 0;overflow:hidden}.bar i{display:block;height:100%;width:var(--w);border-radius:inherit;background:linear-gradient(90deg,color-mix(in srgb,var(--pr) 70%,#fff),var(--pr));animation:grow 1.2s .3s cubic-bezier(.2,.7,.2,1) both}' +
+      '.meta{margin:20px 0 0;padding:16px 0 0;border-top:1px solid var(--line);display:grid;gap:8px;font-size:14px}.meta div{display:flex;gap:14px}.meta dt{flex:none;width:128px;color:var(--faint)}.meta dd{margin:0;color:var(--ink)}' +
+      /* practices */
+      '.note{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:14px;padding:16px 20px;margin-bottom:18px;color:var(--dim)}.note b{color:var(--ink)}.note .ico{color:var(--acc);margin-top:2px}' +
+      '.areas{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:18px}' +
+      '.ah{display:flex;gap:14px;align-items:center;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--line)}.aico{flex:none;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(145deg,color-mix(in srgb,var(--acc) 16%,transparent),color-mix(in srgb,var(--acc) 6%,transparent));color:var(--acc);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 18%,transparent)}.acount{font-size:13px;color:var(--faint)}' +
+      '.ticks{list-style:none;margin:0;padding:0;display:grid;gap:12px}.ticks li{display:flex;gap:12px;font-size:14.5px;color:var(--dim);line-height:1.55}.ticks b{color:var(--ink)}' +
+      '.tk{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--ok);color:#fff;margin-top:1px}' +
+      '.chk{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:650;color:var(--ok);background:var(--okbg);border-radius:999px;padding:2px 9px 2px 7px;margin-left:4px;white-space:nowrap;vertical-align:1px}' +
+      /* timeline */
+      '.timeline{list-style:none;margin:0;padding:0 0 0 6px}.timeline li{position:relative;display:flex;gap:24px;padding:12px 0 12px 30px}' +
+      '.timeline li:before{content:"";position:absolute;left:0;top:19px;width:12px;height:12px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 5px color-mix(in srgb,var(--acc) 15%,transparent)}' +
+      '.timeline li:after{content:"";position:absolute;left:5px;top:36px;bottom:-14px;width:2px;background:linear-gradient(var(--line),var(--line))}.timeline li:last-child:after{display:none}' +
+      '.when{flex:none;width:150px;color:var(--ink);font-family:var(--disp);font-weight:650;font-size:15px}.what{color:var(--dim)}' +
+      /* documents */
+      '.list{padding:6px 10px}.doc{display:flex;align-items:center;gap:16px;padding:14px 16px;border-radius:14px;transition:background .15s}.doc+.doc{border-top:1px solid var(--line)}.doc:hover{background:var(--soft)}' +
+      '.dicon{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center}.dicon.pub{background:color-mix(in srgb,var(--acc) 13%,transparent);color:var(--acc)}.dicon.req{background:var(--soft);color:var(--dim);box-shadow:inset 0 0 0 1px var(--line)}' +
+      '.dname{flex:1;display:flex;flex-direction:column;font-weight:650;line-height:1.35}.muted{color:var(--faint);font-size:13px;font-weight:450}' +
+      /* table, privacy, faq */
+      '.tbl{padding:0;overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14.5px}th{text-align:left;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);padding:16px 24px;border-bottom:1px solid var(--line)}td{padding:16px 24px;border-bottom:1px solid var(--line);color:var(--dim);vertical-align:middle}tr:last-child td{border-bottom:0}td b{color:var(--ink)}' +
+      '.sp{display:flex;align-items:center;gap:12px}.spm{flex:none;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:var(--soft);color:var(--ink);font-family:var(--disp);font-weight:700;box-shadow:inset 0 0 0 1px var(--line)}' +
+      '.loc{display:flex;gap:18px;align-items:flex-start}.locl{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);font-weight:700;margin-top:2px}.loc p{margin:6px 0 0;font-size:16px;color:var(--dim)}.loc b{color:var(--ink)}' +
+      '.faq{display:grid;gap:12px}.faq details{padding:20px 26px}.faq summary{cursor:pointer;font-weight:650;font-size:16px;list-style:none;display:flex;justify-content:space-between;gap:12px}.faq summary::-webkit-details-marker{display:none}.faq summary:after{content:"+";color:var(--acc);font-size:22px;line-height:1;transition:transform .2s}.faq details[open] summary:after{transform:rotate(45deg)}.faq p{color:var(--dim);margin:12px 0 0}' +
+      /* footer */
+      '.foot{background:#07070A;color:#F6F3EE;margin-top:72px;padding:64px 0 36px;position:relative;overflow:hidden}.foot:before{content:"";position:absolute;inset:0;background:radial-gradient(600px 300px at 90% 0%,color-mix(in srgb,' + acc + ' 35%,transparent),transparent 70%);pointer-events:none}.foot .wrap{position:relative}' +
+      '.fcta{display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap;padding-bottom:40px;border-bottom:1px solid rgba(255,255,255,.1)}.fcta h2{color:#fff;margin:0 0 6px}.fcta p{margin:0;color:rgba(255,255,255,.66)}.fcta a:not(.btn){color:#fff}' +
+      '.fine{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:24px;font-size:13px;color:rgba(255,255,255,.5)}.fine>span:first-child{display:flex;align-items:center;gap:10px;color:rgba(255,255,255,.8);font-weight:600}.fine .mono{width:26px;height:26px;font-size:13px;border-radius:7px}.fine .logo{height:28px;padding:3px 7px}.fine .logo img{max-height:20px}' +
+      /* embed */
+      '.ehead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 0 20px}.ehead .bname{color:var(--ink)}.ehead .sep{background:var(--line)}.ehead .tag{color:var(--faint)}.ehead .status{margin:0;color:var(--ok);background:var(--okbg);border-color:color-mix(in srgb,var(--ok) 30%,transparent)}.ehead .status.quiet{color:var(--dim);background:var(--soft);border-color:var(--line)}' +
+      '.efoot{color:var(--faint);font-size:12.5px;padding:28px 0 8px}' +
+      (embed ? '.wrap{padding:0 4px}.statbar{margin:0 0 8px;animation:none}section{padding-top:40px}' : '') +
+      '@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}@keyframes grow{from{width:0}}@keyframes ping{0%{transform:scale(.6);opacity:.9}80%,100%{transform:scale(2.2);opacity:0}}' +
+      '@media (max-width:1020px){.layout{grid-template-columns:minmax(0,1fr);gap:0;padding-top:8px}.side{display:none}.mnav{display:block;position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line);margin-top:24px}.mnav div{display:flex;gap:4px;overflow-x:auto;max-width:1200px;margin:0 auto;padding:0 24px}.mnav a{color:var(--dim);text-decoration:none;font-size:14px;font-weight:600;padding:14px 10px;white-space:nowrap}.mnav a:hover{color:var(--acc)}}' +
+      '@media (max-width:900px){.hgrid{grid-template-columns:minmax(0,1fr);gap:40px;padding-top:48px}.hero{padding-bottom:100px}}' +
+      '@media (max-width:600px){.wrap{padding:0 18px}.topbar .btn,.sep,.tag{display:none}.hbadges{grid-template-columns:repeat(2,minmax(0,1fr))}.statbar{margin:-56px 14px 0;padding:18px 20px}.sbrow{grid-template-columns:1fr 1fr;gap:16px 0}.statbar .stat{padding:0 14px}.statbar .stat:nth-child(odd){padding-left:0;border-left:0}.statbar .stat b{font-size:36px}' +
+        '.card{padding:20px}.areas,.fwgrid{grid-template-columns:minmax(0,1fr)}.timeline li{flex-direction:column;gap:2px}.when{width:auto}th,td{padding:12px 14px}.meta div{flex-direction:column;gap:0}.doc{flex-wrap:wrap;padding:14px 8px}.btn{white-space:normal}}' +
+      '@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}}' +
+      '@media print{.hero{background:none;color:#000;padding-bottom:20px}.hbg,.foot:before{display:none}.hero .lede,.upd,.tag{color:#333}.hl{color:#000;background:none}.hb{background:none;border-color:#ccc;color:#000;box-shadow:none}.status{color:#000;border-color:#ccc;background:none}.shield{filter:none}.shield.prog .sh-c,.shield.prog .sh-p{fill:#A45A00}.cta,.side,.mnav,.btn,.fcta{display:none}.layout{grid-template-columns:1fr}.statbar{margin:0;box-shadow:none}.card{box-shadow:none;break-inside:avoid}body{background:#fff}.foot{background:none;color:#333}.fine{color:#333}section{padding-top:24px}*{animation:none!important}}';
+
+    var desc = 'Security, privacy and compliance at ' + m.company;
+    var url = /^https:\/\/[^\s"<>]+$/i.test(m.publicUrl || '') ? m.publicUrl : '';
+    var defs = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="tcShOk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34D399"/><stop offset="1" stop-color="#047857"/></linearGradient></defs></svg>';
+    return '<!DOCTYPE html><html lang="en"' + (theme ? ' data-theme="' + theme + '"' : '') + '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + e(m.company) + ' Trust Center</title>' +
+      '<meta name="description" content="' + e(desc) + '"><meta name="theme-color" content="#07070A"><meta property="og:type" content="website"><meta property="og:title" content="' + e(m.company + ' Trust Center') + '"><meta property="og:description" content="' + e(m.tagline || desc) + '">' + (url ? '<meta property="og:url" content="' + e(url) + '">' : '') +
+      (embed ? '<base target="_blank">' : '') + '<style>' + css + '</style></head><body>' + defs +
+      (embed
+        ? '<div class="wrap">' + head + statbar + '<main>' + sec.join('') + '</main>' + foot + '</div>'
+        : head + '<div class="wrap">' + statbar + '</div>' + mnav + '<div class="wrap layout">' + side + '<main>' + sec.join('') + '</main></div>' + foot) +
+      '</body></html>';
+  }
+
+  /* A small badge for the client's own website footer or security page:
+     one <a> with inline styles and an inline SVG, so it works on any site
+     builder with no script and no external file. It names only the
+     standards actually certified; otherwise it just says "Trust Center".
+     style: 'light' (default) | 'dark'. */
+  function trustBadgeHtml(m, publicUrl, style) {
+    var e = trustEsc, url = /^https:\/\/[^\s"'<>]+$/i.test(String(publicUrl || '').trim()) ? String(publicUrl).trim() : '';
+    if (!url) return '';
+    var snap = trustSnapshot(m), dark = style === 'dark', acc = m.accent;
+    var line2 = snap.certified.length ? snap.certified.join(' · ') + ' certified' : 'Security, privacy & compliance';
+    var bg = dark ? '#0f172a' : '#ffffff', ink = dark ? '#f1f5f9' : '#0f172a', dim = dark ? '#a3aec2' : '#64748b', line = dark ? '#1f2937' : '#e2e8f0';
+    return '<a href="' + e(url) + '" target="_blank" rel="noopener" title="' + e(m.company + ' Trust Center') + '" style="display:inline-flex;align-items:center;gap:10px;padding:9px 14px 9px 10px;border:1px solid ' + line + ';border-radius:12px;background:' + bg + ';color:' + ink + ';text-decoration:none;font:500 13px/1.25 -apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,Roboto,Helvetica,Arial,sans-serif;box-shadow:0 1px 2px rgba(15,23,42,.06)">' +
+      '<svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><path d="M12 2.5 4.5 5.4v6.1c0 4.6 3.2 8.6 7.5 9.9 4.3-1.3 7.5-5.3 7.5-9.9V5.4L12 2.5Z" fill="' + acc + '"/><path d="m8.6 12.2 2.4 2.4 4.6-4.8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+      '<span style="display:flex;flex-direction:column"><span style="font-weight:700">' + e(m.company) + ' Trust Center</span><span style="color:' + dim + ';font-size:11.5px">' + e(line2) + '</span></span></a>';
+  }
+
+  /* The iframe snippet for putting the compact page inside an existing
+     page on the client's website. '' until the page has an https address. */
+  function trustEmbedSnippet(m, publicUrl) {
+    var src = trustEmbedUrl(publicUrl);
+    if (!src) return '';
+    return '<iframe src="' + trustEsc(src) + '" title="' + trustEsc(m.company + ' Trust Center') + '" loading="lazy" style="width:100%;height:1400px;border:0" referrerpolicy="no-referrer"></iframe>';
   }
 
 
@@ -16456,7 +16691,7 @@
     ndbNoticeDrafts: ndbNoticeDrafts, auditRequestView: auditRequestView, DOC_REVIEW_LEVELS: DOC_REVIEW_LEVELS, parseDocReview: parseDocReview, docReviewAfter: docReviewAfter, docSignoffReviewState: docSignoffReviewState, docNeedsReview: docNeedsReview, reviewGateReason: reviewGateReason, reviewerConflictReason: reviewerConflictReason,
     incidentRiskKey: incidentRiskKey, incidentRiskSuggestion: incidentRiskSuggestion, supplierQuestionnaireSummary: supplierQuestionnaireSummary, supplierAnswerChecks: supplierAnswerChecks, supplierAnswerNotes: supplierAnswerNotes, questionnaireChaseState: questionnaireChaseState, supplierQuestionnaireGaps: supplierQuestionnaireGaps, supplierGapStatus: supplierGapStatus, SUPPLIER_GAP_RULES: SUPPLIER_GAP_RULES,
     securityReviewCovered: securityReviewCovered, securityReviewLastCovered: securityReviewLastCovered, securityReviewPeriodic: securityReviewPeriodic, securityReviewCoverage: securityReviewCoverage,
-    SECURITY_REVIEW_PERIODIC: SECURITY_REVIEW_PERIODIC, SECURITY_REVIEW_COVERAGE: SECURITY_REVIEW_COVERAGE, MR_CONCLUSIONS: MR_CONCLUSIONS, MR_ANSWERS: MR_ANSWERS, parseReviewRecord: parseReviewRecord, mrReadiness: mrReadiness, mrConclusionLabel: mrConclusionLabel, mrDecisionsText: mrDecisionsText, mrPriorActions: mrPriorActions, THREAT_TRIAGE_LABELS: THREAT_TRIAGE_LABELS, threatIntelTriage: threatIntelTriage, threatIntelFilter: threatIntelFilter, TRUST_AREAS: TRUST_AREAS, trustCenterModel: trustCenterModel, trustCenterHtml: trustCenterHtml, dashDoNext: dashDoNext, pursuedFrameworks: pursuedFrameworks, pulseSummary: pulseSummary, chairSummary: chairSummary, chairSummaryHtml: chairSummaryHtml, stage2DryRun: stage2DryRun, vendorRenewalState: vendorRenewalState, vendorNotesText: vendorNotesText, validateVendorRenewal: validateVendorRenewal, vendorRenewalNote: vendorRenewalNote, riskWeightedAuditPlan: riskWeightedAuditPlan, ismsHealthScore: ismsHealthScore, securityReviewsMissed: securityReviewsMissed, AUDITOR_QUESTIONS: AUDITOR_QUESTIONS, auditorQuestionBank: auditorQuestionBank, evidenceValidity: evidenceValidity, clauseCadenceGaps: clauseCadenceGaps, srNamePresent: srNamePresent, securityReviewAttendance: securityReviewAttendance, securityReviewAbsences: securityReviewAbsences, topManagementRecord: topManagementRecord, securityReviewInviteText: securityReviewInviteText, securityReviewEscalationLines: securityReviewEscalationLines, securityReviewQuiet: securityReviewQuiet, securityReviewStatus: securityReviewStatus, securityReviewFollowUps: securityReviewFollowUps, securityReviewFollowUpHtml: securityReviewFollowUpHtml, SECURITY_REVIEW_LENGTH: SECURITY_REVIEW_LENGTH,
+    SECURITY_REVIEW_PERIODIC: SECURITY_REVIEW_PERIODIC, SECURITY_REVIEW_COVERAGE: SECURITY_REVIEW_COVERAGE, MR_CONCLUSIONS: MR_CONCLUSIONS, MR_ANSWERS: MR_ANSWERS, parseReviewRecord: parseReviewRecord, mrReadiness: mrReadiness, mrConclusionLabel: mrConclusionLabel, mrDecisionsText: mrDecisionsText, mrPriorActions: mrPriorActions, THREAT_TRIAGE_LABELS: THREAT_TRIAGE_LABELS, threatIntelTriage: threatIntelTriage, threatIntelFilter: threatIntelFilter, TRUST_AREAS: TRUST_AREAS, trustCenterModel: trustCenterModel, trustCenterHtml: trustCenterHtml, trustBadgeHtml: trustBadgeHtml, trustEmbedUrl: trustEmbedUrl, trustEmbedSnippet: trustEmbedSnippet, trustSnapshot: trustSnapshot, dashDoNext: dashDoNext, pursuedFrameworks: pursuedFrameworks, pulseSummary: pulseSummary, chairSummary: chairSummary, chairSummaryHtml: chairSummaryHtml, stage2DryRun: stage2DryRun, vendorRenewalState: vendorRenewalState, vendorNotesText: vendorNotesText, validateVendorRenewal: validateVendorRenewal, vendorRenewalNote: vendorRenewalNote, riskWeightedAuditPlan: riskWeightedAuditPlan, ismsHealthScore: ismsHealthScore, securityReviewsMissed: securityReviewsMissed, AUDITOR_QUESTIONS: AUDITOR_QUESTIONS, auditorQuestionBank: auditorQuestionBank, evidenceValidity: evidenceValidity, clauseCadenceGaps: clauseCadenceGaps, srNamePresent: srNamePresent, securityReviewAttendance: securityReviewAttendance, securityReviewAbsences: securityReviewAbsences, topManagementRecord: topManagementRecord, securityReviewInviteText: securityReviewInviteText, securityReviewEscalationLines: securityReviewEscalationLines, securityReviewQuiet: securityReviewQuiet, securityReviewStatus: securityReviewStatus, securityReviewFollowUps: securityReviewFollowUps, securityReviewFollowUpHtml: securityReviewFollowUpHtml, SECURITY_REVIEW_LENGTH: SECURITY_REVIEW_LENGTH,
     addDaysIso: addDaysIso, securityReviewKind: securityReviewKind, parseSecurityReviewItems: parseSecurityReviewItems, securityReviewItemsText: securityReviewItemsText,
     wallTimeToUtc: wallTimeToUtc, securityReviewDue: securityReviewDue, securityReviewMinutesHtml: securityReviewMinutesHtml, SECURITY_REVIEW_KIND_LABEL: SECURITY_REVIEW_KIND_LABEL, securityReviewDayIn: securityReviewDayIn, nextSecurityReviewDate: nextSecurityReviewDate, workingDaysBefore: workingDaysBefore,
     buildSecurityReviewPack: buildSecurityReviewPack, securityReviewFacts: securityReviewFacts, securityReviewAgenda: securityReviewAgenda,

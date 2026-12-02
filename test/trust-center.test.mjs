@@ -80,6 +80,92 @@ describe('trust center page', () => {
   });
 });
 
+describe('trust center: on the client website', () => {
+  const certFw = [{ fw: 'iso27001', name: 'ISO 27001', pct: 90, pursued: true }, { fw: 'soc2', name: 'SOC 2', pct: 40, pursued: true }];
+  const certs = { iso27001: { body: 'BSI', number: 'IS 123', issued: '2026-01-10', expires: '2029-01-09' } };
+  test('the snapshot only counts what the page shows', () => {
+    const m = L.trustCenterModel(base({ frameworks: certFw, certs, activity: { monitoring: true, internalAudit: '2026-06-01' } }));
+    const s = L.trustSnapshot(m);
+    assert.deepEqual(s.certified, ['ISO/IEC 27001']);
+    assert.deepEqual(s.inProgress, ['SOC 2']);
+    assert.equal(s.practices, m.areas.reduce((n, a) => n + a.items.length, 0));
+    assert.ok(s.verified >= 1 && s.verified <= s.practices);
+    assert.equal(s.monitored, true);
+    assert.equal(s.lastAudit, '2026-06-01');
+    const html = L.trustCenterHtml(m);
+    assert.match(html, /At a glance/);
+    assert.match(html, /1<\/b><span>Current certification</);
+    assert.match(html, /Certified by<\/dt><dd>BSI/);
+    assert.match(html, /checked automatically every day/);
+  });
+  test('the badge names only certified standards and needs an https address', () => {
+    const held = L.trustCenterModel(base({ frameworks: certFw, certs }));
+    const b = L.trustBadgeHtml(held, 'https://mineguard.example/trust/');
+    assert.match(b, /^<a href="https:\/\/mineguard\.example\/trust\/" target="_blank" rel="noopener"/);
+    assert.match(b, /ISO\/IEC 27001 certified/);
+    assert.ok(!/SOC 2/.test(b), 'a standard in progress is never on the badge');
+    assert.ok(!/<script|<link|@import|src="http/i.test(b), 'no script or outside file');
+    const none = L.trustCenterModel(base({ frameworks: certFw.slice(1) }));
+    assert.match(L.trustBadgeHtml(none, 'https://x.example/t/'), /Security, privacy &amp; compliance/);
+    assert.equal(L.trustBadgeHtml(held, 'http://x.example/'), '', 'http is refused');
+    assert.equal(L.trustBadgeHtml(held, 'javascript:alert(1)'), '');
+    assert.match(L.trustBadgeHtml(held, 'https://x.example/', 'dark'), /background:#0f172a/);
+    const evil = L.trustCenterModel(base({ company: 'A"><img src=x onerror=1>' }));
+    assert.ok(!/<img/.test(L.trustBadgeHtml(evil, 'https://x.example/')), 'the company name is escaped');
+  });
+  test('embed address, snippet and compact page', () => {
+    assert.equal(L.trustEmbedUrl('https://a.example/trust'), 'https://a.example/trust/embed.html');
+    assert.equal(L.trustEmbedUrl('https://a.example/trust/'), 'https://a.example/trust/embed.html');
+    assert.equal(L.trustEmbedUrl('https://a.example/trust/index.html?x=1#y'), 'https://a.example/trust/embed.html');
+    assert.equal(L.trustEmbedUrl('http://a.example/'), '');
+    assert.equal(L.trustEmbedUrl('https://a.example/"onload="x'), '');
+    const m = L.trustCenterModel(base({ frameworks: certFw, certs, publicUrl: 'https://a.example/trust/' }));
+    assert.match(L.trustEmbedSnippet(m, m.publicUrl), /^<iframe src="https:\/\/a\.example\/trust\/embed\.html" title="MineGuard Trust Center" loading="lazy"/);
+    assert.equal(L.trustEmbedSnippet(m, ''), '');
+    const page = L.trustCenterHtml(m), embed = L.trustCenterHtml(m, { embed: true });
+    assert.match(page, /class="hero"/);
+    assert.match(page, /og:url" content="https:\/\/a\.example\/trust\/"/);
+    assert.ok(!/class="hero"/.test(embed), 'the embedded version has no hero');
+    assert.match(embed, /<base target="_blank">/, 'links leave the frame');
+    assert.match(embed, /background:transparent/);
+    for (const h of [page, embed]) assert.ok(!/<script|<link |@import|src="http/i.test(h), 'still self-contained');
+    assert.equal(L.trustCenterModel(base({ publicUrl: 'http://a.example/' })).publicUrl, '', 'only https addresses are kept');
+  });
+  test('the display font is built into the file, never fetched', () => {
+    const m = L.trustCenterModel(base({ frameworks: [{ fw: 'iso27001', name: 'ISO 27001', pct: 50, pursued: true }] }));
+    const withFont = L.trustCenterHtml(m, { font: 'data:font/woff2;base64,AAAA' });
+    assert.match(withFont, /@font-face\{font-family:"C365 Display";src:url\(data:font\/woff2;base64,AAAA\)/);
+    for (const bad of ['https://evil.example/f.woff2', 'data:font/woff2;base64,AA)}body{x', 'data:text/html;base64,AAAA']) {
+      assert.ok(!/@font-face/.test(L.trustCenterHtml(m, { font: bad })), 'only a woff2 data URL is accepted: ' + bad);
+    }
+    assert.ok(!/@font-face/.test(L.trustCenterHtml(m)), 'no font, system fallback');
+  });
+  test('the hero shows a shield per standard, ticked only when certified', () => {
+    const fws = [{ fw: 'iso27001', name: 'ISO 27001', pct: 90, pursued: true }, { fw: 'essential8', name: 'Essential Eight', pct: 40, pursued: true }, { fw: 'dispirap', name: 'DISP / IRAP', pct: 20, pursued: true }];
+    const html = L.trustCenterHtml(L.trustCenterModel(base({ frameworks: fws, certs: { iso27001: { issued: '2026-01-10', expires: '2029-01-09' } } })));
+    const hero = html.slice(html.indexOf('class="hbadges'), html.indexOf('</header>'));
+    assert.equal((hero.match(/class="shield ok"/g) || []).length, 1);
+    assert.equal((hero.match(/class="shield prog"/g) || []).length, 2);
+    assert.equal((hero.match(/class="sh-k"/g) || []).length, 1, 'one tick, on the certified standard');
+    assert.match(hero, />E8</);
+    assert.match(hero, />DISP</);
+    assert.match(hero, /Certified<\/span>/);
+    assert.match(hero, /40% implemented/);
+    assert.match(html, /class="side"[\s\S]*On this page/, 'a side menu on the full page');
+    assert.ok(!/class="side"/.test(L.trustCenterHtml(L.trustCenterModel(base({ frameworks: fws })), { embed: true })), 'no side menu when embedded');
+  });
+  test('theme override, document request emails and activity order', () => {
+    const m = L.trustCenterModel(base({ documents: [{ name: 'Pen test summary' }, { name: 'Policy' }], activity: { monitoring: true, internalAudit: '2026-03-01', training: '2026-09-01' } }));
+    assert.match(L.trustCenterHtml(m, { theme: 'dark' }), /<html lang="en" data-theme="dark">/);
+    assert.match(L.trustCenterHtml(m, { theme: 'bogus' }), /<html lang="en">/);
+    const html = L.trustCenterHtml(m);
+    assert.match(html, /request%20for%20Pen%20test%20summary&amp;body=Hello%2C/, 'a request email is pre-filled');
+    assert.match(html, />Request all</);
+    const order = [...html.matchAll(/<span class="what">([^<]+)</g)].map((x) => x[1]);
+    assert.deepEqual(order, ['Security configuration checked automatically', 'Staff security awareness training', 'Internal audit of the security programme'], 'recurring first, then newest first');
+  });
+});
+
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { join, extname } from 'node:path';
@@ -140,6 +226,39 @@ describe('in the browser', { skip: skipReason || false }, () => {
     assert.match(html, /Penetration test summary 2026/);
     assert.match(html, /Australia/);
     assert.equal(await page.evaluate(() => document.getElementById('tcPreview').getAttribute('sandbox')), '', 'the preview runs sandboxed');
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+  test('live preview controls, website kit and badge', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(baseUrl + '/checkpoint/index.html?demo=1', { waitUntil: 'networkidle' });
+    await page.evaluate(() => window.App.go('trustcenter'));
+    await page.waitForSelector('#tcPreview', { timeout: 5000 });
+    assert.match(await page.evaluate(() => document.getElementById('tcPreview').srcdoc), /At a glance/, 'the preview shows on opening the page');
+    await page.click('[data-action="App.setTrustPreview"][data-id="device:phone"]');
+    assert.equal(await page.evaluate(() => document.querySelector('.tc-device').style.width), '390px');
+    await page.click('[data-action="App.setTrustPreview"][data-id="theme:dark"]');
+    assert.match(await page.evaluate(() => document.getElementById('tcPreview').srcdoc), /data-theme="dark"/);
+    await page.click('[data-action="App.setTrustPreview"][data-id="variant:embed"]');
+    assert.match(await page.evaluate(() => document.getElementById('tcPreview').srcdoc), /<base target="_blank">/);
+    assert.equal(await page.evaluate(() => document.getElementById('tcPreview').getAttribute('sandbox')), '', 'still sandboxed');
+    const publish = await page.locator('#tcPublish').innerText();
+    assert.match(publish, /Put it on your website/);
+    assert.match(await page.locator('#tcBadgeCode').inputValue(), /href="https:\/\/meridianhealth\.example\/trust\/"/);
+    assert.match(await page.locator('#tcEmbedCode').inputValue(), /meridianhealth\.example\/trust\/embed\.html/);
+    assert.equal(await page.locator('#tcBadgePreview a').count(), 1, 'the badge is previewed');
+    await page.click('[data-action="App.setTrustBadgeStyle"][data-id="dark"]');
+    assert.match(await page.locator('#tcBadgeCode').inputValue(), /background:#0f172a/);
+    const dl = page.waitForEvent('download');
+    await page.click('[data-action="App.downloadTrustCenter"]');
+    assert.match((await dl).suggestedFilename(), /^trust-center-\d{4}-\d{2}-\d{2}\.html$/);
+    const files = [];
+    page.on('download', (d) => files.push(d.suggestedFilename()));
+    await page.click('[data-action="App.downloadTrustWebsiteFiles"]');
+    await page.waitForTimeout(1200);
+    assert.deepEqual(files.sort(), ['embed.html', 'index.html']);
     assert.deepEqual(errors, []);
     await page.close();
   });
