@@ -23,3 +23,15 @@ test('lists fall back to the generated preview card, the post page does not', ()
   assert.match(readFileSync(new URL('../src/pages/blog/index.astro', import.meta.url), 'utf8'), /cardImageUrl\(post\)/);
   assert.match(readFileSync(new URL('../src/pages/blog/[slug].astro', import.meta.url), 'utf8'), /img: cardImageUrl\(x\.p, base\)/);
 });
+
+// The same picture on several posts reads as a template site, so each
+// post gets its own cover.
+test('no two blog posts share a cover image', () => {
+  const seen = new Map();
+  for (const f of readdirSync(DIR).filter((n) => n.endsWith('.md'))) {
+    const front = readFileSync(new URL(f, DIR), 'utf8').split('\n---\n')[0];
+    const img = front.match(/^image:\s*"?([^"\n]+)"?/m)[1];
+    assert.ok(!seen.has(img), `${f} reuses ${img}, already the cover of ${seen.get(img)}`);
+    seen.set(img, f);
+  }
+});

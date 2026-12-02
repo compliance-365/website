@@ -41,7 +41,17 @@ export const getStaticPaths: GetStaticPaths = async () => {
 };
 
 function clamp(text: string, max: number) {
-  return text.length > max ? text.slice(0, max - 1) + '…' : text;
+  if (text.length <= max) return text;
+  // Cut at a word boundary so a card never ends mid-word.
+  const cut = text.slice(0, max - 1);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > max * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,—–:-]+$/, '') + '…';
+}
+
+/* Fit the headline instead of cutting it: long blog titles step down in
+   size so the whole title shows. Cards with a set accent line keep the full size. */
+function headlineSize(len: number) {
+  return len <= 44 ? 66 : len <= 72 ? 56 : 48;
 }
 
 // satori requires display:flex on every element with multiple children
@@ -49,7 +59,9 @@ const flex = (style: Record<string, unknown> = {}) => ({ display: 'flex', ...sty
 
 export const GET: APIRoute = async ({ props }) => {
   const { eyebrow, title, description, accentFrom } = props as { eyebrow: string; title: string; description: string; accentFrom?: number };
-  const t = clamp(title, 68);
+  const t = clamp(title, 120);
+  const titleSize = accentFrom ? 66 : headlineSize(t.length);
+  const longTitle = t.length > 72;
   /* The headline: cream, with the part after accentFrom on its own line in
      the full brand orange. #BE4A1E is 3.92:1 on #0B0B0C, which clears the
      3:1 large-text floor at 66px; the small eyebrow and "365" stay pale. */
@@ -92,8 +104,8 @@ export const GET: APIRoute = async ({ props }) => {
                   style: flex({ flexDirection: 'column', gap: 22, maxWidth: 1000 }),
                   children: [
                     { type: 'div', props: { style: { fontSize: 21, color: '#F0A97F', fontWeight: 700, letterSpacing: 3 }, children: clamp(eyebrow, 60) } },
-                    { type: 'div', props: { style: flex({ flexDirection: accentFrom ? 'column' : 'row', flexWrap: 'wrap', fontFamily: 'Bricolage', fontSize: 66, fontWeight: 600, lineHeight: 1.06, letterSpacing: -1 }), children: head } },
-                    { type: 'div', props: { style: { fontSize: 28, color: 'rgba(250,247,241,0.78)', lineHeight: 1.4 }, children: clamp(description, 120) } },
+                    { type: 'div', props: { style: flex({ flexDirection: accentFrom ? 'column' : 'row', flexWrap: 'wrap', fontFamily: 'Bricolage', fontSize: titleSize, fontWeight: 600, lineHeight: 1.06, letterSpacing: -1 }), children: head } },
+                    { type: 'div', props: { style: { fontSize: 28, color: 'rgba(250,247,241,0.78)', lineHeight: 1.4 }, children: clamp(description, longTitle ? 70 : 120) } },
                   ],
                 },
               },

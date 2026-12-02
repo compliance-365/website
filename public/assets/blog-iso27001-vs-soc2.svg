@@ -1,0 +1,21 @@
+<!-- Cover: ISO 27001 certificate compared with a SOC 2 attestation report -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" font-family="Manrope, Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#BE4A1E" stop-opacity=".12"/><stop offset="1" stop-color="#F0A97F" stop-opacity=".10"/></linearGradient></defs>
+  <rect width="960" height="420" rx="20" fill="url(#bg)"/>
+<text x="60" y="64" font-size="12" font-weight="800" fill="#A63A12" letter-spacing="2">WHICH FIRST?</text>
+  <rect x="60" y="90" width="400" height="250" rx="16" fill="#fff" stroke="#EDE6DA"/>
+  <text x="90" y="146" font-size="34" font-weight="800" fill="#0B0B0C" font-family="Bricolage Grotesque, Manrope, system-ui, sans-serif">ISO 27001</text>
+  <rect x="90" y="166" width="170" height="28" rx="14.0" fill="#FBEFE8"/><text x="175.0" y="184.5" font-size="12" font-weight="800" fill="#A63A12" text-anchor="middle">A CERTIFICATE</text>
+  <text x="90" y="236" font-size="12" font-weight="700" fill="#6B6860">Usually asked for by</text>
+  <text x="90" y="258" font-size="15" font-weight="800" fill="#0B0B0C">International and government buyers</text>
+  <text x="90" y="304" font-size="12" font-weight="700" fill="#6B6860">Overlap with the other</text>
+  <rect x="260" y="297" width="170" height="8" rx="4" fill="#F5F0E8"/><rect x="260" y="297" width="119" height="8" rx="4" fill="#BE4A1E"/>
+  <rect x="490" y="90" width="400" height="250" rx="16" fill="#0B0B0C"/>
+  <text x="520" y="146" font-size="34" font-weight="800" fill="#FAF7F1" font-family="Bricolage Grotesque, Manrope, system-ui, sans-serif">SOC 2</text>
+  <rect x="520" y="166" width="170" height="28" rx="14.0" fill="#BE4A1E"/><text x="605.0" y="184.5" font-size="12" font-weight="800" fill="#fff" text-anchor="middle">AN ATTESTATION REPORT</text>
+  <text x="520" y="236" font-size="12" font-weight="700" fill="#F0A97F">Usually asked for by</text>
+  <text x="520" y="258" font-size="15" font-weight="800" fill="#FAF7F1">US enterprise buyers</text>
+  <text x="520" y="304" font-size="12" font-weight="700" fill="#F0A97F">Overlap with the other</text>
+  <rect x="690" y="297" width="170" height="8" rx="4" fill="#F5F0E8"/><rect x="690" y="297" width="119" height="8" rx="4" fill="#BE4A1E"/>
+  <g transform="translate(475,215)"><circle r="24" fill="#BE4A1E"/><text x="0" y="5" font-size="14" font-weight="800" fill="#fff" text-anchor="middle">vs</text></g>
+</svg>

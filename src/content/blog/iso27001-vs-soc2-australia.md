@@ -5,7 +5,7 @@ description: "ISO 27001 and SOC 2 often come up together in Australian enterpris
 date: 2026-05-01
 author: "Compliance365"
 tags: ["ISO 27001", "SOC 2", "Australia", "Certification"]
-image: "/assets/illus-soc2.svg"
+image: "/assets/blog-iso27001-vs-soc2.svg"
 ---
 
 <div style="background:#FAF7F1;border-radius:12px;padding:22px 26px;margin:24px 0;box-shadow:0 2px 8px rgba(0,0,0,0.04)">

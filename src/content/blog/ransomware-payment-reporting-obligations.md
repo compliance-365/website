@@ -5,7 +5,7 @@ description: "The Cyber Security Act made ransomware and extortion payment repor
 date: 2026-07-31
 author: "Compliance365"
 tags: ["Cyber Security Act", "Ransomware", "Essential Eight", "Incident Response", "Australia"]
-image: "/assets/illus-essential-eight.svg"
+image: "/assets/blog-ransomware-reporting.svg"
 ---
 
 <div style="background:#FAF7F1;border-radius:12px;padding:22px 26px;margin:24px 0;box-shadow:0 2px 8px rgba(0,0,0,0.04)">

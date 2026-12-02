@@ -5,7 +5,7 @@ description: "ASD is replacing the Essential Eight with the Essentials series. C
 date: 2026-10-10
 author: "Compliance365"
 tags: ["Essential Eight", "Essentials Series", "ASD", "ACSC", "Australia"]
-image: "/assets/illus-essential-eight.svg"
+image: "/assets/blog-asd-essentials-status.svg"
 ---
 
 <div style="background:#f0fdf4;border:1px solid #16a34a;border-radius:12px;padding:16px 22px;margin:24px 0">

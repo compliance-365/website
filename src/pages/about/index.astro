@@ -3,8 +3,7 @@ import Base from '../../layouts/BaseLayout.astro';
 import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
 import CinematicBackground from '../../components/CinematicBackground.astro';
-import { Picture } from 'astro:assets';
-import aboutPhoto from '../../assets/about.jpg';
+import CheckpointShot from '../../components/CheckpointShot.astro';
 const base = import.meta.env.BASE_URL || '/';
 const ctaUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled';
 
@@ -139,19 +138,10 @@ const orgLd = {
           </p>
         </div>
         <div>
-          <!-- Astro's <Picture> builds AVIF and WebP at three widths from
-               src/assets/about.jpg at build time, with a JPEG fallback;
-               width/height keep the aspect ratio reserved so nothing shifts. -->
-          <Picture
-            src={aboutPhoto}
-            formats={['avif', 'webp']}
-            widths={[400, 700, 1100]}
-            sizes="(max-width: 768px) 100vw, 530px"
-            alt="Compliance365 — practical compliance for Australian organisations"
-            style="width:100%;height:auto;border-radius:12px;"
-            loading="lazy"
-            decoding="async"
-          />
+          <!-- The method, shown rather than described: the internal audit
+               screen from the Checkpoint demo (sample data), in place of a
+               stock city photo. -->
+          <CheckpointShot id="internalAudits" caption="The method in practice: what an auditor would raise today, each finding tied to its clause." />
         </div>
       </div>
     </div>

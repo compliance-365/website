@@ -5,7 +5,7 @@ description: "The September 2026 ISM treats AI agents as identities, stops staff
 date: 2026-10-10
 author: "Compliance365"
 tags: ["ISM", "DISP", "IRAP", "AI Governance", "Microsoft 365", "Australia"]
-image: "/assets/illus-disp-ism-irap.svg"
+image: "/assets/blog-ism-september-2026.svg"
 ---
 
 <div style="background:#FAF7F1;border-radius:12px;padding:22px 26px;margin:24px 0;box-shadow:0 2px 8px rgba(0,0,0,0.04)">

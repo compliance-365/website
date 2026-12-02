@@ -1,0 +1,32 @@
+<!-- Cover: CPS 230 and CPS 234 sit on top; Essential Eight is the control layer that evidences both -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" font-family="Manrope, Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#BE4A1E" stop-opacity=".12"/><stop offset="1" stop-color="#F0A97F" stop-opacity=".10"/></linearGradient></defs>
+  <rect width="960" height="420" rx="20" fill="url(#bg)"/>
+<text x="60" y="70" font-size="12" font-weight="800" fill="#A63A12" letter-spacing="2">APRA · PRUDENTIAL STANDARDS</text>
+  <rect x="60" y="96" width="520" height="80" rx="16" fill="#fff" stroke="#EDE6DA"/>
+  <text x="88" y="132" font-size="22" font-weight="800" fill="#0B0B0C" font-family="Bricolage Grotesque, Manrope, system-ui, sans-serif">CPS 230</text>
+  <text x="88" y="156" font-size="13" font-weight="600" fill="#6B6860">Operational risk management</text>
+  <rect x="60" y="192" width="520" height="80" rx="16" fill="#fff" stroke="#EDE6DA"/>
+  <text x="88" y="228" font-size="22" font-weight="800" fill="#0B0B0C" font-family="Bricolage Grotesque, Manrope, system-ui, sans-serif">CPS 234</text>
+  <text x="88" y="252" font-size="13" font-weight="600" fill="#6B6860">Information security</text>
+  <rect x="60" y="288" width="520" height="80" rx="16" fill="#0B0B0C"/>
+  <text x="88" y="324" font-size="22" font-weight="800" fill="#FAF7F1" font-family="Bricolage Grotesque, Manrope, system-ui, sans-serif">Essential Eight</text>
+  <text x="88" y="348" font-size="13" font-weight="600" fill="#F0A97F">The controls that evidence both</text>
+  <rect x="380" y="318" width="16" height="20" rx="4" fill="#BE4A1E"/>
+  <rect x="402" y="318" width="16" height="20" rx="4" fill="#BE4A1E"/>
+  <rect x="424" y="318" width="16" height="20" rx="4" fill="#BE4A1E"/>
+  <rect x="446" y="318" width="16" height="20" rx="4" fill="#BE4A1E"/>
+  <rect x="468" y="318" width="16" height="20" rx="4" fill="#BE4A1E"/>
+  <rect x="490" y="318" width="16" height="20" rx="4" fill="#BE4A1E"/>
+  <rect x="512" y="318" width="16" height="20" rx="4" fill="#3A3733"/>
+  <rect x="534" y="318" width="16" height="20" rx="4" fill="#3A3733"/>
+  <path d="M600 140h40v192h-40" fill="none" stroke="#BE4A1E" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/>
+  <rect x="668" y="150" width="232" height="170" rx="16" fill="#fff" stroke="#EDE6DA"/>
+  <text x="690" y="184" font-size="12" font-weight="800" fill="#A63A12" letter-spacing="2">ONE EVIDENCE SET</text>
+  <circle cx="700" cy="212" r="10" fill="#10B981"/><path d="M695.5 212l3 3 6-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="720" y="217" font-size="13" font-weight="700" fill="#0B0B0C">Backups tested</text>
+  <circle cx="700" cy="244" r="10" fill="#10B981"/><path d="M695.5 244l3 3 6-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="720" y="249" font-size="13" font-weight="700" fill="#0B0B0C">MFA enforced</text>
+  <circle cx="700" cy="276" r="10" fill="#10B981"/><path d="M695.5 276l3 3 6-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="720" y="281" font-size="13" font-weight="700" fill="#0B0B0C">Patching on time</text>
+</svg>

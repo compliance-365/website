@@ -5,7 +5,7 @@ description: "Most Australian organisations target Essential Eight ML2. What gen
 date: 2026-05-08
 author: "Compliance365"
 tags: ["Essential Eight", "ACSC", "Australia", "Maturity Level"]
-image: "/assets/illus-essential-eight.svg"
+image: "/assets/blog-e8-ml2-vs-ml3.svg"
 ---
 
 <div style="background:#FAF7F1;border-radius:12px;padding:22px 26px;margin:24px 0;box-shadow:0 2px 8px rgba(0,0,0,0.04)">
