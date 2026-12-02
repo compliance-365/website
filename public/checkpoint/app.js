@@ -10789,7 +10789,7 @@ function showModal(opts) {
     if (assets.length) parts.push('<div class="d-kv"><span>Assets</span><b>' + assets.map(function (a) { return esc(a.name); }).join(', ') + '</b></div>');
     var p = window.CheckpointLib.riskTreatmentProgress(r, S.actions, new Date().toISOString().slice(0, 10));
     if (p.total) parts.push('<div class="d-kv"><span>Treatment</span><b>' + p.done + ' of ' + p.total + ' actions done' + (p.overdue ? ', <span style="color:var(--fail)">' + p.overdue + ' overdue</span>' : p.nextDue ? ', next due ' + fmtDate(p.nextDue) : '') + '</b></div>');
-    if (window.CheckpointLib.riskNeedsReassessment(r, S.actions, S.actionUpdates)) parts.push('<div class="src" style="color:var(--warn);margin-top:4px">' + icon('flag') + ' Treatment is complete: reassess the residual risk.</div>');
+    if (!window.CheckpointLib.riskTarget(r) && window.CheckpointLib.riskNeedsReassessment(r, S.actions, S.actionUpdates)) parts.push('<div class="src" style="color:var(--warn);margin-top:4px">' + icon('flag') + ' Treatment is complete: reassess the residual risk.</div>');
     return parts.length ? '<div class="d-sec"><h4>Connected</h4>' + parts.join('') + '</div>' : '';
   }
 
