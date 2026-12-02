@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.207.0',
+    date: '2026-12-02',
+    entries: [
+      'Scheduled monitor: Set up the monitor (Integrations) does the whole setup for a Global Administrator with an Azure subscription. It creates the Function App, loads its code, gives it its own Azure identity with the read permissions it needs and this Checkpoint site, with no client secret to copy or renew.'
+    ]
+  },
+  {
     version: '1.206.0',
     date: '2026-12-01',
     entries: [

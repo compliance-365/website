@@ -4,49 +4,88 @@
   "parameters": {
     "functionAppName": {
       "type": "string",
-      "metadata": { "description": "Globally-unique name for the Function App (also becomes <name>.azurewebsites.net)." }
+      "metadata": {
+        "description": "Globally-unique name for the Function App (also becomes <name>.azurewebsites.net)."
+      }
     },
     "location": {
       "type": "string",
       "defaultValue": "[resourceGroup().location]",
-      "metadata": { "description": "Region to deploy into — use the same region as the client's other Microsoft 365/Azure resources." }
+      "metadata": {
+        "description": "Region to deploy into — use the same region as the client's other Microsoft 365/Azure resources."
+      }
     },
     "tenantId": {
       "type": "string",
-      "metadata": { "description": "The client's Entra tenant ID (Directory (tenant) ID from the app registration's Overview page)." }
+      "metadata": {
+        "description": "The client's Entra tenant ID (Directory (tenant) ID from the app registration's Overview page)."
+      }
     },
     "clientId": {
       "type": "string",
-      "metadata": { "description": "Application (client) ID of the app registration created for this monitor — see README.md for the exact API permissions to grant it before deploying." }
+      "metadata": {
+        "description": "Application (client) ID of the app registration created for this monitor. Leave blank with authMode managedIdentity."
+      },
+      "defaultValue": ""
+    },
+    "authMode": {
+      "type": "string",
+      "defaultValue": "secret",
+      "allowedValues": [
+        "secret",
+        "managedIdentity"
+      ],
+      "metadata": {
+        "description": "secret: sign in to Graph with the app registration and client secret above. managedIdentity: use this Function App's own identity, with Graph permissions assigned to it (what Checkpoint's one-click setup does), so there is no secret."
+      }
+    },
+    "packageUrl": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional. URL of the monitor code package (a release zip). When set, the Function App runs that package and no separate code deploy is needed."
+      }
     },
     "clientSecret": {
       "type": "securestring",
       "defaultValue": "",
-      "metadata": { "description": "Client secret value for that app registration, stored directly as a Function App setting. Leave BLANK and supply clientSecretKeyVaultSecretUri instead to keep the secret in Key Vault, which is the recommended production path — see README.md." }
+      "metadata": {
+        "description": "Client secret value for that app registration, stored directly as a Function App setting. Leave BLANK and supply clientSecretKeyVaultSecretUri instead to keep the secret in Key Vault, which is the recommended production path — see README.md."
+      }
     },
     "clientSecretKeyVaultSecretUri": {
       "type": "string",
       "defaultValue": "",
-      "metadata": { "description": "Optional. Key Vault secret URI holding the client secret, e.g. https://my-vault.vault.azure.net/secrets/checkpoint-monitor-secret. When set, CLIENT_SECRET becomes a Key Vault reference resolved at runtime by this Function App's system-assigned managed identity (grant it 'get' on the vault's secrets) and no secret value is ever stored in app settings or passed through this template. Takes precedence over clientSecret." }
+      "metadata": {
+        "description": "Optional. Key Vault secret URI holding the client secret, e.g. https://my-vault.vault.azure.net/secrets/checkpoint-monitor-secret. When set, CLIENT_SECRET becomes a Key Vault reference resolved at runtime by this Function App's system-assigned managed identity (grant it 'get' on the vault's secrets) and no secret value is ever stored in app settings or passed through this template. Takes precedence over clientSecret."
+      }
     },
     "spHostname": {
       "type": "string",
-      "metadata": { "description": "SharePoint hostname, e.g. contoso.sharepoint.com — the same tenant the interactive Checkpoint app is configured against." }
+      "metadata": {
+        "description": "SharePoint hostname, e.g. contoso.sharepoint.com — the same tenant the interactive Checkpoint app is configured against."
+      }
     },
     "spSitePath": {
       "type": "string",
       "defaultValue": "",
-      "metadata": { "description": "Site-relative path, e.g. /sites/Checkpoint. Leave blank to use the root site — must match whatever CHECKPOINT_CONFIG.site is set to in config.js." }
+      "metadata": {
+        "description": "Site-relative path, e.g. /sites/Checkpoint. Leave blank to use the root site — must match whatever CHECKPOINT_CONFIG.site is set to in config.js."
+      }
     },
     "listPrefix": {
       "type": "string",
       "defaultValue": "Checkpoint",
-      "metadata": { "description": "Must match CHECKPOINT_CONFIG.listPrefix in config.js — this is how the monitor finds the same 'Checkpoint Scans' / 'Checkpoint Alerts' / 'Checkpoint Settings' lists the browser app provisioned." }
+      "metadata": {
+        "description": "Must match CHECKPOINT_CONFIG.listPrefix in config.js — this is how the monitor finds the same 'Checkpoint Scans' / 'Checkpoint Alerts' / 'Checkpoint Settings' lists the browser app provisioned."
+      }
     },
     "scanCron": {
       "type": "string",
       "defaultValue": "0 0 17 * * *",
-      "metadata": { "description": "NCRONTAB schedule (seconds precision, UTC). Default runs once daily at 17:00 UTC — adjust to land after this tenant's usual Intune/Entra sync windows." }
+      "metadata": {
+        "description": "NCRONTAB schedule (seconds precision, UTC). Default runs once daily at 17:00 UTC — adjust to land after this tenant's usual Intune/Entra sync windows."
+      }
     }
   },
   "variables": {
@@ -62,9 +101,14 @@
       "apiVersion": "2022-09-01",
       "name": "[variables('storageAccountName')]",
       "location": "[parameters('location')]",
-      "sku": { "name": "Standard_LRS" },
+      "sku": {
+        "name": "Standard_LRS"
+      },
       "kind": "StorageV2",
-      "properties": { "minimumTlsVersion": "TLS1_2", "allowBlobPublicAccess": false }
+      "properties": {
+        "minimumTlsVersion": "TLS1_2",
+        "allowBlobPublicAccess": false
+      }
     },
     {
       "type": "Microsoft.Insights/components",
@@ -72,16 +116,23 @@
       "name": "[variables('appInsightsName')]",
       "location": "[parameters('location')]",
       "kind": "web",
-      "properties": { "Application_Type": "web" }
+      "properties": {
+        "Application_Type": "web"
+      }
     },
     {
       "type": "Microsoft.Web/serverfarms",
       "apiVersion": "2022-03-01",
       "name": "[variables('hostingPlanName')]",
       "location": "[parameters('location')]",
-      "sku": { "name": "Y1", "tier": "Dynamic" },
+      "sku": {
+        "name": "Y1",
+        "tier": "Dynamic"
+      },
       "kind": "functionapp,linux",
-      "properties": { "reserved": true }
+      "properties": {
+        "reserved": true
+      }
     },
     {
       "type": "Microsoft.Web/sites",
@@ -89,7 +140,9 @@
       "name": "[parameters('functionAppName')]",
       "location": "[parameters('location')]",
       "kind": "functionapp,linux",
-      "identity": { "type": "SystemAssigned" },
+      "identity": {
+        "type": "SystemAssigned"
+      },
       "dependsOn": [
         "[resourceId('Microsoft.Web/serverfarms', variables('hostingPlanName'))]",
         "[resourceId('Microsoft.Storage/storageAccounts', variables('storageAccountName'))]",
@@ -102,33 +155,28 @@
           "linuxFxVersion": "Node|20",
           "minTlsVersion": "1.2",
           "ftpsState": "Disabled",
-          "appSettings": [
-            { "name": "AzureWebJobsStorage", "value": "[concat('DefaultEndpointsProtocol=https;AccountName=', variables('storageAccountName'), ';AccountKey=', listKeys(resourceId('Microsoft.Storage/storageAccounts', variables('storageAccountName')), '2022-09-01').keys[0].value, ';EndpointSuffix=core.windows.net')]" },
-            { "name": "WEBSITE_CONTENTAZUREFILECONNECTIONSTRING", "value": "[concat('DefaultEndpointsProtocol=https;AccountName=', variables('storageAccountName'), ';AccountKey=', listKeys(resourceId('Microsoft.Storage/storageAccounts', variables('storageAccountName')), '2022-09-01').keys[0].value, ';EndpointSuffix=core.windows.net')]" },
-            { "name": "WEBSITE_CONTENTSHARE", "value": "[toLower(parameters('functionAppName'))]" },
-            { "name": "FUNCTIONS_EXTENSION_VERSION", "value": "~4" },
-            { "name": "FUNCTIONS_WORKER_RUNTIME", "value": "node" },
-            { "name": "WEBSITE_NODE_DEFAULT_VERSION", "value": "~20" },
-            { "name": "APPINSIGHTS_INSTRUMENTATIONKEY", "value": "[reference(resourceId('Microsoft.Insights/components', variables('appInsightsName')), '2020-02-02').InstrumentationKey]" },
-            { "name": "TENANT_ID", "value": "[parameters('tenantId')]" },
-            { "name": "CLIENT_ID", "value": "[parameters('clientId')]" },
-            { "name": "CLIENT_SECRET", "value": "[if(empty(parameters('clientSecretKeyVaultSecretUri')), parameters('clientSecret'), concat('@Microsoft.KeyVault(SecretUri=', parameters('clientSecretKeyVaultSecretUri'), ')'))]" },
-            { "name": "SP_HOSTNAME", "value": "[parameters('spHostname')]" },
-            { "name": "SP_SITE_PATH", "value": "[parameters('spSitePath')]" },
-            { "name": "LIST_PREFIX", "value": "[parameters('listPrefix')]" },
-            { "name": "SCAN_CRON", "value": "[parameters('scanCron')]" },
-            { "name": "EVIDENCE_LINK_SECRET", "value": "[variables('evidenceLinkSecret')]" },
-            { "name": "VENDOR_LINK_SECRET", "value": "[variables('vendorLinkSecret')]" }
-          ],
+          "appSettings": "[concat(createArray(createObject('name', 'AzureWebJobsStorage', 'value', concat('DefaultEndpointsProtocol=https;AccountName=', variables('storageAccountName'), ';AccountKey=', listKeys(resourceId('Microsoft.Storage/storageAccounts', variables('storageAccountName')), '2022-09-01').keys[0].value, ';EndpointSuffix=core.windows.net')),createObject('name', 'WEBSITE_CONTENTAZUREFILECONNECTIONSTRING', 'value', concat('DefaultEndpointsProtocol=https;AccountName=', variables('storageAccountName'), ';AccountKey=', listKeys(resourceId('Microsoft.Storage/storageAccounts', variables('storageAccountName')), '2022-09-01').keys[0].value, ';EndpointSuffix=core.windows.net')),createObject('name', 'WEBSITE_CONTENTSHARE', 'value', toLower(parameters('functionAppName'))),createObject('name', 'FUNCTIONS_EXTENSION_VERSION', 'value', '~4'),createObject('name', 'FUNCTIONS_WORKER_RUNTIME', 'value', 'node'),createObject('name', 'WEBSITE_NODE_DEFAULT_VERSION', 'value', '~20'),createObject('name', 'APPINSIGHTS_INSTRUMENTATIONKEY', 'value', reference(resourceId('Microsoft.Insights/components', variables('appInsightsName')), '2020-02-02').InstrumentationKey),createObject('name', 'TENANT_ID', 'value', parameters('tenantId')),createObject('name', 'CLIENT_ID', 'value', parameters('clientId')),createObject('name', 'CLIENT_SECRET', 'value', if(empty(parameters('clientSecretKeyVaultSecretUri')), parameters('clientSecret'), concat('@Microsoft.KeyVault(SecretUri=', parameters('clientSecretKeyVaultSecretUri'), ')'))),createObject('name', 'SP_HOSTNAME', 'value', parameters('spHostname')),createObject('name', 'SP_SITE_PATH', 'value', parameters('spSitePath')),createObject('name', 'LIST_PREFIX', 'value', parameters('listPrefix')),createObject('name', 'SCAN_CRON', 'value', parameters('scanCron')),createObject('name', 'EVIDENCE_LINK_SECRET', 'value', variables('evidenceLinkSecret')),createObject('name', 'VENDOR_LINK_SECRET', 'value', variables('vendorLinkSecret')),createObject('name', 'AUTH_MODE', 'value', parameters('authMode'))), if(empty(parameters('packageUrl')), createArray(), createArray(createObject('name', 'WEBSITE_RUN_FROM_PACKAGE', 'value', parameters('packageUrl')))))]",
           "cors": {
-            "allowedOrigins": [ "https://www.compliance365.com.au" ]
+            "allowedOrigins": [
+              "https://www.compliance365.com.au"
+            ]
           }
         }
       }
     }
   ],
   "outputs": {
-    "functionAppName": { "type": "string", "value": "[parameters('functionAppName')]" },
-    "nextStep": { "type": "string", "value": "Infrastructure is up. Now deploy the function code: cd public/checkpoint/azure && func azure functionapp publish <functionAppName>. See README.md." }
+    "functionAppName": {
+      "type": "string",
+      "value": "[parameters('functionAppName')]"
+    },
+    "principalId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Web/sites', parameters('functionAppName')), '2022-03-01', 'full').identity.principalId]"
+    },
+    "nextStep": {
+      "type": "string",
+      "value": "[if(empty(parameters('packageUrl')), concat('Infrastructure is up. Now deploy the function code: cd public/checkpoint/azure && func azure functionapp publish ', parameters('functionAppName'), '. See README.md.'), 'Infrastructure and code are up.')]"
+    }
   }
 }

@@ -20,8 +20,15 @@ param location string = resourceGroup().location
 @description('The client\'s Entra tenant ID (Directory (tenant) ID from the app registration\'s Overview page).')
 param tenantId string
 
-@description('Application (client) ID of the app registration created for this monitor.')
-param clientId string
+@description('Application (client) ID of the app registration created for this monitor. Leave blank with authMode managedIdentity.')
+param clientId string = ''
+
+@description('secret: sign in to Graph with the app registration and client secret above. managedIdentity: use this Function App\'s own identity, with Graph permissions assigned to it (what Checkpoint\'s one-click setup does), so there is no secret.')
+@allowed([ 'secret', 'managedIdentity' ])
+param authMode string = 'secret'
+
+@description('Optional. URL of the monitor code package (a release zip). When set, the Function App runs that package and no separate code deploy is needed.')
+param packageUrl string = ''
 
 @description('Client secret value for that app registration, stored directly as a Function App setting. Leave BLANK and supply clientSecretKeyVaultSecretUri instead to keep the secret in Key Vault, which is the recommended production path — see README.md.')
 @secure()
@@ -101,7 +108,7 @@ resource functionApp 'Microsoft.Web/sites@2022-03-01' = {
       linuxFxVersion: 'Node|20'
       minTlsVersion: '1.2'
       ftpsState: 'Disabled'
-      appSettings: [
+      appSettings: concat([
         { name: 'AzureWebJobsStorage', value: 'DefaultEndpointsProtocol=https;AccountName=${storageAccountName};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=core.windows.net' }
         { name: 'WEBSITE_CONTENTAZUREFILECONNECTIONSTRING', value: 'DefaultEndpointsProtocol=https;AccountName=${storageAccountName};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=core.windows.net' }
         { name: 'WEBSITE_CONTENTSHARE', value: toLower(functionAppName) }
@@ -118,7 +125,10 @@ resource functionApp 'Microsoft.Web/sites@2022-03-01' = {
         { name: 'SCAN_CRON', value: scanCron }
         { name: 'EVIDENCE_LINK_SECRET', value: evidenceLinkSecret }
         { name: 'VENDOR_LINK_SECRET', value: vendorLinkSecret }
-      ]
+        { name: 'AUTH_MODE', value: authMode }
+      ], empty(packageUrl) ? [] : [
+        { name: 'WEBSITE_RUN_FROM_PACKAGE', value: packageUrl }
+      ])
       // Lets the browser pages at
       // https://www.compliance365.com.au/checkpoint/evidence.html and
       // .../vendor-questionnaire.html (Compliance365's own public site —
@@ -139,4 +149,5 @@ resource functionApp 'Microsoft.Web/sites@2022-03-01' = {
 }
 
 output functionAppName string = functionAppName
-output nextStep string = 'Infrastructure is up. Now deploy the function code: cd public/checkpoint/azure && func azure functionapp publish ${functionAppName}. See README.md.'
+output principalId string = functionApp.identity.principalId
+output nextStep string = empty(packageUrl) ? 'Infrastructure is up. Now deploy the function code: cd public/checkpoint/azure && func azure functionapp publish ${functionAppName}. See README.md.' : 'Infrastructure and code are up.'

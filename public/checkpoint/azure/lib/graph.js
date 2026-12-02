@@ -11,7 +11,22 @@
 
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 
+/* Managed identity (set up by Checkpoint's one-click setup, 1.207.0):
+   the Function App's own Azure identity, so there is no client secret to
+   copy or to expire. App Service gives the function IDENTITY_ENDPOINT
+   and IDENTITY_HEADER; AUTH_MODE=managedIdentity selects it. */
+function usesManagedIdentity(env) {
+  return (env.AUTH_MODE || '') === 'managedIdentity' && !!env.IDENTITY_ENDPOINT && !!env.IDENTITY_HEADER;
+}
+async function getManagedIdentityToken(env) {
+  const url = env.IDENTITY_ENDPOINT + '?resource=' + encodeURIComponent('https://graph.microsoft.com') + '&api-version=2019-08-01';
+  const res = await fetch(url, { headers: { 'X-IDENTITY-HEADER': env.IDENTITY_HEADER } });
+  if (!res.ok) throw new Error('Managed identity token request failed: ' + res.status + ' ' + await res.text());
+  return (await res.json()).access_token;
+}
+
 async function getAppToken() {
+  if (usesManagedIdentity(process.env)) return getManagedIdentityToken(process.env);
   const tenantId = process.env.TENANT_ID;
   const url = `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`;
   const body = new URLSearchParams({
@@ -119,4 +134,4 @@ async function resolveOptionalLists(g, siteId) {
   };
 }
 
-module.exports = { getAppToken, graphClient, resolveSiteId, resolveOptionalLists, isRetryableGraphStatus, graphRetryDelayMs };
+module.exports = { getAppToken, usesManagedIdentity, getManagedIdentityToken, graphClient, resolveSiteId, resolveOptionalLists, isRetryableGraphStatus, graphRetryDelayMs };
