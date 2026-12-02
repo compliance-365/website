@@ -968,7 +968,7 @@ function showModal(opts) {
     'saveEssentialsRating', 'saveEssentialsRatingNext', 'essRaiseAction', 'essScheduleReassessment', 'setEssReviewMonths',
     'approve', 'dismiss', 'complete', 'addActionUpdate', 'addManualAction', 'setActionEvidence',
     'editAction', 'deleteAction', 'recordCapa', 'editRisk', 'acceptRisk', 'addTreatmentAction', 'approveSoa',
-    'closeRisk', 'reopenRisk', 'deleteRisk', 'addOpportunity', 'editOpportunity', 'reviewOpportunity', 'deleteOpportunity', 'editRiskFinancials', 'markRiskReviewed', 'recordAssessedResidual',
+    'closeRisk', 'reopenRisk', 'deleteRisk', 'addOpportunity', 'editOpportunity', 'reviewOpportunity', 'deleteOpportunity', 'editRiskFinancials', 'markRiskReviewed', 'recordAssessedResidual', 'confirmTargetResidual',
     'saveVendor', 'sendVendorQuestionnaire', 'recordVendorQuestionnaire', 'requestVendorQuestionnaireLink', 'markVendorReviewed', 'toggleVendorPublicListed',
     'saveAiSystem', 'advanceAiImpactStatus', 'toggleSoc2Pack', 'addSubservice', 'editSubservice', 'editCuecs', 'editSoc2Description', 'soc2BridgeLetter', 'addRopa', 'editRopa', 'openRopa', 'openPia', 'piaAddRow', 'piaRemoveRow', 'savePia', 'piaReport', 'addPrivacyRequest', 'editPrivacyRequest', 'openAiImpact', 'aiIaAddRow', 'aiIaRemoveRow', 'saveAiImpact', 'aiIaRaiseRisk', 'aiImpactReport', 'addAiCandidate', 'dismissAiCandidate',
     'toggleApp', 'setSt', 'verifyControl', 'setControlEvidence', 'setControlJustification', 'setControlOwner', 'applySharedEvidence',
@@ -7277,7 +7277,7 @@ function showModal(opts) {
      risk's score before treatment, for the Risk register's
      before-and-after pair; a click on it filters the table by inherent
      score. counts, when given, is riskHeatPair()'s count map. */
-  function renderResidualHeatmapInto(heatId, legendId, basis, counts) {
+  function renderResidualHeatmapInto(heatId, legendId, basis, counts, ghosts) {
     var heatEl = document.getElementById(heatId);
     if (!heatEl) return;
     var inh = basis === 'inherent';
@@ -7306,7 +7306,10 @@ function showModal(opts) {
           textColor = 'rgb(' + window.CheckpointLib.pickReadableRgb(cellRgb, LIGHT_TEXT_RGB, DARK_TEXT_RGB).join(',') + ')';
         }
         var isActive = active && active.L === L2 && active.I === I;
-        h += '<button type="button" class="cell' + (isActive ? ' on' : '') + '" data-action="App.filterRiskByCell" data-id="' + L2 + '-' + I + (inh ? '-inherent' : '') + '" style="background:rgba(' + rgb + ',' + alpha + ');color:' + textColor + '" title="' + (inh ? 'Before treatment: l' : 'L') + 'ikelihood ' + L2 + ' × Impact ' + I + ' — ' + sev + (n ? ' — ' + n + ' risk' + (n > 1 ? 's' : '') : '') + ' — click to filter the risk register" aria-pressed="' + (isActive ? 'true' : 'false') + '">' + (n || '') + '</button>';
+        /* 1.214.0: target ratings not yet reached, outlined on the
+           after-treatment grid so planned movement shows early. */
+        var g = ghosts ? (ghosts[L2 + '-' + I] || 0) : 0;
+        h += '<button type="button" class="cell' + (isActive ? ' on' : '') + (g ? ' ghost' : '') + '" data-action="App.filterRiskByCell" data-id="' + L2 + '-' + I + (inh ? '-inherent' : '') + '" style="background:rgba(' + rgb + ',' + alpha + ');color:' + textColor + '" title="' + (inh ? 'Before treatment: l' : 'L') + 'ikelihood ' + L2 + ' × Impact ' + I + ' — ' + sev + (n ? ' — ' + n + ' risk' + (n > 1 ? 's' : '') : '') + (g ? ' — target for ' + g + ' risk' + (g > 1 ? 's' : '') : '') + ' — click to filter the risk register" aria-pressed="' + (isActive ? 'true' : 'false') + '">' + (n || '') + (g ? '<span class="ghost-n" aria-hidden="true">' + g + '</span>' : '') + '</button>';
       }
     }
     heatEl.innerHTML = h;
@@ -7314,7 +7317,7 @@ function showModal(opts) {
     if (legendEl) {
       legendEl.innerHTML = ['Low', 'Medium', 'High', 'Critical'].map(function (sev) {
         return '<span><i style="background:rgba(' + SEV_RGB[sev] + ',.75)"></i>' + sev + '</span>';
-      }).join('');
+      }).join('') + (ghosts && Object.keys(ghosts).length ? '<span><i class="ghost-key"></i>Target after treatment</span>' : '');
     }
   }
 
@@ -10779,7 +10782,9 @@ function showModal(opts) {
     var reassess = window.CheckpointLib.riskNeedsReassessment(r, S.actions, S.actionUpdates);
     return '<div class="treat-cell"><span>' + p.done + ' of ' + p.total + ' done</span><i class="treat-bar"><b style="width:' + pct + '%"></b></i>' +
       (p.open ? '<span class="src"' + (p.overdue ? ' style="color:var(--fail)"' : '') + '>' + (p.overdue ? p.overdue + ' overdue' : p.nextDue ? 'next ' + fmtDate(p.nextDue) : 'no due date') + '</span>' : '') +
-      (reassess && !READONLY ? '<button class="btn quiet sm" data-action="App.recordAssessedResidual" data-id="' + esc(r.id) + '">Reassess</button>' : '') + '</div>';
+      (reassess && !READONLY ? (window.CheckpointLib.riskTarget(r)
+        ? '<button class="btn quiet sm" data-action="App.confirmTargetResidual" data-id="' + esc(r.id) + '" title="Every treatment action is done. Confirm the target rating as the residual">Confirm target</button>'
+        : '<button class="btn quiet sm" data-action="App.recordAssessedResidual" data-id="' + esc(r.id) + '">Reassess</button>') : '') + '</div>';
   }
 
   /* In the risk drawer: the findings behind a business risk, the
@@ -10796,7 +10801,7 @@ function showModal(opts) {
     if (assets.length) parts.push('<div class="d-kv"><span>Assets</span><b>' + assets.map(function (a) { return esc(a.name); }).join(', ') + '</b></div>');
     var p = window.CheckpointLib.riskTreatmentProgress(r, S.actions, new Date().toISOString().slice(0, 10));
     if (p.total) parts.push('<div class="d-kv"><span>Treatment</span><b>' + p.done + ' of ' + p.total + ' actions done' + (p.overdue ? ', <span style="color:var(--fail)">' + p.overdue + ' overdue</span>' : p.nextDue ? ', next due ' + fmtDate(p.nextDue) : '') + '</b></div>');
-    if (window.CheckpointLib.riskNeedsReassessment(r, S.actions, S.actionUpdates)) parts.push('<div class="src" style="color:var(--warn);margin-top:4px">' + icon('flag') + ' Treatment is complete: reassess the residual risk.</div>');
+    if (!window.CheckpointLib.riskTarget(r) && window.CheckpointLib.riskNeedsReassessment(r, S.actions, S.actionUpdates)) parts.push('<div class="src" style="color:var(--warn);margin-top:4px">' + icon('flag') + ' Treatment is complete: reassess the residual risk.</div>');
     return parts.length ? '<div class="d-sec"><h4>Connected</h4>' + parts.join('') + '</div>' : '';
   }
 
@@ -10804,9 +10809,9 @@ function showModal(opts) {
      after treatment (residual), a line saying how far treatment has
      moved the open risks, and a strip of four counts under both. */
   function renderRiskHeatPair() {
-    var p = window.CheckpointLib.riskHeatPair(S.risks, S.actions, new Date().toISOString().slice(0, 10));
+    var p = window.CheckpointLib.riskHeatPair(S.risks, S.actions, new Date().toISOString().slice(0, 10), S.actionUpdates);
     renderResidualHeatmapInto('riskHeatInherent', null, 'inherent', p.inherent);
-    renderResidualHeatmapInto('riskHeat', 'riskHeatLegend', 'residual', p.residual);
+    renderResidualHeatmapInto('riskHeat', 'riskHeatLegend', 'residual', p.residual, p.targets);
     var arrow = document.getElementById('riskHeatArrow');
     if (arrow) arrow.innerHTML = '\u2192<small>' + (p.reduced ? p.reduced + ' reduced' : 'none reduced') + '</small>';
     var mv = document.getElementById('riskHeatMove');
@@ -10827,7 +10832,8 @@ function showModal(opts) {
       tile(p.critical, 'Critical now', 'fail', 'App.filterRisk', 'Critical', 'Open risks rated Critical after treatment. Show them in the table') +
       tile(p.high, 'High now', 'warn', 'App.filterRisk', 'High', 'Open risks rated High after treatment. Show them in the table') +
       tile(p.overdueActions, 'Overdue treatment actions', 'fail', 'App.go', 'actions', 'Open actions treating these risks that are past their due date. Open the Actions register') +
-      tile(p.neverReviewed, 'Never reviewed', 'warn', '', '', 'Open risks with no review recorded since they were raised');
+      tile(p.neverReviewed, 'Never reviewed', 'warn', '', '', 'Open risks with no review recorded since they were raised') +
+      tile(p.readyToRerate, 'Ready to re-rate', 'warn', 'App.filterRisk', 'ReadyRerate', 'Every treatment action is done but the residual has not been confirmed since. Show them in the table');
   }
 
   function renderRisks() {
@@ -10879,6 +10885,7 @@ function showModal(opts) {
       /* Resolved through the SAME function the tile counted with, so
          the number and the rows it opens cannot disagree. */
       if (f === 'ReviewOverdue') return riskReviewStatus(r).due;
+      if (f === 'ReadyRerate') return r.status !== 'Closed' && window.CheckpointLib.riskNeedsReassessment(r, S.actions, S.actionUpdates);
       var rb = band(q.L * q.I);
       if (f === 'HighCritical') return rb === 'Critical' || rb === 'High';
       return rb === f;
@@ -10971,11 +10978,7 @@ function showModal(opts) {
 
     renderActionOwners(today);
 
-    var runwayEl = document.getElementById('actRunway');
-    if (runwayEl) runwayEl.innerHTML = RC.hbars(onScreen(actionDueRunway()), { palette: 'app' });
-
-    var breakdownEl = document.getElementById('actBreakdown');
-    if (breakdownEl) breakdownEl.innerHTML = RC.stackedBars(onScreen(actionPriorityBreakdown()), onScreen(ACTION_STATUS_LEGEND), { palette: 'app', showValues: true, scaleByCount: true });
+    renderActionsGlance(today);
   }
 
   /* Open actions by owner (1.210.0): one bar per owner, split by
@@ -10986,12 +10989,11 @@ function showModal(opts) {
     if (!el) return;
     var rows = window.CheckpointLib.actionOwnerLoad(S.actions, today, 30);
     var segs = [['overdue', 'Overdue'], ['soon', 'Due within 30 days'], ['later', 'Due later'], ['noDue', 'No due date']];
-    if (!rows.length) { el.innerHTML = '<h4 class="own-h">Open actions by owner</h4><p class="src">No open actions.</p>'; return; }
+    if (!rows.length) { el.innerHTML = '<p class="src">No open actions.</p>'; return; }
     var max = Math.max.apply(null, rows.map(function (r) { return r.total; }));
     var shown = rows.slice(0, 12);
     var sel = window._actOwnerF || '';
-    el.innerHTML = '<h4 class="own-h">Open actions by owner</h4>' +
-      '<div class="own-rows">' + shown.map(function (r) {
+    el.innerHTML = '<div class="own-rows">' + shown.map(function (r) {
         var bar = segs.map(function (s) {
           return r[s[0]] ? '<i class="own-seg ' + s[0] + '" style="width:' + (r[s[0]] / max * 100).toFixed(2) + '%" title="' + esc(s[1] + ': ' + r[s[0]]) + '"></i>' : '';
         }).join('');
@@ -11002,6 +11004,48 @@ function showModal(opts) {
       }).join('') + '</div>' +
       (rows.length > shown.length ? '<p class="src">' + (rows.length - shown.length) + ' more owner(s) not shown. Group the table by owner to see everyone.</p>' : '') +
       '<div class="heat-legend own-legend">' + segs.map(function (s) { return '<span><i class="own-seg ' + s[0] + '"></i>' + s[1] + '</span>'; }).join('') + '</div>';
+  }
+
+  /* Actions at a glance (1.214.0): the due runway as one stacked bar
+     with only the buckets that hold actions listed under it, progress
+     by priority, and actions closed each month from the progress log.
+     Figures from lib.actionsAtAGlance(). */
+  function renderActionsGlance(today) {
+    var g = window.CheckpointLib.actionsAtAGlance(S.actions, S.actionUpdates, today, 6);
+    var run = document.getElementById('actRunway');
+    if (run) {
+      var used = g.due.filter(function (b) { return b.value; });
+      run.innerHTML = !g.open ? '<p class="src">No open actions.</p>' :
+        '<div class="gl-big"><b' + (g.overdue ? ' class="bad"' : '') + '>' + g.overdue + '</b><span>of ' + g.open + ' open ' + (g.open === 1 ? 'action is' : 'actions are') + ' overdue</span></div>' +
+        '<div class="gl-stack" role="img" aria-label="' + esc(used.map(function (b) { return b.value + ' ' + b.label.toLowerCase(); }).join(', ')) + '">' + used.map(function (b) {
+          return '<i class="t-' + b.tone + '" style="width:' + (b.value / g.open * 100).toFixed(2) + '%" title="' + esc(b.label + ': ' + b.value) + '"></i>';
+        }).join('') + '</div>' +
+        '<div class="gl-keys">' + used.map(function (b) {
+          return '<button type="button" class="gl-key" data-action="App.filterAct" data-id="' + b.filter + '" title="Show ' + (b.filter === 'Overdue' ? 'overdue' : 'open') + ' actions in the table"><i class="t-' + b.tone + '"></i><span>' + esc(b.label) + '</span><b>' + b.value + '</b></button>';
+        }).join('') + '</div>';
+    }
+    var pr = document.getElementById('actBreakdown');
+    if (pr) {
+      var maxP = Math.max.apply(null, g.priority.map(function (p) { return p.total; }).concat([1]));
+      pr.innerHTML = '<div class="gl-rows">' + g.priority.map(function (p) {
+        var seg = function (n, cls, lab) { return n ? '<i class="' + cls + '" style="width:' + (n / maxP * 100).toFixed(2) + '%" title="' + esc(lab + ': ' + n) + '"></i>' : ''; };
+        return '<div class="gl-row"><span class="gl-pr pr-' + p.label + '">' + p.label + '</span>' +
+          '<span class="gl-bar">' + seg(p.done, 't-pass', 'Done') + seg(p.inProgress, 't-warn', 'In progress') + seg(p.open, 't-open', 'Open') + '</span>' +
+          '<span class="gl-n">' + (p.total ? p.done + ' of ' + p.total + ' done' : 'none') + '</span></div>';
+      }).join('') + '</div>' +
+        '<div class="heat-legend gl-legend"><span><i class="t-pass"></i>Done</span><span><i class="t-warn"></i>In progress</span><span><i class="t-open"></i>Open</span></div>';
+    }
+    var cl = document.getElementById('actClosed');
+    if (cl) {
+      var maxC = Math.max.apply(null, g.closed.map(function (c) { return c.value; }).concat([1]));
+      var any = g.closed.some(function (c) { return c.value; });
+      cl.innerHTML = '<div class="gl-big"><b>' + g.closedLast30 + '</b><span>closed in the last 30 days</span></div>' +
+        '<div class="gl-cols' + (any ? '' : ' empty') + '">' + g.closed.map(function (c) {
+          return '<div class="gl-col" title="' + esc(c.label + ': ' + c.value + ' closed') + '"><em>' + (c.value || '') + '</em><i style="height:' + (c.value ? Math.max(6, c.value / maxC * 100) : 0) + '%"></i><span>' + c.label + '</span></div>';
+        }).join('') + '</div>' +
+        (any ? '' : '<p class="src">No actions closed in the last six months yet. Each one you complete is counted here.</p>') +
+        (g.undatedDone ? '<p class="src">' + g.undatedDone + ' done action' + (g.undatedDone === 1 ? ' has' : 's have') + ' no completion date in the progress log, so ' + (g.undatedDone === 1 ? 'it is' : 'they are') + ' not shown by month.</p>' : '');
+    }
   }
 
   /* Grouping for the actions table: none, by owner or by risk. */
@@ -22266,7 +22310,14 @@ function showModal(opts) {
       }
       /* The last treatment action done: the residual is now a guess
          until someone reassesses it. */
-      if (r && window.CheckpointLib.riskNeedsReassessment(r, S.actions, S.actionUpdates)) {
+      var prop = r ? window.CheckpointLib.riskRerateProposal(r, S.actions, S.actionUpdates) : null;
+      if (prop && prop.from === 'target') {
+        /* 1.214.0: the owner set a target when planning treatment, so
+           propose it. Confirming records who and when; Adjust opens
+           the full assessment instead. */
+        var conf = await showModal({ title: 'Treatment of ' + r.id + ' is complete', message: 'Every treatment action for "' + r.title + '" is finished. Its target after treatment is ' + (prop.L * prop.I) + ' ' + band(prop.L * prop.I) + ' (likelihood ' + prop.L + ', impact ' + prop.I + '). Confirm that as the residual rating now? Choose Later to leave it, or use Assess residual on the risk to record a different rating.', confirmText: 'Confirm ' + (prop.L * prop.I) + ' ' + band(prop.L * prop.I), cancelText: 'Later' });
+        if (conf) App.confirmTargetResidual(r.id);
+      } else if (prop) {
         var again = await showModal({ title: 'Treatment of ' + r.id + ' is complete', message: 'Every treatment action for "' + r.title + '" is finished. Reassess its residual risk now, so the register shows what the treatment achieved rather than an estimate?', confirmText: 'Reassess now', cancelText: 'Later' });
         if (again) App.recordAssessedResidual(r.id);
       }
@@ -22369,7 +22420,14 @@ function showModal(opts) {
         riskConnectionsHtml(r) +
         '<div class="d-sec"><h4>Scoring</h4><div class="score-pair">' +
         '<div class="score-box"><b style="color:var(--paper-dim)">' + (r.L * r.I) + '</b><span>Inherent — ' + band(r.L * r.I) + '</span></div>' +
-        '<div class="score-box" style="border-color:rgba(240, 169, 127,.4)"><b class="gold-t">' + (q.L * q.I) + '</b><span>Residual — ' + band(q.L * q.I) + '</span></div></div>' +
+        '<div class="score-box" style="border-color:rgba(240, 169, 127,.4)"><b class="gold-t">' + (q.L * q.I) + '</b><span>Residual — ' + band(q.L * q.I) + '</span></div>' +
+        (function () { var t = window.CheckpointLib.riskTarget(r); return t ? '<div class="score-box target"><b>' + (t.L * t.I) + '</b><span>Target — ' + band(t.L * t.I) + '</span></div>' : ''; })() + '</div>' +
+        (function () {
+          var prop = window.CheckpointLib.riskRerateProposal(r, S.actions, S.actionUpdates);
+          if (!prop || READONLY) return window.CheckpointLib.riskTarget(r) ? '' : '<div class="src" style="margin-top:4px">No target rating set. Edit the risk to set where treatment should take it.</div>';
+          return '<div class="src" style="margin-top:6px;color:var(--warn)">' + icon('flag') + ' Every treatment action is done. ' +
+            (prop.from === 'target' ? 'Confirm the target of ' + (prop.L * prop.I) + ' ' + band(prop.L * prop.I) + ' as the residual, or assess a different rating. <button class="btn sm" data-action="App.confirmTargetResidual" data-id="' + esc(r.id) + '">Confirm target</button>' : 'Reassess the residual risk.') + '</div>';
+        })() +
         '<div class="d-kv"><span>Treatment</span><b>' + esc(treatmentLabel(r.treat)) + '</b></div><div class="d-kv"><span>Owner</span><b>' + esc(r.owner) + '</b></div><div class="d-kv"><span>Status</span><b>' + r.status + '</b></div>' +
         (function () { if (r.status !== 'Closed' || !r.tpl || window.CheckpointLib.isBusinessRisk(r)) return ''; var into = S.risks.find(function (x) { return x !== r && window.CheckpointLib.isBusinessRisk(x) && (x.findings || []).indexOf(r.tpl) !== -1; }); return into ? '<div class="d-kv"><span>Merged into</span><b><button class="lnk" data-action="App.openRisk" data-id="' + esc(into.id) + '">' + esc(into.id) + '</button> ' + esc(into.title) + '</b></div>' : ''; })() +
         (r.acceptedBy
@@ -23029,11 +23087,19 @@ function showModal(opts) {
           { id: 'L', label: 'Likelihood', type: 'select', value: r.L, options: LIKELIHOOD_OPTS },
           { id: 'I', label: 'Impact', type: 'select', value: r.I, options: IMPACT_OPTS },
           { id: 'treat', label: 'Treatment decision', type: 'select', value: r.treat, options: TREATMENT_OPTS },
+          /* 1.214.0: where treatment should take the risk. Proposed as
+             the residual once every treatment action is done. */
+          { id: 'tgtL', label: 'Target likelihood after treatment', type: 'select', value: (typeof r.tgtL === 'number' ? r.tgtL : ''), options: [{ value: '', label: '— not set —' }].concat(LIKELIHOOD_OPTS) },
+          { id: 'tgtI', label: 'Target impact after treatment', type: 'select', value: (typeof r.tgtI === 'number' ? r.tgtI : ''), options: [{ value: '', label: '— not set —' }].concat(IMPACT_OPTS) },
           { id: 'controls', label: 'Linked controls (comma-separated codes)', value: (r.controls || []).join(', '), placeholder: 'e.g. A.5.9, A.8.5' },
           { id: 'status', label: 'Status', type: 'select', value: r.status, options: RISK_STATUS_OPTS }
         ],
         confirmText: 'Save changes',
-        validate: function (v) { return v.title ? null : 'Enter a risk statement.'; }
+        validate: function (v) {
+          if (!v.title) return 'Enter a risk statement.';
+          if ((v.tgtL === '' || v.tgtL == null) !== (v.tgtI === '' || v.tgtI == null)) return 'Set both target likelihood and impact, or neither.';
+          return null;
+        }
       });
       if (!v) return;
       var before = r.L + '×' + r.I + ' ' + r.status + ' / ' + r.treat;
@@ -23045,8 +23111,13 @@ function showModal(opts) {
         r.cia = ['C', 'I', 'A'].filter(function (k) { return v['cia' + k] === 'yes'; });
         r.assetRefs = String(v.assets || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
         r.threat = String(v.threat || '').trim(); r.vulnerability = String(v.vulnerability || '').trim(); r.consequence = String(v.consequence || '').trim();
+        var tgtBefore = window.CheckpointLib.riskTarget(r);
+        var hasTgt = v.tgtL !== '' && v.tgtL != null && v.tgtI !== '' && v.tgtI != null;
+        r.tgtL = hasTgt ? parseInt(v.tgtL, 10) : null; r.tgtI = hasTgt ? parseInt(v.tgtI, 10) : null;
         await Store.updateRisk(r);
         audit('Risk updated', 'Risk', r.id, before, r.L + '×' + r.I + ' ' + r.status + ' / ' + r.treat);
+        var tgtAfter = window.CheckpointLib.riskTarget(r);
+        if (JSON.stringify(tgtBefore) !== JSON.stringify(tgtAfter)) audit('Risk target set', 'Risk', r.id, tgtBefore ? tgtBefore.L + '×' + tgtBefore.I : 'none', tgtAfter ? tgtAfter.L + '×' + tgtAfter.I : 'none');
         toast('<b>' + r.id + '</b> updated');
       } catch (e) { warn(e); }
       busy(false);
@@ -23106,8 +23177,8 @@ function showModal(opts) {
           (q.derived ? ', estimated from completed actions.' : ', assessed by ' + (r.resBy || 'unknown') + (r.resDate ? ' on ' + r.resDate : '') + '.') +
           ' Set both to "— none —" to go back to the estimate.',
         fields: [
-          { id: 'L', label: 'Residual likelihood', type: 'select', value: (typeof r.resL === 'number' ? r.resL : ''), options: [{ value: '', label: '— none —' }].concat(LIKELIHOOD_OPTS) },
-          { id: 'I', label: 'Residual impact', type: 'select', value: (typeof r.resI === 'number' ? r.resI : ''), options: [{ value: '', label: '— none —' }].concat(IMPACT_OPTS) },
+          { id: 'L', label: 'Residual likelihood', type: 'select', value: (typeof r.resL === 'number' ? r.resL : (window.CheckpointLib.riskTarget(r) ? window.CheckpointLib.riskTarget(r).L : '')), options: [{ value: '', label: '— none —' }].concat(LIKELIHOOD_OPTS) },
+          { id: 'I', label: 'Residual impact', type: 'select', value: (typeof r.resI === 'number' ? r.resI : (window.CheckpointLib.riskTarget(r) ? window.CheckpointLib.riskTarget(r).I : '')), options: [{ value: '', label: '— none —' }].concat(IMPACT_OPTS) },
           { id: 'by', label: 'Assessed by', value: r.resBy || who },
           { id: 'date', label: 'Assessment date', type: 'date', value: new Date().toISOString().slice(0, 10) }
         ],
@@ -23135,6 +23206,32 @@ function showModal(opts) {
         log('<b>' + r.id + '</b> residual ' + (hasBoth ? 'assessed at ' + after.L + '×' + after.I + ' by ' + esc(v.by) : 'assessment cleared — back to the estimate'));
         audit('Residual risk assessed', 'Risk', r.id, before, (after.L * after.I) + (after.derived ? ' (estimated)' : ' (assessed by ' + v.by + ')'));
         toast('<b>' + r.id + '</b> residual updated');
+      } catch (e) { warn(e); }
+      busy(false);
+      closeDrawerUi();
+      renderAll();
+    },
+
+    /* 1.214.0: one click to confirm the target rating as the assessed
+       residual, once every treatment action is done. Records who and
+       when (ResidualBy/ResidualDate) and an audit entry naming the
+       finished actions, so the decision is evidenced. */
+    confirmTargetResidual: async function (id) {
+      var r = risk(id);
+      if (!r) return;
+      var t = window.CheckpointLib.riskTarget(r);
+      if (!t) return App.recordAssessedResidual(id);
+      var q = residual(r);
+      var who = (Graph.getAccount() && Graph.getAccount().name) || (Store.kind === 'demo' ? 'Demo user' : 'Practitioner');
+      var done = S.actions.filter(function (a) { return (r.actions || []).indexOf(a.id) !== -1 || a.risk === r.id; }).map(function (a) { return a.id; });
+      var before = (q.L * q.I) + (q.derived ? ' (estimated)' : ' (assessed)');
+      busy(true);
+      try {
+        r.resL = t.L; r.resI = t.I; r.resBy = who; r.resDate = new Date().toISOString().slice(0, 10);
+        await Store.updateRisk(r);
+        log('<b>' + r.id + '</b> residual confirmed at its target ' + t.L + '×' + t.I + ' by ' + esc(who));
+        audit('Residual risk assessed', 'Risk', r.id, before, (t.L * t.I) + ' (target confirmed by ' + who + ' after ' + (done.length ? done.join(', ') : 'treatment') + ' completed)');
+        toast('<b>' + r.id + '</b> residual is now ' + (t.L * t.I) + ' ' + band(t.L * t.I));
       } catch (e) { warn(e); }
       busy(false);
       closeDrawerUi();
