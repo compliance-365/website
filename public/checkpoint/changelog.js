@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.213.0',
+    date: '2026-12-02',
+    entries: [
+      'Trust Center: the public page now looks like Checkpoint itself. It uses the same fonts (Bricolage Grotesque headings, Manrope text), the same ink and paper colours, cards, chips, status colours and dashboard-style tiles, in light or dark to match the reader\u2019s device. Your logo and brand colour still lead. Both fonts are built into the file, so it looks the same on any website and makes no outside requests. Download the website files again to update your published page.'
+    ]
+  },
+  {
     version: '1.211.0',
     date: '2026-12-02',
     entries: [
