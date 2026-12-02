@@ -65,7 +65,7 @@ const faqLd = {
       name: 'Can you support us during the IRAP assessment?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Yes — we coordinate with the IRAP assessor, prepare evidence packs, attend walkthroughs, track findings in real time, and manage remediation to closure. The goal is a calm, predictable assessment process rather than a scramble.'
+        text: 'Yes — we coordinate with the IRAP assessor, prepare evidence packs, attend walkthroughs, track findings in real time, and manage remediation to closure. The goal is a calm, predictable assessment process rather than a scramble. Compliance365 works with ASD-endorsed IRAP assessors, and the assessor is always independent of any readiness work we did on your system, as ASD requires.'
       }
     },
     {
@@ -144,6 +144,16 @@ const faqLd = {
     </div>
   </section>
 
+  <!-- IRAP ONLY? -->
+  <section class="section" style="padding:1.5rem 0 0;">
+    <div class="container" style="max-width:900px;">
+      <div class="card" style="border-left:4px solid #BE4A1E;padding:16px 18px;">
+        <p style="font-weight:700;margin:0 0 6px;">Only need IRAP?</p>
+        <p class="muted small" style="margin:0;">If a government customer has asked for an IRAP assessment of your cloud, SaaS or managed service, and Defence membership isn't in the picture, start with our <a href={`${base}services/irap/`}>IRAP readiness service</a>, or read <a href={`${base}blog/irap-assessment-what-it-takes/`}>what an IRAP assessment really takes</a>.</p>
+      </div>
+    </div>
+  </section>
+
   <!-- WHY DISP IS RIGHT FOR ME — self-qualifier -->
   <section class="section svc-fit" id="is-this-me" style="padding-top:3rem;padding-bottom:3rem;background:rgba(190, 74, 30,0.06);">
     <div class="container" style="max-width:960px;">
@@ -188,7 +198,7 @@ const faqLd = {
         </div>
         <div>
           <h4>"Is DISP the same as IRAP?"</h4>
-          <p class="muted small">No. DISP is Defence-industry membership across four security domains; IRAP is an ISM-based security assessment of a specific system. They're related — DISP's ICT controls reference the ISM — but distinct, and we deliver both.</p>
+          <p class="muted small">No. DISP is Defence-industry membership across four security domains; IRAP is an ISM-based security assessment of a specific system. They're related — DISP's ICT controls reference the ISM — but distinct, and we deliver both. <a href={`${base}services/irap/`}>More on IRAP readiness.</a></p>
         </div>
         <div>
           <h4>"We already do the Essential Eight — how far does that get us?"</h4>
@@ -450,7 +460,7 @@ const faqLd = {
         <details class="acc-item">
           <summary>Can you support us during the IRAP assessment itself?</summary>
           <p class="acc-body">
-            Yes. We coordinate with the IRAP assessor, prepare PBC (Provided by Client) evidence packs, attend assessor walkthroughs, track findings in real time, and manage remediation to closure. Our goal is to make the assessment process calm and predictable — not a scramble. We've supported multiple IRAP assessments and know what assessors look for.
+            Yes. We coordinate with the IRAP assessor, prepare PBC (Provided by Client) evidence packs, attend assessor walkthroughs, track findings in real time, and manage remediation to closure. Our goal is to make the assessment process calm and predictable — not a scramble. We've supported multiple IRAP assessments and know what assessors look for. Compliance365 works with ASD-endorsed IRAP assessors, and the assessor is always independent of any readiness work we did on your system, as ASD requires. <a href={`${base}services/irap/`}>How IRAP readiness works.</a>
           </p>
         </details>
         <details class="acc-item">
@@ -477,6 +487,7 @@ const faqLd = {
       </p>
 
       <div class="pill-row" style="justify-content:center;">
+        <a class="pill" href={`${base}services/irap/`}>IRAP readiness</a>
         <a class="pill" href="/services/iso27001/">ISO 27001 (Security)</a>
         <a class="pill" href="/services/iso27701/">ISO 27701 (Privacy)</a>
         <a class="pill" href="/services/iso42001/">ISO 42001 (AI)</a>
