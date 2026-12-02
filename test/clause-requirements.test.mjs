@@ -46,7 +46,7 @@ describe('clause requirement definitions', () => {
   test('every automatic source points at something that exists', () => {
     const all = Object.assign({}, CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42);
     Object.keys(all).forEach((code) => all[code].forEach((r) => {
-      [r.auto, r.auto42].filter(Boolean).forEach((src) => {
+      [r.auto, r.auto42, r.auto701].filter(Boolean).forEach((src) => {
         (src.docs || (src.doc ? [src.doc] : [])).forEach((id) => assert.ok(tplIds.has(id), `${code}/${r.id}: no template ${id}`));
         (src.profile || []).forEach((k) => assert.ok(profileKeys.has(k), `${code}/${r.id}: no profile key ${k}`));
         if (src.md) assert.ok(mdRefs.has(src.md), `${code}/${r.id}: no Stage 1 item ${src.md}`);

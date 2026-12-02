@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.208.0',
+    date: '2026-12-02',
+    entries: [
+      'ISO 27701: when you hold ISO 27701, the scope questions now draft one scope statement for both management systems that includes the processing of personal information and your PII role (controller, processor or both). An unanswered role shows as \u201cto be completed\u201d rather than a guess. A statement you have reworded is never replaced.',
+      'ISO 27701: the scope document gains a privacy section naming your PII role, the people the information is about, and the two Statements of Applicability. It appears only when you hold ISO 27701.',
+      'ISO 27701 Clause 4.3 is no longer ticked just because the scope document is approved. It now checks that the scope statement actually covers personal information and your role, and points you to the scope questions if it does not. If you hold ISO 27701, re-run the scope questions, then regenerate and re-approve the scope document.'
+    ]
+  },
+  {
     version: '1.207.0',
     date: '2026-12-02',
     entries: [

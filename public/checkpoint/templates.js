@@ -1996,6 +1996,21 @@ window.POLICY_TEMPLATES = [
         because: 'The systems that hold the organisation’s and its customers’ information are what the controls protect; a scope that does not name them cannot show they are covered.'
       },
       {
+        requiresFw: 'iso27701',
+        rule: 'Privacy information management (ISO/IEC 27701): the management system also covers the processing of personal information within this scope. For that processing the organisation acts {{register:piiRole}}. The role for each processing activity is recorded in the record of processing activities.',
+        because: 'ISO/IEC 27701 Clause 4.3 requires the scope to include the processing of personal information and state the organisation\u2019s role, because a PII controller and a PII processor carry different obligations.'
+      },
+      {
+        requiresFw: 'iso27701',
+        rule: 'The people the personal information is about (PII principals) are interested parties, and the privacy obligations owed to them under law, regulation and contracts are recorded with the other interested parties\u2019 requirements.',
+        because: 'A privacy management system exists to protect those people, so their requirements have to shape the scope (ISO/IEC 27701 Clause 4.2).'
+      },
+      {
+        requiresFw: 'iso27701',
+        rule: 'Two Statements of Applicability apply within this scope: ISO/IEC 27001 Annex A for information security, and ISO/IEC 27701 Annex A for the privacy controls that match the organisation\u2019s PII role. The two are kept consistent.',
+        because: 'The certification body audits each standard against its own Statement of Applicability; a control excluded in one and relied on in the other is a finding.'
+      },
+      {
         rule: 'In determining this scope, the external and internal issues identified under Clause 4.1 were considered (Clause 4.3 a). External issues: {{externalIssues}} Internal issues: {{internalIssues}}',
         because: 'The scope has to follow from the organisation’s situation, not from which systems are easiest to assess.'
       },
