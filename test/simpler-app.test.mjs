@@ -16,7 +16,7 @@ describe('markup', () => {
   test('the menu has eight groups, with the specialist views in More and marked for the Full menu', () => {
     for (const g of ['Risks &amp; actions', 'Suppliers &amp; assets', 'Controls', 'Documents', 'Audits &amp; reviews', 'More']) assert.match(html, new RegExp('<summary class="nav-label">' + g + '</summary>'));
     assert.match(html, /<details class="nav-group nav-full" data-group="more">/);
-    for (const v of ['board', 'constellation', 'quantrisk', 'threatintel', 'auditlog', 'reports', 'trustcenter', 'questionnaires', 'auditorpack']) {
+    for (const v of ['board', 'constellation', 'threatintel', 'auditlog', 'reports', 'trustcenter', 'questionnaires', 'auditorpack']) {
       const more = html.slice(html.indexOf('data-group="more"'), html.indexOf('</details>', html.indexOf('data-group="more"')));
       assert.ok(more.includes('data-v="' + v + '"'), v + ' is under More');
     }

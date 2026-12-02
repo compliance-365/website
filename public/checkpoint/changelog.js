@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.209.0',
+    date: '2026-12-02',
+    entries: [
+      'Financial risk analysis has moved from More to Risks & actions, next to the Risk register it is worked out from. In the Areas menu it now appears as a tab beside the Risk register and Actions register. As before, it shows with the Full menu. Links and searches to it work as they did.'
+    ]
+  },
+  {
     version: '1.208.0',
     date: '2026-12-02',
     entries: [
