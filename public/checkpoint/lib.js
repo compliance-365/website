@@ -2489,6 +2489,10 @@
        into practice has been excluded in the Statement of Applicability
        (profile.__excluded, a map of excluded control ids). */
     if (stmt && stmt.whenApplicable && profile && profile.__excluded && stmt.whenApplicable.every(function (id) { return profile.__excluded[id]; })) return false;
+    /* requiresFw: only in documents generated for a tenant licensed for
+       that framework (profile.__fws), such as the ISO 27701 paragraphs
+       of the scope document. No framework list means not licensed. */
+    if (stmt && stmt.requiresFw && !(profile && Array.isArray(profile.__fws) && profile.__fws.indexOf(stmt.requiresFw) !== -1)) return false;
     if (!stmt || typeof stmt !== 'object' || !stmt.when) return true;
     var p = profile || {};
     return Object.keys(stmt.when).every(function (k) {
@@ -10612,8 +10616,42 @@
      the question ids below plus the free-text scope fields; `preset`
      is the matching INDUSTRY_PROFILES entry (its externalIssues line
      is the sector-specific part no generic rule can supply). */
-  function buildOrgContextDraft(answers, preset, orgName) {
+  /* ISO/IEC 27701:2025 Clause 4.3: a privacy information management
+     system's scope must include the processing of personal information
+     and say which role the organisation takes for it. The role comes
+     from the scope & context questionnaire (orgPiiRole), asked only of
+     tenants licensed for ISO 27701. Unanswered, the phrase is a
+     "[To be completed]" marker rather than a role nobody chose. */
+  var PII_ROLE_PHRASES = {
+    controller: 'as a PII controller',
+    processor: 'on behalf of its customers as a PII processor',
+    both: 'as a PII controller and, on behalf of its customers, as a PII processor'
+  };
+  function piiRoleText(role) {
+    return PII_ROLE_PHRASES[String(role || '').trim()] || pendingMarker('PII controller, PII processor or both');
+  }
+  /* What an ISO 27701 scope statement is still missing: [] when it
+     names the processing of personal information and the role(s)
+     recorded in the profile. Read by the Clause 4.3 checklist, so a
+     scope written before ISO 27701 was added is not counted as
+     covering it. */
+  function pimsScopeGaps(statement, role) {
+    var t = String(statement || ''), r = String(role || '').trim(), gaps = [];
+    if (!/personal information|personal data|\bPII\b/i.test(t)) gaps.push('the processing of personal information');
+    if (!PII_ROLE_PHRASES[r]) gaps.push('an answer to the PII controller or processor question');
+    else {
+      if ((r === 'controller' || r === 'both') && !/\bcontroller\b/i.test(t)) gaps.push('the PII controller role');
+      if ((r === 'processor' || r === 'both') && !/\bprocessor\b/i.test(t)) gaps.push('the PII processor role');
+    }
+    return gaps;
+  }
+
+  /* opts.pims — the tenant is licensed for ISO 27701, so the one-sentence
+     scope statement covers both management systems and the processing
+     of personal information (Clause 4.3 of each). */
+  function buildOrgContextDraft(answers, preset, orgName, opts) {
     var a = answers || {};
+    var o = opts || {};
     var p = preset || {};
     function sentenceList(items) {
       items = items.filter(Boolean);
@@ -10689,11 +10727,18 @@
     if (interfaces.length) interfaces.push('customers and partners with whom information is exchanged');
 
     function or(v, d) { return (v && String(v).trim()) || d; }
-    var scopeStatement = 'The information security management system of ' + or(orgName, 'the organisation') +
-      ' covering ' + or(a.services, 'the services it delivers') +
-      ', provided by ' + or(a.businessUnits, 'all of its business units and teams') +
-      ' from ' + or(a.locations, 'all of its locations') +
-      ', in accordance with the current Statement of Applicability.';
+    var scopeStatement = o.pims
+      ? 'The information security and privacy information management system of ' + or(orgName, 'the organisation') +
+        ' covering ' + or(a.services, 'the services it delivers').replace(/\.\s*$/, '') +
+        ' and the processing of personal information ' + piiRoleText(a.piiRole) +
+        ', provided by ' + or(a.businessUnits, 'all of its business units and teams') +
+        ' from ' + or(a.locations, 'all of its locations') +
+        ', in accordance with the current Statements of Applicability.'
+      : 'The information security management system of ' + or(orgName, 'the organisation') +
+        ' covering ' + or(a.services, 'the services it delivers') +
+        ', provided by ' + or(a.businessUnits, 'all of its business units and teams') +
+        ' from ' + or(a.locations, 'all of its locations') +
+        ', in accordance with the current Statement of Applicability.';
 
     return {
       externalIssues: sentenceList(external),
@@ -11526,7 +11571,7 @@
         auto: { docs: ['isms-scope'], profile: ['orgInterfaces'] }, auto42: { docs: ['aims-scope'], record: 'aiRegister' } },
       { id: 'pii-scope', only: 'iso27701', text: 'Include the processing of personal information in the scope, and state the role(s) the organisation takes for it.',
         evidence: 'The scope document and the record of processing activities covering the processing in scope and the organisation’s role for each.',
-        auto701: { docs: ['isms-scope', 'ropa-data-handling-procedure'], profile: ['orgPiiRole'] } },
+        auto701: { docs: ['isms-scope', 'ropa-data-handling-procedure'], profile: ['orgPiiRole'], record: 'pimsScope' } },
       { id: 'exclusions', text: 'Record anything excluded from the scope and why, or that nothing is excluded.',
         evidence: 'The exclusions statement in the scope document, with a reason for each exclusion.',
         auto: { docs: ['isms-scope'] }, auto42: { docs: ['aims-scope'] } }
@@ -12002,6 +12047,10 @@
         var privacyLaws = (s.legal || []).filter(function (l) { return l && l.applies === 'Yes' && /privacy|personal (information|data)|data protection|gdpr|\bapps?\b|health records/i.test((l.title || '') + ' ' + (l.requirement || '')); });
         return privacyLaws.length ? { st: 'done', note: privacyLaws.length + ' privacy law or obligation(s) recorded as applying, in the legal and regulatory register' }
           : { st: 'missing', note: 'No privacy law recorded as applying in the legal and regulatory register' };
+      case 'pimsScope':
+        var pg = pimsScopeGaps((s.settings || {}).orgScopeStatement, (s.settings || {}).orgPiiRole);
+        return pg.length ? { st: String((s.settings || {}).orgScopeStatement || '').trim() ? 'partial' : 'missing', note: 'The scope statement does not yet state ' + pg.join(' or ') + ' \u2014 re-run the scope questions to redraft it, then re-approve the scope document' }
+          : { st: 'done', note: 'The scope statement covers the processing of personal information and the organisation\u2019s PII role' };
       case 'pimsCore':
         var needP = ['privacy-policy-skeleton', 'ropa-data-handling-procedure', 'pii-principal-rights-procedure', 'privacy-impact-assessment-process'];
         var approvedP = {};
@@ -12025,7 +12074,7 @@
   var CLAUSE_RECORD_KINDS = ['risks', 'riskOwners', 'riskRated', 'riskReviewed', 'riskTreated', 'riskActioned', 'riskAccepted',
     'objectivePlans', 'kpis', 'trainingCurrent', 'policyAcknowledged', 'policyCurrent', 'legalTraced', 'mrIssues', 'mrResources',
     'mrInputs', 'improvement', 'auditDone', 'auditsPlanned', 'auditImpartial', 'operating', 'auditLog', 'soa', 'aiRegister',
-    'aiImpact', 'aimsCore', 'opportunities', 'legalPrivacy', 'pimsCore', 'mandatoryAll', 'capaCorrection', 'capaRootCause', 'capaEffective'];
+    'aiImpact', 'aimsCore', 'opportunities', 'legalPrivacy', 'pimsScope', 'pimsCore', 'mandatoryAll', 'capaCorrection', 'capaRootCause', 'capaEffective'];
 
   /* One clause's checklist, resolved against the tenant's data.
      s = { fw, code, today, docs:[{tplId,status}], docsFull:[register rows], settings:{key:value},
@@ -12111,6 +12160,7 @@
     policyAcknowledged: { by: 'checkpoint', key: 'acknowledge', label: 'Send the policy to staff to acknowledge', action: 'App.startPolicyCampaign' },
     policyCurrent: { by: 'you', key: 'policyCurrent', label: 'Review the documents that are due', action: 'App.go', arg: 'documents' },
     legalTraced: { by: 'checkpoint', key: 'legal', label: 'Add the legal and regulatory starting set, already linked to controls', action: 'App.seedLegalBaseline' },
+    pimsScope: { by: 'you', key: 'profile', label: 'Re-run the scope questions so the scope statement covers personal information and your PII role', action: 'App.orgProfileWizard' },
     legalPrivacy: { by: 'checkpoint', key: 'legal', label: 'Add the legal and regulatory starting set, already linked to controls', action: 'App.seedLegalBaseline' },
     mrIssues: { by: 'meeting', key: 'review', label: 'Hold the management review: Checkpoint fills in every input', action: 'App.startManagementReview' },
     mrResources: { by: 'meeting', key: 'review', label: 'Hold the management review: Checkpoint fills in every input', action: 'App.startManagementReview' },
@@ -16365,7 +16415,7 @@
     documentFocusRows: documentFocusRows, documentFocusLabel: documentFocusLabel,
     dedupeAudience: dedupeAudience,
     THREAT_INTEL_INDUSTRY_TAGS: THREAT_INTEL_INDUSTRY_TAGS,
-    buildOrgContextDraft: buildOrgContextDraft, buildAimsContextDraft: buildAimsContextDraft,
+    buildOrgContextDraft: buildOrgContextDraft, piiRoleText: piiRoleText, pimsScopeGaps: pimsScopeGaps, buildAimsContextDraft: buildAimsContextDraft,
     clauseUpdatesForDocument: clauseUpdatesForDocument,
     valueDelivered: valueDelivered, VALUE_HOURS: VALUE_HOURS,
     clauseRequirementFixes: clauseRequirementFixes, clauseAutopilot: clauseAutopilot, CLAUSE_RECORD_FIXES: CLAUSE_RECORD_FIXES,

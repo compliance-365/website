@@ -5173,13 +5173,14 @@ function showModal(opts) {
   function docProfile() {
     var ex = {};
     ((S && S.controls) || []).forEach(function (c) { if (c && c.fw === 'iso27001' && !c.app) ex[c.id] = true; });
-    return Object.assign({}, (S && S.settings) || {}, { __excluded: ex });
+    return Object.assign({}, (S && S.settings) || {}, { __excluded: ex, __fws: entitledFrameworks() });
   }
   function resolveOrgTokens(str) {
     if (typeof str !== 'string' || str.indexOf('{{') === -1) return str;
     str = window.CheckpointLib.resolveCadenceTokens(str, cadenceState());
     if (str.indexOf('{{register:objectives}}') !== -1) str = str.split('{{register:objectives}}').join(window.CheckpointLib.objectivesStatement(S.objectives || []));
     if (str.indexOf('{{register:exclusions}}') !== -1) str = str.split('{{register:exclusions}}').join(window.CheckpointLib.exclusionsStatement(S.controls || [], 'iso27001'));
+    if (str.indexOf('{{register:piiRole}}') !== -1) str = str.split('{{register:piiRole}}').join(window.CheckpointLib.piiRoleText(orgProfileValue('orgPiiRole')));
     if (str.indexOf('{{') === -1) return str;
     /* Answers are free text and often end in a full stop; the template
        text around a token often supplies its own punctuation. Where
@@ -26382,11 +26383,21 @@ function showModal(opts) {
       var answersPrev = { businessUnits: orgProfileValue('orgBusinessUnits'), locations: orgProfileValue('orgLocations'), services: orgProfileValue('orgServices') };
       questions.forEach(function (q) { answersPrev[q.id] = orgProfileValue(q.key); });
       var presetPrev = (window.INDUSTRY_PROFILES || []).find(function (p) { return p.id === currentIndustry; }) || {};
-      var draftNow = window.CheckpointLib.buildOrgContextDraft(answersNow, preset, orgName);
-      var draftPrev = window.CheckpointLib.buildOrgContextDraft(answersPrev, presetPrev, orgName);
+      /* Licensed for ISO 27701: the scope statement covers both
+         management systems and names the PII role. A statement still
+         exactly as an earlier draft wrote it, with or without ISO 27701,
+         counts as unedited, so adding ISO 27701 (or losing it) redrafts
+         it; one the practitioner has reworded is kept, and the Clause
+         4.3 checklist says what it is missing. ISO 42001 keeps its own
+         AI management system scope (step 6); no other framework changes
+         the scope statement. */
+      var draftOpts = { pims: entitledFrameworks().indexOf('iso27701') !== -1 };
+      var draftNow = window.CheckpointLib.buildOrgContextDraft(answersNow, preset, orgName, draftOpts);
+      var draftPrev = window.CheckpointLib.buildOrgContextDraft(answersPrev, presetPrev, orgName, draftOpts);
+      var draftPrevOther = window.CheckpointLib.buildOrgContextDraft(answersPrev, presetPrev, orgName, { pims: !draftOpts.pims });
       function drafted(key, prop) {
         var existing = orgProfileValue(key);
-        if (!existing || existing === draftPrev[prop]) return draftNow[prop];
+        if (!existing || existing === draftPrev[prop] || existing === draftPrevOther[prop]) return draftNow[prop];
         return existing;
       }
 
