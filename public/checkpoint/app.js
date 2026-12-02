@@ -15148,33 +15148,42 @@ function showModal(opts) {
     };
   }
   function trustCenterPage(opts) {
-    return window.CheckpointLib.trustCenterHtml(window.CheckpointLib.trustCenterModel(trustCenterInput()), Object.assign({ font: tcFont.data }, opts || {}));
+    return window.CheckpointLib.trustCenterHtml(window.CheckpointLib.trustCenterModel(trustCenterInput()), Object.assign({ font: tcFont.data, bodyFont: tcFont.body }, opts || {}));
   }
-  /* The Trust Center page carries Checkpoint's display face (Bricolage
-     Grotesque) inside the file as a data URL, so it looks the same on any
-     web host and still makes no outside request. The font's address is
-     read from this app's own stylesheet, because the build renames it. */
-  var tcFont = { data: '', loading: null };
-  function loadTrustFont() {
-    if (tcFont.data || tcFont.loading) return tcFont.loading || Promise.resolve();
-    var href = 'fonts/bricolage.woff2';
+  /* The Trust Center page uses Checkpoint's own two faces, Bricolage
+     Grotesque for headings and Manrope for text, carried inside the file
+     as data URLs so it looks the same on any web host and still makes
+     no outside request. Each font's address is read from this app's own
+     stylesheet, because the build renames the files. */
+  var tcFont = { data: '', body: '', loading: null };
+  function tcFontHref(family, fallback) {
+    var href = fallback;
     try {
       Array.prototype.forEach.call(document.styleSheets, function (sh) {
         var rules; try { rules = sh.cssRules; } catch (e) { return; }
         Array.prototype.forEach.call(rules || [], function (r) {
-          if (r.type === 5 && /Bricolage/i.test(r.cssText)) {
+          if (r.type === 5 && new RegExp(family, 'i').test(r.cssText)) {
             var mm = /url\(["']?([^"')]+\.woff2)["']?\)/.exec(r.cssText);
             if (mm) href = new URL(mm[1], sh.href || location.href).href;
           }
         });
       });
     } catch (e) { /* fall back to the default path */ }
-    tcFont.loading = fetch(href).then(function (r) { if (!r.ok) throw new Error('font ' + r.status); return r.blob(); }).then(function (b) {
+    return href;
+  }
+  function tcFontData(href) {
+    return fetch(href).then(function (r) { if (!r.ok) throw new Error('font ' + r.status); return r.blob(); }).then(function (b) {
       return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res(String(fr.result || '')); }; fr.onerror = function () { res(''); }; fr.readAsDataURL(b); });
     }).then(function (url) {
       var b64 = String(url).split(',')[1] || '';
-      if (b64) tcFont.data = 'data:font/woff2;base64,' + b64;
-    }).catch(function () { /* the page falls back to the system font */ }).then(function () { tcFont.loading = null; });
+      return b64 ? 'data:font/woff2;base64,' + b64 : '';
+    }).catch(function () { return ''; /* the page falls back to system fonts */ });
+  }
+  function loadTrustFont() {
+    if ((tcFont.data && tcFont.body) || tcFont.loading) return tcFont.loading || Promise.resolve();
+    tcFont.loading = Promise.all([tcFontData(tcFontHref('Bricolage', 'fonts/bricolage.woff2')), tcFontData(tcFontHref('Manrope', 'fonts/manrope.woff2'))]).then(function (r) {
+      tcFont.data = r[0]; tcFont.body = r[1];
+    }).then(function () { tcFont.loading = null; });
     return tcFont.loading;
   }
 
