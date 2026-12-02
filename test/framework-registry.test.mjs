@@ -933,7 +933,7 @@ describe('self-serve activation tracks every Paddle subscription a tenant has ev
   test('the refresh request sends subscriptionIds (plural) to the Lambda, not the old singular subscriptionId', () => {
     const refreshFn = appJs.match(/async function refreshSelfServeEntitlementOnLoad\(acceptTenantIds\) \{([\s\S]*?)\n {2}\}/);
     assert.ok(refreshFn, 'refreshSelfServeEntitlementOnLoad() not found');
-    assert.match(refreshFn[1], /body:\s*JSON\.stringify\(\{\s*subscriptionIds:\s*subIds/, 'refreshSelfServeEntitlementOnLoad() no longer sends { subscriptionIds: subIds } — the Lambda would only ever resolve one subscription per refresh again');
+    assert.match(refreshFn[1], /postWithSignInProof\(CONFIG\.selfServeActivateUrl,\s*\{\s*subscriptionIds:\s*subIds/, 'refreshSelfServeEntitlementOnLoad() no longer sends { subscriptionIds: subIds } — the Lambda would only ever resolve one subscription per refresh again');
   });
 
   test('the fresh-purchase request sends knownSubscriptionIds alongside the new transactionId', () => {

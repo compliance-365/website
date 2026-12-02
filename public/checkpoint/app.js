@@ -967,7 +967,7 @@ function showModal(opts) {
   var MUTATING_ACTIONS = new Set([
     'saveEssentialsRating', 'saveEssentialsRatingNext', 'essRaiseAction', 'essScheduleReassessment', 'setEssReviewMonths',
     'approve', 'dismiss', 'complete', 'addActionUpdate', 'addManualAction', 'setActionEvidence',
-    'editAction', 'deleteAction', 'recordCapa', 'editRisk', 'acceptRisk', 'addTreatmentAction',
+    'editAction', 'deleteAction', 'recordCapa', 'editRisk', 'acceptRisk', 'addTreatmentAction', 'approveSoa',
     'closeRisk', 'reopenRisk', 'deleteRisk', 'addOpportunity', 'editOpportunity', 'reviewOpportunity', 'deleteOpportunity', 'editRiskFinancials', 'markRiskReviewed', 'recordAssessedResidual',
     'saveVendor', 'sendVendorQuestionnaire', 'recordVendorQuestionnaire', 'requestVendorQuestionnaireLink', 'markVendorReviewed', 'toggleVendorPublicListed',
     'saveAiSystem', 'advanceAiImpactStatus', 'toggleSoc2Pack', 'addSubservice', 'editSubservice', 'editCuecs', 'editSoc2Description', 'soc2BridgeLetter', 'addRopa', 'editRopa', 'openRopa', 'openPia', 'piaAddRow', 'piaRemoveRow', 'savePia', 'piaReport', 'addPrivacyRequest', 'editPrivacyRequest', 'openAiImpact', 'aiIaAddRow', 'aiIaRemoveRow', 'saveAiImpact', 'aiIaRaiseRisk', 'aiImpactReport', 'addAiCandidate', 'dismissAiCandidate',
@@ -4029,7 +4029,7 @@ function showModal(opts) {
             { figure: 2, title: 'Control status by theme', caption: 'Implementation mix across ' + fwLabel + '’s own theme/category grouping.', svg: RC.stackedBars(themeGroupsFor(activeFw, fwControls), CONTROL_STATUS_LEGEND) }
           ]
         },
-        sections: [{ heading: 'Control applicability', html: tableHtml, pageBreak: true }]
+        sections: [soaDocumentControlSection(activeFw), { heading: 'Control applicability', html: tableHtml, pageBreak: true }]
       };
     },
 
@@ -14786,8 +14786,57 @@ function showModal(opts) {
       (READONLY ? '' : ' <button class="lnk" data-action="App.go" data-id="scan">Go to the Scan page</button>') + '</p></div>';
   }
 
+  /* Approved, versioned SoA (1.215.0). See soaApprovalState() in lib.js.
+     One compact card at the head of the SoA: the version an auditor will
+     be shown, who approved it and when, and whether the live SoA has
+     moved on since. */
+  /* Document control block for the SoA report: the approved version, who
+     approved it and when, whether the live SoA has changed since, and the
+     version history. An auditor checks these against Clause 7.5. */
+  function soaDocumentControlSection(fw) {
+    var st = soaApprovalFor(fw);
+    var status = !st.latest ? 'Draft. No version has been approved yet.' :
+      st.current ? 'Version ' + st.latest.version + ', approved by ' + st.latest.by + ' on ' + fmtDateY(st.latest.date) + '.' :
+      'Draft of version ' + st.nextVersion + '. Version ' + st.latest.version + ' was approved by ' + st.latest.by + ' on ' + fmtDateY(st.latest.date) + '; ' + st.diff.total + ' change' + (st.diff.total === 1 ? '' : 's') + ' since: ' + st.lines.join('; ') + '.';
+    var hist = st.history.length ? '<table class="rpt-table"><thead><tr><th>Version</th><th>Approved by</th><th>Date</th><th>What changed</th></tr></thead><tbody>' +
+      st.history.map(function (v) { return '<tr><td>' + v.version + '</td><td>' + esc(v.by) + '</td><td>' + esc(fmtDateY(v.date)) + '</td><td>' + esc((v.changes || []).join('; ')) + (v.note ? '<div class="rpt-just">' + esc(v.note) + '</div>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '';
+    return { heading: 'Document control', pageBreak: false, html: '<p class="rpt-plain"><b>Status:</b> ' + esc(status) + '</p>' + hist };
+  }
+
+  function soaApprovalFor(fw) {
+    var L = window.CheckpointLib;
+    return L.soaApprovalState((S.settings && S.settings.soaApprovals) || '[]', fw, L.soaSnapshot(frameworkVisibleRows(fw)));
+  }
+  function renderSoaApproval() {
+    var el = document.getElementById('soaApproval');
+    if (!el) return;
+    var fw = window._soaFw;
+    if (!fw || entitledFrameworks().indexOf(fw) === -1) { el.innerHTML = ''; return; }
+    var st = soaApprovalFor(fw);
+    var head, cls;
+    if (!st.latest) {
+      cls = 'soa-appr-none';
+      head = '<b>Not yet approved</b> <span class="src">An auditor asks for the approved Statement of Applicability, with its version and approval date (Clause 6.1.3 d and 7.5).</span>';
+    } else if (st.current) {
+      cls = 'soa-appr-ok';
+      head = '<b>Version ' + st.latest.version + ' approved</b> <span class="src">by ' + esc(st.latest.by) + ' on ' + esc(fmtDateY(st.latest.date)) + '. No changes since.</span>';
+    } else {
+      cls = 'soa-appr-due';
+      head = '<b>Version ' + st.latest.version + ' approved, ' + st.diff.total + ' change' + (st.diff.total === 1 ? '' : 's') + ' since</b> <span class="src">by ' + esc(st.latest.by) + ' on ' + esc(fmtDateY(st.latest.date)) + '. Approve version ' + st.nextVersion + ' once the changes are settled.</span>';
+    }
+    var h = '<details class="card soa-appr ' + cls + '"' + (!st.current ? ' open' : '') + '><summary>' + head + '</summary>';
+    if (st.lines.length) h += '<ul class="ev-check-list soa-appr-changes">' + st.lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>';
+    if (st.history.length) {
+      h += '<table class="soa-appr-hist"><thead><tr><th>Version</th><th>Approved by</th><th>Date</th><th>What changed</th></tr></thead><tbody>' +
+        st.history.map(function (v) { return '<tr><td>' + v.version + '</td><td>' + esc(v.by) + '</td><td>' + esc(fmtDateY(v.date)) + '</td><td>' + esc((v.changes || []).join('; ')) + (v.note ? '<div class="src">' + esc(v.note) + '</div>' : '') + '</td></tr>'; }).join('') + '</tbody></table>';
+    }
+    if (!READONLY && !st.current) h += '<div style="margin-top:8px"><button class="btn sm" data-action="App.approveSoa" data-id="' + esc(fw) + '">Approve version ' + st.nextVersion + '</button></div>';
+    el.innerHTML = h + '</details>';
+  }
+
   function renderSoa() {
     renderExclusionCard();
+    renderSoaApproval();
     renderEvidenceChecks();
     var entitled = entitledFrameworks();
     if (!entitled.length) {
@@ -23084,6 +23133,39 @@ function showModal(opts) {
        who accepted the residual risk, when, and why. This is exactly the
        artifact an auditor asks for on any risk left at Medium+ after
        treatment; the reports already recommend it, this captures it. */
+    approveSoa: async function (fw) {
+      fw = fw || window._soaFw;
+      if (!fw) return;
+      var L = window.CheckpointLib;
+      var snap = L.soaSnapshot(frameworkVisibleRows(fw));
+      var st = soaApprovalFor(fw);
+      if (st.current) { toast('Version ' + st.latest.version + ' is already approved and nothing has changed since.'); return; }
+      var who = (Graph.getAccount() && Graph.getAccount().name) || (Store.kind === 'demo' ? 'Demo user' : 'Practitioner');
+      var v = await showModal({
+        title: 'Approve Statement of Applicability — ' + fwName(fw) + ', version ' + st.nextVersion,
+        message: (st.latest ? 'Changes since version ' + st.latest.version + ':\n' + st.lines.map(function (l) { return '• ' + l; }).join('\n') : 'This is the first approved version.') +
+          '\n\nApproval records who approved this version and when, and freezes what it said so later changes show here. Top management, or the person they have given this to, should approve it.',
+        fields: [
+          { id: 'by', label: 'Approved by', value: who },
+          { id: 'date', label: 'Approval date', type: 'date', value: new Date().toISOString().slice(0, 10) },
+          { id: 'note', label: 'Note (optional)', type: 'textarea', placeholder: 'e.g. Approved at management review MR-004.' }
+        ],
+        confirmText: 'Approve version ' + st.nextVersion,
+        validate: function (x) { return x.by ? null : 'Enter who approved it.'; }
+      });
+      if (!v) return;
+      busy(true);
+      try {
+        var res = L.addSoaApproval((S.settings && S.settings.soaApprovals) || '[]', { fw: fw, by: v.by, date: v.date || new Date().toISOString().slice(0, 10), note: v.note, snap: snap });
+        var json = JSON.stringify(res.list);
+        S.settings.soaApprovals = json;
+        await Store.setSetting('soaApprovals', json);
+        audit('Statement of Applicability approved', 'SoA', fwName(fw) + ' v' + res.entry.version, st.latest ? 'Version ' + st.latest.version : 'No approved version', 'Version ' + res.entry.version + ' approved by ' + res.entry.by + ' on ' + res.entry.date + '. ' + res.entry.changes.join('; '));
+        toast('Statement of Applicability version <b>' + res.entry.version + '</b> approved');
+      } catch (e) { warn(e); }
+      busy(false);
+      renderAll();
+    },
     acceptRisk: async function (id) {
       var r = risk(id);
       if (!r) return;
@@ -24719,7 +24801,7 @@ function showModal(opts) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         try { localStorage.setItem('cpDemoLeadDone', 'sent'); } catch (e) { /* private browsing */ }
         document.getElementById('demoLeadForm').hidden = true;
-        document.getElementById('demoLeadText').textContent = 'Thanks, ' + name + '. Matt will email ' + email + ' within one business day.';
+        document.getElementById('demoLeadText').textContent = 'Thanks, ' + name + '. We will email ' + email + ' within one business day.';
         setTimeout(function () { var el = document.getElementById('demoLead'); if (el) el.hidden = true; }, 6000);
       } catch (e) {
         warn(e);
@@ -33798,6 +33880,28 @@ function showModal(opts) {
      normal resolve/grace/expiry path still runs. It can only ever REPLACE
      the stored file with a newer validly-signed one for THIS tenant;
      it can never lock a working tenant out. */
+  /* POST to one of our own activation endpoints with proof of sign-in
+     (1.215.0). Sends the Entra ID token, which carries no access to the
+     tenant's data, rather than the Graph access token these calls used to
+     send. Falls back to the access token only when the endpoint has not
+     yet been updated to accept an ID token (it answers 401), so a
+     customer is never locked out by the order things are deployed in. */
+  async function postWithSignInProof(url, body) {
+    var send = function (tok) {
+      return fetch(url, {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, tok ? { Authorization: 'Bearer ' + tok } : {}),
+        body: JSON.stringify(body)
+      });
+    };
+    var idTok = Graph.identityToken ? await Graph.identityToken() : null;
+    if (idTok) {
+      var res = await send(idTok);
+      if (res.status !== 401) return res;
+    }
+    return send(await Graph.readOnlyToken());
+  }
+
   async function refreshSelfServeEntitlementOnLoad(acceptTenantIds) {
     if (!CONFIG.selfServeActivateUrl) return;
     var subIds = readPaddleSubs();
@@ -33808,11 +33912,7 @@ function showModal(opts) {
       /* Same server-side verification as attemptSelfServeActivation()
          above — this call also mints a signed activation, so it needs
          the same proof the caller actually holds tenantId. */
-      var callerToken = await Graph.readOnlyToken();
-      var res = await fetch(CONFIG.selfServeActivateUrl, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + callerToken },
-        body: JSON.stringify({ subscriptionIds: subIds, tenantId: tenantId })
-      });
+      var res = await postWithSignInProof(CONFIG.selfServeActivateUrl, { subscriptionIds: subIds, tenantId: tenantId });
       /* Only a total failure (every known subscription cancelled/paused/
          deleted) reaches a non-OK response — the Lambda resolves each id
          independently and merges whatever's still grantable, so one
@@ -34374,12 +34474,7 @@ function showModal(opts) {
       /* The caller's own Graph token, so the Lambda can verify which
          tenant this really is rather than trusting the body — see
          resolveCallerTenantId() in marketplace-fulfillment.js. */
-      var callerToken = await Graph.readOnlyToken();
-      var res = await fetch(CONFIG.marketplaceFulfillmentUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + callerToken },
-        body: JSON.stringify({ marketplaceToken: mpToken, tenantId: tenantInfo.id, subscriptionIds: readMarketplaceSubs() })
-      });
+      var res = await postWithSignInProof(CONFIG.marketplaceFulfillmentUrl, { marketplaceToken: mpToken, tenantId: tenantInfo.id, subscriptionIds: readMarketplaceSubs() });
       var data = await res.json().catch(function () { return {}; });
       if (!res.ok || !data.activationFile) {
         if (statusEl) statusEl.innerHTML = '<span style="color:var(--fail)">' + esc(data.error || 'Could not confirm your Marketplace purchase automatically.') + ' Paste the activation file below once you receive it by email, or contact us.</span>';
@@ -34432,12 +34527,7 @@ function showModal(opts) {
          resolveCallerTenantId(). Same scopesReadOnly token
          Graph.tenantInfo() just used two lines up, so this never
          prompts for anything new. */
-      var callerToken = await Graph.readOnlyToken();
-      var res = await fetch(CONFIG.selfServeActivateUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + callerToken },
-        body: JSON.stringify({ transactionId: txnId, tenantId: tenantInfo.id, knownSubscriptionIds: readPaddleSubs() })
-      });
+      var res = await postWithSignInProof(CONFIG.selfServeActivateUrl, { transactionId: txnId, tenantId: tenantInfo.id, knownSubscriptionIds: readPaddleSubs() });
       var data = await res.json().catch(function () { return {}; });
       if (!res.ok || !data.activationFile) {
         if (statusEl) statusEl.innerHTML = '<span style="color:var(--fail)">' + esc(data.error || 'Could not confirm your purchase automatically.') + ' Paste the activation file below once you receive it by email, or contact us.</span>';

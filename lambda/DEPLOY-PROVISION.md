@@ -22,6 +22,17 @@ console entry.
 - Access to AWS Console
 - Access to Azure Portal (App registrations) for Compliance365's own tenant
 
+
+> **Sign-in proof (Checkpoint 1.215.0).** The browser now sends its Entra
+> **ID token** instead of its Graph access token. This function checks the
+> token's signature against Microsoft's published keys, that it was issued
+> to Checkpoint's app (`CHECKPOINT_CLIENT_ID`, optional, defaults to the
+> client id in `public/checkpoint/config.js`), and that it is in date. An
+> older browser tab that still sends an access token keeps working. Until
+> this version of the function is deployed, the browser falls back to the
+> access token automatically, so deploy order does not matter, but the
+> access token stops leaving the client's browser only once it is live.
+
 ## 1. Create the Lambda function
 1. AWS Console → Lambda → Create function
 2. Name: `compliance365-provision`

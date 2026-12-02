@@ -264,6 +264,77 @@ async function buildSignedActivation(tenantId, purchase) {
    Identical in purpose and reasoning to provision.js's — see its
    comment for the full story on why body.tenantId is never trusted. */
 export class AuthError extends Error {}
+
+// ---- BEGIN shared: ID token sign-in proof (kept identical in provision.js and marketplace-fulfillment.js) ----
+/* Sign-in proof without a Graph token (Checkpoint 1.215.0).
+   The browser used to send its Microsoft Graph access token here so we
+   could ask Graph which tenant it belongs to. That token can read the
+   client's directory and posture data, which is far more than "who is
+   signed in" needs. The browser now sends its Entra ID token instead: a
+   signed statement of who signed in and to which tenant (the tid claim),
+   issued to Checkpoint's own app, which grants no access to anything.
+   We check Microsoft's signature against its published keys, that it was
+   issued to Checkpoint, that the issuer is that tenant, and that it is in
+   date. An access token is still accepted (resolveCallerTenantId) so an
+   older browser tab keeps working; the browser stops sending one once
+   this endpoint accepts the ID token. */
+export const CHECKPOINT_APP_CLIENT_ID = process.env.CHECKPOINT_CLIENT_ID || 'e335e243-0417-4eac-b2d6-8f894891da33';
+const MS_JWKS_URL = 'https://login.microsoftonline.com/common/discovery/v2.0/keys';
+let msJwksCache = null;
+function b64urlBytes(s) {
+  return Uint8Array.from(Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'base64'));
+}
+function b64urlJson(s) {
+  return JSON.parse(Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+}
+export function isCheckpointIdToken(token, clientId) {
+  try {
+    const p = b64urlJson(String(token).split('.')[1]);
+    return p.aud === (clientId || CHECKPOINT_APP_CLIENT_ID);
+  } catch (e) { return false; }
+}
+async function defaultJwksFetch(force) {
+  if (!force && msJwksCache && Date.now() - msJwksCache.at < 6 * 3600 * 1000) return msJwksCache.keys;
+  const res = await fetch(MS_JWKS_URL);
+  if (!res.ok) throw new Error('Microsoft signing keys unavailable (' + res.status + ')');
+  const keys = ((await res.json()).keys) || [];
+  msJwksCache = { at: Date.now(), keys };
+  return keys;
+}
+export async function verifyIdToken(token, opts) {
+  const o = opts || {};
+  const clientId = o.clientId || CHECKPOINT_APP_CLIENT_ID;
+  const jwksFetch = o.jwksFetch || defaultJwksFetch;
+  const now = o.now || Date.now();
+  const parts = String(token || '').split('.');
+  if (parts.length !== 3) throw new AuthError('Your Microsoft 365 sign-in could not be read. Sign in again and retry.');
+  let header, p;
+  try { header = b64urlJson(parts[0]); p = b64urlJson(parts[1]); } catch (e) { throw new AuthError('Your Microsoft 365 sign-in could not be read. Sign in again and retry.'); }
+  if (header.alg !== 'RS256' || !header.kid) throw new AuthError('Your Microsoft 365 sign-in uses an unexpected format. Sign in again and retry.');
+  let keys = await jwksFetch(false);
+  let jwk = (keys || []).find((k) => k.kid === header.kid);
+  if (!jwk) { keys = await jwksFetch(true); jwk = (keys || []).find((k) => k.kid === header.kid); }
+  if (!jwk) throw new AuthError('Your Microsoft 365 sign-in was not signed by a current Microsoft key. Sign in again and retry.');
+  const key = await webcrypto.subtle.importKey('jwk', { kty: 'RSA', n: jwk.n, e: jwk.e, alg: 'RS256', ext: true },
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  const ok = await webcrypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64urlBytes(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1]));
+  if (!ok) throw new AuthError('Your Microsoft 365 sign-in failed its signature check. Sign in again and retry.');
+  if (p.aud !== clientId) throw new AuthError('This sign-in was not issued to Checkpoint. Sign in again and retry.');
+  const tid = String(p.tid || '');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tid)) throw new AuthError('Your Microsoft 365 sign-in did not name a tenant. Sign in again and retry.');
+  if (p.iss !== 'https://login.microsoftonline.com/' + tid + '/v2.0') throw new AuthError('Your Microsoft 365 sign-in came from an unexpected issuer. Sign in again and retry.');
+  const skew = 5 * 60;
+  const t = Math.floor(now / 1000);
+  if (!(p.exp > t - skew)) throw new AuthError('Your Microsoft 365 sign-in has expired. Sign in again and retry.');
+  if (p.nbf && p.nbf > t + skew) throw new AuthError('Your Microsoft 365 sign-in is not valid yet. Check this device’s clock and retry.');
+  return tid;
+}
+export async function callerTenantFromBearer(bearerToken, deps) {
+  const d = deps || {};
+  if (isCheckpointIdToken(bearerToken, d.clientId)) return verifyIdToken(bearerToken, d);
+  return resolveCallerTenantId(bearerToken, d.graphFetch);
+}
+// ---- END shared: ID token sign-in proof ----
 async function defaultGraphFetch(url, bearerToken) {
   const res = await fetch(url, { headers: { Authorization: 'Bearer ' + bearerToken } });
   if (!res.ok) throw new Error('Graph ' + res.status + ': ' + (await res.text()));
@@ -443,7 +514,7 @@ export const handler = async (event) => {
     }
     let callerTenantId;
     try {
-      callerTenantId = await resolveCallerTenantId(bearerToken);
+      callerTenantId = await callerTenantFromBearer(bearerToken);
     } catch (e) {
       if (e instanceof AuthError) return { statusCode: 401, headers: corsHeaders, body: JSON.stringify({ error: e.message }) };
       throw e;
