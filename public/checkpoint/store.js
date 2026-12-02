@@ -1104,6 +1104,7 @@ window.DEFAULT_SETTINGS = {
   trustCenterTagline: '',
   trustCenterDataLocation: '',
   trustCenterDocuments: '[]',
+  trustCenterPublicUrl: '',
   /* Email digest — opt-in, off by default. digestRecipients is a
      comma-separated list, same format App.emailStatusUpdate already
      collects ad hoc; digestFrequency is 'Weekly' or 'Monthly', used to
@@ -2000,6 +2001,7 @@ window.DemoStore = (function () {
         trustCenterContactEmail: 'security@meridianhealth.example',
         trustCenterTagline: 'We protect patient and clinic data with an ISO 27001 information security programme, run and checked every day.',
         trustCenterDataLocation: 'Australia (Microsoft Azure Australia East)',
+        trustCenterPublicUrl: 'https://meridianhealth.example/trust/',
         trustCenterShowSubProcessors: 'true',
         trustCenterDocuments: JSON.stringify([{ name: 'Information Security Policy (summary)', access: 'request', url: '' }, { name: 'Penetration test summary 2026', access: 'request', url: '' }, { name: 'Data processing agreement template', access: 'request', url: '' }]),
         trainingProfile: JSON.stringify({ reportTo: 'security@meridianhealth.example or the IT service desk on ext. 4400', privacyTo: 'privacy@meridianhealth.example', aiTools: 'Microsoft 365 Copilot (work account)' }),
@@ -2530,7 +2532,7 @@ window.SpStore = (function () {
          true on the day it was set, so the date is part of the claim. */
       { name: 'ResidualL', number: {} }, { name: 'ResidualI', number: {} },
       { name: 'ResidualBy', text: {} }, { name: 'ResidualDate', text: {} },
-      /* Target residual (1.212.0): where the owner plans treatment to
+      /* Target residual (1.214.0): where the owner plans treatment to
          take the risk. When every treatment action is done, Checkpoint
          proposes it as the residual for the owner to confirm. */
       { name: 'TargetL', number: {} }, { name: 'TargetI', number: {} },

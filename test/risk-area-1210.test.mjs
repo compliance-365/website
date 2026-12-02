@@ -159,7 +159,7 @@ describe('in the demo', { skip: skipReason || false }, () => {
     assert.equal(await page.locator('#riskHeatInherent .cell').count(), 25);
     assert.equal(await page.locator('#riskHeat .cell').count(), 25);
     assert.match(await page.locator('#riskHeatMove').textContent(), /^Treatment ha/);
-    assert.equal(await page.locator('#riskHeatStrip .hs-tile').count(), 5, 'four counts, plus Ready to re-rate from 1.212.0');
+    assert.equal(await page.locator('#riskHeatStrip .hs-tile').count(), 5, 'four counts, plus Ready to re-rate from 1.214.0');
     // An inherent cell filters the table by score before treatment.
     const cell = page.locator('#riskHeatInherent .cell').filter({ hasText: /\d/ }).first();
     const n = Number(await cell.textContent());

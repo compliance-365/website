@@ -12,13 +12,29 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
-    version: '1.212.0',
+    version: '1.214.0',
     date: '2026-12-02',
     entries: [
       'Target rating after treatment: when you plan how to treat a risk, set where you expect treatment to take it (Edit risk, Target likelihood and Target impact). The risk panel shows it beside the inherent and residual scores.',
       'When the last treatment action for a risk is completed, Checkpoint offers its target as the new residual rating. The risk owner confirms it with one click, and Checkpoint records who confirmed it, when, and which actions were finished. Nothing changes until someone confirms. If treatment did not achieve the target, use Assess residual to record the rating it did achieve.',
       'Risk register heatmaps: the After treatment grid outlines the cells where risks are heading, so you can see planned movement before the actions are finished. A new Ready to re-rate count shows risks whose actions are all done but whose residual has not been confirmed. Click it to list them. If no risk has a target yet, the line under the heatmaps says so.',
       'Actions register: the charts under the table are now one compact panel, Actions at a glance, with four cards. When open actions fall due shows a single bar and lists only the time ranges that have actions in them. Open actions by owner is unchanged. Progress by priority shows done, in progress and open for each priority. Closed each month counts actions completed in each of the last six months, dated from the progress log. Click a time range or an owner to filter the table.'
+    ]
+  },
+  {
+    version: '1.213.0',
+    date: '2026-12-02',
+    entries: [
+      'Trust Center: the public page now looks like Checkpoint itself. It uses the same fonts (Bricolage Grotesque headings, Manrope text), the same ink and paper colours, cards, chips, status colours and dashboard-style tiles, in light or dark to match the reader\u2019s device. Your logo and brand colour still lead. Both fonts are built into the file, so it looks the same on any website and makes no outside requests. Download the website files again to update your published page.'
+    ]
+  },
+  {
+    version: '1.211.0',
+    date: '2026-12-02',
+    entries: [
+      'Trust Center: put it on your own website. Set the page address, download two files (the full page and a compact version for embedding), upload them to a folder on your site, then copy a ready-made badge for your footer. The badge names only the standards you are certified to. An embed code lets you place the page inside an existing Security page instead. Nothing is published by Checkpoint: you choose what goes on your site.',
+      'Trust Center: a new premium design. A bold dark header with your logo, big headline type in Checkpoint\u2019s display font (built into the file), and a shield for each standard: solid with a tick when you hold a current certificate, outlined with your progress when you are working towards it. An \u201cAt a glance\u201d bar counts only what the page goes on to show. A side menu follows the reader down the page, practice areas get icons, documents show which are public and which are on request with a pre-filled request email, and the page ends with a clear \u201cQuestions about our security?\u201d contact. Gentle motion, switched off for readers who prefer reduced motion.',
+      'Trust Center: a live preview that updates as you switch sections on and off. View it as a desktop, tablet or phone, in light or dark, as the full page or the embedded version, or open it in a new tab. Download the page, or save it as a PDF for a customer\u2019s procurement team.'
     ]
   },
   {

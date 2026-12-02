@@ -1,4 +1,4 @@
-// Checkpoint 1.212.0: Actions at a glance. The Actions register's charts
+// Checkpoint 1.214.0: Actions at a glance. The Actions register's charts
 // as four compact cards: when open actions fall due (one stacked bar,
 // empty buckets hidden), open actions by owner, progress by priority and
 // actions closed each month from the progress log.
