@@ -220,7 +220,7 @@ window.Graph = (function () {
      access to Microsoft 365 data, so handing it to our server reveals
      nothing it could use against the tenant. Refreshed silently when it
      is within five minutes of expiry. null when none can be had without
-     navigating away; the caller then falls back. */
+     navigating away; the request then goes unsigned and is refused. */
   async function identityToken() {
     if (!msalApp || !account) return null;
     var fresh = function (t) {

@@ -33989,26 +33989,21 @@ function showModal(opts) {
      normal resolve/grace/expiry path still runs. It can only ever REPLACE
      the stored file with a newer validly-signed one for THIS tenant;
      it can never lock a working tenant out. */
-  /* POST to one of our own activation endpoints with proof of sign-in
-     (1.215.0). Sends the Entra ID token, which carries no access to the
-     tenant's data, rather than the Graph access token these calls used to
-     send. Falls back to the access token only when the endpoint has not
-     yet been updated to accept an ID token (it answers 401), so a
-     customer is never locked out by the order things are deployed in. */
+  /* POST to one of our own activation endpoints with proof of sign-in.
+     Sends only the Entra ID token, which says who signed in and to which
+     tenant but carries no access to the tenant's data. 1.215.0 fell back
+     to the Graph access token for an endpoint not yet updated; both
+     endpoints accept the ID token now (1.216.0), so the access token
+     never leaves the browser. Without an ID token the request goes
+     unsigned and the endpoint answers 401, which every caller already
+     treats as "try again after signing in". */
   async function postWithSignInProof(url, body) {
-    var send = function (tok) {
-      return fetch(url, {
-        method: 'POST',
-        headers: Object.assign({ 'Content-Type': 'application/json' }, tok ? { Authorization: 'Bearer ' + tok } : {}),
-        body: JSON.stringify(body)
-      });
-    };
     var idTok = Graph.identityToken ? await Graph.identityToken() : null;
-    if (idTok) {
-      var res = await send(idTok);
-      if (res.status !== 401) return res;
-    }
-    return send(await Graph.readOnlyToken());
+    return fetch(url, {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, idTok ? { Authorization: 'Bearer ' + idTok } : {}),
+      body: JSON.stringify(body)
+    });
   }
 
   async function refreshSelfServeEntitlementOnLoad(acceptTenantIds) {
