@@ -40,18 +40,18 @@ describe('riskHeatPair', () => {
     assert.equal(p.high, 0);
     assert.equal(p.overdueActions, 1, 'a done action is never overdue; a closed risk is left out');
     assert.equal(p.neverReviewed, 1);
-    assert.equal(p.line, 'Treatment has reduced 1 of 2 open risks, 1 to a lower band. High or critical: 2 before, 1 after.');
+    assert.equal(p.line, 'Treatment has reduced 1 of 2 open risks, 1 to a lower band. High or critical: 2 before, 1 after. Set a target rating on each risk to show where treatment is taking it.');
   });
   test('when every residual equals its inherent rating, it says treatment has not reduced any risk yet', () => {
     const risks = [1, 2, 3].map((i) => ({ id: 'R' + i, L: 4, I: 4, resL: 4, resI: 4, actions: [], status: 'Open' }));
     const p = Lib.riskHeatPair(risks, [], today);
     assert.equal(p.reduced, 0);
     assert.deepEqual(p.inherent, p.residual);
-    assert.equal(p.line, 'Treatment hasn\u2019t reduced any risk yet. All 3 open risks are still at their inherent rating.');
+    assert.equal(p.line, 'Treatment hasn\u2019t reduced any risk yet. All 3 open risks are still at their inherent rating. Set a target rating on each risk to show where treatment is taking it.');
   });
   test('one risk, a residual above inherent, and an empty register read correctly', () => {
     assert.equal(Lib.riskHeatPair([{ id: 'R1', L: 2, I: 2, resL: 3, resI: 2, actions: [] }], [], today).line,
-      'Treatment hasn\u2019t reduced any risk yet. The open risk is still at its inherent rating, or higher.');
+      'Treatment hasn\u2019t reduced any risk yet. The open risk is still at its inherent rating, or higher. Set a target rating on each risk to show where treatment is taking it.');
     assert.equal(Lib.riskHeatPair([], [], today).line, 'No open risks to plot.');
     assert.equal(Lib.riskHeatPair(null, null, today).open, 0);
   });
@@ -159,7 +159,7 @@ describe('in the demo', { skip: skipReason || false }, () => {
     assert.equal(await page.locator('#riskHeatInherent .cell').count(), 25);
     assert.equal(await page.locator('#riskHeat .cell').count(), 25);
     assert.match(await page.locator('#riskHeatMove').textContent(), /^Treatment ha/);
-    assert.equal(await page.locator('#riskHeatStrip .hs-tile').count(), 4);
+    assert.equal(await page.locator('#riskHeatStrip .hs-tile').count(), 5, 'four counts, plus Ready to re-rate from 1.214.0');
     // An inherent cell filters the table by score before treatment.
     const cell = page.locator('#riskHeatInherent .cell').filter({ hasText: /\d/ }).first();
     const n = Number(await cell.textContent());

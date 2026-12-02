@@ -1838,6 +1838,7 @@ window.DemoStore = (function () {
           cia: ['C'], lastReviewed: daysFrom(-20), lastReviewedBy: 'K. Patel',
           resL: 3, resI: 4, resBy: 'K. Patel', resDate: daysFrom(-20) },
         { id: 'R-002', title: 'No tested restore path for SharePoint business-critical libraries', cat: 'Data', src: 'Workshop', L: 3, I: 5, controls: ['A.8.13'], owner: 'S. Okafor', status: 'In treatment', treat: 'Treat', actions: ['ACT-003'],
+          tgtL: 2, tgtI: 4,
           cia: ['I', 'A'], lastReviewed: daysFrom(-60), lastReviewedBy: 'S. Okafor',
           /* One risk on real tenant figures rather than the generic
              band, so the demo shows both states of the Assumptions
@@ -1846,10 +1847,12 @@ window.DemoStore = (function () {
              costlier and rarer than the band for L3/I5 assumes. */
           finOverride: { lossMin: 250000, lossLikely: 900000, lossMax: 3500000, freqMin: 0.05, freqLikely: 0.15, freqMax: 0.5 } },
         { id: 'R-003', title: 'Staff unable to recognise credential-phishing attempts', cat: 'People', src: 'Gap analysis', L: 4, I: 3, controls: ['A.6.3'], owner: 'M. Chen', status: 'Monitored', treat: 'Treat', actions: ['ACT-004'],
+          tgtL: 2, tgtI: 3,
           /* Past the 90-day default cadence, so the register and
              dashboard have a genuine overdue-for-review row to show. */
           cia: ['C'], lastReviewed: daysFrom(-140), lastReviewedBy: 'M. Chen' },
         { id: 'R-004', title: 'Shadow cloud services holding client data outside the tenant', cat: 'Data', src: 'Workshop', L: 3, I: 4, controls: ['A.5.23', 'A.5.9'], owner: 'K. Patel', status: 'Open', treat: 'Treat', actions: ['ACT-005'],
+          tgtL: 2, tgtI: 2,
           /* Deliberately no lastReviewed — the "never reviewed" state
              an auditor asks about first. */
           cia: ['C', 'I'] },
@@ -2529,6 +2532,10 @@ window.SpStore = (function () {
          true on the day it was set, so the date is part of the claim. */
       { name: 'ResidualL', number: {} }, { name: 'ResidualI', number: {} },
       { name: 'ResidualBy', text: {} }, { name: 'ResidualDate', text: {} },
+      /* Target residual (1.214.0): where the owner plans treatment to
+         take the risk. When every treatment action is done, Checkpoint
+         proposes it as the residual for the owner to confirm. */
+      { name: 'TargetL', number: {} }, { name: 'TargetI', number: {} },
       /* Set when a practitioner dismisses a "ready to close" resolution
          proposal (its underlying check now passes) rather than approving
          it — a one-way "not yet" so the same risk isn't re-proposed for
@@ -3391,7 +3398,7 @@ window.SpStore = (function () {
        every column costs nothing for an up-to-date tenant and closes
        this bug class completely for whichever tenant is still missing
        one from years of incremental additions. */
-    Risks: ['RefId', 'Category', 'Source', 'Likelihood', 'Impact', 'Controls', 'Owner', 'Status', 'Treatment', 'ActionRefs', 'TplId', 'AcceptedBy', 'AcceptedDate', 'AcceptanceNote', 'AcceptedScore', 'AiAssisted', 'AiReviewer', 'ResolutionDismissed', 'FinancialOverride', 'Cia', 'LastReviewed', 'LastReviewedBy', 'ResidualL', 'ResidualI', 'ResidualBy', 'ResidualDate', 'AssetRefs', 'Threat', 'Vulnerability', 'Consequence', 'RiskType', 'Findings'],
+    Risks: ['RefId', 'Category', 'Source', 'Likelihood', 'Impact', 'Controls', 'Owner', 'Status', 'Treatment', 'ActionRefs', 'TplId', 'AcceptedBy', 'AcceptedDate', 'AcceptanceNote', 'AcceptedScore', 'AiAssisted', 'AiReviewer', 'ResolutionDismissed', 'FinancialOverride', 'Cia', 'LastReviewed', 'LastReviewedBy', 'ResidualL', 'ResidualI', 'ResidualBy', 'ResidualDate', 'TargetL', 'TargetI', 'AssetRefs', 'Threat', 'Vulnerability', 'Consequence', 'RiskType', 'Findings'],
     Actions: ['RefId', 'RiskRef', 'Control', 'Priority', 'Owner', 'DueDate', 'Status', 'Evidence', 'Source', 'EvidenceUrl', 'FindingType', 'Correction', 'RootCause', 'EffectivenessReview', 'EffectivenessDate', 'EffectivenessBy', 'AiAssisted', 'AiReviewer', 'OwnerEmail'],
     /* Same incomplete-subset mistake as Risks/Actions above, caught the
        same way: this used to list only LastVerified/EvidenceUrl/
@@ -3872,7 +3879,7 @@ window.SpStore = (function () {
         client: '',
         risks: riskItems.map(function (i) {
           var f = i.fields;
-          return { _sp: i.id, id: f.RefId, title: f.Title, cat: f.Category || '', src: f.Source || '', L: f.Likelihood || 1, I: f.Impact || 1, controls: uncsv(f.Controls), owner: f.Owner || '', status: f.Status || 'Open', treat: normalizeTreatment(f.Treatment), actions: uncsv(f.ActionRefs), tpl: f.TplId || undefined, aiAssisted: !!f.AiAssisted, aiReviewer: f.AiReviewer || '', acceptedBy: f.AcceptedBy || '', acceptedDate: f.AcceptedDate || '', acceptanceNote: f.AcceptanceNote || '', acceptedScore: (typeof f.AcceptedScore === 'number' ? f.AcceptedScore : null), resolutionDismissed: !!f.ResolutionDismissed, finOverride: parseFinOverride(f.FinancialOverride), cia: uncsv(f.Cia), lastReviewed: f.LastReviewed || '', lastReviewedBy: f.LastReviewedBy || '', resL: (typeof f.ResidualL === 'number' ? f.ResidualL : null), resI: (typeof f.ResidualI === 'number' ? f.ResidualI : null), resBy: f.ResidualBy || '', resDate: f.ResidualDate || '', assetRefs: uncsv(f.AssetRefs), threat: f.Threat || '', vulnerability: f.Vulnerability || '', consequence: f.Consequence || '', type: f.RiskType === 'Opportunity' ? 'Opportunity' : 'Threat', findings: uncsv(f.Findings) };
+          return { _sp: i.id, id: f.RefId, title: f.Title, cat: f.Category || '', src: f.Source || '', L: f.Likelihood || 1, I: f.Impact || 1, controls: uncsv(f.Controls), owner: f.Owner || '', status: f.Status || 'Open', treat: normalizeTreatment(f.Treatment), actions: uncsv(f.ActionRefs), tpl: f.TplId || undefined, aiAssisted: !!f.AiAssisted, aiReviewer: f.AiReviewer || '', acceptedBy: f.AcceptedBy || '', acceptedDate: f.AcceptedDate || '', acceptanceNote: f.AcceptanceNote || '', acceptedScore: (typeof f.AcceptedScore === 'number' ? f.AcceptedScore : null), resolutionDismissed: !!f.ResolutionDismissed, finOverride: parseFinOverride(f.FinancialOverride), cia: uncsv(f.Cia), lastReviewed: f.LastReviewed || '', lastReviewedBy: f.LastReviewedBy || '', resL: (typeof f.ResidualL === 'number' ? f.ResidualL : null), resI: (typeof f.ResidualI === 'number' ? f.ResidualI : null), resBy: f.ResidualBy || '', resDate: f.ResidualDate || '', tgtL: (typeof f.TargetL === 'number' ? f.TargetL : null), tgtI: (typeof f.TargetI === 'number' ? f.TargetI : null), assetRefs: uncsv(f.AssetRefs), threat: f.Threat || '', vulnerability: f.Vulnerability || '', consequence: f.Consequence || '', type: f.RiskType === 'Opportunity' ? 'Opportunity' : 'Threat', findings: uncsv(f.Findings) };
         }),
         actions: actItems.map(function (i) {
           var f = i.fields;
@@ -4153,6 +4160,7 @@ window.SpStore = (function () {
         Cia: csv(r.cia || []), LastReviewed: r.lastReviewed || '', LastReviewedBy: r.lastReviewedBy || '',
         ResidualL: (typeof r.resL === 'number' ? r.resL : null), ResidualI: (typeof r.resI === 'number' ? r.resI : null),
         ResidualBy: r.resBy || '', ResidualDate: r.resDate || '',
+        TargetL: (typeof r.tgtL === 'number' ? r.tgtL : null), TargetI: (typeof r.tgtI === 'number' ? r.tgtI : null),
         AssetRefs: csv(r.assetRefs || []), Threat: r.threat || '', Vulnerability: r.vulnerability || '', Consequence: r.consequence || '',
         TplId: r.tpl || '', Findings: csv(r.findings || [])
       });

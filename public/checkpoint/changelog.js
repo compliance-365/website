@@ -12,6 +12,16 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.214.0',
+    date: '2026-12-02',
+    entries: [
+      'Target rating after treatment: when you plan how to treat a risk, set where you expect treatment to take it (Edit risk, Target likelihood and Target impact). The risk panel shows it beside the inherent and residual scores.',
+      'When the last treatment action for a risk is completed, Checkpoint offers its target as the new residual rating. The risk owner confirms it with one click, and Checkpoint records who confirmed it, when, and which actions were finished. Nothing changes until someone confirms. If treatment did not achieve the target, use Assess residual to record the rating it did achieve.',
+      'Risk register heatmaps: the After treatment grid outlines the cells where risks are heading, so you can see planned movement before the actions are finished. A new Ready to re-rate count shows risks whose actions are all done but whose residual has not been confirmed. Click it to list them. If no risk has a target yet, the line under the heatmaps says so.',
+      'Actions register: the charts under the table are now one compact panel, Actions at a glance, with four cards. When open actions fall due shows a single bar and lists only the time ranges that have actions in them. Open actions by owner is unchanged. Progress by priority shows done, in progress and open for each priority. Closed each month counts actions completed in each of the last six months, dated from the progress log. Click a time range or an owner to filter the table.'
+    ]
+  },
+  {
     version: '1.213.0',
     date: '2026-12-02',
     entries: [

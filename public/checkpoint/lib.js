@@ -9591,6 +9591,95 @@
     });
   }
 
+  /* Actions register at a glance (1.214.0). One pass over the actions
+     for the four cards above the table's charts:
+       due: open actions by when they fall due (zero buckets kept so the
+         caller can choose to hide them), each with the status filter a
+         click applies;
+       priority: done / in progress / open per priority, cancelled left
+         out;
+       closed: actions closed per calendar month for the last `months`
+         months (default 6), dated by the progress-log entry that marked
+         them Done; done actions with no such entry are counted in
+         undated, never guessed into a month.
+     today is YYYY-MM-DD. */
+  function actionsAtAGlance(actions, updates, today, months) {
+    var acts = (actions || []).filter(Boolean);
+    var live = acts.filter(function (a) { return !DONE_ACTION(a); });
+    var t0 = Date.parse(today + 'T00:00:00Z');
+    var days = function (d) { return Math.round((Date.parse(d + 'T00:00:00Z') - t0) / 864e5); };
+    var B = [
+      { key: 'od30', label: 'Overdue 30+ days', tone: 'fail', filter: 'Overdue', test: function (d) { return d < -30; } },
+      { key: 'od8', label: 'Overdue 8–30 days', tone: 'fail', filter: 'Overdue', test: function (d) { return d < -7 && d >= -30; } },
+      { key: 'od1', label: 'Overdue up to 7 days', tone: 'high', filter: 'Overdue', test: function (d) { return d < 0 && d >= -7; } },
+      { key: 'due7', label: 'Due within 7 days', tone: 'warn', filter: 'Open', test: function (d) { return d >= 0 && d <= 7; } },
+      { key: 'due30', label: 'Due in 8–30 days', tone: 'gold', filter: 'Open', test: function (d) { return d > 7 && d <= 30; } },
+      { key: 'later', label: 'Due beyond 30 days', tone: 'pass', filter: 'Open', test: function (d) { return d > 30; } },
+      { key: 'none', label: 'No due date', tone: 'none', filter: 'Open', test: null }
+    ];
+    var due = B.map(function (b) {
+      var n = live.filter(function (a) { return b.test ? (a.due && b.test(days(String(a.due).slice(0, 10)))) : !a.due; }).length;
+      return { key: b.key, label: b.label, tone: b.tone, filter: b.filter, value: n };
+    });
+    var priority = ['Critical', 'High', 'Medium', 'Low'].map(function (p) {
+      var rows = acts.filter(function (a) { return a.pr === p && a.status !== 'Cancelled'; });
+      var done = rows.filter(function (a) { return a.status === 'Done'; }).length;
+      var prog = rows.filter(function (a) { return a.status === 'In progress'; }).length;
+      return { label: p, done: done, inProgress: prog, open: rows.length - done - prog, total: rows.length };
+    });
+    var n = months || 6;
+    var keys = [];
+    var y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7));
+    for (var i = n - 1; i >= 0; i--) {
+      var mm = m - i, yy = y;
+      while (mm < 1) { mm += 12; yy--; }
+      keys.push(yy + '-' + (mm < 10 ? '0' : '') + mm);
+    }
+    var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var closedOn = {};
+    (updates || []).forEach(function (u) {
+      if (!u || u.status !== 'Done' || !u.action || !u.date) return;
+      var d = String(u.date).slice(0, 10);
+      if (!closedOn[u.action] || d > closedOn[u.action]) closedOn[u.action] = d;
+    });
+    var counts = {}, undated = 0, last30 = 0;
+    acts.forEach(function (a) {
+      if (a.status !== 'Done') return;
+      var d = closedOn[a.id];
+      if (!d) { undated++; return; }
+      counts[d.slice(0, 7)] = (counts[d.slice(0, 7)] || 0) + 1;
+      if (days(d) >= -30 && days(d) <= 0) last30++;
+    });
+    return {
+      open: live.length,
+      overdue: due.filter(function (b) { return b.filter === 'Overdue'; }).reduce(function (s, b) { return s + b.value; }, 0),
+      due: due, priority: priority,
+      closed: keys.map(function (k) { return { month: k, label: MON[Number(k.slice(5, 7)) - 1], value: counts[k] || 0 }; }),
+      closedLast30: last30, undatedDone: undated
+    };
+  }
+
+  /* Target residual rating (1.214.0): where the risk owner plans
+     treatment to take the risk, set when treatment is planned. Both
+     numbers must be present; either alone is ignored, the same rule an
+     assessed residual follows. */
+  function riskTarget(r) {
+    if (!r || typeof r.tgtL !== 'number' || typeof r.tgtI !== 'number') return null;
+    var clamp = function (n) { return Math.min(5, Math.max(1, Math.round(n))); };
+    return { L: clamp(r.tgtL), I: clamp(r.tgtI) };
+  }
+  /* What Checkpoint proposes once every treatment action is finished
+     and the residual has not been reassessed since: the target if one
+     was set, otherwise the arithmetic estimate. null when nothing is
+     due. The owner confirms or adjusts; nothing changes on its own. */
+  function riskRerateProposal(r, actions, updates) {
+    if (!riskNeedsReassessment(r, actions, updates)) return null;
+    var t = riskTarget(r);
+    if (t) return { L: t.L, I: t.I, from: 'target' };
+    var q = residual({ L: r.L, I: r.I, actions: r.actions || [] }, actions || []);
+    return { L: q.L, I: q.I, from: 'estimate' };
+  }
+
   /* Risk register heatmaps (1.210.0): open risks counted by inherent
      (before treatment) and residual (after treatment) likelihood x
      impact, how far treatment has moved them, and the four numbers in
@@ -9598,10 +9687,11 @@
      A risk counts as reduced when its residual score is below its
      inherent score. Where none is, the line says so plainly rather than
      showing an empty "0 reduced". */
-  function riskHeatPair(risks, actions, today) {
+  function riskHeatPair(risks, actions, today, updates) {
     var acts = actions || [];
     var open = (risks || []).filter(function (r) { return r && r.status !== 'Closed'; });
-    var inherent = {}, resid = {};
+    var inherent = {}, resid = {}, targets = {};
+    var pendingTargets = 0, withTarget = 0, ready = 0;
     var reduced = 0, bandDropped = 0, raised = 0, inHC = 0, resHC = 0, critical = 0, high = 0, neverReviewed = 0;
     var overdue = {};
     var rank = { Low: 0, Medium: 1, High: 2, Critical: 3 };
@@ -9619,6 +9709,14 @@
       if (rb === 'Critical') critical++;
       if (rb === 'High') high++;
       if (!r.lastReviewed) neverReviewed++;
+      /* 1.214.0: a target that is not where the risk sits now is shown
+         as a ghosted cell on the after-treatment grid. */
+      var t = riskTarget(r);
+      if (t) {
+        withTarget++;
+        if (t.L !== q.L || t.I !== q.I) { pendingTargets++; targets[t.L + '-' + t.I] = (targets[t.L + '-' + t.I] || 0) + 1; }
+      }
+      if (riskNeedsReassessment(r, acts, updates)) ready++;
       acts.forEach(function (a) {
         if (!a || DONE_ACTION(a) || !a.due || !(a.due < today)) return;
         if ((r.actions || []).indexOf(a.id) !== -1 || a.risk === r.id) overdue[a.id] = true;
@@ -9631,10 +9729,13 @@
     else line = 'Treatment has reduced ' + reduced + ' of ' + n + ' open risk' + (n === 1 ? '' : 's') +
       (bandDropped ? ', ' + bandDropped + ' to a lower band' : '') +
       (inHC !== resHC ? '. High or critical: ' + inHC + ' before, ' + resHC + ' after.' : '.');
+    if (n && pendingTargets) line += ' ' + pendingTargets + ' ' + (pendingTargets === 1 ? 'has a target rating' : 'have a target rating') + ' still to reach, shown as outlined cells.';
+    else if (n && !withTarget) line += ' Set a target rating on each risk to show where treatment is taking it.';
     return {
       open: n, inherent: inherent, residual: resid, reduced: reduced, bandDropped: bandDropped, raised: raised,
       highCritBefore: inHC, highCritAfter: resHC, critical: critical, high: high,
-      overdueActions: Object.keys(overdue).length, neverReviewed: neverReviewed, line: line
+      overdueActions: Object.keys(overdue).length, neverReviewed: neverReviewed, line: line,
+      targets: targets, pendingTargets: pendingTargets, withTarget: withTarget, readyToRerate: ready
     };
   }
   /* Every treatment action is finished but the residual is still the
@@ -16650,7 +16751,7 @@
     suggestedExclusions: suggestedExclusions, suggestedJustification: suggestedJustification, exclusionConflicts: exclusionConflicts, exclusionsStatement: exclusionsStatement,
     ASSET_RETIRE_REASONS: ASSET_RETIRE_REASONS, ASSET_DISPOSAL_METHODS: ASSET_DISPOSAL_METHODS,
     retirementGaps: retirementGaps, retiredAssets: retiredAssets, parseRetirement: parseRetirement,
-    departedOwners: departedOwners, registerReviewQueue: registerReviewQueue, recordHistory: recordHistory, evidenceTargets: evidenceTargets, evidenceCheckIssues: evidenceCheckIssues, isSharePointUrl: isSharePointUrl, seededPick: seededPick, mockAudit: mockAudit, riskTreatmentProgress: riskTreatmentProgress, riskHeatPair: riskHeatPair, actionOwnerLoad: actionOwnerLoad, riskNeedsReassessment: riskNeedsReassessment, registerTidy: registerTidy, vendorHandlesPersonalData: vendorHandlesPersonalData, vendorCriticalityFromTier: vendorCriticalityFromTier, VENDOR_REVIEW_MONTHS: VENDOR_REVIEW_MONTHS, vendorNextReview: vendorNextReview, normaliseVendorName: normaliseVendorName, vendorCandidates: vendorCandidates, matchOwners: matchOwners, fuzzyOwnerMatch: fuzzyOwnerMatch, BUSINESS_RISKS: BUSINESS_RISKS, BUSINESS_RISK_OF: BUSINESS_RISK_OF, businessRiskKeyFor: businessRiskKeyFor, businessRiskDef: businessRiskDef, isBusinessRisk: isBusinessRisk, riskFindings: riskFindings, groupProposals: groupProposals, groupExistingRisks: groupExistingRisks, registerSizeAfterGrouping: registerSizeAfterGrouping, checkHeadline: checkHeadline, scanFixFirst: scanFixFirst,
+    departedOwners: departedOwners, registerReviewQueue: registerReviewQueue, recordHistory: recordHistory, evidenceTargets: evidenceTargets, evidenceCheckIssues: evidenceCheckIssues, isSharePointUrl: isSharePointUrl, seededPick: seededPick, mockAudit: mockAudit, riskTreatmentProgress: riskTreatmentProgress, riskHeatPair: riskHeatPair, actionsAtAGlance: actionsAtAGlance, riskTarget: riskTarget, riskRerateProposal: riskRerateProposal, actionOwnerLoad: actionOwnerLoad, riskNeedsReassessment: riskNeedsReassessment, registerTidy: registerTidy, vendorHandlesPersonalData: vendorHandlesPersonalData, vendorCriticalityFromTier: vendorCriticalityFromTier, VENDOR_REVIEW_MONTHS: VENDOR_REVIEW_MONTHS, vendorNextReview: vendorNextReview, normaliseVendorName: normaliseVendorName, vendorCandidates: vendorCandidates, matchOwners: matchOwners, fuzzyOwnerMatch: fuzzyOwnerMatch, BUSINESS_RISKS: BUSINESS_RISKS, BUSINESS_RISK_OF: BUSINESS_RISK_OF, businessRiskKeyFor: businessRiskKeyFor, businessRiskDef: businessRiskDef, isBusinessRisk: isBusinessRisk, riskFindings: riskFindings, groupProposals: groupProposals, groupExistingRisks: groupExistingRisks, registerSizeAfterGrouping: registerSizeAfterGrouping, checkHeadline: checkHeadline, scanFixFirst: scanFixFirst,
     isRetryableGraphStatus: isRetryableGraphStatus, graphRetryDelayMs: graphRetryDelayMs,
     parseReviewInputs: parseReviewInputs, serializeReviewInputs: serializeReviewInputs,
     isDevBypassActive: isDevBypassActive,
