@@ -1995,6 +1995,26 @@ window.DemoStore = (function () {
         soc2Commitments: 'Patient portal available 99.9% of each month outside published maintenance windows; customer data encrypted in transit and at rest; security incidents affecting customer data notified within 72 hours of confirmation.',
         soc2Cuecs: JSON.stringify(window.CheckpointLib ? window.CheckpointLib.SOC2_CUEC_STARTERS.slice(0, 4) : []),
         threatIntelTriage: JSON.stringify({ 'CVE-2023-27997': { status: 'na', note: 'No Fortinet devices in the estate; edge firewall is Palo Alto. Confirmed with K. Patel.', by: 'Sam Okafor', date: new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10) } }),
+        /* Scope & context questionnaire, answered (1.215.0). Without
+           these the demo said "week 7, 42% built" on the Dashboard while
+           every screen's Next step bar still asked for the very first
+           step. A demo mid-way through the build has answered it. */
+        orgLegalName: 'Meridian Health SaaS Pty Ltd',
+        orgBusinessUnits: 'Product and engineering, customer support, and the leadership team.',
+        orgLocations: 'Head office in Brisbane, Queensland. Staff also work from home.',
+        orgServices: 'The Meridian patient portal and clinic booking platform, provided as software as a service to Australian clinics.',
+        orgPeople: '48 people: employees and two contractors who work on the patient portal.',
+        orgTechnology: 'Microsoft 365, Microsoft Azure (Australia East), GitHub, and company laptops managed with Intune.',
+        orgInterestedParties: 'Clinics that use the platform, their patients, the Australian Digital Health Agency, our employees, investors, and our hosting and payment suppliers.',
+        orgRegulatory: 'Privacy Act 1988 (Cth), including the Notifiable Data Breaches scheme; My Health Records Act 2012; clinic contracts that require ISO 27001.',
+        orgExclusions: 'Corporate finance systems run by an outsourced bookkeeper, which hold no patient or clinic data.',
+        orgExternalIssues: 'Health data is a frequent target for ransomware; clinics increasingly ask suppliers for ISO 27001 before they sign.',
+        orgInternalIssues: 'Fast growth in the engineering team; security tasks have relied on a few people.',
+        orgPartyRequirements: 'Clinics require certification, breach notice within 72 hours and data kept in Australia. Patients expect their health information to stay private.',
+        orgClimate: 'Climate change is not a relevant issue for this ISMS. The platform runs in Azure with zone redundancy, and staff can work from home if the office is unavailable.',
+        orgInterfaces: 'Microsoft Azure and Microsoft 365 (hosting and productivity), Stripe (payments) and the outsourced bookkeeper sit outside the scope; the contracts with each are in the Supplier register.',
+        orgRiskFinancial: 'Minor under $10,000; moderate $10,000 to $100,000; major $100,000 to $1 million; severe over $1 million.',
+        orgScopeStatement: 'The information security management system covering the development, operation and support of the Meridian patient portal and clinic booking platform, from the head office in Brisbane.',
         trustCenterContactEmail: 'security@meridianhealth.example',
         trustCenterTagline: 'We protect patient and clinic data with an ISO 27001 information security programme, run and checked every day.',
         trustCenterDataLocation: 'Australia (Microsoft Azure Australia East)',
@@ -2086,7 +2106,7 @@ window.DemoStore = (function () {
       legal: [
         { id: 'LEG-001', title: 'Privacy Act 1988 (Cth) — Australian Privacy Principles', type: 'Legislation', jurisdiction: 'Australia (Cth)', requirement: 'Handle personal information in line with the 13 APPs. Health service provider, so the small-business exemption does not apply.', applies: 'Yes', owner: 'S. Okafor', controls: ['A.5.34', 'A.5.31'], lastReviewed: daysFrom(-90), notes: '' },
         { id: 'LEG-002', title: 'Notifiable Data Breaches scheme (Privacy Act Part IIIC)', type: 'Legislation', jurisdiction: 'Australia (Cth)', requirement: 'Assess a suspected eligible data breach within 30 days; notify individuals and the OAIC.', applies: 'Yes', owner: 'S. Okafor', controls: ['A.5.24', 'A.5.26', 'A.5.34'], lastReviewed: daysFrom(-90), notes: '' },
-        { id: 'LEG-003', title: 'Health Records Act 2001 (Vic)', type: 'Legislation', jurisdiction: 'Victoria', requirement: 'Health Privacy Principles for health information held in Victoria.', applies: 'To confirm', owner: '', controls: ['A.5.34'], lastReviewed: '', notes: 'Confirm whether any Victorian patients are served.' },
+        { id: 'LEG-003', title: 'Health Records Act 2001 (Vic)', type: 'Legislation', jurisdiction: 'Victoria', requirement: 'Health Privacy Principles for health information held in Victoria.', applies: 'Yes', owner: 'Sam Okafor', controls: ['A.5.34'], lastReviewed: daysFrom(-30), notes: 'Clinics in Victoria use the portal, so their patients\u2019 health information is held here. Confirmed with the clinic list.' },
         { id: 'LEG-004', title: 'Customer contracts — security, confidentiality and breach notification clauses', type: 'Contract', jurisdiction: 'Contractual', requirement: 'Hospital customers require ISO 27001 certification within 12 months and breach notification within 24 hours.', applies: 'Yes', owner: 'M. Chen', controls: ['A.5.20', 'A.5.24', 'A.5.31'], lastReviewed: daysFrom(-30), notes: '' }
       ],
       /* Approved questionnaire answers — one of them (ANS-002) was

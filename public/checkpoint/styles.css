@@ -2507,6 +2507,8 @@ body.nav-simple .nav-item.nav-later,body.nav-simple .nav-group.nav-later-group{d
 .soa-strip .card{margin:0!important;padding:12px 16px}
 .soa-strip .excl-q{flex-wrap:wrap}
 .soa-appr summary{cursor:pointer;line-height:1.5}
+.reg-upd > summary{cursor:pointer}
+.reg-upd > summary h3{display:inline-block;margin:0 8px 0 0}
 .soa-appr summary .src{display:block;margin-top:2px}
 .soa-appr.soa-appr-ok{border-left:3px solid var(--pass)}
 .soa-appr.soa-appr-due{border-left:3px solid var(--gold)}

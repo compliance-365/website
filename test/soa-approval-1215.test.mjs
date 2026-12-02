@@ -222,3 +222,44 @@ describe('in the demo', { skip: skipReason || false }, () => {
     await ctx.close();
   });
 });
+
+describe('1.215.0 part 2: demo story, shorter Dashboard, Areas for new clients', () => {
+  const store = read('../public/checkpoint/store.js');
+  test('the demo has answered the scope questions and has no legal requirement left to confirm', () => {
+    assert.match(store, /orgScopeStatement: 'The information security management system covering/);
+    const legal = store.slice(store.indexOf('      legal: ['), store.indexOf('      ],', store.indexOf('      legal: [')));
+    assert.doesNotMatch(legal, /applies: 'To confirm'/);
+  });
+  test('Do next sits straight under the charts, before the cards and the readiness tiles', () => {
+    const dash = html.slice(html.indexOf('id="v-dash"'));
+    assert.ok(dash.indexOf('id="dashCharts"') < dash.indexOf('id="dashHero"'));
+    assert.ok(dash.indexOf('id="dashHero"') < dash.indexOf('id="dashStack"'));
+    assert.ok(dash.indexOf('id="dashHero"') < dash.indexOf('id="kpiRow"'));
+  });
+  test('a first setup with no menu chosen saves Areas; a re-run of setup does not', () => {
+    assert.match(appJs, /if \(!_rerunningSetup && !\(S\.settings && S\.settings\.menuLayout\)\) \{\s*try \{ await Store\.setSetting\('menuLayout', 'areas'\)/);
+    assert.equal(Lib.menuLayoutOf(undefined, null), 'list', 'an existing tenant with nothing saved keeps the List menu');
+  });
+});
+
+describe('1.215.0 part 2 in the demo', { skip: skipReason || false }, () => {
+  test('Next step is no longer the first step, the score shows once, and Regulatory updates are folded', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(baseUrl + '/checkpoint/index.html?demo=1&view=actions', { waitUntil: 'networkidle' });
+    await page.waitForSelector('#v-actions.on .next-step-bar');
+    const bar = await page.locator('.next-step-bar').innerText();
+    assert.doesNotMatch(bar, /scope & context questionnaire/);
+    assert.doesNotMatch(bar, /1 OF 10/i);
+    await page.evaluate(() => App.go('dash'));
+    await page.waitForSelector('#v-dash.on #nextActionsCard', { state: 'visible' });
+    assert.equal(await page.locator('#heroScore').isVisible(), false, 'the trend card already shows the score');
+    assert.match(await page.locator('#dashCharts').innerText(), /Posture score/);
+    assert.equal(await page.locator('#regUpdatesCard details.reg-upd').getAttribute('open'), null);
+    assert.match(await page.locator('#regUpdatesCard summary').first().innerText(), /Regulatory updates\s+\d+ to review|All reviewed/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+});

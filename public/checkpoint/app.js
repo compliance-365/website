@@ -7128,7 +7128,11 @@ function showModal(opts) {
       });
       return out.length ? '<div style="display:flex;gap:4px;flex-wrap:wrap;margin:6px 0">' + out.join('') + '</div>' : '';
     };
-    el.innerHTML = '<h3>Regulatory updates</h3><p class="src" style="margin:0 0 8px">Changes from ASD, the OAIC and standards bodies that affect your frameworks, written by Compliance365 with their sources. ' +
+    /* Folded to one line (1.215.0): the full list made the Dashboard
+       roughly 400px taller for something reviewed once a quarter. The
+       count still shows on the line, and the card opens on a click. */
+    el.innerHTML = '<details class="reg-upd"><summary><h3>Regulatory updates</h3> <span class="src">' + (open.length ? open.length + ' to review' : 'All reviewed') + '</span></summary>' +
+      '<p class="src" style="margin:8px 0">Changes from ASD, the OAIC and standards bodies that affect your frameworks, written by Compliance365 with their sources. ' +
       (open.length ? open.length + ' to review.' : 'All reviewed.') + '</p>' +
       open.map(function (u) {
         return '<details style="border-top:1px solid var(--line);padding:8px 0"><summary style="cursor:pointer"><span class="chip">' + esc(u.source) + '</span> <b>' + esc(u.title) + '</b> <span class="src">' + esc(u.when || fmtDate(u.date)) + '</span>' +
@@ -7142,7 +7146,7 @@ function showModal(opts) {
       }).join('') +
       (done.length ? '<details style="margin-top:6px"><summary class="src" style="cursor:pointer">' + done.length + ' reviewed</summary>' + done.map(function (u) {
         return '<div class="src" style="margin:4px 0">' + esc(u.title) + ': reviewed ' + esc(fmtDate(u.reviewed.date)) + (u.reviewed.by ? ' by ' + esc(u.reviewed.by) : '') + '</div>';
-      }).join('') + '</details>' : '');
+      }).join('') + '</details>' : '') + '</details>';
   }
 
   /* "Already certified?" on the Dashboard. Asked once, while no
@@ -8435,7 +8439,15 @@ function showModal(opts) {
       /* With nothing to rank, the hero score tile takes the whole row
          rather than sitting beside an empty half — see .dash-hero.solo. */
       var heroGridEl = document.getElementById('dashHero');
-      if (heroGridEl) heroGridEl.classList.toggle('solo', !doNext.all.length);
+      /* 1.215.0: with the command-centre charts on the page, the posture
+         score already sits on their trend card, so the hero score tile
+         would say the same number twice. It steps aside and Do next takes
+         the row. */
+      var chartsShowScore = entitledFrameworks().length > 0;
+      var heroScoreEl = document.getElementById('heroScore');
+      var hideHeroScore = chartsShowScore && doNext.all.length > 0;
+      if (heroScoreEl) heroScoreEl.style.display = hideHeroScore ? 'none' : '';
+      if (heroGridEl) heroGridEl.classList.toggle('solo', !doNext.all.length || hideHeroScore);
     }
 
     /* risk appetite breach banner — shares risksAboveAppetite() with the
@@ -35064,6 +35076,14 @@ function showModal(opts) {
             if (!S.settings.digestRecipients) { await Store.setSetting('digestRecipients', me); S.settings.digestRecipients = me; }
           }
         } catch (e) { warn(e); }
+      }
+      /* 1.215.0: a new client starts on the Areas menu (eight areas, the
+         screens of each as tabs) rather than the 40-item list. Only on a
+         first setup with no layout chosen yet, so an existing client who
+         re-runs setup keeps the menu they know. They can switch back in
+         Settings, Organisation, Menu layout. */
+      if (!_rerunningSetup && !(S.settings && S.settings.menuLayout)) {
+        try { await Store.setSetting('menuLayout', 'areas'); S.settings.menuLayout = 'areas'; applyMenuLayout(); } catch (e) { warn(e); }
       }
       try { await Store.setSetting('onboardedDate', todayIso); S.settings.onboardedDate = todayIso; } catch (e) { warn(e); }
 
