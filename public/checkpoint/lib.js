@@ -16673,6 +16673,102 @@
     return m === 'true' || (m === 'auto' && !!deviceLight);
   }
 
+  /* Approved, versioned Statement of Applicability (1.215.0).
+     ISO/IEC 27001 Clause 6.1.3 d) asks for a Statement of Applicability
+     and Clause 7.5 for it to be controlled: identified, approved and
+     versioned. A Stage 1 auditor asks for "the approved SoA" and checks
+     the version and approval date against the live one. Checkpoint's
+     SoA is live, so approval freezes a compact fingerprint of it: for
+     each control, applicable or not, its status, and a short hash of its
+     justification. Comparing the live SoA against the last approved
+     fingerprint says exactly what has changed since approval, which is
+     what a reviewer needs to decide whether a new version is due.
+     Kept in the Settings key soaApprovals as a JSON array, newest last,
+     so there is no list schema change. */
+  function soaTextHash(t) {
+    var s = String(t || '').trim().replace(/\s+/g, ' ');
+    if (!s) return '';
+    var h = 5381;
+    for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+    return h.toString(36);
+  }
+  var SOA_STATUS_CODES = { 'Implemented': 'I', 'In progress': 'P', 'Partially implemented': 'P', 'Not started': 'N', 'Planned': 'L', 'Not applicable': 'X' };
+  function soaSnapshot(rows) {
+    var snap = {};
+    (rows || []).forEach(function (c) {
+      if (!c || !c.id) return;
+      var just = String(c.just || '') + ' ' + String(c.incl || '');
+      snap[c.id] = (c.app ? '1' : '0') + '|' + (SOA_STATUS_CODES[c.st] || String(c.st || '').slice(0, 3)) + '|' + soaTextHash(just);
+    });
+    return snap;
+  }
+  function soaSnapshotDiff(before, after) {
+    var b = before || {}, a = after || {};
+    var out = { added: [], removed: [], nowApplicable: [], nowExcluded: [], status: [], justification: [], total: 0 };
+    Object.keys(a).forEach(function (id) {
+      if (!(id in b)) { out.added.push(id); return; }
+      var x = String(b[id]).split('|'), y = String(a[id]).split('|');
+      if (x[0] !== y[0]) (y[0] === '1' ? out.nowApplicable : out.nowExcluded).push(id);
+      else if (x[1] !== y[1]) out.status.push(id);
+      else if (x[2] !== y[2]) out.justification.push(id);
+    });
+    Object.keys(b).forEach(function (id) { if (!(id in a)) out.removed.push(id); });
+    ['added', 'removed', 'nowApplicable', 'nowExcluded', 'status', 'justification'].forEach(function (k) { out[k].sort(); out.total += out[k].length; });
+    return out;
+  }
+  function soaDiffLines(d) {
+    if (!d || !d.total) return [];
+    var n = function (k, one, many) { var c = d[k].length; return c ? c + ' ' + (c === 1 ? one : many) + ' (' + d[k].slice(0, 6).join(', ') + (c > 6 ? ' and ' + (c - 6) + ' more' : '') + ')' : null; };
+    return [
+      n('nowApplicable', 'control now applicable', 'controls now applicable'),
+      n('nowExcluded', 'control now excluded', 'controls now excluded'),
+      n('status', 'implementation status changed', 'implementation statuses changed'),
+      n('justification', 'justification reworded', 'justifications reworded'),
+      n('added', 'control added', 'controls added'),
+      n('removed', 'control removed', 'controls removed')
+    ].filter(Boolean);
+  }
+  function parseSoaApprovals(v) {
+    var a;
+    try { a = typeof v === 'string' ? JSON.parse(v || '[]') : v; } catch (e) { a = []; }
+    return Array.isArray(a) ? a.filter(function (x) { return x && x.fw && x.version > 0; }) : [];
+  }
+  function soaApprovalState(approvals, fw, liveSnap) {
+    var mine = parseSoaApprovals(approvals).filter(function (x) { return x.fw === fw; })
+      .sort(function (x, y) { return x.version - y.version; });
+    var latest = mine.length ? mine[mine.length - 1] : null;
+    var diff = latest ? soaSnapshotDiff(latest.snap, liveSnap) : null;
+    return {
+      latest: latest,
+      history: mine.slice().reverse(),
+      nextVersion: latest ? latest.version + 1 : 1,
+      diff: diff,
+      current: !!latest && diff.total === 0,
+      lines: soaDiffLines(diff)
+    };
+  }
+  /* Records a new approved version. Older fingerprints are dropped past
+     the last few per framework so the setting stays small; the approval
+     itself (version, who, when, what changed) is kept for every version,
+     because that is the history an auditor reads. */
+  function addSoaApproval(approvals, rec, keepSnaps) {
+    var list = parseSoaApprovals(approvals);
+    var state = soaApprovalState(list, rec.fw, rec.snap);
+    var entry = {
+      fw: rec.fw, version: state.nextVersion, by: String(rec.by || '').trim(), date: rec.date,
+      note: String(rec.note || '').trim(), changes: state.latest ? state.lines : ['First approved version'],
+      count: Object.keys(rec.snap || {}).length, snap: rec.snap
+    };
+    list.push(entry);
+    var keep = keepSnaps || 3, seen = 0;
+    for (var i = list.length - 1; i >= 0; i--) {
+      if (list[i].fw !== rec.fw) continue;
+      seen++;
+      if (seen > keep) delete list[i].snap;
+    }
+    return { list: list, entry: entry };
+  }
+
   return {
     normaliseDateInput: normaliseDateInput,
     MONITOR_SETUP_ROLES: MONITOR_SETUP_ROLES, MONITOR_REGIONS: MONITOR_REGIONS, monitorAppName: monitorAppName, monitorAppNameOk: monitorAppNameOk, monitorPackageUrl: monitorPackageUrl, monitorDeployParameters: monitorDeployParameters, monitorRolesToAssign: monitorRolesToAssign,
@@ -16795,6 +16891,7 @@
     aiInventoryCheckResult: aiInventoryCheckResult, aiImpactCheckResult: aiImpactCheckResult,
     CONTEXT_RISKS: CONTEXT_RISKS, contextRiskSuggestions: contextRiskSuggestions,
     CADENCES: CADENCES, cadenceCurrent: cadenceCurrent, resolveCadenceTokens: resolveCadenceTokens, cadenceKeysIn: cadenceKeysIn, cadenceSnapshot: cadenceSnapshot, statementApplies: statementApplies, policyPracticeGaps: policyPracticeGaps,
-    addMonthsIso: addMonthsIso, certificationCycle: certificationCycle, certificationPrepSteps: certificationPrepSteps, ONBOARDING_DAYS: ONBOARDING_DAYS, onboardingSchedule: onboardingSchedule, internalAuditCoverage: internalAuditCoverage, internalAuditProgramme: internalAuditProgramme
+    addMonthsIso: addMonthsIso, certificationCycle: certificationCycle, certificationPrepSteps: certificationPrepSteps, ONBOARDING_DAYS: ONBOARDING_DAYS, onboardingSchedule: onboardingSchedule, internalAuditCoverage: internalAuditCoverage, internalAuditProgramme: internalAuditProgramme,
+    soaTextHash: soaTextHash, soaSnapshot: soaSnapshot, soaSnapshotDiff: soaSnapshotDiff, soaDiffLines: soaDiffLines, parseSoaApprovals: parseSoaApprovals, soaApprovalState: soaApprovalState, addSoaApproval: addSoaApproval
   };
 });

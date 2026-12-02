@@ -2545,13 +2545,28 @@ body.nav-simple .nav-item.nav-later,body.nav-simple .nav-group.nav-later-group{d
 .soa-strip > div:empty{display:none}
 .soa-strip .card{margin:0!important;padding:12px 16px}
 .soa-strip .excl-q{flex-wrap:wrap}
+.soa-appr summary{cursor:pointer;line-height:1.5}
+.reg-upd > summary{cursor:pointer}
+.reg-upd > summary h3{display:inline-block;margin:0 8px 0 0}
+.soa-appr summary .src{display:block;margin-top:2px}
+.soa-appr.soa-appr-ok{border-left:3px solid var(--pass)}
+.soa-appr.soa-appr-due{border-left:3px solid var(--gold)}
+.soa-appr.soa-appr-none{border-left:3px solid var(--fail)}
+.soa-appr-changes{margin:8px 0 4px}
+.soa-appr-hist{width:100%;border-collapse:collapse;font-size:var(--fs-1,12px);margin-top:8px}
+.soa-appr-hist th,.soa-appr-hist td{text-align:left;padding:5px 6px;border-top:1px solid var(--line);vertical-align:top}
+.soa-appr-hist th{color:var(--paper-faint);font-weight:600}
 
 /* Phones: register rows as stacked cards (labelStackTables in app.js
    adds .stack-tbl and each cell's data-label). */
 @media(max-width:600px){
   .stack-tbl, .stack-tbl tbody, .stack-tbl tr, .stack-tbl td{display:block;width:100%}
   .stack-tbl thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-  .card:has(> .stack-tbl){padding:0!important;background:none;border:none;box-shadow:none;overflow:visible}
+  /* max-height:none (1.215.0): the below-1400px pane rule above caps a
+     table card at the viewport height. Stacked cards are not a pane, so
+     with overflow visible the cards spilled over whatever came next (the
+     Risk register's charts on a phone). The card now grows to fit. */
+  .card:has(> .stack-tbl){padding:0!important;background:none;border:none;box-shadow:none;overflow:visible;max-height:none}
   .stack-tbl tbody tr{margin:0 0 10px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface)}
   .stack-tbl td{display:flex;gap:12px;align-items:baseline;justify-content:space-between;padding:4px 0;border:none;text-align:right}
   .stack-tbl td[data-label]::before{content:attr(data-label);flex:0 0 38%;text-align:left;color:var(--paper-faint);font-size:var(--fs-1)}

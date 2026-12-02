@@ -12,6 +12,19 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.215.0',
+    date: '2026-12-02',
+    entries: [
+      'Statement of Applicability: approve it as a numbered version. The top of the SoA now shows which version is approved, who approved it and when, and lists exactly what has changed since (controls now applicable or excluded, status changes, reworded justifications). Approve the next version in one step once the changes are settled. The SoA report opens with a document control section and the full version history, which is what a certification auditor asks for (Clause 6.1.3 d and 7.5).',
+      'Security: activating or renewing a licence no longer sends your Microsoft 365 access token to Compliance365. Checkpoint now sends only your sign-in identity token, which proves who you are and which organisation you belong to but cannot read anything in your tenant.',
+      'Phones: the Risk register and other registers no longer overlap the charts below them. The list of cards now grows to fit.',
+      'Demo: the "price me" form now says Compliance365 will be in touch.',
+      'Demo: the sample organisation has answered its scope and context questions and confirmed its legal register, so the Next step, Start here and the Dashboard all tell the same story: part 2 of 10, about half built, next step generate the documents.',
+      'Dashboard: shorter and more direct. Do next now sits straight under the charts. The posture score shows once (on the trend card) instead of twice, and Regulatory updates fold to one line with the number still to review.',
+      'New clients start on the Areas menu: eight areas in the sidebar, with each area\u2019s screens as tabs across the top. Existing clients keep the menu they have, including after re-running setup. Anyone can switch in Settings, Organisation, Menu layout.'
+    ]
+  },
+  {
     version: '1.214.0',
     date: '2026-12-02',
     entries: [

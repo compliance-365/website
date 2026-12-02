@@ -31,7 +31,7 @@ describe('source', () => {
     const soa = html.slice(html.indexOf('id="v-soa"'));
     assert.ok(soa.indexOf('id="soaFwTabs"') < soa.indexOf('App.exportCsv'));
     assert.ok(soa.indexOf('id="soaFwTabs"') < soa.indexOf('id="soaEvidenceCheck"'));
-    assert.match(soa, /<div class="soa-strip">\s*<div id="soaEvidenceCheck"><\/div>\s*<div id="soaExclusions"><\/div>\s*<\/div>/);
+    assert.match(soa, /<div class="soa-strip">\s*<div id="soaEvidenceCheck"><\/div>\s*<div id="soaApproval"><\/div>\s*<div id="soaExclusions"><\/div>\s*<\/div>/);
   });
 });
 

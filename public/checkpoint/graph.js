@@ -214,6 +214,29 @@ window.Graph = (function () {
      aiToken()/signingToken() below. */
   async function readOnlyToken() { return token(CONFIG.scopesReadOnly); }
 
+  /* Sign-in proof for OUR OWN activation endpoints (1.215.0): the Entra
+     ID token, not a Graph access token. An ID token says who signed in
+     and to which tenant, is issued to Checkpoint itself, and grants no
+     access to Microsoft 365 data, so handing it to our server reveals
+     nothing it could use against the tenant. Refreshed silently when it
+     is within five minutes of expiry. null when none can be had without
+     navigating away; the caller then falls back. */
+  async function identityToken() {
+    if (!msalApp || !account) return null;
+    var fresh = function (t) {
+      try {
+        var p = JSON.parse(atob(String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+        return p.exp * 1000 > Date.now() + 5 * 60 * 1000;
+      } catch (e) { return false; }
+    };
+    try {
+      var r = await msalApp.acquireTokenSilent({ scopes: scopesFor(CONFIG.scopesReadOnly), account: account });
+      if (r && r.idToken && fresh(r.idToken)) return r.idToken;
+      r = await msalApp.acquireTokenSilent({ scopes: scopesFor(CONFIG.scopesReadOnly), account: account, forceRefresh: true });
+      return r && r.idToken ? r.idToken : null;
+    } catch (e) { return null; }
+  }
+
   /* Incremental-consent token for OUR OWN optional signing endpoint
      (CONFIG.scopesSigning) — a small Azure Function in OUR tenant that
      holds the Ed25519 private key in Key Vault and signs an entitlement
@@ -2605,7 +2628,7 @@ window.Graph = (function () {
     listTenantUsers: listTenantUsers, listDisabledUsers: listDisabledUsers, accountInventory: accountInventory, getSchedules: getSchedules, phishingSimulationResults: phishingSimulationResults, groupAccess: groupAccess, discoverVendorApps: discoverVendorApps, probeEvidence: probeEvidence, listTenantGroups: listTenantGroups, listGroupMembers: listGroupMembers,
     discoverAiSystems: discoverAiSystems, discoverAssets: discoverAssets, detectCapabilities: detectCapabilities,
     tenantOverride: tenantOverride, setTenantOverride: setTenantOverride,
-    detectRole: detectRole, aiToken: aiToken, signingToken: signingToken, readOnlyToken: readOnlyToken,
+    detectRole: detectRole, aiToken: aiToken, signingToken: signingToken, readOnlyToken: readOnlyToken, identityToken: identityToken,
     /* Test-only surface — never used by the app itself. Lets the loop
        mechanics that don't depend on a signed-in MSAL session be
        exercised directly (test/graph-layer.test.mjs loads this file in a

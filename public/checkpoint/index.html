@@ -480,6 +480,21 @@
       <div class="vhead"><div class="rule"></div><h1>Dashboard</h1><p>Where you are with certification and what to do next. Every number comes from your own records in Checkpoint, so it is always up to date.</p></div>
       <div class="dash-headline" id="dashHeadline"></div>
       <div class="dash-charts" id="dashCharts" style="display:none"></div>
+      <div class="appetite-banner" id="appetiteBanner" style="display:none"></div>
+      <div class="appetite-banner" id="scanDueBanner" style="display:none"></div>
+      <div class="appetite-banner" id="digestDueBanner" style="display:none"></div>
+      <!-- Hero: what to do next, straight under the charts (1.215.0).
+           With the command-centre charts showing, the posture score is
+           already on the trend card, so the separate score tile steps
+           aside and Do next takes the full row (see renderDashboard). -->
+      <div class="grid dash-hero" id="dashHero">
+        <div class="hero-slot" id="heroScore"></div>
+        <div class="card" id="nextActionsCard" style="display:none">
+          <h3>Do next</h3>
+          <p style="color:var(--paper-dim);font-size:12.5px;margin:2px 0 8px">Your next steps, most important first.</p>
+          <div id="nextActionsList"></div>
+        </div>
+      </div>
       <div class="card" id="nextForYou" style="display:none;margin-bottom:16px"></div>
       <!-- On a wide screen these cards sit in two columns (see .dash-stack
            in styles.css and layoutDashStack in app.js), so the tiles and
@@ -493,19 +508,6 @@
       <div class="card" id="clauseGapsCard" style="display:none;margin-bottom:16px"></div>
       <!-- ASD Essentials at a glance (renderEssentialsDash) -->
       <div class="card" id="dashEssentials" style="display:none;margin-bottom:16px"></div>
-      </div>
-      <div class="appetite-banner" id="appetiteBanner" style="display:none"></div>
-      <div class="appetite-banner" id="scanDueBanner" style="display:none"></div>
-      <div class="appetite-banner" id="digestDueBanner" style="display:none"></div>
-      <!-- Hero: the two things this view is actually opened to answer —
-           where does posture stand, and what should be done about it. -->
-      <div class="grid dash-hero" id="dashHero">
-        <div class="hero-slot" id="heroScore"></div>
-        <div class="card" id="nextActionsCard" style="display:none">
-          <h3>Do next</h3>
-          <p style="color:var(--paper-dim);font-size:12.5px;margin:2px 0 8px">Your next steps, most important first.</p>
-          <div id="nextActionsList"></div>
-        </div>
       </div>
       <!-- Two strips, not one. This was a single flat grid mixing one
            readiness tile per purchased framework with four unrelated
@@ -1082,6 +1084,7 @@
       <div style="margin:14px 0"><button class="btn ghost sm" data-action="App.exportCsv" data-id="controls">Export CSV — every framework</button><button class="btn ghost sm" data-action="App.exportXlsx" data-id="controls">Excel — every framework</button><button class="btn ghost sm" data-action="App.exportRegisterWord" data-id="controls">Word — this framework</button><button class="btn ghost sm" data-action="App.importSoa">Import SoA — this framework</button></div>
       <div class="soa-strip">
         <div id="soaEvidenceCheck"></div>
+        <div id="soaApproval"></div>
         <div id="soaExclusions"></div>
       </div>
       <p class="src" id="soaEvidenceFolders" style="margin:0 0 14px;font-size:12px"></p>
@@ -1799,7 +1802,7 @@
 <aside class="demo-lead" id="demoLead" hidden aria-labelledby="demoLeadH">
   <button class="demo-lead-x" type="button" data-action="App.dismissDemoLead" aria-label="Close">&times;</button>
   <h2 id="demoLeadH">See it with your own Microsoft 365?</h2>
-  <p id="demoLeadText">Leave your details and Matt from Compliance365 will email you the price for your size and offer a 15-minute walkthrough. No mailing list.</p>
+  <p id="demoLeadText">Leave your details and Compliance365 will email you the price for your size and offer a 15-minute walkthrough. No mailing list.</p>
   <div id="demoLeadForm">
     <label for="demoLeadName">Your name</label><input id="demoLeadName" autocomplete="name">
     <label for="demoLeadEmail">Work email</label><input id="demoLeadEmail" type="email" autocomplete="email">
