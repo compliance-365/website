@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.209.0',
+    date: '2026-12-02',
+    entries: [
+      'Trust Center: put it on your own website. Set the page address, download two files (the full page and a compact version for embedding), upload them to a folder on your site, then copy a ready-made badge for your footer. The badge names only the standards you are certified to. An embed code lets you place the page inside an existing Security page instead. Nothing is published by Checkpoint: you choose what goes on your site.',
+      'Trust Center: a fresh design. An "At a glance" panel at the top counts your certifications, standards in progress, practices in place and those verified by automated checks. Certified standards get a seal and their certificate details; standards in progress show a progress ring. Practices are grouped with icons, activity shows as a timeline, and documents show which are public and which are on request, with a pre-filled request email.',
+      'Trust Center: a live preview that updates as you switch sections on and off. View it as a desktop, tablet or phone, in light or dark, as the full page or the embedded version, or open it in a new tab. Download the page, or save it as a PDF for a customer\u2019s procurement team.'
+    ]
+  },
+  {
     version: '1.208.0',
     date: '2026-12-02',
     entries: [
