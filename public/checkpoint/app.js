@@ -7269,12 +7269,20 @@ function showModal(opts) {
      (read here only to render the active cell's outline — renderRisks()
      owns applying it to the actual row filter) keeps both copies in
      visual sync with whichever cell is currently selected. */
-  function renderResidualHeatmapInto(heatId, legendId) {
+  /* basis 'inherent' (1.209.0) draws the same grid from each open
+     risk's score before treatment, for the Risk register's
+     before-and-after pair; a click on it filters the table by inherent
+     score. counts, when given, is riskHeatPair()'s count map. */
+  function renderResidualHeatmapInto(heatId, legendId, basis, counts) {
     var heatEl = document.getElementById(heatId);
     if (!heatEl) return;
+    var inh = basis === 'inherent';
     var active = window._riskCellFilter;
-    var counts = {};
-    S.risks.forEach(function (r) { if (r.status === 'Closed') return; var q = residual(r); var k = q.L + '-' + q.I; counts[k] = (counts[k] || 0) + 1; });
+    if (active && (active.basis === 'inherent') !== inh) active = null;
+    if (!counts) {
+      counts = {};
+      S.risks.forEach(function (r) { if (r.status === 'Closed') return; var q = residual(r); var k = q.L + '-' + q.I; counts[k] = (counts[k] || 0) + 1; });
+    }
     var themeInkRgb = currentThemeInkRgb();
     var h = '<div class="lab"></div>';
     for (var L = 1; L <= 5; L++) h += '<div class="lab">L' + L + '</div>';
@@ -7294,7 +7302,7 @@ function showModal(opts) {
           textColor = 'rgb(' + window.CheckpointLib.pickReadableRgb(cellRgb, LIGHT_TEXT_RGB, DARK_TEXT_RGB).join(',') + ')';
         }
         var isActive = active && active.L === L2 && active.I === I;
-        h += '<button type="button" class="cell' + (isActive ? ' on' : '') + '" data-action="App.filterRiskByCell" data-id="' + L2 + '-' + I + '" style="background:rgba(' + rgb + ',' + alpha + ');color:' + textColor + '" title="Likelihood ' + L2 + ' × Impact ' + I + ' — ' + sev + (n ? ' — ' + n + ' risk' + (n > 1 ? 's' : '') : '') + ' — click to filter the risk register" aria-pressed="' + (isActive ? 'true' : 'false') + '">' + (n || '') + '</button>';
+        h += '<button type="button" class="cell' + (isActive ? ' on' : '') + '" data-action="App.filterRiskByCell" data-id="' + L2 + '-' + I + (inh ? '-inherent' : '') + '" style="background:rgba(' + rgb + ',' + alpha + ');color:' + textColor + '" title="' + (inh ? 'Before treatment: l' : 'L') + 'ikelihood ' + L2 + ' × Impact ' + I + ' — ' + sev + (n ? ' — ' + n + ' risk' + (n > 1 ? 's' : '') : '') + ' — click to filter the risk register" aria-pressed="' + (isActive ? 'true' : 'false') + '">' + (n || '') + '</button>';
       }
     }
     heatEl.innerHTML = h;
@@ -10780,10 +10788,40 @@ function showModal(opts) {
     return parts.length ? '<div class="d-sec"><h4>Connected</h4>' + parts.join('') + '</div>' : '';
   }
 
+  /* Risk register heatmaps (1.209.0): before treatment (inherent) beside
+     after treatment (residual), a line saying how far treatment has
+     moved the open risks, and a strip of four counts under both. */
+  function renderRiskHeatPair() {
+    var p = window.CheckpointLib.riskHeatPair(S.risks, S.actions, new Date().toISOString().slice(0, 10));
+    renderResidualHeatmapInto('riskHeatInherent', null, 'inherent', p.inherent);
+    renderResidualHeatmapInto('riskHeat', 'riskHeatLegend', 'residual', p.residual);
+    var arrow = document.getElementById('riskHeatArrow');
+    if (arrow) arrow.innerHTML = '\u2192<small>' + (p.reduced ? p.reduced + ' reduced' : 'none reduced') + '</small>';
+    var mv = document.getElementById('riskHeatMove');
+    if (mv) {
+      mv.textContent = p.line;
+      mv.classList.toggle('flat', p.open > 0 && !p.reduced);
+    }
+    var st = document.getElementById('riskHeatStrip');
+    if (!st) return;
+    var tile = function (n, label, tone, action, id, title) {
+      var inner = '<b>' + n + '</b><span>' + esc(label) + '</span>';
+      var cls = 'hs-tile' + (n && tone ? ' ' + tone : '');
+      return action
+        ? '<button type="button" class="' + cls + '" data-action="' + action + '"' + (id ? ' data-id="' + id + '"' : '') + ' title="' + esc(title) + '">' + inner + '</button>'
+        : '<div class="' + cls + '" title="' + esc(title) + '">' + inner + '</div>';
+    };
+    st.innerHTML =
+      tile(p.critical, 'Critical now', 'fail', 'App.filterRisk', 'Critical', 'Open risks rated Critical after treatment. Show them in the table') +
+      tile(p.high, 'High now', 'warn', 'App.filterRisk', 'High', 'Open risks rated High after treatment. Show them in the table') +
+      tile(p.overdueActions, 'Overdue treatment actions', 'fail', 'App.go', 'actions', 'Open actions treating these risks that are past their due date. Open the Actions register') +
+      tile(p.neverReviewed, 'Never reviewed', 'warn', '', '', 'Open risks with no review recorded since they were raised');
+  }
+
   function renderRisks() {
     renderTidy('risks');
     renderRiskGrouping();
-    renderResidualHeatmapInto('riskHeat', 'riskHeatLegend');
+    renderRiskHeatPair();
     renderRisksDashboard();
     renderOpportunities();
     var f = window._riskF || 'All';
@@ -10806,12 +10844,13 @@ function showModal(opts) {
     var cellChipEl = document.getElementById('riskCellFilterChip');
     if (cellChipEl) {
       cellChipEl.innerHTML = cellFilter
-        ? '<span class="feed-filter-chip">Likelihood ' + cellFilter.L + ' × Impact ' + cellFilter.I + ' only<button type="button" data-action="App.clearRiskCellFilter" aria-label="Clear heatmap cell filter">' + icon('close') + '</button></span>'
+        ? '<span class="feed-filter-chip">' + (cellFilter.basis === 'inherent' ? 'Before treatment: likelihood ' : 'Likelihood ') + cellFilter.L + ' × Impact ' + cellFilter.I + ' only<button type="button" data-action="App.clearRiskCellFilter" aria-label="Clear heatmap cell filter">' + icon('close') + '</button></span>'
         : '';
     }
     var rows = S.risks.filter(function (r) {
       if (tidyOn('risks')) return tidyKeep('risks', r.id);
       var q = residual(r);
+      if (cellFilter && cellFilter.basis === 'inherent') return r.status !== 'Closed' && Number(r.L) === cellFilter.L && Number(r.I) === cellFilter.I;
       if (cellFilter) return q.L === cellFilter.L && q.I === cellFilter.I;
       if (f === 'All') return true;
       /* Three more synthetic filter values alongside 'HighCritical' — set
@@ -22495,7 +22534,7 @@ function showModal(opts) {
        both landing here on the Risk register. */
     filterRiskByCell: function (id) {
       var parts = id.split('-');
-      window._riskCellFilter = { L: Number(parts[0]), I: Number(parts[1]) };
+      window._riskCellFilter = { L: Number(parts[0]), I: Number(parts[1]), basis: parts[2] === 'inherent' ? 'inherent' : 'residual' };
       window._riskF = 'All';
       renderRisks();
       App.go('risks');

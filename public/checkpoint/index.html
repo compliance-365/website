@@ -720,9 +720,15 @@
       <div id="riskCellFilterChip" style="margin-bottom:10px"></div>
       <div class="card" style="padding:0 10px"><table><thead><tr><th scope="col">ID</th><th scope="col">Risk</th><th scope="col">Category</th><th scope="col" title="Confidentiality, Integrity, Availability">CIA</th><th scope="col">Source</th><th scope="col">Inherent</th><th scope="col">Residual</th><th scope="col">Reviewed</th><th scope="col">Treatment</th><th scope="col">Owner</th><th scope="col">Status</th></tr></thead><tbody id="riskRows"></tbody></table></div>
       <details class="card reg-charts" id="riskCharts">
-        <summary><h3>Residual risk heatmap</h3><span class="src">Every open risk by likelihood × impact. Click a cell to filter the table.</span></summary>
-        <div class="heat" id="riskHeat"></div>
+        <summary><h3>Risk heatmaps</h3><span class="src">Every open risk by likelihood × impact, before and after treatment. Click a cell to filter the table.</span></summary>
+        <div class="heat-pair">
+          <div class="heat-col"><h4 class="heat-h">Before treatment <span>inherent</span></h4><div class="heat" id="riskHeatInherent"></div></div>
+          <div class="heat-arrow" id="riskHeatArrow" aria-hidden="true">&rarr;</div>
+          <div class="heat-col"><h4 class="heat-h">After treatment <span>residual</span></h4><div class="heat" id="riskHeat"></div></div>
+        </div>
+        <p class="heat-move" id="riskHeatMove" role="status"></p>
         <div class="heat-legend" id="riskHeatLegend"></div>
+        <div class="heat-strip" id="riskHeatStrip"></div>
       </details>
       <div class="sec-h" style="margin-top:28px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap">
         <div><h3 style="margin:0">Opportunities</h3>
