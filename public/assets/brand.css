@@ -339,6 +339,14 @@ a.pill:hover {
 }
 /* Region toggle — plain radio inputs + labels, CSS-only (no JS). */
 .acc-region { position: relative; }
+/* A folded detail section (ISO 27001 regions): one quiet button that
+   opens the full panel. */
+.region-fold > summary { display: table; margin: 0 auto; cursor: pointer; list-style: none; padding: .7rem 1.2rem; border: 1px solid #DDD3C4; border-radius: 999px; font-weight: 700; font-size: .92rem; color: #A63A12; background: #fff; }
+.region-fold > summary::-webkit-details-marker { display: none; }
+.region-fold > summary::after { content: ' +'; }
+.region-fold[open] > summary { margin-bottom: 2rem; }
+.region-fold[open] > summary::after { content: ' −'; }
+.region-fold > summary:focus-visible { outline: 3px solid #BE4A1E; outline-offset: 3px; }
 .acc-region input[type="radio"] { position: absolute; opacity: 0; pointer-events: none; }
 .acc-region-toggle { display: flex; gap: 10px; justify-content: center; margin: 2rem 0 2.5rem; flex-wrap: wrap; }
 .acc-region-toggle label {
@@ -1426,33 +1434,6 @@ body:has(#c365-chat) .fab-msg { display: none; }
    stacks above it and covers the page. */
 .fab-call { display: none; }
 
-/* Desktop-only Microsoft Teams chat */
-.fab-teams {
-  position: fixed;
-  right: 16px;
-  bottom: calc(16px + var(--fab-lift, 0px));
-  z-index: 65;
-  width: 52px;
-  height: 52px;
-  border-radius: 999px;
-  /* Brand ink with the accent ring rather than Teams purple, so it sits
-     with the site; the Teams logo inside still says what it opens. */
-  background: #0B0B0C;
-  border: 1.5px solid #BE4A1E;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 10px 30px rgba(15,23,42,0.35);
-  transition: bottom .2s ease, transform .15s ease;
-}
-.fab-teams:hover,
-.fab-teams:focus-visible {
-  transform: translateY(-2px);
-}
-
-@media (max-width: 899px) {
-  .fab-teams { display: none; }
-}
 
 
 /* ---------- Long service pages (public/assets/page-nav.js) ---------- */

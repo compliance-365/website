@@ -5,7 +5,7 @@ import Footer from '../components/Footer.astro';
 import ScopingWidget from '../components/ScopingWidget.astro';
 import CinematicBackground from '../components/CinematicBackground.astro';
 import CheckpointShot from '../components/CheckpointShot.astro';
-import { MODULES, TRIAL_DAYS, fmtAud } from '../data/pricing.js';
+import { MODULES, fmtAud } from '../data/pricing.js';
 
 const base = import.meta.env.BASE_URL || '/';
 const ctaUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled';
@@ -161,9 +161,9 @@ const faqLd = {
         <a href={ctaUrl} class="btn-hdk-primary" data-cta="hero-book">Book a free 30-minute call →</a>
         <a href="#estimate" class="btn-hdk-ghost">Get a cost estimate</a>
       </div>
-      <p class="hdk-self hdk-rise" style="--rise:3">
-        <span>Not sure where you stand?</span> <a href={`${base}checklist/`}>Take a free readiness check</a> and see your score as you go. No sign-up to start.
-      </p>
+      <!-- One main action (book a call) and one secondary (cost estimate).
+           The free readiness check is offered again in the closing
+           "Not ready to talk yet?" cards, so the hero doesn't need it. -->
       <!-- The self-serve path: Checkpoint on its own, for organisations
            that want to run the programme themselves. Price from pricing.js:
            the standard per-framework price, the same figure quoted in the
@@ -171,7 +171,6 @@ const faqLd = {
       <p class="hdk-self hdk-rise" style="--rise:3">
         <span>Prefer to run it yourself?</span> Use <b>Checkpoint</b>, our compliance software, from {fromPrice} a year per framework.
         <a href={`${base}checkpoint/?demo=1`}>Try the live demo</a>
-        <a href={`${base}pricing/`}>See pricing and the {TRIAL_DAYS}-day trial</a>
       </p>
       <!-- Proof ledger — the one KPI row on this page -->
       <div class="proof-ledger hdk-rise" style="--rise:4">
