@@ -21,7 +21,7 @@ The Infosec Registered Assessors Program (IRAP) is run by the Australian Signals
 
 What you get at the end is an assessment report, not a certificate. ASD's own guidance is clear that an IRAP assessor does not accredit, certify or endorse a system, and that a completed assessment does not mean a system is "compliant" or "secure". The assessor doesn't even recommend whether to authorise it.
 
-The decision belongs to your customer. Their authorising officer, usually the accountable authority or chief information security officer or a delegate, reads the report and decides whether the remaining risk is acceptable for their use.
+The decision belongs to your customer. Their authorising officer, usually the accountable authority or chief information security officer or a delegate, reads the report and decides whether to accept the risks it describes for their use.
 
 This matters, because the goal is not to pass. It is a clear, credible report that each government customer can rely on. A report full of findings is still a report. It just makes the customer's decision harder.
 
@@ -29,8 +29,8 @@ This matters, because the goal is not to pass. It is a clear, credible report th
 
 Most of the confusion about IRAP comes from treating it as one job. It is two, and ASD's rules keep them apart.
 
-- **Readiness.** Defining the system, selecting the ISM controls that apply, implementing them, documenting them and gathering the evidence.
-- **The assessment.** An independent IRAP assessor plans the work, confirms the boundary, assesses each control and writes the report.
+- **Readiness.** Defining the system, determining which ISM controls apply to it, implementing them, documenting them and gathering the evidence.
+- **The assessment.** An independent IRAP assessor plans the work, confirms the boundary, assesses each control and writes the IRAP assessment report and the controls matrix.
 
 They have to be done by different people. ASD's guidance says an IRAP assessor cannot have contributed to the design or implementation of the system they assess. That includes drafting the system's documents, running the initial gap assessment or giving design advice. Conflicts through a related firm count too, and assessors must declare any conflict to ASD before they start.
 
@@ -54,9 +54,11 @@ The controls that apply at PROTECTED are more numerous and more demanding than a
 
 If your service runs on a cloud platform that already has its own IRAP assessment, many physical, infrastructure and platform controls are the provider's responsibility. You still assess your own responsibilities, but you don't redo theirs. A clear record of which controls are inherited, shared or yours saves real time for you and the assessor.
 
-### 4. How mature your security already is
+### 4. How mature your technical controls already are
 
-An organisation already running ISO 27001 or the Essential Eight starts with a management system, a risk process and many of the controls in place. ISM controls are more detailed and more technical, so there is still work to do, but far less than starting from nothing.
+You don't pick ISM controls from a menu. Which ones apply is determined by your classification and by what your system actually does. If your system doesn't send email, for example, the email guidelines are out of scope. The Essential Eight sits inside the ISM, so a mature Essential Eight programme gives you a real head start on the technical controls.
+
+Don't expect much from ISO 27001. An ISO 27001 Statement of Applicability is not a system security plan or its annex, and the ISM goes far deeper than Annex A. Some personnel security carries across, but little else. An assessor will notice quickly if your documents are ISO 27001 material relabelled for IRAP.
 
 ### 5. The state of your documents
 
@@ -76,7 +78,7 @@ Every timeline depends on scope. As a broad guide only:
 
 | Stage | What to plan for |
 |---|---|
-| Readiness, with ISO 27001 or Essential Eight in place and a tight boundary | About 3 to 6 months |
+| Readiness, with strong technical controls (such as a mature Essential Eight) and a tight boundary | About 3 to 6 months |
 | Readiness, starting from scratch | About 6 to 12 months |
 | The assessment, one well-bounded system | Several weeks to a few months, depending on scope and how quickly findings are addressed |
 
@@ -104,8 +106,9 @@ The cheapest way to handle the next assessment is to keep your control register 
 
 | Question | Answer |
 |---|---|
-| Is there an IRAP certificate? | No. You get an assessment report, and your customer decides |
+| Is there an IRAP certificate? | No. The assessor writes a report and controls matrix, and your customer decides whether to accept the risks |
 | What does it involve? | Readiness, the independent assessment, and your own staff time |
+| Does ISO 27001 count? | Only a little. Its SoA is not a system security plan |
 | Can one firm do both? | Not for the same system. The assessor must be independent |
 | Biggest driver of effort? | The system boundary, then the classification |
 | How long? | Months for readiness, then weeks to months for the assessment |
