@@ -12,12 +12,18 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
-    version: '1.209.0',
+    version: '1.211.0',
     date: '2026-12-02',
     entries: [
       'Trust Center: put it on your own website. Set the page address, download two files (the full page and a compact version for embedding), upload them to a folder on your site, then copy a ready-made badge for your footer. The badge names only the standards you are certified to. An embed code lets you place the page inside an existing Security page instead. Nothing is published by Checkpoint: you choose what goes on your site.',
       'Trust Center: a fresh design. An "At a glance" panel at the top counts your certifications, standards in progress, practices in place and those verified by automated checks. Certified standards get a seal and their certificate details; standards in progress show a progress ring. Practices are grouped with icons, activity shows as a timeline, and documents show which are public and which are on request, with a pre-filled request email.',
       'Trust Center: a live preview that updates as you switch sections on and off. View it as a desktop, tablet or phone, in light or dark, as the full page or the embedded version, or open it in a new tab. Download the page, or save it as a PDF for a customer\u2019s procurement team.'
+    version: '1.210.0',
+    date: '2026-12-02',
+    entries: [
+      'Risk register: the heatmap now shows your open risks before treatment (inherent) beside after treatment (residual), so you can see where treatment has moved them. A line underneath says how many risks treatment has reduced, or says plainly when it has not reduced any yet. Click a cell in either heatmap to filter the table. Under both, four counts: Critical now, High now, overdue treatment actions and risks never reviewed.',
+      'Actions register: a new chart, Open actions by owner, shows who holds each open action and when it falls due (overdue, within 30 days, later, or no due date), with the owners holding the most overdue at the top. Click an owner to see only their open actions in the table. It sits above the due runway in the charts under the table.',
+      'Financial risk analysis has moved from More to Risks & actions, next to the Risk register it is worked out from. In the Areas menu it now appears as a tab beside the Risk register and Actions register. As before, it shows with the Full menu. Links and searches to it work as they did.'
     ]
   },
   {

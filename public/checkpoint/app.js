@@ -7269,12 +7269,20 @@ function showModal(opts) {
      (read here only to render the active cell's outline — renderRisks()
      owns applying it to the actual row filter) keeps both copies in
      visual sync with whichever cell is currently selected. */
-  function renderResidualHeatmapInto(heatId, legendId) {
+  /* basis 'inherent' (1.210.0) draws the same grid from each open
+     risk's score before treatment, for the Risk register's
+     before-and-after pair; a click on it filters the table by inherent
+     score. counts, when given, is riskHeatPair()'s count map. */
+  function renderResidualHeatmapInto(heatId, legendId, basis, counts) {
     var heatEl = document.getElementById(heatId);
     if (!heatEl) return;
+    var inh = basis === 'inherent';
     var active = window._riskCellFilter;
-    var counts = {};
-    S.risks.forEach(function (r) { if (r.status === 'Closed') return; var q = residual(r); var k = q.L + '-' + q.I; counts[k] = (counts[k] || 0) + 1; });
+    if (active && (active.basis === 'inherent') !== inh) active = null;
+    if (!counts) {
+      counts = {};
+      S.risks.forEach(function (r) { if (r.status === 'Closed') return; var q = residual(r); var k = q.L + '-' + q.I; counts[k] = (counts[k] || 0) + 1; });
+    }
     var themeInkRgb = currentThemeInkRgb();
     var h = '<div class="lab"></div>';
     for (var L = 1; L <= 5; L++) h += '<div class="lab">L' + L + '</div>';
@@ -7294,7 +7302,7 @@ function showModal(opts) {
           textColor = 'rgb(' + window.CheckpointLib.pickReadableRgb(cellRgb, LIGHT_TEXT_RGB, DARK_TEXT_RGB).join(',') + ')';
         }
         var isActive = active && active.L === L2 && active.I === I;
-        h += '<button type="button" class="cell' + (isActive ? ' on' : '') + '" data-action="App.filterRiskByCell" data-id="' + L2 + '-' + I + '" style="background:rgba(' + rgb + ',' + alpha + ');color:' + textColor + '" title="Likelihood ' + L2 + ' × Impact ' + I + ' — ' + sev + (n ? ' — ' + n + ' risk' + (n > 1 ? 's' : '') : '') + ' — click to filter the risk register" aria-pressed="' + (isActive ? 'true' : 'false') + '">' + (n || '') + '</button>';
+        h += '<button type="button" class="cell' + (isActive ? ' on' : '') + '" data-action="App.filterRiskByCell" data-id="' + L2 + '-' + I + (inh ? '-inherent' : '') + '" style="background:rgba(' + rgb + ',' + alpha + ');color:' + textColor + '" title="' + (inh ? 'Before treatment: l' : 'L') + 'ikelihood ' + L2 + ' × Impact ' + I + ' — ' + sev + (n ? ' — ' + n + ' risk' + (n > 1 ? 's' : '') : '') + ' — click to filter the risk register" aria-pressed="' + (isActive ? 'true' : 'false') + '">' + (n || '') + '</button>';
       }
     }
     heatEl.innerHTML = h;
@@ -10780,10 +10788,40 @@ function showModal(opts) {
     return parts.length ? '<div class="d-sec"><h4>Connected</h4>' + parts.join('') + '</div>' : '';
   }
 
+  /* Risk register heatmaps (1.210.0): before treatment (inherent) beside
+     after treatment (residual), a line saying how far treatment has
+     moved the open risks, and a strip of four counts under both. */
+  function renderRiskHeatPair() {
+    var p = window.CheckpointLib.riskHeatPair(S.risks, S.actions, new Date().toISOString().slice(0, 10));
+    renderResidualHeatmapInto('riskHeatInherent', null, 'inherent', p.inherent);
+    renderResidualHeatmapInto('riskHeat', 'riskHeatLegend', 'residual', p.residual);
+    var arrow = document.getElementById('riskHeatArrow');
+    if (arrow) arrow.innerHTML = '\u2192<small>' + (p.reduced ? p.reduced + ' reduced' : 'none reduced') + '</small>';
+    var mv = document.getElementById('riskHeatMove');
+    if (mv) {
+      mv.textContent = p.line;
+      mv.classList.toggle('flat', p.open > 0 && !p.reduced);
+    }
+    var st = document.getElementById('riskHeatStrip');
+    if (!st) return;
+    var tile = function (n, label, tone, action, id, title) {
+      var inner = '<b>' + n + '</b><span>' + esc(label) + '</span>';
+      var cls = 'hs-tile' + (n && tone ? ' ' + tone : '');
+      return action
+        ? '<button type="button" class="' + cls + '" data-action="' + action + '"' + (id ? ' data-id="' + id + '"' : '') + ' title="' + esc(title) + '">' + inner + '</button>'
+        : '<div class="' + cls + '" title="' + esc(title) + '">' + inner + '</div>';
+    };
+    st.innerHTML =
+      tile(p.critical, 'Critical now', 'fail', 'App.filterRisk', 'Critical', 'Open risks rated Critical after treatment. Show them in the table') +
+      tile(p.high, 'High now', 'warn', 'App.filterRisk', 'High', 'Open risks rated High after treatment. Show them in the table') +
+      tile(p.overdueActions, 'Overdue treatment actions', 'fail', 'App.go', 'actions', 'Open actions treating these risks that are past their due date. Open the Actions register') +
+      tile(p.neverReviewed, 'Never reviewed', 'warn', '', '', 'Open risks with no review recorded since they were raised');
+  }
+
   function renderRisks() {
     renderTidy('risks');
     renderRiskGrouping();
-    renderResidualHeatmapInto('riskHeat', 'riskHeatLegend');
+    renderRiskHeatPair();
     renderRisksDashboard();
     renderOpportunities();
     var f = window._riskF || 'All';
@@ -10806,12 +10844,13 @@ function showModal(opts) {
     var cellChipEl = document.getElementById('riskCellFilterChip');
     if (cellChipEl) {
       cellChipEl.innerHTML = cellFilter
-        ? '<span class="feed-filter-chip">Likelihood ' + cellFilter.L + ' × Impact ' + cellFilter.I + ' only<button type="button" data-action="App.clearRiskCellFilter" aria-label="Clear heatmap cell filter">' + icon('close') + '</button></span>'
+        ? '<span class="feed-filter-chip">' + (cellFilter.basis === 'inherent' ? 'Before treatment: likelihood ' : 'Likelihood ') + cellFilter.L + ' × Impact ' + cellFilter.I + ' only<button type="button" data-action="App.clearRiskCellFilter" aria-label="Clear heatmap cell filter">' + icon('close') + '</button></span>'
         : '';
     }
     var rows = S.risks.filter(function (r) {
       if (tidyOn('risks')) return tidyKeep('risks', r.id);
       var q = residual(r);
+      if (cellFilter && cellFilter.basis === 'inherent') return r.status !== 'Closed' && Number(r.L) === cellFilter.L && Number(r.I) === cellFilter.I;
       if (cellFilter) return q.L === cellFilter.L && q.I === cellFilter.I;
       if (f === 'All') return true;
       /* Three more synthetic filter values alongside 'HighCritical' — set
@@ -10918,11 +10957,39 @@ function showModal(opts) {
       runCountUps(kpiEl);
     }
 
+    renderActionOwners(today);
+
     var runwayEl = document.getElementById('actRunway');
     if (runwayEl) runwayEl.innerHTML = RC.hbars(onScreen(actionDueRunway()), { palette: 'app' });
 
     var breakdownEl = document.getElementById('actBreakdown');
     if (breakdownEl) breakdownEl.innerHTML = RC.stackedBars(onScreen(actionPriorityBreakdown()), onScreen(ACTION_STATUS_LEGEND), { palette: 'app', showValues: true, scaleByCount: true });
+  }
+
+  /* Open actions by owner (1.210.0): one bar per owner, split by
+     overdue, due within 30 days, later and no due date. Clicking an
+     owner shows only their open actions in the table. */
+  function renderActionOwners(today) {
+    var el = document.getElementById('actOwners');
+    if (!el) return;
+    var rows = window.CheckpointLib.actionOwnerLoad(S.actions, today, 30);
+    var segs = [['overdue', 'Overdue'], ['soon', 'Due within 30 days'], ['later', 'Due later'], ['noDue', 'No due date']];
+    if (!rows.length) { el.innerHTML = '<h4 class="own-h">Open actions by owner</h4><p class="src">No open actions.</p>'; return; }
+    var max = Math.max.apply(null, rows.map(function (r) { return r.total; }));
+    var shown = rows.slice(0, 12);
+    var sel = window._actOwnerF || '';
+    el.innerHTML = '<h4 class="own-h">Open actions by owner</h4>' +
+      '<div class="own-rows">' + shown.map(function (r) {
+        var bar = segs.map(function (s) {
+          return r[s[0]] ? '<i class="own-seg ' + s[0] + '" style="width:' + (r[s[0]] / max * 100).toFixed(2) + '%" title="' + esc(s[1] + ': ' + r[s[0]]) + '"></i>' : '';
+        }).join('');
+        var parts = segs.filter(function (s) { return r[s[0]]; }).map(function (s) { return r[s[0]] + ' ' + s[1].toLowerCase(); });
+        return '<button type="button" class="own-row' + (sel === r.owner ? ' on' : '') + '" data-action="App.filterActOwner" data-id="' + esc(r.owner) + '" aria-pressed="' + (sel === r.owner) + '" title="Show only ' + esc(r.owner) + '\u2019s open actions in the table">' +
+          '<span class="own-name">' + esc(r.owner) + '</span><span class="own-bar">' + bar + '</span><span class="own-n">' + r.total + (r.overdue ? ' <em>' + r.overdue + ' overdue</em>' : '') + '</span>' +
+          '<span class="sr-only">' + esc(parts.join(', ')) + '</span></button>';
+      }).join('') + '</div>' +
+      (rows.length > shown.length ? '<p class="src">' + (rows.length - shown.length) + ' more owner(s) not shown. Group the table by owner to see everyone.</p>' : '') +
+      '<div class="heat-legend own-legend">' + segs.map(function (s) { return '<span><i class="own-seg ' + s[0] + '"></i>' + s[1] + '</span>'; }).join('') + '</div>';
   }
 
   /* Grouping for the actions table: none, by owner or by risk. */
@@ -10981,8 +11048,12 @@ function showModal(opts) {
     }).join('');
     var updateCounts = {};
     (S.actionUpdates || []).forEach(function (u) { updateCounts[u.action] = (updateCounts[u.action] || 0) + 1; });
+    var ownerF = window._actOwnerF || '';
+    var ownerChip = document.getElementById('actOwnerChip');
+    if (ownerChip) ownerChip.innerHTML = ownerF ? '<span class="feed-filter-chip" style="margin-bottom:10px">' + esc(ownerF) + '\u2019s actions only<button type="button" data-action="App.clearActOwner" aria-label="Clear owner filter">' + icon('close') + '</button></span>' : '';
     var actList = S.actions.filter(function (a) {
       if (tidyOn('actions')) return tidyKeep('actions', a.id);
+      if (ownerF) { var ow = String(a.owner || '').trim(); if (!ow || ow === 'Unassigned') ow = 'No owner'; if (ow !== ownerF) return false; }
       if (tf !== 'All' && (a.type || 'Action') !== tf) return false;
       if (f === 'All') return true; if (f === 'Done') return a.status === 'Done'; if (f === 'Cancelled') return a.status === 'Cancelled';
       if (f === 'Overdue') return overdue(a); return a.status !== 'Done' && a.status !== 'Cancelled';
@@ -22523,6 +22594,16 @@ function showModal(opts) {
 
     filterRisk: function (f) { window._riskF = f; window._riskCellFilter = null; renderRisks(); },
     filterAct: function (f) { window._actF = f; renderActions(); },
+    /* Open actions by owner (1.210.0): the owner's open actions. A
+       second click on the same owner clears it. */
+    filterActOwner: function (owner) {
+      window._actOwnerF = window._actOwnerF === owner ? '' : owner;
+      if (window._actOwnerF) window._actF = 'Open';
+      renderActions();
+      var t = document.getElementById('actRows');
+      if (window._actOwnerF && t && t.scrollIntoView) t.closest('.card').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    },
+    clearActOwner: function () { window._actOwnerF = ''; renderActions(); },
 
     /* Heatmap-cell drill-down — a finer lens than the severity pills
        above it (many L×I cells share one severity band), so it's a
@@ -22534,7 +22615,7 @@ function showModal(opts) {
        both landing here on the Risk register. */
     filterRiskByCell: function (id) {
       var parts = id.split('-');
-      window._riskCellFilter = { L: Number(parts[0]), I: Number(parts[1]) };
+      window._riskCellFilter = { L: Number(parts[0]), I: Number(parts[1]), basis: parts[2] === 'inherent' ? 'inherent' : 'residual' };
       window._riskF = 'All';
       renderRisks();
       App.go('risks');

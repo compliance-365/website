@@ -9531,6 +9531,77 @@
       nextDue: dues[0] || '', overdue: open.filter(function (a) { return a.due && a.due < today; }).length
     };
   }
+  /* Actions register: open actions by owner (1.210.0). One row per
+     owner, split by when each is due: overdue, due within soonDays
+     (default 30), later, or no due date. Owners with the most overdue
+     come first. A blank owner or 'Unassigned' reads as 'No owner'.
+     today is YYYY-MM-DD. */
+  function actionOwnerLoad(actions, today, soonDays) {
+    var soon = soonDays || 30;
+    var limit = new Date(Date.parse(today + 'T00:00:00Z') + soon * 864e5).toISOString().slice(0, 10);
+    var by = {};
+    (actions || []).forEach(function (a) {
+      if (!a || DONE_ACTION(a)) return;
+      var o = String(a.owner || '').trim();
+      if (!o || o === 'Unassigned') o = 'No owner';
+      var row = by[o] || (by[o] = { owner: o, overdue: 0, soon: 0, later: 0, noDue: 0, total: 0 });
+      row.total++;
+      if (!a.due) row.noDue++;
+      else if (a.due < today) row.overdue++;
+      else if (a.due <= limit) row.soon++;
+      else row.later++;
+    });
+    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (x, y) {
+      return y.overdue - x.overdue || y.total - x.total || x.owner.localeCompare(y.owner);
+    });
+  }
+
+  /* Risk register heatmaps (1.210.0): open risks counted by inherent
+     (before treatment) and residual (after treatment) likelihood x
+     impact, how far treatment has moved them, and the four numbers in
+     the strip under the two heatmaps. today is YYYY-MM-DD.
+     A risk counts as reduced when its residual score is below its
+     inherent score. Where none is, the line says so plainly rather than
+     showing an empty "0 reduced". */
+  function riskHeatPair(risks, actions, today) {
+    var acts = actions || [];
+    var open = (risks || []).filter(function (r) { return r && r.status !== 'Closed'; });
+    var inherent = {}, resid = {};
+    var reduced = 0, bandDropped = 0, raised = 0, inHC = 0, resHC = 0, critical = 0, high = 0, neverReviewed = 0;
+    var overdue = {};
+    var rank = { Low: 0, Medium: 1, High: 2, Critical: 3 };
+    open.forEach(function (r) {
+      var L = Math.max(1, Number(r.L) || 1), I = Math.max(1, Number(r.I) || 1);
+      var q = residual({ L: L, I: I, resL: r.resL, resI: r.resI, actions: r.actions || [] }, acts);
+      inherent[L + '-' + I] = (inherent[L + '-' + I] || 0) + 1;
+      resid[q.L + '-' + q.I] = (resid[q.L + '-' + q.I] || 0) + 1;
+      var ib = band(L * I), rb = band(q.L * q.I);
+      if (q.L * q.I < L * I) reduced++;
+      if (q.L * q.I > L * I) raised++;
+      if (rank[rb] < rank[ib]) bandDropped++;
+      if (ib === 'High' || ib === 'Critical') inHC++;
+      if (rb === 'High' || rb === 'Critical') resHC++;
+      if (rb === 'Critical') critical++;
+      if (rb === 'High') high++;
+      if (!r.lastReviewed) neverReviewed++;
+      acts.forEach(function (a) {
+        if (!a || DONE_ACTION(a) || !a.due || !(a.due < today)) return;
+        if ((r.actions || []).indexOf(a.id) !== -1 || a.risk === r.id) overdue[a.id] = true;
+      });
+    });
+    var n = open.length;
+    var line;
+    if (!n) line = 'No open risks to plot.';
+    else if (!reduced) line = 'Treatment hasn’t reduced any risk yet. ' + (n === 1 ? 'The open risk is' : 'All ' + n + ' open risks are') + ' still at ' + (n === 1 ? 'its' : 'their') + ' inherent rating' + (raised ? ', or higher' : '') + '.';
+    else line = 'Treatment has reduced ' + reduced + ' of ' + n + ' open risk' + (n === 1 ? '' : 's') +
+      (bandDropped ? ', ' + bandDropped + ' to a lower band' : '') +
+      (inHC !== resHC ? '. High or critical: ' + inHC + ' before, ' + resHC + ' after.' : '.');
+    return {
+      open: n, inherent: inherent, residual: resid, reduced: reduced, bandDropped: bandDropped, raised: raised,
+      highCritBefore: inHC, highCritAfter: resHC, critical: critical, high: high,
+      overdueActions: Object.keys(overdue).length, neverReviewed: neverReviewed, line: line
+    };
+  }
   /* Every treatment action is finished but the residual is still the
      arithmetic estimate, or was assessed before the last one closed:
      time to reassess. */
@@ -16544,7 +16615,7 @@
     suggestedExclusions: suggestedExclusions, suggestedJustification: suggestedJustification, exclusionConflicts: exclusionConflicts, exclusionsStatement: exclusionsStatement,
     ASSET_RETIRE_REASONS: ASSET_RETIRE_REASONS, ASSET_DISPOSAL_METHODS: ASSET_DISPOSAL_METHODS,
     retirementGaps: retirementGaps, retiredAssets: retiredAssets, parseRetirement: parseRetirement,
-    departedOwners: departedOwners, registerReviewQueue: registerReviewQueue, recordHistory: recordHistory, evidenceTargets: evidenceTargets, evidenceCheckIssues: evidenceCheckIssues, isSharePointUrl: isSharePointUrl, seededPick: seededPick, mockAudit: mockAudit, riskTreatmentProgress: riskTreatmentProgress, riskNeedsReassessment: riskNeedsReassessment, registerTidy: registerTidy, vendorHandlesPersonalData: vendorHandlesPersonalData, vendorCriticalityFromTier: vendorCriticalityFromTier, VENDOR_REVIEW_MONTHS: VENDOR_REVIEW_MONTHS, vendorNextReview: vendorNextReview, normaliseVendorName: normaliseVendorName, vendorCandidates: vendorCandidates, matchOwners: matchOwners, fuzzyOwnerMatch: fuzzyOwnerMatch, BUSINESS_RISKS: BUSINESS_RISKS, BUSINESS_RISK_OF: BUSINESS_RISK_OF, businessRiskKeyFor: businessRiskKeyFor, businessRiskDef: businessRiskDef, isBusinessRisk: isBusinessRisk, riskFindings: riskFindings, groupProposals: groupProposals, groupExistingRisks: groupExistingRisks, registerSizeAfterGrouping: registerSizeAfterGrouping, checkHeadline: checkHeadline, scanFixFirst: scanFixFirst,
+    departedOwners: departedOwners, registerReviewQueue: registerReviewQueue, recordHistory: recordHistory, evidenceTargets: evidenceTargets, evidenceCheckIssues: evidenceCheckIssues, isSharePointUrl: isSharePointUrl, seededPick: seededPick, mockAudit: mockAudit, riskTreatmentProgress: riskTreatmentProgress, riskHeatPair: riskHeatPair, actionOwnerLoad: actionOwnerLoad, riskNeedsReassessment: riskNeedsReassessment, registerTidy: registerTidy, vendorHandlesPersonalData: vendorHandlesPersonalData, vendorCriticalityFromTier: vendorCriticalityFromTier, VENDOR_REVIEW_MONTHS: VENDOR_REVIEW_MONTHS, vendorNextReview: vendorNextReview, normaliseVendorName: normaliseVendorName, vendorCandidates: vendorCandidates, matchOwners: matchOwners, fuzzyOwnerMatch: fuzzyOwnerMatch, BUSINESS_RISKS: BUSINESS_RISKS, BUSINESS_RISK_OF: BUSINESS_RISK_OF, businessRiskKeyFor: businessRiskKeyFor, businessRiskDef: businessRiskDef, isBusinessRisk: isBusinessRisk, riskFindings: riskFindings, groupProposals: groupProposals, groupExistingRisks: groupExistingRisks, registerSizeAfterGrouping: registerSizeAfterGrouping, checkHeadline: checkHeadline, scanFixFirst: scanFixFirst,
     isRetryableGraphStatus: isRetryableGraphStatus, graphRetryDelayMs: graphRetryDelayMs,
     parseReviewInputs: parseReviewInputs, serializeReviewInputs: serializeReviewInputs,
     isDevBypassActive: isDevBypassActive,
