@@ -1,0 +1,45 @@
+<!-- Cover: what IRAP really costs and takes — readiness, independent assessment, staying current -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" font-family="Manrope, Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#BE4A1E" stop-opacity=".12"/><stop offset="1" stop-color="#F0A97F" stop-opacity=".10"/></linearGradient></defs>
+  <rect width="960" height="420" rx="20" fill="url(#bg)"/>
+  <g transform="translate(50,70)">
+    <text x="0" y="0" font-size="13" font-weight="800" fill="#A63A12" letter-spacing="2">1 · READINESS</text>
+    <g transform="translate(0,22)">
+      <rect width="250" height="270" rx="16" fill="#fff" stroke="#EDE6DA"/>
+      <g font-size="13" font-weight="700" fill="#0B0B0C">
+        <g transform="translate(20,20)"><rect width="210" height="32" rx="9" fill="#FBEFE8"/><text x="12" y="21">Scope and boundary</text></g>
+        <g transform="translate(20,60)"><rect width="210" height="32" rx="9" fill="#FBEFE8"/><text x="12" y="21">System security plan</text></g>
+        <g transform="translate(20,100)"><rect width="210" height="32" rx="9" fill="#FBEFE8"/><text x="12" y="21">ISM control uplift</text></g>
+        <g transform="translate(20,140)"><rect width="210" height="32" rx="9" fill="#FBEFE8"/><text x="12" y="21">Evidence, ready to show</text></g>
+        <text x="20" y="214">Months, not weeks</text>
+        <text x="20" y="234" font-weight="500" fill="#6B6860">most of the effort is here</text>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(320,206)"><path d="M0 0h44" stroke="#BE4A1E" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10"/><path d="M36 -12l16 12-16 12" fill="none" stroke="#BE4A1E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g transform="translate(390,70)">
+    <text x="0" y="0" font-size="13" font-weight="800" fill="#A63A12" letter-spacing="2">2 · ASSESSMENT</text>
+    <g transform="translate(0,22)">
+      <rect width="250" height="270" rx="16" fill="#0B0B0C"/>
+      <rect x="40" y="34" width="110" height="140" rx="8" fill="#FAF7F1"/>
+      <g stroke="#DDD8CF" stroke-width="6" stroke-linecap="round"><path d="M56 62h78M56 82h78M56 102h56M56 122h70"/></g>
+      <circle cx="170" cy="160" r="26" fill="#BE4A1E"/>
+      <path d="M170 146v16M170 168v2" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+      <text x="125" y="214" text-anchor="middle" font-size="13" font-weight="800" fill="#FAF7F1">Independent assessor</text>
+      <text x="125" y="234" text-anchor="middle" font-size="13" font-weight="800" fill="#F0A97F">a report, not a certificate</text>
+    </g>
+  </g>
+  <g transform="translate(660,206)"><path d="M0 0h44" stroke="#BE4A1E" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10"/><path d="M36 -12l16 12-16 12" fill="none" stroke="#BE4A1E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g transform="translate(730,70)">
+    <text x="0" y="0" font-size="13" font-weight="800" fill="#A63A12" letter-spacing="2">3 · STAY CURRENT</text>
+    <g transform="translate(0,22)">
+      <rect width="180" height="270" rx="16" fill="#fff" stroke="#EDE6DA"/>
+      <g transform="translate(90,110)" fill="none" stroke="#BE4A1E" stroke-width="6" stroke-linecap="round">
+        <path d="M-44 0a44 44 0 0 1 80 -26"/><path d="M44 0a44 44 0 0 1 -80 26"/>
+      </g>
+      <path d="M118 70l8 14-16 2z" fill="#BE4A1E"/><path d="M62 150l-8 -14 16 -2z" fill="#BE4A1E"/>
+      <text x="90" y="214" text-anchor="middle" font-size="13" font-weight="700" fill="#0B0B0C">ISM changes</text>
+      <text x="90" y="234" text-anchor="middle" font-size="13" font-weight="500" fill="#6B6860">every quarter</text>
+    </g>
+  </g>
+</svg>
