@@ -1,5 +1,6 @@
 // Checkpoint 1.209.0. Part 1: the Risk register's before-and-after
-// heatmaps (riskHeatPair). Part 2: Financial risk analysis sits under Risks & actions,
+// heatmaps (riskHeatPair) and the Actions register's open actions by
+// owner (actionOwnerLoad). Part 2: Financial risk analysis sits under Risks & actions,
 // beside the Risk register it is worked out from, in both the List and
 // Areas menu layouts. It stays a Full-menu screen, and its ?view= link
 // is unchanged.
@@ -60,9 +61,37 @@ describe('riskHeatPair', () => {
   });
 });
 
+describe('actionOwnerLoad', () => {
+  const today = '2026-12-02';
+  test('open actions per owner, split by when they fall due, most overdue first, then most actions, then by name', () => {
+    const acts = [
+      { id: 'A1', owner: 'K. Patel', status: 'Open', due: '2026-11-01' },
+      { id: 'A2', owner: 'K. Patel', status: 'In progress', due: '2026-12-20' },
+      { id: 'A3', owner: 'S. Okafor', status: 'Open', due: '2027-03-01' },
+      { id: 'A4', owner: 'S. Okafor', status: 'Open' },
+      { id: 'A5', owner: 'S. Okafor', status: 'Open', due: '2027-01-01' },
+      { id: 'A6', owner: '', status: 'Open', due: '2026-12-03' },
+      { id: 'A7', owner: 'Unassigned', status: 'Open', due: '2026-01-01' },
+      { id: 'A8', owner: 'K. Patel', status: 'Done', due: '2026-01-01' },
+      { id: 'A9', owner: 'K. Patel', status: 'Cancelled', due: '2026-01-01' }
+    ];
+    assert.deepEqual(Lib.actionOwnerLoad(acts, today, 30), [
+      { owner: 'K. Patel', overdue: 1, soon: 1, later: 0, noDue: 0, total: 2 },
+      { owner: 'No owner', overdue: 1, soon: 1, later: 0, noDue: 0, total: 2 },
+      { owner: 'S. Okafor', overdue: 0, soon: 1, later: 1, noDue: 1, total: 3 }
+    ]);
+  });
+  test('the 30-day window includes its last day, and nothing open gives no rows', () => {
+    assert.equal(Lib.actionOwnerLoad([{ owner: 'A', status: 'Open', due: '2027-01-01' }], today)[0].soon, 1);
+    assert.equal(Lib.actionOwnerLoad([{ owner: 'A', status: 'Open', due: '2027-01-02' }], today)[0].later, 1);
+    assert.deepEqual(Lib.actionOwnerLoad([], today), []);
+    assert.deepEqual(Lib.actionOwnerLoad(null, today), []);
+  });
+});
+
 describe('heatmap markup', () => {
   test('the Risk register has both heatmaps, the movement line and the strip', () => {
-    for (const id of ['riskHeatInherent', 'riskHeat', 'riskHeatMove', 'riskHeatStrip', 'riskHeatArrow']) assert.match(html, new RegExp('id="' + id + '"'));
+    for (const id of ['actOwners', 'actOwnerChip', 'riskHeatInherent', 'riskHeat', 'riskHeatMove', 'riskHeatStrip', 'riskHeatArrow']) assert.match(html, new RegExp('id="' + id + '"'));
     assert.match(html, /<h3>Risk heatmaps<\/h3>/);
   });
 });
@@ -144,6 +173,27 @@ describe('in the demo', { skip: skipReason || false }, () => {
     await page.locator('#riskHeatStrip [data-id="Critical"]').click();
     await page.waitForFunction(() => !document.querySelector('#riskCellFilterChip .feed-filter-chip'));
     assert.equal(await page.locator('#riskFilters .f-pill.on').textContent(), 'Critical');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+  test('Actions register: open actions by owner, and clicking an owner filters the table', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(baseUrl + '/checkpoint/index.html?demo=1&view=actions', { waitUntil: 'networkidle' });
+    await page.waitForSelector('#v-actions.on #actOwners .own-row', { state: 'attached' });
+    await page.evaluate(() => { document.getElementById('actCharts').open = true; });
+    const row = page.locator('#actOwners .own-row').first();
+    const owner = await row.getAttribute('data-id');
+    const total = Number(await row.locator('.own-n').evaluate((e) => e.firstChild.textContent.trim()));
+    await row.click();
+    await page.waitForSelector('#actOwnerChip .feed-filter-chip');
+    assert.equal(await page.locator('#actRows tr[data-id]').count(), total);
+    assert.equal(await page.locator('#actOwners .own-row.on').getAttribute('data-id'), owner);
+    // Clicking the same owner again clears it.
+    await page.locator('#actOwners .own-row.on').click();
+    await page.waitForFunction(() => !document.querySelector('#actOwnerChip .feed-filter-chip'));
     assert.deepEqual(errors, []);
     await ctx.close();
   });

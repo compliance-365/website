@@ -9381,6 +9381,31 @@
       nextDue: dues[0] || '', overdue: open.filter(function (a) { return a.due && a.due < today; }).length
     };
   }
+  /* Actions register: open actions by owner (1.209.0). One row per
+     owner, split by when each is due: overdue, due within soonDays
+     (default 30), later, or no due date. Owners with the most overdue
+     come first. A blank owner or 'Unassigned' reads as 'No owner'.
+     today is YYYY-MM-DD. */
+  function actionOwnerLoad(actions, today, soonDays) {
+    var soon = soonDays || 30;
+    var limit = new Date(Date.parse(today + 'T00:00:00Z') + soon * 864e5).toISOString().slice(0, 10);
+    var by = {};
+    (actions || []).forEach(function (a) {
+      if (!a || DONE_ACTION(a)) return;
+      var o = String(a.owner || '').trim();
+      if (!o || o === 'Unassigned') o = 'No owner';
+      var row = by[o] || (by[o] = { owner: o, overdue: 0, soon: 0, later: 0, noDue: 0, total: 0 });
+      row.total++;
+      if (!a.due) row.noDue++;
+      else if (a.due < today) row.overdue++;
+      else if (a.due <= limit) row.soon++;
+      else row.later++;
+    });
+    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (x, y) {
+      return y.overdue - x.overdue || y.total - x.total || x.owner.localeCompare(y.owner);
+    });
+  }
+
   /* Risk register heatmaps (1.209.0): open risks counted by inherent
      (before treatment) and residual (after treatment) likelihood x
      impact, how far treatment has moved them, and the four numbers in
@@ -16440,7 +16465,7 @@
     suggestedExclusions: suggestedExclusions, suggestedJustification: suggestedJustification, exclusionConflicts: exclusionConflicts, exclusionsStatement: exclusionsStatement,
     ASSET_RETIRE_REASONS: ASSET_RETIRE_REASONS, ASSET_DISPOSAL_METHODS: ASSET_DISPOSAL_METHODS,
     retirementGaps: retirementGaps, retiredAssets: retiredAssets, parseRetirement: parseRetirement,
-    departedOwners: departedOwners, registerReviewQueue: registerReviewQueue, recordHistory: recordHistory, evidenceTargets: evidenceTargets, evidenceCheckIssues: evidenceCheckIssues, isSharePointUrl: isSharePointUrl, seededPick: seededPick, mockAudit: mockAudit, riskTreatmentProgress: riskTreatmentProgress, riskHeatPair: riskHeatPair, riskNeedsReassessment: riskNeedsReassessment, registerTidy: registerTidy, vendorHandlesPersonalData: vendorHandlesPersonalData, vendorCriticalityFromTier: vendorCriticalityFromTier, VENDOR_REVIEW_MONTHS: VENDOR_REVIEW_MONTHS, vendorNextReview: vendorNextReview, normaliseVendorName: normaliseVendorName, vendorCandidates: vendorCandidates, matchOwners: matchOwners, fuzzyOwnerMatch: fuzzyOwnerMatch, BUSINESS_RISKS: BUSINESS_RISKS, BUSINESS_RISK_OF: BUSINESS_RISK_OF, businessRiskKeyFor: businessRiskKeyFor, businessRiskDef: businessRiskDef, isBusinessRisk: isBusinessRisk, riskFindings: riskFindings, groupProposals: groupProposals, groupExistingRisks: groupExistingRisks, registerSizeAfterGrouping: registerSizeAfterGrouping, checkHeadline: checkHeadline, scanFixFirst: scanFixFirst,
+    departedOwners: departedOwners, registerReviewQueue: registerReviewQueue, recordHistory: recordHistory, evidenceTargets: evidenceTargets, evidenceCheckIssues: evidenceCheckIssues, isSharePointUrl: isSharePointUrl, seededPick: seededPick, mockAudit: mockAudit, riskTreatmentProgress: riskTreatmentProgress, riskHeatPair: riskHeatPair, actionOwnerLoad: actionOwnerLoad, riskNeedsReassessment: riskNeedsReassessment, registerTidy: registerTidy, vendorHandlesPersonalData: vendorHandlesPersonalData, vendorCriticalityFromTier: vendorCriticalityFromTier, VENDOR_REVIEW_MONTHS: VENDOR_REVIEW_MONTHS, vendorNextReview: vendorNextReview, normaliseVendorName: normaliseVendorName, vendorCandidates: vendorCandidates, matchOwners: matchOwners, fuzzyOwnerMatch: fuzzyOwnerMatch, BUSINESS_RISKS: BUSINESS_RISKS, BUSINESS_RISK_OF: BUSINESS_RISK_OF, businessRiskKeyFor: businessRiskKeyFor, businessRiskDef: businessRiskDef, isBusinessRisk: isBusinessRisk, riskFindings: riskFindings, groupProposals: groupProposals, groupExistingRisks: groupExistingRisks, registerSizeAfterGrouping: registerSizeAfterGrouping, checkHeadline: checkHeadline, scanFixFirst: scanFixFirst,
     isRetryableGraphStatus: isRetryableGraphStatus, graphRetryDelayMs: graphRetryDelayMs,
     parseReviewInputs: parseReviewInputs, serializeReviewInputs: serializeReviewInputs,
     isDevBypassActive: isDevBypassActive,

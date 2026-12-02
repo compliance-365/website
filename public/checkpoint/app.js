@@ -10957,11 +10957,39 @@ function showModal(opts) {
       runCountUps(kpiEl);
     }
 
+    renderActionOwners(today);
+
     var runwayEl = document.getElementById('actRunway');
     if (runwayEl) runwayEl.innerHTML = RC.hbars(onScreen(actionDueRunway()), { palette: 'app' });
 
     var breakdownEl = document.getElementById('actBreakdown');
     if (breakdownEl) breakdownEl.innerHTML = RC.stackedBars(onScreen(actionPriorityBreakdown()), onScreen(ACTION_STATUS_LEGEND), { palette: 'app', showValues: true, scaleByCount: true });
+  }
+
+  /* Open actions by owner (1.209.0): one bar per owner, split by
+     overdue, due within 30 days, later and no due date. Clicking an
+     owner shows only their open actions in the table. */
+  function renderActionOwners(today) {
+    var el = document.getElementById('actOwners');
+    if (!el) return;
+    var rows = window.CheckpointLib.actionOwnerLoad(S.actions, today, 30);
+    var segs = [['overdue', 'Overdue'], ['soon', 'Due within 30 days'], ['later', 'Due later'], ['noDue', 'No due date']];
+    if (!rows.length) { el.innerHTML = '<h4 class="own-h">Open actions by owner</h4><p class="src">No open actions.</p>'; return; }
+    var max = Math.max.apply(null, rows.map(function (r) { return r.total; }));
+    var shown = rows.slice(0, 12);
+    var sel = window._actOwnerF || '';
+    el.innerHTML = '<h4 class="own-h">Open actions by owner</h4>' +
+      '<div class="own-rows">' + shown.map(function (r) {
+        var bar = segs.map(function (s) {
+          return r[s[0]] ? '<i class="own-seg ' + s[0] + '" style="width:' + (r[s[0]] / max * 100).toFixed(2) + '%" title="' + esc(s[1] + ': ' + r[s[0]]) + '"></i>' : '';
+        }).join('');
+        var parts = segs.filter(function (s) { return r[s[0]]; }).map(function (s) { return r[s[0]] + ' ' + s[1].toLowerCase(); });
+        return '<button type="button" class="own-row' + (sel === r.owner ? ' on' : '') + '" data-action="App.filterActOwner" data-id="' + esc(r.owner) + '" aria-pressed="' + (sel === r.owner) + '" title="Show only ' + esc(r.owner) + '\u2019s open actions in the table">' +
+          '<span class="own-name">' + esc(r.owner) + '</span><span class="own-bar">' + bar + '</span><span class="own-n">' + r.total + (r.overdue ? ' <em>' + r.overdue + ' overdue</em>' : '') + '</span>' +
+          '<span class="sr-only">' + esc(parts.join(', ')) + '</span></button>';
+      }).join('') + '</div>' +
+      (rows.length > shown.length ? '<p class="src">' + (rows.length - shown.length) + ' more owner(s) not shown. Group the table by owner to see everyone.</p>' : '') +
+      '<div class="heat-legend own-legend">' + segs.map(function (s) { return '<span><i class="own-seg ' + s[0] + '"></i>' + s[1] + '</span>'; }).join('') + '</div>';
   }
 
   /* Grouping for the actions table: none, by owner or by risk. */
@@ -11020,8 +11048,12 @@ function showModal(opts) {
     }).join('');
     var updateCounts = {};
     (S.actionUpdates || []).forEach(function (u) { updateCounts[u.action] = (updateCounts[u.action] || 0) + 1; });
+    var ownerF = window._actOwnerF || '';
+    var ownerChip = document.getElementById('actOwnerChip');
+    if (ownerChip) ownerChip.innerHTML = ownerF ? '<span class="feed-filter-chip" style="margin-bottom:10px">' + esc(ownerF) + '\u2019s actions only<button type="button" data-action="App.clearActOwner" aria-label="Clear owner filter">' + icon('close') + '</button></span>' : '';
     var actList = S.actions.filter(function (a) {
       if (tidyOn('actions')) return tidyKeep('actions', a.id);
+      if (ownerF) { var ow = String(a.owner || '').trim(); if (!ow || ow === 'Unassigned') ow = 'No owner'; if (ow !== ownerF) return false; }
       if (tf !== 'All' && (a.type || 'Action') !== tf) return false;
       if (f === 'All') return true; if (f === 'Done') return a.status === 'Done'; if (f === 'Cancelled') return a.status === 'Cancelled';
       if (f === 'Overdue') return overdue(a); return a.status !== 'Done' && a.status !== 'Cancelled';
@@ -22523,6 +22555,16 @@ function showModal(opts) {
 
     filterRisk: function (f) { window._riskF = f; window._riskCellFilter = null; renderRisks(); },
     filterAct: function (f) { window._actF = f; renderActions(); },
+    /* Open actions by owner (1.209.0): the owner's open actions. A
+       second click on the same owner clears it. */
+    filterActOwner: function (owner) {
+      window._actOwnerF = window._actOwnerF === owner ? '' : owner;
+      if (window._actOwnerF) window._actF = 'Open';
+      renderActions();
+      var t = document.getElementById('actRows');
+      if (window._actOwnerF && t && t.scrollIntoView) t.closest('.card').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    },
+    clearActOwner: function () { window._actOwnerF = ''; renderActions(); },
 
     /* Heatmap-cell drill-down — a finer lens than the severity pills
        above it (many L×I cells share one severity band), so it's a
