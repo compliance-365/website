@@ -5,7 +5,7 @@ description: "NIS2 is driving ISO 27001 demand across EU supply chains. If you s
 date: 2026-08-01
 author: "Compliance365"
 tags: ["NIS2", "ISO 27001", "SaaS", "EU", "Supply Chain", "Australia"]
-image: "/assets/blog-iso27001.svg"
+image: "/assets/blog-nis2-exposure.svg"
 ---
 
 <div style="background:#FAF7F1;border-radius:12px;padding:22px 26px;margin:24px 0;box-shadow:0 2px 8px rgba(0,0,0,0.04)">

@@ -5,7 +5,7 @@ description: "The key differences between ISO 27001 and ISO 27701, when to imple
 date: 2025-10-20
 author: "Compliance365"
 tags: ["ISO 27001","ISO 27701","PIMS","ISMS","Privacy","Security","Australia"]
-image: "/assets/blog-iso27701.svg"
+image: "/assets/blog-iso27001-vs-27701.svg"
 ---
 
 <div style="background:#FAF7F1;border-radius:12px;padding:24px 28px;margin:24px 0;box-shadow:0 2px 8px rgba(0,0,0,0.04)">

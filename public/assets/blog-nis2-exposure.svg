@@ -1,0 +1,38 @@
+<!-- Cover: NIS2 obligations on an EU customer flowing down to an Australian SaaS supplier -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" font-family="Manrope, Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#BE4A1E" stop-opacity=".12"/><stop offset="1" stop-color="#F0A97F" stop-opacity=".10"/></linearGradient></defs>
+  <rect width="960" height="420" rx="20" fill="url(#bg)"/>
+<text x="60" y="70" font-size="12" font-weight="800" fill="#A63A12" letter-spacing="2">NIS2 · EU SUPPLY CHAIN</text>
+  <rect x="60" y="100" width="280" height="220" rx="16" fill="#0B0B0C"/>
+  <text x="88" y="146" font-size="24" font-weight="800" fill="#FAF7F1" font-family="Bricolage Grotesque, Manrope, system-ui, sans-serif">EU customer</text>
+  <text x="88" y="170" font-size="13" font-weight="600" fill="#F0A97F">Subject to NIS2</text>
+  <circle cx="246.0" cy="248.0" r="4" fill="#F5C542"/>
+  <circle cx="239.8" cy="260.6" r="4" fill="#F5C542"/>
+  <circle cx="223.0" cy="269.9" r="4" fill="#F5C542"/>
+  <circle cx="200.0" cy="273.3" r="4" fill="#F5C542"/>
+  <circle cx="177.0" cy="269.9" r="4" fill="#F5C542"/>
+  <circle cx="160.2" cy="260.6" r="4" fill="#F5C542"/>
+  <circle cx="154.0" cy="248.0" r="4" fill="#F5C542"/>
+  <circle cx="160.2" cy="235.3" r="4" fill="#F5C542"/>
+  <circle cx="177.0" cy="226.1" r="4" fill="#F5C542"/>
+  <circle cx="200.0" cy="222.7" r="4" fill="#F5C542"/>
+  <circle cx="223.0" cy="226.1" r="4" fill="#F5C542"/>
+  <circle cx="239.8" cy="235.3" r="4" fill="#F5C542"/>
+  <g transform="translate(364,210)"><path d="M0 0h60" stroke="#BE4A1E" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10"/><path d="M52 -12l16 12-16 12" fill="none" stroke="#BE4A1E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <rect x="450" y="100" width="220" height="220" rx="16" fill="#fff" stroke="#EDE6DA"/>
+  <text x="474" y="134" font-size="12" font-weight="800" fill="#A63A12" letter-spacing="2">FLOWS DOWN</text>
+  <rect x="474" y="150" width="172" height="30" rx="8" fill="#FBEFE8"/>
+  <text x="486" y="170" font-size="12" font-weight="700" fill="#0B0B0C">Security clauses</text>
+  <rect x="474" y="188" width="172" height="30" rx="8" fill="#FBEFE8"/>
+  <text x="486" y="208" font-size="12" font-weight="700" fill="#0B0B0C">Supplier questionnaire</text>
+  <rect x="474" y="226" width="172" height="30" rx="8" fill="#FBEFE8"/>
+  <text x="486" y="246" font-size="12" font-weight="700" fill="#0B0B0C">Incident notice</text>
+  <rect x="474" y="264" width="172" height="30" rx="8" fill="#FBEFE8"/>
+  <text x="486" y="284" font-size="12" font-weight="700" fill="#0B0B0C">ISO 27001 asked for</text>
+  <g transform="translate(694,210)"><path d="M0 0h60" stroke="#BE4A1E" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10"/><path d="M52 -12l16 12-16 12" fill="none" stroke="#BE4A1E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <rect x="780" y="130" width="130" height="160" rx="16" fill="#fff" stroke="#EDE6DA"/>
+  <text x="845" y="190" font-size="26" font-weight="800" fill="#0B0B0C" text-anchor="middle" font-family="Bricolage Grotesque, Manrope, system-ui, sans-serif">You</text>
+  <text x="845" y="214" font-size="12" font-weight="700" fill="#6B6860" text-anchor="middle">Australian</text>
+  <text x="845" y="232" font-size="12" font-weight="700" fill="#6B6860" text-anchor="middle">SaaS supplier</text>
+  <circle cx="845" cy="262" r="12" fill="#BE4A1E"/><path d="M845 255v8M845 268v1" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+</svg>

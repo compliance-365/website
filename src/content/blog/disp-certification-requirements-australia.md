@@ -5,7 +5,7 @@ description: "A plain-English guide to Defence Industry Security Program members
 date: 2026-05-15
 author: "Compliance365"
 tags: ["DISP", "Defence", "ISM", "IRAP", "Australia"]
-image: "/assets/illus-disp-ism-irap.svg"
+image: "/assets/blog-disp-certification.svg"
 ---
 
 <div style="background:#FAF7F1;border-radius:12px;padding:22px 26px;margin:24px 0;box-shadow:0 2px 8px rgba(0,0,0,0.04)">

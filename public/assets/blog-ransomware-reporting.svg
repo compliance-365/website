@@ -1,0 +1,28 @@
+<!-- Cover: Ransomware payment reporting: demand, payment, then a mandatory report -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" font-family="Manrope, Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#BE4A1E" stop-opacity=".12"/><stop offset="1" stop-color="#F0A97F" stop-opacity=".10"/></linearGradient></defs>
+  <rect width="960" height="420" rx="20" fill="url(#bg)"/>
+<text x="60" y="70" font-size="12" font-weight="800" fill="#A63A12" letter-spacing="2">CYBER SECURITY ACT · RANSOMWARE</text>
+  <rect x="60" y="96" width="250" height="230" rx="16" fill="#fff" stroke="#EDE6DA"/>
+  <circle cx="104" cy="140" r="20" fill="#BE4A1E"/>
+  <text x="104" y="146" font-size="16" font-weight="800" fill="#fff" text-anchor="middle">1</text>
+  <text x="84" y="206" font-size="22" font-weight="800" fill="#0B0B0C" font-family="Bricolage Grotesque, Manrope, system-ui, sans-serif">Ransom demand</text>
+  <text x="84" y="234" font-size="13" font-weight="600" fill="#6B6860">An attacker locks your</text>
+  <text x="84" y="254" font-size="13" font-weight="600" fill="#6B6860">data</text>
+  <g transform="translate(318,212)"><path d="M0 0h30" stroke="#BE4A1E" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10"/><path d="M22 -12l16 12-16 12" fill="none" stroke="#BE4A1E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <rect x="360" y="96" width="250" height="230" rx="16" fill="#0B0B0C"/>
+  <circle cx="404" cy="140" r="20" fill="#BE4A1E"/>
+  <text x="404" y="146" font-size="16" font-weight="800" fill="#fff" text-anchor="middle">2</text>
+  <text x="384" y="206" font-size="22" font-weight="800" fill="#FAF7F1" font-family="Bricolage Grotesque, Manrope, system-ui, sans-serif">Payment made</text>
+  <text x="384" y="234" font-size="13" font-weight="600" fill="#F0A97F">The reporting duty starts</text>
+  <text x="384" y="254" font-size="13" font-weight="600" fill="#F0A97F"></text>
+  <g transform="translate(618,212)"><path d="M0 0h30" stroke="#BE4A1E" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10"/><path d="M22 -12l16 12-16 12" fill="none" stroke="#BE4A1E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <rect x="660" y="96" width="250" height="230" rx="16" fill="#fff" stroke="#EDE6DA"/>
+  <circle cx="704" cy="140" r="20" fill="#BE4A1E"/>
+  <text x="704" y="146" font-size="16" font-weight="800" fill="#fff" text-anchor="middle">3</text>
+  <text x="684" y="206" font-size="22" font-weight="800" fill="#0B0B0C" font-family="Bricolage Grotesque, Manrope, system-ui, sans-serif">Report it</text>
+  <text x="684" y="234" font-size="13" font-weight="600" fill="#6B6860">to the government body</text>
+  <text x="684" y="254" font-size="13" font-weight="600" fill="#6B6860">named in the Act</text>
+  <rect x="60" y="344" width="850" height="0" rx="16" fill="#fff" stroke="#EDE6DA"/>
+  <text x="60" y="368" font-size="13" font-weight="700" fill="#A63A12">Pairs with Essential Eight: tested backups make paying less likely in the first place.</text>
+</svg>

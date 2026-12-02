@@ -1,0 +1,28 @@
+<!-- Cover: IRAP: our readiness work, then an independent ASD-endorsed assessor -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 470" font-family="Manrope, Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#BE4A1E" stop-opacity=".12"/><stop offset="1" stop-color="#F0A97F" stop-opacity=".10"/></linearGradient></defs>
+  <rect width="720" height="470" rx="20" fill="url(#bg)"/>
+<rect x="40" y="34" width="640" height="74" rx="16" fill="#fff" stroke="#EDE6DA"/>
+  <text x="62" y="64" font-size="12" font-weight="800" fill="#A63A12" letter-spacing="2">IRAP · ASD-ENDORSED ASSESSORS</text>
+  <text x="62" y="90" font-size="21" font-weight="800" fill="#0B0B0C" font-family="Bricolage Grotesque, Manrope, system-ui, sans-serif">Ready for an independent assessment</text>
+  <rect x="40" y="124" width="300" height="300" rx="16" fill="#fff" stroke="#EDE6DA"/>
+  <text x="62" y="158" font-size="12" font-weight="800" fill="#A63A12" letter-spacing="2">1 · READINESS</text>
+  <rect x="62" y="176" width="256" height="34" rx="9" fill="#FBEFE8"/>
+  <text x="76" y="198" font-size="13" font-weight="700" fill="#0B0B0C">System boundary</text>
+  <circle cx="298" cy="193" r="10" fill="#10B981"/><path d="M293.5 193l3 3 6-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="62" y="220" width="256" height="34" rx="9" fill="#FBEFE8"/>
+  <text x="76" y="242" font-size="13" font-weight="700" fill="#0B0B0C">Applicable ISM controls</text>
+  <circle cx="298" cy="237" r="10" fill="#10B981"/><path d="M293.5 237l3 3 6-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="62" y="264" width="256" height="34" rx="9" fill="#FBEFE8"/>
+  <text x="76" y="286" font-size="13" font-weight="700" fill="#0B0B0C">System security plan</text>
+  <circle cx="298" cy="281" r="10" fill="#10B981"/><path d="M293.5 281l3 3 6-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="62" y="308" width="256" height="34" rx="9" fill="#FBEFE8"/>
+  <text x="76" y="330" font-size="13" font-weight="700" fill="#0B0B0C">Evidence</text>
+  <circle cx="298" cy="325" r="10" fill="#10B981"/><path d="M293.5 325l3 3 6-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(352,274)"><path d="M0 0h24" stroke="#BE4A1E" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10"/><path d="M16 -12l16 12-16 12" fill="none" stroke="#BE4A1E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <rect x="400" y="124" width="280" height="300" rx="16" fill="#0B0B0C"/>
+  <text x="422" y="158" font-size="12" font-weight="800" fill="#F0A97F" letter-spacing="2">2 · ASSESSMENT</text>
+  <rect x="460" y="182" width="110" height="140" rx="8" fill="#FAF7F1"/><g stroke="#DDD8CF" stroke-width="6" stroke-linecap="round"><path d="M476 210h78M476 230h78M476 250h56M476 270h70"/></g>
+  <text x="540" y="364" font-size="14" font-weight="800" fill="#FAF7F1" text-anchor="middle">Independent assessor</text>
+  <text x="540" y="386" font-size="13" font-weight="700" fill="#F0A97F" text-anchor="middle">not connected to our work</text>
+</svg>

@@ -6,7 +6,7 @@ date: 2025-11-02
 lastModified: 2026-05-24
 author: "Compliance365"
 tags: ["SOC 2","Type 1","Type 2","SaaS","Australia","Microsoft 365"]
-image: /assets/illus-soc2.svg
+image: "/assets/blog-soc2-readiness.svg"
 ---
 
 <div style="background:#FAF7F1;border-radius:12px;padding:22px 26px;margin:24px 0;box-shadow:0 2px 8px rgba(0,0,0,0.04)">

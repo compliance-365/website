@@ -5,7 +5,7 @@ description: "APRA's CPS 230 came into force alongside CPS 234, and Essential Ei
 date: 2026-08-01
 author: "Compliance365"
 tags: ["APRA", "CPS 230", "CPS 234", "Essential Eight", "Financial Services", "Australia"]
-image: "/assets/illus-essential-eight.svg"
+image: "/assets/blog-apra-cps230-e8.svg"
 ---
 
 <div style="background:#FAF7F1;border-radius:12px;padding:22px 26px;margin:24px 0;box-shadow:0 2px 8px rgba(0,0,0,0.04)">

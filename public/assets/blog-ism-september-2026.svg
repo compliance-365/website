@@ -1,0 +1,27 @@
+<!-- Cover: The three September 2026 ISM changes: AI agents, app consent and threat hunting -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" font-family="Manrope, Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#BE4A1E" stop-opacity=".12"/><stop offset="1" stop-color="#F0A97F" stop-opacity=".10"/></linearGradient></defs>
+  <rect width="960" height="420" rx="20" fill="url(#bg)"/>
+<text x="60" y="64" font-size="12" font-weight="800" fill="#A63A12" letter-spacing="2">ISM · SEPTEMBER 2026</text>
+  <rect x="60" y="90" width="260" height="250" rx="16" fill="#fff" stroke="#EDE6DA"/>
+  <circle cx="110" cy="150" r="28" fill="#BE4A1E"/>
+  <rect x="97" y="140" width="26" height="20" rx="6" fill="#fff"/><circle cx="105" cy="150" r="3" fill="#BE4A1E"/><circle cx="115" cy="150" r="3" fill="#BE4A1E"/><path d="M110 140v-6" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+  <text x="86" y="226" font-size="22" font-weight="800" fill="#0B0B0C" font-family="Bricolage Grotesque, Manrope, system-ui, sans-serif">AI agents</text>
+  <text x="86" y="254" font-size="14" font-weight="700" fill="#6B6860">Treated as identities</text>
+  <text x="86" y="274" font-size="14" font-weight="700" fill="#6B6860"></text>
+  <rect x="86" y="296" width="130" height="26" rx="13.0" fill="#FBEFE8"/><text x="151.0" y="313.5" font-size="12" font-weight="800" fill="#A63A12" text-anchor="middle">NEW IN THIS ISM</text>
+  <rect x="350" y="90" width="260" height="250" rx="16" fill="#0B0B0C"/>
+  <circle cx="400" cy="150" r="28" fill="#BE4A1E"/>
+  <rect x="389" y="148" width="22" height="16" rx="4" fill="#fff"/><path d="M393 148v-5a7 7 0 0 1 14 0v5" fill="none" stroke="#fff" stroke-width="3.5"/>
+  <text x="376" y="226" font-size="22" font-weight="800" fill="#FAF7F1" font-family="Bricolage Grotesque, Manrope, system-ui, sans-serif">App consent</text>
+  <text x="376" y="254" font-size="14" font-weight="700" fill="#F0A97F">Staff can’t approve</text>
+  <text x="376" y="274" font-size="14" font-weight="700" fill="#F0A97F">third-party apps</text>
+  <rect x="376" y="296" width="130" height="26" rx="13.0" fill="#BE4A1E"/><text x="441.0" y="313.5" font-size="12" font-weight="800" fill="#fff" text-anchor="middle">NEW IN THIS ISM</text>
+  <rect x="640" y="90" width="260" height="250" rx="16" fill="#fff" stroke="#EDE6DA"/>
+  <circle cx="690" cy="150" r="28" fill="#BE4A1E"/>
+  <rect x="677" y="139" width="26" height="24" rx="4" fill="#fff"/><path d="M677 147h26" stroke="#BE4A1E" stroke-width="3"/>
+  <text x="666" y="226" font-size="22" font-weight="800" fill="#0B0B0C" font-family="Bricolage Grotesque, Manrope, system-ui, sans-serif">Threat hunting</text>
+  <text x="666" y="254" font-size="14" font-weight="700" fill="#6B6860">Every three months</text>
+  <text x="666" y="274" font-size="14" font-weight="700" fill="#6B6860"></text>
+  <rect x="666" y="296" width="130" height="26" rx="13.0" fill="#FBEFE8"/><text x="731.0" y="313.5" font-size="12" font-weight="800" fill="#A63A12" text-anchor="middle">NEW IN THIS ISM</text>
+</svg>
