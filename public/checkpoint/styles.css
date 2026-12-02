@@ -1204,7 +1204,7 @@ button.card,button.board-tile{appearance:none;-webkit-appearance:none;font:inher
 .heat-legend{display:flex;gap:16px;margin-top:14px;flex-wrap:wrap}
 .heat-legend span{display:flex;align-items:center;gap:7px;font-size:var(--fs-1);letter-spacing:.01em;color:var(--paper-faint);font-weight:700}
 .heat-legend i{width:11px;height:11px;border-radius:var(--r-xs);display:inline-block}
-/* Risk register: before and after treatment side by side (1.209.0) */
+/* Risk register: before and after treatment side by side (1.210.0) */
 .heat-pair{display:grid;grid-template-columns:minmax(0,430px) 64px minmax(0,430px);justify-content:start;gap:14px;align-items:center;margin-top:14px}
 .heat-col .heat{max-width:none}
 .heat-h{margin:0 0 8px;font-size:var(--fs-2);font-weight:700;color:var(--paper)}
@@ -1220,7 +1220,7 @@ button.hs-tile:hover{border-color:var(--paper-faint)}
 .hs-tile b{font-size:var(--fs-4);font-weight:800;color:var(--paper);font-variant-numeric:tabular-nums}
 .hs-tile.fail b{color:var(--fail)}
 .hs-tile.warn b{color:var(--warn)}
-/* Actions register: open actions by owner (1.209.0) */
+/* Actions register: open actions by owner (1.210.0) */
 .own-load{max-width:820px;margin-bottom:22px}
 .own-h{margin:4px 0 10px;font-size:var(--fs-2);font-weight:700;color:var(--paper)}
 .own-rows{display:flex;flex-direction:column;gap:4px}

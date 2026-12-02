@@ -7269,7 +7269,7 @@ function showModal(opts) {
      (read here only to render the active cell's outline — renderRisks()
      owns applying it to the actual row filter) keeps both copies in
      visual sync with whichever cell is currently selected. */
-  /* basis 'inherent' (1.209.0) draws the same grid from each open
+  /* basis 'inherent' (1.210.0) draws the same grid from each open
      risk's score before treatment, for the Risk register's
      before-and-after pair; a click on it filters the table by inherent
      score. counts, when given, is riskHeatPair()'s count map. */
@@ -10788,7 +10788,7 @@ function showModal(opts) {
     return parts.length ? '<div class="d-sec"><h4>Connected</h4>' + parts.join('') + '</div>' : '';
   }
 
-  /* Risk register heatmaps (1.209.0): before treatment (inherent) beside
+  /* Risk register heatmaps (1.210.0): before treatment (inherent) beside
      after treatment (residual), a line saying how far treatment has
      moved the open risks, and a strip of four counts under both. */
   function renderRiskHeatPair() {
@@ -10966,7 +10966,7 @@ function showModal(opts) {
     if (breakdownEl) breakdownEl.innerHTML = RC.stackedBars(onScreen(actionPriorityBreakdown()), onScreen(ACTION_STATUS_LEGEND), { palette: 'app', showValues: true, scaleByCount: true });
   }
 
-  /* Open actions by owner (1.209.0): one bar per owner, split by
+  /* Open actions by owner (1.210.0): one bar per owner, split by
      overdue, due within 30 days, later and no due date. Clicking an
      owner shows only their open actions in the table. */
   function renderActionOwners(today) {
@@ -22555,7 +22555,7 @@ function showModal(opts) {
 
     filterRisk: function (f) { window._riskF = f; window._riskCellFilter = null; renderRisks(); },
     filterAct: function (f) { window._actF = f; renderActions(); },
-    /* Open actions by owner (1.209.0): the owner's open actions. A
+    /* Open actions by owner (1.210.0): the owner's open actions. A
        second click on the same owner clears it. */
     filterActOwner: function (owner) {
       window._actOwnerF = window._actOwnerF === owner ? '' : owner;

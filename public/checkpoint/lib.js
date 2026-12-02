@@ -9381,7 +9381,7 @@
       nextDue: dues[0] || '', overdue: open.filter(function (a) { return a.due && a.due < today; }).length
     };
   }
-  /* Actions register: open actions by owner (1.209.0). One row per
+  /* Actions register: open actions by owner (1.210.0). One row per
      owner, split by when each is due: overdue, due within soonDays
      (default 30), later, or no due date. Owners with the most overdue
      come first. A blank owner or 'Unassigned' reads as 'No owner'.
@@ -9406,7 +9406,7 @@
     });
   }
 
-  /* Risk register heatmaps (1.209.0): open risks counted by inherent
+  /* Risk register heatmaps (1.210.0): open risks counted by inherent
      (before treatment) and residual (after treatment) likelihood x
      impact, how far treatment has moved them, and the four numbers in
      the strip under the two heatmaps. today is YYYY-MM-DD.
