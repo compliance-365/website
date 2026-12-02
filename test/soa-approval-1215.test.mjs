@@ -136,11 +136,11 @@ describe('ID token sign-in proof', () => {
     assert.ok(a.length > 1000);
     assert.equal(a, b);
   });
-  test('the browser sends the ID token first and the access token only to an endpoint that answers 401', () => {
+  test('the browser sends only the ID token, never the Graph access token (1.216.0)', () => {
     const fn = appJs.slice(appJs.indexOf('async function postWithSignInProof'), appJs.indexOf('async function refreshSelfServeEntitlementOnLoad'));
     assert.match(fn, /Graph\.identityToken/);
-    assert.match(fn, /res\.status !== 401/);
-    assert.equal((appJs.match(/Graph\.readOnlyToken\(\)/g) || []).length, 1, 'readOnlyToken is used only as the fallback');
+    assert.doesNotMatch(fn, /readOnlyToken/);
+    assert.equal((appJs.match(/Graph\.readOnlyToken\(\)/g) || []).length, 0, 'the access token is not sent to our endpoints at all');
     assert.equal((appJs.match(/postWithSignInProof\(CONFIG\./g) || []).length, 3);
   });
 });

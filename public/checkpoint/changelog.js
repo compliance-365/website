@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.216.0',
+    date: '2026-12-03',
+    entries: [
+      'Security: licence activation and renewal now send only your sign-in identity token to Compliance365. The Microsoft 365 access token is never sent, with no fallback, now that both activation services check the identity token.'
+    ]
+  },
+  {
     version: '1.215.0',
     date: '2026-12-02',
     entries: [
