@@ -5816,7 +5816,7 @@
     if (reviewer && preparer && samePersonName(reviewer, preparer)) return reviewer + ' prepared this document, so someone else must review it.';
     return '';
   }
-  /* The client's logo for a Word cover (1.222.0). Word embeds PNG and
+  /* The client's logo for a Word cover (1.223.0). Word embeds PNG and
      JPEG reliably; an SVG or anything unreadable returns null and the
      cover falls back to the client's name. Returns { bytes, ext, cx, cy }
      with cx/cy in EMUs, scaled to fit 6 cm x 2 cm. */
@@ -15449,7 +15449,7 @@
      a certification body works to in practice, so they are what is
      shown. The body's own dates always win: a recorded audit date
      replaces the computed one. */
-  /* Document control for a generated report (1.222.0). A living
+  /* Document control for a generated report (1.223.0). A living
      document (the SoA, a risk treatment plan, a record of processing)
      is due for review at the interval the organisation has set for its
      documents; a point-in-time record (minutes, an audit report, a

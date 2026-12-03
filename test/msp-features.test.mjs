@@ -21,7 +21,7 @@ test('a client tenant to sign in to must be a domain or tenant ID', () => {
   assert.match(html, /data-action="App.signInToClientTenant">Sign in to a client's organisation</);
 });
 
-test('a delivering firm set in Settings is credited on report covers; Compliance365 never is (1.222.0)', () => {
+test('a delivering firm set in Settings is credited on report covers; Compliance365 never is (1.223.0)', () => {
   assert.doesNotMatch(report, /function mast\(partner\)/);
   assert.match(report, /rpt-cover-credit/);
   assert.match(report, /var p = spec\.partner \|\| \{\};/);

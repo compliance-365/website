@@ -12,7 +12,7 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
-    version: '1.222.0',
+    version: '1.223.0',
     date: '2026-12-04',
     entries: [
       'Client documents now look like the client\u2019s own. Every report (the Statement of Applicability, risk treatment plan, management review minutes, internal audit report, Stage 1 pack, board summary and the rest) opens with a cover carrying the client\u2019s logo and brand colour. The Compliance365 mark no longer appears on a client\u2019s document; a delivering firm set in Settings shows as a small \u201cPrepared by\u201d credit instead.',

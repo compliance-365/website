@@ -61,7 +61,7 @@ describe('buildReport() — structure', () => {
     assert.doesNotMatch(withoutLogo, /<img class="rpt-cover-logo"/);
   });
 
-  test('document control table includes version, status, owner, approver, dates, classification and distribution (1.222.0)', () => {
+  test('document control table includes version, status, owner, approver, dates, classification and distribution (1.223.0)', () => {
     const html = buildReport(baseSpec({ docControl: { owner: 'Sam Owner', approver: 'Cath Exec', status: 'Approved', history: [{ version: 2, date: '1 Oct 2026', by: 'Jane', description: 'First issue' }] } }));
     assert.match(html, /Document control/);
     assert.match(html, /<th>Document owner<\/th><td>Sam Owner<\/td><th>Approver<\/th><td>Cath Exec<\/td>/);

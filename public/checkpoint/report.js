@@ -1051,7 +1051,7 @@
     return '<svg viewBox="0 0 580 200" width="100%" role="img" aria-label="' + ariaLabel + '">' + headline + gridlines + pathHtml + interactiveDots + xLabels.join('') + '</svg>';
   }
 
-  /* Document control facts (1.222.0). Each report type may pass
+  /* Document control facts (1.223.0). Each report type may pass
      spec.docControl = { status, owner, approver, nextReview,
      distribution, history: [{ version, date, by, description }] };
      anything it leaves out gets a plain, honest default rather than a
@@ -1218,7 +1218,7 @@
      client accent — section rules, numbers, KPI figures, the cover —
      never the charts, whose palette is print-contrast validated and
      stays fixed. */
-  /* Enterprise look (1.222.0): white pages, a neutral corporate type
+  /* Enterprise look (1.223.0): white pages, a neutral corporate type
      stack (the client's document, so not Checkpoint's or Compliance365's
      brand fonts), navy ink, numbered headings and ruled tables. Matches
      the Enterprise policy layout so a client's policies and reports read
