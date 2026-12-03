@@ -5816,6 +5816,55 @@
     if (reviewer && preparer && samePersonName(reviewer, preparer)) return reviewer + ' prepared this document, so someone else must review it.';
     return '';
   }
+  /* The client's logo for a Word cover (1.222.0). Word embeds PNG and
+     JPEG reliably; an SVG or anything unreadable returns null and the
+     cover falls back to the client's name. Returns { bytes, ext, cx, cy }
+     with cx/cy in EMUs, scaled to fit 6 cm x 2 cm. */
+  function docxLogoFromDataUrl(url) {
+    var m = /^data:image\/(png|jpe?g);base64,([A-Za-z0-9+\/=\s]+)$/i.exec(String(url || ''));
+    if (!m) return null;
+    var bin;
+    try { bin = typeof atob === 'function' ? atob(m[2].replace(/\s/g, '')) : Buffer.from(m[2], 'base64').toString('binary'); } catch (e) { return null; }
+    var b = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+    var w = 0, h = 0, ext = /png/i.test(m[1]) ? 'png' : 'jpeg';
+    if (ext === 'png') {
+      if (b.length < 24 || b[0] !== 0x89 || b[1] !== 0x50) return null;
+      w = (b[16] << 24 | b[17] << 16 | b[18] << 8 | b[19]) >>> 0; h = (b[20] << 24 | b[21] << 16 | b[22] << 8 | b[23]) >>> 0;
+    } else {
+      if (b[0] !== 0xFF || b[1] !== 0xD8) return null;
+      var p = 2;
+      while (p + 9 < b.length) {
+        if (b[p] !== 0xFF) { p++; continue; }
+        var mk = b[p + 1], len = b[p + 2] << 8 | b[p + 3];
+        if (mk >= 0xC0 && mk <= 0xCF && mk !== 0xC4 && mk !== 0xC8 && mk !== 0xCC) { h = b[p + 5] << 8 | b[p + 6]; w = b[p + 7] << 8 | b[p + 8]; break; }
+        p += 2 + len;
+      }
+    }
+    if (!w || !h) return null;
+    var maxW = 2160000, maxH = 720000; /* 6 cm x 2 cm */
+    var k = Math.min(maxW / w, maxH / h);
+    return { bytes: b, ext: ext, cx: Math.round(w * k), cy: Math.round(h * k) };
+  }
+  function docxLogoParagraph(logo) {
+    return '<w:p><w:pPr><w:spacing w:before="0" w:after="600"/></w:pPr><w:r><w:drawing>' +
+      '<wp:inline distT="0" distB="0" distL="0" distR="0" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="' + logo.cx + '" cy="' + logo.cy + '"/><wp:docPr id="1" name="Logo" descr="Logo"/>' +
+      '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+      '<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="1" name="logo.' + logo.ext + '"/><pic:cNvPicPr/></pic:nvPicPr>' +
+      '<pic:blipFill><a:blip r:embed="rId4"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>' +
+      '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + logo.cx + '" cy="' + logo.cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>' +
+      '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+  }
+  /* Running header for an enterprise document: classification on the
+     left, the client and title on the right, over a hairline. */
+  function buildEnterpriseDocxHeader(t, opts) {
+    var small = '<w:rPr><w:color w:val="4A5568"/><w:sz w:val="15"/></w:rPr>';
+    var run = function (text, bold) { return '<w:r><w:rPr>' + (bold ? '<w:b/>' : '') + '<w:color w:val="4A5568"/><w:sz w:val="15"/></w:rPr><w:t xml:space="preserve">' + docxEsc(text) + '</w:t></w:r>'; };
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="4" w:space="4" w:color="D9DEE7"/></w:pBdr><w:tabs><w:tab w:val="right" w:pos="9026"/></w:tabs></w:pPr>' +
+      run(String(opts.classification || 'Internal').toUpperCase() + (opts.approved ? '' : ' · DRAFT'), true) + '<w:r>' + small + '<w:tab/></w:r>' + run((opts.clientLabel ? opts.clientLabel + ' · ' : '') + (t.title || '')) +
+      '</w:p></w:hdr>';
+  }
   function buildEnterpriseDocxFront(t, opts, accent, tableBorder) {
     var ver = opts.version || (opts.approved ? '1.0' : '0.1');
     /* The date approval was given, not the export date. */
@@ -5825,7 +5874,9 @@
     if (!opts.approved) out.push(docxP('DRAFT — REVIEW AND APPROVE. NOT YET CONFIRMED BY A PRACTITIONER AS READY FOR USE.', { shade: 'B91C1C', jc: 'center', after: 240 }, { bold: true, color: 'FFFFFF', sz: 18 }));
     out.push(docxP([{ text: String(opts.classification || 'Internal').toUpperCase(), bold: true, color: accent }, { text: '      ' + (opts.approved ? 'CONTROLLED DOCUMENT' : 'DRAFT FOR REVIEW'), color: '4A5568' }],
       { borderTop: { sz: 36, color: accent }, before: 0, after: 1200 }, null));
-    out.push(docxP(opts.clientLabel || 'This organisation', { style: 'ClientName', after: 900 }));
+    var logo = docxLogoFromDataUrl(opts.logoUrl);
+    if (logo) out.push(docxLogoParagraph(logo));
+    out.push(docxP(opts.clientLabel || 'This organisation', { style: 'ClientName', after: logo ? 600 : 900 }));
     out.push(docxP((t.docKind || 'Policy').toUpperCase(), { after: 80 }, { bold: true, color: accent, sz: 20 }));
     out.push(docxP(t.title, { style: 'Title', after: 240 }));
     out.push(docxP('', { borderBottom: { sz: 18, color: accent }, after: 480 }));
@@ -5928,7 +5979,9 @@
         return '<w:tc><w:tcPr><w:tcW w:w="' + colWidths[i] + '" w:type="dxa"/>' + shd + '</w:tcPr><w:p>' + docxRun(c, i === 0 ? { bold: true } : {}) + '</w:p></w:tc>';
       }).join('') + '</w:tr>';
     }).join('');
-    return '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>' + borders + '</w:tblPr><w:tblGrid>' + grid + '</w:tblGrid>' + body + '</w:tbl>';
+    /* Cell padding so text does not touch the rules. */
+    var cellMar = '<w:tblCellMar><w:top w:w="50" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="50" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar>';
+    return '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>' + borders + cellMar + '</w:tblPr><w:tblGrid>' + grid + '</w:tblGrid>' + body + '</w:tbl>';
   }
   /* Per-layout table border colour, shared by both the document-control
      and roles tables — kept as one lookup rather than repeating the
@@ -6176,16 +6229,29 @@
   function buildPolicyDocx(t, opts) {
     opts = opts || {};
     var ent = opts.layout === 'enterprise';
+    /* Enterprise adds a running header, a footer with page numbers and,
+       when the client has a PNG or JPEG logo, the logo on the cover. */
+    var logo = ent ? docxLogoFromDataUrl(opts.logoUrl) : null;
     var bodyXml = buildPolicyDocxBody(t, opts) +
-      '<w:sectPr>' + (ent ? '<w:footerReference w:type="default" r:id="rId2"/>' : '') + '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr>';
+      '<w:sectPr>' + (ent ? '<w:headerReference w:type="default" r:id="rId3"/><w:footerReference w:type="default" r:id="rId2"/>' : '') + '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr>';
     var documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"' + (ent ? ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"' : '') + '><w:body>' + bodyXml + '</w:body></w:document>';
+    var types = DOCX_CONTENT_TYPES_XML, rels = DOCX_DOCUMENT_RELS_XML;
+    if (ent) {
+      types = types.replace('</Types>', '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' +
+        '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' +
+        (logo ? '<Default Extension="' + logo.ext + '" ContentType="image/' + logo.ext + '"/>' : '') + '</Types>');
+      rels = rels.replace('</Relationships>', '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>' +
+        '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>' +
+        (logo ? '<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo.' + logo.ext + '"/>' : '') + '</Relationships>');
+    }
     return buildZip([
-      { name: '[Content_Types].xml', content: ent ? DOCX_CONTENT_TYPES_XML.replace('</Types>', '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>') : DOCX_CONTENT_TYPES_XML },
+      { name: '[Content_Types].xml', content: types },
       { name: '_rels/.rels', content: DOCX_RELS_XML },
       { name: 'word/document.xml', content: documentXml },
-      { name: 'word/_rels/document.xml.rels', content: ent ? DOCX_DOCUMENT_RELS_XML.replace('</Relationships>', '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>') : DOCX_DOCUMENT_RELS_XML }
-    ].concat(ent ? [{ name: 'word/footer1.xml', content: buildEnterpriseDocxFooter(t, opts) }] : []).concat([
+      { name: 'word/_rels/document.xml.rels', content: rels }
+    ].concat(ent ? [{ name: 'word/footer1.xml', content: buildEnterpriseDocxFooter(t, opts) }, { name: 'word/header1.xml', content: buildEnterpriseDocxHeader(t, opts) }] : [])
+     .concat(logo ? [{ name: 'word/media/logo.' + logo.ext, bytes: logo.bytes }] : []).concat([
       { name: 'word/styles.xml', content: buildDocxStylesXml(docxAccentHex(opts.brandColor), opts.layout || 'standard') },
       { name: 'docProps/core.xml', content: buildDocxCoreXml(t, opts) },
       { name: 'docProps/app.xml', content: DOCX_APP_XML }
@@ -15383,6 +15449,45 @@
      a certification body works to in practice, so they are what is
      shown. The body's own dates always win: a recorded audit date
      replaces the computed one. */
+  /* Document control for a generated report (1.222.0). A living
+     document (the SoA, a risk treatment plan, a record of processing)
+     is due for review at the interval the organisation has set for its
+     documents; a point-in-time record (minutes, an audit report, a
+     board summary) is not reviewed, it is replaced by the next one.
+     History is read from the audit log's 'Report generated' entries,
+     so it shows the versions actually issued, oldest first.
+     o = { type, version, dateIso, date, preparedBy, owner, approver,
+           reviewMonths, auditLog, fmt(iso) -> display date, status } */
+  var LIVING_REPORT_TYPES = ['soa', 'rtp', 'risk', 'ropa', 'ssp', 'soc2sysdesc', 'pia', 'aiimpact', 'clauses', 'whodoes'];
+  function reportDocControl(o) {
+    o = o || {};
+    var fmt = typeof o.fmt === 'function' ? o.fmt : function (x) { return String(x || '').slice(0, 10); };
+    var living = LIVING_REPORT_TYPES.indexOf(o.type) !== -1;
+    var months = parseInt(o.reviewMonths, 10) || 12;
+    var seen = {}, history = [];
+    (o.auditLog || []).filter(function (e) { return e && e.action === 'Report generated' && e.targetType === 'Report' && e.targetId === o.type; })
+      .slice().sort(function (a, b) { return String(a.entryDateTime || '').localeCompare(String(b.entryDateTime || '')); })
+      .forEach(function (e) {
+        var v = null; try { v = JSON.parse(e.after || '{}').version; } catch (x) { v = null; }
+        v = parseInt(v, 10);
+        if (!v || v >= (parseInt(o.version, 10) || Infinity) || seen[v]) return;
+        seen[v] = true;
+        history.push({ version: v, date: fmt(e.entryDateTime), by: e.actor || '', description: v === 1 ? 'First issue' : 'Reissued with current register data' });
+      });
+    history = history.slice(-5);
+    var cur = parseInt(o.version, 10) || 1;
+    history.push({ version: cur, date: o.date || fmt(o.dateIso), by: o.preparedBy || '', description: cur === 1 ? 'First issue' : 'Reissued with current register data' });
+    return {
+      status: o.status || 'Issued for review and approval',
+      owner: o.owner || '',
+      approver: o.approver || '',
+      nextReview: living
+        ? fmt(addMonthsIso(o.dateIso, months)) + ' (review interval the organisation has set: currently ' + months + ' month' + (months === 1 ? '' : 's') + ')'
+        : 'Not applicable: a record as at the issue date',
+      living: living,
+      history: history
+    };
+  }
   function addMonthsIso(iso, months) {
     var d = new Date(String(iso).slice(0, 10) + 'T00:00:00Z');
     if (isNaN(d)) return '';
@@ -17467,7 +17572,7 @@
     aiInventoryCheckResult: aiInventoryCheckResult, aiImpactCheckResult: aiImpactCheckResult,
     CONTEXT_RISKS: CONTEXT_RISKS, contextRiskSuggestions: contextRiskSuggestions,
     CADENCES: CADENCES, cadenceCurrent: cadenceCurrent, resolveCadenceTokens: resolveCadenceTokens, cadenceKeysIn: cadenceKeysIn, cadenceSnapshot: cadenceSnapshot, statementApplies: statementApplies, policyPracticeGaps: policyPracticeGaps,
-    addMonthsIso: addMonthsIso, certificationCycle: certificationCycle, certificationPrepSteps: certificationPrepSteps, ONBOARDING_DAYS: ONBOARDING_DAYS, onboardingSchedule: onboardingSchedule, internalAuditCoverage: internalAuditCoverage, internalAuditProgramme: internalAuditProgramme,
+    addMonthsIso: addMonthsIso, reportDocControl: reportDocControl, docxLogoFromDataUrl: docxLogoFromDataUrl, LIVING_REPORT_TYPES: LIVING_REPORT_TYPES, certificationCycle: certificationCycle, certificationPrepSteps: certificationPrepSteps, ONBOARDING_DAYS: ONBOARDING_DAYS, onboardingSchedule: onboardingSchedule, internalAuditCoverage: internalAuditCoverage, internalAuditProgramme: internalAuditProgramme,
     soaTextHash: soaTextHash, soaSnapshot: soaSnapshot, soaSnapshotDiff: soaSnapshotDiff, soaDiffLines: soaDiffLines, parseSoaApprovals: parseSoaApprovals, soaApprovalState: soaApprovalState, addSoaApproval: addSoaApproval
   };
 });

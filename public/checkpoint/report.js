@@ -58,17 +58,6 @@
 
   function slugify(s, i) { return 'sec-' + i + '-' + String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 40); }
 
-  /* The firm delivering the work: Compliance365 by default, or a
-     partner (an MSP or consultancy) whose name and logo are set in
-     Settings, Organisation. */
-  function mast(partner) {
-    if (partner && (partner.logoUrl || partner.name)) {
-      return '<div class="rpt-mast">' + (partner.logoUrl ? '<img class="rpt-mast-logo" src="' + esc(partner.logoUrl) + '" alt="' + esc(partner.name || 'Logo') + '">' : '') +
-        (partner.name && !partner.logoUrl ? '<span class="w1">' + esc(partner.name) + '</span>' : '') + '</div>';
-    }
-    return '<div class="rpt-mast"><svg width="22" height="22" viewBox="0 0 200 200" fill="none"><path d="M176.2,56 A88,88 0 1,0 176.2,144" stroke="#0B0B0C" stroke-width="16" stroke-linecap="round"/><circle cx="188" cy="100" r="14" fill="#BE4A1E"/></svg><span class="w1">COMPLIANCE</span><span class="w2">365</span></div>';
-  }
-
   /* ============================================================
      Visual dashboard — reusable chart functions (data in, SVG string
      out). Pure inline SVG, no libraries. Every number that reaches an
@@ -1062,33 +1051,89 @@
     return '<svg viewBox="0 0 580 200" width="100%" role="img" aria-label="' + ariaLabel + '">' + headline + gridlines + pathHtml + interactiveDots + xLabels.join('') + '</svg>';
   }
 
+  /* Document control facts (1.222.0). Each report type may pass
+     spec.docControl = { status, owner, approver, nextReview,
+     distribution, history: [{ version, date, by, description }] };
+     anything it leaves out gets a plain, honest default rather than a
+     blank cell an auditor would query. */
+  function dcOf(spec) {
+    var d = spec.docControl || {};
+    return {
+      status: d.status || 'Issued for review and approval',
+      owner: d.owner || '',
+      approver: d.approver || '',
+      nextReview: d.nextReview || spec.nextReviewDate || '',
+      distribution: d.distribution || 'Document owner, approver and the people named in this document',
+      history: (d.history && d.history.length) ? d.history : [{ version: spec.version, date: spec.date, by: spec.preparedBy, description: 'Issued' }]
+    };
+  }
+
+  /* The cover carries the CLIENT's identity: their logo (or their name
+     set as a wordmark) and their brand colour as the accent. The firm
+     that prepared it appears only as a small credit at the foot, and
+     only when a delivering firm is set in Settings (an MSP or
+     consultancy); Checkpoint's own mark never appears on a client's
+     document. */
   function coverPage(spec) {
-    var logoHtml = spec.client.logoUrl ? '<img class="rpt-cover-logo" src="' + esc(spec.client.logoUrl) + '" alt="' + esc(spec.client.name) + ' logo">' : '';
+    var dc = dcOf(spec);
+    var name = (spec.client && spec.client.name) || '';
+    var idHtml = spec.client.logoUrl
+      ? '<img class="rpt-cover-logo" src="' + esc(spec.client.logoUrl) + '" alt="' + esc(name) + ' logo">'
+      : '<div class="rpt-cover-wordmark">' + esc(name) + '</div>';
+    var p = spec.partner || {};
+    var credit = (p.name || p.logoUrl)
+      ? '<div class="rpt-cover-credit"><span>Prepared by</span>' + (p.logoUrl ? '<img class="rpt-mast-logo" src="' + esc(p.logoUrl) + '" alt="' + esc(p.name || 'Logo') + '">' : '') + (p.name ? '<b>' + esc(p.name) + '</b>' : '') + '</div>'
+      : '';
+    var cell = function (k, v) { return '<th>' + esc(k) + '</th><td>' + esc(v || '—') + '</td>'; };
     return '<div class="rpt-page rpt-cover">' +
-      mast(spec.partner) +
-      '<div class="rpt-cover-class">' + esc(spec.classification) + '</div>' +
-      '<div class="rpt-cover-mid">' + logoHtml + '<h1 class="rpt-cover-title">' + esc(spec.reportTitle) + '</h1>' +
-      (spec.framework ? '<div class="rpt-cover-fw">' + esc(spec.framework) + '</div>' : '') + '</div>' +
+      '<div class="rpt-cover-top">' + idHtml + '<div class="rpt-cover-class">' + esc(spec.classification) + '</div></div>' +
+      '<div class="rpt-cover-mid">' +
+        (spec.framework ? '<div class="rpt-cover-fw">' + esc(spec.framework) + '</div>' : '') +
+        '<h1 class="rpt-cover-title">' + esc(spec.reportTitle) + '</h1>' +
+        '<div class="rpt-cover-org">' + esc(name) + '</div>' +
+        '<div class="rpt-cover-rule"></div>' +
+      '</div>' +
       '<table class="rpt-cover-meta"><tbody>' +
-      '<tr><th>Client</th><td>' + esc(spec.client.name) + '</td></tr>' +
-      '<tr><th>Report date</th><td>' + esc(spec.date) + '</td></tr>' +
-      '<tr><th>Prepared by</th><td>' + esc(spec.preparedBy) + (spec.partner && spec.partner.name ? ', ' + esc(spec.partner.name) : '') + '</td></tr>' +
-      '<tr><th>Version</th><td>v' + esc(spec.version) + '</td></tr>' +
-      '<tr><th>Classification</th><td>' + esc(spec.classification) + '</td></tr>' +
-      '</tbody></table></div>';
+      '<tr>' + cell('Version', 'v' + spec.version) + cell('Issue date', spec.date) + '</tr>' +
+      '<tr>' + cell('Status', dc.status) + cell('Classification', spec.classification) + '</tr>' +
+      '<tr>' + cell('Document owner', dc.owner) + cell('Prepared by', spec.preparedBy) + '</tr>' +
+      '</tbody></table>' + credit + '</div>';
   }
 
-  function docControlPage(spec) {
-    return '<div class="rpt-page"><h2>Document control</h2><div class="rpt-rule"></div>' +
-      '<table class="rpt-table"><thead><tr><th>Version</th><th>Date</th><th>Author</th><th>Distribution</th><th>Next review</th></tr></thead><tbody>' +
-      '<tr><td class="rpt-idc">v' + esc(spec.version) + '</td><td>' + esc(spec.date) + '</td><td>' + esc(spec.preparedBy) + '</td><td>Practitioner + client approver</td><td>' + esc(spec.nextReviewDate || '—') + '</td></tr>' +
-      '</tbody></table></div>';
-  }
-
-  function tocPage(entries) {
-    return '<div class="rpt-page"><h2>Table of contents</h2><div class="rpt-rule"></div><ol class="rpt-toc">' +
-      entries.map(function (e) { return '<li><a href="#' + e.id + '">' + esc(e.heading) + '</a></li>'; }).join('') +
+  /* Document control and contents share one page: the facts an auditor
+     checks against Clause 7.5 (identification, review and approval,
+     version), the version history, how the document is handled, then a
+     numbered contents list that matches the numbered section headings. */
+  function frontMatterPage(spec, entries) {
+    var dc = dcOf(spec);
+    var row = function (k1, v1, k2, v2) { return '<tr><th>' + esc(k1) + '</th><td>' + esc(v1 || '—') + '</td><th>' + esc(k2) + '</th><td>' + esc(v2 || '—') + '</td></tr>'; };
+    return '<div class="rpt-page rpt-front"><h2>Document control</h2><div class="rpt-rule"></div>' +
+      '<table class="rpt-table rpt-dc"><tbody>' +
+      row('Document', spec.reportTitle, 'Organisation', spec.client.name) +
+      row('Version', 'v' + spec.version, 'Status', dc.status) +
+      row('Document owner', dc.owner, 'Approver', dc.approver || 'To be confirmed at sign-off') +
+      row('Issue date', spec.date, 'Next review', dc.nextReview) +
+      row('Classification', spec.classification, 'Prepared by', spec.preparedBy + (spec.partner && spec.partner.name ? ', ' + spec.partner.name : '')) +
+      '</tbody></table>' +
+      '<h3>Version history</h3>' +
+      '<table class="rpt-table rpt-hist"><thead><tr><th>Version</th><th>Date</th><th>Author</th><th>Description</th></tr></thead><tbody>' +
+      dc.history.map(function (h) { return '<tr><td class="rpt-idc">v' + esc(h.version) + '</td><td>' + esc(h.date) + '</td><td>' + esc(h.by || '—') + '</td><td>' + esc(h.description || '') + '</td></tr>'; }).join('') +
+      '</tbody></table>' +
+      '<p class="rpt-handling"><b>Distribution:</b> ' + esc(dc.distribution) + '. This document is classified ' + esc(spec.classification) + '. A printed or downloaded copy is uncontrolled: check the document register for the current version before relying on it.</p>' +
+      '<h3>Contents</h3><ol class="rpt-toc">' +
+      entries.map(function (e) { return '<li><a href="#' + e.id + '"><span class="rpt-toc-n">' + e.n + '</span>' + esc(e.heading) + '</a></li>'; }).join('') +
       '</ol></div>';
+  }
+  /* Kept for callers and tests that build the parts separately. */
+  function docControlPage(spec) { return frontMatterPage(spec, []); }
+  function tocPage(entries) {
+    return '<ol class="rpt-toc">' + entries.map(function (e) { return '<li><a href="#' + e.id + '">' + esc(e.heading) + '</a></li>'; }).join('') + '</ol>';
+  }
+  /* A numbered section heading, matching its contents entry. Callers
+     wrap it with its rule in .rpt-sec-head, which print CSS keeps with
+     the section's first lines rather than stranded at a page foot. */
+  function numHeading(entry, text) {
+    return '<h2><span class="rpt-num">' + (entry && entry.n ? entry.n : '') + '</span>' + esc(text) + '</h2>';
   }
 
   /* The visual dashboard page — sits right after the cover/document
@@ -1098,10 +1143,17 @@
      each already-built by one of the six chart functions above and
      composed per report type in app.js's REPORT_BUILDERS (see that
      file for which report type gets which charts). */
-  function dashboardSection(spec, id) {
+  /* A page of charts is an executive dashboard; a short opening note
+     with no charts (minutes, a record) is a summary. */
+  function dashboardHeading(spec) {
+    var d = spec.dashboard || {};
+    return d.heading || ((d.charts || []).length ? 'Executive dashboard' : 'Summary');
+  }
+  function entryFor(entries, id) { for (var i = 0; i < entries.length; i++) if (entries[i].id === id) return entries[i]; return null; }
+  function dashboardSection(spec, id, entries) {
     if (!spec.dashboard) return '';
     var charts = (spec.dashboard.charts || []).map(function (c) { return chartCard(c.figure, c.title, c.caption, c.svg); }).join('');
-    return '<div class="rpt-page" id="' + id + '"><h2>Executive dashboard</h2><div class="rpt-rule"></div>' +
+    return '<div class="rpt-page" id="' + id + '">' + '<div class="rpt-sec-head">' + numHeading(entryFor(entries || [], id), dashboardHeading(spec)) + '<div class="rpt-rule"></div></div>' +
       (spec.dashboard.intro ? '<p class="rpt-intro">' + spec.dashboard.intro + '</p>' : '') +
       charts + '</div>';
   }
@@ -1110,98 +1162,134 @@
     return (spec.sections || []).map(function (s, i) {
       var entry = entries[startIndex + i];
       var pageBreak = s.pageBreak !== false;
-      return '<div class="' + (pageBreak ? 'rpt-page' : 'rpt-flow') + '" id="' + entry.id + '"><h2>' + esc(s.heading) + '</h2><div class="rpt-rule"></div>' + s.html + '</div>';
+      return '<div class="' + (pageBreak ? 'rpt-page' : 'rpt-flow') + '" id="' + entry.id + '">' + '<div class="rpt-sec-head">' + numHeading(entry, s.heading) + '<div class="rpt-rule"></div></div>' + s.html + '</div>';
     }).join('');
   }
 
-  function methodologyPage(spec, id) {
+  function methodologyPage(spec, id, entries) {
     var m = spec.methodology || {};
     var signalsHtml = (m.signals || []).length
       ? '<ul class="rpt-plain">' + m.signals.map(function (s) { return '<li>' + esc(s.label) + ' — <b>' + (s.available ? 'available in this tenant' : 'unavailable — related checks assessed manually') + '</b></li>'; }).join('') + '</ul>'
-      : '<p class="rpt-intro">No Graph signals were used to prepare this report.</p>';
+      : '<p class="rpt-intro">No Microsoft 365 signals were used to prepare this report.</p>';
     var scansHtml = (m.scanTimestamps || []).length
       ? '<ul class="rpt-plain">' + m.scanTimestamps.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>'
       : '<p class="rpt-intro">No posture scan has been run yet.</p>';
     var coverage = m.coverage || { automatable: 0, total: 0 };
-    return '<div class="rpt-page" id="' + id + '"><h2>Methodology</h2><div class="rpt-rule"></div>' +
-      '<h3>Graph signals informing this report</h3>' + signalsHtml +
-      '<h3>Scan timestamps</h3>' + scansHtml +
-      '<h3>Capability coverage</h3><p class="rpt-intro">' + coverage.automatable + ' of ' + coverage.total + ' posture checks are automatable via Microsoft Graph in this tenant, given its current licensing. Every other check is assessed manually by the practitioner.</p>' +
+    return '<div class="rpt-page" id="' + id + '">' + '<div class="rpt-sec-head">' + numHeading(entryFor(entries || [], id), 'Methodology') + '<div class="rpt-rule"></div></div>' +
+      '<h3>Microsoft 365 signals used in this report</h3>' + signalsHtml +
+      '<h3>Scans this report draws on</h3>' + scansHtml +
+      '<h3>What the scan can check</h3><p class="rpt-intro">' + coverage.automatable + ' of ' + coverage.total + ' posture checks are automatable in this Microsoft 365 tenant, given its current licensing. Every other check is assessed by a person and recorded with its evidence.</p>' +
       '<h3>How results are scored</h3><p class="rpt-intro">' + (m.scoringNote || '') + '</p>' +
       '</div>';
   }
 
-  function signOffPage(spec, id) {
+  /* Sign-off: who prepared it, who owns it and who approves it, each
+     with a line to sign and date. A name the registers already hold is
+     printed; an unknown one is left as a line to fill in, never guessed. */
+  function signOffPage(spec, id, entries) {
     var so = spec.signOff || {};
-    return '<div class="rpt-flow" id="' + id + '"><h2>Sign-off</h2><div class="rpt-rule"></div>' +
-      '<table class="rpt-table rpt-signoff"><tbody>' +
-      '<tr><th>Prepared by</th><td>' + esc(so.preparedBy || '') + '</td><td class="rpt-signoff-line">Date: ______________</td></tr>' +
-      '<tr><th>Client approver</th><td class="rpt-signoff-line">Name: ______________</td><td class="rpt-signoff-line">Date: ______________</td></tr>' +
+    var dc = dcOf(spec);
+    var line = '<span class="rpt-signoff-line">______________________</span>';
+    var dateLine = '<span class="rpt-signoff-line">Date: ______________</span>';
+    var rows = [['Prepared by', so.preparedBy || spec.preparedBy || '']];
+    if (dc.owner && dc.owner !== (so.preparedBy || spec.preparedBy)) rows.push(['Document owner', dc.owner]);
+    rows.push(['Approved by', so.clientApprover || dc.approver || '']);
+    return '<div class="rpt-flow rpt-signoff-wrap" id="' + id + '">' + '<div class="rpt-sec-head">' + numHeading(entryFor(entries || [], id), 'Sign-off') + '<div class="rpt-rule"></div></div>' +
+      '<p class="rpt-intro">By signing, the approver confirms they have reviewed this document and that it is accurate as at the issue date.</p>' +
+      '<table class="rpt-table rpt-signoff"><thead><tr><th>Role</th><th>Name</th><th>Signature</th><th>Date</th></tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr><th>' + esc(r[0]) + '</th><td>' + (r[1] ? esc(r[1]) : '<span class="rpt-signoff-line">Name: ______________</span>') + '</td><td>' + line + '</td><td>' + dateLine + '</td></tr>'; }).join('') +
       '</tbody></table></div>';
   }
 
   function buildTocEntries(spec) {
     var entries = [];
-    if (spec.dashboard) entries.push({ id: 'sec-dashboard', heading: 'Executive dashboard' });
+    if (spec.dashboard) entries.push({ id: 'sec-dashboard', heading: dashboardHeading(spec) });
     (spec.sections || []).forEach(function (s, i) { entries.push({ id: slugify(s.heading, i), heading: s.heading }); });
     /* A practical handout (a toolbox talk) has no scan behind it to explain. */
     if (!spec.noMethodology) entries.push({ id: 'sec-methodology', heading: 'Methodology' });
     entries.push({ id: 'sec-signoff', heading: 'Sign-off' });
+    entries.forEach(function (e, i) { e.n = i + 1; });
     return entries;
   }
 
   /* accent: a validated #rrggbb string (app.js re-validates spec.client
      .brandColor before it reaches here; anything malformed falls back
-     to Checkpoint gold). Only document furniture takes the client
-     accent — section rules, KPI figures, the cover framework tag, TOC
-     hover — never the charts, whose palette is print-contrast
-     validated and stays fixed, and never the Checkpoint mast (.w2),
-     which is the producer's mark, not the client's. */
+     to a neutral corporate navy). Only document furniture takes the
+     client accent — section rules, numbers, KPI figures, the cover —
+     never the charts, whose palette is print-contrast validated and
+     stays fixed. */
+  /* Enterprise look (1.222.0): white pages, a neutral corporate type
+     stack (the client's document, so not Checkpoint's or Compliance365's
+     brand fonts), navy ink, numbered headings and ruled tables. Matches
+     the Enterprise policy layout so a client's policies and reports read
+     as one set. fontBase is kept in the signature for callers. */
   function css(fontBase, accent) {
-    return "@font-face{font-family:'Bricolage Grotesque';font-style:normal;font-weight:200 800;src:url('" + fontBase + "fonts/bricolage.woff2') format('woff2-variations')}" +
-      "@font-face{font-family:'Manrope';font-style:normal;font-weight:300 800;src:url('" + fontBase + "fonts/manrope.woff2') format('woff2')}" +
-      '@page{size:A4;margin:34mm 16mm 26mm 16mm}' +
+    var ink = '#14213D', soft = '#4A5568', line = '#D9DEE7', tint = '#F4F6F9';
+    var font = '"Segoe UI","Helvetica Neue",Arial,sans-serif';
+    return '@page{size:A4;margin:30mm 18mm 24mm 18mm}' +
       'html,body{margin:0;padding:0}' +
-      'body{font-family:Manrope,sans-serif;background:#FAF7F1;color:#0B0B0C;font-size:12.5px;line-height:1.6}' +
+      'body{font-family:' + font + ';background:#EEF1F5;color:' + ink + ';font-size:11.5px;line-height:1.6;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
       '.rpt-doc{max-width:900px;margin:0 auto;padding:28px 40px}' +
-      '.rpt-mast{display:flex;align-items:center;gap:8px;margin-bottom:28px}.rpt-mast-logo{max-height:34px;max-width:180px}.w1{font-weight:300;letter-spacing:.13em;font-size:12px}.w2{font-weight:800;color:#BE4A1E;font-size:12px}' +
-      'h1{font-family:Bricolage Grotesque,sans-serif;font-weight:500}h2{font-family:Bricolage Grotesque,sans-serif;font-weight:500;font-size:18px;margin:0 0 4px}h3{font-family:Bricolage Grotesque,sans-serif;font-weight:500;font-size:14px;margin:22px 0 8px}' +
-      '.rpt-rule{width:26px;height:1px;background:' + accent + ';margin:10px 0 18px}' +
-      '.rpt-intro{color:#4b473e;max-width:70ch}' +
+      '.rpt-mast-logo{max-height:28px;max-width:150px;object-fit:contain}' +
+      'h1,h2,h3{font-family:' + font + ';color:' + ink + '}' +
+      'h2{font-weight:600;font-size:17px;margin:0 0 4px;display:flex;align-items:baseline;gap:10px}' +
+      '.rpt-num{color:' + accent + ';font-weight:700;min-width:1.2em}.rpt-num:empty{display:none}' +
+      'h3{font-weight:600;font-size:12.5px;margin:22px 0 8px;letter-spacing:.01em}' +
+      '.rpt-rule{width:100%;height:2px;background:' + accent + ';margin:8px 0 18px}' +
+      '.rpt-intro{color:' + soft + ';max-width:78ch}' +
       '.rpt-plain{margin:6px 0 0 18px;padding:0}.rpt-plain li{margin-bottom:6px}' +
-      '.rpt-table{width:100%;border-collapse:collapse;margin-top:14px}.rpt-table th{font-size:9px;letter-spacing:.14em;text-transform:uppercase;text-align:left;padding:8px 10px;border-bottom:1px solid #0B0B0C;color:#6b675e}' +
-      '.rpt-table td{padding:9px 10px;border-bottom:1px solid rgba(11,11,12,.12);vertical-align:top}.rpt-idc{font-weight:800;font-size:11px;white-space:nowrap}' +
-      '.rpt-just{font-size:11px;color:#6b675e;font-style:italic;margin-top:4px}' +
-      '.rpt-signoff td{padding-top:24px}.rpt-signoff-line{white-space:nowrap;color:#6b675e}' +
-      '.rpt-stats{display:flex;border-top:1px solid rgba(11,11,12,.2);border-bottom:1px solid rgba(11,11,12,.2);margin:18px 0}' +
-      '.rpt-stats div{flex:1;padding:14px;border-right:1px solid rgba(11,11,12,.12)}.rpt-stats div:last-child{border-right:none}' +
-      '.rpt-stats b{display:block;font-size:24px;font-weight:800;color:' + accent + '}.rpt-stats span{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:#6b675e}' +
-      '.rpt-toc{margin:8px 0 0 0;padding:0;list-style:none}.rpt-toc li{border-bottom:1px solid rgba(11,11,12,.1);padding:9px 0}.rpt-toc a{color:#0B0B0C;text-decoration:none;font-size:13px}' +
+      '.rpt-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:11px}' +
+      '.rpt-table thead th{font-size:9px;letter-spacing:.1em;text-transform:uppercase;text-align:left;padding:8px 10px;background:' + ink + ';color:#fff;font-weight:600;border:1px solid ' + ink + '}' +
+      '.rpt-table td{padding:7px 10px;border:1px solid ' + line + ';vertical-align:top}' +
+      '.rpt-table tbody tr:nth-child(even) td{background:#FAFBFC}' +
+      '.rpt-table tbody th{text-align:left;padding:7px 10px;border:1px solid ' + line + ';background:' + tint + ';font-weight:600;font-size:10.5px;vertical-align:top}' +
+      '.rpt-idc{font-weight:700;font-size:10.5px;white-space:nowrap}' +
+      '.rpt-just{font-size:10.5px;color:' + soft + ';margin-top:4px}' +
+      '.rpt-dc th{width:17%}.rpt-dc td{width:33%}' +
+      '.rpt-handling{font-size:10.5px;color:' + soft + ';margin:14px 0 0;max-width:90ch}' +
+      '.rpt-signoff td,.rpt-signoff tbody th{padding-top:22px;padding-bottom:10px}.rpt-signoff-line{white-space:nowrap;color:#8A94A6}' +
+      '.rpt-signoff-wrap{break-inside:avoid;page-break-inside:avoid}' +
+      '.rpt-stats{display:flex;border:1px solid ' + line + ';margin:18px 0}' +
+      '.rpt-stats div{flex:1;padding:12px 14px;border-right:1px solid ' + line + '}.rpt-stats div:last-child{border-right:none}' +
+      '.rpt-stats b{display:block;font-size:22px;font-weight:700;color:' + accent + '}.rpt-stats span{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:' + soft + '}' +
+      '.rpt-toc{margin:6px 0 0 0;padding:0;list-style:none;columns:2;column-gap:28px}.rpt-toc li{border-bottom:1px solid ' + line + ';padding:7px 0;break-inside:avoid}.rpt-toc a{color:' + ink + ';text-decoration:none;font-size:12px;display:flex;gap:10px}' +
+      '.rpt-toc-n{color:' + accent + ';font-weight:700;min-width:1.6em}' +
       '.rpt-chart-card{margin-top:24px}.rpt-chart-card:first-child{margin-top:0}' +
-      '.rpt-chart-title{font-size:13px;margin:0 0 10px}' +
-      '.rpt-chart-caption{font-size:11px;color:#6b675e;font-style:italic;margin:8px 0 0;max-width:70ch}' +
+      '.rpt-chart-title{font-size:12.5px;margin:0 0 10px}' +
+      '.rpt-chart-caption{font-size:10.5px;color:' + soft + ';font-style:italic;margin:8px 0 0;max-width:78ch}' +
       '.rpt-chart-card svg{max-width:100%;height:auto;display:block}' +
-      '.rpt-cover{display:flex;flex-direction:column;min-height:210mm}' +
-      '.rpt-cover-class{align-self:flex-start;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#6b675e;border:1px solid rgba(11,11,12,.3);padding:4px 10px;border-radius:2px;margin-bottom:40px}' +
-      '.rpt-cover-mid{flex:1;display:flex;flex-direction:column;justify-content:center}' +
-      '.rpt-cover-logo{max-height:56px;max-width:220px;object-fit:contain;margin-bottom:22px}' +
-      '.rpt-cover-title{font-size:32px;margin:0 0 8px}.rpt-cover-fw{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:' + accent + ';font-weight:700}' +
-      '.rpt-cover-meta{width:100%;border-collapse:collapse;margin-top:30px}.rpt-cover-meta th{text-align:left;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:#6b675e;padding:8px 0;width:35%}.rpt-cover-meta td{padding:8px 0;font-size:13px;border-bottom:1px solid rgba(11,11,12,.12)}' +
-      '.rpt-header,.rpt-footer{display:flex;justify-content:space-between;align-items:center;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:#8b877d}' +
+      '.rpt-cover{display:flex;flex-direction:column;min-height:228mm;border-top:8px solid ' + accent + ';padding-top:26px !important}' +
+      '.rpt-cover-top{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}' +
+      '.rpt-cover-logo{max-height:64px;max-width:240px;object-fit:contain;display:block}' +
+      '.rpt-cover-wordmark{font-size:20px;font-weight:700;letter-spacing:.01em;color:' + ink + '}' +
+      '.rpt-cover-class{font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:' + accent + ';border:1px solid ' + accent + ';padding:5px 10px;font-weight:700;white-space:nowrap}' +
+      '.rpt-cover-mid{flex:1;display:flex;flex-direction:column;justify-content:center;padding:40px 0}' +
+      '.rpt-cover-fw{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:' + accent + ';font-weight:700;margin-bottom:12px}' +
+      '.rpt-cover-title{font-size:34px;line-height:1.15;font-weight:600;letter-spacing:-.01em;margin:0 0 12px;max-width:24ch}' +
+      '.rpt-cover-org{font-size:15px;color:' + soft + '}' +
+      '.rpt-cover-rule{width:64px;height:3px;background:' + accent + ';margin-top:26px}' +
+      '.rpt-cover-meta{width:100%;border-collapse:collapse;font-size:11.5px}' +
+      '.rpt-cover-meta th{text-align:left;font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:' + soft + ';padding:9px 10px 9px 0;width:17%;font-weight:600;border-top:1px solid ' + line + '}' +
+      '.rpt-cover-meta td{padding:9px 16px 9px 0;width:33%;border-top:1px solid ' + line + ';font-weight:500}' +
+      '.rpt-cover-credit{display:flex;align-items:center;gap:10px;margin-top:22px;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:' + soft + '}.rpt-cover-credit b{letter-spacing:.02em;text-transform:none;font-size:11px;color:' + ink + '}' +
+      '.rpt-header,.rpt-footer{display:flex;justify-content:space-between;align-items:center;font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#8A94A6}' +
       '.rpt-header-client{display:inline-flex;align-items:center;gap:8px}' +
       '.rpt-header-logo{max-height:16px;max-width:70px;object-fit:contain;display:block}' +
-      '.rpt-header{border-bottom:1px solid rgba(11,11,12,.15);padding:0 40px 10px;margin-bottom:6px}' +
-      '.rpt-footer{border-top:1px solid rgba(11,11,12,.15);padding:10px 40px 0}' +
+      '.rpt-header{border-bottom:1px solid ' + line + ';padding:0 40px 10px;margin-bottom:6px}' +
+      '.rpt-footer{border-top:1px solid ' + line + ';padding:10px 40px 0}' +
       '.rpt-page{page-break-before:always}.rpt-page:first-child{page-break-before:avoid}' +
       '.rpt-flow{margin-top:26px}' +
       'tr,.rpt-stats div,.rpt-cover-meta tr,.rpt-chart-card{break-inside:avoid;page-break-inside:avoid}' +
+      'thead{display:table-header-group}h2,h3,.rpt-sec-head{break-after:avoid;page-break-after:avoid}' +
+      '.rpt-sec-head + p,.rpt-sec-head + .rpt-plain,.rpt-sec-head + table tr:first-child{break-before:avoid}' +
       '@media screen{' +
         '.rpt-header,.rpt-footer{max-width:900px;margin:0 auto}' +
-        '.rpt-page{background:#fff;box-shadow:0 1px 3px rgba(11,11,12,.15);border-radius:2px;padding:34px 40px;margin:22px auto;max-width:820px}' +
+        '.rpt-page{background:#fff;box-shadow:0 1px 3px rgba(20,33,61,.15);padding:34px 44px;margin:22px auto;max-width:820px}' +
+        '.rpt-flow{background:#fff;padding:0 44px 34px;margin:-22px auto 22px;max-width:820px;box-shadow:0 1px 3px rgba(20,33,61,.15)}' +
       '}' +
       '@media print{' +
         'body{background:#fff}' +
-        '.rpt-doc{padding:0 24px}' +
+        '.rpt-doc{padding:0}' +
         '.rpt-header{display:none}' +
         '.rpt-footer{display:none}' +
       '}';
@@ -1216,7 +1304,7 @@
     return '"' + String(v == null ? '' : v).replace(/[\r\n]+/g, ' ').slice(0, 140).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/</g, '\\3c ') + '"';
   }
   function pageMarginCss(spec) {
-    var box = 'font-family:Manrope,sans-serif;font-size:7.5pt;letter-spacing:.08em;text-transform:uppercase;color:#8b877d;border-top:1px solid rgba(11,11,12,.15);padding-top:3mm;vertical-align:top';
+    var box = 'font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;font-size:7pt;letter-spacing:.02em;color:#6B7487;border-top:1px solid #D9DEE7;padding-top:3mm;vertical-align:top';
     return '@page{' +
         '@top-left{content:' + cssStr(((spec.client && spec.client.name) || '') + ' \u2014 ' + spec.reportTitle) + ';' + box.replace('border-top', 'border-bottom').replace('padding-top', 'padding-bottom').replace('vertical-align:top', 'vertical-align:bottom') + '}' +
         '@top-right{content:' + cssStr(spec.classification) + ';' + box.replace('border-top', 'border-bottom').replace('padding-top', 'padding-bottom').replace('vertical-align:top', 'vertical-align:bottom') + '}' +
@@ -1234,7 +1322,7 @@
        again when building the spec, but this engine is also handed
        specs by tests and (per the header comment) a future server-side
        renderer — so it never trusts the field either. */
-    var accent = (spec.client && /^#[0-9a-fA-F]{6}$/.test(spec.client.brandColor || '')) ? spec.client.brandColor : '#BE4A1E';
+    var accent = (spec.client && /^#[0-9a-fA-F]{6}$/.test(spec.client.brandColor || '')) ? spec.client.brandColor : '#1F3A5F';
     var entries = buildTocEntries(spec);
     var contentEntryStart = spec.dashboard ? 1 : 0;
     var headerLogo = (spec.client && spec.client.logoUrl)
@@ -1246,11 +1334,11 @@
        physical page; a counter on a fixed element cannot. */
     var footerMid = spec.footerText ? esc(spec.footerText) : esc(spec.classification);
     var footer = '<div class="rpt-footer"><span>' + esc(spec.reportTitle) + ' · v' + esc(spec.version) + '</span><span>' + footerMid + '</span><span>Generated ' + esc(spec.date) + '</span></div>';
-    var body = coverPage(spec) + docControlPage(spec) + tocPage(entries) +
-      dashboardSection(spec, 'sec-dashboard') +
+    var body = coverPage(spec) + frontMatterPage(spec, entries) +
+      dashboardSection(spec, 'sec-dashboard', entries) +
       contentSections(spec, entries, contentEntryStart) +
-      (spec.noMethodology ? '' : methodologyPage(spec, 'sec-methodology')) +
-      signOffPage(spec, 'sec-signoff');
+      (spec.noMethodology ? '' : methodologyPage(spec, 'sec-methodology', entries)) +
+      signOffPage(spec, 'sec-signoff', entries);
     return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' + css(fontBase, accent) + pageMarginCss(spec) + '</style></head><body>' +
       header + '<div class="rpt-doc">' + body + '</div>' + footer +
       '</body></html>';
