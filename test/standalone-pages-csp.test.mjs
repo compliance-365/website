@@ -22,9 +22,9 @@ for (const page of PAGES) {
     const html = read(page);
     const policy = policyOf(html);
     assert.ok(policy, 'no Content-Security-Policy meta tag');
-    const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+    const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map((m) => m[1]);
     assert.equal(scripts.length, 1, 'expected one inline script');
-    assert.equal((html.match(/<script/g) || []).length, 1, 'no other script tags');
+    assert.equal((html.match(/<script\b/gi) || []).length, 1, 'no other script tags');
     const hash = "'sha256-" + createHash('sha256').update(scripts[0], 'utf8').digest('base64') + "'";
     const scriptSrc = /script-src ([^;]*)/.exec(policy)[1].trim();
     assert.equal(scriptSrc, hash, 'update script-src in ' + page + ' to ' + hash);
@@ -38,7 +38,7 @@ for (const page of PAGES) {
     assert.match(policy, /base-uri 'none'/);
     assert.match(policy, /form-action 'none'/);
     assert.doesNotMatch(/script-src ([^;]*)/.exec(policy)[1], /unsafe|https?:|\*/);
-    assert.ok(html.indexOf('Content-Security-Policy') < html.indexOf('<script'));
+    assert.ok(html.indexOf('Content-Security-Policy') < html.search(/<script\b/i));
   });
 }
 

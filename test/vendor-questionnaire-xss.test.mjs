@@ -9,17 +9,19 @@ import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { join, extname } from 'node:path';
+import { join, extname, resolve, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 let chromium = null, skipReason = null;
 try { ({ chromium } = await import('playwright')); } catch (e) { skipReason = 'playwright is not installed'; }
-const PUBLIC_DIR = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'public');
+const PUBLIC_DIR = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 let server = null, baseUrl = '', browser = null;
 if (!skipReason) {
   server = createServer(async (req, res) => {
-    const filePath = join(PUBLIC_DIR, decodeURIComponent(req.url.split('?')[0]));
+    // Serve only files inside public/: a request path cannot climb out of it.
+    const filePath = resolve(PUBLIC_DIR, '.' + normalize('/' + decodeURIComponent(req.url.split('?')[0])));
+    if (!filePath.startsWith(PUBLIC_DIR + sep)) { res.writeHead(403); res.end(); return; }
     const st = await stat(filePath).catch(() => null);
     if (!st || st.isDirectory()) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'Content-Type': MIME[extname(filePath)] || 'application/octet-stream' });
