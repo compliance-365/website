@@ -10253,6 +10253,179 @@
     return { groups: groups, totals: tot, line: line };
   }
 
+  /* ===== Supplier assurance (1.222.0) =====
+     How much each supplier matters against how well its security is
+     known. Five checks per supplier, each ok, due (needs attention
+     soon), gap or na (does not apply to this supplier):
+       review        the periodic supplier review is current
+       cert          a certification is on record and has not expired
+       questionnaire the security questionnaire has come back clean
+       contract      a contract with security terms is in place
+       dpa           a data processing agreement, where personal
+                     information is handled
+     Proportionate: a Low supplier is not asked for a certificate,
+     questionnaire or contract, and no supplier without personal
+     information needs a DPA. assurance is the share of the checks that
+     apply which are met (a "due" counts half). zone puts each supplier
+     in one of four boxes: focus (Critical or High with under 60%
+     assurance), assured (Critical or High, 60% or more), check (Medium
+     or Low under 60%) and fine. today is YYYY-MM-DD. */
+  var SUPPLIER_CRIT_RANK = { Critical: 4, High: 3, Medium: 2, Low: 1 };
+  var SUPPLIER_CHECKS = [
+    { key: 'review', label: 'Review' }, { key: 'cert', label: 'Certificate' },
+    { key: 'questionnaire', label: 'Questionnaire' }, { key: 'contract', label: 'Contract' }, { key: 'dpa', label: 'DPA' }
+  ];
+  function supplierAssurance(vendors, today) {
+    var plural = function (n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); };
+    var items = (vendors || []).filter(Boolean).map(function (v) {
+      var rank = SUPPLIER_CRIT_RANK[v.criticality] || 2;
+      var major = rank >= 3, low = rank === 1;
+      var c = {};
+      var due = v.nextReviewDue ? daysBetweenDateStr(today, String(v.nextReviewDue).slice(0, 10)) : null;
+      if (due !== null && due < 0) c.review = { state: 'gap', note: 'Review overdue by ' + plural(-due, 'day') };
+      else if (v.reviewStatus === 'Reviewed') c.review = due !== null && due <= 30 ? { state: 'due', note: 'Review due in ' + plural(due, 'day') } : { state: 'ok', note: 'Reviewed' };
+      else if (v.reviewStatus === 'In progress') c.review = { state: 'due', note: 'Review in progress' };
+      else c.review = { state: 'gap', note: 'Not reviewed yet' };
+      var exp = v.certExpiryDate ? daysBetweenDateStr(today, String(v.certExpiryDate).slice(0, 10)) : null;
+      if (exp !== null && exp < 0) c.cert = { state: 'gap', note: 'Certificate expired ' + plural(-exp, 'day') + ' ago' };
+      else if (exp !== null && exp <= 60) c.cert = { state: 'due', note: 'Certificate expires in ' + plural(exp, 'day') };
+      else if (exp !== null || String(v.certifications || '').trim()) c.cert = { state: 'ok', note: String(v.certifications || 'Certificate current') };
+      else c.cert = low ? { state: 'na', note: 'Not needed for a Low supplier' } : major ? { state: 'gap', note: 'No certification recorded' } : { state: 'na', note: 'No certification recorded' };
+      var qs = v.questionnaireStatus || 'Not sent';
+      var qGaps = qs === 'Received' ? supplierQuestionnaireGaps(v.questionnaireAnswers).length : 0;
+      if (qs === 'Received') c.questionnaire = qGaps ? { state: 'due', note: plural(qGaps, 'gap') + ' in the answers' } : { state: 'ok', note: 'Answered, no gaps' };
+      else if (qs === 'Sent') c.questionnaire = { state: 'due', note: 'Waiting for answers' };
+      else c.questionnaire = low ? { state: 'na', note: 'Not needed for a Low supplier' } : { state: 'gap', note: 'Not sent' };
+      c.contract = v.contract ? { state: 'ok', note: 'Security terms in contract' } : low ? { state: 'na', note: 'Not needed for a Low supplier' } : { state: 'gap', note: 'No contract with security terms recorded' };
+      c.dpa = !vendorHandlesPersonalData(v) ? { state: 'na', note: 'No personal information' } : v.dpa ? { state: 'ok', note: 'Agreement in place' } : { state: 'gap', note: 'Personal information, no agreement' };
+      var applies = 0, score = 0, gaps = [];
+      SUPPLIER_CHECKS.forEach(function (k) {
+        var s = c[k.key].state;
+        if (s === 'na') return;
+        applies++;
+        if (s === 'ok') score += 1; else if (s === 'due') score += 0.5;
+        if (s === 'gap') gaps.push(c[k.key].note);
+      });
+      var pct = applies ? Math.round(score / applies * 100) : 100;
+      var zone = major ? (pct < 60 ? 'focus' : 'assured') : (pct < 60 ? 'check' : 'fine');
+      return { id: v.id, name: v.name || v.id, criticality: v.criticality || 'Medium', rank: rank, checks: c, pct: pct, zone: zone, gaps: gaps };
+    });
+    var ZORDER = { focus: 0, check: 1, assured: 2, fine: 3 };
+    items.sort(function (a, b) { return ZORDER[a.zone] - ZORDER[b.zone] || b.rank - a.rank || a.pct - b.pct || String(a.id).localeCompare(String(b.id)); });
+    var focus = items.filter(function (i) { return i.zone === 'focus'; });
+    var overdue = items.filter(function (i) { return i.checks.review.state === 'gap' && /overdue/.test(i.checks.review.note); }).length;
+    var line = !items.length ? 'No suppliers yet.'
+      : focus.length ? plural(focus.length, 'Critical or High supplier') + ' with little assurance: ' + focus.slice(0, 3).map(function (i) { return i.name; }).join(', ') + (focus.length > 3 ? ' and ' + (focus.length - 3) + ' more' : '') + '. Start there.'
+      : 'Every Critical and High supplier has good assurance.';
+    if (items.length && overdue) line += ' ' + plural(overdue, 'review') + ' overdue.';
+    var counts = { focus: 0, assured: 0, check: 0, fine: 0 };
+    items.forEach(function (i) { counts[i.zone]++; });
+    return { items: items, counts: counts, line: line, checks: SUPPLIER_CHECKS };
+  }
+
+  /* The supplier dates that matter in the year ahead, on one line:
+     each review falling due and each certificate expiring, plus any
+     already past (overdue). days is from today; x places it from 0
+     (90 days ago or earlier) to 1 (a year ahead). */
+  function supplierTimeline(vendors, today) {
+    var out = [];
+    (vendors || []).forEach(function (v) {
+      if (!v) return;
+      [['review', v.nextReviewDue, 'Review due'], ['cert', v.certExpiryDate, 'Certificate expires']].forEach(function (k) {
+        if (!k[1]) return;
+        var d = String(k[1]).slice(0, 10), days = daysBetweenDateStr(today, d);
+        if (days > 365) return;
+        out.push({ id: v.id, name: v.name || v.id, kind: k[0], label: k[2], date: d, days: days, overdue: days < 0,
+          x: Math.max(0, Math.min(1, (days + 90) / 455)), criticality: v.criticality || '' });
+      });
+    });
+    out.sort(function (a, b) { return a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)); });
+    return { points: out, todayX: 90 / 455 };
+  }
+
+  /* ===== Framework portfolio (1.222.0) =====
+     One tile per framework for the Frameworks page. items:
+     [{ fw, name, tag, on, rows, total }] where rows are that
+     framework's visible control rows (when on) and total is how many
+     controls the framework has. For a framework that is switched on:
+     controls in place, in progress and not started out of the
+     applicable ones. For one that is off: its head start, the share of
+     its controls that controls already in place in the frameworks that
+     ARE on map to (sources: [{ app, st, mapsTo }] across the on
+     frameworks). Honest about the denominator: head start is over the
+     framework's whole control set, not just the mapped ones. */
+  function frameworkPortfolio(items, sources) {
+    var hit = {}, mapped = {};
+    (sources || []).forEach(function (c) {
+      if (!c || !c.app) return;
+      parseMapTokens(c.mapsTo).forEach(function (t) {
+        (mapped[t.fw] = mapped[t.fw] || {})[t.code] = true;
+        if (c.st === 'Implemented') (hit[t.fw] = hit[t.fw] || {})[t.code] = true;
+      });
+    });
+    var tiles = (items || []).map(function (it) {
+      if (it.on) {
+        var app = (it.rows || []).filter(function (c) { return c.app; });
+        var done = app.filter(function (c) { return c.st === 'Implemented'; }).length;
+        var prog = app.filter(function (c) { return c.st === 'In progress'; }).length;
+        var pct = app.length ? (done === app.length ? 100 : Math.min(99, Math.round(done / app.length * 100))) : 0;
+        return { fw: it.fw, name: it.name, tag: it.tag || '', on: true, applicable: app.length, done: done, progress: prog, todo: app.length - done - prog,
+          pct: pct, pctProgress: app.length ? Math.round(prog / app.length * 100) : 0 };
+      }
+      var total = it.total || 0;
+      var covered = Object.keys(hit[it.fw] || {}).length;
+      var linked = Object.keys(mapped[it.fw] || {}).length;
+      if (total) { covered = Math.min(covered, total); linked = Math.min(linked, total); }
+      return { fw: it.fw, name: it.name, tag: it.tag || '', on: false, total: total, covered: covered, linked: linked,
+        headStart: total ? Math.round(covered / total * 100) : null };
+    });
+    var on = tiles.filter(function (t) { return t.on && t.applicable; }).slice().sort(function (a, b) { return b.pct - a.pct; });
+    var off = tiles.filter(function (t) { return !t.on && t.covered; }).slice().sort(function (a, b) { return (b.headStart || 0) - (a.headStart || 0) || b.covered - a.covered; });
+    var nOn = tiles.filter(function (t) { return t.on; }).length;
+    var line = nOn + ' framework' + (nOn === 1 ? '' : 's') + ' switched on.' +
+      (on.length ? ' Closest to ready: ' + on[0].name + ' (' + on[0].pct + '%).' : '') +
+      (on.length > 1 ? ' Furthest behind: ' + on[on.length - 1].name + ' (' + on[on.length - 1].pct + '%).' : '') +
+      (off.length ? ' Biggest head start if added: ' + off[0].name + ', ' + (off[0].total ? off[0].covered + ' of its ' + off[0].total + ' controls' : off[0].covered + ' of its controls') + ' already covered.' : '');
+    return { tiles: tiles, line: line, closest: on[0] || null, nextBest: off[0] || null };
+  }
+
+  /* ===== Evidence freshness (1.222.0) =====
+     How long since each control in place was last checked. Bands are
+     fixed at 30, 60 and 90 days so the picture reads the same in every
+     tenant; whether a control is DUE comes from the organisation's own
+     re-check interval (controlReviewStatus(), cadenceDays). rows are
+     the framework's visible control rows. */
+  var FRESH_BANDS = [
+    { key: 'fresh', label: 'Checked in the last 30 days' }, { key: 'aging', label: '31 to 60 days' },
+    { key: 'old', label: '61 to 90 days' }, { key: 'stale', label: 'Over 90 days' }, { key: 'never', label: 'Never checked' }
+  ];
+  function evidenceFreshness(rows, today, cadenceDays) {
+    var cadence = (cadenceDays == null || cadenceDays === '' || isNaN(Number(cadenceDays))) ? 90 : Number(cadenceDays);
+    var counts = { fresh: 0, aging: 0, old: 0, stale: 0, never: 0 };
+    var tiles = [], due = 0, soon = 0, noEvidence = 0;
+    (rows || []).forEach(function (c) {
+      if (!c || !c.app || c.st !== 'Implemented') return;
+      var age = c.verified ? daysBetweenDateStr(String(c.verified).slice(0, 10), today) : null;
+      var band = age === null ? 'never' : age <= 30 ? 'fresh' : age <= 60 ? 'aging' : age <= 90 ? 'old' : 'stale';
+      counts[band]++;
+      var st = controlReviewStatus(c, today, cadence);
+      if (st.due) due++;
+      else if (age !== null && age > cadence - 30) soon++;
+      if (!c.evidenceUrl) noEvidence++;
+      tiles.push({ id: c.id, title: c.t || '', age: age, band: band, due: st.due, noEvidence: !c.evidenceUrl });
+    });
+    tiles.sort(function (a, b) { return (b.age === null ? 1e9 : b.age) - (a.age === null ? 1e9 : a.age) || String(a.id).localeCompare(String(b.id)); });
+    var total = tiles.length;
+    var pct = function (n) { return total ? Math.round(n / total * 100) : 0; };
+    var bands = FRESH_BANDS.map(function (b) { return { key: b.key, label: b.label, n: counts[b.key], pct: pct(counts[b.key]) }; });
+    var line = !total ? 'No controls in place yet, so nothing to keep fresh.'
+      : total + ' control' + (total === 1 ? '' : 's') + ' in place. ' + counts.fresh + ' checked in the last 30 days' +
+        (counts.stale ? ', ' + counts.stale + ' not checked for over 90 days' : '') +
+        (counts.never ? ', ' + counts.never + ' never checked' : '') + '. ' +
+        'Your re-check interval is ' + cadence + ' days: ' + (due ? due + ' due now' : 'none due now') + (soon ? ', ' + soon + ' more in the next 30 days' : '') + '.';
+    return { total: total, bands: bands, counts: counts, due: due, soon: soon, noEvidence: noEvidence, cadence: cadence, tiles: tiles, oldest: tiles.slice(0, 5), line: line };
+  }
+
   /* Road to certification (1.217.0): the milestones between where the
      organisation started and its next certification body audit, on one
      line. Before certification it is the plan's milestones
@@ -17423,7 +17596,7 @@
     suggestedExclusions: suggestedExclusions, suggestedJustification: suggestedJustification, exclusionConflicts: exclusionConflicts, exclusionsStatement: exclusionsStatement,
     ASSET_RETIRE_REASONS: ASSET_RETIRE_REASONS, ASSET_DISPOSAL_METHODS: ASSET_DISPOSAL_METHODS,
     retirementGaps: retirementGaps, retiredAssets: retiredAssets, parseRetirement: parseRetirement,
-    departedOwners: departedOwners, registerReviewQueue: registerReviewQueue, recordHistory: recordHistory, evidenceTargets: evidenceTargets, evidenceCheckIssues: evidenceCheckIssues, isSharePointUrl: isSharePointUrl, seededPick: seededPick, mockAudit: mockAudit, riskTreatmentProgress: riskTreatmentProgress, riskHeatPair: riskHeatPair, riskJourney: riskJourney, cellSpread: cellSpread, controlMap: controlMap, certRoad: certRoad, actionsAtAGlance: actionsAtAGlance, riskTarget: riskTarget, riskRerateProposal: riskRerateProposal, actionOwnerLoad: actionOwnerLoad, riskNeedsReassessment: riskNeedsReassessment, registerTidy: registerTidy, vendorHandlesPersonalData: vendorHandlesPersonalData, vendorCriticalityFromTier: vendorCriticalityFromTier, VENDOR_REVIEW_MONTHS: VENDOR_REVIEW_MONTHS, vendorNextReview: vendorNextReview, normaliseVendorName: normaliseVendorName, vendorCandidates: vendorCandidates, matchOwners: matchOwners, fuzzyOwnerMatch: fuzzyOwnerMatch, BUSINESS_RISKS: BUSINESS_RISKS, BUSINESS_RISK_OF: BUSINESS_RISK_OF, businessRiskKeyFor: businessRiskKeyFor, businessRiskDef: businessRiskDef, isBusinessRisk: isBusinessRisk, riskFindings: riskFindings, groupProposals: groupProposals, groupExistingRisks: groupExistingRisks, registerSizeAfterGrouping: registerSizeAfterGrouping, checkHeadline: checkHeadline, scanFixFirst: scanFixFirst,
+    departedOwners: departedOwners, registerReviewQueue: registerReviewQueue, recordHistory: recordHistory, evidenceTargets: evidenceTargets, evidenceCheckIssues: evidenceCheckIssues, isSharePointUrl: isSharePointUrl, seededPick: seededPick, mockAudit: mockAudit, riskTreatmentProgress: riskTreatmentProgress, riskHeatPair: riskHeatPair, riskJourney: riskJourney, cellSpread: cellSpread, controlMap: controlMap, certRoad: certRoad, supplierAssurance: supplierAssurance, supplierTimeline: supplierTimeline, SUPPLIER_CHECKS: SUPPLIER_CHECKS, frameworkPortfolio: frameworkPortfolio, evidenceFreshness: evidenceFreshness, FRESH_BANDS: FRESH_BANDS, actionsAtAGlance: actionsAtAGlance, riskTarget: riskTarget, riskRerateProposal: riskRerateProposal, actionOwnerLoad: actionOwnerLoad, riskNeedsReassessment: riskNeedsReassessment, registerTidy: registerTidy, vendorHandlesPersonalData: vendorHandlesPersonalData, vendorCriticalityFromTier: vendorCriticalityFromTier, VENDOR_REVIEW_MONTHS: VENDOR_REVIEW_MONTHS, vendorNextReview: vendorNextReview, normaliseVendorName: normaliseVendorName, vendorCandidates: vendorCandidates, matchOwners: matchOwners, fuzzyOwnerMatch: fuzzyOwnerMatch, BUSINESS_RISKS: BUSINESS_RISKS, BUSINESS_RISK_OF: BUSINESS_RISK_OF, businessRiskKeyFor: businessRiskKeyFor, businessRiskDef: businessRiskDef, isBusinessRisk: isBusinessRisk, riskFindings: riskFindings, groupProposals: groupProposals, groupExistingRisks: groupExistingRisks, registerSizeAfterGrouping: registerSizeAfterGrouping, checkHeadline: checkHeadline, scanFixFirst: scanFixFirst,
     isRetryableGraphStatus: isRetryableGraphStatus, graphRetryDelayMs: graphRetryDelayMs,
     parseReviewInputs: parseReviewInputs, serializeReviewInputs: serializeReviewInputs,
     isDevBypassActive: isDevBypassActive,
