@@ -131,10 +131,10 @@ if (!skipReason) {
     // resolves outside it and is refused.
     const root = resolve(PUBLIC_DIR);
     let filePath = resolve(root, '.' + decodeURIComponent(req.url.split('?')[0]));
+    if (filePath.endsWith(sep)) filePath = resolve(filePath, 'index.html');
     if (!filePath.startsWith(root + sep)) { res.writeHead(403); res.end(); return; }
-    let st = await stat(filePath).catch(() => null);
-    if (st && st.isDirectory()) { filePath = join(filePath, 'index.html'); st = await stat(filePath).catch(() => null); }
-    if (!st) { res.writeHead(404); res.end(); return; }
+    const st = await stat(filePath).catch(() => null);
+    if (!st || !st.isFile()) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'Content-Type': MIME[extname(filePath)] || 'application/octet-stream' });
     res.end(await readFile(filePath));
   });
