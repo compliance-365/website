@@ -3086,7 +3086,7 @@ function showModal(opts) {
       signals: signals,
       scanTimestamps: scanTimestamps,
       coverage: automatableCheckCount(),
-      scoringNote: 'Each posture check resolves to <b>Pass</b>, <b>Review</b> or <b>Fail</b> from a live Microsoft Graph signal where this tenant’s licensing allows it, or <b>Manual</b> where it doesn’t (see capability coverage above) — a Manual result is never silently counted as a pass. Statement of Applicability status (Implemented / In progress / Not started) is self-reported by the practitioner; only controls with a linked evidence document are treated as evidence-backed rather than self-reported alone, and reports call this distinction out explicitly wherever it matters (see the Audit Readiness Report’s “Implemented without linked evidence” section).'
+      scoringNote: 'Each posture check is marked <b>Pass</b>, <b>Review</b> or <b>Fail</b> from a live reading of the Microsoft 365 tenant where its licensing allows, or <b>Manual</b> where it does not. A Manual check is never counted as a pass. Control status in the Statement of Applicability (Implemented, In progress, Not started) is recorded by the people responsible for each control. A control counts as evidence-backed only when evidence is linked to it, and reports say so wherever the difference matters (for example, the readiness report lists controls marked Implemented that have no linked evidence).'
     };
   }
 
@@ -3485,8 +3485,16 @@ function showModal(opts) {
           { heading: 'Decisions, changes and resources (Clause 9.3.3)', html: outHtml, pageBreak: false },
           { heading: 'Actions agreed', pageBreak: false, html: acts.length ? '<table class="rpt-table"><thead><tr><th>ID</th><th>Action</th><th>Owner</th><th>Due</th><th>Status</th></tr></thead><tbody>' +
             acts.map(function (a) { return '<tr><td class="rpt-idc">' + esc(a.id) + '</td><td>' + esc(a.title) + '</td><td>' + esc(a.owner || '') + '</td><td>' + (a.due ? fmtDateY(a.due) : '') + '</td><td>' + esc(actionStatusLabel(a.status)) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p>No actions raised.</p>' },
-          { heading: 'Approval', pageBreak: false, html: '<table class="rpt-table"><tbody><tr><td style="width:35%"><b>Approved by (top management)</b></td><td style="height:48px">' + esc(rec.signedOffBy || '') + '</td></tr><tr><td><b>Date</b></td><td>' + (rec.signedOffDate ? esc(fmtDateY(rec.signedOffDate)) : '') + '</td></tr></tbody></table>' }
-        ])
+        ]),
+        /* Approval by top management is the sign-off block at the end,
+           filled from the review's own sign-off when it has one. Minutes
+           record a meeting, so no scan methodology appendix. */
+        noMethodology: true,
+        docControl: {
+          owner: rec.chair || '',
+          approver: rec.signedOffBy || '',
+          status: rec.signedOffBy ? 'Approved by top management' + (rec.signedOffDate ? ' on ' + fmtDateY(rec.signedOffDate) : '') : 'Awaiting approval by top management'
+        }
       };
     },
 
@@ -4090,7 +4098,8 @@ function showModal(opts) {
             { figure: 2, title: 'Control status by theme', caption: 'Implementation mix across ' + fwLabel + '’s own theme/category grouping.', svg: RC.stackedBars(themeGroupsFor(activeFw, fwControls), CONTROL_STATUS_LEGEND) }
           ]
         },
-        sections: [soaDocumentControlSection(activeFw), { heading: 'Control applicability', html: tableHtml, pageBreak: true }]
+        sections: [soaDocumentControlSection(activeFw), { heading: 'Control applicability', html: tableHtml, pageBreak: true }],
+        docControl: soaReportDocControl(activeFw)
       };
     },
 
@@ -4380,7 +4389,14 @@ function showModal(opts) {
       var ownWork = wp.clauses.concat(wp.controls).filter(function (r) { return r.flags.some(function (f) { return /^Auditor owns/.test(f); }); }).length;
 
       var sections = [];
-      sections.push({ heading: 'How to use this workpack', pageBreak: true, html:
+      if (a.status === 'Completed') sections.push({ heading: 'Audit scope and criteria', pageBreak: true, html:
+        '<table class="rpt-table"><tbody>' +
+        [['Audit', a.id], ['Scope', a.scope || ''], ['Audit criteria', fwLabel + ', and the organisation\u2019s own management system documents'], ['Auditor', a.auditor || 'Unassigned'],
+         ['Planned', a.planned ? fmtDateY(a.planned) : '\u2014'], ['Completed', a.completed ? fmtDateY(a.completed) : 'In progress'],
+         ['Method', 'Each item in scope was examined against the records and evidence held for it, and a result recorded: conforms, nonconformity or opportunity for improvement.']]
+          .map(function (k) { return '<tr><th style="width:24%">' + esc(k[0]) + '</th><td>' + esc(k[1]) + '</td></tr>'; }).join('') +
+        '</tbody></table>' });
+      else sections.push({ heading: 'How to use this workpack', pageBreak: true, html:
         '<p class="rpt-intro">Audit ' + esc(a.id) + ': ' + esc(a.scope) + '. Auditor: ' + esc(a.auditor || 'Unassigned') + '. Planned ' + fmtDateY(a.planned) + '.</p>' +
         '<ul class="rpt-plain">' +
         '<li>Each row lists what Checkpoint already holds: status, owner and the linked evidence. Examine the evidence, then record a result: C (conforms), NC (nonconformity) or OFI (opportunity for improvement).</li>' +
@@ -4427,6 +4443,11 @@ function showModal(opts) {
 
       return {
         title: (a.status === 'Completed' ? 'Internal audit report — ' : 'Internal audit workpack — ') + a.id,
+        /* The auditor owns the audit record; top management receives it. */
+        docControl: {
+          owner: a.auditor || '',
+          status: a.status === 'Completed' ? 'Final: audit completed' + (a.completed ? ' ' + fmtDateY(a.completed) : '') : 'Working copy: audit in progress'
+        },
         dashboard: {
           intro: wp.clauses.length + ' clause' + (wp.clauses.length === 1 ? '' : 's') + ' and ' + wp.controls.length + ' control' + (wp.controls.length === 1 ? '' : 's') + ' in scope. ' + (flaggedClauses + flaggedControls) + ' flagged to look at first, ' + wp.followUps.length + ' open finding' + (wp.followUps.length === 1 ? '' : 's') + ' to follow up.',
           charts: [
@@ -13379,6 +13400,20 @@ function showModal(opts) {
       noMethodology: !!parts.noMethodology,
       signOff: { preparedBy: practitioner, clientApprover: '' }
     };
+    /* Owner, approver, review date and version history for the
+       document control page. A report type can override any of them
+       (the SoA reports its own approval). */
+    var pdc = parts.docControl || {};
+    spec.docControl = window.CheckpointLib.reportDocControl({
+      type: type, version: version, dateIso: spec.dateIso, date: today, preparedBy: practitioner,
+      owner: pdc.owner || (secReviewSetup() || {}).owner || '',
+      approver: pdc.approver || (S.settings && S.settings.topManagementApprover) || '',
+      status: pdc.status || '',
+      reviewMonths: S.settings && S.settings.documentReviewMonths,
+      auditLog: S.auditLog || [], fmt: longDocDate
+    });
+    if (pdc.history && pdc.history.length) spec.docControl.history = pdc.history;
+    spec.signOff.clientApprover = spec.docControl.approver;
 
     return { spec: spec, html: window.ReportEngine.buildReport(spec), parts: parts, activeFw: activeFw, version: version };
   }
@@ -15157,9 +15192,19 @@ function showModal(opts) {
       'Draft of version ' + st.nextVersion + '. Version ' + st.latest.version + ' was approved by ' + st.latest.by + ' on ' + fmtDateY(st.latest.date) + '; ' + st.diff.total + ' change' + (st.diff.total === 1 ? '' : 's') + ' since: ' + st.lines.join('; ') + '.';
     var hist = st.history.length ? '<table class="rpt-table"><thead><tr><th>Version</th><th>Approved by</th><th>Date</th><th>What changed</th></tr></thead><tbody>' +
       st.history.map(function (v) { return '<tr><td>' + v.version + '</td><td>' + esc(v.by) + '</td><td>' + esc(fmtDateY(v.date)) + '</td><td>' + esc((v.changes || []).join('; ')) + (v.note ? '<div class="rpt-just">' + esc(v.note) + '</div>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '';
-    return { heading: 'Document control', pageBreak: false, html: '<p class="rpt-plain"><b>Status:</b> ' + esc(status) + '</p>' + hist };
+    return { heading: 'Approval status and changes', pageBreak: false, html: '<p class="rpt-plain"><b>Status:</b> ' + esc(status) + '</p>' + hist };
   }
 
+  /* The SoA's status and approver on its document control page come
+     from its own approval record, not the report-wide defaults. */
+  function soaReportDocControl(fw) {
+    var st = soaApprovalFor(fw);
+    if (!st.latest) return { status: 'Draft: not yet approved' };
+    return {
+      status: st.current ? 'Approved (version ' + st.latest.version + ')' : 'Draft of version ' + st.nextVersion + ' (version ' + st.latest.version + ' approved)',
+      approver: st.latest.by
+    };
+  }
   function soaApprovalFor(fw) {
     var L = window.CheckpointLib;
     return L.soaApprovalState((S.settings && S.settings.soaApprovals) || '[]', fw, L.soaSnapshot(frameworkVisibleRows(fw)));
@@ -26505,7 +26550,7 @@ function showModal(opts) {
         clientLabel: clientDisplayLabel('This organisation'), owner: (doc && doc.owner) || '',
         reviewDate: (doc && doc.nextReview) ? fmtDocDate(doc.nextReview) : '', approved: docStatusOf(doc || {}) === 'Approved',
         generatedDate: generatedDate,
-        brandColor: clientBrandColor() || '',
+        brandColor: clientBrandColor() || '', logoUrl: (S.settings && S.settings.clientLogoUrl) || '',
         version: (doc && doc.version) || '', approvedBy: (doc && doc.approvedBy) || '',
         classification: (doc && doc.classification) || 'Internal',
         banner: 'Uncontrolled copy — exported for offline editing. Changes made here are not tracked and will not survive regeneration.',
@@ -33619,7 +33664,7 @@ function showModal(opts) {
             var bytes = window.CheckpointLib.buildPolicyDocx(c, Object.assign({
               clientLabel: clientDisplayLabel('This organisation'), owner: d.owner || '',
               reviewDate: d.nextReview ? fmtDocDate(d.nextReview) : '', approved: docStatusOf(d) === 'Approved',
-              generatedDate: generatedDate, brandColor: clientBrandColor() || '',
+              generatedDate: generatedDate, brandColor: clientBrandColor() || '', logoUrl: (S.settings && S.settings.clientLogoUrl) || '',
               version: d.version || '', approvedBy: d.approvedBy || '',
               classification: d.classification || 'Internal', banner: banner, layout: policyTemplateLayout()
             }, docControlFor(d.name, d)));

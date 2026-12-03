@@ -23,6 +23,24 @@ window.CHECKPOINT_CHANGELOG = [
     ]
   },
   {
+    version: '1.223.0',
+    date: '2026-12-04',
+    entries: [
+      'Client documents now look like the client\u2019s own. Every report (the Statement of Applicability, risk treatment plan, management review minutes, internal audit report, Stage 1 pack, board summary and the rest) opens with a cover carrying the client\u2019s logo and brand colour. The Compliance365 mark no longer appears on a client\u2019s document; a delivering firm set in Settings shows as a small \u201cPrepared by\u201d credit instead.',
+      'Without a brand colour, documents use a neutral navy rather than Checkpoint\u2019s orange, and reports use the same plain corporate type as the Enterprise policy layout, so a client\u2019s policies and reports read as one set.',
+      'A proper document control page on every report: document, version, status, document owner, approver, issue date, next review, classification and who prepared it, then the version history from the reports actually issued, how the copy is handled, and a numbered contents list.',
+      'Living documents (the SoA, risk treatment plan, records of processing and similar) show their next review date from the document review interval you set in Settings. Records of a point in time (minutes, audit reports, board summaries) say a review does not apply, rather than leaving a blank.',
+      'Section headings are numbered to match the contents, tables have header rows that repeat across pages, and a heading no longer sits alone at the foot of a page.',
+      'The sign-off table now has Role, Name, Signature and Date for the person who prepared it, the document owner and the approver. Names Checkpoint already holds (your ISMS owner and top management approver) are printed; anything unknown is left as a line to fill in.',
+      'The SoA shows its own approval on the cover and document control page (approved, or draft of the next version), and its approval history section is renamed so it no longer repeats \u201cDocument control\u201d.',
+      'Management review minutes: the approval is the sign-off table at the end, filled from the review\u2019s own top management sign-off, instead of a second blank approval box. The scan methodology appendix is gone from minutes, where it did not belong.',
+      'Internal audit report: once an audit is completed, the \u201cHow to use this workpack\u201d instructions are replaced by the audit\u2019s scope, criteria, auditor, dates and method. The auditor is the document owner.',
+      'A report that is mainly a short note, such as minutes, opens with \u201cSummary\u201d instead of \u201cExecutive dashboard\u201d. The methodology appendix is in plainer words.',
+      'Word exports of policies (Enterprise layout) now carry the client\u2019s logo on the cover (PNG or JPEG), a running header with the classification and title on every page, and roomier tables.',
+      'Policy wording: exceptions and compensating controls are reviewed at the interval you set for risk reviews (currently quarterly, unless you have changed it) instead of a fixed \u201cannually\u201d. The Information Security Policy keeps its ISMS statement short and lists the current objectives in its explanation, instead of one long bold paragraph.'
+    ]
+  },
+  {
     version: '1.222.0',
     date: '2026-12-04',
     entries: [
