@@ -3,6 +3,11 @@ on:
   push:
     branches: [ "main" ]
   workflow_dispatch:
+  # Once each weekday, after the ECB publishes its reference rates
+  # (about 16:00 CET), so Checkpoint's currency toggle uses that day's
+  # rates. See scripts/fetch-fx-rates.mjs.
+  schedule:
+    - cron: "30 16 * * 1-5"
 permissions:
   contents: read
   pages: write
@@ -55,6 +60,11 @@ jobs:
           node -e "try{console.log(require('./package.json').scripts)}catch(e){console.error('No package.json?')}"
           npx astro --version || true
           npm ls @astrojs/sitemap || true
+
+      - name: Refresh exchange rates for Checkpoint (ECB daily reference rates)
+        # Never fails the build: on any error the committed placeholder
+        # (or nothing new) is kept and the app says which date it has.
+        run: node scripts/fetch-fx-rates.mjs
 
       - name: Write module keys for premium content pack encryption
         # build-content-packs.mjs (below) reads a FILE at tools/module-keys.json,

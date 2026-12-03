@@ -4054,6 +4054,72 @@
     return Math.round(n / mag) * mag;
   }
 
+  /* Currencies the financial figures can be entered and shown in. AUD
+     is the default (Checkpoint's clients are Australian). Figures are
+     entered in the organisation's own currency (finScale.currency);
+     anyone viewing can switch the display to another, converted at the
+     European Central Bank's daily reference rate (fxConvert below). */
+  var FINANCIAL_CURRENCIES = {
+    AUD: { symbol: '$', name: 'Australian dollars' },
+    USD: { symbol: 'US$', name: 'US dollars' },
+    GBP: { symbol: '\u00a3', name: 'British pounds' }
+  };
+  function financialCurrency(code) {
+    code = String(code || '').toUpperCase();
+    return FINANCIAL_CURRENCIES[code] ? code : 'AUD';
+  }
+
+  /* Exchange rates, as fx-rates.json carries them: the ECB's daily
+     reference rates, which are quoted per euro.
+     { date: 'YYYY-MM-DD', source: 'ECB', base: 'EUR', rates: { AUD, USD, GBP } }
+     Anything malformed (or the empty file shipped before the first
+     fetch) returns null, and the app offers no conversion rather than
+     a guessed rate. */
+  function parseFxRates(o) {
+    if (typeof o === 'string') { try { o = JSON.parse(o); } catch (e) { return null; } }
+    if (!o || typeof o !== 'object' || o.base !== 'EUR' || !/^\d{4}-\d{2}-\d{2}$/.test(String(o.date || ''))) return null;
+    var r = o.rates || {}, out = {};
+    var ok = Object.keys(FINANCIAL_CURRENCIES).every(function (c) {
+      var v = Number(r[c]);
+      if (!isFinite(v) || v <= 0) return false;
+      out[c] = v; return true;
+    });
+    return ok ? { date: o.date, source: o.source || 'ECB', base: 'EUR', rates: out } : null;
+  }
+
+  /* How many `to` one `from` buys, through the euro (ECB cross rate).
+     1 when the currencies match; null when there are no usable rates. */
+  function fxRate(from, to, fx) {
+    from = financialCurrency(from); to = financialCurrency(to);
+    if (from === to) return 1;
+    fx = parseFxRates(fx);
+    if (!fx) return null;
+    return fx.rates[to] / fx.rates[from];
+  }
+  function fxConvert(amount, from, to, fx) {
+    var r = fxRate(from, to, fx);
+    return r == null ? null : (Number(amount) || 0) * r;
+  }
+
+  /* The ECB's eurofxref-daily.xml, reduced to the fx-rates.json shape
+     for the currencies Checkpoint offers. Used by the build step that
+     refreshes the rates (scripts/fetch-fx-rates.mjs); kept here so the
+     parsing is unit-tested. Returns null unless every currency is
+     there. */
+  function ecbDailyXmlToRates(xml) {
+    xml = String(xml || '');
+    var d = xml.match(/time=['"](\d{4}-\d{2}-\d{2})['"]/);
+    if (!d) return null;
+    var rates = { EUR: 1 }, re = /currency=['"]([A-Z]{3})['"]\s+rate=['"]([\d.]+)['"]/g, m;
+    while ((m = re.exec(xml))) rates[m[1]] = Number(m[2]);
+    var out = { date: d[1], source: 'ECB', base: 'EUR', rates: {} };
+    var ok = Object.keys(FINANCIAL_CURRENCIES).every(function (c) {
+      if (!(rates[c] > 0)) return false;
+      out.rates[c] = rates[c]; return true;
+    });
+    return ok ? out : null;
+  }
+
   /* The organisation's financial scale, from the finScale setting:
      { revenue } (annual revenue, AUD) or { thresholds: [minor,
      moderate, major, severe] } (the dollar amount where each impact
@@ -4067,13 +4133,14 @@
       try { o = JSON.parse(raw); } catch (e) { return null; }
     }
     if (!o || typeof o !== 'object') return null;
+    var currency = financialCurrency(o.currency);
     if (Array.isArray(o.thresholds)) {
       var t = o.thresholds.map(Number);
       var ok = t.length === 4 && t.every(function (v, i) { return isFinite(v) && v > 0 && (i === 0 || v > t[i - 1]); });
-      if (ok) return { thresholds: t };
+      if (ok) return { thresholds: t, currency: currency };
     }
     var rev = Number(o.revenue);
-    if (isFinite(rev) && rev > 0) return { revenue: rev };
+    if (isFinite(rev) && rev > 0) return { revenue: rev, currency: currency };
     return null;
   }
 
@@ -4117,7 +4184,11 @@
     return {
       lossAud: loss, eventsPerYear: freq, thresholds: t,
       revenue: s && s.revenue ? s.revenue : null,
-      basis: 'v2|' + (s.thresholds ? 'thr:' + t.join(',') : 'rev:' + s.revenue)
+      currency: s.currency,
+      /* AUD adds nothing to the basis, so figures recorded by 1.218.0
+         (always AUD) still join the trend. Any other currency is a
+         different scale: its figures are never joined to AUD ones. */
+      basis: 'v2|' + (s.thresholds ? 'thr:' + t.join(',') : 'rev:' + s.revenue) + (s.currency !== 'AUD' ? '|cur:' + s.currency : '')
     };
   }
 
@@ -4132,7 +4203,7 @@
   function parseMoney(raw) {
     var str = String(raw == null ? '' : raw).trim().toLowerCase();
     if (!str) return null;
-    str = str.replace(/aud|a\$|\$|,|\s/g, '');
+    str = str.replace(/aud|usd|gbp|us\$|a\$|\$|\u00a3|,|\s/g, '');
     var m = str.match(/^(\d+(?:\.\d+)?|\.\d+)(k|thousand|m|mil|million|b|bn|billion)?$/);
     if (!m) return NaN;
     var n = Number(m[1]);
@@ -4147,20 +4218,21 @@
      exact: "$312,467", for amounts a person typed. */
   function formatAud(n, opts) {
     opts = opts || {};
+    var sym = FINANCIAL_CURRENCIES[financialCurrency(opts.currency)].symbol;
     n = Math.max(0, Number(n) || 0);
     function group(v) { return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-    if (opts.exact) return '$' + group(n);
+    if (opts.exact) return sym + group(n);
     if (opts.compact) {
       /* Same two-figure rounding as the headline, so a tile never
          says $535K under a sentence that says $540,000. */
       n = niceRound(n);
-      if (n >= 1e6) return '$' + (Math.round(n / 1e5) / 10) + 'M';
-      if (n >= 1e3) return '$' + Math.round(n / 1e3) + 'K';
-      return '$' + Math.round(n);
+      if (n >= 1e6) return sym + (Math.round(n / 1e5) / 10) + 'M';
+      if (n >= 1e3) return sym + Math.round(n / 1e3) + 'K';
+      return sym + Math.round(n);
     }
     var r = niceRound(n);
-    if (r >= 1e6) return '$' + (Math.round(r / 1e5) / 10) + ' million';
-    return '$' + group(r);
+    if (r >= 1e6) return sym + (Math.round(r / 1e5) / 10) + ' million';
+    return sym + group(r);
   }
 
   /* Reads the four thresholds out of the risk method's free-text
@@ -4170,7 +4242,7 @@
      different dollar amounts. Anything else returns null and the form
      starts empty, rather than guessing which number meant what. */
   function parseFinancialThresholdsText(text) {
-    var re = /\$\s?(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|m|mil|million)?\b/gi, m, vals = [];
+    var re = /(?:\$|\u00a3)\s?(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|m|mil|million)?\b/gi, m, vals = [];
     while ((m = re.exec(String(text || '')))) {
       var v = parseMoney(m[1] + (m[2] || ''));
       if (isFinite(v) && v > 0 && vals.indexOf(v) === -1) vals.push(v);
@@ -4181,9 +4253,9 @@
 
   /* The sentence the risk method's "Financial thresholds" note uses,
      built from the same four thresholds the simulation runs on. */
-  function financialThresholdsText(t) {
+  function financialThresholdsText(t, currency) {
     if (!Array.isArray(t) || t.length !== 4) return '';
-    var f = function (v) { return formatAud(v, { exact: true }); };
+    var f = function (v) { return formatAud(v, { exact: true, currency: currency }); };
     return 'Negligible under ' + f(t[0]) + '; Minor ' + f(t[0]) + ' to ' + f(t[1]) + '; Moderate ' + f(t[1]) + ' to ' + f(t[2]) +
       '; Major ' + f(t[2]) + ' to ' + f(t[3]) + '; Severe over ' + f(t[3]) + '.';
   }
@@ -17123,7 +17195,9 @@
     RISK_LIKELIHOOD_FREQUENCY: RISK_LIKELIHOOD_FREQUENCY, RISK_IMPACT_REVENUE_SHARE: RISK_IMPACT_REVENUE_SHARE,
     RISK_LIKELIHOOD_NAMES: RISK_LIKELIHOOD_NAMES, RISK_IMPACT_NAMES: RISK_IMPACT_NAMES,
     financialScaleFrom: financialScaleFrom, impactThresholds: impactThresholds, financialBands: financialBands,
-    parseMoney: parseMoney, formatAud: formatAud, parseFinancialThresholdsText: parseFinancialThresholdsText,
+    parseMoney: parseMoney, formatAud: formatAud, formatMoney: formatAud,
+    FINANCIAL_CURRENCIES: FINANCIAL_CURRENCIES, financialCurrency: financialCurrency,
+    parseFxRates: parseFxRates, fxRate: fxRate, fxConvert: fxConvert, ecbDailyXmlToRates: ecbDailyXmlToRates, parseFinancialThresholdsText: parseFinancialThresholdsText,
     financialThresholdsText: financialThresholdsText, frequencyOverrideLevel: frequencyOverrideLevel,
     toCsv: toCsv, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
     canonicalJson: canonicalJson, base64ToBytes: base64ToBytes, bytesToBase64: bytesToBase64,

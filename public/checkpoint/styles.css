@@ -3018,3 +3018,6 @@ button.cm-tile:hover,button.cm-tile:focus-visible{outline:2px solid var(--gold-l
   .qr-table th:nth-child(7),.qr-table td:nth-child(7),.qr-table .qr-src{display:none}
   .qr-table th,.qr-table td{padding-left:6px!important;padding-right:6px!important}
 }
+/* Financial risk analysis: the AUD / USD / GBP display toggle. */
+.qr-cur{display:inline-flex;gap:4px}
+.qr-cur .btn[disabled]{opacity:.45;cursor:not-allowed}

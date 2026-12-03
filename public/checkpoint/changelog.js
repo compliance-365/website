@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.219.0',
+    date: '2026-12-03',
+    entries: [
+      'Financial risk analysis: show the figures in Australian dollars, US dollars or British pounds with the AUD / USD / GBP buttons at the top. Your choice is remembered on your computer and changes nothing for anyone else. Converted figures say the rate used and its date.',
+      'Exchange rates are the European Central Bank\u2019s official daily reference rates, refreshed each weekday on Checkpoint\u2019s own website. Checkpoint never calls an outside service for them and sends no client data anywhere. If no rates are available, the figures stay in your organisation\u2019s own currency.',
+      'Your organisation can also enter its revenue and thresholds in US dollars or British pounds instead of Australian dollars (Change, beside the organisation\u2019s size). The board report and the loss chart use the currency you are viewing in.'
+    ]
+  },
+  {
     version: '1.218.0',
     date: '2026-12-03',
     entries: [

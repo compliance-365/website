@@ -1006,6 +1006,10 @@
      other chart here. */
   function lossExceedanceSvg(curve, opts) {
     opts = opts || {};
+    /* The caller's money formatter (the client's currency) when given;
+       plain dollars otherwise. The code label says which currency. */
+    var money = typeof opts.money === 'function' ? opts.money : fmtUsdCompact;
+    var code = /^[A-Z]{3}$/.test(String(opts.currency || '')) ? opts.currency : 'AUD';
     var interactive = !!opts.interactive;
     var dark = opts.palette === 'app';
     var lineColor = dark ? 'var(--gold)' : PAL.gold;
@@ -1040,21 +1044,21 @@
     for (var i = 0; i < labelCount; i++) {
       var idx = Math.round((i / (labelCount - 1)) * (curve.length - 1));
       var pt = curve[idx];
-      xLabels.push('<text x="' + fx(xFor(pt.x)) + '" y="' + (y1 + 16) + '" text-anchor="' + (i === 0 ? 'start' : i === labelCount - 1 ? 'end' : 'middle') + '" font-family="Manrope,sans-serif" font-size="9" fill="' + textColor + '">' + escSvgText(fmtUsdCompact(pt.x)) + '</text>');
+      xLabels.push('<text x="' + fx(xFor(pt.x)) + '" y="' + (y1 + 16) + '" text-anchor="' + (i === 0 ? 'start' : i === labelCount - 1 ? 'end' : 'middle') + '" font-family="Manrope,sans-serif" font-size="9" fill="' + textColor + '">' + escSvgText(money(pt.x)) + '</text>');
     }
 
     var interactiveDots = '';
     if (interactive) {
       interactiveDots = curve.map(function (pt, i) {
-        var tip = escSvgText((Math.round(pt.p * 1000) / 10) + '% chance a year costs more than ' + fmtUsdCompact(pt.x));
+        var tip = escSvgText((Math.round(pt.p * 1000) / 10) + '% chance a year costs more than ' + money(pt.x));
         return '<circle cx="' + pts[i][0] + '" cy="' + pts[i][1] + '" r="9" fill="transparent" tabindex="0" role="img" aria-label="' + tip + '" data-tip="' + tip + '"/>';
       }).join('');
     }
 
     var p50 = curve.reduce(function (best, pt) { return Math.abs(pt.p - 0.5) < Math.abs(best.p - 0.5) ? pt : best; }, curve[0]);
-    var headline = '<text x="' + x0 + '" y="12" font-family="Manrope,sans-serif" font-size="9" fill="' + textStrong + '" font-weight="700">' + escSvgText('Half of all years cost more than ' + fmtUsdCompact(p50.x) + ' (AUD)') + '</text>';
+    var headline = '<text x="' + x0 + '" y="12" font-family="Manrope,sans-serif" font-size="9" fill="' + textStrong + '" font-weight="700">' + escSvgText('Half of all years cost more than ' + money(p50.x) + ' (' + code + ')') + '</text>';
 
-    var ariaLabel = escSvgText('Chance a year costs more than each amount; a typical year costs around ' + fmtUsdCompact(p50.x) + ' (AUD)');
+    var ariaLabel = escSvgText('Chance a year costs more than each amount; a typical year costs around ' + money(p50.x) + ' (' + code + ')');
     return '<svg viewBox="0 0 580 200" width="100%" role="img" aria-label="' + ariaLabel + '">' + headline + gridlines + pathHtml + interactiveDots + xLabels.join('') + '</svg>';
   }
 

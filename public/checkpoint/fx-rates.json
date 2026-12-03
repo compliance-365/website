@@ -1,0 +1,3 @@
+{
+  "note": "Placeholder. The Deploy workflow replaces this with the ECB's daily reference rates (scripts/fetch-fx-rates.mjs). Until then Checkpoint shows figures only in the organisation's own currency."
+}

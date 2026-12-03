@@ -4096,11 +4096,11 @@ function showModal(opts) {
       if (qrPortfolio) {
         var qrSummary = window.CheckpointLib.summarizeLossDistribution(qrPortfolio.portfolioTotals);
         var qrCurve = window.CheckpointLib.lossExceedanceCurve(qrPortfolio.portfolioTotals, 40);
-        lecChart = RC.lossExceedance(qrCurve, {});
+        lecChart = RC.lossExceedance(qrCurve, { money: fmtAudCompact, currency: quantViewCurrency() });
         var qrRanked = qrPortfolio.perRisk.map(function (pr, i) {
           return { id: pr.id, risk: qrRisks[i], summary: window.CheckpointLib.summarizeLossDistribution(pr.losses) };
         }).sort(function (a, b) { return b.summary.mean - a.summary.mean; }).slice(0, 10);
-        financialHtml = '<p class="rpt-intro">In an average year, the open risks could cost around <b>' + fmtAud(qrSummary.mean) + '</b>. In a bad year (1 year in 10), <b>' + fmtAud(qrSummary.p90) + '</b> or more; in a very bad year (1 in 100), <b>' + fmtAud(qrSummary.p99) + '</b>. Amounts are in Australian dollars. They are estimates worked out from each risk\'s current likelihood and impact ratings and the organisation\'s size, to help decide what to fix first; they are not a quote or an actuarial figure.</p>' +
+        financialHtml = '<p class="rpt-intro">In an average year, the open risks could cost around <b>' + fmtAud(qrSummary.mean) + '</b>. In a bad year (1 year in 10), <b>' + fmtAud(qrSummary.p90) + '</b> or more; in a very bad year (1 in 100), <b>' + fmtAud(qrSummary.p99) + '</b>. Amounts are in ' + quantViewName() + '. ' + (quantFxNote() ? quantFxNote() + ' ' : '') + 'They are estimates worked out from each risk\'s current likelihood and impact ratings and the organisation\'s size, to help decide what to fix first; they are not a quote or an actuarial figure.</p>' +
           '<table class="rpt-table"><thead><tr><th>ID</th><th>Risk</th><th>Average year</th><th>Bad year (1 in 10)</th></tr></thead><tbody>' +
           qrRanked.map(function (r) { return '<tr><td class="rpt-idc">' + esc(r.id) + '</td><td>' + esc(r.risk.title) + '</td><td><b>' + fmtAudCompact(r.summary.mean) + '</b></td><td>' + fmtAudCompact(r.summary.p90) + '</td></tr>'; }).join('') + '</tbody></table>';
       }
@@ -4109,7 +4109,7 @@ function showModal(opts) {
         { figure: 1, title: 'Residual risk heatmap', caption: openRisks.length + ' open risk(s) plotted by residual likelihood × impact.', svg: RC.riskHeatmap(openResidualPairs()) },
         { figure: 2, title: 'Severity distribution', caption: crit + ' risk(s) currently score High or Critical residual.', svg: RC.stackedBars([{ label: 'Open risks', values: [sevCounts.Low, sevCounts.Medium, sevCounts.High, sevCounts.Critical] }], SEVERITY_LEGEND) }
       ];
-      if (lecChart) riskCharts.push({ figure: 3, title: 'Chance a year costs more than each amount', caption: 'Estimated across all open risks, in Australian dollars; an estimate, not an actuarial figure.', svg: lecChart });
+      if (lecChart) riskCharts.push({ figure: 3, title: 'Chance a year costs more than each amount', caption: 'Estimated across all open risks, in ' + quantViewName() + '; an estimate, not an actuarial figure.', svg: lecChart });
 
       /* Movement since the last snapshot — reuses the same quarterly
          risk snapshot the Risk Landscape's trails draw from (each scan
@@ -18927,8 +18927,69 @@ function showModal(opts) {
   var QUANT_RISK_TRIALS = 10000;
   /* Amounts are Australian dollars throughout (the clients are). The
      name is kept short because it is used on every figure. */
-  function fmtAudCompact(n) { return window.CheckpointLib.formatAud(n, { compact: true }); }
-  function fmtAud(n) { return window.CheckpointLib.formatAud(n); }
+  /* Figures are worked out in the organisation's own currency (the
+     "base", finScale.currency) and SHOWN in the viewer's chosen one
+     (the AUD / USD / GBP toggle), converted at the ECB rate. fmtAud
+     and fmtAudCompact show converted figures; fmtBase and
+     fmtMoneyExact show amounts as entered (the setting and the
+     dialogs, where people type in the base currency). */
+  function quantToView(n) {
+    var v = window.CheckpointLib.fxConvert(n, quantCurrency(), quantViewCurrency(), quantFx());
+    return v == null ? n : v;
+  }
+  function fmtAudCompact(n) { return window.CheckpointLib.formatAud(quantToView(n), { compact: true, currency: quantViewCurrency() }); }
+  function fmtAud(n) { return window.CheckpointLib.formatAud(quantToView(n), { currency: quantViewCurrency() }); }
+  function fmtBase(n) { return window.CheckpointLib.formatAud(n, { currency: quantCurrency() }); }
+  function fmtMoneyExact(n) { return window.CheckpointLib.formatAud(n, { exact: true, currency: quantCurrency() }); }
+
+  /* Exchange rates: fx-rates.json on Checkpoint's own site, refreshed
+     each weekday at build time from the ECB (scripts/fetch-fx-rates.mjs).
+     Read once per page load; same origin, so no client data goes
+     anywhere and the CSP needs nothing new. null until loaded, or if
+     there are no usable rates, in which case only the base currency is
+     offered. */
+  var _qrFx = null, _qrFxLoading = null;
+  function quantFx() { return _qrFx; }
+  function loadQuantFx() {
+    if (_qrFxLoading) return _qrFxLoading;
+    _qrFxLoading = fetch('fx-rates.json', { cache: 'no-cache' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { _qrFx = window.CheckpointLib.parseFxRates(j); })
+      .catch(function () { _qrFx = null; })
+      .then(function () {
+        var v = document.getElementById('v-quantrisk');
+        if (v && v.classList.contains('on')) { renderQuantRisk(); renderAleTrend(); }
+      });
+    return _qrFxLoading;
+  }
+  /* The viewer's display currency: a per-person preference kept in this
+     browser only (it changes nothing for anyone else). Falls back to the
+     base currency when there are no rates to convert with. */
+  var QR_VIEW_KEY = 'checkpoint-fin-view-currency';
+  function quantViewCurrency() {
+    var base = quantCurrency(), want = null;
+    try { want = localStorage.getItem(QR_VIEW_KEY); } catch (e) { want = null; }
+    want = window.CheckpointLib.FINANCIAL_CURRENCIES[want] ? want : base;
+    return (want === base || quantFx()) ? want : base;
+  }
+  function quantViewName() { return window.CheckpointLib.FINANCIAL_CURRENCIES[quantViewCurrency()].name; }
+  /* "Converted from AUD at 1 AUD = 0.65 USD (ECB rate as at 2 Dec 2026)." */
+  function quantFxNote() {
+    var base = quantCurrency(), view = quantViewCurrency(), fx = quantFx();
+    if (base === view || !fx) return '';
+    var r = window.CheckpointLib.fxRate(base, view, fx);
+    return 'Converted from ' + base + ' at 1 ' + base + ' = ' + (Math.round(r * 10000) / 10000) + ' ' + view +
+      ' (European Central Bank reference rate as at ' + fmtDate(fx.date) + ').';
+  }
+  /* The currency the client chose with the organisation's size
+     (finScale.currency); AUD unless they changed it. */
+  function quantCurrency() {
+    var raw = {};
+    try { raw = JSON.parse((S.settings && S.settings.finScale) || '{}') || {}; } catch (e) { raw = {}; }
+    return window.CheckpointLib.financialCurrency(raw.currency);
+  }
+  function quantCurrencyName() { return window.CheckpointLib.FINANCIAL_CURRENCIES[quantCurrency()].name; }
+  function quantViewCurrencyName() { return quantViewName(); }
 
   /* The organisation's financial scale (Settings finScale): annual
      revenue, or the client's own dollar thresholds. Without one there
@@ -19048,21 +19109,32 @@ function showModal(opts) {
     if (!bands) {
       return '<div class="card" style="border-color:var(--accent-line, var(--line))">' +
         '<h3 style="margin-top:0">First, tell Checkpoint the size of your organisation</h3>' +
-        '<p style="font-size:var(--fs-2);color:var(--paper-dim);margin:4px 0 12px;max-width:70ch">The cost of an incident depends on how big you are. Your risk method rates impact against annual revenue: for example, a <b>Major</b> incident costs 2% to 5% of a year\'s revenue. Enter your annual revenue (or your own dollar thresholds) and Checkpoint will show what your open risks could cost, in Australian dollars.</p>' +
+        '<p style="font-size:var(--fs-2);color:var(--paper-dim);margin:4px 0 12px;max-width:70ch">The cost of an incident depends on how big you are. Your risk method rates impact against annual revenue: for example, a <b>Major</b> incident costs 2% to 5% of a year\'s revenue. Enter your annual revenue (or your own thresholds), in the currency you report in (Australian dollars unless you change it), and Checkpoint will show what your open risks could cost.</p>' +
         '<button class="btn sm" data-action="App.setFinancialScale">Set annual revenue</button>' +
         '</div>';
     }
     var t = bands.thresholds;
     var what = scale && scale.thresholds
-      ? 'Sized to your own thresholds: Minor from <b>' + esc(fmtAud(t[0])) + '</b>, Moderate from <b>' + esc(fmtAud(t[1])) + '</b>, Major from <b>' + esc(fmtAud(t[2])) + '</b>, Severe from <b>' + esc(fmtAud(t[3])) + '</b> per incident.'
-      : 'Sized to annual revenue of <b>' + esc(L.formatAud(scale.revenue, { exact: true })) + '</b>, so a Major incident costs ' + esc(fmtAud(t[2])) + ' to ' + esc(fmtAud(t[3])) + ', and a Severe one more than ' + esc(fmtAud(t[3])) + '.';
+      ? 'Sized to your own thresholds: Minor from <b>' + esc(fmtBase(t[0])) + '</b>, Moderate from <b>' + esc(fmtBase(t[1])) + '</b>, Major from <b>' + esc(fmtBase(t[2])) + '</b>, Severe from <b>' + esc(fmtBase(t[3])) + '</b> per incident.'
+      : 'Sized to annual revenue of <b>' + esc(fmtMoneyExact(scale.revenue)) + '</b>, so a Major incident costs ' + esc(fmtBase(t[2])) + ' to ' + esc(fmtBase(t[3])) + ', and a Severe one more than ' + esc(fmtBase(t[3])) + '.';
     var mismatch = '';
     if (scale && scale.revenue && methodText) {
       mismatch = '<p style="font-size:var(--fs-1);color:var(--warn);margin:8px 0 0">Your risk method sets its own financial thresholds ("' + esc(methodText) + '"). Choose <b>Change</b> and pick "our own dollar thresholds" so these figures match it.</p>';
     }
+    /* The display toggle. A currency with no rate to convert with is
+       shown but disabled, with the reason as its tooltip. */
+    var base = quantCurrency(), view = quantViewCurrency(), fx = quantFx();
+    var toggle = '<div class="seg qr-cur" role="group" aria-label="Show amounts in">' +
+      Object.keys(L.FINANCIAL_CURRENCIES).map(function (c) {
+        var usable = c === base || !!fx;
+        return '<button type="button" class="btn sm ' + (c === view ? '' : 'ghost') + '" aria-pressed="' + (c === view) + '"' +
+          (usable ? ' data-action="App.setFinViewCurrency" data-id="' + c + '"' : ' disabled title="No exchange rates are available yet"') + '>' + c + '</button>';
+      }).join('') + '</div>';
+    var note = quantFxNote();
     return '<div class="card" style="display:flex;gap:14px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap">' +
-      '<div style="flex:1 1 420px"><p style="margin:0;font-size:var(--fs-2)">' + what + ' All amounts are in Australian dollars.</p>' + mismatch + '</div>' +
-      '<button class="btn ghost sm" data-action="App.setFinancialScale">Change</button></div>';
+      '<div style="flex:1 1 420px"><p style="margin:0;font-size:var(--fs-2)">' + what + ' Entered in ' + esc(quantCurrencyName()) + '.</p>' +
+        '<p style="margin:6px 0 0;font-size:var(--fs-2)">Showing amounts in <b>' + esc(quantViewName()) + '</b>.' + (note ? ' <span style="color:var(--paper-faint)">' + esc(note) + '</span>' : '') + '</p>' + mismatch + '</div>' +
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + toggle + '<button class="btn ghost sm" data-action="App.setFinancialScale">Change</button></div></div>';
   }
 
   function renderQuantRisk() {
@@ -19077,6 +19149,7 @@ function showModal(opts) {
     var bodyEl = document.getElementById('qrBody');
     if (!kpiEl) return;
 
+    loadQuantFx();
     var bands = quantBands();
     if (scaleEl) scaleEl.innerHTML = quantScaleHtml(bands);
     if (bodyEl) bodyEl.style.display = bands ? '' : 'none';
@@ -19113,14 +19186,14 @@ function showModal(opts) {
       '<div class="card kpi"><div class="kpi-num"><b>' + esc(fmtAudCompact(s.p99)) + '</b></div><span>Very bad year (1 in 100)</span><div class="sub">1 year in 100 costs this much or more</div></div>';
 
     if (lecEl) {
-      lecEl.innerHTML = window.ReportEngine.charts.lossExceedance(curve, { interactive: true, palette: 'app' });
+      lecEl.innerHTML = window.ReportEngine.charts.lossExceedance(curve, { interactive: true, palette: 'app', money: fmtAudCompact, currency: quantViewCurrency() });
       initSvgTooltip(lecEl);
     }
     if (statsEl) {
       statsEl.innerHTML = '<table style="width:100%;font-size:12.5px"><tbody>' +
         [['Average year (mean, also called ALE)', s.mean], ['Typical year (median)', s.median], ['1 year in 10 (P90)', s.p90], ['1 year in 20 (P95)', s.p95],
           ['1 year in 100 (P99)', s.p99], ['Average of the worst 1 year in 100 (expected shortfall)', s.es99]].map(function (row) {
-          return '<tr><td style="padding:4px 6px">' + esc(row[0]) + '</td><td style="padding:4px 6px;text-align:right"><b>' + esc(L.formatAud(row[1])) + '</b></td></tr>';
+          return '<tr><td style="padding:4px 6px">' + esc(row[0]) + '</td><td style="padding:4px 6px;text-align:right"><b>' + esc(fmtAud(row[1])) + '</b></td></tr>';
         }).join('') + '</tbody></table>' +
         '<p style="font-size:var(--fs-1);color:var(--paper-faint);margin:8px 0 0">Method: Checkpoint plays out ' + QUANT_RISK_TRIALS.toLocaleString() + ' possible years (a Monte Carlo simulation). In each year, every open risk happens a random number of times at the rate its likelihood rating gives, and each incident costs a random amount within the range its impact rating gives. The same register always gives the same figures.</p>';
     }
@@ -23167,14 +23240,14 @@ function showModal(opts) {
       function money(key, label) {
         return {
           id: key, label: label, inputmode: 'decimal',
-          value: cur[key] != null ? L.formatAud(cur[key], { exact: true }) : '',
-          placeholder: 'From the rating: ' + L.formatAud(dflt[key], { exact: true })
+          value: cur[key] != null ? fmtMoneyExact(cur[key]) : '',
+          placeholder: 'From the rating: ' + fmtMoneyExact(dflt[key])
         };
       }
       var v = await showModal({
         title: 'What could ' + r.id + ' cost?',
         message: 'Checkpoint works this out from the risk\'s ratings: ' + L.RISK_LIKELIHOOD_NAMES[q.L] + ' (' + F[q.L].label.toLowerCase() + ') and ' +
-          L.RISK_IMPACT_NAMES[q.I] + ' (' + L.formatAud(dflt.lossMin) + ' to ' + L.formatAud(dflt.lossMax) + ' per incident). ' +
+          L.RISK_IMPACT_NAMES[q.I] + ' (' + fmtBase(dflt.lossMin) + ' to ' + fmtBase(dflt.lossMax) + ' per incident). ' +
           'If you have better figures, from a past incident, a supplier quote or your insurer, enter them here. Leave a box blank to keep the rating\'s figure; clear them all to go back to the ratings.',
         fields: [
           { id: 'freq', label: 'How often could this happen?', type: 'select', value: curLevel == null ? '' : String(curLevel), options: freqOptions },
@@ -23231,6 +23304,16 @@ function showModal(opts) {
        rather than one long form, so nobody sees boxes that don't
        apply to them. Choosing your own thresholds can also write them
        into the risk method, so the method and the figures agree. */
+    /* Display currency toggle: a per-person view preference, not a
+       change to the organisation's data, so it is not a mutating
+       action and needs no audit entry. */
+    setFinViewCurrency: function (code) {
+      if (!window.CheckpointLib.FINANCIAL_CURRENCIES[code]) return;
+      try { localStorage.setItem(QR_VIEW_KEY, code); } catch (e) { /* private window: the toggle just won't be remembered */ }
+      renderQuantRisk();
+      renderAleTrend();
+    },
+
     setFinancialScale: async function () {
       var L = window.CheckpointLib;
       var scale = quantScale();
@@ -23240,53 +23323,61 @@ function showModal(opts) {
         title: 'How big is your organisation?',
         message: 'Checkpoint sizes the cost of an incident to your organisation, the same way your risk method rates impact.',
         fields: [{
+          /* No conversion: amounts are entered and shown in this
+             currency. AUD unless the client reports in another. */
+          id: 'currency', label: 'Currency you will enter amounts in', type: 'select', value: quantCurrency(),
+          options: Object.keys(L.FINANCIAL_CURRENCIES).map(function (c) { return { value: c, label: c + ' (' + L.FINANCIAL_CURRENCIES[c].name + ')' }; })
+        }, {
           id: 'mode', label: 'Size the figures by', type: 'select',
           value: scale && scale.thresholds ? 'thresholds' : (scale ? 'revenue' : (parsed ? 'thresholds' : 'revenue')),
           options: [
             { value: 'revenue', label: 'Our annual revenue (the standard risk method)' },
-            { value: 'thresholds', label: 'Our own dollar thresholds for Minor, Moderate, Major and Severe' }
+            { value: 'thresholds', label: 'Our own thresholds for Minor, Moderate, Major and Severe' }
           ]
         }],
         hint: methodText ? 'Your risk method currently says: "' + methodText + '"' : 'Your risk method currently uses the standard scale: Minor 0.1% to 0.5% of annual revenue, Moderate 0.5% to 2%, Major 2% to 5%, Severe over 5%.',
         confirmText: 'Next', cancelText: 'Cancel'
       });
       if (!step) return;
+      var currency = L.financialCurrency(step.currency);
+      var C = L.FINANCIAL_CURRENCIES[currency];
+      var money = function (v) { return L.formatAud(v, { exact: true, currency: currency }); };
       var next, methodUpdate = null;
       if (step.mode === 'revenue') {
         var rv = await showModal({
           title: 'Annual revenue',
           message: 'Last financial year\'s revenue (turnover) is fine. Checkpoint uses it only to size these estimates.',
-          fields: [{ id: 'revenue', label: 'Annual revenue, in Australian dollars', inputmode: 'decimal', value: scale && scale.revenue ? L.formatAud(scale.revenue, { exact: true }) : '', placeholder: 'For example $8,000,000 or 8m' }],
+          fields: [{ id: 'revenue', label: 'Annual revenue, in ' + C.name, inputmode: 'decimal', value: scale && scale.revenue ? money(scale.revenue) : '', placeholder: 'For example ' + money(8000000) + ' or 8m' }],
           confirmText: 'Save', cancelText: 'Cancel',
           validate: function (vals) {
             var n = L.parseMoney(vals.revenue);
             if (n == null) return 'Enter your annual revenue.';
-            if (!isFinite(n) || n <= 0) return 'Enter an amount like $8,000,000 or 8m.';
+            if (!isFinite(n) || n <= 0) return 'Enter an amount like ' + money(8000000) + ' or 8m.';
             return null;
           }
         });
         if (!rv) return;
-        next = { revenue: L.parseMoney(rv.revenue) };
+        next = { revenue: L.parseMoney(rv.revenue), currency: currency };
       } else {
         var t0 = (scale && scale.thresholds) || parsed || [];
         var names = ['Minor', 'Moderate', 'Major', 'Severe'];
         var tv = await showModal({
           title: 'Your financial thresholds',
-          message: 'The cost of one incident at which each impact rating starts. Anything below Minor is Negligible.',
+          message: 'The cost of one incident, in ' + C.name + ', at which each impact rating starts. Anything below Minor is Negligible.',
           fields: names.map(function (n, i) {
-            return { id: 't' + i, label: n + ' starts at', inputmode: 'decimal', value: t0[i] ? L.formatAud(t0[i], { exact: true }) : '', placeholder: ['For example $5,000', 'For example $25,000', 'For example $100,000', 'For example $500,000'][i] };
+            return { id: 't' + i, label: n + ' starts at', inputmode: 'decimal', value: t0[i] ? money(t0[i]) : '', placeholder: 'For example ' + money([5000, 25000, 100000, 500000][i]) };
           }).concat([{ id: 'sync', label: 'Also put these thresholds in my risk method', type: 'checkbox', value: true }]),
           confirmText: 'Save', cancelText: 'Cancel',
           validate: function (vals) {
             var t = [0, 1, 2, 3].map(function (i) { return L.parseMoney(vals['t' + i]); });
-            if (t.some(function (n) { return n == null || !isFinite(n) || n <= 0; })) return 'Enter all four amounts, like $25,000 or 25k.';
+            if (t.some(function (n) { return n == null || !isFinite(n) || n <= 0; })) return 'Enter all four amounts, like ' + money(25000) + ' or 25k.';
             for (var i = 1; i < 4; i++) if (t[i] <= t[i - 1]) return names[i] + ' has to start higher than ' + names[i - 1] + '.';
             return null;
           }
         });
         if (!tv) return;
-        next = { thresholds: [0, 1, 2, 3].map(function (i) { return L.parseMoney(tv['t' + i]); }) };
-        if (tv.sync) methodUpdate = L.financialThresholdsText(next.thresholds);
+        next = { thresholds: [0, 1, 2, 3].map(function (i) { return L.parseMoney(tv['t' + i]); }), currency: currency };
+        if (tv.sync) methodUpdate = L.financialThresholdsText(next.thresholds, currency);
       }
       busy(true);
       try {
