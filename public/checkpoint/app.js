@@ -10234,6 +10234,27 @@ function showModal(opts) {
      business risk (CheckpointLib.groupExistingRisks): offered for a
      reviewed merge, one group or all at once. */
   var _groupingOpen = false;
+  /* The New risk form's library picker (1.221.0): the business risks
+     that apply to this client's frameworks and scope answers, less the
+     ones already open in the register. */
+  function renderRiskLibraryPicker() {
+    var sel = document.getElementById('nrLibrary');
+    if (!sel) return;
+    var lib = window.CheckpointLib.riskLibrary({ frameworks: entitledFrameworks(), profile: S.settings || {}, risks: S.risks || [] });
+    var cats = {}, order = [];
+    lib.forEach(function (b) { if (!cats[b.cat]) { cats[b.cat] = []; order.push(b.cat); } cats[b.cat].push(b); });
+    sel.innerHTML = '<option value="">' + (lib.length ? 'Start from the risk library (optional): ' + lib.length + ' risk' + (lib.length === 1 ? '' : 's') + ' not yet in the register' : 'Every library risk that applies is already in the register') + '</option>' +
+      order.map(function (c) { return '<optgroup label="' + esc(c) + '">' + cats[c].map(function (b) { return '<option value="' + esc(b.key) + '">' + esc(b.title) + '</option>'; }).join('') + '</optgroup>'; }).join('');
+    sel.value = '';
+    var note = document.getElementById('nrLibraryNote');
+    if (note) note.textContent = '';
+  }
+  function renderRiskSizeNote() {
+    var el = document.getElementById('riskSizeNote');
+    if (!el) return;
+    var n = window.CheckpointLib.registerSizeNote(S.risks || []);
+    el.innerHTML = n ? '<p class="src" data-size="' + n.kind + '" style="margin:0 0 12px">' + icon('flag') + ' ' + esc(n.text) + '</p>' : '';
+  }
   function renderRiskGrouping() {
     var w = document.getElementById('riskGroupingWrap');
     if (!w) return;
@@ -10868,7 +10889,19 @@ function showModal(opts) {
   /* A risk's treatment, in the register row: progress through its
      actions, the next due date, and a prompt when the residual needs
      reassessing. */
+  /* 1.221.0: one line saying whether the risk's treatment plan is
+     complete, so a 6.1.3 gap shows here before the mock audit finds it. */
+  function planStatusLine(r) {
+    if (!r || r.status === 'Closed') return '';
+    var gaps = window.CheckpointLib.riskPlanGaps(r, S.actions);
+    return gaps.length
+      ? '<span class="src plan-gap" style="display:block;color:var(--warn)" title="The treatment plan needs ' + esc(gaps.join(', ')) + '">Plan needs ' + esc(gaps.join(', ')) + '</span>'
+      : '<span class="src plan-ok" style="display:block;color:var(--pass)">' + icon('check') + ' Plan complete</span>';
+  }
   function treatmentCell(r) {
+    return treatmentCellBody(r) + planStatusLine(r);
+  }
+  function treatmentCellBody(r) {
     var treat = r.treat || 'Treat';
     if (treat !== 'Treat') return '<span class="src">' + esc(treat) + '</span>';
     var p = window.CheckpointLib.riskTreatmentProgress(r, S.actions, new Date().toISOString().slice(0, 10));
@@ -11008,6 +11041,7 @@ function showModal(opts) {
     renderTidy('risks');
     renderRiskJourney();
     renderRiskGrouping();
+    renderRiskSizeNote();
     renderRiskHeatPair();
     renderRisksDashboard();
     renderOpportunities();
@@ -23116,7 +23150,10 @@ function showModal(opts) {
       var showing = panel.style.display !== 'none';
       panel.style.display = showing ? 'none' : 'block';
       if (!showing) {
-        ['naRiskDesc', 'nrTitle', 'nrCategory', 'nrOwner', 'nrActions', 'nrAssets', 'nrThreat', 'nrVulnerability', 'nrConsequence'].forEach(function (id) { document.getElementById(id).value = ''; });
+        ['naRiskDesc', 'nrTitle', 'nrCategory', 'nrOwner', 'nrActions', 'nrAssets', 'nrThreat', 'nrVulnerability', 'nrConsequence', 'nrControls', 'nrTgtL', 'nrTgtI'].forEach(function (id) { document.getElementById(id).value = ''; });
+        document.getElementById('nrPlanError').textContent = '';
+        window._riskLibraryKey = '';
+        renderRiskLibraryPicker();
         ['nrCiaC', 'nrCiaI', 'nrCiaA'].forEach(function (id) { var el = document.getElementById(id); if (el) el.checked = false; });
         document.getElementById('nrLikelihood').value = '3';
         document.getElementById('nrImpact').value = '3';
@@ -23164,13 +23201,41 @@ function showModal(opts) {
       }
     },
 
+    /* 1.221.0: fills the New risk form from a library risk. Every field
+       stays editable; nothing is saved until Add. */
+    pickLibraryRisk: function (key) {
+      var d = key ? window.CheckpointLib.libraryRiskDraft(key) : null;
+      window._riskLibraryKey = d ? d.key : '';
+      var note = document.getElementById('nrLibraryNote');
+      if (!d) { if (note) note.textContent = ''; return; }
+      document.getElementById('nrTitle').value = d.title;
+      document.getElementById('nrCategory').value = d.cat;
+      document.getElementById('nrControls').value = d.controls;
+      document.getElementById('nrThreat').value = d.threat;
+      document.getElementById('nrConsequence').value = d.consequence;
+      document.getElementById('nrActions').value = d.actions;
+      ['C', 'I', 'A'].forEach(function (k) { var el = document.getElementById('nrCia' + k); if (el) el.checked = d.cia.indexOf(k) !== -1; });
+      if (note) note.textContent = 'Filled in from the library. Rate the likelihood and impact for this organisation, name the owner, and change anything that does not fit.';
+    },
     addManualRisk: async function () {
       var title = document.getElementById('nrTitle').value.trim();
       if (!title) { toast('Enter a risk statement first'); return; }
+      /* 1.221.0: the form always produces a treatment plan. Treat,
+         Transfer and Terminate need an action; Tolerate goes on to the
+         owner's acceptance once the risk is saved (see the end). */
+      var errEl = document.getElementById('nrPlanError');
+      var treatVal = document.getElementById('nrTreatment').value || 'Treat';
+      var plan = window.CheckpointLib.newRiskPlan({
+        treat: treatVal, controls: document.getElementById('nrControls').value, actions: document.getElementById('nrActions').value,
+        L: document.getElementById('nrLikelihood').value, I: document.getElementById('nrImpact').value,
+        tgtL: document.getElementById('nrTgtL').value, tgtI: document.getElementById('nrTgtI').value
+      });
+      if (plan.error) { errEl.textContent = plan.error; toast(esc(plan.error)); return; }
+      errEl.textContent = '';
       var maxA = S.actions.reduce(function (m, a) { var n = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
       var rid = nextRegId(S.risks, 'R-');
       var owner = document.getElementById('nrOwner').value.trim() || 'Unassigned';
-      var actionLines = (document.getElementById('nrActions').value || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+      var actionLines = plan.actions;
       var actIds = actionLines.map(function (_, i) { return 'ACT-' + String(maxA + 1 + i).padStart(3, '0'); });
       var aiAssisted = !!window._riskDraftFromAi;
       var reviewer = (Graph.getAccount() && Graph.getAccount().name) || (Store.kind === 'demo' ? 'Demo user' : 'Practitioner');
@@ -23179,11 +23244,16 @@ function showModal(opts) {
         var newRisk = {
           id: rid, title: title, cat: document.getElementById('nrCategory').value.trim() || 'Uncategorised', src: 'Manual entry',
           L: parseInt(document.getElementById('nrLikelihood').value, 10), I: parseInt(document.getElementById('nrImpact').value, 10),
-          controls: [], cia: ['C', 'I', 'A'].filter(function (k) { var el = document.getElementById('nrCia' + k); return el && el.checked; }), owner: owner, status: 'Open', treat: document.getElementById('nrTreatment').value || 'Treat', actions: actIds,
+          controls: plan.controls, cia: ['C', 'I', 'A'].filter(function (k) { var el = document.getElementById('nrCia' + k); return el && el.checked; }), owner: owner, status: 'Open', treat: treatVal, actions: actIds,
+          tgtL: plan.target ? plan.target.L : null, tgtI: plan.target ? plan.target.I : null,
           assetRefs: String(document.getElementById('nrAssets').value || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean),
           threat: document.getElementById('nrThreat').value.trim(), vulnerability: document.getElementById('nrVulnerability').value.trim(), consequence: document.getElementById('nrConsequence').value.trim(),
           aiAssisted: aiAssisted, aiReviewer: aiAssisted ? reviewer : ''
         };
+        /* Started from the library: keep its key, so it counts as that
+           business risk (scan findings join it) and leaves the picker. */
+        var libKey = window._riskLibraryKey || '';
+        if (libKey && window.CheckpointLib.businessRiskDef(libKey)) { newRisk.tpl = libKey; newRisk.src = 'Risk library'; }
         await Store.addRisk(newRisk);
         /* Treatment actions inherit the severity of the risk they treat,
            rather than everything landing on Medium/30 whatever the
@@ -23194,15 +23264,19 @@ function showModal(opts) {
            month. */
         var sev = band(newRisk.L * newRisk.I);
         for (var i = 0; i < actionLines.length; i++) {
-          await Store.addAction({ id: actIds[i], title: actionLines[i], risk: rid, control: '', pr: sev, owner: owner, due: dueForPriority(sev), status: 'Open', src: 'Manual entry', aiAssisted: aiAssisted, aiReviewer: aiAssisted ? reviewer : '' });
+          await Store.addAction({ id: actIds[i], title: actionLines[i].title, risk: rid, control: actionLines[i].control, pr: sev, owner: owner, due: dueForPriority(sev), status: 'Open', src: 'Manual entry', aiAssisted: aiAssisted, aiReviewer: aiAssisted ? reviewer : '' });
         }
         log('<b>' + rid + '</b> added to risk register manually' + (aiAssisted ? ' (AI-drafted, reviewed by ' + esc(reviewer) + ')' : '') + ': ' + esc(title));
         toast('<b>' + rid + '</b> added');
         audit('Risk added manually', 'Risk', rid, '', (aiAssisted ? 'AI-assisted, reviewed by ' + reviewer + ' — ' : '') + title);
-      } catch (e) { warn(e); }
+        if (plan.target) audit('Risk target set', 'Risk', rid, 'none', plan.target.L + '×' + plan.target.I);
+      } catch (e) { warn(e); busy(false); toastError('Could not add the risk.'); return; }
       busy(false);
       App.toggleAddRisk();
       renderAll();
+      /* A tolerated risk's plan is the owner's acceptance: open it now
+         rather than leave a risk with neither actions nor acceptance. */
+      if (treatVal === 'Tolerate' && !actIds.length && risk(rid)) await App.acceptRisk(rid);
     },
 
     /* ── Manual risk lifecycle (edit / accept / add-action / close / delete) ──

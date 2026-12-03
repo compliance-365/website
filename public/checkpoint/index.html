@@ -677,9 +677,14 @@
       <div class="grid kpis reg-strip" id="riskKpiRow"></div>
       <div class="reg-tidy" id="riskTidy"></div>
       <div id="riskGroupingWrap"></div>
+      <div id="riskSizeNote"></div>
       <div style="margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn sm" data-action="App.toggleAddRisk">+ Add risk</button><button class="btn ghost sm" data-action="App.exportCsv" data-id="risks">Export CSV</button><button class="btn ghost sm" data-action="App.exportXlsx" data-id="risks">Excel</button><button class="btn ghost sm" data-action="App.exportRegisterWord" data-id="risks">Word</button><button class="btn ghost sm" data-action="App.importCsv" data-id="risks">Import CSV</button><button class="btn ghost sm" data-action="App.openRegisterReview" data-id="risk">Review register</button><button class="btn ghost sm" data-action="App.openLeavers">Owners who have left</button></div>
       <div class="card" id="addRiskPanel" style="margin-bottom:16px;display:none">
         <h3>New risk</h3>
+        <div style="margin-bottom:12px">
+          <select class="mini" id="nrLibrary" data-change-action="App.pickLibraryRisk" aria-label="Start from the risk library" style="width:100%"><option value="">Start from the risk library (optional): pick one, then tailor it</option></select>
+          <p class="src" id="nrLibraryNote" style="margin:4px 0 0"></p>
+        </div>
         <div style="display:flex;gap:10px;align-items:flex-start;margin-bottom:12px" id="riskAiDraftRow">
           <input class="mini" id="naRiskDesc" placeholder="Briefly describe the finding (used by AI draft only — not saved)" style="flex:1">
           <button class="btn ghost sm" data-action="App.aiDraftRisk">AI draft</button>
@@ -696,6 +701,7 @@
           <input class="mini" id="nrOwner" placeholder="Owner" data-people="1" list="peopleList">
           <select class="mini" id="nrLikelihood" aria-label="Likelihood"><option value="1">1 — Rare</option><option value="2">2 — Unlikely</option><option value="3" selected>3 — Possible</option><option value="4">4 — Likely</option><option value="5">5 — Almost certain</option></select>
           <select class="mini" id="nrImpact" aria-label="Impact"><option value="1">1 — Negligible</option><option value="2">2 — Minor</option><option value="3" selected>3 — Moderate</option><option value="4">4 — Major</option><option value="5">5 — Severe</option></select>
+          <input class="mini" id="nrControls" placeholder="Controls that treat it (e.g. A.8.13, A.5.30)" aria-label="Controls that treat it, comma-separated codes">
         </div>
         <div class="d-kv" style="padding:10px 0 4px"><span>Risk scenario (ISO/IEC 27005) — optional, and what an auditor samples first</span></div>
         <div class="grid" style="grid-template-columns:1fr 1fr;gap:12px">
@@ -711,8 +717,13 @@
           <option value="Transfer">Transfer — risk sharing: share it with a third party (e.g. insurance, an outsourced provider)</option>
           <option value="Terminate">Terminate — risk avoidance: stop or change the activity that causes it</option>
         </select>
-        <div class="d-kv" style="padding:10px 0 6px"><span>Treatment actions (one per line)</span></div>
-        <textarea class="mini" id="nrActions" style="width:100%;min-height:70px;font-family:Manrope" placeholder="e.g. Apply latest security patches"></textarea>
+        <div class="grid" style="grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">
+          <select class="mini" id="nrTgtL" aria-label="Target likelihood after treatment"><option value="">Target likelihood after treatment (optional)</option><option value="1">1 — Rare</option><option value="2">2 — Unlikely</option><option value="3">3 — Possible</option><option value="4">4 — Likely</option><option value="5">5 — Almost certain</option></select>
+          <select class="mini" id="nrTgtI" aria-label="Target impact after treatment"><option value="">Target impact after treatment (optional)</option><option value="1">1 — Negligible</option><option value="2">2 — Minor</option><option value="3">3 — Moderate</option><option value="4">4 — Major</option><option value="5">5 — Severe</option></select>
+        </div>
+        <div class="d-kv" style="padding:10px 0 6px"><span>Treatment actions (one per line). Each one goes to the Actions register. Needed unless you accept the risk.</span></div>
+        <textarea class="mini" id="nrActions" style="width:100%;min-height:70px;font-family:Manrope" placeholder="e.g. A.8.13: Run and record a restore test of the finance files"></textarea>
+        <p class="src" id="nrPlanError" role="alert" style="color:var(--fail);margin:6px 0 0"></p>
         <div style="margin-top:14px;display:flex;gap:10px">
           <button class="btn sm" data-action="App.addManualRisk">Add</button>
           <button class="btn ghost sm" data-action="App.toggleAddRisk">Cancel</button>

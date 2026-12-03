@@ -64,6 +64,50 @@
     return out;
   }
 
+  /* The New risk form's treatment plan (1.221.0). A manual risk used to
+     save with no treatment actions even when its decision was Treat, and
+     with no controls, so it reached neither the Actions register nor the
+     SoA until someone edited it. This checks the form and turns it into
+     the risk's controls and its treatment actions.
+
+     Treat, Transfer and Terminate each need at least one action: reduce
+     it, arrange the insurance or contract, or stop the activity.
+     Tolerate needs none here; the risk owner's acceptance is the record,
+     and the form opens that next.
+
+     An action line may start with its control ("A.8.13: Run a restore
+     test"); otherwise it takes the risk's control when the risk has
+     exactly one. Control codes are kept as typed, tidied of spaces.
+     Returns { error } or { controls, actions: [{ title, control }],
+     target: {L, I} | null }. */
+  var NEW_RISK_ACTION_NEEDED = {
+    Treat: 'Add at least one treatment action: what will be done to reduce this risk.',
+    Transfer: 'Add at least one action for the transfer, such as arranging the insurance or the contract terms.',
+    Terminate: 'Add at least one action for stopping or changing the activity that causes this risk.'
+  };
+  var CONTROL_PREFIX = /^\s*((?:A|AI|APP|E8|ISM|RFFR|IS18|CPS)[.\-]?[0-9A-Za-z]+(?:[.\-][0-9A-Za-z]+)*)\s*[:\u2013\u2014-]\s+(.+)$/;
+  function newRiskPlan(form) {
+    var f = form || {};
+    var treat = f.treat || 'Treat';
+    var controls = uniq(String(f.controls || '').split(/[,;\n]/).map(function (x) { return x.trim().replace(/\s+/g, ''); }).filter(Boolean));
+    var actions = String(f.actions || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean).map(function (line) {
+      var m = line.match(CONTROL_PREFIX);
+      if (m) return { title: m[2].trim(), control: m[1] };
+      return { title: line, control: controls.length === 1 ? controls[0] : '' };
+    });
+    if (NEW_RISK_ACTION_NEEDED[treat] && !actions.length) return { error: NEW_RISK_ACTION_NEEDED[treat] };
+    var hasL = f.tgtL !== '' && f.tgtL != null, hasI = f.tgtI !== '' && f.tgtI != null;
+    if (hasL !== hasI) return { error: 'Set both the target likelihood and impact, or neither.' };
+    var target = null;
+    if (hasL) {
+      target = { L: parseInt(f.tgtL, 10), I: parseInt(f.tgtI, 10) };
+      var L = parseInt(f.L, 10), I = parseInt(f.I, 10);
+      if (target.L * target.I > L * I) return { error: 'The target should not be higher than the risk before treatment (' + L + ' \u00d7 ' + I + ').' };
+    }
+    actions.forEach(function (a) { if (a.control && controls.indexOf(a.control) === -1) controls.push(a.control); });
+    return { controls: controls, actions: actions, target: target };
+  }
+
   function residual(r, actions) {
     if (typeof r.resL === 'number' && typeof r.resI === 'number') {
       return { L: Math.max(1, r.resL), I: Math.max(1, r.resI), derived: false };
@@ -7513,66 +7557,136 @@
      document: "too technical" is what an auditor says of a register
      that holds one risk per failed setting. Every scan finding and
      every scope & context suggestion maps to one of these business
-     risks (at most 15); the findings become its vulnerabilities and
+     risks (at most 20 for any one client); the findings become its vulnerabilities and
      their fixes its treatment actions. One risk per business outcome,
      however many settings feed it. */
   var BUSINESS_RISKS = [
     { key: 'biz-account-takeover', cat: 'Access', cia: ['C', 'I'], controls: ['A.5.17', 'A.8.5'],
       title: 'Staff accounts are taken over through phishing, stolen passwords or weak sign-in controls, exposing information or enabling fraud',
       threat: 'External attacker using phishing, password spraying or stolen credentials',
-      consequence: 'Unauthorised access to email, files and customer information; fraudulent payments; loss of customer trust' },
+      consequence: 'Unauthorised access to email, files and customer information; fraudulent payments; loss of customer trust', actions: [{ control: 'A.8.5', t: 'Require MFA for every account, using phishing-resistant methods for administrators and finance staff' }, { control: 'A.5.14', t: 'Require a call-back on a known number before changing any payment details' }] },
     { key: 'biz-privileged-access', cat: 'Access', cia: ['C', 'I', 'A'], controls: ['A.8.2', 'A.5.15'],
       title: 'Administrator access is misused or compromised, giving control of the whole environment',
       threat: 'Attacker or insider with administrator rights, including the IT provider',
-      consequence: 'Tenant-wide data exposure, deletion or lock-out; long recovery' },
+      consequence: 'Tenant-wide data exposure, deletion or lock-out; long recovery', actions: [{ control: 'A.8.2', t: 'List every administrator account, remove the ones not needed, and keep day-to-day work on normal accounts' }, { control: 'A.8.2', t: 'Keep a tested emergency admin account and record how it is used' }] },
     { key: 'biz-access-not-removed', cat: 'Access', cia: ['C'], controls: ['A.5.18', 'A.5.16'],
       title: 'People keep access they no longer need, including former staff and unused accounts',
       threat: 'Former staff, contractors or an attacker using an unattended account',
-      consequence: 'Information accessed by people with no right to it, unnoticed' },
+      consequence: 'Information accessed by people with no right to it, unnoticed', actions: [{ control: 'A.5.18', t: 'Review who has access to key systems at the interval the organisation has set, and remove what is not needed' }, { control: 'A.6.5', t: 'Use a leaver checklist that disables accounts on the last day and records it' }] },
     { key: 'biz-device', cat: 'Devices', cia: ['C', 'I'], controls: ['A.8.1', 'A.8.7'],
       title: 'A lost, stolen or insecure laptop or phone exposes company or customer information',
       threat: 'Theft or loss of a device, or malware on an unmanaged device',
-      consequence: 'Information on or reachable from the device is exposed' },
+      consequence: 'Information on or reachable from the device is exposed', actions: [{ control: 'A.8.1', t: 'Enrol every company laptop and phone in device management with encryption and a screen lock' }, { control: 'A.7.9', t: 'Confirm a lost device can be wiped remotely and add reporting it to the incident procedure' }] },
     { key: 'biz-attack-undetected', cat: 'Operations', cia: ['C', 'I', 'A'], controls: ['A.8.8', 'A.8.16', 'A.5.26'],
-      title: 'A cyber attack or known weakness is not detected, fixed or contained in time',
-      threat: 'Malware, ransomware or exploitation of an unpatched weakness',
-      consequence: 'Disruption to services, data loss or exposure, and cost of recovery' },
+      title: 'A cyber attack, such as ransomware, or a known weakness is not detected, fixed or contained in time',
+      threat: 'Ransomware and extortion, other malware, or exploitation of an unpatched weakness',
+      consequence: 'Disruption to services, data loss or exposure, and cost of recovery', actions: [{ control: 'A.8.8', t: 'Patch internet-facing systems and critical vulnerabilities within the timeframes the organisation has set' }, { control: 'A.5.26', t: 'Test the incident response plan with a ransomware scenario and record the lessons' }] },
     { key: 'biz-data-exposure', cat: 'Data', cia: ['C'], controls: ['A.5.12', 'A.5.14', 'A.8.12'],
       title: 'Information is shared more widely or kept longer than it should be',
       threat: 'Over-broad sharing links, unlabelled information, unmanaged cloud apps',
-      consequence: 'Confidential or personal information reaches the wrong people' },
+      consequence: 'Confidential or personal information reaches the wrong people', actions: [{ control: 'A.5.12', t: 'Agree how information is classified and label the most sensitive' }, { control: 'A.5.14', t: 'Restrict anonymous sharing links and review external sharing at the interval the organisation has set' }] },
     { key: 'biz-third-party', cat: 'Suppliers', cia: ['C', 'I', 'A'], controls: ['A.5.19', 'A.5.21', 'A.5.22'],
       title: 'A supplier or connected third-party app is breached or has more access than it should',
       threat: 'Compromise or misuse at a cloud provider, SaaS supplier or consented app',
-      consequence: 'Our information exposed through someone else’s systems' },
+      consequence: 'Our information exposed through someone else’s systems', actions: [{ control: 'A.5.19', t: 'Record each critical supplier in the supplier register with its assurance and data location' }, { control: 'A.5.20', t: 'Check critical supplier contracts cover security, breach notification and return of data' }] },
     { key: 'biz-insecure-product', cat: 'Development', cia: ['C', 'I', 'A'], controls: ['A.8.25', 'A.8.28', 'A.8.32'],
       title: 'Security flaws, exposed secrets or misconfiguration reach our product or platform',
       threat: 'Unreviewed changes, vulnerable dependencies, leaked keys, misconfigured cloud services',
-      consequence: 'Customer data exposed or service compromised through our own product' },
+      consequence: 'Customer data exposed or service compromised through our own product', actions: [{ control: 'A.8.28', t: 'Require peer review and automated security scanning before changes are released' }, { control: 'A.8.25', t: 'Scan code repositories for secrets and rotate any found' }] },
     { key: 'biz-recovery', cat: 'Continuity', cia: ['A'], controls: ['A.8.13', 'A.5.29', 'A.5.30'],
       title: 'Information or services cannot be recovered quickly after an incident, outage or loss of key people',
       threat: 'Ransomware, accidental deletion, provider outage, unavailability of key staff',
-      consequence: 'Extended outage, permanent data loss, failure to meet customer commitments' },
+      consequence: 'Extended outage, permanent data loss, failure to meet customer commitments', actions: [{ control: 'A.8.13', t: 'Run and record a restore test for each critical data set' }, { control: 'A.5.30', t: 'Set recovery time targets for critical services and test them' }] },
     { key: 'biz-privacy', cat: 'Privacy', cia: ['C'], controls: ['A.5.34', 'A.5.24'],
       title: 'Personal information is mishandled, breaching privacy law or a notifiable data breach obligation',
       threat: 'Disclosure, misuse or slow handling of personal information',
-      consequence: 'Regulatory action, notification obligations and harm to individuals' },
+      consequence: 'Regulatory action, notification obligations and harm to individuals', actions: [{ control: 'A.5.34', t: 'Map where personal information is held and who can access it' }, { control: 'A.5.24', t: 'Add the notifiable data breach assessment to the incident procedure' }] },
     { key: 'biz-people', cat: 'People', cia: ['C', 'I'], controls: ['A.6.3', 'A.5.10'],
       title: 'Staff do not follow security rules because they are unaware of them or never tested',
       threat: 'Human error, social engineering',
-      consequence: 'Incidents caused by avoidable mistakes' },
+      consequence: 'Incidents caused by avoidable mistakes', actions: [{ control: 'A.6.3', t: 'Run security awareness training at the interval the organisation has set, including phishing' }, { control: 'A.5.10', t: 'Have every staff member acknowledge the acceptable use rules' }] },
     { key: 'biz-ai', cat: 'AI', cia: ['C', 'I'], controls: ['A.5.10', 'A.5.19'],
       title: 'AI tools or AI features leak information or produce harmful output that is relied on',
       threat: 'Confidential data entered into AI tools; AI apps with broad access; model errors',
-      consequence: 'Information disclosed to AI providers or other customers; wrong decisions' },
+      consequence: 'Information disclosed to AI providers or other customers; wrong decisions', actions: [{ control: 'A.5.10', t: 'Publish the approved AI tools and what may not be entered into them' }, { control: 'A.5.19', t: 'Review the AI providers that receive company information and what they do with it' }] },
     { key: 'biz-isms', cat: 'Governance', cia: ['C', 'I', 'A'], controls: ['A.5.1', 'A.5.35', 'A.5.27'],
       title: 'Security is not managed as documented, so weaknesses and change go unnoticed',
       threat: 'Out-of-date policies, no independent review, lessons not learned, change outpacing review',
-      consequence: 'Controls drift from what is documented; nonconformities at audit' },
+      consequence: 'Controls drift from what is documented; nonconformities at audit', actions: [{ control: 'A.5.35', t: 'Schedule an independent review of the ISMS and record its findings' }, { control: 'A.5.1', t: 'Review policies at the interval the organisation has set and record the approval' }] },
     { key: 'biz-contract', cat: 'Compliance', cia: ['C', 'I', 'A'], controls: ['A.5.31', 'A.5.36'],
       title: 'We fail a customer contract or certification commitment, putting key customer contracts at risk',
       threat: 'Security obligations not tracked or met',
-      consequence: 'Loss of contracts, revenue and certification' }
+      consequence: 'Loss of contracts, revenue and certification', actions: [{ control: 'A.5.31', t: 'Record each customer contract’s security obligations in the legal register with an owner' }, { control: 'A.5.36', t: 'Check compliance with those obligations at each management review' }] },
+    /* 1.221.0: the themes the library did not cover. `fws` limits a
+       risk to clients holding one of those frameworks; `when(p)` reads
+       the scope & context answers. Neither set = every client. */
+    { key: 'biz-supplier-outage', cat: 'Suppliers', cia: ['A'], controls: ['A.5.30', 'A.5.23', 'A.5.20'],
+      title: 'A key supplier or cloud service fails or ends, and we cannot keep working without it',
+      threat: 'Provider outage, supplier insolvency, contract ended or price change, no way to get our data out',
+      consequence: 'Services stop for customers and staff; data hard to recover or move',
+      actions: [{ control: 'A.5.30', t: 'List the suppliers the business cannot run without and how long it could cope without each' }, { control: 'A.5.23', t: 'Record an exit plan for each critical cloud service: how to export the data and where it would go' }] },
+    { key: 'biz-insider', cat: 'People', cia: ['C', 'I'], controls: ['A.6.1', 'A.6.4', 'A.8.12'],
+      title: 'A staff member or contractor deliberately takes, leaks or damages information',
+      threat: 'A trusted person acting deliberately, often around resignation or a dispute',
+      consequence: 'Customer lists, IP or personal information taken to a competitor or made public',
+      actions: [{ control: 'A.6.1', t: 'Confirm background checks for roles with access to sensitive information, in proportion to the role' }, { control: 'A.8.12', t: 'Alert on large downloads or forwarding of sensitive files, and review access when someone resigns' }] },
+    { key: 'biz-premises', cat: 'Physical', cia: ['C', 'A'], controls: ['A.7.1', 'A.7.2', 'A.7.5'],
+      when: function (p) { return p.orgPremises !== 'none' && !(!p.orgPremises && p.orgWorkModel === 'remote'); },
+      title: 'Our premises are broken into or damaged, exposing records or stopping work',
+      threat: 'Break-in, unescorted visitors, fire, flood or loss of power at the office',
+      consequence: 'Equipment or paper records taken; staff unable to work from the office',
+      actions: [{ control: 'A.7.2', t: 'Control who can enter the office and keep a visitor record' }, { control: 'A.7.5', t: 'Check the office for fire, flood and power risks to equipment and records, and fix what is found' }] },
+    { key: 'biz-legal', cat: 'Compliance', cia: ['C', 'I', 'A'], controls: ['A.5.31', 'A.5.36'],
+      title: 'We miss a legal or regulatory obligation that applies to us, or a change to one',
+      threat: 'New or changed law not noticed, such as ransomware payment reporting or Privacy Act reforms',
+      consequence: 'Penalties, regulator action and loss of customer trust',
+      actions: [{ control: 'A.5.31', t: 'Keep the legal register current, with an owner checking for changes at the interval the organisation has set' }, { control: 'A.5.36', t: 'Report new or changed obligations to each management review' }] },
+    { key: 'biz-privacy-use', cat: 'Privacy', cia: ['C'], controls: ['A.5.34'], fws: ['iso27701', 'privacyact'],
+      title: 'Personal information is collected or used beyond what people were told, including in automated decisions',
+      threat: 'Collecting more than needed, secondary use, direct marketing without consent, undisclosed automated decisions',
+      consequence: 'Breach of the Australian Privacy Principles, complaints and regulator action',
+      actions: [{ control: 'A.5.34', t: 'Check the privacy policy and collection notices match what is actually collected and why, including any automated decisions' }, { control: 'A.5.34', t: 'Record each use of personal information and its purpose, and stop any use people were not told about' }] },
+    { key: 'biz-privacy-rights', cat: 'Privacy', cia: ['I'], controls: ['A.5.34'], fws: ['iso27701', 'privacyact'],
+      title: 'Requests to access or correct personal information, and privacy complaints, are not handled properly or on time',
+      threat: 'No clear process or owner for requests and complaints',
+      consequence: 'Complaints escalated to the OAIC; harm to individuals and reputation',
+      actions: [{ control: 'A.5.34', t: 'Name an owner and a procedure for access, correction and complaints, with the response times the law requires' }, { control: 'A.5.34', t: 'Keep a log of requests and complaints and report it to management review' }] },
+    { key: 'biz-privacy-overseas', cat: 'Privacy', cia: ['C'], controls: ['A.5.34', 'A.5.20'], fws: ['iso27701', 'privacyact'],
+      title: 'Personal information is sent overseas or to a processor without the protection the law requires',
+      threat: 'Suppliers or sub-processors storing or accessing data outside Australia; contracts silent on privacy',
+      consequence: 'We remain accountable for their breach (APP 8); notification and regulator action',
+      actions: [{ control: 'A.5.20', t: 'List every supplier that holds personal information, where it is stored and accessed from, and its sub-processors' }, { control: 'A.5.20', t: 'Add privacy terms to those contracts: purpose limits, breach notice, sub-processor approval and return of data' }] },
+    { key: 'biz-privacy-retention', cat: 'Privacy', cia: ['C'], controls: ['A.5.33', 'A.8.10'], fws: ['iso27701', 'privacyact'],
+      title: 'Personal information is kept longer than needed, so more is exposed if there is a breach',
+      threat: 'No retention periods; old records and backups never deleted',
+      consequence: 'A larger breach than necessary and a breach of APP 11.2',
+      actions: [{ control: 'A.5.33', t: 'Set retention periods for each kind of personal information' }, { control: 'A.8.10', t: 'Delete or de-identify personal information past its retention period, and record it' }] },
+    { key: 'biz-ai-unfair', cat: 'AI', cia: ['I'], controls: ['AI.5.2', 'AI.7.4'], fws: ['iso42001'],
+      title: 'An AI system treats people unfairly or produces biased outcomes',
+      threat: 'Biased or unrepresentative data, untested models, use outside the intended purpose',
+      consequence: 'Harm to individuals, discrimination complaints and loss of trust',
+      actions: [{ control: 'AI.5.2', t: 'Complete an AI impact assessment for each AI system that affects people' }, { control: 'AI.7.4', t: 'Test AI systems for bias and accuracy before release and after significant change' }] },
+    { key: 'biz-ai-unchecked', cat: 'AI', cia: ['I'], controls: ['AI.9.2', 'AI.6.2.6'], fws: ['iso42001'],
+      title: 'AI output is wrong and is relied on without a person checking it',
+      threat: 'Over-reliance on AI output, hallucination, model drift over time',
+      consequence: 'Wrong advice or decisions reach customers; liability and rework',
+      actions: [{ control: 'AI.9.2', t: 'Define where a person must review AI output before it is used, and record those reviews' }, { control: 'AI.6.2.6', t: 'Monitor the accuracy of each AI system in use and act when it drops' }] },
+    { key: 'biz-ai-agent', cat: 'AI', cia: ['C', 'I'], controls: ['AI.9.2', 'A.8.2'], fws: ['iso42001'],
+      title: 'An AI agent or integration is manipulated into misusing its access',
+      threat: 'Prompt injection through emails, documents or web pages; agents with broad permissions',
+      consequence: 'Data sent to an attacker or changes made in our systems without approval',
+      actions: [{ control: 'A.8.2', t: 'Give each AI agent and integration only the access its task needs, reviewed at the interval the organisation has set' }, { control: 'AI.9.2', t: 'Require a person to approve AI actions that send data out or change records' }] },
+    { key: 'biz-ai-provider-change', cat: 'AI', cia: ['I', 'A'], controls: ['AI.10.3', 'AI.6.2.4'], fws: ['iso42001'],
+      title: 'An AI provider changes its model or terms, and our controls no longer hold',
+      threat: 'Model updates, retired models, new data use or retention terms',
+      consequence: 'AI systems behave differently without testing; data used in ways we did not agree',
+      actions: [{ control: 'AI.10.3', t: 'Watch each AI provider’s change notices and terms, and record decisions on them' }, { control: 'AI.6.2.4', t: 'Re-test AI systems after a provider changes the model' }] },
+    { key: 'biz-gov-info', cat: 'Compliance', cia: ['C', 'I'], controls: ['A.5.12', 'A.6.1', 'A.5.31'], fws: ['is18', 'dispirap', 'rffr'],
+      title: 'Government or Defence information is handled outside approved systems or by people without the required checks',
+      threat: 'Data copied to unapproved systems; staff without the required clearance or checks; scheme obligations missed',
+      consequence: 'Loss of the contract or scheme membership; harm to the government client',
+      actions: [{ control: 'A.5.12', t: 'Record which systems are approved for government information and block or alert on others' }, { control: 'A.6.1', t: 'Keep a register of staff checks and clearances required for the contract, and review it' }] }
+
   ];
   var BUSINESS_RISK_OF = {
     'legacy': 'biz-account-takeover', 'legacy-auth-observed': 'biz-account-takeover', 'mfa-registration': 'biz-account-takeover',
@@ -7597,6 +7711,58 @@
     'policy': 'biz-isms', 'audit-review': 'biz-isms', 'incident-lessons': 'biz-isms', 'ctx-rapid-change': 'biz-isms',
     'ctx-contract-obligations': 'biz-contract'
   };
+  /* The risk library for the New risk form (1.221.0): the business
+     risks that apply to this client. A risk limited to some frameworks
+     (`fws`) shows only when the client holds one of them; one with
+     `when(p)` only when the scope & context answers fit (no answers =
+     shown, so nothing is hidden on a guess). Open risks already in the
+     register from the library (same tpl) are left out. */
+  function riskLibrary(opts) {
+    var o = opts || {}, fws = o.frameworks || [], p = o.profile || {};
+    var inRegister = {};
+    (o.risks || []).forEach(function (r) { if (r && r.tpl && r.status !== 'Closed') inRegister[r.tpl] = true; });
+    return BUSINESS_RISKS.filter(function (b) {
+      if (inRegister[b.key]) return false;
+      if (b.fws && !b.fws.some(function (f) { return fws.indexOf(f) !== -1; })) return false;
+      if (b.when && !b.when(p)) return false;
+      return true;
+    });
+  }
+  /* A library risk as the New risk form's values, ready to tailor. Each
+     action line carries its control, which newRiskPlan() reads back. */
+  function libraryRiskDraft(key) {
+    var b = businessRiskDef(key);
+    if (!b) return null;
+    return {
+      key: b.key, title: b.title, cat: b.cat, cia: (b.cia || []).slice(), controls: (b.controls || []).join(', '),
+      threat: b.threat || '', consequence: b.consequence || '',
+      actions: (b.actions || []).map(function (a) { return (a.control ? a.control + ': ' : '') + a.t; }).join('\n')
+    };
+  }
+  /* A gentle note when the open register sits outside 10 to 20 risks,
+     the size an auditor reads as a business-level register. Nothing is
+     changed; the note says what to look at. */
+  function registerSizeNote(risks) {
+    var n = (risks || []).filter(function (r) { return r && r.status !== 'Closed' && r.type !== 'Opportunity'; }).length;
+    if (n > 20) return { kind: 'many', count: n, text: n + ' open risks. A register of 10 to 20 business risks is easier to manage and is what an auditor expects. Look for risks that share a cause and group them, with the detail kept as treatment actions.' };
+    if (n > 0 && n < 10) return { kind: 'few', count: n, text: n + (n === 1 ? ' open risk' : ' open risks') + '. Most organisations have 10 to 20. Check the risk library on + Add risk for areas not covered yet.' };
+    return null;
+  }
+  /* What a risk's treatment plan is still missing (ISO 27001 6.1.3,
+     8.3), in plain words. Empty = complete. A target rating is useful
+     but the standard does not ask for one, so it is not a gap. Closed risks and
+     opportunities owe nothing. */
+  function riskPlanGaps(r, actions) {
+    if (!r || r.status === 'Closed' || r.type === 'Opportunity') return [];
+    var out = [], treat = r.treat || 'Treat';
+    var owner = String(r.owner || '').trim();
+    if (!owner || owner === 'Unassigned') out.push('an owner');
+    var live = (actions || []).filter(function (a) { return a && ((r.actions || []).indexOf(a.id) !== -1 || a.risk === r.id) && a.status !== 'Cancelled'; });
+    if (treat === 'Tolerate') { if (!String(r.acceptedBy || '').trim()) out.push('the owner’s acceptance'); }
+    else if (!live.length) out.push('a treatment action');
+    if (!(r.controls || []).length) out.push('linked controls');
+    return out;
+  }
   function businessRiskKeyFor(tpl) {
     if (!tpl) return null;
     if (/^ai-risk-/.test(tpl)) return 'biz-ai';
@@ -7612,9 +7778,14 @@
      register to the risks the business actually runs. */
   function incidentRiskKey(n) {
     var c = String((n && n.category) || ''), t = String((n && (n.title + ' ' + (n.description || ''))) || '').toLowerCase();
+    if ((/third/i.test(c) || /supplier|vendor|third.party|provider/.test(t)) && /outage|down\b|unavailable|insolven|went bust|ceased/.test(t)) return 'biz-supplier-outage';
     if (/third/i.test(c) || /supplier|vendor|third.party/.test(t)) return 'biz-third-party';
     if (/privacy/i.test(c)) return 'biz-privacy';
-    if (/physical/i.test(c) || /laptop|phone|device|lost|stolen/.test(t)) return 'biz-device';
+    /* 1.221.0: premises, insiders and supplier outages have their own
+       business risks; a lost or stolen device still goes to the device risk. */
+    if (/laptop|phone|device|lost|stolen/.test(t)) return 'biz-device';
+    if (/physical/i.test(c) || /break.?in|burglar|premises|fire|flood|power (cut|failure|outage)/.test(t)) return 'biz-premises';
+    if (/insider|disgruntled|deliberate|malicious (staff|employee)|former employee took|took .*(client|customer) list/.test(t)) return 'biz-insider';
     if (/phish|credential|mailbox|account|password|mfa/.test(t)) return 'biz-account-takeover';
     if (/shar|wrong (recipient|person)|emailed|leak|exposed|public link/.test(t)) return 'biz-data-exposure';
     if (/backup|restore|outage|unavailable|lost data/.test(t)) return 'biz-recovery';
@@ -17175,7 +17346,7 @@
     themeModeOf: themeModeOf, themeModeIsLight: themeModeIsLight, menuLayoutOf: menuLayoutOf, areaTabs: areaTabs,
     ringArcs: ringArcs, readinessParts: readinessParts, scoreSparkline: scoreSparkline, riskGrid: riskGrid, upcomingTimeline: upcomingTimeline, clientHealthBars: clientHealthBars,
     ownerConsoleMode: ownerConsoleMode, ismsTransferQuestionStale: ismsTransferQuestionStale, buildMspDemoPortfolio: buildMspDemoPortfolio, MSP_DEMO_CLIENTS: MSP_DEMO_CLIENTS,
-    band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, oauthConsentRiskResult: oauthConsentRiskResult, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
+    band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, newRiskPlan: newRiskPlan, NEW_RISK_ACTION_NEEDED: NEW_RISK_ACTION_NEEDED, riskLibrary: riskLibrary, libraryRiskDraft: libraryRiskDraft, registerSizeNote: registerSizeNote, riskPlanGaps: riskPlanGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, oauthConsentRiskResult: oauthConsentRiskResult, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
     suggestVendorCriticality: suggestVendorCriticality, parseMapTokens: parseMapTokens,
     sharedEvidenceClosure: sharedEvidenceClosure, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
     controlsForCheck: controlsForCheck, operatingEffectiveness: operatingEffectiveness,

@@ -12,6 +12,21 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.221.0',
+    date: '2026-12-03',
+    entries: [
+      'New risk form: every risk you add by hand now leaves with a treatment plan. If you choose Treat, Transfer or Terminate, add at least one action; each one goes straight to the Actions register, linked to the risk. If you choose Tolerate, the owner\u2019s acceptance opens as soon as the risk is saved.',
+      'New risk form: say which controls treat the risk (for example A.8.13, A.5.30), so a hand-entered risk now counts in the Statement of Applicability\u2019s \u201crisks it treats\u201d straight away. Start an action with its control (\u201cA.8.13: Run a restore test\u201d) to link that action to it; with only one control, every action takes it.',
+      'New risk form: set the target rating after treatment when you add the risk, instead of editing it afterwards. It cannot be higher than the rating before treatment.',
+      'Start from the risk library: + Add risk now offers the business risks that apply to you and are not in your register yet. Pick one and the form fills in the risk, threat, consequence, controls and starter actions for you to rate and tailor.',
+      'The risk library now covers supplier and cloud outages, insiders, office break-ins and damage, and missed legal changes. Clients with ISO 27701 or the Privacy Act also see four privacy risks (use beyond what people were told, access and correction requests, overseas disclosure, keeping data too long); ISO 42001 clients see four AI risks (unfair outcomes, output relied on unchecked, AI agents misusing access, provider model changes); IS18, DISP and RFFR clients see a government-information risk. The office risk is left out when you have told us you have no premises.',
+      'The attack risk now names ransomware and extortion, which boards and insurers look for.',
+      'The risk register\u2019s Treatment column now says whether each risk\u2019s plan is complete or what it still needs: an owner, a treatment action, the owner\u2019s acceptance or linked controls.',
+      'A short note above the register when it holds more than 20 open risks (consider grouping) or fewer than 10 (check the library). Nothing changes on its own.',
+      'Incidents about a break-in, fire or flood, a deliberate insider, or a supplier outage now point to those risks instead of the device or general attack risk.'
+    ]
+  },
+  {
     version: '1.220.0',
     date: '2026-12-03',
     entries: [
