@@ -3269,6 +3269,39 @@ function showModal(opts) {
     return hit ? hit[1] : null;
   }
 
+  /* The group each control sits in on the control map (1.217.0), the
+     same grouping themeGroupsFor() uses for the theme chart. */
+  function controlGroupOf(fw, rows) {
+    if (controlFamilies(fw)) return function (c) { return controlFamilyOf(fw, c.id) || 'Other'; };
+    if (fw === 'essential8') {
+      var names = {};
+      (rows || []).forEach(function (c) { if (String(c.id).indexOf('-ML') === -1) names[c.id] = c.t || c.id; });
+      return function (c) { var p = String(c.id).split('-ML')[0]; return names[p] || p; };
+    }
+    if (fw === 'is18' || fw === 'cps234' || fw === 'privacyact') {
+      var catOf = {};
+      (window.FRAMEWORKS[fw].controls || []).forEach(function (c) { if (c.cat) catOf[c.code] = c.cat; });
+      return function (c) { var k = catOf[c.id]; return k ? (SOA_CAT_LABELS[k] || k) : 'Other'; };
+    }
+    return function () { return fwName(fw); };
+  }
+  function controlMapHtml(fw, rows) {
+    var m = window.CheckpointLib.controlMap(rows, controlGroupOf(fw, rows));
+    if (!m.groups.length) return '<p class="src">No controls to show yet.</p>';
+    var STATE = { done: 'In place', progress: 'In progress', todo: 'Not started', na: 'Not applicable' };
+    var key = function (cls, label) { return '<span><i class="cm-tile cm-' + cls + '" aria-hidden="true"></i>' + label + '</span>'; };
+    return '<p class="cm-line">' + esc(m.line) + '</p>' +
+      '<div class="cm-legend">' + key('done', 'In place') + key('done cm-noev', 'In place, no evidence yet') + key('progress', 'In progress') + key('todo', 'Not started') + key('na', 'Not applicable') + '</div>' +
+      m.groups.map(function (g) {
+        return '<div class="cm-group"><div class="cm-head"><b>' + esc(g.label) + '</b><span class="src">' + g.done + ' of ' + g.applicable + ' in place' + (g.applicable ? ' (' + g.pct + '%)' : '') + '</span>' +
+          '<span class="cm-bar" aria-hidden="true"><i style="width:' + g.pct + '%"></i></span></div>' +
+          '<div class="cm-tiles">' + g.tiles.map(function (t) {
+            var tip = t.id + (t.title ? ' ' + t.title : '') + ': ' + STATE[t.state] + (t.noEvidence ? ', no evidence linked' : '');
+            return '<button type="button" class="cm-tile cm-' + t.state + (t.noEvidence ? ' cm-noev' : '') + '" data-action="App.openControlGuidance" data-id="' + esc(fw + '|' + t.id) + '" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '"></button>';
+          }).join('') + '</div></div>';
+      }).join('');
+  }
+
   function themeGroupsFor(fw, rows) {
     function group(label, subset) {
       var c = controlStatusCounts(subset);
@@ -7733,7 +7766,58 @@ function showModal(opts) {
         tl.map(function (t) { return '<li><i class="cc-tl-dot cc-tl-' + t.kind + '"></i><b>' + esc(fmtDate(t.date)) + '</b><span>' + esc(t.label) + '</span></li>'; }).join('') +
         '</ul>' : '<p class="src">Nothing falls due in the next 30 days.</p>') + '</div>';
 
-    el.innerHTML = card1 + card2 + card3 + card4;
+    var card0 = '';
+    try { card0 = certRoadCardHtml(today); } catch (e) { warn(e); }
+    el.innerHTML = card0 + card1 + card2 + card3 + card4;
+    initSvgTooltip(el);
+  }
+
+  /* Road to certification (1.217.0): a line from where the organisation
+     started to its next certification body audit, with each milestone,
+     where today falls and what comes next. Before certification it
+     follows the plan towards Stage 1; once certified, the three-year
+     cycle of surveillance and recertification audits. */
+  function certRoadData(today) {
+    var L = window.CheckpointLib;
+    var fws = certifiedFrameworks();
+    if (fws.length) {
+      var fw = fws.indexOf('iso27001') !== -1 ? 'iso27001' : fws[0];
+      return { fw: fw, road: L.certRoad({ today: today, cycle: L.certificationCycle(certRecords()[fw], today), fmt: fmtDate }) };
+    }
+    var cp = certPlan();
+    var start = (S.settings && S.settings.onboardedDate) || ((S.scans || [])[0] || {}).date || today;
+    var last = cp.plan.steps.length ? cp.plan.steps[cp.plan.steps.length - 1].target : '';
+    return { fw: '', road: L.certRoad({ today: today, start: String(start).slice(0, 10), milestones: cp.ms, readyBy: cp.plan.target || last, fmt: fmtDate }) };
+  }
+  function certRoadCardHtml(today) {
+    if (!entitledFrameworks().length) return '';
+    var d = certRoadData(today), road = d.road;
+    if (!road.points.length) return '';
+    var pct = function (x) { return (x * 100).toFixed(1) + '%'; };
+    var STATE = { done: 'Done', late: 'Late', next: 'Next', upcoming: 'Coming up' };
+    var title = road.mode === 'certified' ? fwName(d.fw) + ' certification cycle' : 'Road to certification';
+    var track = '<div class="cr-track"><div class="cr-line"></div><div class="cr-fill" style="width:' + pct(road.todayX) + '"></div>' +
+      '<span class="cr-today" style="left:' + pct(road.todayX) + '"><i></i><em>Today</em></span>' +
+      (function () {
+        /* Labels go above or below the line, wherever they will not run
+           into another label or the Today marker; a point with no room
+           keeps its dot, its tooltip and its line in the list below. */
+        var rows = [[road.todayX], []];
+        return road.points.map(function (p) {
+          var tip = p.label + (p.projected ? ' (projected)' : '') + ': ' + STATE[p.state].toLowerCase() + ', ' + fmtDate(p.date);
+          var free = function (r) { return rows[r].every(function (x) { return Math.abs(x - p.x) >= 0.14; }); };
+          var row = free(0) ? 0 : free(1) ? 1 : -1;
+          if (row >= 0) rows[row].push(p.x);
+          return '<span class="cr-pt cr-' + p.state + (row === 1 ? ' cr-low' : '') + '" style="left:' + pct(p.x) + '" data-tip="' + esc(tip) + '"><i></i>' + (row >= 0 ? '<em>' + esc(p.label) + '</em>' : '') + '</span>';
+        }).join('');
+      })() + '</div>';
+    var list = '<ol class="cr-list">' + road.points.map(function (p) {
+      return '<li class="cr-' + p.state + '"><i></i><b>' + esc(fmtDate(p.date)) + '</b><span>' + esc(p.label) + (p.projected ? ' (projected)' : '') + '</span><em>' + STATE[p.state] + '</em></li>';
+    }).join('') + '</ol>';
+    var btn = road.mode === 'certified'
+      ? '<button class="btn ghost sm" data-action="App.go" data-id="certification">Open certification</button>'
+      : '<button class="btn ghost sm" data-action="App.openBuild">Open the plan</button>';
+    return '<div class="card cc-card cc-wide cr-card"><h3>' + esc(title) + ' <span class="src">' + esc(road.line) + '</span></h3>' + track + list + '<div>' + btn + '</div></div>';
   }
 
   function renderDashHeadline() {
@@ -10836,8 +10920,82 @@ function showModal(opts) {
       tile(p.readyToRerate, 'Ready to re-rate', 'warn', 'App.filterRisk', 'ReadyRerate', 'Every treatment action is done but the residual has not been confirmed since. Show them in the table');
   }
 
+  /* Risk journey (1.217.0): one grid, every open risk drawn from where
+     it started, to where it is now, to its target. Click a risk to open
+     it. Lists the biggest moves and the risks furthest from target. */
+  function riskJourneyHtml(j) {
+    if (!j.open) return '<p class="src">No open risks to show.</p>';
+    var C = 60, X0 = 30, Y0 = 6, N = 5;
+    var cx = function (L, dx) { return X0 + (L - 1 + 0.5 + (dx || 0)) * C; };
+    var cy = function (I, dy) { return Y0 + (N - I + 0.5 + (dy || 0)) * C; };
+    var r1 = function (n) { return Math.round(n * 10) / 10; };
+    var cells = '';
+    for (var I = N; I >= 1; I--) for (var L = 1; L <= N; L++) {
+      cells += '<rect x="' + (X0 + (L - 1) * C + 1) + '" y="' + (Y0 + (N - I) * C + 1) + '" width="' + (C - 2) + '" height="' + (C - 2) + '" rx="4" class="rj-cell rj-' + band(L * I) + '"/>';
+    }
+    var axes = '';
+    for (var k = 1; k <= N; k++) {
+      axes += '<text x="' + cx(k) + '" y="' + (Y0 + N * C + 16) + '" class="rj-ax" text-anchor="middle">' + k + '</text>';
+      axes += '<text x="' + (X0 - 10) + '" y="' + (cy(k) + 4) + '" class="rj-ax" text-anchor="middle">' + k + '</text>';
+    }
+    axes += '<text x="' + (X0 + N * C / 2) + '" y="' + (Y0 + N * C + 32) + '" class="rj-ax rj-axt" text-anchor="middle">Likelihood</text>' +
+      '<text x="9" y="' + (Y0 + N * C / 2) + '" class="rj-ax rj-axt" text-anchor="middle" transform="rotate(-90 9 ' + (Y0 + N * C / 2) + ')">Impact</text>';
+    var marks = j.items.map(function (it) {
+      var fx = cx(it.from.L, it.dx * 0.6), fy = cy(it.from.I, it.dy * 0.6), nx = cx(it.now.L, it.dx), ny = cy(it.now.I, it.dy);
+      var tip = it.id + ' ' + it.title + ': ' + (it.from.L * it.from.I) + ' ' + it.fromBand + ' before, ' + (it.now.L * it.now.I) + ' ' + it.nowBand + ' now' +
+        (it.target ? ', target ' + (it.target.L * it.target.I) + ' ' + it.targetBand + (it.atTarget ? ' (reached)' : '') : ', no target set');
+      var g = '<g class="rj-risk" tabindex="0" role="button" data-action="App.openRisk" data-id="' + esc(it.id) + '" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">';
+      var moved = it.from.L !== it.now.L || it.from.I !== it.now.I;
+      if (moved) {
+        /* Stop the arrow short of the "now" dot so its head shows. */
+        var len = Math.sqrt((nx - fx) * (nx - fx) + (ny - fy) * (ny - fy)) || 1, cut = Math.min(10, len / 2);
+        var ex = nx - (nx - fx) / len * cut, ey = ny - (ny - fy) / len * cut;
+        g += '<circle cx="' + r1(fx) + '" cy="' + r1(fy) + '" r="5" class="rj-from"/>' +
+          '<line x1="' + r1(fx) + '" y1="' + r1(fy) + '" x2="' + r1(ex) + '" y2="' + r1(ey) + '" class="rj-path" marker-end="url(#rjArrow)"/>';
+      }
+      if (it.target && !it.atTarget) {
+        var tx = cx(it.target.L, it.dx), ty = cy(it.target.I, it.dy);
+        g += '<line x1="' + r1(nx) + '" y1="' + r1(ny) + '" x2="' + r1(tx) + '" y2="' + r1(ty) + '" class="rj-togo"/>' +
+          '<circle cx="' + r1(tx) + '" cy="' + r1(ty) + '" r="7" class="rj-target"/>';
+      }
+      g += '<circle cx="' + r1(nx) + '" cy="' + r1(ny) + '" r="7" class="rj-now rj-' + it.nowBand + (it.atTarget ? ' rj-hit' : '') + '"/>';
+      return g + '</g>';
+    }).join('');
+    var W = X0 + N * C + 4, H = Y0 + N * C + 40;
+    var svg = '<svg class="rj-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Risk journey: ' + esc(j.line) + '">' +
+      '<defs><marker id="rjArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="rj-head"/></marker></defs>' +
+      cells + axes + marks + '</svg>';
+    var listOf = function (title, list, val, empty) {
+      return '<div class="rj-list"><h4>' + title + '</h4>' + (list.length ? '<ol>' + list.map(function (it) {
+        return '<li><button type="button" class="lnk" data-action="App.openRisk" data-id="' + esc(it.id) + '"><b>' + esc(it.id) + '</b> ' + esc(it.title) + '</button><span class="src">' + val(it) + '</span></li>';
+      }).join('') + '</ol>' : '<p class="src">' + empty + '</p>') + '</div>';
+    };
+    return '<div class="rj-wrap"><div class="rj-chart">' + svg +
+      '<div class="rj-legend"><span><i class="rj-k-from"></i>Before treatment</span><span><i class="rj-k-now"></i>Now (coloured by rating)</span><span><i class="rj-k-target"></i>Target</span></div></div>' +
+      '<div class="rj-side"><p class="rj-line">' + esc(j.line) + '</p>' +
+      listOf('Biggest moves', j.biggestMoves, function (it) { return (it.from.L * it.from.I) + ' to ' + (it.now.L * it.now.I) + ', down ' + it.moved; }, 'No risk has moved down yet. Complete treatment actions and re-rate the risk to see it move.') +
+      listOf('Furthest from target', j.furthestFromTarget, function (it) { return (it.now.L * it.now.I) + ' now, target ' + (it.target.L * it.target.I); }, j.noTarget === j.open ? 'Set a target rating on each risk to see how far it has to go.' : 'Every risk with a target has reached it.') +
+      '</div></div>';
+  }
+  function renderRiskJourney() {
+    var el = document.getElementById('riskJourney');
+    if (!el) return;
+    el.innerHTML = riskJourneyHtml(window.CheckpointLib.riskJourney(S.risks, S.actions));
+    initSvgTooltip(el);
+    if (!el._rjKeys) {
+      el._rjKeys = true;
+      el.addEventListener('keydown', function (e) {
+        var g = e.target.closest && e.target.closest('.rj-risk');
+        if (!g || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        App.openRisk(g.getAttribute('data-id'));
+      });
+    }
+  }
+
   function renderRisks() {
     renderTidy('risks');
+    renderRiskJourney();
     renderRiskGrouping();
     renderRiskHeatPair();
     renderRisksDashboard();
@@ -12689,6 +12847,8 @@ function showModal(opts) {
       }
     }
 
+    var mapEl = document.getElementById('soaMap');
+    if (mapEl) { mapEl.innerHTML = controlMapHtml(fw, visRows); initSvgTooltip(mapEl); }
     var themeEl = document.getElementById('soaThemeChart');
     if (themeEl) themeEl.innerHTML = RC.stackedBars(themeGroupsFor(fw, visRows), onScreen(CONTROL_STATUS_LEGEND), { palette: 'app', showValues: true, scaleByCount: true });
   }

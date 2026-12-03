@@ -123,20 +123,21 @@ if (!skipReason) {
 after(async () => { if (browser) await browser.close(); if (server) server.close(); });
 
 describe('in the demo', { skip: skipReason || false }, () => {
-  test('the Dashboard draws the ring, the trend, the heat map and the next 30 days', async () => {
+  test('the Dashboard draws the road to certification (1.217.0), the ring, the trend, the heat map and the next 30 days', async () => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.goto(baseUrl + '/checkpoint/index.html?demo=1', { waitUntil: 'networkidle' });
     await page.waitForSelector('#dashCharts .cc-ring', { timeout: 10000 });
-    assert.equal(await page.locator('#dashCharts .cc-card').count(), 4);
+    assert.equal(await page.locator('#dashCharts .cc-card').count(), 5);
+    assert.equal(await page.locator('#dashCharts .cc-card').first().locator('.cr-track').count(), 1, 'the road to certification leads (1.217.0)');
     assert.equal(await page.locator('#dashCharts .cc-cell').count(), 25);
     const open = await page.evaluate(() => [...document.querySelectorAll('#dashCharts .cc-cell')].reduce((s, c) => s + (Number(c.textContent) || 0), 0));
-    const openRisks = await page.evaluate(() => App && document.querySelector('#dashCharts .cc-card:nth-child(3) h3 .src').textContent);
+    const openRisks = await page.evaluate(() => App && document.querySelector('#dashCharts .cc-card:nth-child(4) h3 .src').textContent);
     assert.equal(open + ' open', openRisks, 'every open risk is on the grid once');
     assert.equal(await page.locator('#dashCharts .cc-spark-line').count(), 1, 'the demo has several scans, so a trend line');
-    await page.locator('#dashCharts .cc-card').nth(2).click();
+    await page.locator('#dashCharts .cc-card').nth(3).click();
     await page.waitForFunction(() => document.getElementById('v-risks').classList.contains('on'));
     assert.deepEqual(errors, []);
     await ctx.close();
