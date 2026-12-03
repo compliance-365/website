@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { join, extname } from 'node:path';
+import { join, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Lib from '../public/checkpoint/lib.js';
 
@@ -127,7 +127,11 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 let server = null, baseUrl = '', browser = null;
 if (!skipReason) {
   server = createServer(async (req, res) => {
-    let filePath = join(PUBLIC_DIR, decodeURIComponent(req.url.split('?')[0]));
+    // Only ever serve files inside public/: a request like /../../etc
+    // resolves outside it and is refused.
+    const root = resolve(PUBLIC_DIR);
+    let filePath = resolve(root, '.' + decodeURIComponent(req.url.split('?')[0]));
+    if (filePath !== root && !filePath.startsWith(root + sep)) { res.writeHead(403); res.end(); return; }
     let st = await stat(filePath).catch(() => null);
     if (st && st.isDirectory()) { filePath = join(filePath, 'index.html'); st = await stat(filePath).catch(() => null); }
     if (!st) { res.writeHead(404); res.end(); return; }
