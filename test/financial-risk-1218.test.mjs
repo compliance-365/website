@@ -43,7 +43,8 @@ describe('financialScaleFrom / financialBands', () => {
     assert.equal(Lib.financialBands(null), null);
   });
   test('thresholds must be four positive amounts, each higher than the last', () => {
-    assert.deepEqual(Lib.financialScaleFrom('{"thresholds":[5000,25000,100000,500000]}'), { thresholds: [5000, 25000, 100000, 500000] });
+    // 1.219.0: the scale also carries its currency, AUD unless set.
+    assert.deepEqual(Lib.financialScaleFrom('{"thresholds":[5000,25000,100000,500000]}'), { thresholds: [5000, 25000, 100000, 500000], currency: 'AUD' });
     assert.equal(Lib.financialScaleFrom({ thresholds: [5000, 4000, 100000, 500000] }), null);
     assert.equal(Lib.financialScaleFrom({ thresholds: [5000, 25000, 100000] }), null);
   });
@@ -170,7 +171,9 @@ describe('Financial risk analysis in the demo', { skip: skipReason || false }, (
     // Set revenue through the two-step dialog.
     await page.click('#qrScale [data-action="App.setFinancialScale"]');
     await page.waitForSelector('#modalBox select');
-    await page.selectOption('#modalBox select', 'revenue');
+    // 1.219.0: the first choice is the currency (AUD), then how to size.
+    assert.equal(await page.locator('#modalBox select').first().inputValue(), 'AUD');
+    await page.locator('#modalBox select').nth(1).selectOption('revenue');
     await page.click('#modalBox .m-btns button:last-child');
     await page.waitForSelector('#modalBox .m-field input');
     await page.fill('#modalBox .m-field input', '8m');
