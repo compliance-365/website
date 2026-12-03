@@ -9738,6 +9738,158 @@
       targets: targets, pendingTargets: pendingTargets, withTarget: withTarget, readyToRerate: ready
     };
   }
+  /* Risk journey (1.217.0): each open risk as a path on one 5x5 grid,
+     from where it started (inherent), to where it is now (residual),
+     to where its owner plans to take it (target, when set). Shows in one
+     picture what treatment has done and what is left. Opportunities and
+     closed risks are left out, as on the heatmaps. Several risks in one
+     cell are spread around its centre so none hides another: dx and dy
+     are offsets in cell widths, within plus or minus 0.3.
+     Returns { items:[{ id, title, owner, from, now, target, moved, toGo,
+     atTarget, fromBand, nowBand, targetBand, dx, dy }], open, moved,
+     atTarget, toGo, noTarget, line, biggestMoves, furthestFromTarget }. */
+  function riskJourney(risks, actions) {
+    var acts = actions || [];
+    var open = (risks || []).filter(function (r) { return r && r.status !== 'Closed' && r.type !== 'Opportunity'; });
+    var items = open.map(function (r) {
+      var L = Math.min(5, Math.max(1, Number(r.L) || 1)), I = Math.min(5, Math.max(1, Number(r.I) || 1));
+      var q = residual({ L: L, I: I, resL: r.resL, resI: r.resI, actions: r.actions || [] }, acts);
+      var now = { L: Math.min(5, q.L), I: Math.min(5, q.I) };
+      var t = riskTarget(r);
+      var moved = L * I - now.L * now.I;
+      var toGo = t ? now.L * now.I - t.L * t.I : 0;
+      return {
+        id: r.id, title: r.title || r.id, owner: r.owner || '',
+        from: { L: L, I: I }, now: now, target: t,
+        moved: moved, toGo: toGo > 0 ? toGo : 0, atTarget: !!t && now.L * now.I <= t.L * t.I,
+        fromBand: band(L * I), nowBand: band(now.L * now.I), targetBand: t ? band(t.L * t.I) : ''
+      };
+    });
+    /* Spread the "now" markers that share a cell. */
+    var byCell = {};
+    items.forEach(function (it) { var k = it.now.L + '-' + it.now.I; (byCell[k] = byCell[k] || []).push(it); });
+    Object.keys(byCell).forEach(function (k) {
+      var list = byCell[k];
+      list.forEach(function (it, i) { var o = cellSpread(list.length, i); it.dx = o.dx; it.dy = o.dy; });
+    });
+    var n = items.length;
+    var movedN = items.filter(function (it) { return it.moved > 0; }).length;
+    var withTarget = items.filter(function (it) { return it.target; });
+    var atTarget = withTarget.filter(function (it) { return it.atTarget; }).length;
+    var toGoN = withTarget.length - atTarget;
+    var line;
+    if (!n) line = 'No open risks to show.';
+    else {
+      line = movedN ? movedN + ' of ' + n + ' open risk' + (n === 1 ? '' : 's') + (movedN === 1 ? ' has' : ' have') + ' moved down since treatment started.' : 'No open risk has moved down yet: every one is still at its starting rating.';
+      if (withTarget.length) line += ' ' + atTarget + ' ' + (atTarget === 1 ? 'has' : 'have') + ' reached ' + (atTarget === 1 ? 'its' : 'their') + ' target, ' + toGoN + ' still to go.';
+      if (withTarget.length < n) line += ' ' + (n - withTarget.length) + ' ' + (n - withTarget.length === 1 ? 'has' : 'have') + ' no target set.';
+    }
+    var biggestMoves = items.filter(function (it) { return it.moved > 0; }).sort(function (a, b) { return b.moved - a.moved || String(a.id).localeCompare(String(b.id)); }).slice(0, 3);
+    var furthestFromTarget = items.filter(function (it) { return it.toGo > 0; }).sort(function (a, b) { return b.toGo - a.toGo || String(a.id).localeCompare(String(b.id)); }).slice(0, 3);
+    return { items: items, open: n, moved: movedN, atTarget: atTarget, toGo: toGoN, noTarget: n - withTarget.length, line: line, biggestMoves: biggestMoves, furthestFromTarget: furthestFromTarget };
+  }
+  /* Where the i-th of n markers sits inside one grid cell, as offsets
+     from the centre in cell widths. One marker sits in the middle; more
+     go round a ring, which grows a little with the count and never
+     reaches the cell edge (plus or minus 0.3). */
+  function cellSpread(n, i) {
+    if (!n || n <= 1) return { dx: 0, dy: 0 };
+    var r = Math.min(0.3, 0.16 + 0.02 * n);
+    var a = -Math.PI / 2 + (2 * Math.PI * i) / n;
+    var round = function (x) { return Math.round(x * 1000) / 1000; };
+    return { dx: round(r * Math.cos(a)), dy: round(r * Math.sin(a)) };
+  }
+
+  /* Control map (1.217.0): every control in a framework as a tile,
+     grouped the way the Statement of Applicability groups them.
+     rows are SoA rows ({ id, t, app, st, evidenceUrl }); groupOf(row)
+     returns the group label (rows keep their order within a group, and
+     groups keep the order they are first met). A tile's state is done,
+     progress, todo or na (not applicable). An implemented control with
+     no evidence linked is marked noEvidence, because that is what an
+     auditor asks about first. */
+  function controlMap(rows, groupOf) {
+    var groups = [], byLabel = {};
+    (rows || []).forEach(function (c) {
+      if (!c) return;
+      var label = (groupOf && groupOf(c)) || 'Controls';
+      var g = byLabel[label];
+      if (!g) { g = byLabel[label] = { label: label, tiles: [], done: 0, progress: 0, todo: 0, na: 0, noEvidence: 0, applicable: 0, pct: 0 }; groups.push(g); }
+      var state = !c.app ? 'na' : c.st === 'Implemented' ? 'done' : c.st === 'In progress' ? 'progress' : 'todo';
+      var noEv = state === 'done' && !c.evidenceUrl;
+      g.tiles.push({ id: c.id, title: c.t || '', state: state, noEvidence: noEv });
+      g[state]++;
+      if (noEv) g.noEvidence++;
+      if (state !== 'na') g.applicable++;
+    });
+    var tot = { done: 0, progress: 0, todo: 0, na: 0, noEvidence: 0, applicable: 0 };
+    groups.forEach(function (g) {
+      g.pct = g.applicable ? Math.round(g.done / g.applicable * 100) : 0;
+      Object.keys(tot).forEach(function (k) { tot[k] += g[k]; });
+    });
+    tot.pct = tot.applicable ? Math.round(tot.done / tot.applicable * 100) : 0;
+    var weakest = groups.filter(function (g) { return g.applicable; }).slice().sort(function (a, b) { return a.pct - b.pct; })[0] || null;
+    var line = !tot.applicable ? 'No applicable controls yet.'
+      : tot.done + ' of ' + tot.applicable + ' applicable controls in place (' + tot.pct + '%).' +
+        (weakest && groups.length > 1 && weakest.pct < 100 ? ' Furthest behind: ' + weakest.label + ' (' + weakest.pct + '%).' : '') +
+        (tot.noEvidence ? ' ' + tot.noEvidence + ' in place with no evidence linked yet.' : '');
+    return { groups: groups, totals: tot, line: line };
+  }
+
+  /* Road to certification (1.217.0): the milestones between where the
+     organisation started and its next certification body audit, on one
+     line. Before certification it is the plan's milestones
+     (certificationMilestones()) working towards Stage 1; once certified
+     it is the three-year cycle (certificationCycle()). x is the
+     position from 0 (start) to 1 (end); state is done, late, next or
+     upcoming. today is YYYY-MM-DD; o.fmt, when given, formats the
+     dates in the summary line. */
+  function certRoad(o) {
+    o = o || {};
+    var today = o.today || '';
+    var pts = [], start = '', mode;
+    if (o.cycle && o.cycle.cycleStart) {
+      mode = 'certified';
+      start = o.cycle.cycleStart;
+      pts.push({ key: 'cert', label: 'Certified', date: start, done: true });
+      (o.cycle.milestones || []).forEach(function (m) { pts.push({ key: m.key, label: m.label, date: m.done ? (m.doneDate || m.dueBy) : m.dueBy, done: m.done, late: m.state === 'overdue' }); });
+    } else {
+      mode = 'building';
+      start = o.start || today;
+      pts.push({ key: 'start', label: 'Started', date: start, done: true });
+      ((o.milestones && o.milestones.milestones) || []).forEach(function (m) {
+        if (m.key === 'stage1') return;
+        pts.push({ key: m.key, label: m.label, date: m.due, done: m.done, late: !m.done && m.lateDays > 0 });
+      });
+      var target = (o.milestones && o.milestones.target) || o.readyBy || '';
+      var s1 = ((o.milestones && o.milestones.milestones) || []).find(function (m) { return m.key === 'stage1'; });
+      if (target || (s1 && s1.due)) pts.push({ key: 'stage1', label: 'Stage 1 audit', date: target || s1.due, done: false, late: !!target && target < today, projected: !o.milestones || !o.milestones.target });
+    }
+    /* A milestone already done but planned for a later date is shown as
+       done by today, not ahead of it. */
+    pts = pts.filter(function (p) { return /^\d{4}-\d{2}-\d{2}/.test(p.date || ''); }).map(function (p) { p.date = String(p.date).slice(0, 10); if (p.done && today && p.date > today) p.date = today; return p; });
+    pts.sort(function (a, b) { return a.date.localeCompare(b.date) || (a.done === b.done ? 0 : a.done ? -1 : 1); });
+    if (!pts.length) return { mode: mode, points: [], todayX: null, line: 'No dates to show yet.', next: null };
+    var first = pts[0].date < today ? pts[0].date : today;
+    var last = pts[pts.length - 1].date > today ? pts[pts.length - 1].date : today;
+    var span = Math.max(1, daysBetweenDateStr(first, last));
+    var x = function (d) { return Math.round(daysBetweenDateStr(first, d) / span * 1000) / 1000; };
+    var next = null;
+    pts.forEach(function (p) {
+      p.x = x(p.date);
+      p.state = p.done ? 'done' : p.late ? 'late' : !next ? 'next' : 'upcoming';
+      if (!p.done && !next) next = p;
+    });
+    var goal = pts[pts.length - 1];
+    var days = goal && !goal.done ? daysBetweenDateStr(today, goal.date) : null;
+    var fmt = typeof o.fmt === 'function' ? o.fmt : function (d) { return d; };
+    var line = next
+      ? 'Next: ' + next.label + (next.state === 'late' ? ', late (was due ' + fmt(next.date) + ')' : ', due ' + fmt(next.date)) + '.' +
+        (goal && goal !== next && days !== null && days >= 0 ? ' ' + goal.label + (goal.projected ? ' projected' : '') + ' in ' + days + ' day' + (days === 1 ? '' : 's') + '.' : '')
+      : 'Every milestone on this road is done.';
+    return { mode: mode, points: pts, todayX: x(today), first: first, last: last, line: line, next: next };
+  }
+
   /* Every treatment action is finished but the residual is still the
      arithmetic estimate, or was assessed before the last one closed:
      time to reassess. */
@@ -16847,7 +16999,7 @@
     suggestedExclusions: suggestedExclusions, suggestedJustification: suggestedJustification, exclusionConflicts: exclusionConflicts, exclusionsStatement: exclusionsStatement,
     ASSET_RETIRE_REASONS: ASSET_RETIRE_REASONS, ASSET_DISPOSAL_METHODS: ASSET_DISPOSAL_METHODS,
     retirementGaps: retirementGaps, retiredAssets: retiredAssets, parseRetirement: parseRetirement,
-    departedOwners: departedOwners, registerReviewQueue: registerReviewQueue, recordHistory: recordHistory, evidenceTargets: evidenceTargets, evidenceCheckIssues: evidenceCheckIssues, isSharePointUrl: isSharePointUrl, seededPick: seededPick, mockAudit: mockAudit, riskTreatmentProgress: riskTreatmentProgress, riskHeatPair: riskHeatPair, actionsAtAGlance: actionsAtAGlance, riskTarget: riskTarget, riskRerateProposal: riskRerateProposal, actionOwnerLoad: actionOwnerLoad, riskNeedsReassessment: riskNeedsReassessment, registerTidy: registerTidy, vendorHandlesPersonalData: vendorHandlesPersonalData, vendorCriticalityFromTier: vendorCriticalityFromTier, VENDOR_REVIEW_MONTHS: VENDOR_REVIEW_MONTHS, vendorNextReview: vendorNextReview, normaliseVendorName: normaliseVendorName, vendorCandidates: vendorCandidates, matchOwners: matchOwners, fuzzyOwnerMatch: fuzzyOwnerMatch, BUSINESS_RISKS: BUSINESS_RISKS, BUSINESS_RISK_OF: BUSINESS_RISK_OF, businessRiskKeyFor: businessRiskKeyFor, businessRiskDef: businessRiskDef, isBusinessRisk: isBusinessRisk, riskFindings: riskFindings, groupProposals: groupProposals, groupExistingRisks: groupExistingRisks, registerSizeAfterGrouping: registerSizeAfterGrouping, checkHeadline: checkHeadline, scanFixFirst: scanFixFirst,
+    departedOwners: departedOwners, registerReviewQueue: registerReviewQueue, recordHistory: recordHistory, evidenceTargets: evidenceTargets, evidenceCheckIssues: evidenceCheckIssues, isSharePointUrl: isSharePointUrl, seededPick: seededPick, mockAudit: mockAudit, riskTreatmentProgress: riskTreatmentProgress, riskHeatPair: riskHeatPair, riskJourney: riskJourney, cellSpread: cellSpread, controlMap: controlMap, certRoad: certRoad, actionsAtAGlance: actionsAtAGlance, riskTarget: riskTarget, riskRerateProposal: riskRerateProposal, actionOwnerLoad: actionOwnerLoad, riskNeedsReassessment: riskNeedsReassessment, registerTidy: registerTidy, vendorHandlesPersonalData: vendorHandlesPersonalData, vendorCriticalityFromTier: vendorCriticalityFromTier, VENDOR_REVIEW_MONTHS: VENDOR_REVIEW_MONTHS, vendorNextReview: vendorNextReview, normaliseVendorName: normaliseVendorName, vendorCandidates: vendorCandidates, matchOwners: matchOwners, fuzzyOwnerMatch: fuzzyOwnerMatch, BUSINESS_RISKS: BUSINESS_RISKS, BUSINESS_RISK_OF: BUSINESS_RISK_OF, businessRiskKeyFor: businessRiskKeyFor, businessRiskDef: businessRiskDef, isBusinessRisk: isBusinessRisk, riskFindings: riskFindings, groupProposals: groupProposals, groupExistingRisks: groupExistingRisks, registerSizeAfterGrouping: registerSizeAfterGrouping, checkHeadline: checkHeadline, scanFixFirst: scanFixFirst,
     isRetryableGraphStatus: isRetryableGraphStatus, graphRetryDelayMs: graphRetryDelayMs,
     parseReviewInputs: parseReviewInputs, serializeReviewInputs: serializeReviewInputs,
     isDevBypassActive: isDevBypassActive,

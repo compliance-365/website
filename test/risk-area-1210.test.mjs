@@ -92,7 +92,7 @@ describe('actionOwnerLoad', () => {
 describe('heatmap markup', () => {
   test('the Risk register has both heatmaps, the movement line and the strip', () => {
     for (const id of ['actOwners', 'actOwnerChip', 'riskHeatInherent', 'riskHeat', 'riskHeatMove', 'riskHeatStrip', 'riskHeatArrow']) assert.match(html, new RegExp('id="' + id + '"'));
-    assert.match(html, /<h3>Risk heatmaps<\/h3>/);
+    assert.match(html, /<h3>Risk heatmaps and journey<\/h3>/);
   });
 });
 

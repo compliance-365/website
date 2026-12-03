@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.217.0',
+    date: '2026-12-03',
+    entries: [
+      'Dashboard: a new Road to certification line across the top. It runs from when you started to your Stage 1 audit, marks each milestone (ISMS documented, ISMS operating, internal audit, management review) as done, late or coming up, and shows where today falls. Once you are certified it shows your three-year cycle of surveillance and recertification audits instead.',
+      'Risk register: a new Risk journey picture under the heatmaps. Every open risk is drawn on one grid as a path from its rating before treatment, to its rating now, to its target, so you can see at a glance what treatment has achieved and what is left. Hover over a risk to see its scores and click it to open it. Beside the grid: the biggest moves so far and the risks furthest from their target.',
+      'Statement of Applicability: a new Control map. Every control is a small coloured tile, grouped by theme (for ISO 27001, the four Annex A themes), so gaps stand out straight away. Green is in place, amber is in progress, an outlined tile is not started, and a dot marks a control that is in place but has no evidence linked yet. Click a tile to open the control.'
+    ]
+  },
+  {
     version: '1.216.0',
     date: '2026-12-03',
     entries: [
