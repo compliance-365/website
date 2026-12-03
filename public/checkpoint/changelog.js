@@ -30,6 +30,18 @@ window.CHECKPOINT_CHANGELOG = [
     ]
   },
   {
+    version: '1.222.0',
+    date: '2026-12-04',
+    entries: [
+      'Supplier risk map: a new picture at the top of Supplier risk shows how much each supplier matters against how well you know it is secure. Critical and High suppliers with little assurance sit in a shaded \u201cFocus here\u201d box, named, so you know where to start. Click a supplier to open it.',
+      'Beside the map, each supplier\u2019s five checks in one grid: review current, certificate current, questionnaire back with no gaps, contract with security terms, and a data processing agreement where they handle personal information. Checks that do not apply are left out, so a Low supplier is not asked for a certificate or questionnaire.',
+      'Supplier dates in the year ahead: reviews falling due and certificates expiring on one line, with anything overdue on the left and the next 90 days listed underneath.',
+      'Frameworks page redesigned: each framework you work to is now a tile with its controls in place, in progress and not started, in the same ring as the Dashboard. Click one to open its controls. Frameworks you have not added show their head start, the share of their controls your work already covers. The licence and per-framework settings sit side by side, and the long descriptions are folded away.',
+      'Evidence freshness on the Statement of Applicability: every control in place as a tile, coloured by how long since it was last checked (30, 60, 90 days, older, never), oldest first, with the five longest listed. Tiles due under your own re-check interval (Settings, Thresholds) are outlined.',
+      'The demo now has eight suppliers, so the supplier pictures have something to show.'
+    ]
+  },
+  {
     version: '1.221.0',
     date: '2026-12-03',
     entries: [

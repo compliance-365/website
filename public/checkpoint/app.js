@@ -3294,6 +3294,25 @@ function showModal(opts) {
     }
     return function () { return fwName(fw); };
   }
+  /* Evidence freshness (1.222.0): how long since each control in place
+     was last checked, in 30, 60 and 90 day bands, oldest first. A tile
+     outlined in gold is due under the organisation's own re-check
+     interval. Clicking a tile opens the control. */
+  function evidenceFreshnessHtml(fw, rows) {
+    var f = window.CheckpointLib.evidenceFreshness(rows, new Date().toISOString().slice(0, 10), S.settings && S.settings.controlReviewCadenceDays);
+    if (!f.total) return '<p class="src">' + esc(f.line) + '</p>';
+    var bar = '<div class="ef-bar" role="img" aria-label="' + esc(f.bands.map(function (b) { return b.label + ': ' + b.n; }).join(', ')) + '">' +
+      f.bands.filter(function (b) { return b.n; }).map(function (b) { return '<i class="ef-' + b.key + '" style="flex:' + b.n + '" data-tip="' + esc(b.label + ': ' + b.n) + '">' + (b.pct >= 6 ? b.n : '') + '</i>'; }).join('') + '</div>';
+    var legend = '<div class="cm-legend ef-legend">' + f.bands.map(function (b) { return '<span><i class="ef-k ef-' + b.key + '"></i>' + esc(b.label) + ' (' + b.n + ')</span>'; }).join('') + '<span><i class="ef-k ef-duek"></i>Due under your interval</span></div>';
+    var tiles = '<div class="cm-tiles ef-tiles">' + f.tiles.map(function (t) {
+      var tip = t.id + ' ' + t.title + ': ' + (t.age === null ? 'never checked' : 'last checked ' + t.age + ' days ago') + (t.due ? ', due now' : '') + (t.noEvidence ? ', no evidence linked' : '');
+      return '<button type="button" class="cm-tile ef-tile ef-' + t.band + (t.due ? ' ef-due' : '') + '" data-action="App.openControlGuidance" data-id="' + esc(fw + '|' + t.id) + '" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '"></button>';
+    }).join('') + '</div>';
+    var oldest = '<ol class="cr-list ef-list">' + f.oldest.map(function (t) {
+      return '<li class="' + (t.due ? 'cr-late' : '') + '"><i></i><b>' + esc(t.id) + '</b><span>' + esc(t.title) + '</span><em>' + (t.age === null ? 'never checked' : t.age + ' days') + '</em></li>';
+    }).join('') + '</ol>';
+    return '<p class="cm-line">' + esc(f.line) + '</p>' + bar + legend + tiles + '<h4 class="fp-sub">Longest since a check</h4>' + oldest;
+  }
   function controlMapHtml(fw, rows) {
     var m = window.CheckpointLib.controlMap(rows, controlGroupOf(fw, rows));
     if (!m.groups.length) return '<p class="src">No controls to show yet.</p>';
@@ -11781,6 +11800,76 @@ function showModal(opts) {
      the SoA — see renderSoaDashboard()'s own header comment. Every count
      here is derived live from S.vendors, so it can never disagree with
      the table underneath it. */
+  /* Supplier risk map (1.222.0): how much each supplier matters (across)
+     against how well its security is known (up), with the box an
+     auditor looks at first (Critical or High, little assurance)
+     shaded. Beside it, the five checks behind each supplier's
+     assurance as a grid, and below the table the supplier dates in the
+     year ahead. Every mark opens the supplier. */
+  function vendorMapHtml(a) {
+    if (!a.items.length) return '<p class="src">Add a supplier to see the map.</p>';
+    var W = 460, H = 300, L0 = 46, R0 = 12, T0 = 14, B0 = 40;
+    var cw = (W - L0 - R0) / 4, ph = H - T0 - B0;
+    var xOf = function (rank) { return L0 + (rank - 0.5) * cw; };
+    var yOf = function (pct) { return T0 + (1 - pct / 100) * ph; };
+    var COLS = ['Low', 'Medium', 'High', 'Critical'];
+    var ZONE = { focus: 'Focus here', assured: 'Well assured', check: 'Worth checking', fine: 'Fine for now' };
+    var svg = '<svg class="vm-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Supplier risk map: criticality across, assurance up">' +
+      '<rect class="vm-zone vm-z-focus" x="' + (L0 + 2 * cw) + '" y="' + yOf(60) + '" width="' + (2 * cw) + '" height="' + (yOf(0) - yOf(60)) + '"/>' +
+      '<rect class="vm-zone vm-z-assured" x="' + (L0 + 2 * cw) + '" y="' + T0 + '" width="' + (2 * cw) + '" height="' + (yOf(60) - T0) + '"/>' +
+      '<rect class="vm-zone vm-z-low" x="' + L0 + '" y="' + T0 + '" width="' + (2 * cw) + '" height="' + ph + '"/>' +
+      '<text class="vm-zt vm-zt-focus" x="' + (W - R0 - 8) + '" y="' + (yOf(0) - 8) + '" text-anchor="end">Focus here</text>' +
+      '<text class="vm-zt" x="' + (W - R0 - 8) + '" y="' + (T0 + 16) + '" text-anchor="end">Well assured</text>' +
+      [0, 25, 50, 75, 100].map(function (p) { return '<line class="vm-grid" x1="' + L0 + '" x2="' + (W - R0) + '" y1="' + yOf(p) + '" y2="' + yOf(p) + '"/><text class="vm-ax" x="' + (L0 - 6) + '" y="' + (yOf(p) + 4) + '" text-anchor="end">' + p + '%</text>'; }).join('') +
+      '<line class="vm-sixty" x1="' + L0 + '" x2="' + (W - R0) + '" y1="' + yOf(60) + '" y2="' + yOf(60) + '"/>' +
+      COLS.map(function (c, i) { return '<text class="vm-ax" x="' + xOf(i + 1) + '" y="' + (H - B0 + 16) + '" text-anchor="middle">' + c + '</text>'; }).join('') +
+      '<text class="vm-ax vm-axt" x="' + (L0 + (W - L0 - R0) / 2) + '" y="' + (H - 6) + '" text-anchor="middle">HOW MUCH IT MATTERS (CRITICALITY) →</text>' +
+      '<text class="vm-ax vm-axt" transform="translate(12 ' + (T0 + ph / 2) + ') rotate(-90)" text-anchor="middle">ASSURANCE →</text>';
+    /* Spread suppliers that would sit on top of each other in a column. */
+    var placed = {};
+    var dots = a.items.map(function (it) {
+      var col = placed[it.rank] = placed[it.rank] || [];
+      var y = yOf(it.pct), dx = 0;
+      var near = col.filter(function (p) { return Math.abs(p.y - y) < 16; }).length;
+      if (near) dx = (near % 2 ? 1 : -1) * Math.ceil(near / 2) * 20;
+      col.push({ y: y });
+      var x = xOf(it.rank) + Math.max(-cw / 2 + 10, Math.min(cw / 2 - 10, dx));
+      var tip = it.name + ' (' + it.criticality + '): ' + it.pct + '% assurance' + (it.gaps.length ? '. Gaps: ' + it.gaps.join('; ') : '. No gaps.');
+      return '<g class="vm-dot vm-' + it.zone + '" tabindex="0" role="button" data-action="App.openVendor" data-id="' + esc(it.id) + '" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">' +
+        '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="9"/>' +
+        '<text x="' + x.toFixed(1) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="middle">' + esc(String(it.id).replace(/^VEN-0*/, '')) + '</text>' +
+        (it.zone === 'focus' ? '<text class="vm-name" x="' + (x - 14).toFixed(1) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end">' + esc(it.name.length > 18 ? it.name.slice(0, 17) + '\u2026' : it.name) + '</text>' : '') + '</g>';
+    }).join('');
+    svg += dots + '</svg>';
+    var MARK = { ok: '✓', due: '!', gap: '✕', na: '–' };
+    var grid = '<div class="vm-grid-wrap" tabindex="0" role="region" aria-label="Supplier assurance checks"><table class="vm-table"><thead><tr><th scope="col">Supplier</th>' +
+      a.checks.map(function (k) { return '<th scope="col">' + esc(k.label) + '</th>'; }).join('') + '<th scope="col">Assurance</th></tr></thead><tbody>' +
+      a.items.map(function (it) {
+        return '<tr class="vm-row vm-' + it.zone + '" data-action="App.openVendor" data-id="' + esc(it.id) + '"><th scope="row"><button class="lnk" data-action="App.openVendor" data-id="' + esc(it.id) + '">' + esc(it.name) + '</button><span class="src">' + esc(it.id) + ' · ' + esc(it.criticality) + '</span></th>' +
+          a.checks.map(function (k) { var c = it.checks[k.key]; return '<td><span class="vm-c vm-c-' + c.state + '" data-tip="' + esc(k.label + ': ' + c.note) + '" title="' + esc(c.note) + '">' + MARK[c.state] + '</span></td>'; }).join('') +
+          '<td><span class="vm-bar"><i class="vm-' + it.zone + '" style="width:' + it.pct + '%"></i></span><b>' + it.pct + '%</b></td></tr>';
+      }).join('') + '</tbody></table></div>';
+    var key = function (cls, label) { return '<span><i class="vm-c vm-c-' + cls + '">' + MARK[cls] + '</i>' + label + '</span>'; };
+    var zkey = function (z) { return '<span><i class="vm-k vm-' + z + '"></i>' + ZONE[z] + ' (' + a.counts[z] + ')</span>'; };
+    return '<p class="vm-line">' + esc(a.line) + '</p>' +
+      '<div class="vm-wrap"><div>' + svg + '<div class="vm-legend">' + zkey('focus') + zkey('check') + zkey('assured') + zkey('fine') + '</div></div>' +
+      '<div>' + grid + '<div class="vm-legend">' + key('ok', 'Met') + key('due', 'Needs attention soon') + key('gap', 'Gap') + key('na', 'Does not apply') + '</div></div></div>';
+  }
+  function vendorTimelineHtml(t) {
+    if (!t.points.length) return '<p class="src">No review or certificate dates in the year ahead.</p>';
+    var pct = function (x) { return (x * 100).toFixed(1) + '%'; };
+    var ticks = [[-90, '90 days ago'], [0, 'Today'], [90, '3 months'], [180, '6 months'], [270, '9 months'], [365, '1 year']];
+    return '<div class="vt-track"><div class="vt-line"></div><div class="vt-past" style="width:' + pct(t.todayX) + '"></div>' +
+      ticks.map(function (k) { return '<span class="vt-tick' + (k[0] === 0 ? ' vt-today' : '') + '" style="left:' + pct((k[0] + 90) / 455) + '">' + k[1] + '</span>'; }).join('') +
+      t.points.map(function (p) {
+        var tip = p.name + ': ' + p.label.toLowerCase() + ' ' + fmtDate(p.date) + (p.overdue ? ' (' + (-p.days) + ' days ago)' : ' (in ' + p.days + ' days)');
+        return '<button type="button" class="vt-pt vt-' + p.kind + (p.overdue ? ' vt-over' : p.days <= 30 ? ' vt-soon' : '') + '" style="left:' + pct(p.x) + '" data-action="App.openVendor" data-id="' + esc(p.id) + '" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '"></button>';
+      }).join('') + '</div>' +
+      '<div class="vm-legend"><span><i class="vt-key vt-review"></i>Review due</span><span><i class="vt-key vt-cert"></i>Certificate expires</span><span><i class="vt-key vt-over"></i>Overdue</span><span><i class="vt-key vt-soon"></i>Within 30 days</span></div>' +
+      '<ol class="cr-list vt-list">' + t.points.filter(function (p) { return p.days <= 90; }).map(function (p) {
+        return '<li class="' + (p.overdue ? 'cr-late' : p.days <= 30 ? 'cr-next' : '') + '"><i></i><b>' + esc(fmtDate(p.date)) + '</b><span>' + esc(p.name + ': ' + p.label.toLowerCase()) + '</span><em>' + (p.overdue ? (-p.days) + ' days overdue' : 'in ' + p.days + ' days') + '</em></li>';
+      }).join('') + '</ol>';
+  }
   function renderVendorsDashboard() {
     var kpiEl = document.getElementById('vendorKpiRow');
     if (kpiEl) {
@@ -11815,6 +11904,11 @@ function showModal(opts) {
           title: 'Show only these suppliers in the table below' });
       runCountUps(kpiEl);
     }
+    var today = new Date().toISOString().slice(0, 10);
+    var mapEl = document.getElementById('vendorMap');
+    if (mapEl) { mapEl.innerHTML = vendorMapHtml(window.CheckpointLib.supplierAssurance(S.vendors || [], today)); initSvgTooltip(mapEl); }
+    var tlEl = document.getElementById('vendorTimeline');
+    if (tlEl) { tlEl.innerHTML = vendorTimelineHtml(window.CheckpointLib.supplierTimeline(S.vendors || [], today)); initSvgTooltip(tlEl); }
     var chartEl = document.getElementById('vendorReviewChart');
     if (chartEl) chartEl.innerHTML = RC.stackedBars(onScreen(vendorCriticalityBreakdown()), onScreen(VENDOR_STATUS_LEGEND), { palette: 'app', showValues: true, scaleByCount: true });
   }
@@ -12915,6 +13009,8 @@ function showModal(opts) {
 
     var mapEl = document.getElementById('soaMap');
     if (mapEl) { mapEl.innerHTML = controlMapHtml(fw, visRows); initSvgTooltip(mapEl); }
+    var freshEl = document.getElementById('soaFresh');
+    if (freshEl) { freshEl.innerHTML = evidenceFreshnessHtml(fw, visRows); initSvgTooltip(freshEl); }
     var themeEl = document.getElementById('soaThemeChart');
     if (themeEl) themeEl.innerHTML = RC.stackedBars(themeGroupsFor(fw, visRows), onScreen(CONTROL_STATUS_LEGEND), { palette: 'app', showValues: true, scaleByCount: true });
   }
@@ -20147,8 +20243,62 @@ function showModal(opts) {
       '<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn sm" data-action="App.go" data-id="frameworks">Open framework settings and licence</button>' +
       '<button class="btn ghost sm" data-action="App.go" data-id="soa">Statement of Applicability</button></div></div>';
   }
+  /* Frameworks page portfolio (1.222.0): one tile per framework, in the
+     same picture language as the Dashboard ring and the control map.
+     Switched on: controls in place and in progress as a ring, with a
+     bar and the counts. Switched off: the head start the work already
+     done gives it, through the cross-mapping. */
+  function fwPortfolioData() {
+    var ent = entitledFrameworks();
+    var sources = [];
+    ent.forEach(function (fw) { frameworkVisibleRows(fw).forEach(function (c) { sources.push({ app: c.app, st: c.st, mapsTo: c.map }); }); });
+    var items = window.FRAMEWORK_ORDER.map(function (fw) {
+      var f = window.FRAMEWORKS[fw] || {};
+      var on = ent.indexOf(fw) !== -1;
+      return { fw: fw, name: f.name || fw, tag: f.tag || '', on: on, rows: on ? frameworkVisibleRows(fw) : [], total: (f.controls || []).length };
+    });
+    return window.CheckpointLib.frameworkPortfolio(items, sources);
+  }
+  function fwRingSvg(pct, pctProgress, label) {
+    var C = 2 * Math.PI * 34;
+    var arcs = window.CheckpointLib.ringArcs([{ key: 'inPlace', pct: pct }, { key: 'inProgress', pct: pctProgress || 0 }], C);
+    return '<svg class="cc-ring fp-ring" viewBox="0 0 84 84" role="img" aria-label="' + esc(label) + '">' +
+      '<circle cx="42" cy="42" r="34" fill="none" class="cc-ring-track" stroke-width="9"/>' +
+      arcs.map(function (a) { return a.dash ? '<circle cx="42" cy="42" r="34" fill="none" class="cc-arc-' + a.key + '" stroke-width="9" stroke-dasharray="' + a.dash + ' ' + (C - a.dash).toFixed(2) + '" stroke-dashoffset="' + a.offset + '" transform="rotate(-90 42 42)"/>' : ''; }).join('') +
+      '<text x="42" y="47" text-anchor="middle" class="cc-ring-num">' + pct + '%</text></svg>';
+  }
+  function renderFwPortfolio() {
+    var el = document.getElementById('fwPortfolio');
+    if (!el || !S) return;
+    var p = fwPortfolioData();
+    var demo = Store.kind === 'demo';
+    var toggle = function (t) {
+      if (!demo) return '<span class="chip ' + (t.fw === 'iso27001' ? 'st-Implemented">Included' : t.on ? 'st-Implemented">Licensed' : 'st-Notstarted">Not licensed') + '</span>';
+      return '<button class="toggle' + (t.on ? ' on' : '') + '" role="switch" aria-checked="' + (t.on ? 'true' : 'false') + '" aria-label="' + esc(t.name) + '" data-action="App.toggleEntitlement" data-id="' + esc(t.fw) + '"></button>';
+    };
+    var onTiles = p.tiles.filter(function (t) { return t.on; }), offTiles = p.tiles.filter(function (t) { return !t.on; });
+    var tile = function (t) {
+      var head = '<div class="fp-head"><div><b>' + esc(t.name) + '</b><span class="fw-admin-tag">' + esc(t.tag) + '</span></div>' + toggle(t) + '</div>';
+      if (t.on) {
+        return '<div class="fp-tile fp-on' + (p.closest && p.closest.fw === t.fw ? ' fp-best' : '') + '">' + head +
+          '<div class="fp-body">' + fwRingSvg(t.pct, t.pctProgress, t.name + ': ' + t.pct + '% of applicable controls in place') +
+          '<div class="fp-stats"><div><i class="cc-key cc-key-inPlace"></i>' + t.done + ' in place</div><div><i class="cc-key cc-key-inProgress"></i>' + t.progress + ' in progress</div><div><i class="cc-key cc-key-notStarted"></i>' + t.todo + ' not started</div><div class="src">' + t.applicable + ' applicable</div></div></div>' +
+          '<button class="btn ghost sm" data-action="App.goSoaFw" data-id="' + esc(t.fw) + '">Open its controls</button></div>';
+      }
+      return '<div class="fp-tile fp-off' + (p.nextBest && p.nextBest.fw === t.fw ? ' fp-next' : '') + '">' + head +
+        (t.covered && t.headStart !== null ? '<p class="fp-hs"><b>' + t.headStart + '%</b> head start</p><span class="cm-bar fp-hsbar"><i style="width:' + t.headStart + '%"></i></span>' +
+          '<p class="src">' + t.covered + ' of its ' + t.total + ' controls are already covered by controls you have in place.</p>'
+          : t.covered ? '<p class="fp-hs"><b>' + t.covered + '</b> controls covered</p><p class="src">Controls you have in place already map to ' + t.covered + ' of its controls.</p>'
+          : '<p class="src">' + (t.total ? t.total + ' controls. ' : '') + 'No cross-mapped work yet.</p>') + '</div>';
+    };
+    el.innerHTML = '<p class="cm-line">' + esc(p.line) + '</p>' +
+      '<div class="fp-legend cm-legend"><span><i class="cc-key cc-key-inPlace"></i>In place</span><span><i class="cc-key cc-key-inProgress"></i>In progress</span><span><i class="cc-key cc-key-notStarted"></i>Not started</span></div>' +
+      '<div class="fp-grid">' + onTiles.map(tile).join('') + '</div>' +
+      (offTiles.length ? '<h4 class="fp-sub">Not switched on</h4><p class="src" style="margin:0 0 10px">The head start is the share of a framework’s controls that your controls already in place map to. ' + (demo ? 'Switch one on to add its controls.' : 'Ask Compliance365 to add one to your licence.') + '</p><div class="fp-grid">' + offTiles.map(tile).join('') + '</div>' : '');
+  }
   function renderFrameworksAdmin() {
     renderSettingsFwSummary();
+    try { renderFwPortfolio(); } catch (e) { warn(e); }
     var wrap = document.getElementById('fwAdminRows');
     if (!wrap) return;
 
