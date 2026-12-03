@@ -986,7 +986,7 @@
     return '<svg viewBox="0 0 ' + size + ' ' + size + '" width="100%" role="img" aria-label="' + ariaLabel + '">' + grid + axis + trailHtml + bubbleHtml + overflowHtml + '</svg>';
   }
 
-  /* Compact USD axis label — $1.2M / $300K / $850, never a raw
+  /* Compact dollar (AUD) axis label — $1.2M / $300K / $850, never a raw
      six-figure integer crowding the axis. Never negative (annual loss
      is never negative); always at least "$0". */
   function fmtUsdCompact(n) {
@@ -1046,15 +1046,15 @@
     var interactiveDots = '';
     if (interactive) {
       interactiveDots = curve.map(function (pt, i) {
-        var tip = escSvgText((Math.round(pt.p * 1000) / 10) + '% chance annual loss exceeds ' + fmtUsdCompact(pt.x));
+        var tip = escSvgText((Math.round(pt.p * 1000) / 10) + '% chance a year costs more than ' + fmtUsdCompact(pt.x));
         return '<circle cx="' + pts[i][0] + '" cy="' + pts[i][1] + '" r="9" fill="transparent" tabindex="0" role="img" aria-label="' + tip + '" data-tip="' + tip + '"/>';
       }).join('');
     }
 
     var p50 = curve.reduce(function (best, pt) { return Math.abs(pt.p - 0.5) < Math.abs(best.p - 0.5) ? pt : best; }, curve[0]);
-    var headline = '<text x="' + x0 + '" y="12" font-family="Manrope,sans-serif" font-size="9" fill="' + textStrong + '" font-weight="700">' + escSvgText('~50% chance annual loss exceeds ' + fmtUsdCompact(p50.x)) + '</text>';
+    var headline = '<text x="' + x0 + '" y="12" font-family="Manrope,sans-serif" font-size="9" fill="' + textStrong + '" font-weight="700">' + escSvgText('Half of all years cost more than ' + fmtUsdCompact(p50.x) + ' (AUD)') + '</text>';
 
-    var ariaLabel = escSvgText('Loss exceedance curve, median annual loss around ' + fmtUsdCompact(p50.x));
+    var ariaLabel = escSvgText('Chance a year costs more than each amount; a typical year costs around ' + fmtUsdCompact(p50.x) + ' (AUD)');
     return '<svg viewBox="0 0 580 200" width="100%" role="img" aria-label="' + ariaLabel + '">' + headline + gridlines + pathHtml + interactiveDots + xLabels.join('') + '</svg>';
   }
 

@@ -3987,7 +3987,7 @@
        exp(-lambda). Past lambda ~745 that threshold underflows to
        exactly 0, no product of positive uniforms ever reaches it, and
        the loop never terminates — a hung browser tab, not a slow one.
-       The default bands top out at 12 events/year so this was
+       The default bands top out at 6 events/year so this was
        unreachable until per-risk overrides became settable; now that a
        practitioner can type a frequency in, it is one fat-fingered
        zero away. Capped rather than thrown: a frequency that high is
@@ -4009,42 +4009,213 @@
      room to spare, and is ~58x the highest default band. */
   var POISSON_LAMBDA_CAP = 700;
 
-  /* The only assumption this whole feature makes: illustrative loss-
-     magnitude (USD) and annual-event-frequency ranges per residual L/I
-     score, min/likely/max for each of the 5 ordinal levels. These are
-     starting points, not measured data — deliberately documented and
-     exported so the UI can show them next to every result, and so a
-     tenant with real loss history or actuarial data can override
-     specific risks rather than trusting the illustrative default. */
-  var RISK_FINANCIAL_BANDS = {
-    lossUsd: {
-      1: { min: 1000, likely: 5000, max: 15000 },
-      2: { min: 5000, likely: 20000, max: 60000 },
-      3: { min: 20000, likely: 75000, max: 250000 },
-      4: { min: 75000, likely: 300000, max: 1000000 },
-      5: { min: 300000, likely: 1200000, max: 5000000 }
-    },
-    eventsPerYear: {
-      1: { min: 0.05, likely: 0.1, max: 0.3 },
-      2: { min: 0.1, likely: 0.3, max: 0.8 },
-      3: { min: 0.3, likely: 0.8, max: 2 },
-      4: { min: 0.8, likely: 2, max: 5 },
-      5: { min: 2, likely: 5, max: 12 }
-    }
-  };
+  /* How often each LIKELIHOOD rating means an incident happens, in
+     events per year. These follow the Likelihood criteria table in
+     Checkpoint's own risk method (templates.js): Rare "less than once
+     in 5 years", Unlikely "once in 3 to 5 years", Possible "once in 1
+     to 3 years", Likely "about once a year", Almost certain "several
+     times a year". The simulation and the risk method a client signs
+     off must say the same thing, or an auditor (or the owner) finds
+     one figure that the documented method cannot explain.
 
-  /* One risk's default financial inputs, derived from its own L
-     (frequency) and I (loss magnitude) — clamped into 1..5 so an out-
-     of-range or missing score never throws. `overrides` (optional)
-     lets a caller substitute a risk-specific {lossMin,lossLikely,
-     lossMax,freqMin,freqLikely,freqMax} for any subset of these
-     fields, without needing a full alternate code path. */
-  function riskFinancialInputs(L, I, overrides) {
+     Until 1.218.0 these were a separate, generic table ("Likely" meant
+     0.8 to 5 events a year, most likely 2), which is double what the
+     client's own method says. */
+  var RISK_LIKELIHOOD_FREQUENCY = {
+    1: { min: 0.02, likely: 0.1, max: 0.2, label: 'Less than once in 5 years' },
+    2: { min: 0.2, likely: 0.25, max: 0.33, label: 'Once in 3 to 5 years' },
+    3: { min: 0.33, likely: 0.5, max: 1, label: 'Once in 1 to 3 years' },
+    4: { min: 0.7, likely: 1, max: 1.5, label: 'About once a year' },
+    5: { min: 2, likely: 3, max: 6, label: 'Several times a year' }
+  };
+  var RISK_LIKELIHOOD_NAMES = { 1: 'Rare', 2: 'Unlikely', 3: 'Possible', 4: 'Likely', 5: 'Almost certain' };
+  var RISK_IMPACT_NAMES = { 1: 'Negligible', 2: 'Minor', 3: 'Moderate', 4: 'Major', 5: 'Severe' };
+
+  /* Where each IMPACT rating starts, as a share of annual revenue: the
+     start of Minor, Moderate, Major and Severe. Same figures as the
+     risk method's default financial thresholds (templates.js,
+     orgRiskFinancial fallback): Negligible under 0.1%, Minor 0.1% to
+     0.5%, Moderate 0.5% to 2%, Major 2% to 5%, Severe over 5%.
+
+     This is what makes the dollar figures fit the organisation. The
+     old table was fixed US-dollar amounts (Severe = $300K to $5M per
+     incident) whatever the client's size, so a 20-person firm and a
+     2,000-person one got the same numbers, and an SME's register
+     simulated to tens of millions a year. */
+  var RISK_IMPACT_REVENUE_SHARE = [0.001, 0.005, 0.02, 0.05];
+
+  /* Two significant figures: "$310,000", not "$312,467". The inputs
+     are judgements, so the outputs should not look more precise than
+     they are. */
+  function niceRound(n) {
+    n = Number(n) || 0;
+    if (n <= 0) return 0;
+    var mag = Math.pow(10, Math.floor(Math.log10(n)) - 1);
+    return Math.round(n / mag) * mag;
+  }
+
+  /* The organisation's financial scale, from the finScale setting:
+     { revenue } (annual revenue, AUD) or { thresholds: [minor,
+     moderate, major, severe] } (the dollar amount where each impact
+     rating starts, AUD, from the client's own risk method). Accepts
+     the stored JSON string or an object. Anything unusable returns
+     null, and the UI asks for the figure rather than guessing one. */
+  function financialScaleFrom(raw) {
+    var o = raw;
+    if (typeof raw === 'string') {
+      if (!raw.trim()) return null;
+      try { o = JSON.parse(raw); } catch (e) { return null; }
+    }
+    if (!o || typeof o !== 'object') return null;
+    if (Array.isArray(o.thresholds)) {
+      var t = o.thresholds.map(Number);
+      var ok = t.length === 4 && t.every(function (v, i) { return isFinite(v) && v > 0 && (i === 0 || v > t[i - 1]); });
+      if (ok) return { thresholds: t };
+    }
+    var rev = Number(o.revenue);
+    if (isFinite(rev) && rev > 0) return { revenue: rev };
+    return null;
+  }
+
+  /* [start of Minor, Moderate, Major, Severe] in dollars, or null. */
+  function impactThresholds(scale) {
+    scale = financialScaleFrom(scale);
+    if (!scale) return null;
+    if (scale.thresholds) return scale.thresholds.slice();
+    return RISK_IMPACT_REVENUE_SHARE.map(function (share) { return niceRound(scale.revenue * share); });
+  }
+
+  /* The cost-of-one-incident range for each impact rating, built from
+     the four thresholds: each rating runs from where it starts to
+     where the next one starts, with the typical cost in the middle on
+     a log scale (a "Moderate" between $25,000 and $100,000 is most
+     often about $50,000, not $62,500). Negligible runs up to Minor;
+     Severe runs from its threshold to four times it, which for the
+     revenue scale is 5% to 20% of a year's revenue: "threatens the
+     organisation's viability", as the risk method puts it.
+
+     Returns null when no scale is set. `basis` identifies the scale,
+     so a recorded figure is only ever compared with one worked out the
+     same way (see the exposure trend). */
+  function financialBands(scale) {
+    var t = impactThresholds(scale);
+    if (!t) return null;
+    var s = financialScaleFrom(scale);
+    function mid(a, b) { return niceRound(Math.sqrt(a * b)); }
+    var loss = {
+      1: { min: niceRound(t[0] * 0.1), likely: niceRound(t[0] * 0.4), max: t[0] },
+      2: { min: t[0], likely: mid(t[0], t[1]), max: t[1] },
+      3: { min: t[1], likely: mid(t[1], t[2]), max: t[2] },
+      4: { min: t[2], likely: mid(t[2], t[3]), max: t[3] },
+      5: { min: t[3], likely: t[3] * 2, max: t[3] * 4 }
+    };
+    var freq = {};
+    [1, 2, 3, 4, 5].forEach(function (k) {
+      var f = RISK_LIKELIHOOD_FREQUENCY[k];
+      freq[k] = { min: f.min, likely: f.likely, max: f.max };
+    });
+    return {
+      lossAud: loss, eventsPerYear: freq, thresholds: t,
+      revenue: s && s.revenue ? s.revenue : null,
+      basis: 'v2|' + (s.thresholds ? 'thr:' + t.join(',') : 'rev:' + s.revenue)
+    };
+  }
+
+  /* A reference scale (a business with $10 million annual revenue),
+     kept so riskFinancialInputs() has something to fall back on when a
+     caller passes no bands. The app always passes the client's own. */
+  var RISK_FINANCIAL_BANDS = financialBands({ revenue: 10000000 });
+
+  /* "$300,000", "300k", "1.2m", "1.2 million", "AUD 50,000" -> a
+     number. Blank -> null (meaning "use the rating's figure").
+     Anything else -> NaN, which the caller refuses with a message. */
+  function parseMoney(raw) {
+    var str = String(raw == null ? '' : raw).trim().toLowerCase();
+    if (!str) return null;
+    str = str.replace(/aud|a\$|\$|,|\s/g, '');
+    var m = str.match(/^(\d+(?:\.\d+)?|\.\d+)(k|thousand|m|mil|million|b|bn|billion)?$/);
+    if (!m) return NaN;
+    var n = Number(m[1]);
+    var mult = { k: 1e3, thousand: 1e3, m: 1e6, mil: 1e6, million: 1e6, b: 1e9, bn: 1e9, billion: 1e9 }[m[2]] || 1;
+    return Math.round(n * mult);
+  }
+
+  /* Dollar amounts for people, in Australian dollars.
+     compact: "$1.2M", "$310K", "$950" for tables and chart axes.
+     otherwise: "$1.2 million", "$310,000", rounded to two significant
+     figures (a simulated figure is an estimate, so it is shown as one).
+     exact: "$312,467", for amounts a person typed. */
+  function formatAud(n, opts) {
+    opts = opts || {};
+    n = Math.max(0, Number(n) || 0);
+    function group(v) { return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+    if (opts.exact) return '$' + group(n);
+    if (opts.compact) {
+      /* Same two-figure rounding as the headline, so a tile never
+         says $535K under a sentence that says $540,000. */
+      n = niceRound(n);
+      if (n >= 1e6) return '$' + (Math.round(n / 1e5) / 10) + 'M';
+      if (n >= 1e3) return '$' + Math.round(n / 1e3) + 'K';
+      return '$' + Math.round(n);
+    }
+    var r = niceRound(n);
+    if (r >= 1e6) return '$' + (Math.round(r / 1e5) / 10) + ' million';
+    return '$' + group(r);
+  }
+
+  /* Reads the four thresholds out of the risk method's free-text
+     financial criteria ("Negligible under $5,000; Minor $5,000 to
+     $25,000; ..."), so a client who has already written them down is
+     not asked twice. Only a clean result is used: exactly four
+     different dollar amounts. Anything else returns null and the form
+     starts empty, rather than guessing which number meant what. */
+  function parseFinancialThresholdsText(text) {
+    var re = /\$\s?(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|m|mil|million)?\b/gi, m, vals = [];
+    while ((m = re.exec(String(text || '')))) {
+      var v = parseMoney(m[1] + (m[2] || ''));
+      if (isFinite(v) && v > 0 && vals.indexOf(v) === -1) vals.push(v);
+    }
+    vals.sort(function (a, b) { return a - b; });
+    return vals.length === 4 ? vals : null;
+  }
+
+  /* The sentence the risk method's "Financial thresholds" note uses,
+     built from the same four thresholds the simulation runs on. */
+  function financialThresholdsText(t) {
+    if (!Array.isArray(t) || t.length !== 4) return '';
+    var f = function (v) { return formatAud(v, { exact: true }); };
+    return 'Negligible under ' + f(t[0]) + '; Minor ' + f(t[0]) + ' to ' + f(t[1]) + '; Moderate ' + f(t[1]) + ' to ' + f(t[2]) +
+      '; Major ' + f(t[2]) + ' to ' + f(t[3]) + '; Severe over ' + f(t[3]) + '.';
+  }
+
+  /* Which likelihood rating a saved frequency override matches: null
+     when there is none, the rating (1-5) when it is exactly that
+     rating's range, or 'custom' for any other figures (an override
+     typed in before 1.218.0). Lets the simple "How often?" choice
+     show what is saved. */
+  function frequencyOverrideLevel(o) {
+    o = o || {};
+    if (o.freqMin == null && o.freqLikely == null && o.freqMax == null) return null;
+    for (var k = 1; k <= 5; k++) {
+      var f = RISK_LIKELIHOOD_FREQUENCY[k];
+      if (o.freqMin === f.min && o.freqLikely === f.likely && o.freqMax === f.max) return k;
+    }
+    return 'custom';
+  }
+
+  /* One risk's financial inputs, from its own residual L (how often)
+     and I (cost of one incident), clamped into 1..5 so a missing score
+     never throws. `bands` is financialBands() for the client's scale.
+     `overrides` (optional) replaces any of {lossMin, lossLikely,
+     lossMax, freqMin, freqLikely, freqMax} with the client's own
+     figures for that risk. */
+  function riskFinancialInputs(L, I, overrides, bands) {
     overrides = overrides || {};
+    bands = bands || RISK_FINANCIAL_BANDS;
     var li = Math.max(1, Math.min(5, Math.round(Number(L) || 1)));
     var ii = Math.max(1, Math.min(5, Math.round(Number(I) || 1)));
-    var freq = RISK_FINANCIAL_BANDS.eventsPerYear[li];
-    var loss = RISK_FINANCIAL_BANDS.lossUsd[ii];
+    var freq = bands.eventsPerYear[li];
+    var loss = bands.lossAud[ii];
     return {
       freqMin: overrides.freqMin != null ? overrides.freqMin : freq.min,
       freqLikely: overrides.freqLikely != null ? overrides.freqLikely : freq.likely,
@@ -4100,7 +4271,7 @@
      Each risk gets its own seed (derived from the portfolio seed + its
      index) so risks don't share a draw sequence and accidentally
      correlate. */
-  function simulatePortfolioLosses(risks, trials, seed) {
+  function simulatePortfolioLosses(risks, trials, seed, bands) {
     risks = Array.isArray(risks) ? risks : [];
     trials = Math.max(1, Math.round(Number(trials) || 1000));
     var baseSeed = (Number(seed) || 0) >>> 0;
@@ -4108,7 +4279,7 @@
        zero-filled on construction, so the .fill(0) goes too. */
     var portfolioTotals = new Float64Array(trials);
     var perRisk = risks.map(function (r, i) {
-      var inputs = riskFinancialInputs(r.L, r.I, r.overrides);
+      var inputs = riskFinancialInputs(r.L, r.I, r.overrides, bands);
       var losses = simulateRiskLosses(inputs, trials, (baseSeed + (i + 1) * 2654435761) >>> 0);
       for (var t = 0; t < trials; t++) portfolioTotals[t] += losses[t];
       return { id: r.id, inputs: inputs, losses: losses };
@@ -4217,13 +4388,16 @@
      do not. FNV-1a: not cryptographic, and does not need to be — this
      picks a starting point in a PRNG stream, it does not protect
      anything. */
-  function portfolioSeed(risks) {
+  function portfolioSeed(risks, basis) {
     var parts = (Array.isArray(risks) ? risks : []).map(function (r) {
       var o = (r && r.overrides) || {};
       return [r && r.id, r && r.L, r && r.I,
         o.freqMin, o.freqLikely, o.freqMax, o.lossMin, o.lossLikely, o.lossMax
       ].map(function (v) { return v == null ? '' : String(v); }).join('|');
     }).sort();
+    /* The scale is part of the input: change the revenue and the
+       figures move, as they should. */
+    if (basis) parts.unshift(String(basis));
     var str = parts.join('\n');
     var h = 2166136261 >>> 0;
     for (var i = 0; i < str.length; i++) {
@@ -16946,6 +17120,11 @@
     riskFinancialInputs: riskFinancialInputs, simulateRiskLosses: simulateRiskLosses,
     simulatePortfolioLosses: simulatePortfolioLosses, summarizeLossDistribution: summarizeLossDistribution,
     lossExceedanceCurve: lossExceedanceCurve, RISK_FINANCIAL_BANDS: RISK_FINANCIAL_BANDS,
+    RISK_LIKELIHOOD_FREQUENCY: RISK_LIKELIHOOD_FREQUENCY, RISK_IMPACT_REVENUE_SHARE: RISK_IMPACT_REVENUE_SHARE,
+    RISK_LIKELIHOOD_NAMES: RISK_LIKELIHOOD_NAMES, RISK_IMPACT_NAMES: RISK_IMPACT_NAMES,
+    financialScaleFrom: financialScaleFrom, impactThresholds: impactThresholds, financialBands: financialBands,
+    parseMoney: parseMoney, formatAud: formatAud, parseFinancialThresholdsText: parseFinancialThresholdsText,
+    financialThresholdsText: financialThresholdsText, frequencyOverrideLevel: frequencyOverrideLevel,
     toCsv: toCsv, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
     canonicalJson: canonicalJson, base64ToBytes: base64ToBytes, bytesToBase64: bytesToBase64,
     verifyEntitlementSignature: verifyEntitlementSignature, signEntitlementPayload: signEntitlementPayload,

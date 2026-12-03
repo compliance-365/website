@@ -744,35 +744,45 @@
       <div class="card" style="padding:0 10px;margin-top:10px"><table><thead><tr><th scope="col">ID</th><th scope="col">Opportunity</th><th scope="col">Category</th><th scope="col">Likelihood × benefit</th><th scope="col">Response</th><th scope="col">Reviewed</th><th scope="col">Owner</th><th scope="col">Status</th><th scope="col"></th></tr></thead><tbody id="oppRows"></tbody></table></div>
     </section>
 
-    <!-- FINANCIAL RISK ANALYSIS (Monte Carlo) -->
+    <!-- FINANCIAL RISK ANALYSIS: what the open risks could cost, in AUD,
+         sized to the organisation (finScale). See renderQuantRisk(). -->
     <section class="view" id="v-quantrisk">
-      <div class="vhead"><div class="rule"></div><h1>Financial risk analysis</h1><p>Every open risk's likelihood/impact score, translated into a simulated annual loss distribution — 10,000-trial Monte Carlo, re-run automatically whenever the risk register changes. Loss frequency and magnitude ranges are derived directly from each risk's own residual score (documented, editable assumptions below) — no separate data entry required. Treat this as a defensible order-of-magnitude view, not a measured figure: refine a risk's own numbers by hand wherever real loss history or insurance/actuarial data exists.</p>
-      <div class="grid kpis reg-strip" id="qrKpiRow"></div>
-      <div class="grid dash-2" style="margin-top:16px">
-        <div class="card">
-          <h3>Loss exceedance curve</h3>
-          <p style="font-size:12.5px;color:var(--paper-dim);margin:2px 0 10px">The probability that this tenant's total annual loss from open risks exceeds a given amount — read any point as "there's a Y% chance losses exceed $X this year."</p>
-          <div id="qrLecWrap"></div>
+      <div class="vhead"><div class="rule"></div><h1>Financial risk analysis</h1><p>What your open risks could cost in a year, in Australian dollars. Checkpoint works this out from each risk's current likelihood and impact ratings and the size of your organisation. It is an estimate to help you decide what to fix first, not a quote or an actuarial figure.</p></div>
+      <div id="qrScale" style="margin-bottom:16px"></div>
+      <div id="qrBody">
+        <div class="card" style="margin-bottom:16px"><div id="qrHeadline"></div></div>
+        <div class="grid kpis reg-strip" id="qrKpiRow"></div>
+        <div class="card" style="margin-top:16px">
+          <h3>Which risks cost the most</h3>
+          <p style="font-size:12.5px;color:var(--paper-dim);margin:2px 0 10px">Your open risks, most expensive first. If you have a real figure for a risk (a past incident, a quote, your insurer's estimate), choose <b>Adjust</b> to use it.</p>
+          <div class="card" style="padding:0 10px"><table class="qr-table"><thead><tr><th scope="col">ID</th><th scope="col">Risk</th><th scope="col">Rating</th><th scope="col">How often</th><th scope="col">One incident (typical)</th><th scope="col">Average year</th><th scope="col">Bad year (1 in 10)</th><th scope="col">Figures</th></tr></thead><tbody id="qrRiskRows"></tbody></table></div>
         </div>
-        <div class="card">
-          <h3>Assumptions</h3>
-          <p style="font-size:12.5px;color:var(--paper-dim);margin:2px 0 10px">The illustrative loss-magnitude and event-frequency ranges each residual score maps to — the only inputs this simulation runs on.</p>
+        <div class="card" style="margin-top:16px">
+          <h3>How the figures are worked out</h3>
+          <p style="font-size:12.5px;color:var(--paper-dim);margin:2px 0 10px">Each risk's impact rating sets what one incident costs, and its likelihood rating sets how often it happens. Both follow your risk method. Ratings are the residual ones, so finishing treatment actions brings the figures down.</p>
           <div id="qrAssumptionsWrap"></div>
         </div>
-      </div>
-      <!-- Exposure over time. Hidden until two scans have recorded an
-           ALE snapshot — one point is not a trend, and an empty axis
-           reads as "the number never moved" rather than "we have not
-           measured it twice yet". See renderAleTrend(). -->
-      <div class="card" id="qrTrendCard" style="margin-top:16px;display:none">
-        <h3>Exposure over time</h3>
-        <p style="font-size:12.5px;color:var(--paper-dim);margin:2px 0 10px">Simulated annual loss recorded at each posture scan. Because the simulation is seeded from the register's own contents, this line moves only when the risks do — not with the run-to-run noise of re-running a Monte Carlo.</p>
-        <div id="qrTrendBody"></div>
-      </div>
-      <div class="card" style="margin-top:16px">
-        <h3>Risk ranking by simulated exposure</h3>
-        <p style="font-size:12.5px;color:var(--paper-dim);margin:2px 0 10px">The same open risks as the Risk register, re-ordered by simulated financial exposure (P90 annual loss) rather than ordinal L×I — the two rankings don't always agree.</p>
-        <div class="card" style="padding:0 10px"><table><thead><tr><th scope="col">ID</th><th scope="col">Risk</th><th scope="col">Residual band</th><th scope="col">Mean annual loss</th><th scope="col">P90 annual loss</th><th scope="col">P99 annual loss</th><th scope="col">Assumptions</th></tr></thead><tbody id="qrRiskRows"></tbody></table></div>
+        <!-- Exposure over time. Hidden until two scans have recorded a
+             figure on the current scale. See renderAleTrend(). -->
+        <div class="card" id="qrTrendCard" style="margin-top:16px;display:none">
+          <h3>Change over time</h3>
+          <p style="font-size:12.5px;color:var(--paper-dim);margin:2px 0 10px">The estimate recorded at each posture scan. It moves only when your risks or their ratings change.</p>
+          <div id="qrTrendBody"></div>
+        </div>
+        <details class="card" id="qrDetails" style="margin-top:16px">
+          <summary>Show details (for risk specialists and insurers)</summary>
+          <div class="grid dash-2">
+            <div>
+              <h3>Chance a year costs more than each amount</h3>
+              <p style="font-size:12.5px;color:var(--paper-dim);margin:2px 0 10px">Also called a loss exceedance curve. Read any point as "there is a Y% chance this year's losses go over $X".</p>
+              <div id="qrLecWrap"></div>
+            </div>
+            <div>
+              <h3>Figures</h3>
+              <div id="qrStats"></div>
+            </div>
+          </div>
+        </details>
       </div>
     </section>
 

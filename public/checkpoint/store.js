@@ -1152,6 +1152,11 @@ window.DEFAULT_SETTINGS = {
      form: JSON { name, contact }, written by the app whenever a
      self-service link is requested. */
   supplierFormFrom: '',
+  /* Financial risk analysis scale, JSON: { revenue } (annual revenue,
+     AUD) or { thresholds: [minor, moderate, major, severe] } (AUD).
+     Blank until the client sets it; the view asks for it rather than
+     showing figures sized to nobody. lib.js financialScaleFrom(). */
+  finScale: '',
   slackWebhookUrl: '',
   slackAlerts: 'true',
   slackDigest: 'true',
@@ -1784,9 +1789,9 @@ window.DemoStore = (function () {
          the Risk Landscape's movement trails and the Risk Register
          Snapshot report's "movement since" section — the same shape
          runScan() records on every real scan. */
-      scans: [{ date: daysFrom(-42), score: 41, readiness: 12, source: 'manual', detail: JSON.stringify({ results: resultsAt42, readiness: 12, source: 'manual', ale: { mean: 6180000, p90: 11400000, p99: 17900000, es99: 20100000, risks: 5, trials: 10000 } }), riskSnapshot: [
+      scans: [{ date: daysFrom(-42), score: 41, readiness: 12, source: 'manual', detail: JSON.stringify({ results: resultsAt42, readiness: 12, source: 'manual', ale: { mean: 820000, p90: 1600000, p99: 2700000, es99: 3000000, risks: 5, trials: 10000, basis: 'v2|thr:5000,25000,100000,500000' } }), riskSnapshot: [
         { id: 'R-001', L: 5, I: 4 }, { id: 'R-002', L: 4, I: 5 }, { id: 'R-003', L: 4, I: 3 }, { id: 'R-004', L: 3, I: 4 }, { id: 'R-005', L: 3, I: 4 }
-      ] }, { date: daysFrom(-21), score: 48, readiness: 15, source: 'manual', detail: JSON.stringify({ results: resultsAt21, readiness: 15, source: 'manual', ale: { mean: 5470000, p90: 10100000, p99: 15800000, es99: 17600000, risks: 5, trials: 10000 } }) }, { date: daysFrom(-1), score: 45, readiness: 15, source: 'automated', detail: JSON.stringify({ results: resultsNow, readiness: 15, source: 'automated', ale: { mean: 4820000, p90: 8900000, p99: 13900000, es99: 15500000, risks: 5, trials: 10000 } }) }],
+      ] }, { date: daysFrom(-21), score: 48, readiness: 15, source: 'manual', detail: JSON.stringify({ results: resultsAt21, readiness: 15, source: 'manual', ale: { mean: 690000, p90: 1350000, p99: 2300000, es99: 2600000, risks: 5, trials: 10000, basis: 'v2|thr:5000,25000,100000,500000' } }) }, { date: daysFrom(-1), score: 45, readiness: 15, source: 'automated', detail: JSON.stringify({ results: resultsNow, readiness: 15, source: 'automated', ale: { mean: 535000, p90: 1100000, p99: 1900000, es99: 2150000, risks: 5, trials: 10000, basis: 'v2|thr:5000,25000,100000,500000' } }) }],
       alerts: [
         { id: 'ALT-001', checkId: 'wdac', label: 'Application control (WDAC) deployed', prev: 'pass', next: 'fail', note: '0% on 1 related Secure Score control (exact controlName match — verify in portal)', detected: daysFrom(-1), ack: false }
       ],
@@ -1845,7 +1850,7 @@ window.DemoStore = (function () {
              column and the editor has something to open. Shaped like a
              genuine estimate: a restore failure on clinical records is
              costlier and rarer than the band for L3/I5 assumes. */
-          finOverride: { lossMin: 250000, lossLikely: 900000, lossMax: 3500000, freqMin: 0.05, freqLikely: 0.15, freqMax: 0.5 } },
+          finOverride: { lossMin: 150000, lossLikely: 400000, lossMax: 1500000, freqMin: 0.02, freqLikely: 0.1, freqMax: 0.2 } },
         { id: 'R-003', title: 'Staff unable to recognise credential-phishing attempts', cat: 'People', src: 'Gap analysis', L: 4, I: 3, controls: ['A.6.3'], owner: 'M. Chen', status: 'Monitored', treat: 'Treat', actions: ['ACT-004'],
           tgtL: 2, tgtI: 3,
           /* Past the 90-day default cadence, so the register and
@@ -2016,7 +2021,10 @@ window.DemoStore = (function () {
         orgPartyRequirements: 'Clinics require certification, breach notice within 72 hours and data kept in Australia. Patients expect their health information to stay private.',
         orgClimate: 'Climate change is not a relevant issue for this ISMS. The platform runs in Azure with zone redundancy, and staff can work from home if the office is unavailable.',
         orgInterfaces: 'Microsoft Azure and Microsoft 365 (hosting and productivity), Stripe (payments) and the outsourced bookkeeper sit outside the scope; the contracts with each are in the Supplier register.',
-        orgRiskFinancial: 'Minor under $10,000; moderate $10,000 to $100,000; major $100,000 to $1 million; severe over $1 million.',
+        orgRiskFinancial: 'Negligible under $5,000; Minor $5,000 to $25,000; Moderate $25,000 to $100,000; Major $100,000 to $500,000; Severe over $500,000.',
+        /* The same thresholds as the risk method above, so the demo's
+           Financial risk analysis matches its documented criteria. */
+        finScale: JSON.stringify({ thresholds: [5000, 25000, 100000, 500000] }),
         orgScopeStatement: 'The information security management system covering the development, operation and support of the Meridian patient portal and clinic booking platform, from the head office in Brisbane.',
         trustCenterContactEmail: 'security@meridianhealth.example',
         trustCenterTagline: 'We protect patient and clinic data with an ISO 27001 information security programme, run and checked every day.',

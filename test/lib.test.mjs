@@ -1886,29 +1886,33 @@ describe('samplePoisson()', () => {
 });
 
 describe('riskFinancialInputs()', () => {
-  test('derives loss/frequency ranges purely from L/I, no other input required', () => {
+  // 1.218.0: frequencies follow the risk method's likelihood scale, and
+  // loss sizes come from the organisation's own scale (here the $10M
+  // reference scale, used only when a caller passes no bands). The
+  // old pinned values were a fixed US-dollar table that ignored size.
+  test('derives loss/frequency ranges purely from L/I and the scale, no other input required', () => {
     var inputs = riskFinancialInputs(4, 4);
     assert.deepEqual(inputs, {
-      freqMin: 0.8, freqLikely: 2, freqMax: 5,
-      lossMin: 75000, lossLikely: 300000, lossMax: 1000000
+      freqMin: 0.7, freqLikely: 1, freqMax: 1.5,
+      lossMin: 200000, lossLikely: 320000, lossMax: 500000
     });
   });
   test('L drives frequency, I drives loss magnitude — independently', () => {
     var lowLI = riskFinancialInputs(1, 5); // rare but severe
     assert.equal(lowLI.freqLikely, RISK_FINANCIAL_BANDS.eventsPerYear[1].likely);
-    assert.equal(lowLI.lossLikely, RISK_FINANCIAL_BANDS.lossUsd[5].likely);
+    assert.equal(lowLI.lossLikely, RISK_FINANCIAL_BANDS.lossAud[5].likely);
   });
   test('out-of-range or missing L/I is clamped into 1..5, never throws', () => {
     assert.doesNotThrow(() => riskFinancialInputs(99, -3));
     assert.doesNotThrow(() => riskFinancialInputs(undefined, null));
     var clamped = riskFinancialInputs(99, -3);
     assert.deepEqual(clamped.freqMin, RISK_FINANCIAL_BANDS.eventsPerYear[5].min);
-    assert.deepEqual(clamped.lossMin, RISK_FINANCIAL_BANDS.lossUsd[1].min);
+    assert.deepEqual(clamped.lossMin, RISK_FINANCIAL_BANDS.lossAud[1].min);
   });
   test('per-risk overrides replace only the fields given, defaults fill the rest', () => {
     var inputs = riskFinancialInputs(3, 3, { lossLikely: 500000 });
     assert.equal(inputs.lossLikely, 500000);
-    assert.equal(inputs.lossMin, RISK_FINANCIAL_BANDS.lossUsd[3].min); // untouched default
+    assert.equal(inputs.lossMin, RISK_FINANCIAL_BANDS.lossAud[3].min); // untouched default
   });
 });
 

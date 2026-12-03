@@ -772,36 +772,40 @@ describe('Checkpoint — browser smoke test (demo mode)', { skip: skipReason || 
     const second = await page.$eval('#qrKpiRow', (el) => el.innerText);
     assert.equal(second, first, 'the same register must simulate to the same figures on every render');
 
-    // The expected-shortfall KPI replaced "worst simulated year", which
-    // was the sample maximum and grew without bound with trial count.
-    assert.ok(/Expected shortfall/i.test(first), 'the tail KPI should be expected shortfall');
+    // 1.218.0: plain-English tiles. Expected shortfall moved under
+    // Show details; the non-convergent "worst simulated year" stays gone.
+    assert.match(first, /Average year/);
+    assert.match(first, /Bad year \(1 in 10\)/);
     assert.ok(!/Worst simulated year/i.test(first), 'the non-convergent max KPI should be gone');
+    assert.match(await page.$eval('#qrStats', (el) => el.textContent), /expected shortfall/i);
 
     const meanBefore = first.split('\n')[0];
     await page.click('#qrRiskRows tr:first-child button[data-action="App.editRiskFinancials"]');
     await page.waitForSelector('#modalBox .m-field input', { timeout: 10000 });
     const fields = await page.$$('#modalBox .m-field input');
-    assert.equal(fields.length, 6, 'six assumption fields: loss min/likely/max and frequency min/likely/max');
+    assert.equal(fields.length, 3, 'three cost boxes: minor, typical and worst realistic incident');
+    assert.equal(await page.$$eval('#modalBox .m-field select', (els) => els.length), 1, 'one "how often" choice');
 
-    // A max below the min must be refused rather than silently
-    // collapsing the triangular distribution to a point mass.
-    await fields[0].fill('900000');
-    await fields[2].fill('1000');
+    // A minor incident costing more than the worst one is refused
+    // rather than silently collapsing the distribution to a point.
+    await fields[0].fill('$900,000');
+    await fields[2].fill('1k');
     await page.click('#modalBox .m-btns button:last-child');
     await page.waitForTimeout(300);
     const err = await page.$eval('#modalBox .m-error', (el) => el.textContent);
-    assert.match(err, /maximum cannot be below minimum/i);
+    assert.match(err, /minor incident can't cost more than the worst/i);
 
-    // A valid, much larger loss range must move the portfolio figure.
-    await fields[0].fill('500000');
-    await fields[1].fill('2000000');
-    await fields[2].fill('9000000');
+    // A valid, much larger cost (typed the way people type money) must
+    // move the portfolio figure.
+    await fields[0].fill('500k');
+    await fields[1].fill('$2,000,000');
+    await fields[2].fill('9m');
     await page.click('#modalBox .m-btns button:last-child');
     await page.waitForTimeout(1500);
     const meanAfter = await page.$eval('#qrKpiRow', (el) => el.innerText.split('\n')[0]);
-    assert.notEqual(meanAfter, meanBefore, 'saving larger loss assumptions must change the simulated ALE');
-    const rowText = await page.$eval('#qrRiskRows tr:first-child', (el) => el.innerText);
-    assert.match(rowText, /Tenant figures/i, 'the edited risk should be marked as using tenant figures');
+    assert.notEqual(meanAfter, meanBefore, 'saving larger costs must change the average year');
+    const rowText = await page.$eval('#qrRiskRows', (el) => el.innerText);
+    assert.match(rowText, /Your figures/i, 'the edited risk should be marked as using your figures');
 
     assert.deepEqual(errors, [], 'no console errors driving the Financial risk view');
     await context.close();
