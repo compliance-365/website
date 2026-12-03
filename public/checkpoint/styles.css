@@ -1562,6 +1562,12 @@ select.mini.st-Notstarted{color:var(--paper-faint);border-color:var(--line);back
 .modal-box.open{display:block}
 .modal-box h3{font-family:'Bricolage Grotesque', 'Helvetica Neue', Arial, sans-serif;font-weight:500;font-size:var(--fs-4);margin-bottom:10px;color:var(--paper)}
 .modal-box .m-msg{color:var(--paper-dim);font-size:var(--fs-2);line-height:1.6;margin-bottom:14px;white-space:pre-line}
+.modal-box .m-hint{color:var(--paper-faint);font-size:var(--fs-1);line-height:1.5;margin:-6px 0 14px}
+/* Financial risk analysis: the one plain-English sentence that leads the view. */
+.qr-headline{font-size:clamp(17px,2.1vw,21px);line-height:1.45;margin:0;max-width:62ch}
+.qr-headline b{color:var(--accent-fill)}
+#qrDetails > summary{cursor:pointer;font-weight:600;font-size:var(--fs-2)}
+#qrDetails[open] > summary{margin-bottom:12px}
 .modal-box .m-table{max-height:240px;overflow:auto;margin:0 0 14px;border:1px solid var(--line);border-radius:var(--r-sm)}
 .modal-box .m-table table{width:100%;border-collapse:collapse;font-size:var(--fs-1)}
 .modal-box .m-table caption{text-align:left;padding:6px 8px;color:var(--paper-dim)}
@@ -3002,3 +3008,13 @@ button.cm-tile:hover,button.cm-tile:focus-visible{outline:2px solid var(--gold-l
 .cr-list em{font-style:normal;font-size:var(--fs-1);color:var(--paper-faint)}
 .cr-list li.cr-late em{color:var(--fail)}.cr-list li.cr-next em{color:var(--gold-light)}
 @media(max-width:700px){.cr-track{margin:6px 12px 4px;height:44px}.cr-pt em{display:none}.cr-pt,.cr-line,.cr-fill{top:14px}.cr-pt{top:8px}.cr-today{top:0;bottom:0}.cr-today em{display:none}}
+/* Financial risk analysis on a phone: keep the risk, its average year
+   and the Adjust button; the other columns are on the wider screens. */
+@media (max-width:640px){
+  .qr-table th:nth-child(1),.qr-table td:nth-child(1),
+  .qr-table th:nth-child(3),.qr-table td:nth-child(3),
+  .qr-table th:nth-child(4),.qr-table td:nth-child(4),
+  .qr-table th:nth-child(5),.qr-table td:nth-child(5),
+  .qr-table th:nth-child(7),.qr-table td:nth-child(7),.qr-table .qr-src{display:none}
+  .qr-table th,.qr-table td{padding-left:6px!important;padding-right:6px!important}
+}

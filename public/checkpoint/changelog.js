@@ -12,6 +12,17 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.218.0',
+    date: '2026-12-03',
+    entries: [
+      'Financial risk analysis rebuilt to be plain and believable. It now leads with one sentence: what your open risks could cost in an average year, and in a bad year (1 in 10). All amounts are in Australian dollars.',
+      'The figures are now sized to your organisation. Tell Checkpoint your annual revenue, or your own dollar thresholds for Minor, Moderate, Major and Severe, and the cost of an incident is worked out the same way your risk method rates impact (for example, Major is 2% to 5% of annual revenue). Until then the page asks for it instead of showing numbers. Previously every client got the same fixed US-dollar amounts, so a small business could see tens of millions a year.',
+      'How often a risk happens now follows the likelihood scale in your risk method (Likely is about once a year, not twice), so the figures and your documented method agree.',
+      'Adjusting a risk is now four simple questions instead of six raw numbers: how often could it happen, and what would a minor, typical and worst realistic incident cost. Type amounts as $250,000, 250000 or 250k. Leave a box blank to keep the rating\u2019s figure.',
+      'The specialist figures (the loss curve, 1-in-100-year figure and expected shortfall) are still there under Show details. The board report section uses the same plain wording, and the change-over-time chart only compares figures worked out on the same scale.'
+    ]
+  },
+  {
     version: '1.217.0',
     date: '2026-12-03',
     entries: [

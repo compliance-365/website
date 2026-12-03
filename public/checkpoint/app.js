@@ -60,6 +60,14 @@ function showModal(opts) {
       box.appendChild(msg);
       box.setAttribute('aria-describedby', msgId);
     }
+    /* opts.hint: a smaller line of help under the message (an example,
+       or what to count), so a field label can stay short. */
+    if (opts.hint) {
+      var hint = document.createElement('p');
+      hint.className = 'm-hint';
+      hint.textContent = opts.hint;
+      box.appendChild(hint);
+    }
 
     /* opts.table = { caption, header: [], rows: [[]] } — a read-only
        preview built with textContent, so file contents never become HTML. */
@@ -118,6 +126,7 @@ function showModal(opts) {
         if (f.type && f.type !== 'textarea') el.type = f.type === 'email' ? 'email' : f.type;
         el.value = f.value || '';
         if (f.placeholder) el.placeholder = f.placeholder;
+        if (f.inputmode) el.setAttribute('inputmode', f.inputmode);
         /* Every owner field offers the Microsoft 365 directory. */
         if (f.list || (f.id === 'owner' && !f.type)) el.setAttribute('list', f.list || 'peopleList');
       }
@@ -968,7 +977,7 @@ function showModal(opts) {
     'saveEssentialsRating', 'saveEssentialsRatingNext', 'essRaiseAction', 'essScheduleReassessment', 'setEssReviewMonths',
     'approve', 'dismiss', 'complete', 'addActionUpdate', 'addManualAction', 'setActionEvidence',
     'editAction', 'deleteAction', 'recordCapa', 'editRisk', 'acceptRisk', 'addTreatmentAction', 'approveSoa',
-    'closeRisk', 'reopenRisk', 'deleteRisk', 'addOpportunity', 'editOpportunity', 'reviewOpportunity', 'deleteOpportunity', 'editRiskFinancials', 'markRiskReviewed', 'recordAssessedResidual', 'confirmTargetResidual',
+    'closeRisk', 'reopenRisk', 'deleteRisk', 'addOpportunity', 'editOpportunity', 'reviewOpportunity', 'deleteOpportunity', 'editRiskFinancials', 'setFinancialScale', 'markRiskReviewed', 'recordAssessedResidual', 'confirmTargetResidual',
     'saveVendor', 'sendVendorQuestionnaire', 'recordVendorQuestionnaire', 'requestVendorQuestionnaireLink', 'markVendorReviewed', 'toggleVendorPublicListed',
     'saveAiSystem', 'advanceAiImpactStatus', 'toggleSoc2Pack', 'addSubservice', 'editSubservice', 'editCuecs', 'editSoc2Description', 'soc2BridgeLetter', 'addRopa', 'editRopa', 'openRopa', 'openPia', 'piaAddRow', 'piaRemoveRow', 'savePia', 'piaReport', 'addPrivacyRequest', 'editPrivacyRequest', 'openAiImpact', 'aiIaAddRow', 'aiIaRemoveRow', 'saveAiImpact', 'aiIaRaiseRisk', 'aiImpactReport', 'addAiCandidate', 'dismissAiCandidate',
     'toggleApp', 'setSt', 'verifyControl', 'setControlEvidence', 'setControlJustification', 'setControlOwner', 'applySharedEvidence',
@@ -4079,26 +4088,28 @@ function showModal(opts) {
          re-run here rather than reading a cached result, so the report
          reflects whatever's open in the register right now. */
       var qrRisks = quantRiskOpenRisks();
-      var financialHtml = '<p class="rpt-plain">No open risks to simulate.</p>';
+      var qrPortfolio = qrRisks.length ? simulateQuantRisk(qrRisks) : null;
+      var financialHtml = !qrRisks.length
+        ? '<p class="rpt-plain">No open risks, so nothing to estimate.</p>'
+        : '<p class="rpt-plain">Dollar estimates are not included because the organisation\'s annual revenue (or its own financial thresholds) has not been set in Financial risk analysis.</p>';
       var lecChart = null;
-      if (qrRisks.length) {
-        var qrPortfolio = simulateQuantRisk(qrRisks);
+      if (qrPortfolio) {
         var qrSummary = window.CheckpointLib.summarizeLossDistribution(qrPortfolio.portfolioTotals);
         var qrCurve = window.CheckpointLib.lossExceedanceCurve(qrPortfolio.portfolioTotals, 40);
         lecChart = RC.lossExceedance(qrCurve, {});
         var qrRanked = qrPortfolio.perRisk.map(function (pr, i) {
           return { id: pr.id, risk: qrRisks[i], summary: window.CheckpointLib.summarizeLossDistribution(pr.losses) };
-        }).sort(function (a, b) { return b.summary.p90 - a.summary.p90; }).slice(0, 10);
-        financialHtml = '<p class="rpt-intro">Illustrative Monte Carlo simulation (' + QUANT_RISK_TRIALS.toLocaleString() + ' trials) — an order-of-magnitude planning figure derived from each risk\'s residual likelihood/impact score, not a measured or actuarial one. Mean simulated annual loss: <b>' + fmtUsdCompact(qrSummary.mean) + '</b>; a 1-in-10 year (P90): <b>' + fmtUsdCompact(qrSummary.p90) + '</b>; a 1-in-100 year (P99): <b>' + fmtUsdCompact(qrSummary.p99) + '</b>.</p>' +
-          '<table class="rpt-table"><thead><tr><th>ID</th><th>Risk</th><th>Mean annual loss</th><th>P90 annual loss</th></tr></thead><tbody>' +
-          qrRanked.map(function (r) { return '<tr><td class="rpt-idc">' + esc(r.id) + '</td><td>' + esc(r.risk.title) + '</td><td>' + fmtUsdCompact(r.summary.mean) + '</td><td><b>' + fmtUsdCompact(r.summary.p90) + '</b></td></tr>'; }).join('') + '</tbody></table>';
+        }).sort(function (a, b) { return b.summary.mean - a.summary.mean; }).slice(0, 10);
+        financialHtml = '<p class="rpt-intro">In an average year, the open risks could cost around <b>' + fmtAud(qrSummary.mean) + '</b>. In a bad year (1 year in 10), <b>' + fmtAud(qrSummary.p90) + '</b> or more; in a very bad year (1 in 100), <b>' + fmtAud(qrSummary.p99) + '</b>. Amounts are in Australian dollars. They are estimates worked out from each risk\'s current likelihood and impact ratings and the organisation\'s size, to help decide what to fix first; they are not a quote or an actuarial figure.</p>' +
+          '<table class="rpt-table"><thead><tr><th>ID</th><th>Risk</th><th>Average year</th><th>Bad year (1 in 10)</th></tr></thead><tbody>' +
+          qrRanked.map(function (r) { return '<tr><td class="rpt-idc">' + esc(r.id) + '</td><td>' + esc(r.risk.title) + '</td><td><b>' + fmtAudCompact(r.summary.mean) + '</b></td><td>' + fmtAudCompact(r.summary.p90) + '</td></tr>'; }).join('') + '</tbody></table>';
       }
 
       var riskCharts = [
         { figure: 1, title: 'Residual risk heatmap', caption: openRisks.length + ' open risk(s) plotted by residual likelihood × impact.', svg: RC.riskHeatmap(openResidualPairs()) },
         { figure: 2, title: 'Severity distribution', caption: crit + ' risk(s) currently score High or Critical residual.', svg: RC.stackedBars([{ label: 'Open risks', values: [sevCounts.Low, sevCounts.Medium, sevCounts.High, sevCounts.Critical] }], SEVERITY_LEGEND) }
       ];
-      if (lecChart) riskCharts.push({ figure: 3, title: 'Simulated annual loss — loss exceedance curve', caption: 'Monte Carlo simulation across all open risks; illustrative, not actuarial.', svg: lecChart });
+      if (lecChart) riskCharts.push({ figure: 3, title: 'Chance a year costs more than each amount', caption: 'Estimated across all open risks, in Australian dollars; an estimate, not an actuarial figure.', svg: lecChart });
 
       /* Movement since the last snapshot — reuses the same quarterly
          risk snapshot the Risk Landscape's trails draw from (each scan
@@ -4148,7 +4159,7 @@ function showModal(opts) {
         sections: [
           { heading: 'Risk register', html: tableHtml, pageBreak: true }
         ].concat(movementSection ? [movementSection] : []).concat(opportunitiesReportSection()).concat([
-          { heading: 'Financial risk analysis (Monte Carlo)', html: financialHtml, pageBreak: true }
+          { heading: 'What the open risks could cost', html: financialHtml, pageBreak: true }
         ])
       };
     },
@@ -18914,55 +18925,55 @@ function showModal(opts) {
      across a few dozen risks is well under a millisecond budget worth
      worrying about, so there's no "run simulation" button to click. */
   var QUANT_RISK_TRIALS = 10000;
-  function fmtUsdCompact(n) {
-    n = Math.max(0, Number(n) || 0);
-    if (n >= 1000000) return '$' + (Math.round(n / 100000) / 10) + 'M';
-    if (n >= 1000) return '$' + Math.round(n / 1000) + 'K';
-    return '$' + Math.round(n);
-  }
+  /* Amounts are Australian dollars throughout (the clients are). The
+     name is kept short because it is used on every figure. */
+  function fmtAudCompact(n) { return window.CheckpointLib.formatAud(n, { compact: true }); }
+  function fmtAud(n) { return window.CheckpointLib.formatAud(n); }
+
+  /* The organisation's financial scale (Settings finScale): annual
+     revenue, or the client's own dollar thresholds. Without one there
+     are no dollar figures at all: a number the owner cannot explain
+     is worse than no number, and the old fixed table produced exactly
+     that (an SME register simulating to tens of millions a year). */
+  function quantScale() { return window.CheckpointLib.financialScaleFrom((S.settings && S.settings.finScale) || ''); }
+  function quantBands() { return window.CheckpointLib.financialBands(quantScale()); }
 
   function quantRiskOpenRisks() {
     return S.risks.filter(function (r) { return r.status !== 'Closed'; }).map(function (r) {
       var q = residual(r);
-      /* `overrides` is the shape riskFinancialInputs() takes, passed
-         straight through. It was supported by the engine from the
-         start and never populated by anything — so the documented
-         promise that "a tenant with real loss history can override
-         specific risks" was unreachable, and every figure in this view
-         traced back to one generic five-band table. */
+      /* Residual ratings, not inherent: what the risk could cost with
+         the controls and finished actions in place today. */
       return { id: r.id, title: r.title, L: q.L, I: q.I, band: band(q.L * q.I), overrides: r.finOverride || undefined };
     });
   }
 
   /* Every simulation in the app runs through here, so the Financial
-     risk view and the board report can never disagree.
-
-     They used to. Both seeded from Date.now() independently, which
-     meant generating the report straight after reading the screen
-     produced different figures for a register that had not changed —
-     measured at ~3% on the mean, 6.5% on P99 and 33% on the worst
-     trial. A board number that moves when you press refresh cannot be
-     defended, and "it is a simulation" is not the answer: it should
-     move when the RISKS move. portfolioSeed() hashes the register's
-     own content, so it does exactly that. */
+     risk view, the board report and the scan snapshot never disagree.
+     Seeded from the register's own content and the scale, so the
+     figures move when the risks (or the revenue) move, and only then.
+     Returns null when no scale is set. */
   function simulateQuantRisk(risks) {
-    var seed = window.CheckpointLib.portfolioSeed(risks);
-    return window.CheckpointLib.simulatePortfolioLosses(risks, QUANT_RISK_TRIALS, seed);
+    var bands = quantBands();
+    if (!bands) return null;
+    var seed = window.CheckpointLib.portfolioSeed(risks, bands.basis);
+    var out = window.CheckpointLib.simulatePortfolioLosses(risks, QUANT_RISK_TRIALS, seed, bands);
+    out.bands = bands;
+    return out;
   }
 
-  /* Every scan's recorded ALE snapshot, oldest first — the same
-     "decode it back out of the scan's Detail JSON" shape
-     scanResultHistory() uses. Scans taken before this feature existed
-     carry no `ale` key and are skipped rather than plotted as zero:
-     a tenant's exposure did not start at nothing, we just were not
-     recording it yet, and a line rising from zero would read as
-     exposure getting worse. */
+  /* Every scan's recorded snapshot, oldest first, keeping only those
+     worked out on the CURRENT scale. A figure from before the
+     organisation's size was set (or from a different revenue) is not
+     comparable, and a line joining the two would show a fall or rise
+     that no risk caused. */
   function aleHistory() {
+    var bands = quantBands();
+    if (!bands) return [];
     return (S.scans || []).map(function (sc) {
       if (!sc.detail) return null;
       try {
         var d = JSON.parse(sc.detail);
-        return (d && d.ale && typeof d.ale.mean === 'number') ? { date: sc.date, ale: d.ale } : null;
+        return (d && d.ale && typeof d.ale.mean === 'number' && d.ale.basis === bands.basis) ? { date: sc.date, ale: d.ale } : null;
       } catch (e) { return null; }
     }).filter(Boolean);
   }
@@ -18987,108 +18998,170 @@ function showModal(opts) {
     }
     var dots = hist.map(function (h, i) {
       return '<circle cx="' + xAt(i).toFixed(1) + '" cy="' + yAt(h.ale.mean).toFixed(1) + '" r="2.5" fill="var(--accent-fill)"><title>' +
-        esc(fmtDate(h.date)) + ' — mean ' + esc(fmtUsdCompact(h.ale.mean)) + ', P90 ' + esc(fmtUsdCompact(h.ale.p90)) + '</title></circle>';
+        esc(fmtDate(h.date)) + ': average year ' + esc(fmtAudCompact(h.ale.mean)) + ', bad year ' + esc(fmtAudCompact(h.ale.p90)) + '</title></circle>';
     }).join('');
 
     var delta = last.ale.mean - first.ale.mean;
     var pct = first.ale.mean ? Math.abs(delta / first.ale.mean) * 100 : 0;
-    /* Down is good here — the opposite of the posture score — so the
-       colours are deliberately inverted relative to every other trend
-       in the app, and the wording says which way is which rather than
-       leaving a coloured number to be read either way. */
+    /* Down is good here, the opposite of the posture score, so the
+       colours are inverted and the words say which way is which. */
     var dir = delta === 0
       ? '<b>unchanged</b>'
       : '<b style="color:' + (delta < 0 ? 'var(--pass)' : 'var(--fail)') + '">' +
-        (delta < 0 ? 'down ' : 'up ') + esc(fmtUsdCompact(Math.abs(delta))) + ' (' + pct.toFixed(0) + '%)</b>';
+        (delta < 0 ? 'down ' : 'up ') + esc(fmtAudCompact(Math.abs(delta))) + ' (' + pct.toFixed(0) + '%)</b>';
 
     body.innerHTML =
-      '<p style="font-size:13px;margin:0 0 10px">Mean simulated annual loss is ' + dir +
-        ' since ' + esc(fmtDate(first.date)) + ' — ' + esc(fmtUsdCompact(first.ale.mean)) + ' → ' + esc(fmtUsdCompact(last.ale.mean)) +
-        '. P90 is now ' + esc(fmtUsdCompact(last.ale.p90)) + ', expected shortfall ' + esc(fmtUsdCompact(last.ale.es99)) + '.</p>' +
-      '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" role="img" aria-label="Simulated annual loss at each scan, from ' +
+      '<p style="font-size:13px;margin:0 0 10px">The cost of an average year is ' + dir +
+        ' since ' + esc(fmtDate(first.date)) + ' (' + esc(fmtAudCompact(first.ale.mean)) + ' then, ' + esc(fmtAudCompact(last.ale.mean)) +
+        ' at the latest scan). A bad year (1 in 10) is now ' + esc(fmtAudCompact(last.ale.p90)) + '.</p>' +
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" role="img" aria-label="Estimated annual cost at each scan, from ' +
         esc(fmtDate(first.date)) + ' to ' + esc(fmtDate(last.date)) + '">' +
         line('p90', 'var(--warn)', 1.5) + line('mean', 'var(--accent-fill)', 2) + dots +
         '<text x="' + padL + '" y="' + (H - 6) + '" fill="var(--paper-faint)" font-size="10.5">' + esc(fmtDate(first.date)) + '</text>' +
         '<text x="' + (W - padR) + '" y="' + (H - 6) + '" text-anchor="end" fill="var(--paper-faint)" font-size="10.5">' + esc(fmtDate(last.date)) + '</text>' +
       '</svg>' +
       '<p style="font-size:var(--fs-1);color:var(--paper-faint);margin:6px 0 0">' +
-        '<span style="color:var(--accent-fill)">—</span> mean annual loss &nbsp; ' +
-        '<span style="color:var(--warn)">—</span> P90 &nbsp;·&nbsp; ' + hist.length + ' scans with a recorded figure' +
+        '<span style="color:var(--accent-fill)">—</span> average year &nbsp; ' +
+        '<span style="color:var(--warn)">—</span> bad year (1 in 10) &nbsp;·&nbsp; ' + hist.length + ' scans' +
       '</p>';
   }
 
+  /* "About once a year", "Several times a year": what a frequency
+     range means in words. Uses the rating's own words when the range
+     is exactly a rating's, otherwise the typical figure. */
+  function quantFreqWords(inputs) {
+    var F = window.CheckpointLib.RISK_LIKELIHOOD_FREQUENCY;
+    for (var k = 1; k <= 5; k++) {
+      if (F[k].min === inputs.freqMin && F[k].likely === inputs.freqLikely && F[k].max === inputs.freqMax) return F[k].label;
+    }
+    var f = inputs.freqLikely;
+    if (f >= 1.5) return 'About ' + Math.round(f) + ' times a year';
+    if (f >= 0.75) return 'About once a year';
+    return 'About once every ' + Math.max(1, Math.round(1 / Math.max(f, 0.01))) + ' years';
+  }
+
+  /* The scale line at the top of the view: what the figures are sized
+     to, with a Change button, or the one question that unlocks them. */
+  function quantScaleHtml(bands) {
+    var L = window.CheckpointLib, scale = quantScale();
+    var methodText = orgProfileValue('orgRiskFinancial');
+    if (!bands) {
+      return '<div class="card" style="border-color:var(--accent-line, var(--line))">' +
+        '<h3 style="margin-top:0">First, tell Checkpoint the size of your organisation</h3>' +
+        '<p style="font-size:var(--fs-2);color:var(--paper-dim);margin:4px 0 12px;max-width:70ch">The cost of an incident depends on how big you are. Your risk method rates impact against annual revenue: for example, a <b>Major</b> incident costs 2% to 5% of a year\'s revenue. Enter your annual revenue (or your own dollar thresholds) and Checkpoint will show what your open risks could cost, in Australian dollars.</p>' +
+        '<button class="btn sm" data-action="App.setFinancialScale">Set annual revenue</button>' +
+        '</div>';
+    }
+    var t = bands.thresholds;
+    var what = scale && scale.thresholds
+      ? 'Sized to your own thresholds: Minor from <b>' + esc(fmtAud(t[0])) + '</b>, Moderate from <b>' + esc(fmtAud(t[1])) + '</b>, Major from <b>' + esc(fmtAud(t[2])) + '</b>, Severe from <b>' + esc(fmtAud(t[3])) + '</b> per incident.'
+      : 'Sized to annual revenue of <b>' + esc(L.formatAud(scale.revenue, { exact: true })) + '</b>, so a Major incident costs ' + esc(fmtAud(t[2])) + ' to ' + esc(fmtAud(t[3])) + ', and a Severe one more than ' + esc(fmtAud(t[3])) + '.';
+    var mismatch = '';
+    if (scale && scale.revenue && methodText) {
+      mismatch = '<p style="font-size:var(--fs-1);color:var(--warn);margin:8px 0 0">Your risk method sets its own financial thresholds ("' + esc(methodText) + '"). Choose <b>Change</b> and pick "our own dollar thresholds" so these figures match it.</p>';
+    }
+    return '<div class="card" style="display:flex;gap:14px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap">' +
+      '<div style="flex:1 1 420px"><p style="margin:0;font-size:var(--fs-2)">' + what + ' All amounts are in Australian dollars.</p>' + mismatch + '</div>' +
+      '<button class="btn ghost sm" data-action="App.setFinancialScale">Change</button></div>';
+  }
+
   function renderQuantRisk() {
+    var L = window.CheckpointLib;
+    var scaleEl = document.getElementById('qrScale');
+    var headEl = document.getElementById('qrHeadline');
     var kpiEl = document.getElementById('qrKpiRow');
     var lecEl = document.getElementById('qrLecWrap');
+    var statsEl = document.getElementById('qrStats');
     var assumptionsEl = document.getElementById('qrAssumptionsWrap');
     var rowsEl = document.getElementById('qrRiskRows');
+    var bodyEl = document.getElementById('qrBody');
     if (!kpiEl) return;
+
+    var bands = quantBands();
+    if (scaleEl) scaleEl.innerHTML = quantScaleHtml(bands);
+    if (bodyEl) bodyEl.style.display = bands ? '' : 'none';
+    if (!bands) {
+      kpiEl.innerHTML = ''; if (headEl) headEl.innerHTML = '';
+      return;
+    }
 
     var openRisks = quantRiskOpenRisks();
     if (!openRisks.length) {
       kpiEl.innerHTML = '';
-      if (lecEl) lecEl.innerHTML = '<p style="color:var(--paper-faint);font-size:var(--fs-2)">No open risks to simulate.</p>';
-      if (rowsEl) rowsEl.innerHTML = '<tr><td colspan="7" style="color:var(--paper-faint)">No open risks.</td></tr>';
-      if (assumptionsEl) assumptionsEl.innerHTML = '';
+      if (headEl) headEl.innerHTML = '<p style="font-size:var(--fs-3);margin:0">No open risks, so nothing to estimate.</p>';
+      if (lecEl) lecEl.innerHTML = '';
+      if (statsEl) statsEl.innerHTML = '';
+      if (rowsEl) rowsEl.innerHTML = '<tr><td colspan="8" style="color:var(--paper-faint)">No open risks.</td></tr>';
       return;
     }
 
     var portfolio = simulateQuantRisk(openRisks);
-    var portfolioSummary = window.CheckpointLib.summarizeLossDistribution(portfolio.portfolioTotals);
-    var curve = window.CheckpointLib.lossExceedanceCurve(portfolio.portfolioTotals, 40);
+    var s = L.summarizeLossDistribution(portfolio.portfolioTotals);
+    var curve = L.lossExceedanceCurve(portfolio.portfolioTotals, 40);
+    var scale = quantScale();
+
+    if (headEl) {
+      var share = scale && scale.revenue ? (s.mean / scale.revenue) * 100 : null;
+      headEl.innerHTML = '<p class="qr-headline">In an average year, your ' + openRisks.length + ' open risk' + (openRisks.length === 1 ? '' : 's') +
+        ' could cost around <b>' + esc(fmtAud(s.mean)) + '</b>. In a bad year (1 year in 10), <b>' + esc(fmtAud(s.p90)) + '</b> or more.' +
+        (share != null ? ' The average is about ' + (share < 1 ? share.toFixed(1) : Math.round(share)) + '% of annual revenue.' : '') + '</p>';
+    }
 
     kpiEl.innerHTML =
-      '<div class="card kpi"><div class="kpi-num"><b>' + esc(fmtUsdCompact(portfolioSummary.mean)) + '</b></div><span>Mean annual loss (simulated ALE)</span><div class="sub">' + openRisks.length + ' open risk' + (openRisks.length === 1 ? '' : 's') + ' · ' + QUANT_RISK_TRIALS.toLocaleString() + ' trials</div></div>' +
-      '<div class="card kpi"><div class="kpi-num"><b>' + esc(fmtUsdCompact(portfolioSummary.p90)) + '</b></div><span>P90 annual loss</span><div class="sub">1-in-10 years this bad or worse</div></div>' +
-      '<div class="card kpi"><div class="kpi-num"><b>' + esc(fmtUsdCompact(portfolioSummary.p99)) + '</b></div><span>P99 annual loss</span><div class="sub">1-in-100 years this bad or worse</div></div>' +
-      /* Expected shortfall, NOT the single worst trial. `max` is a
-         statistic about how many times the dice were rolled rather
-         than about the risk: it grows without bound with trial count
-         and swung by a third between page loads, so a board could
-         watch its "worst case" move by millions with nothing about the
-         register having changed. Expected shortfall answers the
-         question max was standing in for — how bad is a genuinely bad
-         year — and converges. See summarizeLossDistribution(). */
-      '<div class="card kpi"><div class="kpi-num"><b>' + esc(fmtUsdCompact(portfolioSummary.es99)) + '</b></div><span>Expected shortfall (worst 1%)</span><div class="sub">average of the worst 1-in-100 years</div></div>';
+      '<div class="card kpi"><div class="kpi-num"><b>' + esc(fmtAudCompact(s.mean)) + '</b></div><span>Average year</span><div class="sub">what the open risks cost, averaged over many years</div></div>' +
+      '<div class="card kpi"><div class="kpi-num"><b>' + esc(fmtAudCompact(s.p90)) + '</b></div><span>Bad year (1 in 10)</span><div class="sub">1 year in 10 costs this much or more</div></div>' +
+      '<div class="card kpi"><div class="kpi-num"><b>' + esc(fmtAudCompact(s.p99)) + '</b></div><span>Very bad year (1 in 100)</span><div class="sub">1 year in 100 costs this much or more</div></div>';
 
     if (lecEl) {
       lecEl.innerHTML = window.ReportEngine.charts.lossExceedance(curve, { interactive: true, palette: 'app' });
       initSvgTooltip(lecEl);
     }
+    if (statsEl) {
+      statsEl.innerHTML = '<table style="width:100%;font-size:12.5px"><tbody>' +
+        [['Average year (mean, also called ALE)', s.mean], ['Typical year (median)', s.median], ['1 year in 10 (P90)', s.p90], ['1 year in 20 (P95)', s.p95],
+          ['1 year in 100 (P99)', s.p99], ['Average of the worst 1 year in 100 (expected shortfall)', s.es99]].map(function (row) {
+          return '<tr><td style="padding:4px 6px">' + esc(row[0]) + '</td><td style="padding:4px 6px;text-align:right"><b>' + esc(L.formatAud(row[1])) + '</b></td></tr>';
+        }).join('') + '</tbody></table>' +
+        '<p style="font-size:var(--fs-1);color:var(--paper-faint);margin:8px 0 0">Method: Checkpoint plays out ' + QUANT_RISK_TRIALS.toLocaleString() + ' possible years (a Monte Carlo simulation). In each year, every open risk happens a random number of times at the rate its likelihood rating gives, and each incident costs a random amount within the range its impact rating gives. The same register always gives the same figures.</p>';
+    }
 
     if (assumptionsEl) {
-      var bands = window.CheckpointLib.RISK_FINANCIAL_BANDS;
-      var scoreLabels = { 1: '1 — Rare / Negligible', 2: '2 — Unlikely / Minor', 3: '3 — Possible / Moderate', 4: '4 — Likely / Major', 5: '5 — Almost certain / Severe' };
-      assumptionsEl.innerHTML = '<table style="width:100%;font-size:12px"><thead><tr><th style="text-align:left;padding:4px 6px;color:var(--paper-faint);font-weight:600">Score</th><th style="text-align:left;padding:4px 6px;color:var(--paper-faint);font-weight:600">Loss per event</th><th style="text-align:left;padding:4px 6px;color:var(--paper-faint);font-weight:600">Events/year</th></tr></thead><tbody>' +
-        [1, 2, 3, 4, 5].map(function (s) {
-          var loss = bands.lossUsd[s], freq = bands.eventsPerYear[s];
-          return '<tr><td style="padding:4px 6px">' + esc(scoreLabels[s]) + '</td>' +
-            '<td style="padding:4px 6px">' + fmtUsdCompact(loss.min) + '–' + fmtUsdCompact(loss.max) + ' (likely ' + fmtUsdCompact(loss.likely) + ')</td>' +
-            '<td style="padding:4px 6px">' + freq.min + '–' + freq.max + ' (likely ' + freq.likely + ')</td></tr>';
-        }).join('') + '</tbody></table>';
+      var F = L.RISK_LIKELIHOOD_FREQUENCY, IN = L.RISK_IMPACT_NAMES, LN = L.RISK_LIKELIHOOD_NAMES;
+      var th = 'style="text-align:left;padding:4px 6px;color:var(--paper-faint);font-weight:600"', td = 'style="padding:4px 6px"';
+      assumptionsEl.innerHTML =
+        '<div class="grid dash-2" style="gap:16px">' +
+        '<div><table style="width:100%;font-size:12.5px"><thead><tr><th ' + th + '>Impact rating</th><th ' + th + '>Cost of one incident</th><th ' + th + '>Typically</th></tr></thead><tbody>' +
+        [1, 2, 3, 4, 5].map(function (k) {
+          var b = bands.lossAud[k];
+          var range = k === 5 ? 'More than ' + fmtAud(b.min) : k === 1 ? 'Up to ' + fmtAud(b.max) : fmtAud(b.min) + ' to ' + fmtAud(b.max);
+          return '<tr><td ' + td + '>' + k + ' ' + esc(IN[k]) + '</td><td ' + td + '>' + esc(range) + '</td><td ' + td + '>' + esc(fmtAud(b.likely)) + '</td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        '<div><table style="width:100%;font-size:12.5px"><thead><tr><th ' + th + '>Likelihood rating</th><th ' + th + '>How often it happens</th></tr></thead><tbody>' +
+        [1, 2, 3, 4, 5].map(function (k) {
+          return '<tr><td ' + td + '>' + k + ' ' + esc(LN[k]) + '</td><td ' + td + '>' + esc(F[k].label) + '</td></tr>';
+        }).join('') + '</tbody></table></div></div>';
     }
 
     if (rowsEl) {
       var ranked = portfolio.perRisk.map(function (pr, i) {
-        var summary = window.CheckpointLib.summarizeLossDistribution(pr.losses);
-        return { id: pr.id, risk: openRisks[i], summary: summary };
-      }).sort(function (a, b) { return b.summary.p90 - a.summary.p90; });
+        return { id: pr.id, risk: openRisks[i], inputs: pr.inputs, summary: L.summarizeLossDistribution(pr.losses) };
+      }).sort(function (a, b) { return b.summary.mean - a.summary.mean; });
       rowsEl.innerHTML = ranked.map(function (r) {
-        /* Says, per row, whether these figures came from the generic
-           band table or from numbers this tenant actually supplied —
-           the single most useful thing to know when someone asks how
-           much to trust the column beside it. */
+        /* Says, per row, whether these figures came from the ratings or
+           from figures the client entered: the most useful thing to know
+           when someone asks how much to trust the number beside it. */
         var custom = !!(r.risk.overrides && Object.keys(r.risk.overrides).length);
         return '<tr><td class="id-t">' + esc(r.id) + '</td><td>' + esc(r.risk.title) + '</td>' +
           '<td><span class="chip sev-' + r.risk.band + '">' + esc(r.risk.band) + '</span></td>' +
-          '<td>' + esc(fmtUsdCompact(r.summary.mean)) + '</td>' +
-          '<td><b>' + esc(fmtUsdCompact(r.summary.p90)) + '</b></td>' +
-          '<td>' + esc(fmtUsdCompact(r.summary.p99)) + '</td>' +
+          '<td>' + esc(quantFreqWords(r.inputs)) + '</td>' +
+          '<td>' + esc(fmtAudCompact(r.inputs.lossLikely)) + '</td>' +
+          '<td><b>' + esc(fmtAudCompact(r.summary.mean)) + '</b></td>' +
+          '<td>' + esc(fmtAudCompact(r.summary.p90)) + '</td>' +
           '<td style="white-space:nowrap">' +
             (custom
-              ? '<span class="chip" title="This risk uses assumptions entered for this tenant, not the default band">Tenant figures</span> '
-              : '<span style="color:var(--paper-faint);font-size:var(--fs-1)">Band default</span> ') +
-            '<button class="btn ghost sm" data-action="App.editRiskFinancials" data-id="' + esc(r.id) + '">Edit</button>' +
+              ? '<span class="chip qr-src" title="Uses figures entered for this risk, not the ratings">Your figures</span> '
+              : '<span class="qr-src" style="color:var(--paper-faint);font-size:var(--fs-1)">From ratings</span> ') +
+            '<button class="btn ghost sm" data-action="App.editRiskFinancials" data-id="' + esc(r.id) + '">Adjust</button>' +
           '</td></tr>';
       }).join('');
     }
@@ -21628,12 +21701,15 @@ function showModal(opts) {
         var aleSnapshot = null;
         try {
           var aleRisks = quantRiskOpenRisks();
-          if (aleRisks.length) {
-            var aleSummary = window.CheckpointLib.summarizeLossDistribution(simulateQuantRisk(aleRisks).portfolioTotals);
+          var aleSim = aleRisks.length ? simulateQuantRisk(aleRisks) : null;
+          if (aleSim) {
+            var aleSummary = window.CheckpointLib.summarizeLossDistribution(aleSim.portfolioTotals);
+            /* `basis` records the scale the figure was worked out on,
+               so the trend only ever joins comparable points. */
             aleSnapshot = {
               mean: Math.round(aleSummary.mean), p90: Math.round(aleSummary.p90),
               p99: Math.round(aleSummary.p99), es99: Math.round(aleSummary.es99),
-              risks: aleRisks.length, trials: QUANT_RISK_TRIALS
+              risks: aleRisks.length, trials: QUANT_RISK_TRIALS, basis: aleSim.bands.basis
             };
           }
         } catch (e) { warn(e); /* a scan must never fail over its own trend snapshot */ }
@@ -23060,85 +23136,172 @@ function showModal(opts) {
        The scan→approve path already creates fully-linked, auto-scoring
        risks; these let a practitioner create, change and close a risk by
        hand with the same rigour an auditor expects of a live register. */
-    /* Per-risk financial assumptions. The engine has taken these since
-       the feature shipped; nothing ever set them, so every figure in
-       the Financial risk view traced back to one generic five-band
-       table and a practitioner with real loss history had no way in.
+    /* Per-risk financial figures, asked the way an owner thinks about
+       them: how often could this happen, and what would one incident
+       cost (minor, typical, worst realistic). Replaces six raw-number
+       boxes ("band default: 300000") that nobody outside risk analysis
+       could fill in.
 
-       Blank means "use the band", per field, not "zero" — so a tenant
-       can override just the loss magnitude on the one risk it has a
-       real number for and leave frequency on the default. Validation
-       rejects min>max and negatives rather than silently producing a
-       degenerate distribution: sampleTriangular() collapses to a point
-       mass when max<=min, which would quietly turn a range into a
-       constant with nothing on screen to say so. */
+       Blank means "keep the rating's figure", per box, so a client can
+       enter just the typical cost it has a quote for. The saved shape
+       is unchanged ({lossMin, lossLikely, lossMax, freqMin, freqLikely,
+       freqMax}), so figures saved before 1.218.0 still load; an old
+       frequency that matches no rating shows as "keep my earlier
+       figure". */
     editRiskFinancials: async function (id) {
+      var L = window.CheckpointLib;
       var r = S.risks.find(function (x) { return x.id === id; });
       if (!r) return;
+      var bands = quantBands();
+      if (!bands) { App.setFinancialScale(); return; }
       var q = residual(r);
-      var dflt = window.CheckpointLib.riskFinancialInputs(q.L, q.I);
+      var dflt = L.riskFinancialInputs(q.L, q.I, null, bands);
       var cur = r.finOverride || {};
-      function fld(key, label, ph) {
-        return { id: key, label: label, value: cur[key] != null ? String(cur[key]) : '', placeholder: 'band default: ' + ph };
+      var F = L.RISK_LIKELIHOOD_FREQUENCY;
+      var curLevel = L.frequencyOverrideLevel(cur);
+      var freqOptions = [{ value: '', label: 'Use the likelihood rating: ' + F[Math.max(1, Math.min(5, q.L))].label.toLowerCase() }]
+        .concat([1, 2, 3, 4, 5].map(function (k) { return { value: String(k), label: F[k].label }; }));
+      if (curLevel === 'custom') {
+        freqOptions.push({ value: 'custom', label: 'Keep my earlier figure (' + cur.freqMin + ' to ' + cur.freqMax + ' times a year)' });
+      }
+      function money(key, label) {
+        return {
+          id: key, label: label, inputmode: 'decimal',
+          value: cur[key] != null ? L.formatAud(cur[key], { exact: true }) : '',
+          placeholder: 'From the rating: ' + L.formatAud(dflt[key], { exact: true })
+        };
       }
       var v = await showModal({
-        title: 'Financial assumptions — ' + r.id,
-        message: 'Leave a field blank to use the default band for this risk\'s residual score (L' + q.L + ' / I' + q.I + '). Loss is per event, in USD; frequency is events per year.',
+        title: 'What could ' + r.id + ' cost?',
+        message: 'Checkpoint works this out from the risk\'s ratings: ' + L.RISK_LIKELIHOOD_NAMES[q.L] + ' (' + F[q.L].label.toLowerCase() + ') and ' +
+          L.RISK_IMPACT_NAMES[q.I] + ' (' + L.formatAud(dflt.lossMin) + ' to ' + L.formatAud(dflt.lossMax) + ' per incident). ' +
+          'If you have better figures, from a past incident, a supplier quote or your insurer, enter them here. Leave a box blank to keep the rating\'s figure; clear them all to go back to the ratings.',
         fields: [
-          fld('lossMin', 'Loss per event — minimum', String(dflt.lossMin)),
-          fld('lossLikely', 'Loss per event — most likely', String(dflt.lossLikely)),
-          fld('lossMax', 'Loss per event — maximum', String(dflt.lossMax)),
-          fld('freqMin', 'Events per year — minimum', String(dflt.freqMin)),
-          fld('freqLikely', 'Events per year — most likely', String(dflt.freqLikely)),
-          fld('freqMax', 'Events per year — maximum', String(dflt.freqMax))
+          { id: 'freq', label: 'How often could this happen?', type: 'select', value: curLevel == null ? '' : String(curLevel), options: freqOptions },
+          money('lossMin', 'Cost of a minor incident'),
+          money('lossLikely', 'Cost of a typical incident'),
+          money('lossMax', 'Cost of the worst realistic incident')
         ],
-        confirmText: 'Save assumptions',
+        hint: 'Count the cost of responding and recovering, downtime and lost sales, and any fines or legal fees. You can type 250000, $250,000 or 250k.',
+        confirmText: 'Save',
         cancelText: 'Cancel',
         validate: function (vals) {
-          var bad = null;
-          ['lossMin', 'lossLikely', 'lossMax', 'freqMin', 'freqLikely', 'freqMax'].forEach(function (k) {
-            if (bad) return;
-            var raw = String(vals[k] || '').trim();
-            if (!raw) return;
-            var n = Number(raw);
-            if (!isFinite(n) || n < 0) bad = 'Enter a non-negative number, or leave the field blank to use the band default.';
+          var got = {};
+          var bad = ['lossMin', 'lossLikely', 'lossMax'].some(function (k) {
+            var n = L.parseMoney(vals[k]);
+            if (n != null && !isFinite(n)) return true;
+            got[k] = n == null ? dflt[k] : n;
+            return false;
           });
-          if (bad) return bad;
-          function span(minK, likelyK, maxK, what) {
-            var mn = vals[minK] !== '' ? Number(vals[minK]) : dflt[minK];
-            var mx = vals[maxK] !== '' ? Number(vals[maxK]) : dflt[maxK];
-            var lk = vals[likelyK] !== '' ? Number(vals[likelyK]) : dflt[likelyK];
-            if (mx < mn) return what + ': maximum cannot be below minimum.';
-            if (lk < mn || lk > mx) return what + ': the most likely value has to sit between the minimum and the maximum.';
-            return null;
-          }
-          return span('lossMin', 'lossLikely', 'lossMax', 'Loss per event') ||
-            span('freqMin', 'freqLikely', 'freqMax', 'Events per year') || null;
+          if (bad) return 'Enter an amount like $250,000 or 250k, or leave the box blank.';
+          if (got.lossMin > got.lossMax) return 'A minor incident can\'t cost more than the worst realistic one.';
+          if (got.lossLikely < got.lossMin) return 'A typical incident can\'t cost less than a minor one.';
+          if (got.lossLikely > got.lossMax) return 'A typical incident can\'t cost more than the worst realistic one.';
+          return null;
         }
       });
       if (!v) return;
       var next = {};
-      ['lossMin', 'lossLikely', 'lossMax', 'freqMin', 'freqLikely', 'freqMax'].forEach(function (k) {
-        var raw = String(v[k] || '').trim();
-        if (raw !== '') next[k] = Number(raw);
+      ['lossMin', 'lossLikely', 'lossMax'].forEach(function (k) {
+        var n = L.parseMoney(v[k]);
+        if (n != null) next[k] = n;
       });
-      /* A frequency this high cannot be simulated honestly — see
-         POISSON_LAMBDA_CAP in lib.js. Said at the point of entry
-         rather than silently modelling something else. */
-      if (next.freqMax != null && next.freqMax > window.CheckpointLib.POISSON_LAMBDA_CAP) {
-        toast('<b>Frequency capped:</b> the simulation models at most ' + window.CheckpointLib.POISSON_LAMBDA_CAP + ' events/year. Anything above that is far outside what an order-of-magnitude model can say anything useful about.');
+      if (v.freq === 'custom') {
+        next.freqMin = cur.freqMin; next.freqLikely = cur.freqLikely; next.freqMax = cur.freqMax;
+      } else if (v.freq) {
+        var f = F[Number(v.freq)];
+        next.freqMin = f.min; next.freqLikely = f.likely; next.freqMax = f.max;
       }
-      var beforeTxt = Object.keys(r.finOverride || {}).length ? JSON.stringify(r.finOverride) : 'band defaults';
+      var beforeTxt = Object.keys(r.finOverride || {}).length ? JSON.stringify(r.finOverride) : 'ratings';
       busy(true);
       try {
         r.finOverride = Object.keys(next).length ? next : null;
         await Store.updateRisk(r);
-        audit('Risk financial assumptions updated', 'Risk', r.id, beforeTxt, Object.keys(next).length ? JSON.stringify(next) : 'band defaults');
-        toast(Object.keys(next).length ? '<b>' + r.id + '</b> assumptions saved' : '<b>' + r.id + '</b> reset to band defaults');
+        audit('Risk financial figures updated', 'Risk', r.id, beforeTxt, Object.keys(next).length ? JSON.stringify(next) : 'ratings');
+        toast(Object.keys(next).length ? '<b>' + r.id + '</b> figures saved' : '<b>' + r.id + '</b> back to the ratings');
       } catch (e) { warn(e); }
       busy(false);
       renderQuantRisk();
       renderRisks();
+    },
+
+    /* The organisation's size for the financial figures: annual
+       revenue (the standard risk method rates impact as a share of
+       it), or the client's own dollar thresholds. Two short steps
+       rather than one long form, so nobody sees boxes that don't
+       apply to them. Choosing your own thresholds can also write them
+       into the risk method, so the method and the figures agree. */
+    setFinancialScale: async function () {
+      var L = window.CheckpointLib;
+      var scale = quantScale();
+      var methodText = orgProfileValue('orgRiskFinancial');
+      var parsed = L.parseFinancialThresholdsText(methodText);
+      var step = await showModal({
+        title: 'How big is your organisation?',
+        message: 'Checkpoint sizes the cost of an incident to your organisation, the same way your risk method rates impact.',
+        fields: [{
+          id: 'mode', label: 'Size the figures by', type: 'select',
+          value: scale && scale.thresholds ? 'thresholds' : (scale ? 'revenue' : (parsed ? 'thresholds' : 'revenue')),
+          options: [
+            { value: 'revenue', label: 'Our annual revenue (the standard risk method)' },
+            { value: 'thresholds', label: 'Our own dollar thresholds for Minor, Moderate, Major and Severe' }
+          ]
+        }],
+        hint: methodText ? 'Your risk method currently says: "' + methodText + '"' : 'Your risk method currently uses the standard scale: Minor 0.1% to 0.5% of annual revenue, Moderate 0.5% to 2%, Major 2% to 5%, Severe over 5%.',
+        confirmText: 'Next', cancelText: 'Cancel'
+      });
+      if (!step) return;
+      var next, methodUpdate = null;
+      if (step.mode === 'revenue') {
+        var rv = await showModal({
+          title: 'Annual revenue',
+          message: 'Last financial year\'s revenue (turnover) is fine. Checkpoint uses it only to size these estimates.',
+          fields: [{ id: 'revenue', label: 'Annual revenue, in Australian dollars', inputmode: 'decimal', value: scale && scale.revenue ? L.formatAud(scale.revenue, { exact: true }) : '', placeholder: 'For example $8,000,000 or 8m' }],
+          confirmText: 'Save', cancelText: 'Cancel',
+          validate: function (vals) {
+            var n = L.parseMoney(vals.revenue);
+            if (n == null) return 'Enter your annual revenue.';
+            if (!isFinite(n) || n <= 0) return 'Enter an amount like $8,000,000 or 8m.';
+            return null;
+          }
+        });
+        if (!rv) return;
+        next = { revenue: L.parseMoney(rv.revenue) };
+      } else {
+        var t0 = (scale && scale.thresholds) || parsed || [];
+        var names = ['Minor', 'Moderate', 'Major', 'Severe'];
+        var tv = await showModal({
+          title: 'Your financial thresholds',
+          message: 'The cost of one incident at which each impact rating starts. Anything below Minor is Negligible.',
+          fields: names.map(function (n, i) {
+            return { id: 't' + i, label: n + ' starts at', inputmode: 'decimal', value: t0[i] ? L.formatAud(t0[i], { exact: true }) : '', placeholder: ['For example $5,000', 'For example $25,000', 'For example $100,000', 'For example $500,000'][i] };
+          }).concat([{ id: 'sync', label: 'Also put these thresholds in my risk method', type: 'checkbox', value: true }]),
+          confirmText: 'Save', cancelText: 'Cancel',
+          validate: function (vals) {
+            var t = [0, 1, 2, 3].map(function (i) { return L.parseMoney(vals['t' + i]); });
+            if (t.some(function (n) { return n == null || !isFinite(n) || n <= 0; })) return 'Enter all four amounts, like $25,000 or 25k.';
+            for (var i = 1; i < 4; i++) if (t[i] <= t[i - 1]) return names[i] + ' has to start higher than ' + names[i - 1] + '.';
+            return null;
+          }
+        });
+        if (!tv) return;
+        next = { thresholds: [0, 1, 2, 3].map(function (i) { return L.parseMoney(tv['t' + i]); }) };
+        if (tv.sync) methodUpdate = L.financialThresholdsText(next.thresholds);
+      }
+      busy(true);
+      try {
+        var before = (S.settings && S.settings.finScale) || '';
+        await saveSettingJson('finScale', next);
+        audit('Financial risk scale set', 'Settings', 'finScale', before || 'not set', JSON.stringify(next));
+        if (methodUpdate && methodUpdate !== methodText) {
+          await Store.setSetting('orgRiskFinancial', methodUpdate);
+          audit('Risk method financial thresholds updated', 'Settings', 'orgRiskFinancial', methodText || 'standard scale', methodUpdate);
+        }
+        toast('<b>Saved.</b> Figures now sized to your organisation.');
+      } catch (e) { warn(e); }
+      busy(false);
+      renderQuantRisk();
+      renderAleTrend();
     },
 
     /* ── Opportunities (ISO 31000; ISO 27001 6.1.1) ──
