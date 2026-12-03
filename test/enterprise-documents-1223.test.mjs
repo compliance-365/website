@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
-import { join, extname } from 'node:path';
+import { join, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Lib from '../public/checkpoint/lib.js';
 
@@ -185,11 +185,13 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 let server = null, baseUrl = '', browser = null;
 if (!skipReason) {
   server = createServer(async (req, res) => {
-    let fp = join(PUBLIC_DIR, decodeURIComponent(req.url.split('?')[0]));
-    if (!fp.startsWith(PUBLIC_DIR)) { res.writeHead(404); res.end(); return; }
-    let st = await stat(fp).catch(() => null);
-    if (st && st.isDirectory()) { fp = join(fp, 'index.html'); st = await stat(fp).catch(() => null); }
-    if (!st) { res.writeHead(404); res.end(); return; }
+    // Only ever serve files inside public/: a request like /../../etc
+    // resolves outside it and is refused.
+    const root = resolve(PUBLIC_DIR);
+    const fp = resolve(root, '.' + decodeURIComponent(req.url.split('?')[0]));
+    if (!fp.startsWith(root + sep)) { res.writeHead(403); res.end(); return; }
+    const st = await stat(fp).catch(() => null);
+    if (!st || !st.isFile()) { res.writeHead(404); res.end(); return; }
     let body = await readFile(fp);
     if (fp.endsWith('/checkpoint/app.js')) body = Buffer.from(String(body).replace('  function buildReportFor(type) {', '  window.__brf = function (t) { return buildReportFor(t); }; window.__S = function () { return S; };\n  function buildReportFor(type) {'));
     res.writeHead(200, { 'Content-Type': MIME[extname(fp)] || 'application/octet-stream' });
