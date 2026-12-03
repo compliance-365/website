@@ -86,14 +86,21 @@
       "metadata": {
         "description": "NCRONTAB schedule (seconds precision, UTC). Default runs once daily at 17:00 UTC — adjust to land after this tenant's usual Intune/Entra sync windows."
       }
+    },
+    "linkSecretSeed": {
+      "type": "securestring",
+      "defaultValue": "[newGuid()]",
+      "metadata": {
+        "description": "Leave as the default. A fresh random value for each deployment, mixed into the keys that sign the emailed evidence and supplier links, so the keys cannot be worked out from the subscription, resource group and app names."
+      }
     }
   },
   "variables": {
     "storageAccountName": "[substring(concat('cpmon', uniqueString(resourceGroup().id)), 0, 20)]",
     "hostingPlanName": "[concat(parameters('functionAppName'), '-plan')]",
     "appInsightsName": "[concat(parameters('functionAppName'), '-ai')]",
-    "evidenceLinkSecret": "[guid(resourceGroup().id, parameters('functionAppName'), 'evidenceLinkSecret')]",
-    "vendorLinkSecret": "[guid(resourceGroup().id, parameters('functionAppName'), 'vendorLinkSecret')]"
+    "evidenceLinkSecret": "[guid(parameters('linkSecretSeed'), resourceGroup().id, parameters('functionAppName'), 'evidenceLinkSecret')]",
+    "vendorLinkSecret": "[guid(parameters('linkSecretSeed'), resourceGroup().id, parameters('functionAppName'), 'vendorLinkSecret')]"
   },
   "resources": [
     {

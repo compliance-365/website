@@ -574,6 +574,61 @@ async function recordOnOwnerRoster(payload, purchase) {
   }
 }
 
+/* Error text safe to hand back to the browser. Messages that carry a raw
+   upstream response (Paddle's or Graph's own error body) stay in
+   CloudWatch only; the caller gets the fallback. */
+export function publicErrorMessage(err, fallback) {
+  const m = String((err && err.message) || '');
+  if (!m || /^(Paddle|Graph|Marketplace) \d{3}:/.test(m)) return fallback;
+  return m;
+}
+
+/* A self-serve subscription belongs to the tenant that first activated it.
+   Without this, anyone signed in to ANY tenant who learned another
+   customer's Paddle subscription or transaction id could ask for a signed
+   activation for their own tenant, and one purchase could be shared
+   across many tenants. The binding is the roster row recordOnOwnerRoster()
+   writes on first activation (PartnerEntitlements, keyed by
+   SubscriptionId). Returns the subscription ids already recorded against
+   a DIFFERENT tenant. Pure, so it is unit-tested directly. */
+export function subscriptionTenantConflicts(rows, subscriptionIds, tenantId) {
+  const t = String(tenantId || '').toLowerCase();
+  const ids = new Set((subscriptionIds || []).map(String));
+  const out = [];
+  for (const r of rows || []) {
+    const f = (r && r.fields) || {};
+    if (!ids.has(String(f.SubscriptionId || ''))) continue;
+    const owner = String(f.TenantId || '').toLowerCase();
+    if (owner && owner !== t && !out.includes(f.SubscriptionId)) out.push(f.SubscriptionId);
+  }
+  return out;
+}
+
+/* Reads the roster rows for subscriptionTenantConflicts(). If the roster
+   cannot be read at all, the activation goes ahead and the failure is
+   logged: a roster problem on our side must not lock a paying customer
+   out of what they bought. */
+async function rosterEntitlementRows() {
+  try {
+    const token = await getOwnerGraphToken();
+    const site = await ownerGraph(token, '/sites/root?$select=id');
+    const lists = await ownerGraph(token, '/sites/' + site.id + '/lists?$select=id,displayName&$top=200');
+    const entsList = lists.value.find((l) => l.displayName === 'Checkpoint Partner PartnerEntitlements');
+    if (!entsList) return [];
+    const rows = [];
+    let url = '/sites/' + site.id + '/lists/' + entsList.id + '/items?$expand=fields($select=SubscriptionId,TenantId)&$top=500';
+    while (url) {
+      const page = await ownerGraph(token, url);
+      rows.push(...(page.value || []));
+      url = page['@odata.nextLink'] ? page['@odata.nextLink'].replace('https://graph.microsoft.com/v1.0', '') : null;
+    }
+    return rows;
+  } catch (e) {
+    console.error('Subscription binding check skipped, roster unreadable:', e && e.message ? e.message : e);
+    return [];
+  }
+}
+
 /* Owner-initiated access revocation — reads the Blocked flag the owner
    console's "Revoke access" action sets on PartnerClients, deliberately
    independent of anything Paddle or a signed activation file says. This
@@ -817,6 +872,11 @@ export const handler = async (event) => {
     if (!purchase) {
       throw new Error('None of the provided subscription(s) are currently active or trialing.');
     }
+    const conflicts = subscriptionTenantConflicts(await rosterEntitlementRows(), purchase.subscriptionIds, callerTenantId);
+    if (conflicts.length) {
+      console.error('Refused: subscription(s) ' + conflicts.join(', ') + ' already belong to another tenant; caller ' + callerTenantId);
+      return { statusCode: 403, headers: corsHeaders, body: JSON.stringify({ error: 'This purchase is already linked to a different Microsoft 365 tenant. Contact Compliance365 if you need to move it.' }) };
+    }
 
     // Signed and recorded against the Graph-verified tenant id, not the
     // raw request-body value — they've been confirmed equal above
@@ -869,7 +929,7 @@ export const handler = async (event) => {
     return {
       statusCode: 400,
       headers: corsHeaders,
-      body: JSON.stringify({ error: err.message || 'Could not confirm your purchase.' })
+      body: JSON.stringify({ error: publicErrorMessage(err, 'Could not confirm your purchase.') })
     };
   }
 };
