@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-omGyNSPShM8i8/TEesXl7qNUnIx7fhjaFUP4Cp6IRhs='; style-src 'unsafe-inline'; connect-src https://*.azurewebsites.net; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Supplier security questionnaire — Checkpoint</title>
@@ -149,25 +150,39 @@
   function clearDraft() { try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* nothing kept */ } }
 
   var CHOICES = [['Yes', 'Yes'], ['No', 'No'], ['Unknown', 'Not sure']];
+  /* Question ids come from the server named in the link's api= parameter,
+     and any *.azurewebsites.net host passes the check above, so a
+     question id is untrusted text like everything else in the response.
+     Ids are only ever short identifiers; anything else is dropped rather
+     than escaped, because ids are also used in element ids and selectors. */
+  var SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+  function safeQuestions(list) {
+    return (Array.isArray(list) ? list : []).filter(function (qq) { return qq && SAFE_ID.test(String(qq.id)); });
+  }
   function questionField(q, value, note) {
     var field = q.type === 'yesno'
-      ? '<select id="q_' + q.id + '" data-qid="' + q.id + '"><option value="">Select…</option>' +
+      ? '<select id="q_' + esc(q.id) + '" data-qid="' + esc(q.id) + '"><option value="">Select…</option>' +
           CHOICES.map(function (c) { return '<option value="' + c[0] + '"' + (value === c[0] ? ' selected' : '') + '>' + c[1] + '</option>'; }).join('') + '</select>'
-      : '<input type="text" id="q_' + q.id + '" data-qid="' + q.id + '" maxlength="500" value="' + esc(value || '') + '">';
+      : '<input type="text" id="q_' + esc(q.id) + '" data-qid="' + esc(q.id) + '" maxlength="500" value="' + esc(value || '') + '">';
     var open = !!note || (q.type === 'yesno' && (value === 'No' || value === 'Unknown'));
-    return '<div class="q" data-q="' + q.id + '"><label for="q_' + q.id + '">' + esc(q.label) + '</label>' + field +
+    return '<div class="q" data-q="' + esc(q.id) + '"><label for="q_' + esc(q.id) + '">' + esc(q.label) + '</label>' + field +
       (q.type === 'yesno'
-        ? '<button type="button" class="add-note" data-note-for="' + q.id + '"' + (open ? ' hidden' : '') + '>Add a comment or link</button>' +
-          '<div class="note-box' + (open ? ' on' : '') + '" id="nb_' + q.id + '"><label for="n_' + q.id + '" style="margin-top:4px">Comment or link (optional)</label>' +
-          '<textarea id="n_' + q.id + '" data-note="' + q.id + '" maxlength="500" placeholder="e.g. Rolling out to all staff by March. Our SOC 2 report: https://…">' + esc(note || '') + '</textarea>' +
+        ? '<button type="button" class="add-note" data-note-for="' + esc(q.id) + '"' + (open ? ' hidden' : '') + '>Add a comment or link</button>' +
+          '<div class="note-box' + (open ? ' on' : '') + '" id="nb_' + esc(q.id) + '"><label for="n_' + esc(q.id) + '" style="margin-top:4px">Comment or link (optional)</label>' +
+          '<textarea id="n_' + esc(q.id) + '" data-note="' + esc(q.id) + '" maxlength="500" placeholder="e.g. Rolling out to all staff by March. Our SOC 2 report: https://…">' + esc(note || '') + '</textarea>' +
           '<p class="hint">Explaining a No or Not sure saves a follow-up email.</p></div>'
         : '') + '</div>';
   }
 
   var vendor = null;
   function renderForm(v) {
+    var Q = v.questions = v.questions || {};
+    ['security', 'privacy', 'ai'].forEach(function (k) {
+      Q[k] = Q[k] || {};
+      Q[k].questions = safeQuestions(Q[k].questions);
+    });
+    if (!Q.ai.questions.length) { renderError('This link isn’t valid.'); return; }
     vendor = v;
-    var Q = v.questions;
     var prev = v.previous && v.previous.answers ? v.previous.answers : null;
     var draft = loadDraft();
     var start = draft && draft.answers ? draft : prev ? { answers: prev, notes: prev._notes || {} } : { answers: {}, notes: {} };

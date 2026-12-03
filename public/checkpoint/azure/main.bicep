@@ -49,23 +49,28 @@ param listPrefix string = 'Checkpoint'
 @description('NCRONTAB schedule (seconds precision, UTC). Default: once daily at 17:00 UTC.')
 param scanCron string = '0 0 17 * * *'
 
+@secure()
+@description('Leave as the default. A fresh random value for each deployment, mixed into the keys that sign the emailed evidence and supplier links, so the keys cannot be worked out from the subscription, resource group and app names.')
+param linkSecretSeed string = newGuid()
+
 var storageAccountName = substring(concat('cpmon', uniqueString(resourceGroup().id)), 0, 20)
 var hostingPlanName = '${functionAppName}-plan'
 var appInsightsName = '${functionAppName}-ai'
 // Signs the short-lived, per-action tokens behind the owner-driven
 // evidence links this Function App emails to an overdue action's
 // OwnerEmail (see EvidenceSubmit/index.js and lib/evidenceToken.js).
-// Deployment-derived, not a parameter: nothing here needs the
-// practitioner to type in yet another secret, and guid() is
-// unpredictable enough for an HMAC key nobody outside this deployment
-// ever needs to see or type.
-var evidenceLinkSecret = guid(resourceGroup().id, functionAppName, 'evidenceLinkSecret')
+// guid() is a hash of its inputs, not a random value, and the
+// subscription, resource group and app names are not secrets (the app
+// name is in every link). linkSecretSeed adds a random value generated
+// at deploy time, so nobody can recompute the key. A redeploy draws a
+// new seed, which only means links sent before it stop working.
+var evidenceLinkSecret = guid(linkSecretSeed, resourceGroup().id, functionAppName, 'evidenceLinkSecret')
 // Same idea, for the vendor self-service questionnaire link
 // (VendorQuestionnaireSubmit/index.js and lib/vendorToken.js) — its own
 // secret, not a reuse of evidenceLinkSecret above: a fresh key per new
 // trust boundary is the convention vendorToken.js's own header comment
 // documents.
-var vendorLinkSecret = guid(resourceGroup().id, functionAppName, 'vendorLinkSecret')
+var vendorLinkSecret = guid(linkSecretSeed, resourceGroup().id, functionAppName, 'vendorLinkSecret')
 
 resource storage 'Microsoft.Storage/storageAccounts@2022-09-01' = {
   name: storageAccountName

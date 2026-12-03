@@ -16267,7 +16267,7 @@ function showModal(opts) {
         return '<tr data-id="' + esc(d.id) + '"' + (_docSel.has(d.id) ? ' class="row-sel"' : '') + '>' +
           '<td style="color:var(--paper)">' +
             bulkCheckbox('doc-sel', 'App.toggleDocSel', d.id, d.name, _docSel.has(d.id)) +
-            (d.url
+            (d.url && isSafeUrl(d.url)
               ? '<a href="' + esc(d.url) + '" target="_blank" rel="noopener" class="evidence-link" style="font-size:inherit">' + esc(d.name) + ' ' + icon('external') + '</a>'
               : esc(d.name)) +
             '<div class="src">' + esc(d.category || '—') + ' · ' + fmtSize(d.size) + ' · modified ' + fmtDate(d.modified) + '</div>' +
@@ -16335,7 +16335,7 @@ function showModal(opts) {
         return '<div class="d-kv" style="align-items:center;gap:12px;flex-wrap:wrap">' +
           '<span style="flex:1;min-width:220px;color:var(--paper)">' + esc(r.docName) + (r.docVersion ? ' <span class="src">v' + esc(r.docVersion) + '</span>' : '') +
             '<div class="src">Assigned ' + fmtDocDate(r.assigned) + '</div></span>' +
-          (r.docUrl ? '<a href="' + esc(r.docUrl) + '" target="_blank" rel="noopener" class="evidence-link">Read the policy ' + icon('external') + '</a>' : '<span class="src">No link recorded</span>') +
+          (r.docUrl && isSafeUrl(r.docUrl) ? '<a href="' + esc(r.docUrl) + '" target="_blank" rel="noopener" class="evidence-link">Read the policy ' + icon('external') + '</a>' : '<span class="src">No link recorded</span>') +
           '<button class="btn sm" data-action="App.acknowledgeAttestation" data-id="' + esc(r.id) + '">I have read and understood</button>' +
           '</div>';
       }).join('');
@@ -17257,7 +17257,7 @@ function showModal(opts) {
         '<p>' + (kind === 'reminder' ? 'This is a reminder that you have not yet acknowledged' : 'You have been asked to read and acknowledge') +
         ' <b>' + esc(doc.name) + '</b>' + (doc.version ? ' (version ' + esc(doc.version) + ')' : '') + ' for ' + esc(clientLabel) + '.</p>' +
         (doc.changeNote ? '<p><b>What changed:</b> ' + esc(doc.changeNote) + '</p>' : '') +
-        (doc.url ? '<p><a href="' + esc(doc.url) + '">Read the policy</a></p>' : '') +
+        (doc.url && isSafeUrl(doc.url) ? '<p><a href="' + esc(doc.url) + '">Read the policy</a></p>' : '') +
         '<p>When you have read it, open Checkpoint and confirm on the <b>Policy attestation</b> page:<br>' +
         '<a href="' + esc(appUrl) + '">' + esc(appUrl) + '</a></p>' +
         '<p style="color:#666;font-size:12px">Your name, sign-in address and the date are recorded so we can evidence that the policy was communicated and acknowledged.</p>';

@@ -12,6 +12,17 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.224.0',
+    date: '2026-12-04',
+    entries: [
+      'Security fixes from our December internal security test. The supplier questionnaire page now refuses question content that could run code, and both emailed-link pages (supplier questionnaire and record progress) carry a strict security policy of their own.',
+      'Scheduled monitor: the keys that sign emailed evidence and supplier links now include a random value made when the monitor is deployed, so they cannot be worked out from your Azure details. If you run the scheduled monitor, redeploy it to pick this up. Links sent before the redeploy stop working; send fresh ones if needed.',
+      'A self-serve or Microsoft Marketplace purchase can now only be activated in the Microsoft 365 tenant it was bought for.',
+      'Checkpoint now talks only to its own named services in AWS Sydney, rather than to any service in that region.',
+      'Policy and document links only open web addresses (http or https).'
+    ]
+  },
+  {
     version: '1.221.0',
     date: '2026-12-03',
     entries: [

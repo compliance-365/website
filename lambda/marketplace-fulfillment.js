@@ -177,7 +177,8 @@ async function marketplaceFetch(path, opts = {}) {
     method: opts.method || 'GET',
     headers: Object.assign(
       { Authorization: 'Bearer ' + token, 'x-ms-marketplace-session-mode': 'None' },
-      opts.body ? { 'Content-Type': 'application/json' } : {}
+      opts.body ? { 'Content-Type': 'application/json' } : {},
+      opts.headers || {}
     ),
     body: opts.body ? JSON.stringify(opts.body) : undefined
   });
@@ -210,8 +211,16 @@ function subscriptionToPurchase(sub) {
     type,
     expiry,
     customerEmail: (sub.beneficiary && sub.beneficiary.emailId) || (sub.purchaser && sub.purchaser.emailId) || '',
-    planId
+    planId,
+    beneficiaryTenantId: String((sub.beneficiary && sub.beneficiary.tenantId) || '')
   };
+}
+
+/* True when a resolved subscription was bought for this tenant. A
+   subscription that names no tenant is refused rather than trusted. */
+export function subscriptionBelongsTo(purchase, tenantId) {
+  const b = String((purchase && purchase.beneficiaryTenantId) || '').toLowerCase();
+  return !!b && b === String(tenantId || '').toLowerCase();
 }
 
 /* Union across every Marketplace subscription this tenant holds. A
@@ -528,7 +537,7 @@ export const handler = async (event) => {
          real subscription, then activate it. */
       const resolved = await marketplaceFetch('/subscriptions/resolve', {
         method: 'POST', token,
-        body: {}
+        headers: { 'x-ms-marketplace-token': String(body.marketplaceToken) }
       });
       if (!resolved || !resolved.id) throw new Error('Could not resolve the marketplace token — it may have expired. Return to Microsoft Marketplace and retry.');
       const purchase = subscriptionToPurchase(resolved);
@@ -552,7 +561,15 @@ export const handler = async (event) => {
         results.push(subscriptionToPurchase(await marketplaceFetch('/subscriptions/' + encodeURIComponent(id), { token })));
       } catch (e) { console.error('skipping subscription ' + id + ': ' + (e && e.message)); }
     }
-    const purchase = mergeMarketplaceSubscriptions(results);
+    /* A Marketplace subscription names the tenant it was bought for
+       (beneficiary.tenantId). Only that tenant may activate it, so a
+       subscription id learned from someone else cannot be activated in
+       another tenant. */
+    const owned = results.filter((r) => subscriptionBelongsTo(r, callerTenantId));
+    if (results.length && !owned.length) {
+      return { statusCode: 403, headers: corsHeaders, body: JSON.stringify({ error: 'This Marketplace purchase was made for a different Microsoft 365 tenant. Sign in to that tenant, or contact Compliance365.' }) };
+    }
+    const purchase = mergeMarketplaceSubscriptions(owned);
     if (!purchase) throw new Error('None of the provided subscription(s) are currently entitled.');
 
     const file = await buildSignedActivation(callerTenantId, purchase);
@@ -565,6 +582,8 @@ export const handler = async (event) => {
     };
   } catch (err) {
     console.error('Marketplace fulfillment error:', err);
-    return { statusCode: 400, headers: corsHeaders, body: JSON.stringify({ error: err.message || 'Could not confirm your Marketplace purchase.' }) };
+    const m = String((err && err.message) || '');
+    const safe = !m || /^(Marketplace|Graph) \d{3}:/.test(m) ? 'Could not confirm your Marketplace purchase.' : m;
+    return { statusCode: 400, headers: corsHeaders, body: JSON.stringify({ error: safe }) };
   }
 };
