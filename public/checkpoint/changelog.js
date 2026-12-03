@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.220.0',
+    date: '2026-12-03',
+    entries: [
+      'Financial risk analysis: the loss curve and the Figures table are back at the top, open, straight under the headline, instead of folded under Show details.'
+    ]
+  },
+  {
     version: '1.219.0',
     date: '2026-12-03',
     entries: [

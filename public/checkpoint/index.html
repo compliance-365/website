@@ -751,6 +751,21 @@
       <div id="qrScale" style="margin-bottom:16px"></div>
       <div id="qrBody">
         <div class="card" style="margin-bottom:16px"><div id="qrHeadline"></div></div>
+        <!-- The loss curve and the figures, open at the top under the
+             headline (1.219.0: they were folded under "Show details"). -->
+        <div class="card" id="qrDetails" style="margin-bottom:16px">
+          <div class="grid dash-2">
+            <div>
+              <h3>Chance a year costs more than each amount</h3>
+              <p style="font-size:12.5px;color:var(--paper-dim);margin:2px 0 10px">Read any point as "there is a Y% chance this year's losses go over $X". The further right the curve stays high, the more expensive a bad year.</p>
+              <div id="qrLecWrap"></div>
+            </div>
+            <div>
+              <h3>Figures</h3>
+              <div id="qrStats"></div>
+            </div>
+          </div>
+        </div>
         <div class="grid kpis reg-strip" id="qrKpiRow"></div>
         <div class="card" style="margin-top:16px">
           <h3>Which risks cost the most</h3>
@@ -769,20 +784,6 @@
           <p style="font-size:12.5px;color:var(--paper-dim);margin:2px 0 10px">The estimate recorded at each posture scan. It moves only when your risks or their ratings change.</p>
           <div id="qrTrendBody"></div>
         </div>
-        <details class="card" id="qrDetails" style="margin-top:16px">
-          <summary>Show details (for risk specialists and insurers)</summary>
-          <div class="grid dash-2">
-            <div>
-              <h3>Chance a year costs more than each amount</h3>
-              <p style="font-size:12.5px;color:var(--paper-dim);margin:2px 0 10px">Also called a loss exceedance curve. Read any point as "there is a Y% chance this year's losses go over $X".</p>
-              <div id="qrLecWrap"></div>
-            </div>
-            <div>
-              <h3>Figures</h3>
-              <div id="qrStats"></div>
-            </div>
-          </div>
-        </details>
       </div>
     </section>
 

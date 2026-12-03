@@ -186,8 +186,11 @@ describe('Financial risk analysis in the demo', { skip: skipReason || false }, (
     assert.match(await page.$eval('#qrScale', (el) => el.innerText), /annual revenue of \$8,000,000/);
     // The demo's risk method states its own thresholds, so the page says they differ.
     assert.match(await page.$eval('#qrScale', (el) => el.innerText), /own financial thresholds/);
-    // Specialist figures are folded away by default.
-    assert.equal(await page.$eval('#qrDetails', (el) => el.open), false);
+    // 1.220.0: the loss curve and Figures sit open at the top, straight
+    // under the headline (they were folded under Show details in 1.218.0).
+    assert.equal(await page.$eval('#qrDetails', (el) => el.tagName), 'DIV');
+    assert.ok(await page.$eval('#qrDetails', (el) => el.previousElementSibling.contains(document.getElementById('qrHeadline'))), 'headline directly above');
+    assert.ok(await page.$eval('#qrLecWrap svg', (el) => el.getBoundingClientRect().height > 0), 'curve visible without a click');
     // The per-risk dialog speaks in incidents and dollars, not "band default".
     await page.click('#qrRiskRows tr:first-child button[data-action="App.editRiskFinancials"]');
     await page.waitForSelector('#modalBox .m-field input');

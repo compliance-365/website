@@ -1566,8 +1566,6 @@ select.mini.st-Notstarted{color:var(--paper-faint);border-color:var(--line);back
 /* Financial risk analysis: the one plain-English sentence that leads the view. */
 .qr-headline{font-size:clamp(17px,2.1vw,21px);line-height:1.45;margin:0;max-width:62ch}
 .qr-headline b{color:var(--accent-fill)}
-#qrDetails > summary{cursor:pointer;font-weight:600;font-size:var(--fs-2)}
-#qrDetails[open] > summary{margin-bottom:12px}
 .modal-box .m-table{max-height:240px;overflow:auto;margin:0 0 14px;border:1px solid var(--line);border-radius:var(--r-sm)}
 .modal-box .m-table table{width:100%;border-collapse:collapse;font-size:var(--fs-1)}
 .modal-box .m-table caption{text-align:left;padding:6px 8px;color:var(--paper-dim)}
