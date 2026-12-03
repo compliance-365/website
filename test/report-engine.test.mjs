@@ -61,11 +61,14 @@ describe('buildReport() — structure', () => {
     assert.doesNotMatch(withoutLogo, /<img class="rpt-cover-logo"/);
   });
 
-  test('document control table includes version/date/author/distribution/next review', () => {
-    const html = buildReport(baseSpec());
+  test('document control table includes version, status, owner, approver, dates, classification and distribution (1.223.0)', () => {
+    const html = buildReport(baseSpec({ docControl: { owner: 'Sam Owner', approver: 'Cath Exec', status: 'Approved', history: [{ version: 2, date: '1 Oct 2026', by: 'Jane', description: 'First issue' }] } }));
     assert.match(html, /Document control/);
-    assert.match(html, /Practitioner \+ client approver/);
+    assert.match(html, /<th>Document owner<\/th><td>Sam Owner<\/td><th>Approver<\/th><td>Cath Exec<\/td>/);
+    assert.match(html, /<th>Status<\/th><td>Approved<\/td>/);
     assert.match(html, /9 October 2026/);
+    assert.match(html, /Version history[\s\S]*1 Oct 2026[\s\S]*First issue/);
+    assert.match(html, /<b>Distribution:<\/b>/);
   });
 
   test('document control shows an em dash when no next review date is set', () => {
@@ -161,8 +164,12 @@ describe('buildReport() — sign-off', () => {
     const html = buildReport(baseSpec());
     assert.match(html, /Sign-off/);
     assert.match(html, /Jane Practitioner/);
-    assert.match(html, /Client approver/);
+    assert.match(html, /<th>Role<\/th><th>Name<\/th><th>Signature<\/th><th>Date<\/th>/);
+    assert.match(html, /<th>Approved by<\/th><td><span class="rpt-signoff-line">Name: ______________/, 'an unknown approver is a line to fill in');
     assert.match(html, /Date: ______________/);
+    const named = buildReport(baseSpec({ docControl: { approver: 'Cath Exec', owner: 'Sam Owner' } }));
+    assert.match(named, /<th>Document owner<\/th><td>Sam Owner<\/td>/);
+    assert.match(named, /<th>Approved by<\/th><td>Cath Exec<\/td>/);
   });
 });
 

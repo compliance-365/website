@@ -153,8 +153,8 @@ window.POLICY_TEMPLATES = [
         because: 'A policy describing an organisation that no longer exists cannot direct behaviour, and stale documented information is a finding in its own right.'
       },
       {
-        rule: 'The ISMS exists to protect the confidentiality, integrity and availability of the organisation’s information by identifying, analysing, evaluating and treating the risks to it. This policy is appropriate to the purpose of the organisation and to the information it holds, and provides the framework for setting information security objectives in support of that aim: each is measurable, owned, dated and reviewed at management review, as described in the Information Security Objectives & Metrics. The current objectives are: {{register:objectives}}.',
-        because: 'ISO/IEC 27001 Clause 5.2 a) and b): the policy must fit the organisation and give the framework its objectives are set within.'
+        rule: 'The ISMS exists to protect the confidentiality, integrity and availability of the organisation’s information by identifying, analysing, evaluating and treating the risks to it. This policy is appropriate to the purpose of the organisation and to the information it holds, and provides the framework for setting information security objectives in support of that aim: each is measurable, owned, dated and reviewed at management review, as described in the Information Security Objectives & Metrics.',
+        because: 'ISO/IEC 27001 Clause 5.2 a) and b): the policy must fit the organisation and give the framework its objectives are set within. The current objectives are: {{register:objectives}}.'
       },
       {
         rule: 'The organisation commits to satisfying the requirements that apply to its information security: legal, regulatory and contractual obligations and the requirements of its interested parties.',
@@ -357,7 +357,7 @@ window.POLICY_TEMPLATES = [
         responsibility: 'Use only their own accounts, and report access they hold but no longer need.'
       }
     ],
-    exceptions: 'Where a system genuinely cannot support multi-factor authentication or named accounts, the exception is documented with compensating controls (such as network restriction, additional monitoring, or credential rotation), approved by the ISMS manager, recorded on the risk register, and reviewed at least annually.',
+    exceptions: 'Where a system genuinely cannot support multi-factor authentication or named accounts, the exception is documented with compensating controls (such as network restriction, additional monitoring, or credential rotation), approved by the ISMS manager, recorded on the risk register, and reviewed {{cadence:risk-review}}.',
     nonCompliance: 'Sharing credentials, retaining access after being asked to relinquish it, or bypassing the approval process is handled through the disciplinary process. Reporting that you hold access you should not is not a breach — it is the review working.',
     relatedDocuments: [
       'Information Security Policy',
@@ -975,7 +975,7 @@ window.POLICY_TEMPLATES = [
         responsibility: 'Use approved encrypted routes for sensitive information and never disable device encryption.'
       }
     ],
-    exceptions: 'A legacy system unable to support current encryption standards requires a documented exception with compensating controls — network isolation, restricted access, or additional monitoring — approved by the ISMS manager, recorded on the risk register and reviewed at least annually against a plan to retire or upgrade it.',
+    exceptions: 'A legacy system unable to support current encryption standards requires a documented exception with compensating controls — network isolation, restricted access, or additional monitoring — approved by the ISMS manager, recorded on the risk register and reviewed {{cadence:risk-review}} against a plan to retire or upgrade it.',
     nonCompliance: 'Disabling encryption, or moving sensitive information through an unencrypted route to save time, is addressed through the disciplinary process where deliberate.',
     relatedDocuments: [
       'Data Classification & Handling Policy',
@@ -1676,7 +1676,7 @@ window.POLICY_TEMPLATES = [
         responsibility: 'Keep devices enrolled, updated and locked, work in a way that keeps information private, and report lost devices immediately.'
       }
     ],
-    exceptions: 'A device that cannot meet the compliance policy (for example specialised equipment) requires a documented exception with compensating controls, approved by the ISMS manager and reviewed annually.',
+    exceptions: 'A device that cannot meet the compliance policy (for example specialised equipment) requires a documented exception with compensating controls, approved by the ISMS manager and reviewed {{cadence:risk-review}}.',
     nonCompliance: 'Accessing organisation information from an unmanaged device, or failing to report a lost device, is addressed through the disciplinary process where deliberate.',
     relatedDocuments: [
       'Acceptable Use Policy',
@@ -1806,7 +1806,7 @@ window.POLICY_TEMPLATES = [
         responsibility: 'Request approval before adoption, keep the service’s configuration and users current, and carry out the exit plan when it is retired.'
       }
     ],
-    exceptions: 'A service that cannot support single sign-on or meet another requirement may be approved with compensating controls recorded on the risk register and reviewed annually.',
+    exceptions: 'A service that cannot support single sign-on or meet another requirement may be approved with compensating controls recorded on the risk register and reviewed {{cadence:risk-review}}.',
     nonCompliance: 'Placing organisation information in an unapproved cloud service is treated as an information security incident, and addressed through the disciplinary process where deliberate.',
     relatedDocuments: [
       'Supplier Security Policy',

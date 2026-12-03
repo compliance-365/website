@@ -57,9 +57,10 @@ describe('frequencies come from the organisation, not the template', () => {
   test('a document records the frequencies it stated', () => {
     const acp = T.find((t) => t.id === 'access-control-policy');
     const keys = Lib.cadenceKeysIn(acp);
-    assert.deepEqual(keys.sort(), ['access-review', 'document-review', 'dormant-account']);
+    /* risk-review: exceptions are reviewed at the risk review interval (1.223.0), not a fixed "annually". */
+    assert.deepEqual(keys.sort(), ['access-review', 'document-review', 'dormant-account', 'risk-review']);
     assert.deepEqual(Lib.cadenceSnapshot(keys, { calendar: [cal('Access control review', 'Quarterly')], settings: {} }),
-      { 'access-review': 'Quarterly', 'dormant-account': '90 days', 'document-review': '12 months' });
+      { 'access-review': 'Quarterly', 'dormant-account': '90 days', 'document-review': '12 months', 'risk-review': '90 days' });
     assert.match(store, /\{ name: 'DocCadences', text: \{\} \}/);
     assert.match(app, /cadences: docCadenceSnapshot\(t, filename\)/);
     assert.match(app, /cadences: docCadenceSnapshot\(t, name\)/);

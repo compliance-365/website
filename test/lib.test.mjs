@@ -798,7 +798,7 @@ describe('buildPolicyDocx()', () => {
         '[Content_Types].xml', '_rels/.rels', 'docProps/app.xml', 'docProps/core.xml',
         'word/_rels/document.xml.rels', 'word/document.xml', 'word/styles.xml'
       ];
-      if (layout === 'enterprise') expected.push('word/footer1.xml');
+      if (layout === 'enterprise') expected.push('word/footer1.xml', 'word/header1.xml');
       assert.deepEqual(Object.keys(parts).sort(), expected.sort());
       Object.keys(parts).forEach(function (name) { assertWellFormedXml(parts[name], name); });
     });
