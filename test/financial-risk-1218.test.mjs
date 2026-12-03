@@ -131,7 +131,7 @@ if (!skipReason) {
     // resolves outside it and is refused.
     const root = resolve(PUBLIC_DIR);
     let filePath = resolve(root, '.' + decodeURIComponent(req.url.split('?')[0]));
-    if (filePath !== root && !filePath.startsWith(root + sep)) { res.writeHead(403); res.end(); return; }
+    if (!filePath.startsWith(root + sep)) { res.writeHead(403); res.end(); return; }
     let st = await stat(filePath).catch(() => null);
     if (st && st.isDirectory()) { filePath = join(filePath, 'index.html'); st = await stat(filePath).catch(() => null); }
     if (!st) { res.writeHead(404); res.end(); return; }
