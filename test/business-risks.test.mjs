@@ -28,12 +28,16 @@ const TPL = scanTemplates();
 const CTX = [...libSrc.matchAll(/key: '(ctx-[a-z-]+)'/g)].map((m) => m[1]);
 
 describe('the business risk catalogue', () => {
-  test('at most 15 business risks, each with a title, C/I/A, controls, threat and consequence', () => {
-    assert.ok(Lib.BUSINESS_RISKS.length <= 15);
+  // 1.221.0: the library grew past 15 with framework-scoped privacy, AI
+  // and government risks. What matters is what one client sees: an
+  // ISO 27001-only client with an office sees at most 20.
+  test('at most 20 business risks for an ISO 27001-only client, each with a title, C/I/A, controls, threat, consequence and starter actions', () => {
+    assert.ok(Lib.riskLibrary({ frameworks: ['iso27001'], profile: { orgPremises: 'office' } }).length <= 20);
     const keys = new Set();
     Lib.BUSINESS_RISKS.forEach((b) => {
       assert.ok(!keys.has(b.key)); keys.add(b.key);
       assert.ok(b.title && b.cat && b.cia.length && b.controls.length && b.threat && b.consequence, b.key);
+      assert.ok(b.actions && b.actions.length && b.actions.every((a) => a.t && a.control), b.key + ' starter actions');
     });
   });
   test('every scan finding and every scope suggestion maps to one', () => {
