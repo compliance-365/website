@@ -2,7 +2,7 @@
 // label, the rule renders in normal weight with a quiet "Why" note
 // that an organisation can keep to drafts, scope documents open with an
 // "At a glance" box, and the Enterprise layout uses the report look
-// (ink cover, Bricolage Grotesque, numbered eyebrows). Word matches.
+// (light paper cover, Bricolage Grotesque, numbered circles). Word matches.
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -108,7 +108,7 @@ describe('Word export', () => {
     assert.match(xml, /<w:t xml:space="preserve">The director\.<\/w:t>/);
     assert.match(xml, /Why: <\/w:t>[\s\S]*Contractors go wrong\./);
     assert.match(xml, /<w:t xml:space="preserve">Backups<\/w:t>/);
-    assert.match(xml, /w:fill="0B0B0C"/, 'ink title block on the cover');
+    assert.match(xml, /w:fill="[0-9A-F]{6}"\/><w:spacing w:before="0" w:after="60"\/><w:ind w:left="240"\/><\/w:pPr><w:r><w:rPr><w:b\/><w:color w:val="1F3A5F"\/>/, 'light title block in the client colour (navy by default)');
   });
   test('approved copy without Why notes when the setting says drafts only', () => {
     const { t } = docx(true);
@@ -180,9 +180,9 @@ describe('in the browser', { skip: skipReason || false }, () => {
     assert.equal(r.labels, r.stmts, 'every clause has a label');
     assert.deepEqual(r.glance, ['Scope statement', 'Organisation', 'Products and services', 'Locations']);
     assert.ok(r.glanceBeforeFirstSection);
-    assert.equal(r.coverBg, 'rgb(11, 11, 12)');
+    assert.equal(r.coverBg, 'rgb(250, 247, 241)', 'light paper cover');
     assert.match(r.bodyFont, /Bricolage Grotesque/);
-    assert.match(r.h2Eyebrow, /decimal-leading-zero/);
+    assert.match(r.h2Eyebrow, /counter\(sec\)/, 'section number in a circle');
     assert.match(r.tocFirst, /^01/);
     // Approved copy: Why notes follow the setting.
     assert.doesNotMatch(await build(true, 'drafts'), /class="because"/);

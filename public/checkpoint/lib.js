@@ -6065,13 +6065,14 @@
     var logo = docxLogoFromDataUrl(opts.logoUrl);
     if (logo) out.push(docxLogoParagraph(logo));
     out.push(docxP(opts.clientLabel || 'This organisation', { style: 'ClientName', after: logo ? 600 : 900 }));
-    /* 1.230.0: the title sits in an ink block, the way the cover of a
-       Compliance365 report does, with the document kind in a light
-       tint of the client's colour above it. */
-    out.push(docxP('', { shade: '0B0B0C', before: 0, after: 0 }));
-    out.push(docxP((t.docKind || 'Policy').toUpperCase(), { shade: '0B0B0C', indent: 240, before: 0, after: 60 }, { bold: true, color: docxLighten(accent, 0.55), sz: 18 }));
-    out.push(docxP(t.title, { style: 'Title', shade: '0B0B0C', indent: 240, before: 0, after: 0 }, { color: 'FFFFFF' }));
-    out.push(docxP('', { shade: '0B0B0C', before: 0, after: 0, borderBottom: { sz: 18, color: accent } }));
+    /* 1.230.0: the title sits in a light block of the client's colour,
+       like the cover of a Compliance365 proposal, with the document kind
+       in the colour itself above it. */
+    var wash = docxLighten(accent, 0.86);
+    out.push(docxP('', { shade: wash, before: 0, after: 0 }));
+    out.push(docxP((t.docKind || 'Policy').toUpperCase(), { shade: wash, indent: 240, before: 0, after: 60 }, { bold: true, color: accent, sz: 18 }));
+    out.push(docxP(t.title, { style: 'Title', shade: wash, indent: 240, before: 0, after: 0 }, { color: '0B0B0C' }));
+    out.push(docxP('', { shade: wash, before: 0, after: 0 }));
     out.push(docxP('', { after: 480 }));
     out.push(docxTable([
       ['Version', ver + (opts.approved ? '' : ' (draft)'), opts.approved ? 'Effective' : 'Generated', opts.approved ? approvedOn : (opts.generatedDate || '')],
