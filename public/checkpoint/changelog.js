@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.227.0',
+    date: '2026-12-04',
+    entries: [
+      'Error reports and setup health reports that Checkpoint sends to Compliance365 are now deleted automatically. Error reports are deleted after 90 days. A client\u2019s setup health record is deleted 30 days after their licence ends (or access is revoked). A daily check does the deleting, and each run that deletes something is recorded in the Compliance365 audit log as counts only.'
+    ]
+  },
+  {
     version: '1.225.0',
     date: '2026-12-04',
     entries: [

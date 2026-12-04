@@ -172,3 +172,70 @@ Setup:
 To test it, sign in to Checkpoint in a real tenant and run `throw new Error('alert test')` in the browser console. The email arrives within a minute. If it doesn't, CloudWatch logs `alert email failed` with Graph's reason.
 
 To turn the alerts off, remove `OWNER_NOTIFY_EMAIL`.
+
+## 10. Automatic deletion (retention, Checkpoint 1.227.0)
+
+What we tell clients: error reports are kept for 90 days, and a client's
+setup health record is deleted within 30 days of their licence ending.
+This function does the deleting when a daily schedule calls it.
+
+**What it deletes**
+
+- **Checkpoint Partner ErrorReports:** every row created more than
+  `ERROR_REPORT_RETENTION_DAYS` days ago (default 90). The age comes from
+  SharePoint's own Created date, not the client-supplied `ReportedAt`.
+- **Checkpoint Partner Health:** a tenant's row once its licence has been
+  over for more than `HEALTH_RETENTION_DAYS_AFTER_LICENCE` days (default 30).
+  The licence end is the latest `Expiry` in PartnerEntitlements for that
+  tenant (a renewal with a later expiry wins), or the date access was
+  revoked in the owner console (`Blocked`/`BlockedAt`). A tenant with no
+  entitlement at all is treated as ending at its last report, so it is
+  cleared 30 days after it stops reporting.
+- After a run that deleted something, one row in **Checkpoint Partner
+  AuditLog** (`Action: retention.purge`) with the counts and the periods
+  used. It never records what was deleted.
+
+A run stops a few seconds before the Lambda timeout and leaves anything
+left over for the next day.
+
+**Settings** (environment variables, both optional):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ERROR_REPORT_RETENTION_DAYS` | 90 | Days an error report is kept |
+| `HEALTH_RETENTION_DAYS_AFTER_LICENCE` | 30 | Days a health row is kept after the licence ends |
+
+A value that is not a whole number from 1 to 3650 is ignored and the
+default used, so a typo can't delete everything or keep data forever.
+
+**Deploy**
+
+1. Paste the updated `report-error.js` over the function's `index.mjs`
+   and click **Deploy**.
+2. **Configuration → General configuration → Edit → Timeout: 1 min.**
+   (Browser calls still finish in a few seconds; API Gateway cuts them
+   off at 30 seconds whatever this is set to.)
+3. Check what it would delete first: **Test** tab, new event, JSON
+   `{"purge": true, "dryRun": true}`, **Test**. The result shows
+   `errorReports.due` and `health.due` and deletes nothing.
+4. Add the schedule: Amazon EventBridge → **Scheduler → Schedules →
+   Create schedule**. Name `checkpoint-retention-purge`, recurring,
+   cron `0 3 * * ? *` with time zone `Australia/Brisbane` (3 am daily),
+   flexible time window off. Target **AWS Lambda Invoke**, this function,
+   payload `{"purge": true}`. Let it create a new execution role. Create.
+5. Next morning, check CloudWatch for a `retention purge:` log line, or
+   run step 3 again without `"dryRun": true` to purge straight away.
+
+The schedule can't be triggered from the internet: browser calls arrive
+through API Gateway and are never treated as a purge, whatever their body
+says. No new Graph permission is needed (the same app registration that
+writes these lists can delete from them).
+
+**SharePoint recycle bin.** SharePoint moves deleted list items to the
+site recycle bin, where they stay for up to 93 days unless the bin is
+emptied, and Microsoft's own backups hold them for 14 days after that.
+Graph has no app-only way to empty a site recycle bin, so this function
+cannot do it. If a client needs deletion to be final at 90 days, empty
+the recycle bin of the Compliance365 root site after the run (Site
+contents → Recycle bin → select the items → Delete, then the same in the
+second-stage recycle bin).
