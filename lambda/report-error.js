@@ -61,6 +61,12 @@
  *       healthAlertEmail(). ALERT_TIMEZONE (optional, default
  *       Australia/Brisbane) sets the time zone the emails use.
  *       Unset = no emails, no behaviour change.
+ *   7d. Retention (1.227.0): add a daily EventBridge Scheduler
+ *       schedule that invokes this function with input {"purge": true}.
+ *       It deletes error reports older than ERROR_REPORT_RETENTION_DAYS
+ *       (default 90) and health rows HEALTH_RETENTION_DAYS_AFTER_LICENCE
+ *       (default 30) days after the tenant's licence ended. Set the
+ *       timeout to 1 minute. See DEPLOY-ERROR-REPORTING.md section 10.
  *   8. Copy the endpoint URL into public/checkpoint/config.js's
  *      errorReportUrl. Leave it blank and this feature is simply never
  *      attempted — the browser app degrades to no error reporting at
@@ -513,7 +519,192 @@ async function upsertHealth(h) {
   return { token, siteId: site.id, lists: lists.value, previousStatus: existing ? String(existing.fields.Status || '') : '' };
 }
 
-export const handler = async (event) => {
+/* ---------------------------------------------------------------------
+   Retention: automatic deletion (Checkpoint 1.227.0)
+
+   What we tell clients (TLC supplier response, 4 Dec 2026):
+     - error reports are kept for 90 days, then deleted;
+     - a tenant's setup-health row is deleted within 30 days of its
+       licence ending.
+   A daily schedule (EventBridge Scheduler, input {"purge": true})
+   invokes this same function, and runRetentionPurge() deletes what is
+   due. The periods are settings, not constants:
+     ERROR_REPORT_RETENTION_DAYS          default 90
+     HEALTH_RETENTION_DAYS_AFTER_LICENCE  default 30
+   The pure rules below decide what is due; only runRetentionPurge()
+   touches SharePoint. Ages come from SharePoint's own created /
+   modified times, never from the client-supplied ReportedAt field.
+   --------------------------------------------------------------------- */
+const DAY_MS = 86_400_000;
+export const RETENTION_DEFAULTS = { errorReportDays: 90, healthDaysAfterLicence: 30 };
+
+/* Reads the two periods from the environment. Anything that is not a
+   whole number of days from 1 to 3650 falls back to the default, so a
+   typo can never turn into "delete everything now" (0) or "keep
+   forever" (NaN). */
+export function retentionSettings(env) {
+  env = env || {};
+  const days = (v, d) => {
+    const s = String(v == null ? '' : v).trim();
+    if (!/^\d+$/.test(s)) return d;
+    const n = Number(s);
+    return n >= 1 && n <= 3650 ? n : d;
+  };
+  return {
+    errorReportDays: days(env.ERROR_REPORT_RETENTION_DAYS, RETENTION_DEFAULTS.errorReportDays),
+    healthDaysAfterLicence: days(env.HEALTH_RETENTION_DAYS_AFTER_LICENCE, RETENTION_DEFAULTS.healthDaysAfterLicence)
+  };
+}
+
+function toMs(v) {
+  if (v == null || v === '') return NaN;
+  const s = String(v).trim();
+  // A bare date (an entitlement Expiry) means the end of that day, UTC.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return Date.parse(s + 'T23:59:59Z');
+  return Date.parse(s);
+}
+
+/* Error reports past the retention period. rows: [{ id, created }],
+   created = SharePoint's createdDateTime. A row with no readable
+   created time is kept (and logged by the caller), never guessed at. */
+export function errorReportsDue(rows, now, settings) {
+  const cutoff = now - settings.errorReportDays * DAY_MS;
+  return (rows || []).filter((r) => { const t = toMs(r && r.created); return !isNaN(t) && t < cutoff; });
+}
+
+/* When a tenant's licence ended, or null if it has not ended.
+   - Access revoked from the owner console (Blocked): the licence ended
+     when it was revoked.
+   - Otherwise the latest Expiry across the tenant's entitlements. A
+     renewal is a newer entitlement with a later Expiry, so it wins.
+   - No entitlement at all (a trial that was never licensed, or a
+     forged tenant id): the licence "ended" at the row's last report,
+     so a tenant that stops reporting is cleared 30 days later, and one
+     that is still reporting keeps its row.
+   Returns ms since epoch, or null when the licence is current. */
+export function licenceEndedAt(tenantId, entitlements, clients, lastReported, now) {
+  const tid = String(tenantId || '').toLowerCase();
+  const client = (clients || []).find((c) => String(c.tenantId || '').toLowerCase() === tid);
+  if (client && client.blocked) {
+    const b = toMs(client.blockedAt);
+    return isNaN(b) ? now : Math.min(b, now);
+  }
+  const ends = (entitlements || [])
+    .filter((e) => String(e.tenantId || '').toLowerCase() === tid)
+    .map((e) => toMs(e.expiry))
+    .filter((t) => !isNaN(t));
+  if (ends.length) {
+    const end = Math.max(...ends);
+    return end < now ? end : null;
+  }
+  const last = toMs(lastReported);
+  return isNaN(last) ? null : last;
+}
+
+/* Health rows to delete. rows: [{ id, tenantId, modified }],
+   modified = SharePoint's lastModifiedDateTime (each report replaces
+   the row, so this is the last report). */
+export function healthRowsDue(rows, entitlements, clients, now, settings) {
+  const grace = settings.healthDaysAfterLicence * DAY_MS;
+  return (rows || []).filter((r) => {
+    const ended = licenceEndedAt(r.tenantId, entitlements, clients, r.modified, now);
+    return ended != null && now - ended > grace;
+  });
+}
+
+/* True when the invocation is the schedule rather than a browser.
+   HTTP events (API Gateway) always carry requestContext, and a caller
+   on the internet controls only the body, so it cannot reach this. */
+export function isPurgeEvent(event) {
+  if (!event || typeof event !== 'object' || event.requestContext) return false;
+  return event.purge === true || event.source === 'aws.events' || event.source === 'aws.scheduler';
+}
+
+async function readAllItems(token, siteId, listId, select) {
+  const out = [];
+  let url = '/sites/' + siteId + '/lists/' + listId + '/items?$select=id,createdDateTime,lastModifiedDateTime' +
+    (select ? '&$expand=fields($select=' + select + ')' : '') + '&$top=500';
+  while (url) {
+    const page = await ownerGraph(token, url.replace('https://graph.microsoft.com/v1.0', ''));
+    for (const i of page.value || []) out.push(i);
+    url = page['@odata.nextLink'] || null;
+  }
+  return out;
+}
+
+/* Deletes what is due. dryRun: count only. Stops before the Lambda
+   times out (deadlineMs) and leaves the rest for tomorrow's run.
+   Returns a summary for the logs and the audit row. */
+export async function runRetentionPurge({ env, now, dryRun, deadlineMs }) {
+  const settings = retentionSettings(env);
+  const token = await getOwnerGraphToken();
+  const site = await ownerGraph(token, '/sites/root?$select=id');
+  const lists = (await ownerGraph(token, '/sites/' + site.id + '/lists?$select=id,displayName&$top=200')).value || [];
+  const find = (k) => lists.find((l) => l.displayName === 'Checkpoint Partner ' + k);
+  const summary = { settings, dryRun: !!dryRun, errorReports: { due: 0, deleted: 0 }, health: { due: 0, deleted: 0 }, stoppedEarly: false, missingLists: [] };
+
+  const del = async (list, ids, bucket) => {
+    for (const id of ids) {
+      if (deadlineMs && Date.now() > deadlineMs) { summary.stoppedEarly = true; return; }
+      try {
+        await ownerGraph(token, '/sites/' + site.id + '/lists/' + list.id + '/items/' + id, { method: 'DELETE' });
+        bucket.deleted++;
+      } catch (e) {
+        if (!/Graph 404/.test(String(e && e.message))) console.error('retention: delete failed for item ' + id + ':', e && e.message ? e.message : e);
+        else bucket.deleted++; // already gone
+      }
+    }
+  };
+
+  const errList = find('ErrorReports');
+  if (errList) {
+    const rows = (await readAllItems(token, site.id, errList.id, '')).map((i) => ({ id: i.id, created: i.createdDateTime }));
+    const due = errorReportsDue(rows, now, settings);
+    summary.errorReports.due = due.length;
+    if (!dryRun) await del(errList, due.map((r) => r.id), summary.errorReports);
+  } else summary.missingLists.push('ErrorReports');
+
+  const healthList = find('Health');
+  if (healthList && !summary.stoppedEarly) {
+    const rows = (await readAllItems(token, site.id, healthList.id, 'TenantId'))
+      .map((i) => ({ id: i.id, tenantId: (i.fields && i.fields.TenantId) || '', modified: i.lastModifiedDateTime }));
+    const entList = find('PartnerEntitlements');
+    const cliList = find('PartnerClients');
+    const entitlements = entList ? (await readAllItems(token, site.id, entList.id, 'TenantId,Expiry'))
+      .map((i) => ({ tenantId: (i.fields && i.fields.TenantId) || '', expiry: (i.fields && i.fields.Expiry) || '' })) : [];
+    const clients = cliList ? (await readAllItems(token, site.id, cliList.id, 'TenantId,Blocked,BlockedAt'))
+      .map((i) => ({ tenantId: (i.fields && i.fields.TenantId) || '', blocked: !!(i.fields && i.fields.Blocked), blockedAt: (i.fields && i.fields.BlockedAt) || '' })) : [];
+    const due = healthRowsDue(rows, entitlements, clients, now, settings);
+    summary.health.due = due.length;
+    if (!dryRun) await del(healthList, due.map((r) => r.id), summary.health);
+  } else if (!healthList) summary.missingLists.push('Health');
+
+  // One audit row per run that deleted something: counts only, never
+  // the content of what was deleted. Evidence that deletion runs.
+  const audit = find('AuditLog');
+  if (audit && !dryRun && (summary.errorReports.deleted || summary.health.deleted)) {
+    try {
+      await ownerGraph(token, '/sites/' + site.id + '/lists/' + audit.id + '/items', {
+        method: 'POST',
+        body: { fields: {
+          Title: 'Retention purge', Actor: 'Retention schedule (report-error)', ActorId: 'system', Action: 'retention.purge',
+          TargetType: 'ErrorReports,Health', TargetId: '',
+          After: JSON.stringify({ errorReportsDeleted: summary.errorReports.deleted, healthRowsDeleted: summary.health.deleted, errorReportDays: settings.errorReportDays, healthDaysAfterLicence: settings.healthDaysAfterLicence, stoppedEarly: summary.stoppedEarly }),
+          EntryDateTime: new Date(now).toISOString()
+        } }
+      });
+    } catch (e) { console.error('retention: audit row failed:', e && e.message ? e.message : e); }
+  }
+  return summary;
+}
+
+export const handler = async (event, context) => {
+  if (isPurgeEvent(event)) {
+    const left = context && typeof context.getRemainingTimeInMillis === 'function' ? context.getRemainingTimeInMillis() : 60_000;
+    const summary = await runRetentionPurge({ env: process.env, now: Date.now(), dryRun: event.dryRun === true, deadlineMs: Date.now() + Math.max(1000, left - 4000) });
+    console.log('retention purge:', JSON.stringify(summary));
+    return summary;
+  }
   const origin = event.headers?.origin || event.headers?.Origin || '';
   const allowed = [
     'https://www.compliance365.com.au',
