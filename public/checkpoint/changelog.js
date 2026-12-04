@@ -12,6 +12,18 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.229.0',
+    date: '2026-12-04',
+    entries: [
+      'Privacy Policy (Privacy Act clients): now covers everything APP 1.4 says a privacy policy must contain, and has a section for automated decisions (APP 1.7 to 1.9, which apply from 10 December 2026). Both are marked \u201cto be completed\u201d until you fill them in, so the policy cannot be approved with them blank. It no longer promises a right to have information deleted, which the Privacy Act does not give.',
+      'Risk Management Framework: the \u201cResponse at each risk level\u201d table now states the remediation windows set in Settings, the same ones the Actions register uses. Before, it said 30 days for Critical and 90 for High while the register defaulted to 7 and 14, which an auditor would notice.',
+      'Vulnerability & Patch Management Policy: now states the remediation window for each severity and the patch window for exploited vulnerabilities, taken from your settings.',
+      'ISO 27701 clients: the Information Security Policy now also carries the privacy commitments Clause 5.2 asks for, and it is the evidence for Clause 5.2 (the published Privacy Policy is a notice to the public, not the management-system policy). The objectives, internal audit and management review documents now cover privacy as well. Clients without ISO 27701 see no change.',
+      'PII Processor Obligations Policy: refers to ISO/IEC 27701:2025 Annex A Table A.2 instead of Clause 8, which was the 2019 numbering.',
+      'Documents no longer say \u201cannual\u201d where the organisation sets the interval: internal audit, management review, supplier, cryptography, record of processing and international transfer documents now state your own setting.'
+    ]
+  },
+  {
     version: '1.228.0',
     date: '2026-12-04',
     entries: [
