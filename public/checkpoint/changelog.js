@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.228.0',
+    date: '2026-12-04',
+    entries: [
+      'Dates are now recorded in your own time zone. Before 10am in Brisbane (11am in Sydney or Melbourne during daylight saving), Checkpoint recorded yesterday\u2019s date: an action completed at 8am on 5 December was logged as 4 December, and the same went for approvals, reviews, evidence and progress notes. Records made from now on carry the right date. Records made before this release keep the date they were given.',
+      'Trust Center: the live preview and printed copy now show your Trust Center in its proper fonts. They were falling back to the browser\u2019s default font, so the preview did not quite match the page your readers see.',
+      'MSP console on a phone: the header, summary and dashboard now fit the screen. \u201cBack to client console\u201d was off the right-hand edge and every tab scrolled sideways.'
+    ]
+  },
+  {
     version: '1.227.0',
     date: '2026-12-04',
     entries: [

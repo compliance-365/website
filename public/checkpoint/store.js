@@ -6,6 +6,12 @@
                  provisioned on first run via Microsoft Graph
    Both expose the same async interface used by app.js.
    ============================================================ */
+/* The user's own calendar date as YYYY-MM-DD (1.228.0) — the same as
+   CheckpointLib.todayStr(), kept here so store.js stands alone. */
+function storeToday(d) {
+  var x = d instanceof Date ? d : new Date();
+  return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+}
 
 /* ============================================================
    Framework registry — each entry is a purchasable module.
@@ -583,7 +589,7 @@ window.DEMO_NIST_SUBCATEGORIES = [
 /* The demo's ASD Essentials assessment: phase 1 and the capability
    domains part-way through, with the assessor's reasoning on each. */
 function demoEssentialsRatings() {
-  var on = new Date(Date.now() - 9 * 86400000).toISOString().slice(0, 10);
+  var on = storeToday(new Date(Date.now() - 9 * 86400000));
   var r = function (rating, why, ev) { return { r: rating, why: why, ev: ev || '', by: 'Sam Okafor', on: on }; };
   return {
     'IT.GOV-01.1|gov': r('PE', 'The CEO is named as accountable for cyber security in the ISMS roles, and reports to the board quarterly, but the risk appetite has not been revisited since 2024.', 'ISMS roles and responsibilities v2.1; board minutes March and June'),
@@ -1722,7 +1728,7 @@ window.DemoStore = (function () {
       certification: { readiness: 30, docsAwaiting: 4, nextAudit: '' }, people: { handovers: 0, retired: 0, vendorsAdded: 0, certsExpiring: [] },
       quarterly: { accessReview: '', suppliersDue: 0, objectives: { open: 3, atRisk: 1 }, attestPct: null } };
   }
-  function daysFrom(n) { var d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
+  function daysFrom(n) { var d = new Date(); d.setDate(d.getDate() + n); return storeToday(d); }
 
   /* Every seeded scan carries the same `detail` JSON a real scan
      records, because two features read per-check results back out of
@@ -2002,7 +2008,7 @@ window.DemoStore = (function () {
         essentialsRatings: JSON.stringify(demoEssentialsRatings()),
         soc2Commitments: 'Patient portal available 99.9% of each month outside published maintenance windows; customer data encrypted in transit and at rest; security incidents affecting customer data notified within 72 hours of confirmation.',
         soc2Cuecs: JSON.stringify(window.CheckpointLib ? window.CheckpointLib.SOC2_CUEC_STARTERS.slice(0, 4) : []),
-        threatIntelTriage: JSON.stringify({ 'CVE-2023-27997': { status: 'na', note: 'No Fortinet devices in the estate; edge firewall is Palo Alto. Confirmed with K. Patel.', by: 'Sam Okafor', date: new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10) } }),
+        threatIntelTriage: JSON.stringify({ 'CVE-2023-27997': { status: 'na', note: 'No Fortinet devices in the estate; edge firewall is Palo Alto. Confirmed with K. Patel.', by: 'Sam Okafor', date: storeToday(new Date(Date.now() - 6 * 86400000)) } }),
         /* Scope & context questionnaire, answered (1.215.0). Without
            these the demo said "week 7, 42% built" on the Dashboard while
            every screen's Next step bar still asked for the very first
@@ -4354,7 +4360,7 @@ window.SpStore = (function () {
     },
     /* app.js already unshifts to S.activity — the store only writes the item */
     logActivity: async function (msg) {
-      var t = new Date().toISOString().slice(0, 10);
+      var t = storeToday();
       await addItem('Activity', { Title: 'Entry', Message: msg, EntryDate: t });
     },
     setEntitlement: async function (fw, enabled) {

@@ -6356,6 +6356,18 @@
     return bytesToBase64(new Uint8Array(sig));
   }
 
+  /* Today's date (or the given Date's), as YYYY-MM-DD in the user's own
+     time zone. new Date().toISOString() is the UTC date, which in
+     Brisbane is still yesterday until 10am: an action completed at 8am
+     on 5 Dec was dated 4 Dec. Every "today" in the app comes from here
+     (1.228.0). Date strings are still added to and compared in UTC,
+     which is safe because they carry no time. */
+  function todayStr(d) {
+    var x = d instanceof Date ? d : new Date();
+    if (isNaN(x)) return '';
+    return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+  }
+
   /* Adds `days` calendar days to a YYYY-MM-DD string, in UTC, with no
      dependency on the ambient clock (the date to add to is always a
      parameter). Used to compute a grace-period cutoff, and (in
@@ -11798,7 +11810,9 @@
     if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
     var d = new Date(s);
     if (isNaN(d.getTime())) return '';
-    return d.toISOString().slice(0, 10);
+    // Parsed as local midnight, so read it back as a local date: the UTC
+    // date was the day before anywhere east of Greenwich (1.228.0).
+    return todayStr(d);
   }
 
   /* Clause 4 drafting — turns the scope & context questionnaire's
@@ -13140,7 +13154,7 @@
   function clauseRecordStatus(kind, s) {
     var fw = s.fw || 'iso27001';
     var is42 = fw === 'iso42001', is701 = fw === 'iso27701';
-    var today = s.today || new Date().toISOString().slice(0, 10);
+    var today = s.today || todayStr();
     var within = function (d, days) { return !!d && daysBetweenDateStr(String(d).slice(0, 10), today) <= days; };
     var riskWord = is42 ? 'AI risk' : is701 ? 'privacy risk' : 'risk';
     var openRisks = (s.risks || []).filter(function (r) { return r && r.status !== 'Closed' && (is42 ? isAiRisk(r) : is701 ? isPrivacyRisk(r) : true); });
@@ -13709,7 +13723,7 @@
     var noResidual = scored.filter(function (x) { return x.inherent && x.residual === null; });
     var high = scored.filter(function (x) { return (x.residual !== null ? x.residual : x.inherent) >= 15; });
     var decided = !!(ia && ia.decision && ia.decisionBy);
-    var t = today || new Date().toISOString().slice(0, 10);
+    var t = today || todayStr();
     var overdue = !!(ia && ia.nextDue && ia.nextDue < t);
     var gaps = [];
     if (!entries.length) gaps.push('No impacts recorded yet');
@@ -13751,7 +13765,7 @@
   };
   var AI_ACT_LITERACY = 'Take measures to support AI literacy among staff and others operating AI on your behalf, suited to their role and the context of use (Article 4, as amended by the 2026 Digital Omnibus). Applies to providers and deployers whatever the risk tier.';
   function aiActTimeline(tier, today) {
-    var t = today || new Date().toISOString().slice(0, 10);
+    var t = today || todayStr();
     var keys = ['literacy'].concat(tier === 'Prohibited' ? ['Prohibited'] : tier === 'High' ? ['Limited', 'High'] : tier === 'Limited' ? ['Limited'] : []);
     return keys.map(function (k) {
       var x = AI_ACT_APPLIES[k];
@@ -13831,7 +13845,7 @@
   }
   function piaSummary(r, today) {
     var pia = (r && r.pia) || null;
-    var t = today || new Date().toISOString().slice(0, 10);
+    var t = today || todayStr();
     var entries = (pia && pia.entries || []).filter(function (e) { return e && (e.risk || e.area); });
     var rated = entries.map(function (e) {
       var inh = aiImpactScore(e.L, e.I), res = (e.rL || e.rI) ? aiImpactScore(e.rL, e.rI) : null;
@@ -13883,7 +13897,7 @@
     var pia = piaSummary(r, today);
     if (pia.status === 'Completed') controls.push('A.1.2.6');
     if (pia.gaps.length && pia.status !== 'Not needed') gaps.push.apply(gaps, pia.gaps.map(function (g) { return 'PIA: ' + g; }));
-    var t = today || new Date().toISOString().slice(0, 10);
+    var t = today || todayStr();
     if (!r.lastReviewed || addMonthsIso(r.lastReviewed, 12) < t) gaps.push('Not reviewed in the last 12 months');
     if (!ropaFieldFilled(r.owner)) gaps.push('No owner');
     return { gaps: gaps, controls: controls.filter(function (x, i, a) { return a.indexOf(x) === i; }), pia: pia };
@@ -13894,7 +13908,7 @@
      request under APP 12; the client can change it per request. */
   var PRIVACY_REQUEST_DAYS = 30;
   function privacyRequestSummary(reqs, today) {
-    var t = today || new Date().toISOString().slice(0, 10);
+    var t = today || todayStr();
     var open = (reqs || []).filter(function (r) { return r.status !== 'Completed' && r.status !== 'Refused'; });
     var overdue = open.filter(function (r) { return r.due && r.due < t; });
     var closed = (reqs || []).filter(function (r) { return r.closed && r.received; });
@@ -13941,7 +13955,7 @@
      criterion verified with evidence that month. A month with no
      evidence for a criterion is a gap an auditor's sample can land in. */
   function soc2PeriodCoverage(controls, history, maps, start, today) {
-    var t = today || new Date().toISOString().slice(0, 10);
+    var t = today || todayStr();
     var s = start || addMonthsIso(t, -11);
     var months = [];
     var d = s.slice(0, 7);
@@ -13979,7 +13993,7 @@
      organisation controls (CSOCs) written down and its own assurance
      report (usually a SOC 2) on file and current. */
   function soc2SubserviceReview(vendors, today) {
-    var t = today || new Date().toISOString().slice(0, 10);
+    var t = today || todayStr();
     return (vendors || []).filter(function (v) { return v.subservice === 'Carved out' || v.subservice === 'Inclusive'; }).map(function (v) {
       var gaps = [];
       if (v.subservice === 'Carved out' && !String(v.csocs || '').trim()) gaps.push('No complementary subservice organisation controls (CSOCs) written down');
@@ -16738,7 +16752,7 @@
   }
   function auditInterviewPlan(audit, wp, auto, carry, opts) {
     var a = audit || {}, w = wp || {}, o = opts || {}, results = a.results || {};
-    var today = o.today || new Date().toISOString().slice(0, 10);
+    var today = o.today || todayStr();
     var day = a.planned && a.planned >= today ? a.planned : nextWorkday(today);
     var acts = {};
     (o.actions || []).forEach(function (x) { if (x && x.id) acts[x.id] = x; });
@@ -17099,7 +17113,7 @@
     'prospect': null
   };
   function buildMspDemoPortfolio(today) {
-    today = /^\d{4}-\d{2}-\d{2}$/.test(String(today || '')) ? String(today) : new Date().toISOString().slice(0, 10);
+    today = /^\d{4}-\d{2}-\d{2}$/.test(String(today || '')) ? String(today) : todayStr();
     var seed = 20261204;
     var rnd = function () {
       seed = (seed + 0x6D2B79F5) | 0;
@@ -17729,7 +17743,7 @@
     toCsv: toCsv, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
     canonicalJson: canonicalJson, base64ToBytes: base64ToBytes, bytesToBase64: bytesToBase64,
     verifyEntitlementSignature: verifyEntitlementSignature, signEntitlementPayload: signEntitlementPayload,
-    evaluateEntitlement: evaluateEntitlement, reconcileActivationSources: reconcileActivationSources, addDaysToDateStr: addDaysToDateStr,
+    evaluateEntitlement: evaluateEntitlement, reconcileActivationSources: reconcileActivationSources, addDaysToDateStr: addDaysToDateStr, todayStr: todayStr,
     latestEntitlementsByTenant: latestEntitlementsByTenant, computePartnerRevenue: computePartnerRevenue,
     entitlementAnnualValue: entitlementAnnualValue, isAgreedPrice: isAgreedPrice, moduleRevenueShares: moduleRevenueShares, computePaymentStatus: computePaymentStatus,
     computeNextBestModule: computeNextBestModule, computeClientHealth: computeClientHealth,
