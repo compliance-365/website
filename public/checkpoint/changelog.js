@@ -64,6 +64,15 @@ window.CHECKPOINT_CHANGELOG = [
     ]
   },
   {
+    version: '1.226.0',
+    date: '2026-12-04',
+    entries: [
+      'Clearer error alerts. When a browser extension or another outside script fails on a Checkpoint page, Safari and other browsers report only \u201cScript error.\u201d with no detail. Checkpoint now recognises these, and the alert email marks them low priority (likely a browser extension or outside script), with how long the tab had been open and any outside scripts that were on the page.',
+      'The same error in one browser tab is now reported once, not once per repeat, so one problem is one alert email.',
+      'Error alerts now say how long the browser tab had been open, which shows when someone is running an older version in a tab left open across an update. Errors without detail no longer show a misleading Checkpoint file and line.'
+    ]
+  },
+  {
     version: '1.225.0',
     date: '2026-12-04',
     entries: [

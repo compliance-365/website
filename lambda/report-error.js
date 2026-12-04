@@ -241,6 +241,8 @@ export function explainError(message, source) {
     ? 'The client saw a "Sync issue" message: something they tried to load or save did not work.'
     : source === 'unhandledrejection'
       ? 'A background task failed, usually loading or saving data. The client may not have seen a message, but something on the screen may be missing or out of date.'
+      : source === 'window.onerror.opaque'
+        ? OPAQUE_EXPLANATION.seen
       : source === 'window.onerror'
         ? 'Part of the screen stopped working unexpectedly. The client may not have seen a message, but a button or panel may not have responded.'
         : 'Checkpoint reported an error.';
@@ -312,6 +314,36 @@ function clientRows(c, tenantId, version) {
   ];
 }
 
+/* "Script error." with nothing behind it: the browser hid an error from
+   a script on another origin (usually an extension). */
+export function isOpaqueScriptError(report) {
+  if (report.source === 'window.onerror.opaque') return true;
+  return report.source === 'window.onerror' && /^script error\.?$/i.test(String(report.message || '').trim());
+}
+
+/* What to say about an opaque "Script error." in the email. */
+const OPAQUE_EXPLANATION = {
+  seen: 'The browser reported an error from a script Checkpoint does not serve, usually a browser extension, and hid the detail. Checkpoint itself most likely carried on.',
+  likely: 'A browser extension (password manager, ad blocker, grammar checker) or another outside script on the page.',
+  todo: 'Usually nothing to fix. If it repeats for this client, ask which browser extensions they use, or try the same screen in a private window with extensions off.'
+};
+
+/* The report's context (JSON the app sent), or {} when it isn't JSON. */
+function reportContext(context) {
+  try { const c = JSON.parse(context || '{}'); return c && typeof c === 'object' ? c : {}; } catch (e) { return {}; }
+}
+
+/* "3 days 4 hours", "2 hours 5 minutes", "12 minutes" from tabOpenMinutes. */
+export function tabAgeText(minutes) {
+  const m = Number(minutes);
+  if (!Number.isFinite(m) || m < 0) return '';
+  const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = Math.round(m % 60);
+  const p = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  if (d) return p(d, 'day') + (h ? ' ' + p(h, 'hour') : '');
+  if (h) return p(h, 'hour') + (mm ? ' ' + p(mm, 'minute') : '');
+  return p(mm, 'minute');
+}
+
 /* True when this error report should be emailed now (see the limits above). */
 export function errorAlertDue(report, now, state) {
   return GUID.test(report.tenantId) && shouldAlert('err|' + report.tenantId.toLowerCase() + '|' + report.message.slice(0, 200), now, state);
@@ -323,24 +355,31 @@ export function errorAlertEmail(report, client) {
   const c = client || {};
   const who = c.name || report.clientName || 'A client';
   const screen = screenName(report.context);
-  const ex = explainError(report.message, report.source);
+  const opaque = isOpaqueScriptError(report);
+  const ex = opaque ? OPAQUE_EXPLANATION : explainError(report.message, report.source);
   const stack = usefulStack(report.stack);
+  const ctx = reportContext(report.context);
+  const tabAge = tabAgeText(ctx.tabOpenMinutes);
+  const outside = Array.isArray(ctx.otherScripts) ? ctx.otherScripts.map(String).slice(0, 10) : null;
   const html = page(
-    who + ' hit an error on ' + screen,
+    (opaque ? 'Low priority: ' : '') + who + ' hit an error on ' + screen,
     esc(ex.seen),
     rows([
+      ['Priority', opaque ? '<b>Low</b>. Likely a browser extension or outside script, not Checkpoint.' : ''],
       ['Likely cause', esc(ex.likely)],
       ['What to do', esc(ex.todo)],
       ['When', esc(localTime(report.reportedAt))],
       ['Screen', esc(screen)],
-      ['Browser', esc(browserName(report.userAgent))]
+      ['Browser', esc(browserName(report.userAgent))],
+      ['Tab open for', esc(tabAge)],
+      ['Outside scripts', outside ? (outside.length ? esc(outside.join(', ')) : 'None found on the page (extensions often run unseen)') : '']
     ]) +
     rows(clientRows(c, report.tenantId, report.appVersion)) +
     '<p style="margin:0 0 4px;font-size:13px;color:#6B6860">The error as Checkpoint reported it:</p>' +
     '<pre style="margin:0;padding:10px 12px;background:#F4F1EA;border-radius:6px;font-size:12px;white-space:pre-wrap;word-break:break-word">' + esc(report.message) + (stack ? '\n\n' + esc(stack) : '') + '</pre>' +
     '<p style="margin:12px 0 0;font-size:12px;color:#6B6860">The same error from this client is not emailed again for 6 hours. Every report is listed in the owner console.</p>'
   );
-  return { subject: who + ' hit an error in Checkpoint (' + screen + '): ' + report.message.slice(0, 90), html };
+  return { subject: (opaque ? 'Low priority: ' : '') + who + ' hit an error in Checkpoint (' + screen + '): ' + (opaque ? 'Script error. (likely a browser extension)' : report.message.slice(0, 90)), html };
 }
 
 /* True when a tenant's setup health has just turned failing. */

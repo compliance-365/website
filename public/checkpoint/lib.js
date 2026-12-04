@@ -17827,6 +17827,67 @@
     return m === 'true' || (m === 'auto' && !!deviceLight);
   }
 
+  /* Error reporting: what a window 'error' event actually tells us.
+     When an error comes from a script the page did not load from its own
+     origin (most often a browser extension, or a script a proxy or
+     add-on injected), the browser hides the detail: the message is just
+     "Script error." with no error object, file or line. That is rarely a
+     Checkpoint fault, so it is marked opaque and the alert email labels
+     it low priority (likely an extension or outside script). Anything with
+     real detail keeps it, and its location comes from the event itself,
+     never from a stack made up inside the error handler. */
+  function describeWindowError(ev, pageOrigin) {
+    ev = ev || {};
+    var message = String(ev.message == null ? '' : ev.message).trim();
+    var file = String(ev.filename || '');
+    var where = file ? file + (ev.lineno ? ':' + ev.lineno + (ev.colno ? ':' + ev.colno : '') : '') : '';
+    var err = ev.error;
+    var hasError = !!err && typeof err === 'object';
+    var fromElsewhere = false;
+    if (file && pageOrigin) {
+      try { fromElsewhere = new URL(file, pageOrigin).origin !== pageOrigin; } catch (e) { fromElsewhere = true; }
+    }
+    var opaque = !hasError && (message === '' || /^script error\.?$/i.test(message)) && (!file || fromElsewhere);
+    if (opaque) {
+      return {
+        opaque: true,
+        source: 'window.onerror.opaque',
+        message: 'Script error. (detail hidden by the browser: it came from a script Checkpoint does not serve, usually a browser extension)',
+        stack: where
+      };
+    }
+    return {
+      opaque: false,
+      source: 'window.onerror',
+      message: (hasError && err.message) || message || 'Unknown error',
+      stack: (hasError && err.stack) || where
+    };
+  }
+
+  /* Scripts on the page that Checkpoint did not serve (another origin,
+     or an extension scheme such as safari-web-extension:), as origins
+     only, so an opaque error report says what else was running. */
+  function foreignScriptOrigins(srcs, pageOrigin) {
+    var out = [];
+    (srcs || []).forEach(function (src) {
+      if (!src) return;
+      var o;
+      try { var u = new URL(src, pageOrigin); o = u.origin && u.origin !== 'null' ? u.origin : u.protocol; } catch (e) { o = 'unparsed'; }
+      if (o !== pageOrigin && out.indexOf(o) < 0) out.push(o);
+    });
+    return out.slice(0, 10);
+  }
+
+  /* One report per distinct error per browser tab: a burst of the same
+     error (one per animation frame, or one per listener) is one problem,
+     not five alert emails. Returns true the first time a key is seen. */
+  function firstReportOf(seen, source, message) {
+    var key = String(source || '') + '|' + String(message || '').slice(0, 200);
+    if (seen[key]) return false;
+    seen[key] = true;
+    return true;
+  }
+
   /* Approved, versioned Statement of Applicability (1.215.0).
      ISO/IEC 27001 Clause 6.1.3 d) asks for a Statement of Applicability
      and Clause 7.5 for it to be controlled: identified, approved and
@@ -18053,6 +18114,7 @@
     CONTEXT_RISKS: CONTEXT_RISKS, contextRiskSuggestions: contextRiskSuggestions,
     CADENCES: CADENCES, cadenceCurrent: cadenceCurrent, resolveCadenceTokens: resolveCadenceTokens, cadenceKeysIn: cadenceKeysIn, cadenceSnapshot: cadenceSnapshot, statementApplies: statementApplies, statementParts: statementParts, statementEditorLine: statementEditorLine, showStatementReasons: showStatementReasons, policyPracticeGaps: policyPracticeGaps,
     addMonthsIso: addMonthsIso, reportDocControl: reportDocControl, docxLogoFromDataUrl: docxLogoFromDataUrl, LIVING_REPORT_TYPES: LIVING_REPORT_TYPES, certificationCycle: certificationCycle, certificationPrepSteps: certificationPrepSteps, ONBOARDING_DAYS: ONBOARDING_DAYS, onboardingSchedule: onboardingSchedule, internalAuditCoverage: internalAuditCoverage, internalAuditProgramme: internalAuditProgramme,
-    soaTextHash: soaTextHash, soaSnapshot: soaSnapshot, soaSnapshotDiff: soaSnapshotDiff, soaDiffLines: soaDiffLines, parseSoaApprovals: parseSoaApprovals, soaApprovalState: soaApprovalState, addSoaApproval: addSoaApproval
+    soaTextHash: soaTextHash, soaSnapshot: soaSnapshot, soaSnapshotDiff: soaSnapshotDiff, soaDiffLines: soaDiffLines, parseSoaApprovals: parseSoaApprovals, soaApprovalState: soaApprovalState, addSoaApproval: addSoaApproval,
+    describeWindowError: describeWindowError, foreignScriptOrigins: foreignScriptOrigins, firstReportOf: firstReportOf
   };
 });
