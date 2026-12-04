@@ -27462,11 +27462,15 @@ function showModal(opts) {
 
       var preset = (window.INDUSTRY_PROFILES || []).find(function (p) { return p.id === step1.industry; })
         || { interestedParties: '', regulatory: '', externalIssues: '' };
-      var industryChanged = currentIndustry && currentIndustry !== step1.industry;
-      function seeded(key, presetText) {
-        var existing = orgProfileValue(key);
-        if (existing && !industryChanged) return existing;
-        return presetText || existing;
+      /* Every preset Checkpoint has ever shipped, so untouched preset
+         text from ANY industry (including wording since retired) is
+         replaced by the industry chosen now, while the practitioner's
+         own wording is kept. Relying on the saved industry alone let a
+         previous sector's text (for example the old law-firm wording)
+         survive a switch to "Other / general". */
+      var allPresets = (window.INDUSTRY_PROFILES || []).concat(window.INDUSTRY_PROFILES_RETIRED || []);
+      function seeded(key, field) {
+        return window.CheckpointLib.seededPresetValue(orgProfileValue(key), field, preset, allPresets);
       }
 
       var step2 = await showModal({
@@ -27504,23 +27508,37 @@ function showModal(opts) {
          the scope statement. */
       var draftOpts = { pims: entitledFrameworks().indexOf('iso27701') !== -1 };
       var draftNow = window.CheckpointLib.buildOrgContextDraft(answersNow, preset, orgName, draftOpts);
-      var draftPrev = window.CheckpointLib.buildOrgContextDraft(answersPrev, presetPrev, orgName, draftOpts);
-      var draftPrevOther = window.CheckpointLib.buildOrgContextDraft(answersPrev, presetPrev, orgName, { pims: !draftOpts.pims });
+      /* Unedited = exactly what the previous answers drafted, with the
+         saved industry's preset or any other (see allPresets above). */
+      var prevPresets = [presetPrev].concat(allPresets);
       function drafted(key, prop) {
         var existing = orgProfileValue(key);
-        if (!existing || existing === draftPrev[prop] || existing === draftPrevOther[prop]) return draftNow[prop];
+        if (window.CheckpointLib.isUneditedOrgDraft(existing, prop, answersPrev, prevPresets, orgName)) return draftNow[prop];
         return existing;
       }
 
       var draftNote = 'Drafted from your answers — edit freely. Anything left blank shows as “[To be completed]” in the documents until it is answered.';
+      /* Financial thresholds are never a fixed dollar table: sized from
+         the organisation's revenue when Financial risk has it, otherwise
+         left for the client (blank = the percentage-of-revenue scale).
+         Saved amounts that look out of proportion are pointed out, not
+         changed. */
+      var finGuide = window.CheckpointLib.riskFinancialGuidance(orgProfileValue('orgRiskFinancial'), (S.settings && S.settings.finScale) || '', step1.size);
+      var finPlaceholder = finGuide.suggestion
+        ? 'Sized to your annual revenue: ' + finGuide.suggestion + ' Leave blank to use these.'
+        : 'Leave blank to use a share of annual revenue (Minor from 0.1%, Severe over 5%), or write the amounts at which a cost is Minor, Moderate, Major and Severe for this organisation.';
+      var finHint = finGuide.oversized
+        ? 'Check the financial thresholds: ' + finGuide.reason + (finGuide.suggestion ? ' Sized to revenue they would be: ' + finGuide.suggestion : ' Severe should be the cost that would threaten the organisation’s viability. To size them from revenue instead, clear the box here and set annual revenue on the Financial risk page.')
+        : '';
       var step3 = await showModal({
         title: stepTitle(3, 'Context of the organisation (Clause 4.1)'),
         message: 'The issues inside and outside the organisation that affect what its information security needs to achieve. ' + draftNote,
+        hint: finHint,
         fields: [
           { id: 'externalIssues', label: fld('orgExternalIssues').label, type: 'textarea', value: drafted('orgExternalIssues', 'externalIssues') },
           { id: 'internalIssues', label: fld('orgInternalIssues').label, type: 'textarea', value: drafted('orgInternalIssues', 'internalIssues') },
           { id: 'climate', label: fld('orgClimate').label, type: 'textarea', value: drafted('orgClimate', 'climate') },
-          { id: 'riskFinancial', label: fld('orgRiskFinancial').label, type: 'textarea', value: orgProfileValue('orgRiskFinancial'), placeholder: 'e.g. Minor $10k–$50k; Moderate $50k–$150k; Major $150k–$500k; Severe over $500k. Leave blank to use a percentage of revenue.' }
+          { id: 'riskFinancial', label: fld('orgRiskFinancial').label, type: 'textarea', value: orgProfileValue('orgRiskFinancial'), placeholder: finPlaceholder }
         ],
         confirmText: 'Next'
       });
@@ -27530,9 +27548,9 @@ function showModal(opts) {
         title: stepTitle(4, 'Interested parties (Clause 4.2)'),
         message: 'Who depends on the organisation, and what they require of it. The parties and obligations are pre-filled from your industry; they are a starting point, not legal advice — whether a given law binds this organisation is a determination only you can make.',
         fields: [
-          { id: 'interestedParties', label: fld('orgInterestedParties').label, type: 'textarea', value: seeded('orgInterestedParties', preset.interestedParties) },
+          { id: 'interestedParties', label: fld('orgInterestedParties').label, type: 'textarea', value: seeded('orgInterestedParties', 'interestedParties') },
           { id: 'partyRequirements', label: fld('orgPartyRequirements').label, type: 'textarea', value: drafted('orgPartyRequirements', 'partyRequirements') },
-          { id: 'regulatory', label: fld('orgRegulatory').label, type: 'textarea', value: seeded('orgRegulatory', preset.regulatory) }
+          { id: 'regulatory', label: fld('orgRegulatory').label, type: 'textarea', value: seeded('orgRegulatory', 'regulatory') }
         ],
         confirmText: 'Next'
       });

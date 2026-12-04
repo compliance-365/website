@@ -21,6 +21,15 @@ window.CHECKPOINT_CHANGELOG = [
     ]
   },
   {
+    version: '1.225.0',
+    date: '2026-12-04',
+    entries: [
+      'Scope & context questionnaire: \u201cProfessional services\u201d is now \u201cProfessional services / consulting\u201d and no longer pre-fills law-firm wording (trust accounts, legal professional privilege, registration bodies). That wording has moved to a new \u201cLegal services\u201d industry.',
+      'Changing the industry now replaces any interested parties, obligations and external issues that are still exactly as a preset wrote them, including the old professional services wording, whatever industry was saved before. Choosing \u201cOther / general\u201d gives neutral text. Anything you have edited yourself is kept.',
+      'Financial consequence thresholds: the example in the questionnaire is no longer a fixed dollar table. With annual revenue set on Financial risk, it shows thresholds sized to that revenue; without it, it explains the percentage-of-revenue scale. If saved amounts look out of proportion (Severe above a fifth of revenue, or above $250,000 for an organisation of fewer than 20 people), the questionnaire says so. Nothing is changed for you.'
+    ]
+  },
+  {
     version: '1.224.0',
     date: '2026-12-04',
     entries: [

@@ -4304,6 +4304,41 @@
       '; Major ' + f(t[2]) + ' to ' + f(t[3]) + '; Severe over ' + f(t[3]) + '.';
   }
 
+  /* The questionnaire's guidance on the financial consequence
+     thresholds (risk criteria), sized to this organisation. Never a
+     fixed dollar table: a sole trader and a 2,000-person firm cannot
+     share one.
+       suggestion: the thresholds the standard risk method gives at this
+         revenue (finScale.revenue), as risk-method text; '' when no
+         revenue is known, so the client sets their own or leaves the
+         field blank for the percentage-of-revenue scale.
+       oversized: the saved text's Severe threshold is more than 20% of
+         annual revenue (where the standard Severe band ends), or for an
+         organisation of fewer than 20 people with no revenue recorded,
+         Severe starts above $250,000. Either way the amounts are worth a
+         second look; nothing is changed automatically.
+     `size` is the orgSize answer ('micro' = fewer than 20 people). */
+  function riskFinancialGuidance(savedText, finScaleRaw, size) {
+    var scale = financialScaleFrom(finScaleRaw);
+    var revenue = scale && scale.revenue ? scale.revenue : null;
+    var currency = scale ? scale.currency : 'AUD';
+    var suggestion = revenue ? financialThresholdsText(impactThresholds({ revenue: revenue, currency: currency }), currency) : '';
+    var saved = parseFinancialThresholdsText(savedText);
+    var oversized = false, reason = '';
+    if (saved) {
+      var severe = saved[3];
+      var f = function (v) { return formatAud(v, { exact: true, currency: currency }); };
+      if (revenue && severe > revenue * 0.2) {
+        oversized = true;
+        reason = 'Severe starts at ' + f(severe) + ', more than a fifth of annual revenue (' + f(revenue) + ').';
+      } else if (!revenue && size === 'micro' && severe > 250000) {
+        oversized = true;
+        reason = 'Severe starts at ' + f(severe) + ', which is a lot for an organisation of fewer than 20 people.';
+      }
+    }
+    return { suggestion: suggestion, revenue: revenue, currency: currency, oversized: oversized, reason: reason };
+  }
+
   /* Which likelihood rating a saved frequency override matches: null
      when there is none, the rating (1-5) when it is exactly that
      rating's range, or 'custom' for any other figures (an override
@@ -11583,6 +11618,7 @@
     education: ['identity', 'microsoft', 'browser'],
     'critical-infra': ['ics-ot', 'network-edge', 'microsoft'],
     proserv: ['identity', 'microsoft', 'browser'],
+    legal: ['identity', 'microsoft', 'browser'],
     notforprofit: ['identity', 'microsoft'],
     other: ['microsoft', 'identity']
   };
@@ -11809,6 +11845,48 @@
       if ((r === 'processor' || r === 'both') && !/\bprocessor\b/i.test(t)) gaps.push('the PII processor role');
     }
     return gaps;
+  }
+
+  /* Is this saved Clause 4 text still exactly what an industry preset
+     put there (field 'interestedParties', 'regulatory' or
+     'externalIssues')? `presets` is every preset, current and retired
+     (INDUSTRY_PROFILES plus INDUSTRY_PROFILES_RETIRED). Matching ANY
+     preset, not just the one for the saved industry, is the point: if
+     the saved industry is missing or was changed outside the
+     questionnaire, text from another sector would otherwise count as
+     the practitioner's own wording and survive every re-run. */
+  function isPresetText(text, field, presets) {
+    var t = String(text || '').trim();
+    if (!t) return false;
+    return (presets || []).some(function (p) { return p && String(p[field] || '').trim() === t; });
+  }
+
+  /* The value the questionnaire offers for a preset-seeded field: the
+     chosen industry's preset when the saved text is empty or untouched
+     preset text from any industry, otherwise the saved text (a
+     practitioner's own wording is never overwritten). */
+  function seededPresetValue(existing, field, preset, presets) {
+    var e = String(existing || '').trim();
+    var fresh = String((preset || {})[field] || '').trim();
+    if (!e || isPresetText(e, field, presets)) return fresh || e;
+    return e;
+  }
+
+  /* Was this saved drafted field written by the questionnaire from the
+     previous answers and left alone? True when it equals the draft those
+     answers make with any industry preset (current or retired) or with
+     none, with or without the ISO 27701 wording. Same reasoning as
+     isPresetText(): the saved industry is not trusted to say which
+     preset produced it. */
+  function isUneditedOrgDraft(text, prop, answersPrev, presets, orgName) {
+    var t = String(text || '').trim();
+    if (!t) return true;
+    var list = [{}].concat(presets || []);
+    return list.some(function (p) {
+      return [false, true].some(function (pims) {
+        return String(buildOrgContextDraft(answersPrev, p, orgName, { pims: pims })[prop] || '').trim() === t;
+      });
+    });
   }
 
   /* opts.pims — the tenant is licensed for ISO 27701, so the one-sentence
@@ -17708,7 +17786,7 @@
     parseMoney: parseMoney, formatAud: formatAud, formatMoney: formatAud,
     FINANCIAL_CURRENCIES: FINANCIAL_CURRENCIES, financialCurrency: financialCurrency,
     parseFxRates: parseFxRates, fxRate: fxRate, fxConvert: fxConvert, ecbDailyXmlToRates: ecbDailyXmlToRates, parseFinancialThresholdsText: parseFinancialThresholdsText,
-    financialThresholdsText: financialThresholdsText, frequencyOverrideLevel: frequencyOverrideLevel,
+    financialThresholdsText: financialThresholdsText, riskFinancialGuidance: riskFinancialGuidance, frequencyOverrideLevel: frequencyOverrideLevel,
     toCsv: toCsv, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
     canonicalJson: canonicalJson, base64ToBytes: base64ToBytes, bytesToBase64: bytesToBase64,
     verifyEntitlementSignature: verifyEntitlementSignature, signEntitlementPayload: signEntitlementPayload,
@@ -17783,7 +17861,7 @@
     documentFocusRows: documentFocusRows, documentFocusLabel: documentFocusLabel,
     dedupeAudience: dedupeAudience,
     THREAT_INTEL_INDUSTRY_TAGS: THREAT_INTEL_INDUSTRY_TAGS,
-    buildOrgContextDraft: buildOrgContextDraft, piiRoleText: piiRoleText, pimsScopeGaps: pimsScopeGaps, buildAimsContextDraft: buildAimsContextDraft,
+    buildOrgContextDraft: buildOrgContextDraft, isPresetText: isPresetText, seededPresetValue: seededPresetValue, isUneditedOrgDraft: isUneditedOrgDraft, piiRoleText: piiRoleText, pimsScopeGaps: pimsScopeGaps, buildAimsContextDraft: buildAimsContextDraft,
     clauseUpdatesForDocument: clauseUpdatesForDocument,
     valueDelivered: valueDelivered, VALUE_HOURS: VALUE_HOURS,
     clauseRequirementFixes: clauseRequirementFixes, clauseAutopilot: clauseAutopilot, CLAUSE_RECORD_FIXES: CLAUSE_RECORD_FIXES,
