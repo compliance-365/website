@@ -67,7 +67,7 @@ describe('in the browser', { skip: skipReason || false }, () => {
     assert.ok(r.cover && r.toc && r.front && !r.mast);
     assert.equal(r.tocCount, r.h2, 'one contents entry per section');
     assert.ok(r.ids);
-    assert.match(r.firstToc, /^1\s*A message from leadership/);
+    assert.match(r.firstToc, /^01\s*A message from leadership/, "two-digit section numbers since 1.230.0");
     assert.match(r.coverText, /Information Security Policy[\s\S]*Version\s*1\.0[\s\S]*Approved by\s*Ekin/i);
     assert.match(r.history, /Document history[\s\S]*1\.0[\s\S]*Approved for use[\s\S]*Approval[\s\S]*Document owner[\s\S]*Cem/i);
     assert.match(r.stmtLabel, /counter\(sec\)/);
@@ -85,7 +85,9 @@ describe('in the browser', { skip: skipReason || false }, () => {
       assert.match(lh, /\.pr-run\{display:none!important\}/, layout + ' hides the fixed running marks in print');
     }
     // Enterprise has its own margin boxes; the shared ones are not added on top.
-    assert.equal((html.match(/@bottom-right\{/g) || []).length, 1);
+    // (1.230.0: the cover page clears its own margin boxes with content:none.)
+    assert.doesNotMatch(html, /@bottom-right\{content:"Page /);
+    assert.equal((html.match(/@bottom-right\{content:(?!none)/g) || []).length, 1);
     await page.close(); await doc.close();
   });
 });

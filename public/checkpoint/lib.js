@@ -2722,6 +2722,43 @@
     return out;
   }
 
+  /* 1.230.0: a policy statement as it is shown in a document — a short
+     label the reader can scan for ("People in scope"), the rule in
+     normal weight, and the reason it exists. Templates carry an
+     explicit `label`. A statement without one (an edited draft, an
+     AI-tailored string, an older audit-log copy) takes its label from
+     a short "Label: rule" prefix where it has one, which is also how
+     the policy editor writes a label. A rule that already starts with
+     its own label ("Scope statement: ...") is not repeated. */
+  function statementParts(s) {
+    var obj = s && typeof s === 'object';
+    var rule = String(obj ? (s.rule || '') : (s || ''));
+    var because = obj ? String(s.because || '') : '';
+    var label = obj ? String(s.label || '').trim() : '';
+    var text = rule;
+    var m = /^([^:.{}\n]{2,64}):\s+([\s\S]+)$/.exec(rule);
+    var cut = false;
+    if (label) {
+      if (m && m[1].trim().toLowerCase() === label.toLowerCase()) { text = m[2]; cut = true; }
+    } else if (m && m[1].trim().split(/\s+/).length <= 8) {
+      label = m[1].trim(); text = m[2]; cut = true;
+    }
+    if (cut) text = text.charAt(0).toUpperCase() + text.slice(1);
+    return { label: label, text: text, because: because };
+  }
+  /* The editor line for a statement: "Label: rule :: reason". */
+  function statementEditorLine(s) {
+    var p = statementParts(s);
+    var head = p.label ? p.label + ': ' + p.text : p.text;
+    return p.because ? head + ' :: ' + p.because : head;
+  }
+  /* Whether a statement's reason ("why this matters") is printed:
+     always in a draft, and in an approved copy unless the organisation
+     chose to keep the reasons to drafts (Settings, docGuidanceNotes). */
+  function showStatementReasons(approved, setting) {
+    return !approved || setting !== 'drafts';
+  }
+
   /* A statement may carry `when: { orgKey: [values] }`: it applies only
      where the scope & context answer is one of those values. An
      unanswered question keeps the statement, so nothing is dropped on a
@@ -5365,6 +5402,11 @@
     function h2(n) { return ('0' + n.toString(16)).slice(-2).toUpperCase(); }
     return h2(mix(bg.r, r)) + h2(mix(bg.g, g)) + h2(mix(bg.b, b));
   }
+  /* The accent mixed toward white — readable on an ink background. */
+  function docxLighten(hex, weight) {
+    var c = [0, 2, 4].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); });
+    return c.map(function (v) { return ('0' + Math.round(v + (255 - v) * weight).toString(16)).slice(-2).toUpperCase(); }).join('');
+  }
   function docxRun(text, r) {
     r = r || {};
     var rPr = [];
@@ -5925,9 +5967,14 @@
     var logo = docxLogoFromDataUrl(opts.logoUrl);
     if (logo) out.push(docxLogoParagraph(logo));
     out.push(docxP(opts.clientLabel || 'This organisation', { style: 'ClientName', after: logo ? 600 : 900 }));
-    out.push(docxP((t.docKind || 'Policy').toUpperCase(), { after: 80 }, { bold: true, color: accent, sz: 20 }));
-    out.push(docxP(t.title, { style: 'Title', after: 240 }));
-    out.push(docxP('', { borderBottom: { sz: 18, color: accent }, after: 480 }));
+    /* 1.230.0: the title sits in an ink block, the way the cover of a
+       Compliance365 report does, with the document kind in a light
+       tint of the client's colour above it. */
+    out.push(docxP('', { shade: '0B0B0C', before: 0, after: 0 }));
+    out.push(docxP((t.docKind || 'Policy').toUpperCase(), { shade: '0B0B0C', indent: 240, before: 0, after: 60 }, { bold: true, color: docxLighten(accent, 0.55), sz: 18 }));
+    out.push(docxP(t.title, { style: 'Title', shade: '0B0B0C', indent: 240, before: 0, after: 0 }, { color: 'FFFFFF' }));
+    out.push(docxP('', { shade: '0B0B0C', before: 0, after: 0, borderBottom: { sz: 18, color: accent } }));
+    out.push(docxP('', { after: 480 }));
     out.push(docxTable([
       ['Version', ver + (opts.approved ? '' : ' (draft)'), opts.approved ? 'Effective' : 'Generated', opts.approved ? approvedOn : (opts.generatedDate || '')],
       ['Owner', opts.owner || '—', 'Next review', opts.reviewDate || '—'],
@@ -5990,21 +6037,36 @@
      (docxP's array form) so the number alone carries colour/weight and
      the rule reads as plain body text — closer to a "badge" than
      "the whole sentence is coloured". */
-  function docxStatement(n, rule, because, accent, layout) {
+  /* A numbered statement: its label as a short heading (1.230.0), the
+     rule in normal weight beneath it, and the reason as a quiet note.
+     `p` is statementParts() output; an unlabelled statement keeps the
+     rule on the number's line, in bold as before. */
+  function docxStatement(n, p, accent, layout) {
+    var label = p.label, rule = p.text, because = p.because;
     var xml;
     if (layout === 'enterprise') {
-      xml = docxP([{ text: n + '   ', bold: true, color: accent }, { text: rule, bold: true, color: '14213D' }],
-        { before: 140, after: because ? 20 : 120 });
-    } else if (layout === 'formal') {
-      xml = docxP([{ text: n + '.  ', bold: true, color: accent }, { text: rule, bold: true, color: '1A1A1A' }],
+      if (label) {
+        xml = docxP([{ text: n + '   ', bold: true, color: accent }, { text: label, bold: true, color: '0B0B0C' }], { before: 200, after: 40 }) +
+          docxP(rule, { indent: 480, after: because ? 60 : 140 }, { color: '0B0B0C' });
+      } else {
+        xml = docxP([{ text: n + '   ', bold: true, color: accent }, { text: rule, color: '0B0B0C' }], { before: 200, after: because ? 60 : 140 });
+      }
+      if (because) xml += docxP([{ text: 'Why: ', bold: true, color: '5B5B60', sz: 17 }, { text: because, color: '5B5B60', sz: 17 }], { borderLeft: { sz: 8, color: 'E4E0D8' }, indent: 600, after: 160 });
+      return xml;
+    }
+    var head = label ? label + '. ' : '';
+    if (layout === 'formal') {
+      xml = docxP([{ text: n + '.  ', bold: true, color: accent }].concat(label ? [{ text: head, bold: true, color: '1A1A1A' }, { text: rule, color: '1A1A1A' }] : [{ text: rule, bold: true, color: '1A1A1A' }]),
         { before: 160, after: because ? 20 : 120 });
     } else if (layout === 'minimal') {
-      xml = docxP([{ text: n + '   ', color: '999999' }, { text: rule, color: '111111' }],
+      xml = docxP([{ text: n + '   ', color: '999999' }].concat(label ? [{ text: head, bold: true, color: '111111' }] : []).concat([{ text: rule, color: '111111' }]),
         { before: 200, after: because ? 20 : 160 });
     } else {
-      xml = docxP(n + '.  ' + rule, { before: 160, after: because ? 20 : 120 }, { bold: true, color: accent });
+      xml = label
+        ? docxP([{ text: n + '.  ' + head, bold: true, color: accent }, { text: rule }], { before: 160, after: because ? 20 : 120 })
+        : docxP(n + '.  ' + rule, { before: 160, after: because ? 20 : 120 }, { bold: true, color: accent });
     }
-    if (because) xml += docxP(because, { after: 120, indent: layout === 'enterprise' ? 480 : 240 }, layout === 'enterprise' ? { color: '4A5568' } : { italic: true, color: '6B675E' });
+    if (because) xml += docxP(because, { after: 120, indent: 240 }, { italic: true, color: '6B675E' });
     return xml;
   }
   /* Plain bordered table, direct per-cell formatting rather than a
@@ -6115,6 +6177,15 @@
     parts.push(docxP('', { after: 160 }));
     }
 
+    /* At a glance (1.230.0): the key facts of a document such as the
+       ISMS scope, first, so a reader finds them without reading every
+       clause. Rows come from the template's atAGlance list. */
+    if (t.atAGlance && t.atAGlance.length) {
+      parts.push(docxP('AT A GLANCE', { before: ent ? 0 : 200, after: 100 }, { bold: true, color: accent, sz: 18 }));
+      parts.push(docxTable(t.atAGlance.map(function (g) { return [g.label, g.value]; }), [2600, 6800], { borderColor: tableBorder, headerShade: 'F4F2EE' }));
+      parts.push(docxP('', { after: 200 }));
+    }
+
     /* A leadership-authored foreword, distinct from the staff-facing
        "What this means for you" below it — placed right after the
        document-control table so it reads before anything else, the way
@@ -6159,10 +6230,11 @@
     parts.push(docxP(t.scope || '', { after: 120 }));
 
     parts.push(docxHeading('Policy'));
+    var showWhy = showStatementReasons(!!opts.approved, opts.guidanceNotes);
     (t.policyStatements || []).forEach(function (s, i) {
-      var rule = typeof s === 'string' ? s : s.rule;
-      var because = typeof s === 'string' ? '' : (s.because || '');
-      parts.push(docxStatement(ent ? sec + '.' + (i + 1) : i + 1, rule, because, accent, layout));
+      var p = statementParts(s);
+      if (!showWhy) p.because = '';
+      parts.push(docxStatement(ent ? sec + '.' + (i + 1) : i + 1, p, accent, layout));
     });
 
     /* Reference tables (a risk framework's scales and matrix), the same
@@ -17854,7 +17926,7 @@
     rhythmControlFw: rhythmControlFw, operatingRhythmFor: operatingRhythmFor, rhythmControlsFor: rhythmControlsFor,
     aiInventoryCheckResult: aiInventoryCheckResult, aiImpactCheckResult: aiImpactCheckResult,
     CONTEXT_RISKS: CONTEXT_RISKS, contextRiskSuggestions: contextRiskSuggestions,
-    CADENCES: CADENCES, cadenceCurrent: cadenceCurrent, resolveCadenceTokens: resolveCadenceTokens, cadenceKeysIn: cadenceKeysIn, cadenceSnapshot: cadenceSnapshot, statementApplies: statementApplies, policyPracticeGaps: policyPracticeGaps,
+    CADENCES: CADENCES, cadenceCurrent: cadenceCurrent, resolveCadenceTokens: resolveCadenceTokens, cadenceKeysIn: cadenceKeysIn, cadenceSnapshot: cadenceSnapshot, statementApplies: statementApplies, statementParts: statementParts, statementEditorLine: statementEditorLine, showStatementReasons: showStatementReasons, policyPracticeGaps: policyPracticeGaps,
     addMonthsIso: addMonthsIso, reportDocControl: reportDocControl, docxLogoFromDataUrl: docxLogoFromDataUrl, LIVING_REPORT_TYPES: LIVING_REPORT_TYPES, certificationCycle: certificationCycle, certificationPrepSteps: certificationPrepSteps, ONBOARDING_DAYS: ONBOARDING_DAYS, onboardingSchedule: onboardingSchedule, internalAuditCoverage: internalAuditCoverage, internalAuditProgramme: internalAuditProgramme,
     soaTextHash: soaTextHash, soaSnapshot: soaSnapshot, soaSnapshotDiff: soaSnapshotDiff, soaDiffLines: soaDiffLines, parseSoaApprovals: parseSoaApprovals, soaApprovalState: soaApprovalState, addSoaApproval: addSoaApproval
   };
