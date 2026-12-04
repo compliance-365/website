@@ -235,6 +235,8 @@ export function explainError(message, source) {
     ? 'The client saw a "Sync issue" message: something they tried to load or save did not work.'
     : source === 'unhandledrejection'
       ? 'A background task failed, usually loading or saving data. The client may not have seen a message, but something on the screen may be missing or out of date.'
+      : source === 'window.onerror.opaque'
+        ? 'The browser reported an error from a script Checkpoint does not serve, usually a browser extension, and hid the detail. Checkpoint itself carried on.'
       : source === 'window.onerror'
         ? 'Part of the screen stopped working unexpectedly. The client may not have seen a message, but a button or panel may not have responded.'
         : 'Checkpoint reported an error.';
@@ -306,8 +308,21 @@ function clientRows(c, tenantId, version) {
   ];
 }
 
+/* "Script error." with nothing behind it: the browser hid an error from
+   a script on another origin (usually an extension). */
+export function isOpaqueScriptError(report) {
+  if (report.source === 'window.onerror.opaque') return true;
+  return report.source === 'window.onerror' && /^script error\.?$/i.test(String(report.message || '').trim());
+}
+
 /* True when this error report should be emailed now (see the limits above). */
 export function errorAlertDue(report, now, state) {
+  /* A cross-origin "Script error." the browser stripped of all detail
+     (Checkpoint 1.226.0 and later send these as window.onerror.opaque;
+     older builds as a bare "Script error.") is almost always a browser
+     extension. Nothing to act on from an email, so it is listed in the
+     owner console only. */
+  if (isOpaqueScriptError(report)) return false;
   return GUID.test(report.tenantId) && shouldAlert('err|' + report.tenantId.toLowerCase() + '|' + report.message.slice(0, 200), now, state);
 }
 

@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.226.0',
+    date: '2026-12-04',
+    entries: [
+      'Fewer false error alerts. When a browser extension or another outside script fails on a Checkpoint page, Safari and other browsers report only \u201cScript error.\u201d with no detail. Checkpoint now recognises these, lists them in the owner console with the other scripts that were on the page, and no longer emails them as a client error.',
+      'The same error in one browser tab is now reported once, not once per repeat, so one problem is one alert email.',
+      'Error reports now say how long the browser tab had been open, which shows when someone is running an older version in a tab left open across an update. Errors without detail no longer show a misleading Checkpoint file and line.'
+    ]
+  },
+  {
     version: '1.224.0',
     date: '2026-12-04',
     entries: [
