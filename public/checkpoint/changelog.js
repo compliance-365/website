@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.231.0',
+    date: '2026-12-05',
+    entries: [
+      'You can now write a Statement of Applicability note for a control that is in scope. Open the control and choose \u201cAdd SoA note\u201d beside \u201cWhy included\u201d. The note prints first in the SoA as the control\u2019s justification for inclusion, ahead of the reasons Checkpoint works out from your risks, legal register and checks. Use it for what an auditor should read, such as what a control does and does not cover yet. Changing it marks the SoA as changed since approval, so it is approved again, and the change is recorded in the audit log.',
+      '\u201cCovered another way?\u201d on GitHub and AWS checks no longer talks about Microsoft. The dialog says the check is scored from GitHub or AWS, and a covered check now names the tool, for example \u201cCovered by Semgrep\u201d.'
+    ]
+  },
+  {
     version: '1.230.0',
     date: '2026-12-04',
     entries: [
