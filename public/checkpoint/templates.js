@@ -4155,10 +4155,21 @@ window.INDUSTRY_PROFILES = [
     externalIssues: 'obligations under the Security of Critical Infrastructure Act, targeting by state-sponsored and criminal actors, and the safety consequences of disruption to operational technology'
   },
   {
-    id: 'proserv', label: 'Professional services',
-    interestedParties: 'Clients and their own regulators, professional and registration bodies, insurers, employees and contractors, and the platform and hosting suppliers that hold client material.',
-    regulatory: 'Privacy Act 1988 (Cth); professional confidentiality and, where legal services are provided, legal professional privilege obligations; client contractual security and confidentiality terms; the Notifiable Data Breaches scheme.',
-    externalIssues: 'clients entrusting confidential material and increasingly assessing their advisers’ security, and business email compromise targeting payments and trust accounts'
+    /* Consultancies, accountants, engineers, IT and other advisers.
+       Kept free of anything only a law firm has (trust accounts, legal
+       professional privilege, a law society): those live in the Legal
+       services preset below, so an adviser is not handed obligations
+       that do not bind it. */
+    id: 'proserv', label: 'Professional services / consulting',
+    interestedParties: 'Clients and prospective clients (including their procurement and security teams), employees and contractors, professional indemnity and cyber insurers, any professional body the organisation or its people belong to, and the platform and hosting suppliers that hold client material.',
+    regulatory: 'Privacy Act 1988 (Cth) and the Notifiable Data Breaches scheme where they apply; confidentiality and security terms in client contracts and engagement terms; and any professional code of conduct the organisation or its people are bound by.',
+    externalIssues: 'clients entrusting confidential material to their advisers and increasingly asking for evidence of their security, and business email compromise targeting invoices and payments'
+  },
+  {
+    id: 'legal', label: 'Legal services',
+    interestedParties: 'Clients and their own regulators, the courts, the state law society or legal services regulator, professional indemnity insurers, employees and contractors, and the practice-management, document and hosting suppliers that hold client material.',
+    regulatory: 'Privacy Act 1988 (Cth) and the Notifiable Data Breaches scheme; legal professional privilege and the duty of confidentiality; the Legal Profession Uniform Law or the state equivalent, including trust account rules; client contractual security and confidentiality terms.',
+    externalIssues: 'clients entrusting privileged and confidential material and increasingly assessing their lawyers’ security, and business email compromise targeting settlements and trust account payments'
   },
   {
     id: 'notforprofit', label: 'Not-for-profit / community',
@@ -4171,6 +4182,22 @@ window.INDUSTRY_PROFILES = [
     interestedParties: 'Customers, regulators, employees, shareholders or owners, and key suppliers.',
     regulatory: 'Privacy Act 1988 (Cth) and the Notifiable Data Breaches scheme where applicable, and the organisation’s customer contractual obligations.',
     externalIssues: 'the regulatory environment and customer expectations of the markets the organisation operates in'
+  }
+];
+
+/* Preset wording Checkpoint used to ship and has since replaced. A
+   saved Clause 4 field that still reads exactly like one of these was
+   never edited by anyone, so re-running the questionnaire may replace
+   it with the current preset for the industry chosen now
+   (CheckpointLib.isPresetText). Append an entry here whenever a preset
+   above is reworded, or tenants keep the old text forever. */
+window.INDUSTRY_PROFILES_RETIRED = [
+  {
+    /* Professional services before 1.225.0: written for law firms. */
+    id: 'proserv',
+    interestedParties: 'Clients and their own regulators, professional and registration bodies, insurers, employees and contractors, and the platform and hosting suppliers that hold client material.',
+    regulatory: 'Privacy Act 1988 (Cth); professional confidentiality and, where legal services are provided, legal professional privilege obligations; client contractual security and confidentiality terms; the Notifiable Data Breaches scheme.',
+    externalIssues: 'clients entrusting confidential material and increasingly assessing their advisers’ security, and business email compromise targeting payments and trust accounts'
   }
 ];
 
