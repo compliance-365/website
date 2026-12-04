@@ -57,8 +57,14 @@ describe('scope statement with ISO 27701', () => {
 
   test('the questionnaire passes the ISO 27701 licence to the draft, and redrafts an untouched statement when ISO 27701 is added or removed', () => {
     assert.match(app, /var draftOpts = \{ pims: entitledFrameworks\(\)\.indexOf\('iso27701'\) !== -1 \};/);
-    assert.match(app, /buildOrgContextDraft\(answersPrev, presetPrev, orgName, \{ pims: !draftOpts\.pims \}\)/);
-    assert.match(app, /existing === draftPrevOther\[prop\]/);
+    // 1.225.0: the unedited check lives in Lib.isUneditedOrgDraft, which
+    // tries the previous answers' draft with and without ISO 27701.
+    assert.match(app, /isUneditedOrgDraft\(existing, prop, answersPrev, prevPresets, orgName\)/);
+    const prevOff = buildOrgContextDraft(answers, {}, 'X').scopeStatement;
+    const prevOn = buildOrgContextDraft(answers, {}, 'X', { pims: true }).scopeStatement;
+    assert.equal(Lib.isUneditedOrgDraft(prevOff, 'scopeStatement', answers, [], 'X'), true);
+    assert.equal(Lib.isUneditedOrgDraft(prevOn, 'scopeStatement', answers, [], 'X'), true);
+    assert.equal(Lib.isUneditedOrgDraft(prevOn + ' Edited.', 'scopeStatement', answers, [], 'X'), false);
   });
 
   test('only the ISO 27701 option changes the ISMS draft: every other part of Clause 4 is identical', () => {
