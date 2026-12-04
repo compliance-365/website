@@ -26,11 +26,10 @@ if (!skipReason) {
     // Only ever serve files inside public/: a request like /../../etc
     // resolves outside it and is refused (CodeQL path finding).
     const root = resolve(PUBLIC_DIR);
-    let filePath = resolve(root, '.' + decodeURIComponent(req.url.split('?')[0]));
-    if (filePath !== root && !filePath.startsWith(root + sep)) { res.writeHead(403); res.end(); return; }
-    let st = await stat(filePath).catch(() => null);
-    if (st && st.isDirectory()) { filePath = resolve(filePath, 'index.html'); st = await stat(filePath).catch(() => null); }
-    if (!st) { res.writeHead(404); res.end(); return; }
+    const filePath = resolve(root, '.' + decodeURIComponent(req.url.split('?')[0]));
+    if (!filePath.startsWith(root + sep)) { res.writeHead(403); res.end(); return; }
+    const st = await stat(filePath).catch(() => null);
+    if (!st || !st.isFile()) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'Content-Type': MIME[extname(filePath)] || 'application/octet-stream' });
     res.end(await readFile(filePath));
   });
