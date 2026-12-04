@@ -5413,6 +5413,53 @@ function showModal(opts) {
     var keys = L.cadenceKeysIn(mergedPolicyContent(t, docName));
     return keys.length ? JSON.stringify(L.cadenceSnapshot(keys, cadenceState())) : '';
   }
+  /* 1.228.0: what the document says from the scope & context answers
+     and registers, as recorded on it (DocInputs), so a later change to
+     them shows it is out of date (lib policyPracticeGaps, 'inputs'). */
+  function docInputsJson(t, docName) {
+    var inputs = docInputSnapshot(t, docName);
+    return Object.keys(inputs).length ? JSON.stringify(inputs) : '';
+  }
+  /* { token: fingerprint } of each answer or register value the
+     document uses, as it would be written now, plus '__applies': which
+     of its statements apply (answers and SoA exclusions decide that). */
+  function docInputSnapshot(t, docName) {
+    var L = window.CheckpointLib, out = {};
+    var content = mergedPolicyContent(t, docName);
+    L.inputTokensIn(content).forEach(function (tok) {
+      if (/^register:/.test(tok) || orgProfileFieldByToken(tok)) out[tok] = L.textFingerprint(resolveOrgTokens('{{' + tok + '}}'));
+    });
+    var stmts = content.policyStatements || [];
+    if (stmts.some(function (st) { return st && typeof st === 'object' && (st.when || st.whenApplicable || st.requiresFw); })) {
+      var prof = docProfile();
+      out.__applies = L.textFingerprint(stmts.map(function (st) { return L.statementApplies(st, prof) ? 1 : 0; }).join(''));
+    }
+    /* The roles register is gathered from every other document. */
+    if (t.id === 'roles-responsibilities') out.__roles = L.textFingerprint(JSON.stringify(content.roles || []));
+    /* The organisation's name, logo and colour are on every page. */
+    out.__brand = L.textFingerprint(clientDisplayLabel('This organisation') + '|' + ((S.settings && S.settings.clientLogoUrl) || '') + '|' + (clientBrandColor() || ''));
+    return out;
+  }
+  /* What a change to each input is called, for the out-of-date note. */
+  function docInputLabel(tok) {
+    if (tok === '__applies') return 'which statements apply';
+    if (tok === '__roles') return 'the roles in other documents';
+    if (tok === '__brand') return 'organisation name or branding';
+    if (tok === 'register:objectives') return 'objectives';
+    if (tok === 'register:exclusions') return 'SoA exclusions';
+    if (tok === 'register:piiRole') return 'PII role';
+    var f = orgProfileFieldByToken(tok);
+    return f ? f.label.replace(/\s*\(.*\)\s*$/, '') : tok;
+  }
+  /* When the scope & context answers were last saved: the setting
+     written on save, or (for answers saved before 1.228.0) the audit log. */
+  function orgProfileSavedAt() {
+    var at = (S.settings && S.settings.orgProfileSavedAt) || '';
+    (S.auditLog || []).forEach(function (e) {
+      if (e && e.action === 'Organisation profile updated' && String(e.entryDateTime || '') > at) at = String(e.entryDateTime);
+    });
+    return at ? window.CheckpointLib.todayStr(new Date(at)) || at.slice(0, 10) : '';
+  }
 
   function policyDraftFor(docName) {
     return (S.policyDrafts || []).find(function (d) { return d.docName === docName; }) || null;
@@ -6093,7 +6140,7 @@ function showModal(opts) {
          meant to be readable by every employee who has to follow it.
          Overridable per document via Details. */
       classification: 'Internal', frameworks: (t.frameworks || []).join(','), tplId: t.id,
-      cadences: docCadenceSnapshot(t, filename)
+      cadences: docCadenceSnapshot(t, filename), inputs: docInputsJson(t, filename)
     });
     audit('Policy template generated', 'Document', filename, '(none)', JSON.stringify(Object.assign({ tplId: t.id }, params)));
     return doc;
@@ -6212,7 +6259,7 @@ function showModal(opts) {
         owner: params.owner, version: vals.version, status: 'Approved',
         approvedBy: vals.approvedBy, approvalDate: window.CheckpointLib.todayStr(),
         nextReview: vals.nextReview, classification: existing.classification || 'Internal',
-        frameworks: (t.frameworks || []).join(','), tplId: t.id, cadences: docCadenceSnapshot(t, name)
+        frameworks: (t.frameworks || []).join(','), tplId: t.id, cadences: docCadenceSnapshot(t, name), inputs: docInputsJson(t, name)
       });
     } catch (e) { warn(e); throw e; }
     audit('Policy document approved', 'Document', name, 'Draft',
@@ -8139,7 +8186,13 @@ function showModal(opts) {
     var help = guides.length ? '<div class="sh-side card"><h3 class="sh-h">Help with this step</h3><ul class="sh-guides">' +
       guides.map(function (g) { return '<li><button class="lnk" data-action="App.showHowTo" data-id="' + esc(g.id) + '">' + esc(g.title) + '</button></li>'; }).join('') +
       '</ul><button class="btn ghost sm" data-action="App.howToList">All how-to guides</button></div>' : '';
-    el.innerHTML = '<div class="sh">' + body + '<div class="sh-col">' + waiting + help +
+    /* 1.228.0: the scope statement, once written, has a home here too:
+       people look for it on Start here, where they answered it. */
+    var stmt = orgProfileValue('orgScopeStatement');
+    var scopeCard = stmt ? '<div class="sh-side card sh-scope"><h3 class="sh-h">Your scope statement</h3><p class="sh-scope-text">' + esc(stmt) + '</p>' +
+      '<p class="src" style="margin:0 0 8px">Saved in Settings → Scope &amp; context, and written into the ISMS Scope Document when it is generated or updated.</p>' +
+      (ro ? '' : '<button class="btn ghost sm" data-action="App.orgProfileWizard">Review answers</button>') + '</div>' : '';
+    el.innerHTML = '<div class="sh">' + body + '<div class="sh-col">' + scopeCard + waiting + help +
       (nextStepHidden() ? '<div class="sh-side card"><p class="src" style="margin:0 0 8px">The Next step bar is hidden on other screens.</p><button class="btn ghost sm" data-action="App.showNextStep">Show it again</button></div>' : '') +
       '<div class="sh-side card"><h3 class="sh-h">The whole build</h3><p class="src" style="margin:0 0 8px">All ' + h.of + ' steps, in the order an ISO 27001 management system is built.</p><button class="btn ghost sm" data-action="App.go" data-id="build">Open the Guided build</button></div>' +
       '</div></div>';
@@ -16177,6 +16230,15 @@ function showModal(opts) {
     var content = readPolicyEditor();
     if (!content.policyStatements.length) { toast('A policy needs at least one statement.'); return false; }
     if (!content.purpose) { toast('Purpose cannot be empty.'); return false; }
+    /* Keep the template's answers, frequencies and conditions in every
+       part that was not changed (1.228.0), so the document still
+       follows the organisation's settings after an edit. */
+    var tEd = window.POLICY_TEMPLATES.find(function (x) { return x.id === meta.tplId; });
+    if (tEd) {
+      var baseEd = mergedPolicyContent(tEd, meta.docName), prof = docProfile(), shownIdx = [];
+      (baseEd.policyStatements || []).forEach(function (st, i) { if (window.CheckpointLib.statementApplies(st, prof)) shownIdx.push(i); });
+      content = window.CheckpointLib.restoreTemplateTokens(baseEd, applyOrgTokens(baseEd), shownIdx, content);
+    }
     var draft = {
       docName: meta.docName, tplId: meta.tplId, content: content,
       updatedBy: (Graph.getAccount() && Graph.getAccount().name) || 'Practitioner',
@@ -16210,12 +16272,13 @@ function showModal(opts) {
     }, docControlFor(docName, doc)));
     try {
       var file = new File([new Blob([html], { type: 'text/html;charset=utf-8' })], docName, { type: 'text/html;charset=utf-8' });
-      await Store.uploadDocument(file, doc.category || 'Policies & Procedures', { cadences: docCadenceSnapshot(t, docName) });
+      await Store.uploadDocument(file, doc.category || 'Policies & Procedures', { cadences: docCadenceSnapshot(t, docName), inputs: docInputsJson(t, docName) });
       doc.cadences = docCadenceSnapshot(t, docName);
+      doc.inputs = docInputsJson(t, docName);
     } catch (e) { warn(e); toastError('Content saved, but the document could not be re-rendered: ' + esc(e.message || e)); return; }
-    audit('Policy document regenerated', 'Document', docName, '(previous rendering)', 'Re-rendered from edited content');
+    audit('Policy document regenerated', 'Document', docName, '(previous rendering)', 'Re-rendered from current content and answers');
     renderDocuments();
-    toast('<b>' + esc(docName) + '</b> re-rendered from your edited content.');
+    toast('<b>' + esc(docName) + '</b> updated with your current content and answers.');
   }
 
   /* The Checkpoint documents an organisation's own upload can stand in
@@ -16253,8 +16316,46 @@ function showModal(opts) {
     return window.CheckpointLib.policyPracticeGaps({
       docs: (window._docs || []).map(function (d) { return Object.assign({}, d, { status: docStatusOf(d) }); }),
       templates: window.POLICY_TEMPLATES, calendar: S.calendar || [], settings: S.settings || {},
-      today: window.CheckpointLib.todayStr()
+      today: window.CheckpointLib.todayStr(),
+      currentInputs: currentDocInputs(), profileSavedAt: orgProfileSavedAt()
     });
+  }
+  /* After the scope & context answers change (1.228.0): the generated
+     documents that used the old answers. Drafts can be updated in place
+     straight away; an approved document is only listed, because changing
+     what an approved document says needs a new approval. */
+  async function offerDocumentUpdates() {
+    if (Store.kind === 'demo' || READONLY) return;
+    try { window._docs = await Store.listDocuments(); } catch (e) { warn(e); return; }
+    var names = {};
+    policyPracticeGapList().forEach(function (g) { if (g.kind === 'inputs' || g.kind === 'inputs-legacy') names[g.doc.name] = g.doc; });
+    var docs = Object.keys(names).map(function (k) { return names[k]; });
+    if (!docs.length) { renderDocuments(); return; }
+    var drafts = docs.filter(function (d) { return d.status !== 'Approved'; });
+    var approved = docs.filter(function (d) { return d.status === 'Approved'; });
+    var msg = (drafts.length ? 'These drafts still show your previous answers:\n\n' + drafts.map(function (d) { return '• ' + d.name; }).join('\n') + '\n\nUpdate them now? Any text you changed with Edit text is kept.' : '') +
+      (approved.length ? (drafts.length ? '\n\n' : '') + 'These approved documents also use the answers. They are marked out of date in Documents; re-approve each one to update it:\n\n' + approved.map(function (d) { return '• ' + d.name; }).join('\n') : '');
+    var go = await showModal({
+      title: drafts.length ? 'Update ' + drafts.length + ' document' + (drafts.length === 1 ? '' : 's') + ' with your new answers?' : 'Documents to re-approve',
+      message: msg,
+      confirmText: drafts.length ? 'Update now' : 'Open Documents',
+      cancelText: drafts.length ? 'Later' : 'Close'
+    });
+    if (!go) { renderDocuments(); return; }
+    if (!drafts.length) { App.go('documents'); return; }
+    busy(true);
+    try { for (var i = 0; i < drafts.length; i++) await regeneratePolicyDocument(drafts[i].name, drafts[i].tplId); }
+    finally { busy(false); }
+    renderDocuments();
+  }
+  function currentDocInputs() {
+    var out = {};
+    (window._docs || []).forEach(function (d) {
+      if (!d || !d.tplId || isOwnDoc(d)) return;
+      var t = (window.POLICY_TEMPLATES || []).find(function (x) { return x.id === d.tplId; });
+      if (t) out[d.name] = docInputSnapshot(t, d.name);
+    });
+    return out;
   }
   function renderPracticeCard() {
     var card = document.getElementById('docPracticeCard');
@@ -16271,6 +16372,8 @@ function showModal(opts) {
       else if (g.kind === 'changed') { e.stale = true; e.lines.push(C[g.key].label + ': it says ' + (g.was || 'not scheduled') + ', you now have ' + (g.now || 'nothing scheduled') + '.'); }
       else if (g.kind === 'unscheduled') { e.schedule = true; e.lines.push('Commits to a ' + C[g.key].label.toLowerCase() + ', but none is scheduled in the compliance calendar.'); }
       else if (g.kind === 'overdue') { e.overdue = true; e.lines.push(C[g.key].label + ' is overdue (due ' + fmtDate(g.item.nextDue) + ').'); }
+      else if (g.kind === 'inputs') { e.stale = true; e.inputs = true; e.lines.push('Out of date: ' + g.keys.map(docInputLabel).join(', ') + ' changed after it was made, so it no longer says what you told Checkpoint.'); }
+      else if (g.kind === 'inputs-legacy') { e.stale = true; e.inputs = true; e.lines.push('Made before your scope & context answers were last saved (' + fmtDateY(g.since) + '), so it may still show old answers or \u201c[To be completed]\u201d.'); }
     });
     card.style.display = '';
     card.innerHTML = '<h3>Policy vs practice</h3><p class="src" style="margin:0 0 10px">An auditor checks that each document says what you do, and that you do what it says. ' +
@@ -16278,8 +16381,8 @@ function showModal(opts) {
       order.map(function (k) {
         var e = byDoc[k], d = e.doc, approved = d.status === 'Approved', acts = [];
         if (!READONLY && e.stale) acts.push(approved
-          ? '<button class="btn sm" data-action="App.approveTemplate" data-id="' + esc((d.category || 'Policies & Procedures') + '|' + d.name) + '">Re-approve with current frequencies</button>'
-          : '<button class="btn sm" data-action="App.regenerateForPractice" data-id="' + esc(d.name) + '">Regenerate</button>');
+          ? '<button class="btn sm" data-action="App.approveTemplate" data-id="' + esc((d.category || 'Policies & Procedures') + '|' + d.name) + '">' + (e.inputs ? 'Re-approve with current answers' : 'Re-approve with current frequencies') + '</button>'
+          : '<button class="btn sm" data-action="App.regenerateForPractice" data-id="' + esc(d.name) + '">' + (e.inputs ? 'Update it' : 'Regenerate') + '</button>');
         if (!READONLY && e.schedule) acts.push('<button class="btn ghost sm" data-action="App.setupOperatingRhythm">Schedule it</button>');
         if (e.overdue) acts.push('<button class="btn ghost sm" data-action="App.go" data-id="calendar">Open the calendar</button>');
         return '<div class="proposed-card"><h4>' + esc(d.name) + ' <span class="chip ' + (DOC_STATUS_CLASS[d.status] || 'st-Proposed') + '">' + esc(d.status) + '</span></h4>' +
@@ -16341,6 +16444,10 @@ function showModal(opts) {
         });
         return;
       }
+      /* Documents that no longer say what the organisation told
+         Checkpoint (answers, registers or frequencies changed since). */
+      var outOfDate = {};
+      try { policyPracticeGapList().forEach(function (g) { if (['inputs', 'inputs-legacy', 'changed', 'legacy'].indexOf(g.kind) !== -1) outOfDate[g.doc.name] = true; }); } catch (e) { warn(e); }
       rows.innerHTML = filtered.map(function (d) {
         var status = docStatusOf(d);
         /* No status at all means one of two very different things: an
@@ -16350,7 +16457,8 @@ function showModal(opts) {
            gap, flagged). */
         var controlled = isControlledDoc(d);
         var statusCell = status
-          ? '<span class="chip ' + (DOC_STATUS_CLASS[status] || 'st-Proposed') + '">' + esc(status) + '</span>'
+          ? '<span class="chip ' + (DOC_STATUS_CLASS[status] || 'st-Proposed') + '">' + esc(status) + '</span>' +
+            (outOfDate[d.name] ? ' <button class="lnk verify-stale doc-ood" data-action="App.showDocPractice" title="It no longer says what you have told Checkpoint. See Policy vs practice below.">' + icon('flag') + ' out of date</button>' : '')
           : controlled
             ? '<span class="verify-stale">' + icon('flag') + ' not registered</span>'
             : '<span class="src">—</span>';
@@ -20576,7 +20684,8 @@ function showModal(opts) {
       orgProfEl.innerHTML =
         '<div><b>Scope &amp; context (ISO 27001 Clause 4)</b><p>' +
         (orgFilled
-          ? esc(orgIndLabel || 'Profile set') + ' · ' + orgFilled + ' of ' + orgTotal + ' answered. Generated documents fill themselves in from these.'
+          ? esc(orgIndLabel || 'Profile set') + ' · ' + orgFilled + ' of ' + orgTotal + ' answered. Generated documents fill themselves in from these.' +
+            (orgProfileValue('orgScopeStatement') ? '</p><p class="org-scope-stmt"><span class="src">Scope statement:</span> ' + esc(orgProfileValue('orgScopeStatement')) : '')
           : 'Not set yet. A short questionnaire drafts the scope statement, internal and external issues, interested parties and their requirements, and interfaces. Until then, the Clause 4 documents generate with “[To be completed]” markers and cannot be approved.') +
         '</p></div>' +
         '<button class="btn ' + (orgFilled ? 'ghost ' : '') + 'sm" data-action="App.orgProfileWizard">' + (orgFilled ? 'Review answers' : 'Start questionnaire') + '</button>';
@@ -27606,12 +27715,14 @@ function showModal(opts) {
 
       var industryLabel = ((window.INDUSTRY_PROFILES || []).find(function (p) { return p.id === step1.industry; }) || {}).label || step1.industry;
       audit('Organisation profile updated', 'Settings', 'orgProfile', '', industryLabel);
+      try { var savedAt = new Date().toISOString(); await Store.setSetting('orgProfileSavedAt', savedAt); S.settings.orgProfileSavedAt = savedAt; } catch (e) { warn(e); }
       log('Scope & context saved — <b>' + esc(industryLabel) + '</b>. Generate the ISMS Scope Document' + (withAims ? ', AI Management System Scope' : '') + ' and Organisational Context & Interested Parties to use it.');
       /* New answers can raise (or withdraw) suggested risks. */
       refreshContextProposals();
       var nCtx = S.proposed.filter(function (k) { return k.indexOf('ctx-') === 0; }).length;
       toast('Scope & context saved' + (nCtx ? '. ' + nCtx + ' suggested risk' + (nCtx === 1 ? ' is' : 's are') + ' waiting in the Risk register' : ''));
       renderFrameworksAdmin(); renderGettingStarted(); renderProposed(); renderNavCounts();
+      await offerDocumentUpdates();
       return true;
     },
 
@@ -31536,6 +31647,11 @@ function showModal(opts) {
       busy(false);
       toast(n + ' internal audit' + (n > 1 ? 's' : '') + ' scheduled.');
       renderAudits(); renderClauses(); renderNavCounts();
+    },
+
+    showDocPractice: function () {
+      var c = document.getElementById('docPracticeCard');
+      if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
     },
 
     regenerateForPractice: async function (docName) {
