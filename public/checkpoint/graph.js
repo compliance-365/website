@@ -1803,7 +1803,7 @@ window.Graph = (function () {
     } else {
       try {
         var srrs = await gAll('/security/subjectRightsRequests?$select=id,status,dueDateTime,createdDateTime,type&$top=999');
-        var sr = window.CheckpointLib.subjectRightsResult(srrs, new Date().toISOString().slice(0, 10));
+        var sr = window.CheckpointLib.subjectRightsResult(srrs, window.CheckpointLib.todayStr());
         raw['privacy-srr'] = sr;
         set('privacy-srr', sr.result, sr.open === 0
           ? 'No open subject rights requests'
