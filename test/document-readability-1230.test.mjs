@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
-import { join, extname } from 'node:path';
+import { join, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
@@ -124,10 +124,13 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 let server = null, baseUrl = '', browser = null;
 if (!skipReason) {
   server = createServer(async (req, res) => {
-    let filePath = join(PUBLIC_DIR, decodeURIComponent(req.url.split('?')[0]));
-    if (!filePath.startsWith(PUBLIC_DIR)) { res.writeHead(403); res.end(); return; }
+    // Only ever serve files inside public/: a request like /../../etc
+    // resolves outside it and is refused (CodeQL path finding).
+    const root = resolve(PUBLIC_DIR);
+    let filePath = resolve(root, '.' + decodeURIComponent(req.url.split('?')[0]));
+    if (filePath !== root && !filePath.startsWith(root + sep)) { res.writeHead(403); res.end(); return; }
     let st = await stat(filePath).catch(() => null);
-    if (st && st.isDirectory()) { filePath = join(filePath, 'index.html'); st = await stat(filePath).catch(() => null); }
+    if (st && st.isDirectory()) { filePath = resolve(filePath, 'index.html'); st = await stat(filePath).catch(() => null); }
     if (!st) { res.writeHead(404); res.end(); return; }
     let body = await readFile(filePath);
     if (filePath.endsWith('/checkpoint/app.js')) body = Buffer.from(String(body).replace('  function buildTemplateHtml(t, opts) {', '  window.__bt = function () { return buildTemplateHtml.apply(null, arguments); }; window.__epc = function () { return effectivePolicyContent.apply(null, arguments); };\n  function buildTemplateHtml(t, opts) {'));
