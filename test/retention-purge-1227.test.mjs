@@ -124,7 +124,7 @@ describe('runRetentionPurge() against a mocked SharePoint', () => {
     const json = (b) => ({ ok: true, status: 200, json: async () => b, text: async () => JSON.stringify(b) });
     const fetch = async (url, opts = {}) => {
       url = String(url);
-      if (url.includes('login.microsoftonline.com')) return json({ access_token: 't', expires_in: 3600 });
+      if (new URL(url).hostname === 'login.microsoftonline.com') return json({ access_token: 't', expires_in: 3600 });
       if (opts.method === 'DELETE') { calls.deleted.push(url.split('/lists/')[1]); return { ok: true, status: 204, text: async () => '' }; }
       if (opts.method === 'POST' && url.includes('L-audit')) { calls.audit.push(JSON.parse(opts.body)); return json({}); }
       if (url.includes('/sites/root')) return json({ id: 'S' });
