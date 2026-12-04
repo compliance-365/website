@@ -980,7 +980,7 @@ function showModal(opts) {
     'closeRisk', 'reopenRisk', 'deleteRisk', 'addOpportunity', 'editOpportunity', 'reviewOpportunity', 'deleteOpportunity', 'editRiskFinancials', 'setFinancialScale', 'markRiskReviewed', 'recordAssessedResidual', 'confirmTargetResidual',
     'saveVendor', 'sendVendorQuestionnaire', 'recordVendorQuestionnaire', 'requestVendorQuestionnaireLink', 'markVendorReviewed', 'toggleVendorPublicListed',
     'saveAiSystem', 'advanceAiImpactStatus', 'toggleSoc2Pack', 'addSubservice', 'editSubservice', 'editCuecs', 'editSoc2Description', 'soc2BridgeLetter', 'addRopa', 'editRopa', 'openRopa', 'openPia', 'piaAddRow', 'piaRemoveRow', 'savePia', 'piaReport', 'addPrivacyRequest', 'editPrivacyRequest', 'openAiImpact', 'aiIaAddRow', 'aiIaRemoveRow', 'saveAiImpact', 'aiIaRaiseRisk', 'aiImpactReport', 'addAiCandidate', 'dismissAiCandidate',
-    'toggleApp', 'setSt', 'verifyControl', 'setControlEvidence', 'setControlJustification', 'setControlOwner', 'applySharedEvidence',
+    'toggleApp', 'setSt', 'verifyControl', 'setControlEvidence', 'setControlJustification', 'setControlInclusionNote', 'setControlOwner', 'applySharedEvidence',
     'setClauseStatus', 'verifyClause', 'setClauseEvidence', 'setClauseOwner', 'confirmClauseRequirement', 'removeClauseRequirement',
     'addControlEvidenceFiles', 'addClauseEvidenceFiles', 'syncEvidenceFolders',
     'toggleShareSetupHealth',
@@ -9625,7 +9625,8 @@ function showModal(opts) {
     var d = checkDisplay(c);
     var noteText = (S.lastNotes && S.lastNotes[c.id]) || '';
     var open = !!_checkOpen[c.id];
-    var head = d.disp ? (d.disp.disposition === 'alternative' ? 'Covered outside Microsoft 365' : 'Recorded as not applicable') : window.CheckpointLib.checkHeadline(noteText, 80);
+    var src = window.CheckpointLib.checkSignalSource(c);
+    var head = d.disp ? window.CheckpointLib.dispositionHeadline(d.disp, src) : window.CheckpointLib.checkHeadline(noteText, 80);
     var main = '<button class="check-row chk-main' + (instant ? ' show' : '') + '" data-action="App.toggleCheckRow" data-id="' + esc(c.id) + '" aria-expanded="' + open + '">' +
       '<span class="chip ' + d.cls + '">' + esc(d.lbl) + '</span>' +
       '<span class="lbl">' + esc(c.label) + (head ? '<span class="chk-head">' + esc(head) + '</span>' : '') + '</span>' +
@@ -9638,7 +9639,7 @@ function showModal(opts) {
     var pending = c.tpl && (S.proposed || []).indexOf(c.tpl) !== -1;
     var detail = '<div class="chk-detail">' +
       (noteText ? '<p class="chk-note">' + esc(noteText) + '</p>' : '<p class="chk-note src">' + (d.r === null ? 'Not scanned yet. Run a scan to check this.' : 'No further detail from this check.') + '</p>') +
-      (d.disp ? '<div class="src">Not scored from Microsoft signal' + (d.disp.reviewDue ? ' · review due ' + esc(d.disp.reviewDue) : ' · no review date set') + '</div>' : '') +
+      (d.disp ? '<div class="src">Not scored from ' + esc(src) + ' signal' + (d.disp.reviewDue ? ' · review due ' + esc(d.disp.reviewDue) : ' · no review date set') + '</div>' : '') +
       (t && d.rag !== 'green' ? '<div class="src" style="margin:8px 0 2px">How to fix</div><ul class="prop-actions">' + t.actions.map(function (a) { return '<li>' + esc(a.t) + '</li>'; }).join('') + '</ul>' : '') +
       (biz ? '<div class="src" style="margin-top:6px">Feeds the business risk: <b>' + esc(biz.title) + '</b>' + (inReg ? ' (' + esc(inReg.id) + ' in the register)' : pending ? ' (proposed below)' : '') + '</div>' : '') +
       '<div class="chk-btns">' +
@@ -23269,7 +23270,14 @@ function showModal(opts) {
         '<div class="d-kv"><span>Scope</span><b>' + (READONLY ? (c.app ? 'In scope' : 'Excluded') : scopePill(c, key)) + '</b></div>' +
         '<div class="d-kv"><span>Status</span><b>' + (!c.app ? 'N/A' : READONLY ? esc(c.st)
           : '<select class="mini st-' + c.st.replace(/ /g, '') + '" data-change-action="App.setSt" data-id="' + esc(key) + '" aria-label="' + esc(c.id) + ' implementation status">' + SOA_STATUSES.map(function (s) { return '<option' + (c.st === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>') + '</b></div>' +
-        (c.app ? '<div class="d-kv"><span>Why included</span><b style="font-weight:400;text-align:right">' + esc(soaInclusionReasons(c).join(' · ')) + '</b></div>' : '') +
+        /* "Why included" is what the SoA prints as the justification
+           for inclusion. The practitioner's own SoA note (InclusionNote)
+           leads it as "Recorded: …"; the rest is derived from risks, the
+           legal register and checks. The note is editable here so the
+           SoA line an auditor reads can be written where it is shown,
+           not only through a CSV import. */
+        (c.app ? '<div class="d-kv"><span>Why included</span><b style="font-weight:400;text-align:right">' + esc(soaInclusionReasons(c).join(' · ')) +
+          (READONLY ? '' : ' <button class="btn ghost sm" style="margin-left:4px" data-action="App.setControlInclusionNote" data-id="' + esc(key) + '">' + (c.incl ? 'Edit SoA note' : 'Add SoA note') + '</button>') + '</b></div>' : '') +
         /* Only shown while excluded — same condition renderSoaRow()'s
            justificationLine already uses, and the same field: an SoA
            auditors read control-by-control, so the drawer for an
@@ -25948,6 +25956,35 @@ function showModal(opts) {
          this the tile would show a stale count until some unrelated
          action happened to trigger a fresh renderDash() first. Same
          reasoning toggleApp() already applies for the same tile. */
+      renderSoa(); renderDash();
+      refreshControlDrawer(key);
+    },
+
+    /* The SoA note for an INCLUDED control: the InclusionNote column,
+       printed first in the SoA's "Justification for inclusion" (see
+       soaInclusionReasons() in lib.js). Until 1.231.0 it could only be
+       set by importing a SoA CSV. Separate from the exclusion
+       Justification on purpose, so a reason for leaving a control out
+       is never printed as the reason for putting it in. A change shows
+       in the SoA's "changed since approval" comparison, so the SoA is
+       re-approved with the new wording. */
+    setControlInclusionNote: async function (key) {
+      var parts = key.split('|'), c = S.controls.find(function (x) { return x.fw === parts[0] && x.id === parts[1]; });
+      if (!c) return;
+      var vals = await showModal({
+        title: 'SoA note \u2014 ' + c.id,
+        message: window.CheckpointLib.SOA_NOTE_HELP,
+        fields: [{ id: 'incl', label: 'SoA note', type: 'textarea', value: c.incl || '', placeholder: 'e.g. The release scan holds production for the three web frontends; the backend APIs are not yet scanned dynamically (risk treatment plan).' }],
+        confirmText: 'Save'
+      });
+      if (!vals) return;
+      var prev = c.incl;
+      var next = window.CheckpointLib.tidySoaNote(vals.incl);
+      if (next === (prev || '')) return;
+      c.incl = next;
+      try { await Store.updateControl(c); } catch (e) { warn(e); c.incl = prev; toast('Could not save the SoA note. Try again.'); return; }
+      audit('Inclusion justification changed', 'Control', key, prev || '(none)', c.incl || '(none)');
+      toast(c.incl ? 'SoA note saved for <b>' + esc(c.id) + '</b>. It prints in the Statement of Applicability.' : 'SoA note cleared for <b>' + esc(c.id) + '</b>.');
       renderSoa(); renderDash();
       refreshControlDrawer(key);
     },
@@ -32978,14 +33015,15 @@ function showModal(opts) {
       if (Store.kind === 'demo') { toast('Demo mode keeps dispositions in this browser only — they would be saved to your SharePoint in a real tenant.'); }
       var cur = (S.checkDispositions || []).find(function (x) { return x.checkId === id; }) || {};
       var acc = (typeof Graph !== 'undefined' && Graph.getAccount()) || null;
+      var src = window.CheckpointLib.checkSignalSource(c);
       var defaultDue = window.CheckpointLib.todayStr(new Date(Date.now() + 365 * 86400000));
       var vals = await showModal({
         title: 'How is “' + c.label + '” covered?',
-        message: 'Checkpoint scores this check from Microsoft signal. If this control is met another way, record it here so the score reflects reality and the risk stops being re-proposed on every scan.',
+        message: 'Checkpoint scores this check from ' + src + ' signal. If this control is met another way, record it here so the score reflects reality and the risk stops being re-proposed on every scan.',
         confirmText: 'Save',
         fields: [
           { id: 'disposition', label: 'Coverage', type: 'select', value: cur.disposition || 'microsoft', options: [
-            { value: 'microsoft', label: 'Microsoft — scan and score this check normally' },
+            { value: 'microsoft', label: src + ' \u2014 scan and score this check normally' },
             { value: 'alternative', label: 'Covered by another tool' },
             { value: 'notApplicable', label: 'Not applicable to this organisation' }
           ] },
@@ -33009,7 +33047,7 @@ function showModal(opts) {
         if (vals.disposition === 'microsoft') {
           if (!cur.checkId) return;
           await Store.clearCheckDisposition(id);
-          toast('<b>' + esc(c.label) + '</b> is scored from Microsoft signal again');
+          toast('<b>' + esc(c.label) + '</b> is scored from ' + esc(src) + ' signal again');
           audit('Check disposition cleared', 'Check', id, cur.disposition + (cur.tool ? ' (' + cur.tool + ')' : ''), 'microsoft');
         } else {
           await Store.setCheckDisposition({
