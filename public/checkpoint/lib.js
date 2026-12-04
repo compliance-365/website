@@ -2671,6 +2671,82 @@
     return out;
   }
 
+  /* Edit text (1.228.0): the editor shows a document with its answers
+     and frequencies filled in, so saving it used to store the filled-in
+     words and freeze them: later answers, frequencies and statements
+     that only apply to some organisations never reached that document
+     again. This puts back the template's own wording, tokens and
+     conditions for every part the person did not change, so only real
+     edits are frozen.
+       base    the content before the edit, with its {{tokens}}
+       shown   what the editor showed (base with tokens resolved and
+               non-applicable statements left out)
+       shownIdx  for each shown statement, its index in base
+       saved   what the editor saved */
+  function restoreTemplateTokens(base, shown, shownIdx, saved) {
+    base = base || {}; shown = shown || {}; saved = saved || {};
+    var norm = function (v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); };
+    var out = {};
+    Object.keys(saved).forEach(function (k) { out[k] = saved[k]; });
+    ['purpose', 'scope', 'leadershipCommitment', 'whyItMatters', 'exceptions', 'nonCompliance', 'reviewCadence'].forEach(function (k) {
+      if (typeof saved[k] === 'string' && base[k] !== undefined && norm(saved[k]) === norm(shown[k])) out[k] = base[k];
+    });
+    ['inPractice', 'relatedDocuments'].forEach(function (k) {
+      if (!Array.isArray(saved[k]) || !Array.isArray(shown[k]) || !Array.isArray(base[k])) return;
+      var shownN = shown[k].map(norm);
+      out[k] = saved[k].map(function (item) { var i = shownN.indexOf(norm(item)); return i > -1 && base[k][i] !== undefined ? base[k][i] : item; });
+    });
+    var pairKey = function (x, a, b) { return typeof x === 'string' ? norm(x) + '::' : norm(x && x[a]) + '::' + norm(x && x[b]); };
+    if (Array.isArray(saved.roles) && Array.isArray(shown.roles) && Array.isArray(base.roles)) {
+      var shownR = shown.roles.map(function (r) { return pairKey(r, 'role', 'responsibility'); });
+      out.roles = saved.roles.map(function (r) { var i = shownR.indexOf(pairKey(r, 'role', 'responsibility')); return i > -1 && base.roles[i] ? base.roles[i] : r; });
+    }
+    if (Array.isArray(saved.policyStatements) && Array.isArray(shown.policyStatements) && Array.isArray(base.policyStatements)) {
+      var idx = Array.isArray(shownIdx) ? shownIdx : shown.policyStatements.map(function (x, i) { return i; });
+      var shownS = shown.policyStatements.map(function (x) { return pairKey(x, 'rule', 'because'); });
+      var used = {};
+      var stmts = saved.policyStatements.map(function (st) {
+        var key = pairKey(st, 'rule', 'because');
+        for (var j = 0; j < shownS.length; j++) {
+          if (!used[j] && shownS[j] === key && base.policyStatements[idx[j]] !== undefined) { used[j] = true; return { from: idx[j], st: base.policyStatements[idx[j]] }; }
+        }
+        return { from: -1, st: st };
+      });
+      /* Statements the editor did not show (they do not apply today) are
+         kept, after the statement that came before them in the template. */
+      var shownSet = {};
+      idx.forEach(function (i) { shownSet[i] = true; });
+      base.policyStatements.forEach(function (st, h) {
+        if (shownSet[h]) return;
+        var at = -1;
+        for (var p = h - 1; p >= 0 && at === -1; p--) {
+          for (var q = 0; q < stmts.length; q++) if (stmts[q].from === p) { at = q; break; }
+        }
+        stmts.splice(at + 1, 0, { from: h, st: st });
+      });
+      out.policyStatements = stmts.map(function (x) { return x.st; });
+    }
+    return out;
+  }
+
+  /* A short, stable fingerprint of a piece of text (FNV-1a, 32-bit),
+     for recording what a document was built from without storing the
+     text itself. Not for security. */
+  function textFingerprint(v) {
+    var str = String(v == null ? '' : v), h = 0x811c9dc5;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return ('0000000' + h.toString(16)).slice(-8);
+  }
+  /* The answer and register tokens a template uses: {{scopeStatement}},
+     {{register:objectives}}. Frequencies ({{cadence:x}}) are tracked
+     separately. */
+  function inputTokensIn(content) {
+    var json = typeof content === 'string' ? content : JSON.stringify(content || '');
+    var out = [], re = /\{\{((?:register:)?\w+)\}\}/g, m;
+    while ((m = re.exec(json))) if (out.indexOf(m[1]) === -1) out.push(m[1]);
+    return out;
+  }
+
   /* Policy versus practice: where a generated document no longer says
      what the organisation does, or says it does something it is not
      doing. For each live generated document (not the organisation's own
@@ -2681,8 +2757,13 @@
        unscheduled  approved, commits to a recurring activity that is
                     not in the compliance calendar
        overdue      approved, and that activity is overdue
-     s = { docs:[{ id, name, category, tplId, origin, status, cadences }],
-           templates:[template], calendar, settings, today }. */
+       inputs       an answer, the objectives, the exclusions or which
+                    statements apply has changed since it was made (keys)
+       inputs-legacy made before inputs were recorded, and no newer than
+                    the last scope & context save (since)
+     s = { docs:[{ id, name, category, tplId, origin, status, cadences, inputs, modified }],
+           templates:[template], calendar, settings, today,
+           currentInputs: { docName: { key: hash } }, profileSavedAt }. */
   function policyPracticeGaps(s) {
     s = s || {};
     var state = { calendar: s.calendar || [], settings: s.settings || {} };
@@ -2694,9 +2775,26 @@
       var t = tpls[d.tplId];
       if (!t) return;
       var keys = cadenceKeysIn(t);
-      if (!keys.length) return;
       var snap = null;
       try { snap = d.cadences ? JSON.parse(d.cadences) : null; } catch (e) { snap = null; }
+      /* 1.228.0: the answers, objectives, exclusions and applicable
+         statements the document was built from (d.inputs, hashed JSON),
+         against what it would be built from now (s.currentInputs, by
+         document name). A document made before this was recorded is out
+         of date if it is no newer than the last scope & context save. */
+      var cur = s.currentInputs && s.currentInputs[d.name];
+      if (cur && Object.keys(cur).length) {
+        var was = null;
+        try { was = d.inputs ? JSON.parse(d.inputs) : null; } catch (e) { was = null; }
+        if (was) {
+          var diff = Object.keys(cur).filter(function (k) { return was[k] !== undefined && was[k] !== cur[k]; });
+          if (diff.length) out.push({ kind: 'inputs', doc: d, keys: diff });
+        } else if (s.profileSavedAt && d.modified && String(d.modified).slice(0, 10) <= String(s.profileSavedAt).slice(0, 10) &&
+            Object.keys(cur).some(function (k) { return k !== '__brand' && k !== '__roles'; })) {
+          out.push({ kind: 'inputs-legacy', doc: d, since: String(s.profileSavedAt).slice(0, 10) });
+        }
+      }
+      if (!keys.length) return;
       if (!snap) {
         out.push({ kind: 'legacy', doc: d, keys: keys });
       } else {
@@ -17833,7 +17931,7 @@
     toCsv: toCsv, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
     canonicalJson: canonicalJson, base64ToBytes: base64ToBytes, bytesToBase64: bytesToBase64,
     verifyEntitlementSignature: verifyEntitlementSignature, signEntitlementPayload: signEntitlementPayload,
-    evaluateEntitlement: evaluateEntitlement, reconcileActivationSources: reconcileActivationSources, addDaysToDateStr: addDaysToDateStr, todayStr: todayStr,
+    evaluateEntitlement: evaluateEntitlement, reconcileActivationSources: reconcileActivationSources, addDaysToDateStr: addDaysToDateStr, todayStr: todayStr, textFingerprint: textFingerprint, inputTokensIn: inputTokensIn, restoreTemplateTokens: restoreTemplateTokens,
     latestEntitlementsByTenant: latestEntitlementsByTenant, computePartnerRevenue: computePartnerRevenue,
     entitlementAnnualValue: entitlementAnnualValue, isAgreedPrice: isAgreedPrice, moduleRevenueShares: moduleRevenueShares, computePaymentStatus: computePaymentStatus,
     computeNextBestModule: computeNextBestModule, computeClientHealth: computeClientHealth,

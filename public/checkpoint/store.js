@@ -1337,6 +1337,14 @@ window.DOC_META_COLUMNS = [
      policy-vs-practice check can tell when the organisation has since
      changed one and the document no longer says what it does. */
   { name: 'DocCadences', text: {} },
+  /* What a generated document was built from (1.228.0): a fingerprint
+     of each scope & context answer and register value it uses, and of
+     which statements applied ({ token: hash }, JSON). Lets Checkpoint
+     show the document is out of date once an answer changes. Several
+     hundred characters for the ISMS Scope, so multi-line (a single-line
+     text column stops at 255). Added to existing libraries by
+     ensureDocColumns(), the Documents library's own column reconcile. */
+  { name: 'DocInputs', text: { allowMultipleLines: true } },
   /* Set only on an auto-evidence document (captureAutoEvidence() in
      app.js) — the same JSON the uploaded file itself contains, mirrored
      onto this column so the in-app evidence viewer (App.viewEvidence())
@@ -3402,7 +3410,7 @@ window.SpStore = (function () {
     owner: 'DocOwner', version: 'DocVersion', status: 'DocStatus',
     approvedBy: 'DocApprovedBy', approvalDate: 'DocApprovalDate',
     nextReview: 'DocNextReview', classification: 'DocClassification',
-    frameworks: 'DocFrameworks', tplId: 'DocTplId', origin: 'DocOrigin', cadences: 'DocCadences'
+    frameworks: 'DocFrameworks', tplId: 'DocTplId', origin: 'DocOrigin', cadences: 'DocCadences', inputs: 'DocInputs'
   };
   function docFieldsFrom(meta) {
     var out = {};
