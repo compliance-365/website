@@ -2591,7 +2591,17 @@
     'dormant-account': { label: 'Inactive account period', setting: 'dormantAccountDays', unit: 'days', def: 90, period: true },
     'document-review': { label: 'Document review', setting: 'documentReviewMonths', unit: 'months', def: 12 },
     'management-review': { label: 'Management review', setting: 'managementReviewMonths', unit: 'months', def: 12 },
-    'internal-audit': { label: 'Internal audit of the management system clauses', setting: 'internalAuditMonths', unit: 'months', def: 12 }
+    'internal-audit': { label: 'Internal audit of the management system clauses', setting: 'internalAuditMonths', unit: 'months', def: 12 },
+    /* Remediation windows (1.229.0): the Risk Management Framework and
+       the patch policy state the same windows the Actions register
+       applies (remediationDays* settings), so the document and the
+       register cannot disagree. Written {{within:key}} ("within 7
+       days"); defaults match app.js REMEDIATION_DAYS. */
+    'remediation-critical': { label: 'Remediation window, Critical actions', setting: 'remediationDaysCritical', unit: 'days', def: 7, period: true },
+    'remediation-high': { label: 'Remediation window, High actions', setting: 'remediationDaysHigh', unit: 'days', def: 14, period: true },
+    'remediation-medium': { label: 'Remediation window, Medium actions', setting: 'remediationDaysMedium', unit: 'days', def: 30, period: true },
+    'remediation-low': { label: 'Remediation window, Low actions', setting: 'remediationDaysLow', unit: 'days', def: 60, period: true },
+    'patch-exploit': { label: 'Patch window for exploited vulnerabilities', setting: 'patchExploitWindowDays', unit: 'days', def: 14, period: true }
   };
   var FREQ_PHRASE = { Monthly: 'monthly', Quarterly: 'quarterly', Biannual: 'every six months', Annual: 'annually' };
   function daysPhrase(n) {
@@ -2628,10 +2638,13 @@
   /* {{cadence:key}} and {{Interval:key}}, resolved. */
   function resolveCadenceTokens(str, state) {
     if (typeof str !== 'string' || str.indexOf('{{') === -1) return str;
-    return str.replace(/\{\{(cadence|Interval):([a-z-]+)\}\}/g, function (whole, kind, key) {
+    return str.replace(/\{\{(cadence|Interval|within|Within):([a-z-]+)\}\}/g, function (whole, kind, key) {
       var c = CADENCES[key];
       if (!c) return '';
       var cur = cadenceCurrent(key, state);
+      /* {{within:key}}: a window, "within 7 days" ({{Within:key}} at
+         the start of a sentence or table cell). */
+      if (kind === 'within' || kind === 'Within') return (kind === 'Within' ? 'Within ' : 'within ') + cur.phrase;
       if (kind === 'Interval') {
         var p = cur.phrase || 'at planned intervals';
         return p.charAt(0).toUpperCase() + p.slice(1);
@@ -2646,7 +2659,7 @@
   function cadenceKeysIn(content) {
     var json = typeof content === 'string' ? content : JSON.stringify(content || '');
     var out = [];
-    var re = /\{\{(?:cadence|Interval):([a-z-]+)\}\}/g, m;
+    var re = /\{\{(?:cadence|Interval|within|Within):([a-z-]+)\}\}/g, m;
     while ((m = re.exec(json))) if (CADENCES[m[1]] && out.indexOf(m[1]) === -1) out.push(m[1]);
     return out;
   }
@@ -13086,10 +13099,12 @@
      procedures and registers. Where a requirement has no `auto701` of
      its own, its ISO 27001 source is carried over: documents that serve
      both (their templates list iso27701) stay, the Information Security
-     Policy becomes the Privacy Policy, Stage 1 checklist items that
+     Policy stays (for an ISO 27701 tenant it carries the Clause 5.2
+     privacy commitments; the published Privacy Policy is a notice to
+     the public, not the management-system policy), Stage 1 checklist items that
      count every risk or audit become the privacy-scoped register rules,
      and the ISMS core becomes the PIMS core. */
-  var DOC_701 = { 'infosec-policy': 'privacy-policy-skeleton' };
+  var DOC_701 = {};
   var MD_701 = { '8.2': 'riskReviewed', '8.3': 'riskActioned', '6.1.3 e)': 'riskTreated', '6.1.3 d)': 'soa', '9.2': 'auditDone', '9.1': 'kpis' };
   var MD_SHARED_701 = ['9.3', '6.2', '7.2', '7.5', '10.2', 'A.5.31', 'A.5.19'];
   function autoFor701(src) {
@@ -13202,8 +13217,11 @@
         var rows = (s.training || []).filter(function (t) { return is42 ? t.courseId === AI_TRAINING_COURSE : is701 ? t.courseId === PRIVACY_TRAINING_COURSE : true; });
         return fromCheck(trainingCheckResult(rows, today), is42 ? 'The AI use and oversight course has not been assigned' : is701 ? 'The privacy and personal information course has not been assigned' : 'No training assigned in Checkpoint');
       case 'policyAcknowledged':
-        var title = is42 ? /\bAI Policy\b/i : is701 ? /\bPrivacy Policy\b/i : /Information Security Policy/i;
-        var policyName = is42 ? 'AI Policy' : is701 ? 'Privacy Policy' : 'Information Security Policy';
+        /* ISO 27701: the Information Security Policy carries the Clause 5.2
+           privacy commitments, so acknowledging it counts; an older
+           tenant's Privacy Policy campaign still counts too. */
+        var title = is42 ? /\bAI Policy\b/i : is701 ? /Information Security Policy|\bPrivacy Policy\b/i : /Information Security Policy/i;
+        var policyName = is42 ? 'AI Policy' : 'Information Security Policy';
         var camp = attestationCampaigns((s.attestations || []).filter(function (r) { return title.test(r.docName || ''); }))[0];
         if (!camp) return { st: 'missing', note: 'No acknowledgement campaign for the ' + policyName + ' yet' };
         return camp.pct >= 90 ? { st: 'done', note: camp.acknowledged + ' of ' + (camp.acknowledged + camp.outstanding) + ' staff acknowledged the policy (' + camp.pct + '%)' }

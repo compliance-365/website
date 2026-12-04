@@ -321,7 +321,9 @@ describe('ISO/IEC 27701:2025 as a standalone privacy information management syst
     ['iso27001', 'iso42001'].forEach((fw) => assert.ok(!clauseRequirementsFor(fw, '4.1').some((r) => r.id === 'pii-role'), fw));
     assert.match(clauseRequirementsFor('iso27701', '6.1.2').find((r) => r.id === 'criteria').text, /risks to PII principals/);
     assert.match(clauseRequirementsFor('iso27701', '6.1.3').find((r) => r.id === 'soa').text, /Table A\.1/);
-    assert.deepEqual(clauseRequirementsFor('iso27701', '5.2')[0].auto, { docs: ['privacy-policy-skeleton'] });
+    // 1.229.0: Clause 5.2 is met by the Information Security Policy, which carries
+    // the privacy commitments for an ISO 27701 tenant (not the public privacy notice).
+    assert.deepEqual(clauseRequirementsFor('iso27701', '5.2')[0].auto, { docs: ['infosec-policy'] });
   });
 
   test('shared ISO 27001 sources carry over, scoped to privacy', () => {
