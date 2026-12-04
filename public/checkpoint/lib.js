@@ -17524,9 +17524,9 @@
      When an error comes from a script the page did not load from its own
      origin (most often a browser extension, or a script a proxy or
      add-on injected), the browser hides the detail: the message is just
-     "Script error." with no error object, file or line. That is not a
-     Checkpoint fault we can act on, so it is marked opaque and reported
-     quietly (listed in the owner console, never emailed). Anything with
+     "Script error." with no error object, file or line. That is rarely a
+     Checkpoint fault, so it is marked opaque and the alert email labels
+     it low priority (likely an extension or outside script). Anything with
      real detail keeps it, and its location comes from the event itself,
      never from a stack made up inside the error handler. */
   function describeWindowError(ev, pageOrigin) {

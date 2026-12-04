@@ -1,6 +1,6 @@
 // 1.226.0: "Script error." alerts. A cross-origin error the browser has
 // stripped of detail (usually a browser extension, often in Safari) is
-// reported quietly as window.onerror.opaque and never emailed; real
+// reported as window.onerror.opaque and emailed as low priority; real
 // errors keep their own location instead of one made up in the handler;
 // and a burst of the same error in one tab is one report, not five.
 import { test, describe, after } from 'node:test';
@@ -11,7 +11,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, resolve, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { shapeReport, errorAlertDue, isOpaqueScriptError, explainError, newAlertState } from '../lambda/report-error.js';
+import { shapeReport, errorAlertDue, errorAlertEmail, isOpaqueScriptError, explainError, newAlertState, tabAgeText } from '../lambda/report-error.js';
 
 const require = createRequire(import.meta.url);
 global.window = global.window || {};
@@ -84,15 +84,44 @@ describe('app.js wiring', () => {
 
 describe('the alert Lambda', () => {
   const rep = (o) => shapeReport(Object.assign({ tenantId: T, source: 'window.onerror', message: 'Script error.', stack: '', context: '{"view":"v-start"}', appVersion: '1.221.0' }, o));
-  test('opaque reports are not emailed, from new builds or old ones', () => {
-    assert.equal(isOpaqueScriptError(rep({ source: 'window.onerror.opaque', message: L.describeWindowError({ message: 'Script error.' }, ORIGIN).message })), true);
-    assert.equal(errorAlertDue(rep({ source: 'window.onerror.opaque' }), 0, newAlertState()), false);
-    assert.equal(errorAlertDue(rep(), 0, newAlertState()), false, 'the bare "Script error." an older tab sends');
-    assert.equal(errorAlertDue(rep({ message: 'Script error.  ' }), 0, newAlertState()), false);
+  const opaqueMsg = L.describeWindowError({ message: 'Script error.' }, ORIGIN).message;
+  test('opaque reports are recognised, from new builds and from older tabs', () => {
+    assert.equal(isOpaqueScriptError(rep({ source: 'window.onerror.opaque', message: opaqueMsg })), true);
+    assert.equal(isOpaqueScriptError(rep()), true, 'the bare "Script error." an older tab sends');
+    assert.equal(isOpaqueScriptError(rep({ message: 'x is not a function' })), false);
+    assert.equal(isOpaqueScriptError(rep({ source: 'warn' })), false, 'only the window handler\'s bare message');
   });
-  test('real errors from a client are still emailed', () => {
-    assert.equal(errorAlertDue(rep({ message: 'x is not a function' }), 0, newAlertState()), true);
-    assert.equal(errorAlertDue(rep({ source: 'warn', message: 'Script error.' }), 0, newAlertState()), true, 'only the window handler\'s bare message is filtered');
+  test('opaque reports are still emailed, under the usual limits', () => {
+    const s = newAlertState();
+    assert.equal(errorAlertDue(rep({ source: 'window.onerror.opaque', message: opaqueMsg }), 0, s), true);
+    assert.equal(errorAlertDue(rep({ source: 'window.onerror.opaque', message: opaqueMsg }), 1000, s), false, 'once per 6 hours per client');
+    assert.equal(errorAlertDue(rep(), 0, newAlertState()), true);
+  });
+  test('the opaque email is marked low priority, with tab age and outside scripts', () => {
+    const ctx = JSON.stringify({ view: 'v-start', opaque: true, tabOpenMinutes: 905, otherScripts: ['safari-web-extension:', '<b>x</b>'] });
+    const m = errorAlertEmail(rep({ source: 'window.onerror.opaque', message: opaqueMsg, context: ctx }), { name: 'Compliance365' });
+    assert.match(m.subject, /^Low priority: Compliance365 hit an error in Checkpoint \(Start here\): Script error\. \(likely a browser extension\)$/);
+    assert.match(m.html, /Low priority: Compliance365 hit an error on Start here/);
+    assert.match(m.html, /Likely a browser extension or outside script, not Checkpoint/);
+    assert.match(m.html, /Tab open for<\/td><td[^>]*>15 hours 5 minutes/);
+    assert.match(m.html, /safari-web-extension:, &lt;b&gt;x&lt;\/b&gt;/, 'outside scripts are listed and escaped');
+    assert.doesNotMatch(m.html, /Not clear from the error alone/);
+  });
+  test('an opaque email with no outside scripts says so', () => {
+    const m = errorAlertEmail(rep({ source: 'window.onerror.opaque', message: opaqueMsg, context: '{"view":"v-start","otherScripts":[]}' }), {});
+    assert.match(m.html, /None found on the page/);
+  });
+  test('a real error email is unchanged apart from the tab age', () => {
+    const m = errorAlertEmail(rep({ message: 'x is not a function', context: '{"view":"v-start","tabOpenMinutes":12}' }), { name: 'MineGuard' });
+    assert.match(m.subject, /^MineGuard hit an error/);
+    assert.doesNotMatch(m.html, /Low priority|Outside scripts/);
+    assert.match(m.html, /Tab open for<\/td><td[^>]*>12 minutes/);
+  });
+  test('tab age reads naturally', () => {
+    assert.equal(tabAgeText(1), '1 minute');
+    assert.equal(tabAgeText(60), '1 hour');
+    assert.equal(tabAgeText(1440 * 2 + 61), '2 days 1 hour');
+    assert.equal(tabAgeText(undefined), '');
   });
   test('the owner console wording says what an opaque report means', () => {
     assert.match(explainError('Script error.', 'window.onerror.opaque').seen, /browser extension/);

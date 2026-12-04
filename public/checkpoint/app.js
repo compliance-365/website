@@ -275,9 +275,9 @@ function showModal(opts) {
      and never bubbles here, so every event this sees is a thrown error.
      lib.describeWindowError() reads it: a cross-origin "Script error."
      with no detail (usually a browser extension) is reported as
-     window.onerror.opaque, which the owner console lists but never
-     emails, with the other script origins on the page to help tell what
-     it was. Real errors keep their own stack, or the event's file:line
+     window.onerror.opaque, which the alert email marks as low priority,
+     with the other script origins on the page to help tell what it
+     was. Real errors keep their own stack, or the event's file:line
      when there is no error object, never a stack made up here. */
   window.addEventListener('error', function (e) {
     var d = window.CheckpointLib.describeWindowError(e, location.origin);
