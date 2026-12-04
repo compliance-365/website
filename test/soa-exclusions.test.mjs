@@ -84,7 +84,7 @@ describe('documents', () => {
     assert.equal(Lib.statementApplies(st, { __excluded: { 'A.7.1': true } }), true);
     assert.equal(Lib.statementApplies(st, { __excluded: { 'A.7.1': true, 'A.7.2': true } }), false);
     assert.equal(Lib.statementApplies(st, {}), true);
-    assert.match(templates, /whenApplicable: \['A\.7\.2'\],\n        rule: 'Visitors to secured areas/);
+    assert.match(templates, /whenApplicable: \['A\.7\.2'\],\n        label: 'Visitors',\n        rule: 'Visitors to secured areas/);
   });
   test('the premises question is asked', () => {
     assert.match(templates, /key: 'orgPremises', label: 'Does the organisation have premises of its own\?'/);

@@ -129,55 +129,68 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Managed as a continuous programme',
         rule: 'Information security is managed as a continuous programme, with a named executive sponsor accountable for the management system as a whole.',
         because: 'Without a single accountable owner, security decisions default to whoever happens to notice, and gaps between teams stay unowned indefinitely.'
       },
       {
+        label: 'Risk management',
         rule: 'Risks to information are identified, assessed and treated through a documented risk register, reviewed {{cadence:risk-review}} and whenever there is significant change.',
         because: 'A register that is written once and never revisited describes the organisation as it was, not as it is, and is worse than none because it looks like control.'
       },
       {
+        label: 'Security awareness training',
         rule: 'Every employee and contractor completes security awareness training before being granted system access, with refresher training {{cadence:awareness}}.',
         because: 'Most successful attacks arrive through a person, so awareness is a control in its own right rather than an administrative formality.'
       },
       {
+        label: 'Least privilege access',
         rule: 'Access to systems and data follows the principle of least privilege, granted per role and reviewed on a regular cycle.',
         because: 'It bounds the damage from any single compromised account, and access accumulates silently through role changes unless something forces a review.'
       },
       {
+        label: 'Reporting incidents',
         rule: 'Security incidents are reported through the defined incident response process the moment they are suspected — reporting early is never penalised.',
         because: 'The gap between an incident and a near-miss is almost always how quickly someone spoke up, and a culture that punishes reports simply stops receiving them.'
       },
       {
+        label: 'Policy review',
         rule: 'This policy, and every subordinate policy it references, is reviewed by management {{cadence:document-review}}, or sooner after a material change to the business or its risk profile.',
         because: 'A policy describing an organisation that no longer exists cannot direct behaviour, and stale documented information is a finding in its own right.'
       },
       {
+        label: 'Purpose of the ISMS',
         rule: 'The ISMS exists to protect the confidentiality, integrity and availability of the organisation’s information by identifying, analysing, evaluating and treating the risks to it. This policy is appropriate to the purpose of the organisation and to the information it holds, and provides the framework for setting information security objectives in support of that aim: each is measurable, owned, dated and reviewed at management review, as described in the Information Security Objectives & Metrics.',
         because: 'ISO/IEC 27001 Clause 5.2 a) and b): the policy must fit the organisation and give the framework its objectives are set within. The current objectives are: {{register:objectives}}.'
       },
       {
+        label: 'Meeting requirements',
         rule: 'The organisation commits to satisfying the requirements that apply to its information security: legal, regulatory and contractual obligations and the requirements of its interested parties.',
         because: 'Clause 5.2 c) requires this commitment in the policy itself.'
       },
       {
+        label: 'Continual improvement',
         rule: 'The organisation commits to the continual improvement of the information security management system.',
         because: 'Clause 5.2 d) requires this commitment in the policy itself; Clause 10.1 is where it is carried out.'
       },
       {
+        label: 'Leadership',
         rule: 'Top management demonstrates leadership of the ISMS: it ensures this policy and the objectives are compatible with the organisation’s strategic direction; integrates the ISMS requirements into the organisation’s processes; provides the resources needed; communicates why effective information security and conformity with the ISMS matter; ensures the ISMS achieves its intended outcomes; directs and supports the people who contribute to it; promotes continual improvement; and supports other managers to demonstrate leadership in their areas.',
         because: 'Clause 5.1 a) to h) list what top management must do; an auditor tests each by interview and by the records of management review.'
       },
       {
+        label: 'Resources',
         rule: 'The resources needed to establish, implement, maintain and continually improve the ISMS (people, time, budget, tools and external expertise) are determined and provided, and are reviewed at each management review.',
         because: 'Clause 7.1 requires the resources to be determined and provided, not assumed.'
       },
       {
+        label: 'Communicating this policy',
         rule: 'This policy is available as documented information, communicated within the organisation (every person in scope acknowledges it), and made available to interested parties, such as customers and auditors, on request as appropriate.',
         because: 'Clause 5.2 e) to g): a policy nobody has seen does not direct anyone.'
       },
       {
         requiresFw: 'iso27701',
+        label: 'Privacy policy for ISO 27701',
         rule: 'This policy is also the organisation\u2019s privacy policy for its privacy information management system (ISO/IEC 27701). It covers the processing of personal information within the scope, where the organisation acts {{register:piiRole}}. The organisation commits to satisfying the privacy requirements that apply to that processing (privacy law, contracts and the expectations of the people the information is about), provides the framework for setting privacy objectives alongside its information security objectives, and commits to the continual improvement of the privacy information management system.',
         because: 'ISO/IEC 27701:2025 Clause 5.2 requires a privacy policy with these commitments. Keeping it in this policy means one document, approved once. The published Privacy Policy is a notice to the public and does not replace it.'
       }
@@ -231,31 +244,38 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Business use of systems',
         rule: 'Organisational systems and accounts are provided for business use; incidental personal use is permitted where it does not interfere with work, consume significant resources, or introduce risk.',
         because: 'A blanket ban on personal use is universally ignored, which teaches people that the policy as a whole is optional.'
       },
       {
+        label: 'Where data is stored',
         rule: 'Organisational data is stored and shared only in approved systems, never in personal cloud storage, personal email, or unmanaged removable media.',
         because: 'Only approved systems carry the organisation\'s access controls, logging and retention — and only they can be searched or purged when that is legally required.'
       },
       {
+        label: 'Approved software and services',
         rule: 'Software, browser extensions and online services are installed or adopted only where approved; new tools handling organisational data are assessed before use, not after.',
         because: 'An unassessed service is an undisclosed supplier relationship, and browser extensions in particular hold broad access to everything the browser can see.'
       },
       {
+        label: 'Credentials and accounts',
         rule: 'Credentials are never shared, and no one shares an account with another person.',
         because: 'A shared login makes every action unattributable, which removes both the deterrent and the ability to show that a specific person did not do something.'
       },
       {
+        label: 'Device care',
         rule: 'Devices are locked when unattended, kept current with organisational updates, and reported immediately if lost or stolen.',
         because: 'A remote wipe is only useful in the window before someone else has had time with the device.'
       },
       {
+        label: 'Security controls',
         rule: 'Users must not attempt to bypass, disable or test security controls without explicit authorisation.',
         because: 'Well-intentioned testing is indistinguishable from an attack in the logs, and consumes the response capacity a real incident would need.'
       },
       {
         when: { orgAiUse: ['tools', 'builds'] },
+        label: 'AI tools',
         rule: 'Only AI tools approved by the organisation are used with organisational information, and confidential or personal information is not entered into public AI services.',
         because: 'Information typed into a public AI tool may be retained and used by its provider, outside the organisation’s control.'
       }
@@ -300,46 +320,57 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Least privilege',
         rule: 'Access is granted on the principle of least privilege and need-to-know, requested and approved before provisioning — never after.',
         because: 'Access granted first and reviewed later is almost never reviewed, and retrospective approval records a decision that was not actually made.'
       },
       {
+        label: 'Privileged roles',
         rule: 'Privileged (administrative) roles are held by as few named people as the work needs, using separate administrator accounts where practical, and activated for a limited time through Microsoft Entra Privileged Identity Management where the licence includes it, rather than held as standing rights.',
         because: 'A standing administrative account is valuable to an attacker continuously; an activated one is valuable only during the window it is in use.'
       },
       {
+        label: 'Multi-factor authentication',
         rule: 'Multi-factor authentication is required on every account, with no standing exceptions for legacy or service accounts capable of supporting it.',
         because: 'A password alone is one leaked breach corpus away from being public, and exceptions are precisely where attackers look first.'
       },
       {
+        label: 'Access reviews',
         rule: 'Access rights are formally reviewed {{cadence:access-review}}, and immediately on role change or termination; each review is recorded with the accounts confirmed or removed.',
         because: 'Entitlements accumulate silently as people move around, and a leaver\'s live account is the single most exploitable artefact an organisation leaves lying about.'
       },
       {
+        label: 'No shared accounts',
         rule: 'Shared or generic accounts are not used for individual access; every action taken on a system must be attributable to a named person.',
         because: 'Attribution is what makes logging useful — and it is what allows someone to demonstrate that an action was not theirs.'
       },
       {
+        label: 'Guest access',
         rule: 'Guest access to Microsoft 365 resources is time-limited, reviewed periodically, and removed the moment it is no longer required.',
         because: 'Guest access outlives the project that justified it by default, leaving external parties holding access nobody remembers granting.'
       },
       {
+        label: 'Identity lifecycle',
         rule: 'Every identity is created only against an approved request for a named person, changed when their role changes, and disabled on the day they leave; accounts unused for {{cadence:dormant-account}} are reviewed and disabled if not needed.',
         because: 'Identity lifecycle is where access goes wrong quietly: accounts created informally and never removed outlive everyone who remembers why they exist.'
       },
       {
+        label: 'Passwords',
         rule: 'Passwords are long passphrases that are not reused across services and are stored only in an approved password manager; administrators use phishing-resistant authentication (passkeys or security keys), and temporary credentials are changed at first use.',
         because: 'Authentication information is the key to every other control, and phishing-resistant methods remove the attack that defeats most other multi-factor methods.'
       },
       {
+        label: 'Emergency (break-glass) accounts',
         rule: 'At least one emergency (break-glass) administrator account is kept for when normal sign-in fails: cloud-only, with a long credential held securely offline, its sign-ins alerted, and its use tested and recorded as part of each access review.',
         because: 'Without a tested way back in, a misconfigured sign-in policy or a lost authenticator locks the organisation out of its own tenant.'
       },
       {
+        label: 'Source code and production access',
         rule: 'Access to source code repositories, production environments and powerful administrative tools is restricted to named people who need it, and included in every access review.',
         because: 'These are the paths by which a single compromised account can change the product or reach every customer’s data.'
       },
       {
+        label: 'Separation of duties',
         rule: 'Conflicting duties are separated: no one person can request, approve and carry out a sensitive change on their own. Where the organisation is too small to separate them, the activity is logged and reviewed by someone else.',
         because: 'Segregation stops one mistake or one bad actor going unnoticed; independent review of the log is the accepted substitute when headcount does not allow it.'
       }
@@ -389,34 +420,42 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Reporting',
         rule: 'All suspected security incidents are reported immediately through the defined channel, regardless of certainty or perceived severity.',
         because: 'Triage requires the report to exist; a threshold applied by the person who noticed filters out precisely the ambiguous cases that matter most.'
       },
       {
+        label: 'Triage and ownership',
         rule: 'Incidents are triaged and categorised by severity on receipt, with a defined owner assigned to each.',
         because: 'An incident without a named owner is an incident everyone assumes someone else is handling.'
       },
       {
+        label: 'Containment first',
         rule: 'Containment takes priority over investigation: affected accounts are disabled, sessions revoked and access removed before root cause is established.',
         because: 'Every minute spent understanding an active compromise before stopping it is a minute the attacker keeps using.'
       },
       {
+        label: 'Preserving evidence',
         rule: 'Evidence is preserved before remediation where practicable — logs, messages and affected files are captured rather than deleted.',
         because: 'Remediation routinely destroys the only record of what happened, and both the assessment and any notification obligation depend on it.'
       },
       {
+        label: 'Escalation',
         rule: 'Incidents meeting the defined threshold are escalated to management, and where personal information is involved, assessed against the applicable breach-notification obligations without delay.',
         because: 'Notification clocks start at suspicion rather than confirmation, so time spent deciding whether to start the assessment is time already on the clock.'
       },
       {
+        label: 'Notification obligations',
         rule: 'Every external notification obligation the organisation is subject to is identified in this plan before an incident occurs, recording for each one its recipient, its trigger and its deadline. The obligations that apply here arise under: {{regulatory}}. Where an obligation sets a fixed deadline, that deadline runs from the point of becoming aware, not from confirmation, classification or the completion of any investigation.',
         because: 'The shortest of these deadlines is routinely measured in hours, and an organisation discovering mid-incident which regulator it owes what has already spent the part of the window that mattered. Recording them in advance turns a research task into a lookup.'
       },
       {
+        label: 'Control weaknesses',
         rule: 'A material information security control weakness the organisation expects it will not be able to remediate in a timely manner is notified to the relevant regulator on its own deadline, independently of whether any incident has occurred.',
         because: 'This obligation is triggered by an unfixable weakness rather than by an event, so a plan organised entirely around incidents will never fire it — which is precisely why it is the one most often missed.'
       },
       {
+        label: 'Post-incident review',
         rule: 'Every incident is reviewed after closure, with lessons recorded and corrective actions raised where a control failed.',
         because: 'An incident that produces no change is one the organisation has paid for and learned nothing from.'
       }
@@ -482,38 +521,47 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Recovery objectives',
         rule: 'Critical business processes and the systems supporting them are identified, with a recovery time objective and recovery point objective agreed for each.',
         because: 'Without agreed targets, recovery priorities are decided during the incident by whoever is loudest, and everything is claimed as critical.'
       },
       {
+        label: 'Backups',
         rule: 'Backups are taken on a defined schedule, held with at least one copy isolated from the production environment, and encrypted at rest.',
         because: 'Ransomware deliberately targets reachable backups, so a backup an attacker can also reach is not a backup.'
       },
       {
+        label: 'Restore testing',
         rule: 'Backup restoration is tested {{cadence:backup-restore}}, and after any significant change to the backup arrangement, with the test result recorded.',
         because: 'Backup jobs report success on backups that cannot actually be restored, and restoration is the only step that proves otherwise.'
       },
       {
+        label: 'Exercising the plan',
         rule: 'The continuity and recovery plan is exercised {{cadence:bcp-test}}, including the communication and decision-making steps, not only the technical restore.',
         because: 'Most recovery failures are coordination failures rather than technical ones, and only an exercise that includes people surfaces them.'
       },
       {
+        label: 'Emergency contacts',
         rule: 'Emergency contact details, escalation paths and recovery instructions are maintained somewhere accessible when primary systems are unavailable.',
         because: 'A recovery plan stored only in the system that is down is not available at the moment it is needed.'
       },
       {
+        label: 'Third-party dependencies',
         rule: 'Recovery dependencies on third parties are documented, with the supplier\'s own commitments and contact routes recorded alongside.',
         because: 'Recovery targets that assume a supplier will respond faster than their contract requires are aspirations, not plans.'
       },
       {
+        label: 'Backup coverage',
         rule: 'Backups cover every critical data set, including data held in Microsoft 365 and other SaaS applications and the source code of any software the organisation develops; a provider’s retention or recycle bin is not treated as a backup.',
         because: 'Cloud services keep data available, but they do not protect it from deletion, ransomware or a compromised account, and the restore you need is usually the one nobody set up.'
       },
       {
+        label: 'Security during disruption',
         rule: 'Information security is maintained during a disruption: security controls stay in force unless the continuity plan says otherwise, and any temporary relaxation is approved, time-limited and reversed once normal operation resumes.',
         because: 'Disruption is when attackers and mistakes thrive, and a control switched off to restore service is easy to forget to switch back on.'
       },
       {
+        label: 'Capacity monitoring',
         rule: 'The capacity of critical services (storage, licences, compute and service limits) is monitored, with alerts before limits are reached and capacity planned for known growth.',
         because: 'Running out of capacity is an availability incident, and one that monitoring nearly always makes avoidable.'
       }
@@ -561,34 +609,42 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Assessing suppliers',
         rule: 'Suppliers with access to organisational data or systems are risk-assessed before onboarding, proportionate to the sensitivity of the data and the criticality of the service.',
         because: 'The assessment can influence the contract only while the contract is still being negotiated.'
       },
       {
+        label: 'Contract terms',
         rule: 'Security and, where relevant, data protection obligations are set out in the contract before any data is shared.',
         because: 'Without contractual obligations there is no basis to require anything of the supplier, including telling us when something goes wrong.'
       },
       {
+        label: 'Supplier register',
         rule: 'A register of suppliers is maintained, recording what data each can access, their criticality, and the date of their last review.',
         because: 'An organisation that cannot list who holds its data cannot assess the impact of any supplier breach, or answer the question at audit.'
       },
       {
+        label: 'Supplier reviews',
         rule: 'Critical and high-criticality suppliers are reviewed {{cadence:supplier-review}}, including any certifications, assurance reports or questionnaire responses they provide.',
         because: 'A supplier\'s security posture at onboarding says nothing about their posture three years and one acquisition later.'
       },
       {
+        label: 'Incident notification',
         rule: 'Suppliers are required to notify the organisation of security incidents affecting its data without undue delay.',
         because: 'Our own notification obligations can be triggered by their breach, and we cannot meet a deadline we learn about late.'
       },
       {
+        label: 'Ending a supplier relationship',
         rule: 'On termination, supplier access is revoked and the return or deletion of organisational data is confirmed.',
         because: 'Access and data both persist by default after a relationship ends unless someone explicitly closes them out.'
       },
       {
+        label: 'Subcontractors',
         rule: 'Suppliers that process organisational data are required to apply equivalent security requirements to their own subcontractors and subprocessors, and to notify the organisation before adding or changing any that will handle its data.',
         because: 'Most supply-chain incidents arrive through a supplier’s supplier; the organisation cannot assess a party it does not know exists.'
       },
       {
+        label: 'Changes to a supplier',
         rule: 'Changes to a supplier’s service, ownership, hosting location or security posture are assessed for their effect on the organisation before they are accepted.',
         because: 'A supplier assessed once and never again is assessed against a service that may no longer exist in that form.'
       }
@@ -632,34 +688,42 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Classification scheme',
         rule: 'All information is classified according to the organisation\'s classification scheme, based on the impact of its unauthorised disclosure, modification or loss.',
         because: 'Protection proportionate to impact is the only way to apply strong controls where they matter without applying them everywhere, which is unaffordable and unfollowed.'
       },
       {
+        label: 'Applying classification',
         rule: 'Classification is applied at creation by the person creating the information, and reviewed when its sensitivity materially changes.',
         because: 'Nobody is better placed to judge sensitivity than the author, and retrospective classification of an existing estate rarely happens.'
       },
       {
+        label: 'Handling rules',
         rule: 'Handling rules — storage, sharing, transmission, retention and disposal — are defined for each classification level and applied accordingly.',
         because: 'A classification with no handling consequence is a label, not a control.'
       },
       {
+        label: 'Sensitivity labels',
         rule: 'Where sensitivity labels are available in Microsoft 365, they are used to enforce protection technically rather than relying on user behaviour alone.',
         because: 'Technical enforcement travels with the file and keeps working after the author has forgotten it exists.'
       },
       {
+        label: 'Retention',
         rule: 'Information is retained only as long as there is a business or legal requirement, then securely deleted or de-identified.',
         because: 'Data held past its purpose carries all of the breach risk and none of the value, and is disclosable in a breach regardless.'
       },
       {
+        label: 'Disposal',
         rule: 'Physical and electronic disposal uses methods appropriate to the classification, with secure destruction for anything above the lowest level.',
         because: 'Discarded media and paper are among the least defended and most easily obtained sources of organisational data.'
       },
       {
+        label: 'Data loss prevention',
         rule: 'Data loss prevention is used where the platform allows it to detect and block sensitive information leaving through email, sharing links or endpoints, and its alerts are reviewed.',
         because: 'Classification tells people how to handle information; data loss prevention catches the occasions when they do not.'
       },
       {
+        label: 'Masking and de-identification',
         rule: 'Where personal or sensitive information is used outside the system that holds it, for reporting, analytics, support or testing, it is masked, pseudonymised or de-identified unless the full data is genuinely required.',
         because: 'Every extra copy of identifiable data is another place it can leak from; most uses do not need the identifiable version.'
       }
@@ -705,55 +769,68 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Security by design',
         rule: 'Security requirements are defined at design time, and significant changes are threat-modelled before implementation.',
         because: 'Design flaws cannot be patched out later without rework, unlike implementation bugs.'
       },
       {
+        label: 'Code review',
         rule: 'All code is peer-reviewed before merge, with the review explicitly covering security-relevant changes such as authentication, authorisation and data handling.',
         because: 'A second reader catches the assumptions the author could not see, which is exactly where authorisation bugs live.'
       },
       {
+        label: 'Secrets management',
         rule: 'Secrets, credentials and keys are never committed to source control; they are held in an approved secrets store and rotated on a defined schedule.',
         because: 'Repository history is effectively permanent, so a committed secret must be treated as disclosed even after it is deleted.'
       },
       {
+        label: 'Dependencies',
         rule: 'Dependencies are inventoried and scanned for known vulnerabilities, with a defined timeframe for remediating findings by severity.',
         because: 'Most of the code in a modern application is somebody else\'s, and its vulnerabilities become ours on the day they are published.'
       },
       {
+        label: 'Separate environments',
         rule: 'Development, test and production environments are separated, and production data is not used in lower environments without de-identification.',
         because: 'Lower environments are consistently less protected and more widely accessible, so live data placed there quietly increases exposure.'
       },
       {
+        label: 'Controlled deployment',
         rule: 'Changes are deployed through a controlled pipeline with an auditable record of what was released, by whom, and when.',
         because: 'Recovering from a bad release requires knowing exactly what changed, and attributing a change is a control in its own right.'
       },
       {
+        label: 'Secure coding standard',
         rule: 'Developers follow a defined secure coding standard, based on the OWASP Top 10 and Application Security Verification Standard, covering input validation, authentication, session and error handling, and the use of approved libraries.',
         because: 'A standard is what code review checks against; without one, “secure” means whatever the reviewer happens to remember.'
       },
       {
+        label: 'Repository access',
         rule: 'Access to source code repositories is limited to named individuals, protected by multi-factor authentication and branch protection, and included in each access review.',
         because: 'Source code is both intellectual property and a map of the product’s weaknesses; write access to it is write access to production.'
       },
       {
+        label: 'Security testing',
         rule: 'Security testing is part of every release: automated static analysis and dependency scanning in the pipeline, security-focused testing of significant changes, and independent penetration testing of internet-facing services at an interval proportionate to their risk and before major releases. Findings are fixed before release according to their severity.',
         because: 'Testing before release is far cheaper than finding the same flaw in production, and an independent test is the evidence customers and auditors ask for.'
       },
       {
+        label: 'Product changes',
         rule: 'Changes to the product follow the Change Management Policy: reviewed, tested, approved and deployed through the controlled pipeline, with the ability to roll back.',
         because: 'Release discipline is where secure development becomes observable, and an unrecorded change cannot be investigated afterwards.'
       },
       {
         when: { orgDevelops: ['outsourced'] },
+        label: 'Outsourced development',
         rule: 'Outsourced development is governed by a written agreement covering secure coding, confidentiality, intellectual property ownership, vulnerability notification and the return or deletion of code and data at the end of the engagement. External developers use named, least-privilege accounts, their work is reviewed and tested exactly as in-house work is, and their access is removed when the engagement ends.',
         because: 'An external developer has the same reach into the product as an employee, but sits outside the organisation’s day-to-day oversight; the contract and the access model are what close that gap.'
       },
       {
+        label: 'Test data',
         rule: 'Personal or confidential production data is not copied into development or test. Where realistic data is genuinely needed, it is masked or de-identified first, and its use is approved and recorded.',
         because: 'Test environments are less protected than production by design, so real data placed there is exposed by design too.'
       },
       {
+        label: 'Testing live systems',
         rule: 'Security testing and audit activity against live systems is planned and authorised in advance, scheduled to minimise disruption, and limited to read-only access wherever possible.',
         because: 'A test that takes production down, or an auditor’s tool left with broad access, creates the incident the test was meant to prevent.'
       }
@@ -803,26 +880,32 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Approved AI tools',
         rule: 'Only approved AI tools are used for work, and new AI tools or newly-enabled AI features are raised for assessment before organisational data is placed in them.',
         because: 'The organisation cannot assess, secure or answer for a system it does not know exists, and AI features increasingly arrive switched on inside already-approved products.'
       },
       {
+        label: 'What not to enter',
         rule: 'Personal information, confidential information, credentials and unreleased commercial information are not entered into AI tools that have not been assessed and contracted for that purpose.',
         because: 'Submission to an external service is a disclosure to that service, and consumer tiers commonly retain input or use it for training.'
       },
       {
+        label: 'Checking AI output',
         rule: 'AI output is verified before it is relied on, published, or used to support a decision — the user remains the author and is accountable for the result.',
         because: 'Models produce plausible text rather than true text, and state fabricated facts in the same confident tone as established ones.'
       },
       {
+        label: 'Decisions about people',
         rule: 'AI is not used as the sole basis for a decision that materially affects an individual; a person with authority to reach a different conclusion reviews it.',
         because: 'Accountability for an outcome cannot be delegated to a system, and a review nobody has time to perform properly is not a review.'
       },
       {
+        label: 'Disclosure',
         rule: 'Where AI has materially contributed to work provided to a client or published externally, that is disclosed where the client or the context requires it.',
         because: 'Undisclosed AI involvement damages trust disproportionately when it is discovered rather than declared.'
       },
       {
+        label: 'AI system register',
         rule: 'AI tools in use are recorded in the organisation\'s AI system register, with their purpose, the data they touch and their owner.',
         because: 'The register is what makes every other control here enforceable, and it is the first thing an assessor asks to see.'
       }
@@ -875,44 +958,54 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Collection',
         rule: 'Personal information is only collected for a clearly identified, lawful purpose, and only the information reasonably necessary for that purpose is collected.',
         because: 'Every field collected is one to secure, retain, disclose in a breach and account for later; "it might be useful" is not a purpose.'
       },
       {
+        label: 'Notice at collection',
         rule: 'Individuals are told, at or before the point of collection, what personal information is collected, why, and how to contact the organisation about it.',
         because: 'Transparency at collection is what makes every later use defensible, and it cannot be applied retrospectively.'
       },
       {
+        label: 'Use and disclosure',
         rule: 'Personal information is not used or disclosed for a purpose other than the one it was collected for, without consent or another lawful basis.',
         because: 'Purpose creep is the most common privacy failure, and it happens gradually through reasonable-seeming individual decisions.'
       },
       {
+        label: 'Access and correction',
         rule: 'Individuals may ask to access or correct the personal information the organisation holds about them. Requests are answered within a reasonable period, free of charge for correction, and any refusal is explained in writing with how to complain.',
         because: 'APPs 12 and 13 give these rights, and the OAIC treats 30 days as the benchmark for a reasonable period. The Privacy Act gives no general right to have information deleted, so this statement does not promise one; where the organisation does delete on request, it says so here.'
       },
       {
+        label: 'Retention',
         rule: 'Personal information is retained only for as long as necessary for the purpose it was collected, then securely destroyed or de-identified.',
         because: 'Data held past its purpose carries all of the breach exposure and none of the value.'
       },
       {
+        label: 'Data breaches',
         rule: 'Any suspected or confirmed breach involving personal information is assessed against notification obligations without delay.',
         because: 'Assessment clocks run from suspicion, not confirmation, so time spent deciding whether to start is time already spent.'
       },
       {
+        label: 'Privacy obligations',
         rule: 'The privacy obligations this organisation operates under include: {{regulatory}}. The specific personal-information categories collected, and every third party they are disclosed to, must be listed here before this policy is published externally.',
         because: 'A published privacy statement is a representation the organisation can be held to, so a generic one is a promise nobody has checked it keeps.'
       },
       {
+        label: 'What this policy covers',
         rule: 'This policy states: the kinds of personal information the organisation collects and holds; how it collects and holds it; the purposes for which it collects, holds, uses and discloses it; how an individual can access and seek correction of it; how an individual can complain about a breach of the Australian Privacy Principles and how the organisation will deal with the complaint; and whether it is likely to disclose personal information to overseas recipients and, if practicable, the countries they are in. [To be completed: the kinds of personal information, how it is collected and held, the purposes, and the overseas countries]',
         because: 'APP 1.4 lists what an APP privacy policy must contain. A policy missing one of these items does not comply, however well the rest is written.',
         requiresFw: 'privacyact'
       },
       {
+        label: 'Automated decisions',
         rule: 'Where a computer program uses personal information to make, or substantially make, a decision that could significantly affect an individual’s rights or interests, this policy says which kinds of personal information are used, which kinds of decisions are made solely by the program, and which kinds of decisions the program does something substantially and directly related to making. [To be completed: the automated decisions the organisation makes; if it makes none, delete this statement]',
         because: 'APP 1.7 to 1.9, added by the Privacy and Other Legislation Amendment Act 2024, apply from 10 December 2026. They cover decisions made by any computer program, including rules-based software, not only AI.',
         requiresFw: 'privacyact'
       },
       {
+        label: 'Availability',
         rule: 'This policy is available free of charge, on the organisation’s website, and in another form on request.',
         because: 'APP 1.5 and 1.6 require the policy to be available free of charge and in an appropriate form.',
         requiresFw: 'privacyact'
@@ -957,26 +1050,32 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Encryption',
         rule: 'Information classified above the lowest level is encrypted at rest and in transit using current, industry-accepted algorithms and key lengths.',
         because: 'Encryption is the last control standing when physical or access controls fail, and it is what determines whether a loss is reportable.'
       },
       {
+        label: 'Full-disk encryption',
         rule: 'All organisational endpoints and removable media use full-disk encryption.',
         because: 'A lost unencrypted device is a disclosure of everything on it; an encrypted one is usually a hardware replacement.'
       },
       {
+        label: 'Key management',
         rule: 'Cryptographic keys, certificates and secrets are generated, stored and rotated through approved key management, never held in documents, code or messages.',
         because: 'A key held somewhere convenient is a key held somewhere copyable, and its exposure invalidates the encryption it protects.'
       },
       {
+        label: 'Deprecated algorithms',
         rule: 'Deprecated protocols and algorithms are disabled, and the estate is reviewed against current guidance whenever this policy is reviewed.',
         because: 'Cryptography degrades over time as attacks improve, so a configuration that was strong at deployment silently becomes weak.'
       },
       {
+        label: 'Certificates',
         rule: 'Certificate expiry is monitored and renewal planned ahead of time.',
         because: 'An expired certificate is an outage that also trains users to click through security warnings.'
       },
       {
+        label: 'Encryption of personal information',
         rule: 'Where encryption is used to protect personal information, the arrangement is recorded so it can be relied on when assessing a breach.',
         because: 'Effective encryption can be the difference between a breach that must be notified and one that need not be, but only if it can be evidenced.'
       }
@@ -1020,34 +1119,42 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'What is logged',
         rule: 'Security-relevant events — authentication, privilege use, configuration change and data access — are logged across systems holding or processing organisational information.',
         because: 'These four categories are what an investigation actually reconstructs an incident from; anything not logged is unknowable afterwards.'
       },
       {
+        label: 'Log retention and protection',
         rule: 'Logs are retained for a defined period appropriate to the system and any legal or contractual requirement, and protected against alteration and deletion.',
         because: 'Intrusions are frequently discovered months after the fact, and a log an attacker can edit proves nothing.'
       },
       {
+        label: 'Microsoft 365 audit logging',
         rule: 'Unified audit logging is enabled across the Microsoft 365 tenant and is not disabled without documented approval.',
         because: 'It is off or partial by default in some configurations, and its absence is only discovered at the point it is needed.'
       },
       {
+        label: 'Alerts',
         rule: 'Alerts are configured for defined high-risk events and are triaged within a defined timeframe, with the outcome recorded.',
         because: 'An alert nobody acts on is worse than no alert, because it creates a documented record that the organisation was told and did nothing.'
       },
       {
+        label: 'Administrator activity',
         rule: 'Administrator and privileged activity is logged and reviewed independently of the administrators themselves.',
         because: 'Self-review by the people with the most capability to cause or conceal harm is not a control.'
       },
       {
+        label: 'Limits on monitoring',
         rule: 'Monitoring is directed at systems and security events; it is not used for general surveillance of individuals, and any monitoring of personal data respects the applicable privacy obligations.',
         because: 'Monitoring that exceeds its stated purpose is both a privacy problem and the fastest way to lose the goodwill the reporting culture depends on.'
       },
       {
+        label: 'Clock synchronisation',
         rule: 'System clocks are synchronised to an authoritative time source, so that events can be correlated reliably across systems and providers.',
         because: 'An investigation that cannot put events from different systems in order cannot establish what happened.'
       },
       {
+        label: 'Log review',
         rule: 'Security logs and alerts are reviewed {{cadence:log-review}} by a named person, the review is recorded, and anything significant is raised as an incident or action.',
         because: 'Logs that are collected but never read provide evidence only after the fact, and only if someone thinks to look.'
       }
@@ -1091,30 +1198,37 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Supported versions and patching',
         rule: 'Operating systems, applications and firmware are kept on supported versions and patched on a defined schedule.',
         because: 'An unsupported version receives no security fixes at all, so its known vulnerabilities are permanent.'
       },
       {
+        label: 'Remediation timeframes',
         rule: 'Vulnerabilities are remediated within timeframes set by severity, counted from when the finding is raised: Critical {{within:remediation-critical}}, High {{within:remediation-high}}, Medium {{within:remediation-medium}} and Low {{within:remediation-low}}. A critical vulnerability with a known exploit is patched {{within:patch-exploit}} of the fix being published, and critical vulnerabilities in internet-facing systems are treated as urgent.',
         because: 'Exploitation of a published critical vulnerability typically begins within days, and internet-facing systems are found by automated scanning almost immediately.'
       },
       {
+        label: 'Vulnerability scanning',
         rule: 'The estate is scanned or assessed for known vulnerabilities on a recurring basis, with results tracked to closure.',
         because: 'A finding that is identified but not tracked is indistinguishable from one that was never found, except that the organisation is now on record as having known.'
       },
       {
+        label: 'Managed deployment',
         rule: 'Patches are applied through managed deployment rather than left to individual users where the platform allows it.',
         because: 'Voluntary patching produces a long tail of unpatched devices, and one is enough.'
       },
       {
+        label: 'Emergency patches',
         rule: 'Emergency patches for actively exploited vulnerabilities may bypass the normal change window, with the change recorded retrospectively.',
         because: 'The normal change process is designed for planned risk, and applying it unchanged to active exploitation costs more than it protects.'
       },
       {
+        label: 'Systems that cannot be patched',
         rule: 'Systems that cannot be patched are isolated, compensated for, and scheduled for replacement.',
         because: 'An unpatchable system does not stop being exploitable because patching it is inconvenient.'
       },
       {
+        label: 'Secure configuration',
         rule: 'Secure configuration baselines are defined for endpoints, Microsoft 365 and any cloud infrastructure; configuration is checked against them regularly (for example by Checkpoint’s posture scan) and drift is corrected or recorded as an accepted exception.',
         because: 'Most breaches exploit a setting rather than a missing patch, and a baseline is what makes a setting checkable.'
       }
@@ -1158,26 +1272,32 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Endpoint protection',
         rule: 'Endpoint protection is deployed on all organisational devices, kept current, and configured so that users cannot disable it.',
         because: 'Protection a user can turn off is protection that will be turned off during exactly the task that most needed it.'
       },
       {
+        label: 'Application control',
         rule: 'Application control is used where the platform supports it, so that only approved software executes.',
         because: 'Preventing unapproved code from running stops entire classes of attack that detection-based controls only catch after execution.'
       },
       {
+        label: 'Office macros',
         rule: 'Office macros from the internet are blocked, with exceptions granted only where there is a genuine business need and the source is trusted.',
         because: 'Macro-enabled documents remain one of the most durable initial-access techniques precisely because the prompt looks routine.'
       },
       {
+        label: 'Investigating detections',
         rule: 'Malware detections are logged, triaged and investigated rather than only cleaned.',
         because: 'A detection is evidence of an attempt that reached the endpoint, which says something about the controls in front of it.'
       },
       {
+        label: 'Web and email filtering',
         rule: 'Web and email filtering is applied to reduce exposure to known-malicious content before it reaches the user.',
         because: 'Removing the message is more reliable than expecting every recipient to make the right judgement every time.'
       },
       {
+        label: 'Removable media',
         rule: 'Removable media use is restricted and, where permitted, scanned.',
         because: 'Removable media bypasses network-level controls entirely by design.'
       }
@@ -1221,26 +1341,32 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Background checks',
         rule: 'Background verification proportionate to the role is completed before access to organisational information is granted.',
         because: 'Checks completed after access has been granted cannot influence the decision they exist to inform.'
       },
       {
+        label: 'Terms of employment',
         rule: 'Employment terms and contractor agreements set out information security responsibilities and confidentiality obligations that survive termination.',
         because: 'Without a contractual basis there is no enforceable obligation, and the risk from a departing individual persists well beyond their last day.'
       },
       {
+        label: 'Awareness training',
         rule: 'Security awareness training is completed at induction, before or immediately on being granted access, and refreshed {{cadence:awareness}}.',
         because: 'The riskiest period is the first weeks, when someone has access, does not yet know the norms, and is inclined to say yes to requests.'
       },
       {
+        label: 'Role change and termination',
         rule: 'A defined process governs role change and termination: access is amended or revoked, assets returned, and obligations reconfirmed.',
         because: 'Leavers and movers are the most common source of orphaned access, and orphaned access is unattributable by definition.'
       },
       {
+        label: 'Revoking access',
         rule: 'On termination, access is revoked no later than the end of the individual\'s last working day, and immediately where the departure is involuntary.',
         because: 'The window between departure and revocation is the period of highest motive and unchanged capability.'
       },
       {
+        label: 'Disciplinary process',
         rule: 'A disciplinary process applies to deliberate or repeated breaches of information security policy, applied proportionately and consistently.',
         because: 'A policy with no consequence for deliberate disregard is advisory, and inconsistent application is worse than none.'
       }
@@ -1291,30 +1417,37 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Asset inventory',
         rule: 'An inventory of information assets and the hardware, systems and services processing them is maintained and kept current.',
         because: 'Every downstream control depends on knowing what exists; an asset missing from the inventory is unpatched, unreviewed and unscoped in an incident.'
       },
       {
+        label: 'Asset owners',
         rule: 'Every asset has a named owner accountable for its classification, protection and lifecycle.',
         because: 'Unowned assets are the ones that go unpatched and unreviewed, because responsibility for them is genuinely nobody\'s.'
       },
       {
+        label: 'Classification',
         rule: 'Assets are classified in line with the classification scheme, and handled according to that classification.',
         because: 'Protection has to be proportionate to what the asset holds, and that requires knowing what it holds.'
       },
       {
+        label: 'Issued assets',
         rule: 'Assets issued to individuals are recorded against them, and returned on termination or role change.',
         because: 'An unreturned device holds organisational data indefinitely, outside every control, and its absence is only noticed when it matters.'
       },
       {
+        label: 'End of life',
         rule: 'Assets are securely wiped or destroyed at end of life, using a method appropriate to the classification of the data they held.',
         because: 'Decommissioned equipment is among the easiest routes to organisational data, and reformatting is not erasure.'
       },
       {
+        label: 'Cloud services',
         rule: 'Cloud services and data stores are inventoried alongside physical assets.',
         because: 'Most organisational data now sits in services rather than on devices, and an inventory covering only hardware describes a minority of the estate.'
       },
       {
+        label: 'Equipment maintenance',
         rule: 'Equipment is maintained in line with the supplier’s recommendations, repaired only by authorised providers, and has organisational data removed or protected before it leaves for repair.',
         because: 'A device sent for repair with its data intact is a disclosure waiting to happen, and unmaintained equipment fails when it is needed most.'
       }
@@ -1358,30 +1491,37 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Approval before change',
         rule: 'Changes to production systems are requested, assessed for risk and impact, and approved before implementation.',
         because: 'Unassessed change is the most common cause of self-inflicted outage, and the assessment is where the security implications surface.'
       },
       {
+        label: 'Change records',
         rule: 'Every change is recorded with what changed, who made it, when, and how to reverse it.',
         because: 'The first question in any incident is what changed, and reconstructing that after the fact is slow and unreliable.'
       },
       {
+        label: 'Testing',
         rule: 'Significant changes are tested before deployment, and security implications are considered as part of the assessment.',
         because: 'Security consequences of a change are rarely obvious from the change itself, particularly for permissions and network configuration.'
       },
       {
+        label: 'Emergency changes',
         rule: 'Emergency changes may be implemented ahead of approval where needed to restore service or contain an incident, and are recorded and reviewed retrospectively without exception.',
         because: 'A process that cannot accommodate emergencies is bypassed during them, and then bypassed generally.'
       },
       {
+        label: 'Separation of duties',
         rule: 'Segregation is maintained between the person requesting a change and the person approving it, wherever the size of the organisation allows.',
         because: 'Self-approval removes the only independent check on both intent and error.'
       },
       {
+        label: 'Post-change review',
         rule: 'Changes are reviewed after implementation for unintended effects, particularly on access and data flows.',
         because: 'Permission and data-flow side effects rarely announce themselves and are typically found much later, by someone else.'
       },
       {
+        label: 'Security in projects',
         rule: 'Information security is built into project management: every project that introduces or changes systems, suppliers or the handling of information identifies its security requirements and risks at the start and confirms they are met before go-live.',
         because: 'Security added at the end of a project is either expensive or skipped; added at the start, it is usually just a design decision.'
       }
@@ -1427,37 +1567,44 @@ window.POLICY_TEMPLATES = [
       {
         when: { orgWorkModel: ['office', 'hybrid'] },
         whenApplicable: ['A.7.1', 'A.7.2', 'A.7.3', 'A.7.6'],
+        label: 'Secure areas',
         rule: 'Areas holding sensitive information or equipment are secured, with access restricted to those who need it.',
         because: 'Physical access usually defeats logical controls entirely, given time alone with a device.'
       },
       {
         when: { orgWorkModel: ['office', 'hybrid'] },
         whenApplicable: ['A.7.2'],
+        label: 'Visitors',
         rule: 'Visitors to secured areas are identified, recorded and accompanied.',
         because: 'An unaccompanied visitor is indistinguishable from an intruder, and the record is what makes an incident reconstructable.'
       },
       {
         when: { orgWorkModel: ['office', 'hybrid'] },
         whenApplicable: ['A.7.2', 'A.7.3'],
+        label: 'Challenging strangers',
         rule: 'Personnel challenge or report unrecognised individuals in secured areas, and do not allow others to follow them through access-controlled doors.',
         because: 'Tailgating relies on social pressure, so the control only exists if challenging is expected and supported.'
       },
       {
         whenApplicable: ['A.7.7'],
+        label: 'Clear desk and clear screen',
         rule: 'A clear desk and clear screen standard applies to sensitive information, including in home and shared workspaces.',
         because: 'Home and shared workspaces have the same exposure and none of the physical controls of an office.'
       },
       {
         whenApplicable: ['A.7.5', 'A.7.8', 'A.7.11'],
+        label: 'Environmental protection',
         rule: 'Equipment is protected against environmental risk appropriate to its criticality, including power, temperature and water.',
         because: 'Environmental failure causes at least as much unplanned downtime as attack, and is more predictable.'
       },
       {
+        label: 'Devices away from the office',
         rule: 'Devices are not left unattended in public places or vehicles, and are reported immediately if lost or stolen.',
         because: 'Opportunistic theft is the most common way an organisational device is lost, and remote wipe depends on prompt reporting.'
       },
       {
         when: { orgWorkModel: ['remote'] },
+        label: 'No premises of its own',
         rule: 'Where the organisation has no premises of its own, these requirements apply to the places people work, including home workspaces and shared spaces, and the physical security of cloud providers’ facilities is assured through their certifications and assurance reports.',
         because: 'Being office-free removes the office, not the physical risk: it moves to the laptop, the home desk and the provider’s data centre.'
       }
@@ -1506,30 +1653,37 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Testing programme',
         rule: 'Control effectiveness is tested through a documented, systematic program rather than ad hoc exercises, with the nature and frequency of testing set against the rate of change in threats, the criticality and sensitivity of the assets protected, the consequences of an incident, the risk arising from environments where the organisation cannot enforce its own policies, and the materiality and frequency of change to the assets themselves.',
         because: 'A schedule assembled from whatever was tested last year describes the organisation\u2019s habits rather than its risk, and an annual penetration test on its own leaves everything it did not cover untested indefinitely.'
       },
       {
+        label: 'Independent testers',
         rule: 'Testing is performed by personnel who are appropriately skilled and functionally independent of the function that owns the control under test; an internal team qualifies where its reporting line is genuinely separate from that function.',
         because: 'Independence is about the reporting line, not the employment contract — a tester who ultimately answers to the control owner is being asked to report on their own manager.'
       },
       {
+        label: 'Relying on others\u2019 testing',
         rule: 'Where the organisation relies on a related or third party\u2019s own control testing, the adequacy of that testing is assessed against the same factors before it is relied upon, and the assessment is recorded.',
         because: 'A supplier\u2019s report describes what the supplier chose to test; relying on it without checking that scope against the organisation\u2019s own risk transfers the judgement without transferring the accountability.'
       },
       {
+        label: 'Escalating deficiencies',
         rule: 'Any testing result identifying a control deficiency that cannot be remediated in a timely manner is escalated and reported to the Board or senior management, whatever the assessed severity of the deficiency.',
         because: 'The trigger is that the deficiency will persist, not that it is severe — a minor weakness nobody can close is a standing exposure, and severity-based escalation is exactly how those stay invisible.'
       },
       {
+        label: 'Reviewing the programme',
         rule: 'The sufficiency of the testing program itself is reviewed whenever this policy is reviewed, and on material change to the organisation\u2019s information assets or business environment.',
         because: 'Reviewing the programme is a different exercise from running the tests in it; a programme that is executed faithfully can still be aimed at last year\u2019s environment.'
       },
       {
+        label: 'Skilled assurance',
         rule: 'Assurance over information security controls is provided by personnel with demonstrable skill in the area being assured, and specialist capability is co-sourced where it is not available internally.',
         because: 'An assurance opinion is only worth the expertise behind it, and a generalist review of a specialist control produces a clean report that means very little.'
       },
       {
+        label: 'Management checks',
         rule: 'Managers regularly check that the policies, rules and standards applying to their area are being followed; non-compliance found is recorded as a nonconformity, its cause addressed, and the result reported to management review.',
         because: 'Policies are only as good as their observance, and Clause 9 expects the organisation to look for its own departures before an auditor does.'
       }
@@ -1585,30 +1739,37 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Requirements register',
         rule: 'A register of legal, statutory, regulatory and contractual requirements relevant to information security and privacy is maintained, recording each requirement, its source, the policies or controls that meet it, and its owner.',
         because: 'An obligation not written down is one nobody can show they are meeting.'
       },
       {
+        label: 'Register review',
         rule: 'The register is reviewed {{cadence:legal-review}} and whenever the organisation enters a new market, begins a new type of processing, signs a contract with material security terms, or learns of a change in law or regulation.',
         because: 'Obligations change on outside timetables, and a register reviewed only on schedule misses the change that matters.'
       },
       {
+        label: 'Contract review',
         rule: 'Security and privacy terms in contracts are reviewed before signature, and any commitment beyond existing controls is recorded in the register and assigned an owner.',
         because: 'A contract can quietly commit the organisation to controls it does not have, with the gap found only when the customer audits.'
       },
       {
+        label: 'Records',
         rule: 'Records required by law, regulation or contract are identified, retained for the required period, and protected from loss, destruction, falsification and unauthorised access or release.',
         because: 'Records that must be kept are evidence, and evidence altered or lost when needed is worse than none.'
       },
       {
+        label: 'Intellectual property',
         rule: 'Intellectual property rights are respected, including software licensing terms, and only legitimately licensed software and content are used.',
         because: 'Licence breaches are a legal exposure, and unlicensed software is a common way malware enters an organisation.'
       },
       {
+        label: 'Checking compliance',
         rule: 'Compliance with the requirements in the register is checked through internal audit and reported to management review.',
         because: 'Identifying an obligation is only half the requirement; the other half is being able to show it is met.'
       },
       {
+        label: 'Personal information',
         rule: 'Personal information is identified wherever the organisation holds it, and is collected, used, disclosed, retained and protected in line with the privacy laws and contractual obligations recorded in the register, including the Privacy Act 1988 (Cth) and the Australian Privacy Principles where they apply.',
         because: 'Privacy obligations sit alongside security ones in ISO/IEC 27001 (A.5.34); naming them here keeps them inside the information security management system rather than beside it.'
       }
@@ -1654,30 +1815,37 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Managed devices',
         rule: 'Organisation information is accessed only from devices that are managed by the organisation or enrolled in its device management, meet its compliance policy, and are encrypted, patched and protected against malware.',
         because: 'A device that is not managed cannot be checked, patched or wiped, so any data on it is out of the organisation’s control.'
       },
       {
+        label: 'Personal devices',
         rule: 'Personally owned devices used for work are enrolled under the organisation’s app or device protection policy, so work data stays separate from personal data and can be removed selectively.',
         because: 'Separating work data from personal data allows it to be protected and removed without intruding on the owner’s personal data.'
       },
       {
+        label: 'Screen lock',
         rule: 'Devices lock automatically after a short period of inactivity and require authentication to unlock; screens are locked whenever left unattended.',
         because: 'An unlocked device left alone for a minute gives anyone nearby the user’s access.'
       },
       {
+        label: 'Remote access',
         rule: 'Remote access to organisation systems uses multi-factor authentication and approved, encrypted connections.',
         because: 'Remote access is the most attacked entry point, and a password alone is not enough to protect it.'
       },
       {
+        label: 'Surroundings',
         rule: 'Remote workers take reasonable care over their surroundings: preventing screens and conversations being overlooked or overheard, and not leaving devices unattended in public places or vehicles.',
         because: 'Physical exposure outside the office is as real as network exposure, and harder to detect afterwards.'
       },
       {
+        label: 'Lost or stolen devices',
         rule: 'Lost or stolen devices are reported immediately so they can be locked or wiped remotely.',
         because: 'The window between loss and remote wipe is when the data is most exposed.'
       },
       {
+        label: 'Working overseas',
         rule: 'Working from outside the country for extended periods requires prior approval.',
         because: 'Access from another jurisdiction can conflict with data-residency, export or privacy obligations and can trigger security alerts.'
       }
@@ -1721,26 +1889,32 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Approved channels',
         rule: 'Information is transferred using approved channels only: the organisation’s email, Microsoft 365 sharing, and other services approved under the Cloud Services Security Policy.',
         because: 'An unapproved channel is one the organisation cannot monitor, secure or recover information from.'
       },
       {
+        label: 'Rules by classification',
         rule: 'Transfer requirements follow the information’s classification: information above the lowest classification is shared with named recipients only, encrypted in transit, and not sent through anonymous or organisation-wide links.',
         because: 'A link anyone can use is a disclosure to whoever it gets forwarded to.'
       },
       {
+        label: 'Transfer agreements',
         rule: 'Regular or bulk transfers of information to external parties are covered by an agreement setting out the security responsibilities of each party.',
         because: 'The organisation stays accountable for information after it is sent, and an agreement is how that accountability continues.'
       },
       {
+        label: 'Technical enforcement',
         rule: 'External sharing settings, data loss prevention and sensitivity labels are configured to enforce these rules where the platform allows, and exceptions are monitored.',
         because: 'Technical enforcement catches the mistakes that policy alone does not.'
       },
       {
+        label: 'Physical transfer',
         rule: 'Removable media and physical transfer of information are used only where no approved electronic route exists, with encryption and tracked delivery for anything classified above the lowest level.',
         because: 'Physical media is easily lost and rarely logged, which makes it the hardest channel to account for.'
       },
       {
+        label: 'Misdirected information',
         rule: 'Information sent to the wrong recipient, or shared more widely than intended, is reported as an information security incident.',
         because: 'Many misdirected transfers can be contained if reported quickly, and some are notifiable breaches.'
       }
@@ -1784,30 +1958,37 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Approving cloud services',
         rule: 'A cloud service is approved before organisation information is placed in it, based on an assessment of its security, data location, certifications, access controls and exit arrangements.',
         because: 'The assessment is the only point at which the organisation can still decline a service that does not meet its requirements.'
       },
       {
+        label: 'Recording approved services',
         rule: 'Approved cloud services are recorded in the supplier register with an owner, the classification of the information they hold, and their review date.',
         because: 'A service nobody knows the organisation uses is one nobody is reviewing, and its data is left behind when staff leave.'
       },
       {
+        label: 'Shared responsibility',
         rule: 'The division of security responsibilities between the organisation and the provider is understood and recorded, and the organisation’s share is configured and maintained — including identity, access, logging and data protection settings.',
         because: 'Most cloud breaches are caused by the customer’s own configuration, not the provider’s infrastructure.'
       },
       {
+        label: 'Single sign-on and MFA',
         rule: 'Access to cloud services uses the organisation’s single sign-on and multi-factor authentication wherever the service supports it.',
         because: 'Separate accounts with separate passwords are not removed when someone leaves.'
       },
       {
+        label: 'Unapproved services',
         rule: 'Use of unapproved cloud services is monitored through the tools available, and discovered services are either approved or retired.',
         because: 'Discovery is the only reliable way to find the services adopted without approval.'
       },
       {
+        label: 'Exit plans',
         rule: 'Each approved service holding significant organisation information has an exit plan covering data return in a usable format and confirmed deletion.',
         because: 'The time to negotiate getting data back is before signing, not when the relationship ends.'
       },
       {
+        label: 'Network security',
         rule: 'Networks and network services are secured: only intended services are reachable from the internet, management interfaces are not publicly exposed, production is separated from development and test, and the security commitments of network and connectivity providers are recorded.',
         because: 'In a cloud environment the network boundary is a configuration, and one mistaken setting can expose a whole environment.'
       }
@@ -1851,30 +2032,37 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Sources',
         rule: 'Threat information relevant to the organisation is collected from defined sources, including Checkpoint’s Threat intel view, Microsoft security alerts and advisories, the Australian Cyber Security Centre, and supplier notifications.',
         because: 'Intelligence that depends on someone happening to read the right article arrives late or not at all; defined sources make it routine.'
       },
       {
+        label: 'Keeping the profile current',
         rule: 'The organisation’s technology stack and industry are kept current in Checkpoint, so that threat information is filtered to what actually applies to it.',
         because: 'Unfiltered threat feeds produce more noise than anyone can read, and the relevant item is lost among the irrelevant ones.'
       },
       {
+        label: 'Review',
         rule: 'Threat information is reviewed as it arrives, with a summary review {{cadence:threat-intel}}, and immediately when an actively exploited vulnerability affects a product the organisation uses.',
         because: 'The time between public disclosure and mass exploitation is often days, so a monthly review is too slow for the items that matter most.'
       },
       {
+        label: 'Assessing exposure',
         rule: 'Each relevant item is assessed for exposure and, where the organisation is affected, results in an action with an owner and due date — patching, a configuration change, a detection rule or a staff warning.',
         because: 'Intelligence that does not change anything is reading, not a control.'
       },
       {
+        label: 'Risk register',
         rule: 'Significant threats are recorded on the risk register or used to update existing risks, and threat trends are an input to management review.',
         because: 'The risk assessment is only as current as the threat picture behind it.'
       },
       {
+        label: 'Staff awareness',
         rule: 'Staff are made aware of threats relevant to their roles — for example active phishing campaigns — through the organisation’s normal communication channels.',
         because: 'People are often the target, and a warned person is much harder to deceive.'
       },
       {
+        label: 'Special interest groups',
         rule: 'The organisation maintains contact with relevant special interest groups and security forums, such as the ACSC Partnership Program, an industry or peer information-sharing group, and its key suppliers’ security bulletins, and records which it belongs to.',
         because: 'Early warning usually arrives through these channels first, and contact established before an incident is far more useful than contact sought during one.'
       }
@@ -1918,38 +2106,47 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Privacy officer',
         rule: 'A privacy officer is appointed, with authority to handle privacy enquiries and complaints and to lead the response to suspected data breaches.',
         because: 'APP 1.2 requires practices, procedures and systems for complying with the APPs and handling complaints, and that needs a named owner.'
       },
       {
+        label: 'Privacy impact assessments',
         rule: 'A privacy impact assessment is completed before any new project, system or supplier that changes how personal information is collected, used or disclosed.',
         because: 'Privacy problems are cheapest to fix before the system is built, and the assessment is the evidence that reasonable steps were taken.'
       },
       {
+        label: 'Collection and notice',
         rule: 'The organisation collects only the personal information it reasonably needs, tells individuals about the collection, and uses or discloses it only for the purpose it was collected for or a purpose the APPs permit.',
         because: 'APPs 3, 5 and 6 limit collection and use, and information that is never collected cannot be misused or breached.'
       },
       {
+        label: 'Access and correction requests',
         rule: 'Requests from individuals to access or correct their personal information are logged, answered within 30 days, and refused only for a reason the APPs permit, with written reasons and information about how to complain.',
         because: 'APPs 12 and 13 give individuals these rights; the OAIC treats 30 days as the benchmark for a reasonable period.'
       },
       {
+        label: 'Overseas disclosure',
         rule: 'Personal information is disclosed to an overseas recipient only after reasonable steps — usually contract terms — ensure it will be handled consistently with the APPs.',
         because: 'Under APP 8 and section 16C the organisation remains accountable for how an overseas recipient handles the information.'
       },
       {
+        label: 'Security and disposal',
         rule: 'Personal information is protected by the organisation’s information security management system, and destroyed or de-identified when it is no longer needed and no law requires it to be kept.',
         because: 'APP 11 requires reasonable technical and organisational measures to protect personal information, and its secure disposal.'
       },
       {
+        label: 'Suspected breaches',
         rule: 'A suspected data breach involving personal information is reported to the privacy officer immediately, contained, and assessed within 30 days to decide whether it is an eligible data breach.',
         because: 'Section 26WH of the Privacy Act requires a reasonable and expeditious assessment completed within 30 days.'
       },
       {
+        label: 'Notifiable data breaches',
         rule: 'Where an eligible data breach has occurred, the OAIC and the individuals at risk of serious harm are notified as soon as practicable, with the information the Act requires and the steps individuals should take.',
         because: 'Sections 26WK and 26WL make notification mandatory, and prompt notice lets people protect themselves.'
       },
       {
+        label: 'Review',
         rule: 'This plan, the privacy policy and the data breach response process are reviewed {{cadence:document-review}} and after any eligible data breach or change to privacy law.',
         because: 'The Privacy Act changed materially in 2024 and further reforms are expected; an out-of-date plan is a compliance gap.'
       }
@@ -1990,79 +2187,104 @@ window.POLICY_TEMPLATES = [
     title: 'ISMS Scope Document',
     purpose: 'This document defines the scope and boundaries of the organisation’s information security management system (ISMS): the legal entity, products and services, business functions, people, locations and technology it covers, the interfaces with other organisations, and anything deliberately excluded. It records how the issues (Clause 4.1) and interested parties’ requirements (Clause 4.2) shaped that scope, and satisfies the ISO/IEC 27001 Clause 4.3 requirement to determine and document it.',
     scope: 'This document describes the ISMS itself: what it does and does not cover — the business units, locations and services in scope, and anything deliberately excluded.',
+    /* 1.230.0: the key facts, shown in a box before section 1. */
+    atAGlance: [
+      { label: 'Scope statement', value: '{{scopeStatement}}' },
+      { label: 'Organisation', value: '{{legalName}}' },
+      { label: 'Products and services', value: '{{services}}' },
+      { label: 'Locations', value: '{{locations}}' }
+    ],
     policyStatements: [
       {
+        label: 'Scope statement',
         rule: 'Scope statement: {{scopeStatement}}',
         because: 'A one-sentence statement is what appears on a certificate and in customer assurance, so it must name the legal entity and agree with the detailed scope below.'
       },
       {
+        label: 'Legal entity and services',
         rule: 'The ISMS is that of {{legalName}}. It covers the following products and services: {{services}}.',
         because: 'The certificate is issued to a legal entity for what it delivers, so both are stated exactly.'
       },
       {
+        label: 'Business units and functions in scope',
         rule: 'Business units and functions in scope: {{businessUnits}}.',
         because: 'A scope stated only in general terms cannot be audited, and cannot tell anyone whether a given team is inside it.'
       },
       {
+        label: 'People in scope',
         rule: 'People in scope: {{people}}',
         because: 'Contractors are where scopes most often go wrong: they are either personnel working under the organisation’s controls or suppliers overseen through agreements, and the auditor will ask which.'
       },
       {
+        label: 'Locations in scope',
         rule: 'Locations in scope: {{locations}}. Remote working environments are in scope for the controls the organisation applies to them, though the premises themselves are not under its control.',
         because: 'Where work happens decides which physical and remote-working controls apply.'
       },
       {
+        label: 'Technology in scope',
         rule: 'Technology in scope: {{technology}} Each system is recorded in the asset register with an owner and a classification.',
         because: 'The systems that hold the organisation’s and its customers’ information are what the controls protect; a scope that does not name them cannot show they are covered.'
       },
       {
         requiresFw: 'iso27701',
+        label: 'Privacy information management (ISO/IEC 27701)',
         rule: 'Privacy information management (ISO/IEC 27701): the management system also covers the processing of personal information within this scope. For that processing the organisation acts {{register:piiRole}}. The role for each processing activity is recorded in the record of processing activities.',
         because: 'ISO/IEC 27701 Clause 4.3 requires the scope to include the processing of personal information and state the organisation\u2019s role, because a PII controller and a PII processor carry different obligations.'
       },
       {
         requiresFw: 'iso27701',
+        label: 'People the information is about',
         rule: 'The people the personal information is about (PII principals) are interested parties, and the privacy obligations owed to them under law, regulation and contracts are recorded with the other interested parties\u2019 requirements.',
         because: 'A privacy management system exists to protect those people, so their requirements have to shape the scope (ISO/IEC 27701 Clause 4.2).'
       },
       {
         requiresFw: 'iso27701',
+        label: 'Statements of Applicability',
         rule: 'Two Statements of Applicability apply within this scope: ISO/IEC 27001 Annex A for information security, and ISO/IEC 27701 Annex A for the privacy controls that match the organisation\u2019s PII role. The two are kept consistent.',
         because: 'The certification body audits each standard against its own Statement of Applicability; a control excluded in one and relied on in the other is a finding.'
       },
       {
+        label: 'Issues considered',
         rule: 'In determining this scope, the external and internal issues identified under Clause 4.1 were considered (Clause 4.3 a). External issues: {{externalIssues}} Internal issues: {{internalIssues}}',
         because: 'The scope has to follow from the organisation’s situation, not from which systems are easiest to assess.'
       },
       {
+        label: 'Interested parties considered',
         rule: 'The requirements of interested parties identified under Clause 4.2 were considered (Clause 4.3 b). The interested parties are {{interestedParties}}. Their requirements: {{partyRequirements}} The obligations include {{regulatory}}.',
         because: 'A scope drawn without reference to who depends on the organisation tends to exclude precisely what they care about.'
       },
       {
+        label: 'Climate change',
         rule: '{{climate}}',
         because: 'Since ISO/IEC 27001:2022 Amendment 1 (2024), the organisation must determine whether climate change is a relevant issue and consider whether interested parties have climate-related requirements.'
       },
       {
+        label: 'Interfaces and dependencies',
         rule: 'The interfaces and dependencies between activities performed by the organisation and those performed by other organisations (Clause 4.3 c) are: {{interfaces}} The boundary of the ISMS is drawn at these points: the organisation is responsible for its side of each, and oversees the other through the Supplier Security Policy and the supplier register.',
         because: 'Accountability for outsourced processing stays with the organisation, so these interfaces are where the ISMS boundary is tested.'
       },
       {
+        label: 'Excluded from the scope',
         rule: 'Excluded from the scope: {{exclusions}}. Any exclusion is stated explicitly with a justification, and no exclusion leaves a real information risk unmanaged.',
         because: 'An unstated exclusion is indistinguishable from an oversight, and an unjustified one is a finding.'
       },
       {
+        label: 'Annex A controls not applicable',
         rule: 'Annex A controls determined not applicable in the Statement of Applicability (Clause 6.1.3 d): {{register:exclusions}}',
         because: 'The Statement of Applicability is where exclusions are justified; stating them here keeps the scope and the SoA telling the same story.'
       },
       {
+        label: 'Operating the ISMS',
         rule: 'The organisation establishes, implements, maintains and continually improves the ISMS within this scope, including the processes needed and their interactions (Clause 4.4).',
         because: 'The scope is only meaningful if the management system is actually operated across all of it.'
       },
       {
+        label: 'Approval and control',
         rule: 'This scope is documented, approved by management, and maintained as controlled documented information available to those who need it.',
         because: 'Clause 4.3 requires the scope to be available as documented information; an approved scope nobody can find does not satisfy it.'
       },
       {
+        label: 'Reviewing the scope',
         rule: 'The scope is reviewed as an input to each management review, and whenever the organisation’s structure, products, locations, people, technology, contractors or key suppliers change materially.',
         because: 'Organisations change faster than their documentation, and a scope describing last year\'s business quietly excludes this year\'s systems.'
       }
@@ -2100,90 +2322,112 @@ window.POLICY_TEMPLATES = [
     scope: 'Applies to all information security risks to assets within the ISMS scope, and to everyone who identifies, owns or treats those risks. The organisation’s live risk register, action register and Risk Treatment Plan are maintained in this console.',
     policyStatements: [
       {
+        label: 'ISO 31000 principles',
         rule: 'Risk management follows the principles of ISO 31000: it is integrated into all organisational activities; structured and comprehensive; customised to the organisation; inclusive of the people affected; dynamic as the organisation and its threats change; based on the best available information; mindful of human and cultural factors; and continually improved.',
         because: 'The principles are what make the process worth running; an assessment done once, alone and from assumptions satisfies none of them.'
       },
       {
+        label: 'Leadership commitment',
         rule: 'Top management leads and commits to risk management (ISO 31000 framework): it approves this framework and the risk appetite, assigns the authority and accountability for managing risk, provides the resources needed, and reviews risk at management review.',
         because: 'Clause 5.1 of ISO/IEC 27001 and clause 5.2 of ISO 31000 both start with leadership: risks are decided by the people accountable for the business, not only by the security function.'
       },
       {
+        label: 'Integration',
         rule: 'Risk management is integrated into how the organisation works: planning and objectives, change management, product and project delivery, procurement and supplier onboarding, and the introduction of new systems or AI services all include a risk assessment before commitment.',
         because: 'Risk found after a decision is made is risk the organisation has already accepted without meaning to.'
       },
       {
+        label: 'The risk process',
         rule: 'Risk is managed through the ISO 31000 process: communication and consultation; establishing the scope, context and criteria; risk assessment (identification, analysis and evaluation); risk treatment; monitoring and review; and recording and reporting. The process is integrated into how the organisation plans, changes and operates, not run as a separate exercise.',
         because: 'A defined process is what makes results comparable across people and over time (ISO/IEC 27001 Clause 6.1.2 b).'
       },
       {
+        label: 'Scope, context and criteria',
         rule: 'The scope, context and criteria are established before risks are assessed. The context is the organisation’s external and internal issues and interested parties’ requirements, recorded in the Organisational Context & Interested Parties document; the criteria are the consequence and likelihood scales, the risk level matrix, the risk appetite and the response required at each level, set out in the tables below.',
         because: 'Criteria set after the risks are known tend to be fitted to the answer; ISO/IEC 27001 Clause 6.1.2 a) requires them first.'
       },
       {
+        label: 'Risk criteria',
         rule: 'Risk criteria are defined before risks are assessed. Likelihood is rated 1–5 (1 Rare, 2 Unlikely, 3 Possible, 4 Likely, 5 Almost certain) and consequence 1–5 (1 Negligible, 2 Minor, 3 Moderate, 4 Major, 5 Severe). Their product gives the risk level: 1–4 Low, 5–9 Medium, 10–14 High, 15–25 Critical. Where a scenario has consequences in more than one area, the most severe applies.',
         because: 'A shared scale is what lets a risk raised by engineering be compared with one raised by finance.'
       },
       {
+        label: 'Risk acceptance',
         rule: 'Risk acceptance criteria follow the organisation’s risk appetite, set in this console. A risk whose residual level is within appetite may be retained by its risk owner. A risk above appetite must be treated further, or its retention accepted and recorded by the executive sponsor with a named accepter, a date and a review point. An acceptance is valid for no more than 12 months, and lapses earlier if the risk level changes.',
         because: 'ISO/IEC 27001 Clause 6.1.2 a) 1) requires acceptance criteria, and an acceptance with no end date is a decision nobody revisits.'
       },
       {
+        label: 'When risks are assessed',
         rule: 'Risk assessments are carried out at planned intervals (every open risk is reviewed {{cadence:risk-review}}) and whenever there is a significant change: a new system, supplier, AI service, product feature, process or site; a security incident; an audit finding; or a change in the threat landscape or in legal requirements.',
         because: 'ISO/IEC 27001 Clause 8.2 requires assessment at planned intervals and on significant change.'
       },
       {
+        label: 'Identifying risks',
         rule: 'Risks are identified using both approaches ISO/IEC 27005 describes. Asset-based: the assets in the asset register, the threats to them and the vulnerabilities those threats could exploit. Event-based: the risk sources and events that could affect the organisation, and their consequences. Each risk is recorded as a scenario (the assets affected, the threat or risk source, the vulnerability, and the consequence for the confidentiality, integrity or availability of information).',
         because: 'A scenario is what can be analysed and treated; a heading such as "cyber attack" cannot.'
       },
       {
+        label: 'Sources of information',
         rule: 'Risks are identified from the best available information: posture scan findings, security incidents and near misses, internal and external audit findings, supplier and third-party assessments, threat intelligence, changes to legal and contractual obligations, new products and systems, self-assessments, and reports from staff.',
         because: 'Each source sees risks the others miss; relying on one produces a register that reflects where the organisation looked, not where the risk is.'
       },
       {
+        label: 'Opportunities',
         rule: 'Opportunities are identified and recorded alongside risks: uncertainty that could benefit the organisation or its information security, rated by likelihood and benefit, with a named owner and a response (pursue, share, retain or decline). They are reviewed with the risks and kept separate from risk levels and the risk appetite.',
         because: 'ISO 31000 defines risk as the effect of uncertainty on objectives, positive or negative, and ISO/IEC 27001 Clause 6.1.1 asks for both.'
       },
       {
+        label: 'Risk owners',
         rule: 'Every risk has a named risk owner, accountable for the treatment decision and for the residual risk that remains after it.',
         because: 'ISO/IEC 27001 Clause 6.1.2 c) 2) requires risk owners; a risk owned by a team is owned by nobody.'
       },
       {
+        label: 'Analysing risks',
         rule: 'Risks are analysed by assessing the realistic likelihood of the scenario and the consequences if it happens, taking account of the controls already in place and how well they work, the people and culture involved, and the uncertainty in the information used. They are then evaluated against the acceptance criteria and prioritised for treatment by risk level.',
         because: 'Analysis that ignores existing controls overstates risk; analysis that assumes they work understates it.'
       },
       {
+        label: 'Treatment options',
         rule: 'Each risk above the acceptance criteria receives one of the ISO/IEC 27005 treatment options, recorded in the register as: Treat (risk modification: reduce likelihood or consequence with controls), Terminate (risk avoidance: stop or change the activity that gives rise to it), Transfer (risk sharing: share it with a third party, for example through insurance or an outsourced provider) or Tolerate (risk retention: accept it, within the acceptance criteria above).',
         because: 'Naming the option makes the decision explicit and auditable.'
       },
       {
+        label: 'Comparing with Annex A',
         rule: 'The controls needed to implement each treatment are determined and compared with ISO/IEC 27001 Annex A, so no necessary control is omitted. Treatment decisions, controls, actions and owners are recorded in the Risk Treatment Plan, and every Annex A control is recorded in the Statement of Applicability with a justification for its inclusion or exclusion and whether it is implemented.',
         because: 'ISO/IEC 27001 Clause 6.1.3 b) to d) require the comparison with Annex A and the Statement of Applicability.'
       },
       {
+        label: 'Treatment actions',
         rule: 'Each treatment action records what will be done, who is responsible, the resources needed, the due date, and how its effect will be measured. Where a treatment has a long lead time, interim measures are put in place and recorded until it is complete.',
         because: 'ISO 31000 clause 6.5.3 sets out what a treatment plan contains; a plan without owners and dates is an intention.'
       },
       {
+        label: 'Approval and residual risk',
         rule: 'Risk owners approve the treatment plan for their risks. Once treatment is in place, the residual risk is re-assessed (likelihood and consequence with the treatment working) and the risk owner records their acceptance of it.',
         because: 'ISO/IEC 27001 Clause 6.1.3 f) requires risk owners to approve the plan and accept the residual risk.'
       },
       {
+        label: 'Monitoring and review',
         rule: 'Risks, their treatment and the effectiveness of controls are monitored and reviewed: residual risk {{cadence:risk-review}} and after any material change, treatment actions until closed and verified, and the register in full at each management review, considering the issues of the past year, changes in the business and in regulation, and how well the method worked.',
         because: 'Risks change, cease and emerge; a register reviewed only when an auditor is due describes the past.'
       },
       {
+        label: 'Consultation',
         rule: 'Risk owners and the people who know the processes and systems concerned are consulted when risks are assessed and treatment is chosen, and risk status is reported to top management through the management review and the risk register reports.',
         because: 'Consultation brings the knowledge the assessment needs; reporting gives the decisions to the people accountable for them.'
       },
       {
+        label: 'Risk records',
         rule: 'Risk records are kept in the risk register and action register in this console. Each risk records at least: the scenario and the information and assets affected; which of confidentiality, integrity and availability it threatens; the owner; the likelihood, consequence and level before treatment; the existing controls; the treatment option, actions and linked Annex A controls; the residual likelihood, consequence and level; the acceptance with its date; and the date of the last review.',
         because: 'ISO/IEC 27001 Clauses 6.1.2 e), 8.2 and 8.3 require the assessment and treatment results to be retained as documented information.'
       },
       {
+        label: 'Improving the framework',
         rule: 'The framework itself is evaluated and improved (ISO 31000 clauses 5.6 and 5.7): at each management review its performance is measured by risks reviewed on time, treatment actions overdue, residual risks above appetite, and incidents that arose from risks nobody had recorded; the scales, appetite and method are adjusted when they no longer fit.',
         because: 'A method that is never measured cannot be shown to work, and ISO/IEC 27001 Clause 10.1 requires continual improvement.'
       },
       {
+        label: 'Planning the ISMS',
         rule: 'When planning the ISMS, the organisation considers the issues in Clause 4.1 and the requirements in Clause 4.2 and determines the risks and opportunities that need to be addressed, so that the ISMS achieves its intended outcomes, undesired effects are prevented or reduced, and it continually improves. The actions to address them are planned, integrated into the ISMS processes (the risk treatment plan, objectives, policies and actions), and evaluated for effectiveness at management review (Clause 6.1.1).',
         because: 'Clause 6.1.1 is the planning step that ties context to action; the risk and opportunity registers are where it is carried out.'
       }
@@ -2278,39 +2522,48 @@ window.POLICY_TEMPLATES = [
     scope: 'Applies to the information security management system and the objectives set for it. Many of the metrics below are computed live by this console; the specific objectives and targets must be set by the organisation.',
     policyStatements: [
       {
+        label: 'Setting objectives',
         rule: 'Information security objectives are set at relevant functions and levels, are measurable, are consistent with the information security policy, are aligned to the organisation’s highest-priority risks, and are kept as documented information in this document and the objectives register.',
         because: 'An objective that is not measurable cannot be shown to have been met, and Clause 6.2 requires objectives at relevant functions and levels, available as documented information.'
       },
       {
+        label: 'What each objective records',
         rule: 'Each objective records what will be achieved, what resource it needs, who is responsible, when it is due, and how the result will be evaluated.',
         because: 'These five are exactly what Clause 6.2 enumerates, and an objective missing the resource or the owner is an aspiration.'
       },
       {
+        label: 'Metrics',
         rule: 'Performance is measured using defined metrics — for example: percentage of accounts with multi-factor authentication enabled; mean time to remediate critical vulnerabilities; overdue high-risk remediation actions; phishing-simulation failure rate; percentage of staff completing security training on time; and the number of corrective actions open past their due date.',
         because: 'Metrics chosen after the results are known are chosen to flatter; defining them in advance is what makes them evidence.'
       },
       {
+        label: 'Producing metrics',
         rule: 'Metrics are produced on a defined cadence — this console computes many of them live, including the posture score, framework readiness percentage, drift alerts and overdue actions — and are reviewed by the person accountable for the ISMS.',
         because: 'A metric produced but never read tells nobody anything, and Clause 9.1 asks for evaluation rather than collection.'
       },
       {
+        label: 'Comparing results',
         rule: 'Results are compared against the objectives and their thresholds; where a metric shows the ISMS underperforming, a corrective action is raised and tracked to closure.',
         because: 'Measurement without a consequence is reporting, not management, and an unmet threshold with no action is a documented decision to do nothing.'
       },
       {
+        label: 'Management review',
         rule: 'Objectives and metrics are a standing input to the management review, and are revised when an objective is met, ceases to be relevant, or the organisation’s risk profile changes.',
         because: 'Objectives that outlive their relevance crowd out the ones that matter and make the whole set easy to ignore.'
       },
       {
+        label: 'Inputs to objectives',
         rule: 'Objectives take into account the applicable information security requirements and the results of risk assessment and treatment, are monitored against their measures, and are communicated to the people responsible for achieving them and to top management.',
         because: 'Clause 6.2 c), d) and e) require objectives to reflect requirements and risk, to be monitored, and to be communicated.'
       },
       {
+        label: 'Monitoring and measurement',
         rule: 'For each metric, the organisation determines what is monitored and measured, the method (so results are valid, comparable and reproducible), when it is measured, who measures it, and when and by whom the results are analysed and evaluated. The evaluation covers both the performance and the effectiveness of the ISMS.',
         because: 'Clause 9.1 a) to f) set out exactly these determinations, and require methods that give comparable results over time.'
       },
       {
         requiresFw: 'iso27701',
+        label: 'Privacy objectives',
         rule: 'Privacy objectives are set in the same way, for the processing of personal information within the scope, and are recorded in the objectives register alongside the information security objectives.',
         because: 'ISO/IEC 27701:2025 Clause 6.2 requires privacy objectives that meet the same tests: measurable, owned, dated, resourced and monitored.'
       }
@@ -2359,18 +2612,22 @@ window.POLICY_TEMPLATES = [
     scope: 'Every role named as responsible for something in any of this organisation’s generated policies, procedures and plans. A role appearing in more than one document is listed once here, with its responsibilities from each source combined.',
     policyStatements: [
       {
+        label: 'How this register is built',
         rule: 'This register is regenerated from the current roles table of every other policy, procedure and plan, rather than authored and maintained as its own separate document.',
         because: 'A hand-maintained copy of information every other document already states drifts from those documents the first time one of them changes and this one does not.'
       },
       {
+        label: 'Roles in several documents',
         rule: 'A role named as responsible for something in more than one source document appears here once, with its responsibilities from each source combined and each source named.',
         because: 'The same title doing different things in different documents is exactly what Clause 5.3 asks an organisation to be able to show, not hide behind one line per document.'
       },
       {
+        label: 'ISMS conformance and reporting',
         rule: 'The responsibility and authority for ensuring the ISMS conforms to ISO/IEC 27001, and for reporting on its performance to top management, are assigned to the ISMS manager, as recorded below.',
         because: 'Clause 5.3 a) and b) name these two responsibilities specifically; an auditor asks who holds them.'
       },
       {
+        label: 'Communicating roles',
         rule: 'Roles and responsibilities are communicated within the organisation: this register is published with the policy set, and people are told of the roles they hold when they are assigned.',
         because: 'Clause 5.3 requires responsibilities to be assigned and communicated; a role nobody knows they hold is not assigned.'
       }
@@ -2402,34 +2659,42 @@ window.POLICY_TEMPLATES = [
     scope: 'Applies to the information security management system as a whole. It describes the situation of the organisation as it delivers {{services}}, and is revisited whenever that situation changes.',
     policyStatements: [
       {
+        label: 'External issues',
         rule: 'External issues relevant to information security are identified and recorded. Those currently identified are: {{externalIssues}}',
         because: 'Clause 4.1 asks what outside the organisation shapes its security outcomes; an ISMS designed without that view protects against the wrong things.'
       },
       {
+        label: 'Internal issues',
         rule: 'Internal issues relevant to information security are identified and recorded. Those currently identified are: {{internalIssues}}',
         because: 'An organisation’s own constraints decide what controls it can realistically operate, which is as important to the design as the threats it faces.'
       },
       {
+        label: 'Interested parties',
         rule: 'The interested parties relevant to the ISMS are identified. They include: {{interestedParties}}.',
         because: 'Security obligations come from people and bodies outside the security function, and a party nobody has named is a requirement nobody is tracking.'
       },
       {
+        label: 'Their requirements',
         rule: 'The relevant requirements of each interested party are recorded. {{partyRequirements}}',
         because: 'Clause 4.2 asks not just who the interested parties are but what they require of the organisation.'
       },
       {
+        label: 'Legal, regulatory and contractual',
         rule: 'Legal, regulatory and contractual obligations are recorded among those requirements. These include: {{regulatory}}. The Legal, Regulatory & Contractual Requirements Policy governs how these obligations are kept current.',
         because: 'Clause 4.2 asks not just who the interested parties are but which of their requirements the ISMS will address — the list of obligations is what the controls are ultimately accountable to.'
       },
       {
+        label: 'How requirements are addressed',
         rule: 'For each requirement, the organisation records which of them will be addressed through the ISMS, and where (a policy, a control, a contract clause or an objective).',
         because: 'The 2022 edition added this explicitly: a requirement identified but not traced to anything that meets it is a known gap.'
       },
       {
+        label: 'Climate change',
         rule: '{{climate}}',
         because: 'Since ISO/IEC 27001:2022 Amendment 1 (2024), the organisation must determine whether climate change is a relevant issue and consider whether interested parties have climate-related requirements, and auditors now ask to see both.'
       },
       {
+        label: 'Review',
         rule: 'Context and interested parties are a standing input to management review, and this document is updated whenever a material change in either is identified.',
         because: 'Context changes — a new regulator, a major customer, an acquisition — are exactly the changes that make last year’s scope and risk assessment wrong.'
       }
@@ -2467,22 +2732,27 @@ window.POLICY_TEMPLATES = [
     scope: 'Applies to any change to the ISMS: a scope change, a reorganisation affecting security roles, a new or retired policy or process, a change of key supplier or platform that the ISMS depends on, or a change of certification framework.',
     policyStatements: [
       {
+        label: 'Identifying changes',
         rule: 'A change to the ISMS is identified as such before it is made, and recorded with its purpose and its potential consequences for information security.',
         because: 'Clause 6.3 requires changes to be carried out in a planned manner; a reorganisation that quietly removes a control owner is still a change to the ISMS, whoever made it.'
       },
       {
+        label: 'Planning a change',
         rule: 'Each planned change records what will change, why, who is responsible, the resources needed, when it will take effect, and how the ISMS will continue to function during the transition.',
         because: 'Most management-system failures happen in the gap between the old arrangement ending and the new one starting.'
       },
       {
+        label: 'Effect on the ISMS',
         rule: 'The effect of the change on the scope, the risk assessment, the Statement of Applicability and existing objectives is assessed, and each is updated where affected.',
         because: 'The core ISMS documents reference one another; changing one without the others leaves them contradicting each other in front of an auditor.'
       },
       {
+        label: 'Approval',
         rule: 'Significant ISMS changes are approved by the executive sponsor before implementation and reported to the next management review.',
         because: 'Top management owns the ISMS under Clause 5.1, so a significant change to it is their decision, not an operational one.'
       },
       {
+        label: 'Review after the change',
         rule: 'Once implemented, the change is reviewed to confirm it achieved its purpose without weakening information security.',
         because: 'A change is not complete when it is made; it is complete when it is known to have worked.'
       }
@@ -2519,26 +2789,32 @@ window.POLICY_TEMPLATES = [
     scope: 'Applies to every process that implements the ISMS, including those carried out for the organisation by suppliers, and to planned and unplanned changes to them.',
     policyStatements: [
       {
+        label: 'Processes',
         rule: 'The processes needed to meet the ISMS requirements and to carry out the actions determined in planning (Clause 6) are identified: risk assessment and treatment, the controls in the Statement of Applicability, training and awareness, supplier management, incident management, monitoring and measurement, internal audit, management review and corrective action.',
         because: 'Clause 8.1 starts with knowing which processes the ISMS depends on.'
       },
       {
+        label: 'Process criteria',
         rule: 'Each process has criteria it must meet, set in the policy or procedure that governs it (for example review cadences, response times, approval rules and the thresholds in the risk framework), and is operated in line with those criteria.',
         because: 'Clause 8.1 requires criteria for the processes and control of the processes in accordance with them.'
       },
       {
+        label: 'Records',
         rule: 'Documented information is kept to the extent needed to have confidence that the processes have been carried out as planned: the registers, scan results, training records, approvals, actions and the audit log kept in this console.',
         because: 'An auditor tests operation by sampling these records; a process with no trace cannot be shown to have run.'
       },
       {
+        label: 'Planned changes',
         rule: 'Planned changes are controlled through the change management process and, where they affect the ISMS itself, the ISMS Change Planning procedure. The consequences of unintended changes, such as configuration drift detected by the posture scan, are reviewed and action is taken to mitigate any adverse effects.',
         because: 'Clause 8.1 requires planned changes to be controlled and unintended ones to be reviewed.'
       },
       {
+        label: 'External providers',
         rule: 'Externally provided processes, products or services relevant to the ISMS, including cloud platforms, AI services and outsourced work, are determined and controlled through the Supplier Security Policy and the supplier register: requirements are set in agreements, and suppliers are assessed before use and reviewed while in use.',
         because: 'Clause 8.1 requires externally provided processes to be controlled; outsourcing a process does not outsource accountability for it.'
       },
       {
+        label: 'Confirming operation',
         rule: 'Process owners confirm their processes are operating to their criteria, and exceptions are raised in the Actions register and handled under the Nonconformity & Corrective Action Procedure.',
         because: 'Control means knowing when a process is not operating as planned, and acting on it.'
       }
@@ -2578,26 +2854,32 @@ window.POLICY_TEMPLATES = [
     scope: 'Applies to all employees and contractors working under the organisation’s control, with additional competence requirements for roles named in the Roles & Responsibilities register.',
     policyStatements: [
       {
+        label: 'Required competence',
         rule: 'The competence required for each role with information security responsibilities is determined and recorded — in terms of education, training, experience or certification — starting from the roles named in the Roles & Responsibilities register.',
         because: 'Clause 7.2 starts with determining what competence is necessary; without that, there is nothing to measure people against.'
       },
       {
+        label: 'Closing gaps',
         rule: 'Where a gap exists between required and current competence, action is taken — training, mentoring, reassignment or recruitment — and its effectiveness is evaluated.',
         because: 'Attendance is not competence; the standard asks whether the action worked, not whether it happened.'
       },
       {
+        label: 'Evidence of competence',
         rule: 'Evidence of competence (training completion, qualifications, certifications and relevant experience) is retained as documented information.',
         because: 'Competence that cannot be evidenced cannot be audited, and Clause 7.2 explicitly requires it to be retained.'
       },
       {
+        label: 'Awareness training',
         rule: 'All personnel complete information security awareness training on joining and {{cadence:awareness}}, tracked in this console’s training register, covering the information security policy, their contribution to the ISMS, and the consequences of not conforming.',
         because: 'These three topics are exactly what Clause 7.3 requires people to be aware of; an awareness programme that omits one leaves a finding.'
       },
       {
+        label: 'Ongoing awareness',
         rule: 'Awareness is reinforced between formal training through targeted communications and exercises — for example phishing simulations — with results reported as a metric in the Information Security Objectives & Metrics.',
         because: 'Annual training alone decays quickly; measuring behaviour shows whether awareness is actually changing anything.'
       },
       {
+        label: 'Programme review',
         rule: 'The training and awareness programme is reviewed at each management review and after significant incidents, and updated to reflect new threats and changes in policy.',
         because: 'Incidents caused by human error are the clearest signal of where the programme is not working.'
       }
@@ -2639,22 +2921,27 @@ window.POLICY_TEMPLATES = [
     scope: 'Applies to planned internal and external communication relevant to the information security management system. Communication during an incident is governed by the Incident Response Plan, and notification of personal-information breaches by the Privacy Policy.',
     policyStatements: [
       {
+        label: 'Communication schedule',
         rule: 'Planned ISMS communications are recorded in a communication schedule stating, for each one, what is communicated, when, to whom, how, and who communicates it.',
         because: 'These five questions are exactly what Clause 7.4 asks the organisation to determine.'
       },
       {
+        label: 'Internal communications',
         rule: 'Internal communications include at minimum: the information security policy and material changes to it; new or changed policies relevant to each audience; security objectives and performance; lessons learned from incidents; and reminders ahead of recurring obligations such as training and access reviews.',
         because: 'People cannot follow a policy they have not been told about, and changes are the communications most often missed.'
       },
       {
+        label: 'External communications',
         rule: 'External communications include, where relevant: security commitments to customers and in contracts; responses to customer security questionnaires; notifications to regulators and affected parties; and security requirements communicated to suppliers.',
         because: 'External parties make decisions based on what the organisation tells them, so those statements must be accurate and authorised.'
       },
       {
+        label: 'Who speaks for the organisation',
         rule: 'Only authorised people make external statements about the organisation’s information security posture, certifications or incidents.',
         because: 'An inaccurate claim about security made by the wrong person can become a contractual or misleading-conduct problem.'
       },
       {
+        label: 'Records',
         rule: 'Communication records are retained for significant communications, such as policy publication and regulator or customer notifications.',
         because: 'When asked whether staff were told about a policy, or when a regulator was notified, a record is the only answer that holds up.'
       }
@@ -2692,38 +2979,47 @@ window.POLICY_TEMPLATES = [
     scope: 'Applies to all ISMS documents (policies, procedures, plans, registers) and records (evidence that an activity happened, such as audit reports, review minutes, training records and scan results), whether held in this console, in SharePoint or elsewhere.',
     policyStatements: [
       {
+        label: 'Controlled documents',
         rule: 'Documents and records required by the ISMS are identified, and the list of controlled documents is kept current in this console’s document register.',
         because: 'Clause 7.5.1 requires the documented information the standard and the organisation need; a list is the only way to know whether it all exists.'
       },
       {
+        label: 'Document identification',
         rule: 'Each controlled document carries a title, owner, version, status, classification, approval date and next review date.',
         because: 'Clause 7.5.2 requires appropriate identification; an undated, unowned document cannot be shown to be current.'
       },
       {
+        label: 'Review and approval',
         rule: 'Documents are reviewed and approved for suitability and adequacy by an authorised approver before publication, and after every material change.',
         because: 'Approval is the evidence that management accepted a document as the rule, rather than a draft someone wrote.'
       },
       {
+        label: 'Current versions only',
         rule: 'Only the current approved version is published to its audience; previous versions are retained but clearly marked superseded, and drafts are marked as drafts.',
         because: 'Clause 7.5.3 requires the relevant version to be available where needed, and an out-of-date copy being followed is a common audit finding.'
       },
       {
+        label: 'Protection',
         rule: 'Documented information is protected against loss of confidentiality, improper use and loss of integrity, with access set according to its classification and changes tracked through version history.',
         because: 'The ISMS’s own records are evidence; if they can be altered without trace, they stop being evidence.'
       },
       {
+        label: 'Retention',
         rule: 'Records are retained for defined periods — at minimum the current certification cycle plus one year, or longer where law or contract requires — and then disposed of securely.',
         because: 'Auditors sample records across the certification cycle, and keeping records indefinitely creates its own privacy and discovery risk.'
       },
       {
+        label: 'External documents',
         rule: 'Documents of external origin needed by the ISMS (for example standards, regulatory guidance and supplier assurance reports) are identified and controlled.',
         because: 'Clause 7.5.3 applies to external documents too; a policy that cites an outdated standard leaves the organisation meeting the wrong requirement.'
       },
       {
+        label: 'Format and media',
         rule: 'Documented information has an appropriate format (language, software version, graphics) and media (electronic by default), and is available and suitable for use where and when it is needed.',
         because: 'Clause 7.5.2 b) and 7.5.3 a) require the right format and media, and availability at the point of use.'
       },
       {
+        label: 'Distribution and storage',
         rule: 'Distribution, access, retrieval and use are controlled; documented information is stored and preserved, including its legibility, for as long as it is retained; and changes are controlled through version history.',
         because: 'Clause 7.5.3 lists distribution, access, retrieval, use, storage, preservation, legibility and change control as activities to address.'
       }
@@ -2760,39 +3056,48 @@ window.POLICY_TEMPLATES = [
     scope: 'Applies to the whole ISMS within the scope defined in the ISMS Scope Document: Clauses 4 to 10 and every applicable Annex A control in the Statement of Applicability. Audits are scheduled and recorded in this console’s internal audit register.',
     policyStatements: [
       {
+        label: 'Audit programme',
         rule: 'An audit programme is maintained covering the full ISMS scope within each three-year certification cycle, with all management-system clauses audited {{cadence:internal-audit}}.',
         because: 'Clause 9.2.2 requires a programme, not an event, and a certification body will expect to see all of it covered before recertification.'
       },
       {
+        label: 'Frequency and depth',
         rule: 'The frequency and depth of audit for each area reflect its importance and risk, the results of previous audits, and recent changes and incidents.',
         because: 'The standard asks the programme to consider importance and previous results, so high-risk and previously nonconforming areas are audited more often.'
       },
       {
+        label: 'Criteria and scope',
         rule: 'Each audit has defined criteria and scope, recorded before it starts.',
         because: 'An audit without stated criteria cannot produce a finding anyone can check.'
       },
       {
+        label: 'Auditor competence and impartiality',
         rule: 'Auditors are competent in auditing and in ISO/IEC 27001, and are objective and impartial: no one audits their own work. Where the organisation is too small to achieve this internally, an external auditor is engaged.',
         because: 'Clause 9.2.2 requires objectivity and impartiality; self-audit is one of the most common reasons an internal audit programme is rejected.'
       },
       {
+        label: 'Reporting results',
         rule: 'Audit results are reported to relevant management, and each nonconformity is raised in the Actions register and handled under the Nonconformity & Corrective Action Procedure.',
         because: 'Findings that go no further than the audit report do not change anything.'
       },
       {
+        label: 'Records',
         rule: 'The audit programme, audit plans and audit reports are retained as documented information, and the programme’s results are an input to management review.',
         because: 'Clause 9.2.2 requires evidence of both the programme and its results, and Clause 9.3 requires audit results to reach top management.'
       },
       {
+        label: 'What the programme defines',
         rule: 'The audit programme defines the frequency, methods, responsibilities, planning requirements and reporting for audits.',
         because: 'Clause 9.2.2 requires the programme to include each of these.'
       },
       {
+        label: 'What each audit checks',
         rule: 'Each audit determines whether the ISMS conforms to the organisation’s own requirements and to ISO/IEC 27001, and whether it is effectively implemented and maintained.',
         because: 'Clause 9.2.1 states what internal audit must provide information on.'
       },
       {
         requiresFw: 'iso27701',
+        label: 'Privacy management system',
         rule: 'The audit programme also covers the privacy information management system: its management-system requirements, the ISO/IEC 27701 Annex A controls in its Statement of Applicability, and the privacy law that applies. Auditors for that work are competent in ISO/IEC 27701 and privacy law as well.',
         because: 'ISO/IEC 27701:2025 Clause 9.2 requires internal audit of the privacy management system against its own requirements. An audit programme that names only ISO/IEC 27001 leaves it unaudited.'
       }
@@ -2834,31 +3139,38 @@ window.POLICY_TEMPLATES = [
     scope: 'Applies to the executive team and the ISMS manager. Reviews are recorded in this console’s management review register, which pre-populates many of the required inputs.',
     policyStatements: [
       {
+        label: 'Frequency',
         rule: 'Management review is held {{cadence:management-review}}, and more often during the first year of certification or after significant change.',
         because: 'Clause 9.3.1 requires planned intervals. Certification bodies expect at least one review between surveillance audits, so an interval longer than 12 months needs a reason.'
       },
       {
+        label: 'Attendance',
         rule: 'The review is attended by top management with authority over the ISMS, not delegated entirely to the security function.',
         because: 'The purpose is for top management to review the ISMS; a review attended only by the people who run it is a self-assessment.'
       },
       {
+        label: 'Inputs',
         rule: 'The review considers, at minimum: the status of actions from previous reviews; changes in external and internal issues; changes in interested parties’ needs; nonconformities and corrective actions; monitoring and measurement results; audit results; fulfilment of objectives; feedback from interested parties; the results of risk assessment and the status of risk treatment; and opportunities for continual improvement.',
         because: 'These are the inputs Clause 9.3.2 lists; a review that skips one leaves that part of the ISMS unexamined by the people accountable for it.'
       },
       {
+        label: 'Decisions',
         rule: 'The review records decisions on continual improvement opportunities and on any needed changes to the ISMS, including resources.',
         because: 'Clause 9.3.3 requires outputs, not just discussion; a review that decides nothing produces no evidence of management direction.'
       },
       {
+        label: 'Actions',
         rule: 'Every decision requiring action is raised in the Actions register with an owner and due date, and its status is reported to the next review.',
         because: 'Tracking previous decisions is the first input to the next review, which is only possible if they were recorded as actions.'
       },
       {
+        label: 'Minutes',
         rule: 'Minutes recording attendees, inputs considered, decisions and actions are retained as documented information.',
         because: 'Clause 9.3.3 requires evidence of the results, and minutes are what an auditor asks for first.'
       },
       {
         requiresFw: 'iso27701',
+        label: 'Privacy',
         rule: 'The review considers privacy as well as information security under each input, such as privacy incidents and data breaches, requests and complaints from the people the information is about, changes in privacy law, and progress on privacy objectives.',
         because: 'ISO/IEC 27701:2025 Clause 9.3 requires top management to review the privacy information management system. Recording privacy under each input is the evidence that it did.'
       }
@@ -2896,34 +3208,42 @@ window.POLICY_TEMPLATES = [
     scope: 'Applies to nonconformities from any source — internal and external audits, incidents, monitoring, management review, complaints and self-identified gaps. Nonconformities are recorded in this console’s Actions register, where each one carries its corrective-action record.',
     policyStatements: [
       {
+        label: 'Recording nonconformities',
         rule: 'Every nonconformity is recorded in the Actions register with its source, description, owner and due date, and categorised as major or minor.',
         because: 'A nonconformity that is not recorded cannot be tracked, trended or shown to an auditor as handled.'
       },
       {
+        label: 'Reacting',
         rule: 'The organisation reacts to each nonconformity by taking action to control and correct it, and deals with its consequences.',
         because: 'Clause 10.2(a) requires the immediate fix first, before the investigation.'
       },
       {
+        label: 'Finding the cause',
         rule: 'The cause of each nonconformity is determined, and the organisation checks whether similar nonconformities exist or could occur elsewhere.',
         because: 'Correcting a symptom without its root cause means the same nonconformity returns, which auditors treat as more serious the second time.'
       },
       {
+        label: 'Corrective action',
         rule: 'Corrective action proportionate to the effects of the nonconformity is taken to eliminate its cause, and the ISMS is changed where necessary.',
         because: 'Clause 10.2 requires the action to be appropriate to the effect: a minor slip does not need a new process, and a systemic failure is not fixed by a reminder email.'
       },
       {
+        label: 'Checking effectiveness',
         rule: 'Once the corrective action is complete, its effectiveness is reviewed and recorded; a nonconformity is closed only after that review confirms the cause has been removed.',
         because: 'Closing on completion rather than on effectiveness is the most common corrective-action finding.'
       },
       {
+        label: 'Records',
         rule: 'The nature of each nonconformity, the actions taken and the results are retained as documented information.',
         because: 'Clause 10.2 explicitly requires this evidence.'
       },
       {
+        label: 'Trends',
         rule: 'Trends in nonconformities, incidents, audit results and metrics are reviewed at management review to identify opportunities for continual improvement, and improvement actions are recorded in the Actions register.',
         because: 'Clause 10.1 asks for the suitability, adequacy and effectiveness of the ISMS to be improved continually, not only when something breaks.'
       },
       {
+        label: 'Continual improvement',
         rule: 'The organisation continually improves the suitability, adequacy and effectiveness of the ISMS, using corrective actions, audit and monitoring results, and management review decisions as the drivers.',
         because: 'Clause 10.1 requires continual improvement of the ISMS itself, not only the correction of individual nonconformities.'
       }
@@ -2967,26 +3287,32 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Responsible AI commitment',
         rule: 'The organisation is committed to developing and using AI in a way that is lawful, ethical, transparent and accountable, and that respects the rights and safety of the individuals affected by it.',
         because: 'AI failures damage the people subject to a system rather than the organisation running it, so lawfulness alone is not a sufficient standard.'
       },
       {
+        label: 'Alignment with other policies',
         rule: 'AI governance is aligned with the organisation’s other policies — information security, privacy, data governance and risk — so AI is not managed in isolation from the rest of the business.',
         because: 'A separate AI governance track duplicates effort and produces two answers to the same question about the same data.'
       },
       {
+        label: 'Accountability',
         rule: 'Accountability for the AI management system sits with a named executive sponsor; roles and responsibilities for AI governance, development and oversight are defined and assigned.',
         because: 'Accountability for an AI outcome cannot be delegated to the system or its supplier, so it has to rest with a named person.'
       },
       {
+        label: 'Impact assessment',
         rule: 'Every AI system is assessed for its potential impact on individuals, groups and society before deployment, proportionate to its risk — see the AI System Impact Assessment Process.',
         because: 'Impact assessed after deployment describes harm that has already happened to real people.'
       },
       {
+        label: 'Raising concerns',
         rule: 'Concerns about an AI system — unexpected behaviour, potential harm, bias or misuse — can be raised through a defined reporting channel, and raising them is never penalised.',
         because: 'AI systems do not report their own failures, and the people best placed to notice are the ones using them daily.'
       },
       {
+        label: 'Policy review',
         rule: 'This policy is reviewed by management {{cadence:document-review}}, and sooner in response to significant changes in the organisation’s AI use, the regulatory landscape, or AI technology itself.',
         because: 'Both the technology and the law around it are moving faster than an annual cycle assumes.'
       }
@@ -3026,40 +3352,55 @@ window.POLICY_TEMPLATES = [
     title: 'AI Management System Scope',
     purpose: 'This document defines the scope and boundaries of the organisation’s AI management system (AIMS) — which AI systems, activities, functions and locations it covers, and anything excluded. It satisfies the ISO/IEC 42001 Clause 4.3 requirement to determine and document the scope of the AIMS, drawing on the context determined under Clauses 4.1 and 4.2.',
     scope: 'This document describes the AIMS itself: the AI systems and activities it covers, the organisation’s role for them, and anything deliberately excluded.',
+    /* 1.230.0: the key facts, shown in a box before section 1. */
+    atAGlance: [
+      { label: 'Scope statement', value: '{{aimsScopeStatement}}' },
+      { label: 'Organisation', value: '{{legalName}}' },
+      { label: 'AI systems in scope', value: '{{aiSystems}}' }
+    ],
     policyStatements: [
       {
+        label: 'Scope statement',
         rule: 'Scope statement: {{aimsScopeStatement}}',
         because: 'A one-sentence statement is what customers and certification bodies read first, so it must agree with the detail below.'
       },
       {
+        label: 'AI systems in scope',
         rule: 'The AI systems in scope are: {{aiSystems}} Each is recorded in the AI system register with its purpose, owner, data sources and risk tier.',
         because: 'A scope that does not name systems cannot answer whether a given tool is governed, which is the only question anyone asks of it.'
       },
       {
+        label: 'The organisation\u2019s AI role',
         rule: 'The organisation’s role for AI is identified, because different obligations follow from each role. {{aiRole}}',
         because: 'Provider and deployer obligations differ substantially under both ISO 42001 and emerging AI regulation, and the wrong assumption misses whole duties.'
       },
       {
+        label: 'Issues considered',
         rule: 'The issues that affect how the organisation governs AI have been determined. They include: {{aiIssues}}',
         because: 'ISO 42001 Clause 4.1 asks what shapes the intended outcomes of the AIMS, and those issues are what its risk assessment must answer to.'
       },
       {
+        label: 'Climate change',
         rule: 'Climate change has been considered for the AI management system as well as the ISMS. {{climate}}',
         because: 'ISO/IEC 42001:2023 Amendment 1 (2024) adds the same climate change determination to Clause 4.1, and the note on climate-related requirements to Clause 4.2, as ISO 27001.'
       },
       {
+        label: 'Interested parties',
         rule: 'The needs and expectations of interested parties affected by the organisation’s AI — {{interestedParties}} — have been considered in setting this scope, including individuals subject to AI-driven outputs and decisions.',
         because: 'The people most affected by an AI system are rarely the people who chose it, so their interests only enter the scope deliberately.'
       },
       {
+        label: 'Third-party AI',
         rule: 'Dependencies on third-party AI systems, models and providers are in scope for oversight and governed through supplier arrangements, even where the organisation does not build the model itself.',
         because: 'Most organisations consume AI rather than build it, so a scope covering only in-house development covers almost nothing.'
       },
       {
+        label: 'Exclusions',
         rule: 'Any AI system or activity excluded from the scope is stated explicitly with a justification, and no exclusion leaves a material AI risk ungoverned.',
         because: 'An unstated exclusion cannot be reviewed, and shadow AI is exactly what accumulates in the space it leaves.'
       },
       {
+        label: 'Approval and review',
         rule: 'The scope is documented, approved by management, and reviewed when the organisation’s AI use, systems or risk profile change materially.',
         because: 'AI adoption moves faster than any other technology change, so an annual-only review is behind almost immediately.'
       }
@@ -3097,26 +3438,32 @@ window.POLICY_TEMPLATES = [
     scope: 'Applies to all risks arising from AI systems within the AIMS scope, across their life cycle, and to everyone who identifies, owns or treats those risks.',
     policyStatements: [
       {
+        label: 'Identifying AI risks',
         rule: 'AI risks are identified across the AI life cycle and — unlike ordinary information security risk — expressly include potential harm to individuals, groups, society and the environment, not just to the organisation.',
         because: 'This is the defining difference between AI risk and security risk, and a framework that omits it simply reproduces the security register.'
       },
       {
+        label: 'Analysing risks',
         rule: 'Each risk is analysed for likelihood and severity of consequence using defined, consistent scales, so AI risks are prioritised on evidence rather than instinct.',
         because: 'AI risk discussion tends toward the speculative, and consistent scales are what keep it anchored to consequence.'
       },
       {
+        label: 'Acceptance criteria',
         rule: 'Risks are evaluated against documented risk acceptance criteria, with a defined threshold above which a risk must be treated before the AI system proceeds.',
         because: 'Without a threshold set in advance, the decision to proceed is made under delivery pressure by the people most invested in proceeding.'
       },
       {
+        label: 'Risk owners',
         rule: 'Every AI risk has a named owner accountable for the treatment decision and for the residual risk that remains.',
         because: 'Accountability for an AI outcome cannot sit with the system, the supplier or the model.'
       },
       {
+        label: 'Treatment',
         rule: 'Risks above the threshold are treated by modifying the system or its controls, avoiding a use case, sharing the risk, or — only with documented management sign-off — accepting it; the AI System Impact Assessment feeds directly into this.',
         because: 'Declining a use case is a legitimate treatment for AI risk and is frequently the correct one, so it has to be named as an option.'
       },
       {
+        label: 'Review',
         rule: 'Residual AI risk is reviewed {{cadence:risk-review}} and after any material change to a system, its data, its use or its operating context.',
         because: 'Model behaviour drifts with changing inputs, so an AI risk assessment decays even when nobody changes the system.'
       }
@@ -3160,26 +3507,32 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'When an assessment is needed',
         rule: 'An impact assessment is carried out for each AI system before it is deployed, and revisited when the system, its data, or its intended use changes materially.',
         because: 'An assessment after deployment documents harm rather than preventing it.'
       },
       {
+        label: 'What it considers',
         rule: 'The assessment considers the system’s intended purpose, the individuals and groups it affects, and the ways it could cause harm — including unfair bias, inaccurate or unsafe outputs, loss of privacy, and lack of transparency or recourse.',
         because: 'Naming the harm categories explicitly prevents an assessment quietly narrowing to the ones the team already thought about.'
       },
       {
+        label: 'Impact on individuals and groups',
         rule: 'Impacts on individuals and groups are assessed specifically, including whether the AI makes or materially influences decisions affecting people, and whether meaningful human oversight is in place.',
         because: 'Oversight that exists on paper but not in the workload is the single most common failure in AI governance.'
       },
       {
+        label: 'Societal and environmental impact',
         rule: 'Broader societal and environmental impacts — including effects on vulnerable groups and the resource cost of the system — are considered proportionate to the system’s scale and use.',
         because: 'ISO 42001 requires consideration beyond the organisation\'s own interests, and average performance routinely conceals poor performance for specific groups.'
       },
       {
+        label: 'Decision and records',
         rule: 'Each assessment is documented, records the mitigations put in place, and results in a clear decision to proceed, proceed with conditions, or not proceed.',
         because: 'An assessment with no decision recorded is a discussion, and "proceed with conditions" is the outcome that most often gets lost.'
       },
       {
+        label: 'Feeding risk and review',
         rule: 'Impact assessments feed the AI risk register and are an input to management review; higher-impact systems are reassessed on a defined cycle.',
         because: 'An assessment filed and never revisited describes the system as launched rather than as it now operates.'
       }
@@ -3227,26 +3580,32 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Objectives and requirements',
         rule: 'Objectives and requirements for each AI system — its intended purpose, performance expectations and constraints — are defined and documented before development begins.',
         because: 'Without a stated purpose there is nothing to validate against, and scope expands into uses nobody assessed.'
       },
       {
+        label: 'Design and development',
         rule: 'AI systems are designed and developed through a responsible, documented process, with design decisions, the data used, and known limitations recorded.',
         because: 'Limitations that live only in the builder\'s head leave with them, and operators then rely on the system beyond what it can do.'
       },
       {
+        label: 'Verification and validation',
         rule: 'AI systems are verified and validated against their requirements before deployment, including testing for accuracy, robustness and — where relevant — bias, with results recorded.',
         because: 'Aggregate accuracy conceals uneven performance across groups, which is precisely the failure that causes harm to people.'
       },
       {
+        label: 'Controlled deployment',
         rule: 'Deployment is controlled: a system is released only once its impact assessment, verification and approvals are complete, and a way to withdraw or roll it back is available.',
         because: 'The ability to stop a system quickly is the last line of defence when a harm appears that testing did not predict.'
       },
       {
+        label: 'Monitoring in operation',
         rule: 'Deployed AI systems are monitored in operation for performance drift, unexpected behaviour and emerging harms, and event logs are retained to support investigation and accountability.',
         because: 'AI behaviour changes as its inputs change even when the system does not, so testing at release does not stay true.'
       },
       {
+        label: 'Technical documentation',
         rule: 'Technical documentation for each AI system is maintained and kept current through its life, so the system stays understandable to those who operate and oversee it.',
         because: 'Oversight of a system nobody understands is nominal, and understanding decays fastest exactly where it matters most.'
       }
@@ -3290,26 +3649,32 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Documenting data',
         rule: 'The data used for each AI system is documented — its sources, categories, and the purpose it serves in the system.',
         because: 'Undocumented training data makes every later question about bias, privacy or provenance unanswerable.'
       },
       {
+        label: 'Lawful acquisition',
         rule: 'Data is acquired lawfully and ethically, with the right to use it for the intended AI purpose confirmed, including any personal-information obligations under the organisation’s Privacy Policy.',
         because: 'Data collected lawfully for one purpose is not automatically available for AI development, and consent rarely covers it.'
       },
       {
+        label: 'Data quality',
         rule: 'Data used to develop or evaluate AI systems is assessed for quality — accuracy, completeness, relevance and representativeness — appropriate to the system’s purpose and risk.',
         because: 'Representativeness is the property that determines whether the system works for everyone it is applied to, and it is the one most often skipped.'
       },
       {
+        label: 'Provenance',
         rule: 'The provenance of data is recorded, so that where data came from and how it has been transformed can be traced.',
         because: 'When a system behaves unexpectedly, provenance is what makes the cause findable rather than guessable.'
       },
       {
+        label: 'Data preparation',
         rule: 'Data is prepared — cleaned, labelled, and where appropriate minimised or de-identified — in a documented way, so that preparation choices affecting the system’s behaviour are visible.',
         because: 'Preparation decisions embed assumptions into the system as firmly as the model architecture does, and leave no trace unless recorded.'
       },
       {
+        label: 'Alignment with other policies',
         rule: 'Data governance for AI is aligned with the organisation’s Data Classification & Handling and Privacy policies, not managed separately from them.',
         because: 'Personal information does not lose its protections by being used to train something.'
       }
@@ -3353,26 +3718,32 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Telling people about AI',
         rule: 'People are informed when they are interacting with an AI system rather than a human and, where an AI system materially affects them, are told in plain terms what it does.',
         because: 'Discovering undisclosed automation after the fact damages trust far more than the automation itself ever would.'
       },
       {
+        label: 'Information for users',
         rule: 'Users of an AI system are given the information they need to use it appropriately — its intended purpose, its limitations, and the level of human oversight that applies.',
         because: 'Misuse of AI systems is usually a documentation failure rather than a user failure.'
       },
       {
+        label: 'Explaining decisions',
         rule: 'Where an AI system makes or influences a decision affecting an individual, there is a defined way for that person to seek an explanation or to challenge the outcome.',
         because: 'Recourse is what makes an automated decision acceptable, and increasingly what makes it lawful.'
       },
       {
+        label: 'Keeping information current',
         rule: 'Information provided to users and interested parties is accurate and kept current as the AI system changes.',
         because: 'Documentation describing a previous version of a system misleads more effectively than none, because it is trusted.'
       },
       {
+        label: 'AI incidents',
         rule: 'Significant AI incidents — harmful, unsafe or seriously unexpected behaviour — are communicated to affected parties and, where required, reported externally, in line with the incident response process.',
         because: 'AI incidents affect the people subject to the system, who will not learn of them any other way.'
       },
       {
+        label: 'External reporting',
         rule: 'Any external reporting obligations that apply to the organisation’s AI systems are identified and met.',
         because: 'AI-specific reporting duties are emerging quickly and are easy to miss because they sit outside established compliance calendars.'
       }
@@ -3410,26 +3781,32 @@ window.POLICY_TEMPLATES = [
     scope: 'Applies to the AI management system and the objectives set for it. The specific objectives and targets must be set by the organisation.',
     policyStatements: [
       {
+        label: 'Setting objectives',
         rule: 'Objectives for the responsible development and use of AI are set that are measurable, consistent with the AI Policy, and aligned to the organisation’s highest AI risks.',
         because: 'An unmeasurable AI objective cannot be shown to have been met, which is what Clause 6.2 asks for.'
       },
       {
+        label: 'What each objective records',
         rule: 'Each objective records what will be achieved, who is responsible, when it is due, and how the result will be evaluated.',
         because: 'An objective without an owner and an evaluation method is a statement of intent.'
       },
       {
+        label: 'Metrics',
         rule: 'Performance is measured using defined metrics — for example: the proportion of in-scope AI systems with a completed impact assessment; the number of AI systems in operation without current documentation; AI-related concerns raised and their resolution time; and monitoring alerts for model drift or unexpected behaviour.',
         because: 'These measure whether governance is actually operating, which is different from measuring whether the models perform well.'
       },
       {
+        label: 'Producing metrics',
         rule: 'Metrics are produced on a defined cadence and reviewed by the person accountable for the AIMS.',
         because: 'A metric collected but unread satisfies nothing, and Clause 9.1 asks for evaluation rather than collection.'
       },
       {
+        label: 'Corrective action',
         rule: 'Where a metric shows the AIMS underperforming — for example an AI system running without an impact assessment — a corrective action is raised and tracked to closure.',
         because: 'A known governance gap with no action attached is a documented decision to tolerate it.'
       },
       {
+        label: 'Management review',
         rule: 'Objectives and metrics are a standing input to management review, and are revised when met, superseded, or when the organisation’s AI use or risk profile changes.',
         because: 'AI use changes quickly, so objectives set against last year\'s estate measure the wrong things.'
       }
@@ -3473,34 +3850,42 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Record of processing',
         rule: 'Every processing activity involving personal information is identified and documented in the RoPA — its purpose, the categories of PII and individuals involved, and the lawful basis relied on — maintained as a controlled register in this console.',
         because: 'The record is the only artefact that can answer a regulator, a customer or a breach assessment about what the organisation actually does with personal data.'
       },
       {
+        label: 'Specific purposes',
         rule: 'Purposes are specific enough to test against (“payroll administration”, not “business operations”), because every downstream privacy control keys off the stated purpose.',
         because: 'A vague purpose permits anything, which means it constrains nothing and cannot be assessed.'
       },
       {
+        label: 'Collection limits',
         rule: 'Collection is limited to what is adequate and relevant to the stated purpose, and processing does not extend beyond that purpose without a fresh lawful basis or consent.',
         because: 'Purpose creep happens through a series of individually reasonable decisions, none of which anyone would defend as a whole.'
       },
       {
+        label: 'Accuracy',
         rule: 'Personal information is kept accurate and up to date, with a way for individuals and internal processes to flag and correct inaccuracies.',
         because: 'Decisions made on inaccurate personal information harm the individual concerned and are difficult to unwind.'
       },
       {
+        label: 'Retention',
         rule: 'Retention periods are defined per category of personal information and enforced — PII is de-identified or disposed of once its purpose is fulfilled, and temporary files created while processing it are cleared within a defined period.',
         because: 'Retention is where most organisations quietly fail: data accumulates by default and nothing prompts its removal.'
       },
       {
+        label: 'Secure disposal',
         rule: 'Personal information and the media holding it are disposed of securely at the end of retention, and PII sent over data networks is protected so it reaches only its intended destination.',
         because: 'Disposal and transmission are the two points where data leaves the organisation\'s controlled environment.'
       },
       {
+        label: 'Processor contracts',
         rule: 'Contracts with any processor engaged to handle personal information on the organisation’s behalf include appropriate data protection terms, and responsibilities are documented explicitly where PII is jointly controlled with another party.',
         because: 'Accountability does not transfer with the data, so an undocumented arrangement leaves the organisation answerable for something it cannot direct.'
       },
       {
+        label: 'Review',
         rule: 'The RoPA is reviewed {{cadence:document-review}}, and updated whenever a new processing activity, system or PII category is introduced.',
         because: 'A record that lags reality is worse than none, because it is relied on during a breach assessment when there is no time to verify it.'
       }
@@ -3544,30 +3929,37 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Notice',
         rule: 'Individuals are told, at or before collection, what personal information is being collected, why, and how to exercise their rights over it.',
         because: 'Rights nobody has been told about are rights nobody can use, and transparency at collection cannot be applied retrospectively.'
       },
       {
+        label: 'Request channel',
         rule: 'A single, well-publicised channel exists for individuals to make a privacy request, and every request is logged, acknowledged, and actioned within the timeframe applicable under the relevant privacy law.',
         because: 'Statutory deadlines run from receipt, so a request sitting unrouted in a personal mailbox is already consuming the clock.'
       },
       {
+        label: 'Access requests',
         rule: 'Access requests are fulfilled by providing the individual a copy of the personal information the organisation holds about them, in an understandable form.',
         because: 'A response the individual cannot interpret does not discharge the obligation.'
       },
       {
+        label: 'Correction and erasure',
         rule: 'Correction and erasure requests are actioned across every system holding the information, and any third party the information was previously disclosed to is notified of the correction, deletion or restriction, where required.',
         because: 'Partial deletion leaves the data in circulation while creating a record suggesting it was handled.'
       },
       {
+        label: 'Consent and objection',
         rule: 'Individuals are given a clear way to withdraw or change previously given consent, and to object to processing carried out on another lawful basis; an objection is honoured unless the organisation has an overriding lawful ground to continue.',
         because: 'Consent that cannot practically be withdrawn was never freely given.'
       },
       {
+        label: 'Automated decisions',
         rule: 'Where a decision about an individual is made solely by automated means and significantly affects them, the individual is told this is happening and given meaningful information about the logic involved.',
         because: 'Automated decisions without explanation or recourse are the specific harm both privacy and AI regulation target.'
       },
       {
+        label: 'Records',
         rule: 'Every request and its outcome is recorded, so the organisation can demonstrate it consistently meets its obligations to PII principals, not just occasionally.',
         because: 'Compliance is demonstrated by the pattern across all requests, which only a record can show.'
       }
@@ -3611,26 +4003,32 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'When consent is used',
         rule: 'Consent is used as the lawful basis only where it is the appropriate mechanism — genuinely optional, specific, and not a condition of receiving an unrelated service.',
         because: 'Consent that cannot realistically be refused is not consent, and everything relying on it is unsupported.'
       },
       {
+        label: 'Informed consent',
         rule: 'Before consent is sought, the individual is told what they are consenting to, in plain language, separate from other terms they may be agreeing to at the same time.',
         because: 'Consent bundled into general terms cannot be shown to be specific or informed.'
       },
       {
+        label: 'Clear affirmative action',
         rule: 'Consent is obtained through a clear, affirmative action — silence, pre-ticked boxes or inactivity are never treated as consent.',
         because: 'A pre-ticked box records the absence of an objection, which is a different thing from agreement.'
       },
       {
+        label: 'Recording consent',
         rule: 'Each instance of consent is recorded — what was consented to, when, and how — so the organisation can demonstrate consent was actually given, not just assumed.',
         because: 'The burden of demonstrating consent falls on the organisation, and an unrecorded consent cannot be evidenced.'
       },
       {
+        label: 'Withdrawing consent',
         rule: 'Individuals are given a way to withdraw consent that is as easy as the way they gave it, and withdrawal is actioned promptly across every system relying on that consent.',
         because: 'Withdrawal that is harder than granting undermines the validity of the original consent.'
       },
       {
+        label: 'Stopping processing',
         rule: 'Where consent is the basis for a particular use of personal information, processing for that use stops once consent is withdrawn, without affecting processing that relies on a different, valid lawful basis.',
         because: 'Conflating the two either over-deletes data the organisation must keep, or ignores a withdrawal that should have taken effect.'
       }
@@ -3673,26 +4071,32 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'When a DPIA is needed',
         rule: 'A Data Protection Impact Assessment (DPIA) is triggered for any processing activity likely to result in higher privacy risk — for example large-scale processing, sensitive information categories, or systematic monitoring — before that processing begins.',
         because: 'The assessment can only influence design while the design is still open.'
       },
       {
+        label: 'Describing the processing',
         rule: 'The assessment describes the processing, its purpose and lawful basis, and evaluates its necessity and proportionality against that purpose.',
         because: 'Necessity and proportionality are where most higher-risk processing genuinely fails, and they are skipped if not asked explicitly.'
       },
       {
+        label: 'Risks to individuals',
         rule: 'Risks to individuals — from unauthorised access to loss of control over their own information — are identified and rated, using the same likelihood/consequence approach as the organisation’s general risk assessment.',
         because: 'The relevant risk is to the individual, not to the organisation, and using one method keeps the ratings comparable.'
       },
       {
+        label: 'Mitigations and decision',
         rule: 'Mitigations are identified for each material risk, and the assessment records a clear decision to proceed, proceed with conditions, or not proceed, made by an accountable owner.',
         because: 'An assessment with no recorded decision leaves the project to proceed by default, which is the outcome it exists to prevent.'
       },
       {
+        label: 'AI systems',
         rule: 'Where an AI system is involved, the DPIA is coordinated with the AI System Impact Assessment Process rather than duplicating it — one assessment, viewed through both lenses.',
         because: 'Two overlapping assessments produce two partial answers and neither team reads the other\'s.'
       },
       {
+        label: 'Records and review',
         rule: 'Completed assessments are retained as evidence, and a DPIA is revisited when the processing activity it covers changes materially.',
         because: 'An assessment describes the processing as designed, which stops being true as soon as it changes.'
       }
@@ -3736,26 +4140,32 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Lawful basis',
         rule: 'A lawful basis for each cross-border transfer of personal information is identified before the transfer takes place — for example an adequacy mechanism, standard contractual clauses, or the individual’s informed consent.',
         because: 'The basis must exist before the transfer; establishing one afterwards does not make the transfer lawful in the meantime.'
       },
       {
+        label: 'Transfer destinations',
         rule: 'A current list of the countries and organisations personal information may be transferred to is maintained, including transfers arising from the hosting locations of Microsoft 365 and any other cloud or SaaS providers used.',
         because: 'Most transfers arise from hosting decisions rather than deliberate sends, so a list covering only intentional transfers misses the majority.'
       },
       {
+        label: 'Assessing recipients',
         rule: 'Recipients of transferred personal information are assessed for the privacy protections they apply, proportionate to the sensitivity of the information involved.',
         because: 'The obligation follows the data, so the recipient\'s practices become the organisation\'s exposure.'
       },
       {
+        label: 'Disclosure log',
         rule: 'Disclosures of personal information to third parties, including cross-border recipients, are logged — the recipient, the information disclosed, and the legal basis for the disclosure.',
         because: 'Individuals can ask who their information has been disclosed to, and the answer has to come from a record rather than a recollection.'
       },
       {
+        label: 'Legal requirements',
         rule: 'Where applicable law requires it — such as the Australian Privacy Principles’ requirements on overseas disclosure — the organisation takes reasonable steps to ensure an overseas recipient does not breach the individual’s privacy protections.',
         because: 'Under APP 8 the organisation generally remains accountable for the overseas recipient\'s handling, so the steps taken are what limit its liability.'
       },
       {
+        label: 'Review',
         rule: 'The list of transfer destinations and their basis is reviewed {{cadence:document-review}}, and whenever a new cloud service, supplier or hosting location is introduced.',
         because: 'Providers change hosting regions and add subprocessors without the customer deciding anything.'
       }
@@ -3799,30 +4209,37 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
+        label: 'Customer instructions',
         rule: 'Personal information is processed only on the customer’s documented instructions and only for the purposes agreed in the customer contract — never repurposed for the organisation’s own marketing or advertising without the customer’s explicit instruction.',
         because: 'As processor the organisation has no independent purpose of its own, so any use outside instructions is unauthorised however reasonable it seems.'
       },
       {
+        label: 'Unlawful instructions',
         rule: 'If an instruction from the customer would require processing that infringes applicable data protection law, the customer is notified before that instruction is carried out.',
         because: 'Following an unlawful instruction does not transfer liability, and the notification is a distinct obligation in its own right.'
       },
       {
+        label: 'Customer agreement',
         rule: 'The customer agreement sets out both parties’ obligations for the personal information being processed, and records of processing carried out on the customer’s behalf are maintained and available to the customer.',
         because: 'The customer is accountable to the individuals and cannot discharge that without a record of what was done on their behalf.'
       },
       {
+        label: 'Subcontractors',
         rule: 'Subcontractors engaged to process personal information on the customer’s behalf are disclosed to the customer, and a new subcontractor is engaged only with the customer’s prior authorisation — with the customer able to object to a proposed change.',
         because: 'Undisclosed subprocessing removes the customer\'s ability to assess their own supply chain, which they remain accountable for.'
       },
       {
+        label: 'End of contract',
         rule: 'Personal information processed on the customer’s behalf is disposed of, returned or transferred securely at the end of the engagement, using a policy disclosed to the customer in advance.',
         because: 'Retention past the engagement is processing without instruction, and the customer needs to know the arrangement before it applies.'
       },
       {
+        label: 'Disclosure requests',
         rule: 'Legally binding requests to disclose personal information processed on a customer’s behalf are notified to the customer where permitted, and any disclosure legally required is recorded and limited to what the law requires.',
         because: 'The customer may have grounds to challenge a request the processor cannot, and over-disclosure is not protected by the compulsion.'
       },
       {
+        label: 'Cross-border transfers',
         rule: 'Cross-border transfers of personal information processed on a customer’s behalf follow the same lawful-basis and destination-list discipline as the organisation’s own transfers, disclosed to the customer.',
         because: 'The customer inherits the transfer exposure and cannot assess it without knowing where the data goes.'
       }

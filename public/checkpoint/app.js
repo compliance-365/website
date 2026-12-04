@@ -1030,7 +1030,7 @@ function showModal(opts) {
     'editTrainingProfile', 'recordToolboxTalk', 'assignRefresher',
     'setupSecurityReview', 'sendNextSecReviewInvite', 'markSecReviewBooked', 'srSuggestOutcome', 'srPasteRecap', 'prepareSecurityReview', 'sendSecurityReview', 'recordSecurityReview', 'srRiskDecision', 'treatSupplierGaps', 'linkIncidentRisk', 'saveSecurityReviewMinutes', 'sendSecurityReviewMinutes', 'srMoveItem', 'srSkipItem', 'srRestoreItems', 'srAddItem', 'srAddDecision', 'srEscalate', 'fileSecYear', 'setMyNotifyPref', 'securityReviewWalkthrough', 'planRiskAudits', 'acceptVendorRenewal', 'sendChairSummary', 'sendPolicyForAck', 'fileWhoDoes', 'assessThreat', 'fileThreatIntel', 'agreeRiskAppetite', 'setStage1Target', 'topMgmtInterview', 'markClauseImplemented', 'backupNow', 'setBackupEnabled', 'setAckChase', 'setPremises', 'applyExclusionSuggestion', 'dismissExclusionSuggestion', 'retireAsset', 'keepAsset', 'restoreAsset', 'handOver', 'registerReviewKeep', 'registerReviewChange', 'registerReviewRetire', 'checkEvidence', 'runMockAudit', 'requestApproval', 'approveRequested', 'addAuditRequest', 'answerAuditRequest', 'closeAuditRequest', 'draftNdbNotice', 'requestReview', 'reviewRequested', 'recordDocReview', 'setDocReviewLevel', 'toggleRiskAcceptSecond', 'requestRiskAcceptance', 'acceptRequestedRisk', 'setActionField', 'applyTicketSync', 'linkTicket', 'matchOwners', 'reviewNoChange', 'discoverVendors', 'addDiscoveredVendor', 'dismissVendorCandidate', 'vendorTierChanged', 'approveAllProposed', 'approveCriticalProposed', 'dismissGroup', 'groupExistingRisks', 'dismissAllProposed', 'confirmAllSuggestions', 'dismissAllSuggestions',
     'reset', 'rerunSetup',
-    'setReportClassification', 'uploadClientLogo', 'clearClientLogo',
+    'setReportClassification', 'setDocGuidanceNotes', 'uploadClientLogo', 'clearClientLogo',
     'aiSaveConfig', 'addManualRisk',
     /* Linking an AI-interpreted artefact to a control is a real write to
        the register; interpreting one is not (it produces a draft in
@@ -5308,6 +5308,9 @@ function showModal(opts) {
         return Object.assign({}, s, { rule: resolveOrgTokens(s.rule), because: resolveOrgTokens(s.because) });
       });
     }
+    if (Array.isArray(out.atAGlance)) {
+      out.atAGlance = out.atAGlance.map(function (g) { return { label: g.label, value: resolveOrgTokens(g.value) }; });
+    }
     if (Array.isArray(out.tables)) {
       out.tables = out.tables.map(function (tb) {
         return Object.assign({}, tb, { intro: resolveOrgTokens(tb.intro), note: resolveOrgTokens(tb.note), rows: (tb.rows || []).map(function (r) { return r.map(resolveOrgTokens); }) });
@@ -5489,59 +5492,84 @@ function showModal(opts) {
      auditor can cite, and running footers with "Page X of Y" in print.
      The accent is the client's brand colour, or a navy that reads as
      neutral corporate rather than as Checkpoint's own brand. */
+  /* 1.230.0: the "class A" look — the same design language as the
+     reports Compliance365 issues (an ink cover, Bricolage Grotesque,
+     numbered eyebrows over each section, ink-header tables, quiet
+     notes) but in the CLIENT's colour: `accent` is their brand colour,
+     or a neutral navy. Never Compliance365 orange. */
+  function mixHex(hex, weight) {
+    var c = [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); });
+    return '#' + c.map(function (v) { return ('0' + Math.round(v + (255 - v) * weight).toString(16)).slice(-2); }).join('');
+  }
   function enterpriseLayoutCss(accent, opts) {
-    var ink = '#14213D', soft = '#4A5568', line = '#D9DEE7', tint = '#F4F6F9';
-    return 'body{font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;background:#FFFFFF;color:' + ink + ';padding:56px 64px;max-width:860px;margin:0 auto;font-size:12.5px;line-height:1.65;counter-reset:sec}' +
+    /* Light, warm-paper version (Matt, 4 Dec 2026: "something lighter",
+       like the Compliance365 proposal): paper background, soft circles
+       of the client's colour on the cover, a pill tag, numbered circles
+       on section headings, accent table headers. */
+    var ink = '#0B0B0C', text = '#2A2A2E', grey = '#6B675E', line = '#E4E0D8', paper = '#FAF7F1', card = '#FFFFFF';
+    var tint = mixHex(accent, 0.86), wash = mixHex(accent, 0.93);
+    return 'body{font-family:"Bricolage Grotesque","Segoe UI",Arial,sans-serif;background:' + paper + ';color:' + text + ';padding:48px 56px;max-width:880px;margin:0 auto;font-size:13px;line-height:1.6;font-weight:400;counter-reset:sec;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
       '.mast,h1,.gr{display:none}' +
-      /* Cover */
-      '.cover{display:block;border:1px solid ' + line + ';border-top:6px solid ' + accent + ';padding:28px 34px 26px;margin:0 0 34px}' +
-      '.cv-band{display:flex;justify-content:space-between;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:' + soft + ';font-weight:600;margin-bottom:56px}' +
-      '.cv-band span:first-child{color:' + accent + '}' +
-      '.cv-mark{margin-bottom:46px}.cv-mark .clname{font-size:18px;font-weight:600;letter-spacing:.01em;color:' + ink + '}' +
-      '.cv-kind{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:' + accent + ';font-weight:700;margin-bottom:10px}' +
-      '.cv-title{font-size:34px;line-height:1.15;font-weight:600;letter-spacing:-.01em;color:' + ink + ';max-width:22ch}' +
-      '.cv-rule{width:56px;height:3px;background:' + accent + ';margin:22px 0 30px}' +
-      '.cv-facts{width:100%;border-collapse:collapse;font-size:12px}' +
-      '.cv-facts th{text-align:left;width:18%;padding:8px 10px 8px 0;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:' + soft + ';font-weight:600;vertical-align:top;border-top:1px solid ' + line + '}' +
-      '.cv-facts td{width:32%;padding:8px 16px 8px 0;color:' + ink + ';border-top:1px solid ' + line + ';font-weight:500}' +
-      '.cv-note{margin:34px 0 0;font-size:10.5px;color:' + soft + ';max-width:80ch}' +
-      /* Document control page */
-      '.dc-h{display:block;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:' + accent + ';font-weight:700;margin:26px 0 8px}' +
+      /* Cover: paper, two soft circles, the title just below the middle */
+      '.cover{display:flex;flex-direction:column;position:relative;overflow:hidden;background:' + paper + ';color:' + ink + ';min-height:820px;padding:44px 48px 34px;margin:0 0 44px;border:1px solid ' + line + ';border-radius:4px}' +
+      '.cover::before{content:"";position:absolute;border-radius:50%;background:' + tint + ';pointer-events:none;width:440px;height:440px;right:-130px;top:-180px}' +
+      '.cover::after{content:"";position:absolute;border-radius:50%;border:1px solid ' + tint + ';pointer-events:none;width:300px;height:300px;right:150px;top:-210px}' +
+      '.cover>*{position:relative}' +
+      '.cv-band,.cv-rule{display:none}' +
+      '.cv-mark .clname{font-size:17px;font-weight:500;color:' + ink + ';letter-spacing:.04em;text-transform:uppercase}' +
+      '.cv-kind{align-self:flex-start;margin-top:auto;padding:6px 14px;border-radius:20px;background:' + tint + ';font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:' + accent + ';font-weight:600}' +
+      '.cv-title{font-size:44px;line-height:1.12;font-weight:500;letter-spacing:-.01em;color:' + ink + ';max-width:18ch;margin-top:22px}' +
+      '.cv-sub{font-size:16px;color:' + grey + ';margin-top:14px}' +
+      '.cv-facts{width:100%;border-collapse:collapse;font-size:12px;margin-top:auto}' +
+      '.cv-facts th{text-align:left;width:16%;padding:10px 10px 4px 0;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:' + grey + ';font-weight:500;vertical-align:top;border-top:1px solid ' + line + '}' +
+      '.cv-facts td{width:34%;padding:10px 16px 4px 0;color:' + ink + ';border-top:1px solid ' + line + ';font-weight:500}' +
+      '.cv-note{margin:22px 0 0;font-size:10.5px;color:' + grey + ';max-width:80ch}' +
+      /* Document control */
+      '.dc-h{display:block;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:' + accent + ';font-weight:600;margin:30px 0 10px}' +
       '.dc-first{margin-top:0}.front-x{display:block}' +
-      '.dctl,.rec{width:100%;border-collapse:collapse;margin:0 0 6px;font-size:12px}' +
-      '.dctl th{text-align:left;width:190px;padding:7px 12px;background:' + tint + ';font-weight:600;color:' + ink + ';border:1px solid ' + line + ';vertical-align:top}' +
-      '.dctl td{padding:7px 12px;border:1px solid ' + line + '}' +
-      '.rec th{text-align:left;padding:7px 12px;background:' + tint + ';font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:' + soft + ';border:1px solid ' + line + '}' +
-      '.rec td{padding:8px 12px;border:1px solid ' + line + ';vertical-align:top}.rec td.sig{width:28%;height:26px}.rec .esig{display:block;font-size:.85em;line-height:1.35;color:' + ink + ';font-style:italic}' +
+      '.dctl,.rec,.roles,.mtx{width:100%;border-collapse:separate;border-spacing:0;border:1px solid ' + line + ';border-radius:6px;overflow:hidden;margin:0 0 8px;font-size:12px;background:' + card + '}' +
+      '.dctl th{text-align:left;width:190px;padding:8px 12px;background:' + wash + ';font-weight:500;color:' + ink + ';vertical-align:top}' +
+      '.dctl td{padding:8px 12px}.dctl tr+tr th,.dctl tr+tr td{border-top:1px solid ' + line + '}' +
+      '.rec th,.mtx th{text-align:left;padding:8px 12px;background:' + accent + ';color:#FFFFFF;font-size:11.5px;font-weight:500}' +
+      '.rec td,.mtx td{padding:8px 12px;border-top:1px solid ' + line + ';vertical-align:top}' +
+      '.rec td.sig{width:28%;height:26px}.rec .esig{display:block;font-size:.85em;line-height:1.35;color:' + ink + ';font-style:italic}' +
       /* Contents */
-      '.toc{display:block;margin:6px 0 30px}.toc ol{list-style:none;margin:0;padding:0;columns:2;column-gap:36px}' +
-      '.toc li{break-inside:avoid;border-bottom:1px dotted ' + line + '}.toc a{display:flex;gap:10px;padding:6px 0;color:' + ink + ';text-decoration:none}' +
-      '.toc-n{flex:none;width:22px;color:' + accent + ';font-weight:700}' +
-      /* Sections and clauses */
-      'h2{font-size:15px;font-weight:700;color:' + ink + ';margin:32px 0 10px;padding-bottom:7px;border-bottom:2px solid ' + accent + ';display:flex;gap:10px;align-items:baseline;counter-increment:sec}' +
-      'h2::before{content:counter(sec) ".";color:' + accent + ';min-width:22px}' +
+      '.toc{display:block;margin:34px 0 30px}.toc ol{list-style:none;margin:0;padding:0;border-top:1px solid ' + line + '}' +
+      '.toc li{break-inside:avoid;border-bottom:1px solid ' + line + '}.toc a{display:flex;gap:10px;padding:10px 0;color:' + ink + ';text-decoration:none;font-size:14px}' +
+      '.toc-n{flex:none;width:44px;color:' + accent + ';font-weight:600}' +
+      /* At a glance */
+      '.glance{border:1px solid ' + line + ';border-radius:10px;padding:18px 22px 10px;margin:0 0 34px;background:' + card + ';break-inside:avoid}' +
+      '.glance-h{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:' + accent + ';font-weight:600;margin-bottom:6px}' +
+      '.glance-r{display:grid;grid-template-columns:170px 1fr;gap:16px;padding:10px 0;border-top:1px solid ' + line + '}.glance-r:first-child{border-top:none}' +
+      '.glance dt{width:auto;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:' + grey + ';font-weight:500;padding-top:3px}' +
+      '.glance dd{margin:0;font-size:13px;color:' + ink + '}.glance-lead dd{font-size:16px;font-weight:500;line-height:1.4}' +
+      /* Sections: the number in a filled circle beside the heading */
+      'h2{display:flex;align-items:center;gap:12px;font-size:20px;font-weight:500;letter-spacing:-.005em;color:' + ink + ';margin:42px 0 12px;counter-increment:sec;break-after:avoid}' +
+      'h2::before{content:counter(sec);flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:' + accent + ';color:#FFFFFF;font-size:13px;font-weight:600}' +
       '.sec-ico{display:none}' +
-      '.intro{color:' + ink + ';max-width:80ch;margin:0 0 8px}' +
-      '.callout{background:' + tint + ';border-left:3px solid ' + accent + ';padding:14px 18px;margin-top:8px}' +
+      '.intro{color:' + text + ';max-width:80ch;margin:0 0 8px}' +
+      '.callout{background:' + wash + ';border-left:3px solid ' + accent + ';border-radius:0 8px 8px 0;padding:14px 18px;margin-top:8px;break-inside:avoid}' +
       '.callout .intro{margin:0 0 8px}.callout .intro:last-child{margin-bottom:0}' +
-      '.stmt-list{margin-top:10px;counter-reset:st}' +
-      '.stmt{display:flex;gap:14px;padding:9px 0;border-bottom:1px solid ' + line + ';counter-increment:st}' +
-      '.stmt:last-child{border-bottom:none}' +
-      '.stmt-n{flex:none;width:34px;font-size:0;color:' + accent + '}.stmt-n::before{content:counter(sec) "." counter(st);font-size:12px;font-weight:700}' +
-      '.stmt-body{flex:1;min-width:0}.stmt-rule{margin:0;font-weight:600}' +
-      '.because{color:' + soft + ';margin:3px 0 0;max-width:78ch}' +
-      'ul.prac{list-style:none;margin:8px 0 0;padding:0}' +
-      'ul.prac li{display:flex;gap:10px;margin-bottom:7px;max-width:80ch}' +
-      '.prac-ck,.prac-dot{display:none}ul.prac li::before{content:"";flex:none;width:6px;height:6px;margin-top:7px;background:' + accent + '}' +
+      /* Clauses: number, short label, the rule in normal weight, a quiet "Why" note */
+      '.stmt-list{margin-top:4px;counter-reset:st;border-top:1px solid ' + line + '}' +
+      '.stmt{display:flex;gap:14px;padding:13px 0;border-bottom:1px solid ' + line + ';counter-increment:st;break-inside:avoid}' +
+      '.stmt-n{flex:none;width:40px;font-size:0;color:' + accent + '}.stmt-n::before{content:counter(sec) "." counter(st);font-size:12px;font-weight:600;line-height:1.8}' +
+      '.stmt-body{flex:1;min-width:0}' +
+      '.stmt-label{margin:0 0 2px;font-size:14.5px;font-weight:500;color:' + ink + '}' +
+      '.stmt-rule{margin:0;font-weight:400;max-width:80ch}' +
+      '.because{margin:8px 0 0;padding:1px 0 1px 12px;border-left:2px solid ' + tint + ';color:' + grey + ';font-size:11.5px;max-width:78ch}' +
+      '.why-k{display:inline;font-size:9px;letter-spacing:.16em;text-transform:uppercase;font-weight:600;color:' + accent + ';margin-right:5px}' +
+      'ul.prac{list-style:none;margin:10px 0 0;padding:0}' +
+      'ul.prac li{position:relative;padding-left:20px;margin-bottom:7px;max-width:80ch}' +
+      '.prac-ck,.prac-dot{display:none}ul.prac li::before{content:"";position:absolute;left:2px;top:7px;width:7px;height:7px;border-radius:50%;background:' + accent + '}' +
       '.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}' +
-      '.chip-ctrl{display:inline-block;padding:3px 9px;border:1px solid ' + line + ';background:' + tint + ';font-size:11px;font-weight:600;color:' + ink + '}' +
-      '.roles{width:100%;border-collapse:collapse;margin:10px 0 0;font-size:12px}' +
-      '.roles th{text-align:left;width:200px;padding:8px 12px;background:' + tint + ';border:1px solid ' + line + ';vertical-align:top;font-weight:600}' +
-      '.roles td{padding:8px 12px;border:1px solid ' + line + '}' +
-      '.mtx{width:100%;border-collapse:collapse;margin:10px 0 4px;font-size:11.5px}.mtx th{text-align:left;padding:7px 9px;background:' + tint + ';font-size:10px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;border:1px solid ' + line + '}.mtx td{padding:7px 9px;border:1px solid ' + line + ';vertical-align:top}.mtx-note{font-size:11px;color:' + soft + '}' +
-      '.pf{margin-top:44px;padding-top:12px;border-top:1px solid ' + line + ';font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:' + soft + ';display:flex;justify-content:space-between}' +
-      '.wm{position:fixed;top:45%;left:50%;transform:translate(-50%,-50%) rotate(-30deg);font-size:130px;font-weight:700;color:rgba(185,28,28,.10);letter-spacing:.06em;pointer-events:none;white-space:nowrap}' +
-      '.db{position:sticky;top:0;background:#b91c1c;color:#fff;padding:10px 16px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-align:center;margin:-56px -64px 24px}';
+      '.chip-ctrl{display:inline-block;padding:3px 11px;border:1px solid ' + line + ';border-radius:20px;background:' + card + ';font-size:11px;font-weight:500;color:' + accent + '}' +
+      '.roles{margin-top:10px}.roles th{text-align:left;width:200px;padding:9px 12px;background:' + wash + ';vertical-align:top;font-weight:500;color:' + ink + '}' +
+      '.roles td{padding:9px 12px}.roles tr+tr th,.roles tr+tr td{border-top:1px solid ' + line + '}' +
+      '.mtx{font-size:11.5px;margin:10px 0 4px}.mtx-note{font-size:11px;color:' + grey + '}' +
+      '.pf{margin-top:48px;padding-top:12px;border-top:1px solid ' + line + ';font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:' + grey + ';display:flex;justify-content:space-between}' +
+      '.wm{position:fixed;top:45%;left:50%;transform:translate(-50%,-50%) rotate(-30deg);font-size:130px;font-weight:700;color:rgba(185,28,28,.07);letter-spacing:.06em;pointer-events:none;white-space:nowrap;z-index:5}' +
+      '.db{position:sticky;top:0;z-index:6;background:#b91c1c;color:#fff;padding:10px 16px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-align:center;margin:-48px -56px 24px}';
   }
   /* Print: the cover and the document control page each take a page,
      and every page carries "Page X of Y" (Chrome supports @page margin
@@ -5550,7 +5578,7 @@ function showModal(opts) {
     /* CSS strings: drop newlines, truncate, then escape backslashes,
        quotes and '<' (so a client name can never close the <style>). */
     var q = function (v) { return cssStrLit(v || ''); };
-    var box = 'font-family:"Segoe UI",Arial,sans-serif;font-size:7.5pt;letter-spacing:.06em;color:' + (opts.draft ? '#b91c1c' : '#4A5568');
+    var box = 'font-family:"Bricolage Grotesque","Segoe UI",Arial,sans-serif;font-size:7.5pt;letter-spacing:.06em;color:' + (opts.draft ? '#b91c1c' : '#5B5B60');
     var cls = String(opts.classification || 'Internal').toUpperCase() + (opts.draft ? ' \u00b7 DRAFT \u2014 NOT APPROVED' : '');
     return '@page{' +
         '@top-left{content:' + q(cls) + ';' + box + ';font-weight:600}' +
@@ -5559,10 +5587,13 @@ function showModal(opts) {
         '@bottom-center{content:"Page " counter(page) " of " counter(pages);' + box + '}' +
         '@bottom-right{content:' + q(opts.version ? 'Version ' + opts.version : '') + ';' + box + '}' +
       '}' +
-      '@page:first{@top-left{content:none}@top-right{content:none}}' +
-      '@media print{.pr-run{display:none!important}.cover{border-left:none;border-right:none;border-bottom:none;min-height:228mm;margin:0;padding:10mm 4mm 0;break-after:page;page-break-after:always}' +
-      '.toc{break-after:page;page-break-after:always}.front-x{break-inside:avoid}h2{margin-top:16px}' +
-      '.rec tr,.dctl tr,.roles tr{break-inside:avoid}}';
+      /* The cover is a full-bleed ink page, as on a Compliance365 report. */
+      '@page:first{margin:0;@top-left{content:none}@top-right{content:none}@bottom-left{content:none}@bottom-center{content:none}@bottom-right{content:none}}' +
+      '@media print{body{font-size:10pt;background:#FFFFFF}.pr-run{display:none!important}.db{display:none}' +
+      '.cover{box-sizing:border-box;width:210mm;height:296mm;min-height:0;margin:0;padding:24mm 20mm 18mm;border-radius:0;break-after:page;page-break-after:always}' +
+      '.cover{border:none}.cover::before{width:130mm;height:130mm;right:-36mm;top:-52mm}.cover::after{width:88mm;height:88mm;right:46mm;top:-62mm}' +
+      '.toc{margin-top:0;break-before:page;page-break-before:always;break-after:page;page-break-after:always}.front-x{break-inside:avoid}h2{margin-top:22px}' +
+      '.rec tr,.dctl tr,.roles tr,.stmt,.glance{break-inside:avoid}}';
   }
   function layoutCss(layout, accent, accentRgb) {
     if (layout === 'formal') {
@@ -5728,11 +5759,26 @@ function showModal(opts) {
        than migrating every producer means a tailored draft and a
        rewritten template render through exactly the same code, and an
        old audit-log entry recovered at approval time still works. */
+    /* 1.230.0: each statement leads with its short label ("People in
+       scope") so a reader can scan for it; the rule follows in normal
+       weight, and the reason sits beneath as a quiet "Why" note, which
+       an organisation can keep to drafts only (Settings). */
+    var guidance = opts.guidanceNotes || docGuidanceNotes();
+    var showWhy = window.CheckpointLib.showStatementReasons(!!opts.approved, guidance);
     var statementsHtml = '<div class="stmt-list">' + t.policyStatements.map(function (s, i) {
-      var rule = typeof s === 'string' ? s : s.rule;
-      var because = typeof s === 'string' ? '' : (s.because || '');
-      return '<div class="stmt"><span class="stmt-n">' + (i + 1) + '</span><div class="stmt-body"><p class="stmt-rule">' + esc(rule) + '</p>' + (because ? '<p class="because">' + esc(because) + '</p>' : '') + '</div></div>';
+      var sp = window.CheckpointLib.statementParts(s);
+      return '<div class="stmt' + (sp.label ? ' has-label' : '') + '"><span class="stmt-n">' + (i + 1) + '</span><div class="stmt-body">' +
+        (sp.label ? '<p class="stmt-label">' + esc(sp.label) + '</p>' : '') +
+        '<p class="stmt-rule">' + esc(sp.text) + '</p>' +
+        (showWhy && sp.because ? '<p class="because"><span class="why-k">Why</span> ' + esc(sp.because) + '</p>' : '') + '</div></div>';
     }).join('') + '</div>';
+    /* At a glance: the key facts (scope statement, organisation,
+       locations) in one box before the first section. */
+    var glanceHtml = (t.atAGlance && t.atAGlance.length)
+      ? '<section class="glance" aria-label="At a glance"><div class="glance-h">At a glance</div><dl>' +
+        t.atAGlance.map(function (g, i) { return '<div class="glance-r' + (i === 0 ? ' glance-lead' : '') + '"><dt>' + esc(g.label) + '</dt><dd>' + esc(g.value) + '</dd></div>'; }).join('') +
+        '</dl></section>'
+      : '';
 
     /* Reference tables a policy states its rules against (a risk
        framework's scales and matrix). Optional: { title, intro, head,
@@ -5829,8 +5875,9 @@ function showModal(opts) {
     var coverHtml = '<section class="cover" aria-label="Cover">' +
       '<div class="cv-band"><span>' + esc(opts.classification || 'Internal') + '</span><span>' + (opts.approved ? 'Controlled document' : 'Draft for review') + '</span></div>' +
       '<div class="cv-mark">' + clientMark + '</div>' +
-      '<div class="cv-kind">' + esc(t.docKind || 'Policy') + '</div>' +
+      '<div class="cv-kind">' + esc(t.docKind || 'Policy') + ' \u00b7 ' + esc(opts.classification || 'Internal') + '</div>' +
       '<div class="cv-title" role="heading" aria-level="1">' + esc(t.title) + '</div>' +
+      '<div class="cv-sub">' + esc(opts.clientLabel) + ' \u00b7 ' + (opts.approved ? 'Controlled document' : 'Draft for review') + '</div>' +
       '<div class="cv-rule"></div>' +
       '<table class="cv-facts"><tbody>' +
         '<tr><th>Version</th><td>' + esc(verText) + (opts.approved ? '' : ' (draft)') + '</td><th>' + (opts.approved ? 'Effective' : 'Generated') + '</th><td>' + esc(opts.approved ? approvedOn : opts.generatedDate) + '</td></tr>' +
@@ -5879,8 +5926,8 @@ function showModal(opts) {
     var tocLabels = [];
     body.replace(/<h2 id="s(\d+)">([\s\S]*?)<\/h2>/g, function (m, n, inner) { tocLabels.push({ n: n, label: inner.replace(/<[^>]+>/g, '') }); return m; });
     var tocHtml = '<nav class="toc" aria-label="Contents"><div class="dc-h">Contents</div><ol>' +
-      tocLabels.map(function (x) { return '<li><a href="#s' + x.n + '"><span class="toc-n">' + x.n + '</span><span class="toc-l">' + x.label + '</span></a></li>'; }).join('') + '</ol></nav>';
-    body = frontHtml + tocHtml + body;
+      tocLabels.map(function (x) { return '<li><a href="#s' + x.n + '"><span class="toc-n">' + (x.n < 10 ? '0' : '') + x.n + '</span><span class="toc-l">' + x.label + '</span></a></li>'; }).join('') + '</ol></nav>';
+    body = frontHtml + tocHtml + glanceHtml + body;
     var layout = opts.layout || 'enterprise';
     var entAccent = /^#[0-9a-fA-F]{6}$/.test(opts.brandColor || '') ? opts.brandColor : '#1F3A5F';
     return '<!DOCTYPE html><html><head><style>' +
@@ -5888,11 +5935,19 @@ function showModal(opts) {
          are deliberately built on system font stacks (see layoutCss()'s
          own header comment), so loading these for them would be a
          wasted network request for a font nothing on the page uses. */
+      (layout === 'enterprise'
+        ? "@font-face{font-family:'Bricolage Grotesque';font-style:normal;font-weight:200 800;src:url('" + fontBase + "fonts/bricolage.woff2') format('woff2-variations')}"
+        : '') +
       (layout === 'standard'
         ? "@font-face{font-family:'Bricolage Grotesque';font-style:normal;font-weight:200 800;src:url('" + fontBase + "fonts/bricolage.woff2') format('woff2-variations')}" +
           "@font-face{font-family:'Manrope';font-style:normal;font-weight:300 800;src:url('" + fontBase + "fonts/manrope.woff2') format('woff2')}"
         : '') +
       '.cover,.toc,.dc-h,.front-x{display:none}' +
+      /* Statement labels and the at-a-glance box, in every layout;
+         'enterprise' restyles both below. */
+      '.stmt-label{margin:0 0 2px;font-weight:700}.stmt.has-label .stmt-rule{font-weight:400}.why-k{display:none}' +
+      '.glance{border:1px solid rgba(11,11,12,.15);padding:12px 16px;margin:18px 0 8px}.glance-h{font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;margin-bottom:6px}' +
+      '.glance dl{margin:0}.glance-r{display:flex;gap:14px;padding:5px 0;border-top:1px solid rgba(11,11,12,.08)}.glance-r:first-child{border-top:none}.glance dt{flex:none;width:150px;font-weight:600}.glance dd{margin:0;flex:1}' +
       (layout === 'enterprise' ? enterpriseLayoutCss(entAccent, opts) : layoutCss(layout, accent, accentRgb)) +
       standalonePrintCss(layout === 'enterprise' ? { classification: opts.classification, draft: !opts.approved } : {
         classification: opts.classification, draft: !opts.approved, title: t.title,
@@ -5981,6 +6036,12 @@ function showModal(opts) {
      rather than passing through to buildTemplateHtml()/buildPolicyDocx()
      as an unknown layout key, which would otherwise render with no
      styles at all. */
+  /* 1.230.0: 'all' prints each statement's reason (the quiet "Why"
+     note) in every copy; 'drafts' keeps it to drafts, so an approved
+     policy reads as the rules alone. */
+  function docGuidanceNotes() {
+    return (S.settings && S.settings.docGuidanceNotes) === 'drafts' ? 'drafts' : 'all';
+  }
   function policyTemplateLayout() {
     var v = (S.settings && S.settings.policyTemplateLayout) || '';
     return POLICY_TEMPLATE_LAYOUTS.indexOf(v) !== -1 ? v : 'enterprise';
@@ -6251,7 +6312,7 @@ function showModal(opts) {
        and the register would disagree the moment anyone shifted the
        cadence, which is exactly the kind of mismatch an auditor
        pulls on. */
-    var html = buildTemplateHtml(effective, Object.assign({ clientLabel: params.clientLabel, owner: params.owner, reviewDate: vals.nextReview, approved: true, generatedDate: generatedDate, aiAssisted: !!params.aiAssisted, aiReviewer: params.aiReviewer || '', logoUrl: (S.settings && S.settings.clientLogoUrl) || '', brandColor: clientBrandColor() || '', version: vals.version, approvedBy: vals.approvedBy, classification: existing.classification || 'Internal', layout: policyTemplateLayout() }, docControlFor(name, existing, { version: vals.version, approvedBy: vals.approvedBy, date: window.CheckpointLib.todayStr() })));
+    var html = buildTemplateHtml(effective, Object.assign({ clientLabel: params.clientLabel, owner: params.owner, reviewDate: vals.nextReview, approved: true, generatedDate: generatedDate, aiAssisted: !!params.aiAssisted, aiReviewer: params.aiReviewer || '', logoUrl: (S.settings && S.settings.clientLogoUrl) || '', brandColor: clientBrandColor() || '', version: vals.version, approvedBy: vals.approvedBy, classification: existing.classification || 'Internal', guidanceNotes: docGuidanceNotes(), layout: policyTemplateLayout() }, docControlFor(name, existing, { version: vals.version, approvedBy: vals.approvedBy, date: window.CheckpointLib.todayStr() })));
     var approvedDoc;
     try {
       var file = new File([new Blob([html], { type: 'text/html;charset=utf-8' })], name, { type: 'text/html;charset=utf-8' });
@@ -16188,7 +16249,7 @@ function showModal(opts) {
         editorField('pePractice', 'In practice', 'One concrete situation per line. These are the part people actually remember.', linesToList(c.inPractice).join('\n'), 5) +
         editorField('pePurpose', 'Purpose', 'Why this document exists. Declarative, not second person.', c.purpose, 3) +
         editorField('peScope', 'Scope', 'Who and what it applies to.', c.scope, 3) +
-        editorField('peStatements', 'Policy statements', 'One rule per line, in the form <b>rule :: reason</b>. The reason renders in italics beneath the rule. A line with no <b>::</b> becomes a rule with no reason.', pairsToLines(c.policyStatements, 'rule', 'because'), 12) +
+        editorField('peStatements', 'Policy statements', 'One rule per line, in the form <b>Label: rule :: reason</b>. The short label before the first colon becomes the clause heading, and the reason prints as a quiet \u201cWhy\u201d note beneath the rule. A line with no <b>::</b> becomes a rule with no reason.', (c.policyStatements || []).map(window.CheckpointLib.statementEditorLine).join('\n'), 12) +
         editorField('peRoles', 'Who is responsible', 'One per line, in the form <b>role :: responsibility</b>.', pairsToLines(c.roles, 'role', 'responsibility'), 6) +
         editorField('peExceptions', 'Exceptions', 'How to get an exception, who approves it, and how long it lasts.', c.exceptions, 4) +
         editorField('peNonCompliance', 'If this policy is not followed', 'Consequences — and, where it applies, what is expressly not treated as a breach.', c.nonCompliance, 3) +
@@ -16268,7 +16329,7 @@ function showModal(opts) {
       generatedDate: new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }),
       logoUrl: (S.settings && S.settings.clientLogoUrl) || '', brandColor: clientBrandColor() || '',
       version: doc.version || '', approvedBy: doc.approvedBy || '', classification: doc.classification || 'Internal',
-      layout: policyTemplateLayout()
+      guidanceNotes: docGuidanceNotes(), layout: policyTemplateLayout()
     }, docControlFor(docName, doc)));
     try {
       var file = new File([new Blob([html], { type: 'text/html;charset=utf-8' })], docName, { type: 'text/html;charset=utf-8' });
@@ -20502,6 +20563,15 @@ function showModal(opts) {
         '</select>' +
         '<button class="btn ghost sm" data-action="App.setPolicyTemplateLayout">Save</button>' +
         '</div>' +
+        '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px">' +
+        '<select id="docGuidanceNotesInput" class="mini" aria-label="Why notes in policy documents" style="min-width:160px">' +
+        [['all', 'Why notes in every copy'], ['drafts', 'Why notes in drafts only']].map(function (o) {
+          return '<option value="' + o[0] + '"' + (docGuidanceNotes() === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+        }).join('') +
+        '</select>' +
+        '<button class="btn ghost sm" data-action="App.setDocGuidanceNotes">Save</button>' +
+        '</div>' +
+        '<p class="src" style="margin-top:6px">Each policy clause has a short \u201cWhy\u201d note explaining what it is for. Drafts always show it, to help the reviewer. Choose \u201cdrafts only\u201d to leave it out of approved copies, so staff and auditors read the rules alone.</p>' +
         '<p class="src" style="margin-top:6px">The visual style every newly generated policy document, PDF and Word export uses — Enterprise (a cover page, document control, version history, approval sign-off, numbered contents and clauses, and Page X of Y footers; in your brand colour when one is set), Standard (this app’s own brand), Formal (white, serif, no icons — for regulated or traditional industries), or Minimal (white, restrained, no colour fills beyond the accent rule). Already-generated documents keep the look they were generated with; changing this only affects what’s generated from here on, until re-generated.</p></div>' +
 
         '<div style="margin-bottom:16px"><span style="' + lbl + '">Classification marking</span>' +
@@ -26663,7 +26733,7 @@ function showModal(opts) {
         version: (doc && doc.version) || '', approvedBy: (doc && doc.approvedBy) || '',
         classification: (doc && doc.classification) || 'Internal',
         banner: 'Uncontrolled copy — exported for offline editing. Changes made here are not tracked and will not survive regeneration.',
-        layout: policyTemplateLayout()
+        guidanceNotes: docGuidanceNotes(), layout: policyTemplateLayout()
       }, docControlFor(docName, doc)));
       downloadBlob(docName.replace(/\.html?$/i, '') + '.docx', new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
       audit('Policy exported to Word', 'Document', docName, '(none)', 'Uncontrolled copy');
@@ -26699,7 +26769,7 @@ function showModal(opts) {
         generatedDate: new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }),
         logoUrl: (S.settings && S.settings.clientLogoUrl) || '', brandColor: clientBrandColor() || '',
         version: (doc && doc.version) || '', approvedBy: (doc && doc.approvedBy) || '',
-        classification: (doc && doc.classification) || 'Internal', layout: policyTemplateLayout()
+        classification: (doc && doc.classification) || 'Internal', guidanceNotes: docGuidanceNotes(), layout: policyTemplateLayout()
       }, docControlFor(docName, doc))).replace('<body>', '<body><div style="border:2px solid #b91c1c;color:#b91c1c;padding:10px 14px;margin-bottom:22px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em">Uncontrolled copy — printed ' + esc(new Date().toLocaleDateString('en-AU')) + '. This snapshot is not tracked and will not reflect later revisions.</div>');
       if (!printPreview(t.title, html)) return;
       audit('Policy printed / exported to PDF', 'Document', docName, '(none)', 'Uncontrolled copy');
@@ -27810,7 +27880,7 @@ function showModal(opts) {
         var t = todo[i], filename = t.title + '.html';
         try {
           var effective = effectivePolicyContent(t, filename);
-          var html = buildTemplateHtml(effective, { clientLabel: clientLabel, owner: vals.owner, reviewDate: vals.reviewDate, approved: false, generatedDate: generatedDate, aiAssisted: false, aiReviewer: '', logoUrl: (S.settings && S.settings.clientLogoUrl) || '', brandColor: clientBrandColor() || '', version: '0.1', classification: 'Internal', layout: policyTemplateLayout() });
+          var html = buildTemplateHtml(effective, { clientLabel: clientLabel, owner: vals.owner, reviewDate: vals.reviewDate, approved: false, generatedDate: generatedDate, aiAssisted: false, aiReviewer: '', logoUrl: (S.settings && S.settings.clientLogoUrl) || '', brandColor: clientBrandColor() || '', version: '0.1', classification: 'Internal', guidanceNotes: docGuidanceNotes(), layout: policyTemplateLayout() });
           var doc = await saveTemplateDraft(t, html, filename, { owner: vals.owner, reviewDate: vals.reviewDate, clientLabel: clientLabel, aiAssisted: false, aiReviewer: '' });
           applyClauseDocumentUpdates(t.id, doc.url, 'generated');
           linkTemplateControls(t, doc.url);
@@ -27942,7 +28012,7 @@ function showModal(opts) {
          edits — otherwise "Generate" would quietly reset a policy
          somebody had spent an afternoon on. */
       var effective = effectivePolicyContent(base, t.title + '.html');
-      var html = buildTemplateHtml(effective, { clientLabel: clientLabel, owner: owner, reviewDate: reviewDate, approved: false, generatedDate: generatedDate, aiAssisted: !!tailored, aiReviewer: reviewer, logoUrl: (S.settings && S.settings.clientLogoUrl) || '', brandColor: clientBrandColor() || '', version: '0.1', classification: 'Internal', layout: policyTemplateLayout() });
+      var html = buildTemplateHtml(effective, { clientLabel: clientLabel, owner: owner, reviewDate: reviewDate, approved: false, generatedDate: generatedDate, aiAssisted: !!tailored, aiReviewer: reviewer, logoUrl: (S.settings && S.settings.clientLogoUrl) || '', brandColor: clientBrandColor() || '', version: '0.1', classification: 'Internal', guidanceNotes: docGuidanceNotes(), layout: policyTemplateLayout() });
       var filename = t.title + '.html';
 
       if (!printPreview(t.title, html)) return;
@@ -33452,6 +33522,15 @@ function showModal(opts) {
       renderFrameworksAdmin();
     },
 
+    setDocGuidanceNotes: async function () {
+      var input = document.getElementById('docGuidanceNotesInput');
+      var value = input && input.value === 'drafts' ? 'drafts' : 'all';
+      var prev = docGuidanceNotes();
+      S.settings.docGuidanceNotes = value;
+      try { await Store.setSetting('docGuidanceNotes', value); } catch (e) { warn(e); }
+      audit('Policy document Why notes changed', 'Setting', 'docGuidanceNotes', prev, value);
+      toast(value === 'drafts' ? 'Why notes will show in drafts only' : 'Why notes will show in every copy');
+    },
     setPolicyTemplateLayout: async function () {
       var input = document.getElementById('policyTemplateLayoutInput');
       var value = (input && input.value) || 'standard';
@@ -33791,7 +33870,7 @@ function showModal(opts) {
               generatedDate: generatedDate,
               logoUrl: (S.settings && S.settings.clientLogoUrl) || '', brandColor: clientBrandColor() || '',
               version: d.version || '', approvedBy: d.approvedBy || '',
-              classification: d.classification || 'Internal', layout: policyTemplateLayout()
+              classification: d.classification || 'Internal', guidanceNotes: docGuidanceNotes(), layout: policyTemplateLayout()
             }, docControlFor(d.name, d))).replace('<body>', '<body><div style="border:2px solid #b91c1c;color:#b91c1c;padding:10px 14px;margin-bottom:22px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em">' + esc(banner) + '</div>');
             files.push({ name: baseName + ext, content: html });
           } else {
@@ -33800,7 +33879,7 @@ function showModal(opts) {
               reviewDate: d.nextReview ? fmtDocDate(d.nextReview) : '', approved: docStatusOf(d) === 'Approved',
               generatedDate: generatedDate, brandColor: clientBrandColor() || '', logoUrl: (S.settings && S.settings.clientLogoUrl) || '',
               version: d.version || '', approvedBy: d.approvedBy || '',
-              classification: d.classification || 'Internal', banner: banner, layout: policyTemplateLayout()
+              classification: d.classification || 'Internal', banner: banner, guidanceNotes: docGuidanceNotes(), layout: policyTemplateLayout()
             }, docControlFor(d.name, d)));
             /* bytes, not content — a .docx is itself binary zip data;
                buildZip() below would corrupt it if run through the

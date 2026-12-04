@@ -12,6 +12,18 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.230.0',
+    date: '2026-12-04',
+    entries: [
+      'Policy documents are easier to read. Every clause in every policy, procedure and plan now has a short heading (\u201cPeople in scope\u201d, \u201cBackups\u201d, \u201cRemediation timeframes\u201d), with the rule beneath it in normal type instead of one long bold paragraph, so a reader can find what they need at a glance.',
+      'The reason behind each clause now sits beneath it as a quiet \u201cWhy\u201d note. Drafts always show it. In Settings, Client branding, you can choose to leave it out of approved copies so staff and auditors read the rules alone.',
+      'New Enterprise look, in the style of a professional proposal: a light cover page with a soft circle of your brand colour, the Bricolage Grotesque typeface, each section number in a coloured circle, a contents page of its own, and tables with header rows in your colour. It uses your own brand colour and logo.',
+      'The ISMS Scope Document and AI Management System Scope now open with an \u201cAt a glance\u201d box: the scope statement, the organisation, and its services, locations or AI systems.',
+      'Word export: the same clause headings, \u201cWhy\u201d notes and At a glance box, and a light title block in your colour on the cover.',
+      'Policy editor: a statement line can start with a short label and a colon (\u201cBackups: ...\u201d), which becomes the clause heading.'
+    ]
+  },
+  {
     version: '1.229.0',
     date: '2026-12-04',
     entries: [
