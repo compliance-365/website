@@ -175,6 +175,11 @@ window.POLICY_TEMPLATES = [
       {
         rule: 'This policy is available as documented information, communicated within the organisation (every person in scope acknowledges it), and made available to interested parties, such as customers and auditors, on request as appropriate.',
         because: 'Clause 5.2 e) to g): a policy nobody has seen does not direct anyone.'
+      },
+      {
+        requiresFw: 'iso27701',
+        rule: 'This policy is also the organisation\u2019s privacy policy for its privacy information management system (ISO/IEC 27701). It covers the processing of personal information within the scope, where the organisation acts {{register:piiRole}}. The organisation commits to satisfying the privacy requirements that apply to that processing (privacy law, contracts and the expectations of the people the information is about), provides the framework for setting privacy objectives alongside its information security objectives, and commits to the continual improvement of the privacy information management system.',
+        because: 'ISO/IEC 27701:2025 Clause 5.2 requires a privacy policy with these commitments. Keeping it in this policy means one document, approved once. The published Privacy Policy is a notice to the public and does not replace it.'
       }
     ],
     roles: [
@@ -591,7 +596,7 @@ window.POLICY_TEMPLATES = [
     roles: [
       {
         role: 'Relationship owner',
-        responsibility: 'Named for each supplier; owns the annual review, the accuracy of the register entry, and escalating supplier incidents.'
+        responsibility: 'Named for each supplier; owns the supplier’s review {{cadence:supplier-review}}, the accuracy of the register entry, and escalating supplier incidents.'
       },
       {
         role: 'ISMS manager',
@@ -882,8 +887,8 @@ window.POLICY_TEMPLATES = [
         because: 'Purpose creep is the most common privacy failure, and it happens gradually through reasonable-seeming individual decisions.'
       },
       {
-        rule: 'Individuals may request access to, correction of, or deletion of their personal information, and requests are actioned within the timeframe required by applicable law.',
-        because: 'These rights carry statutory deadlines that begin when the request is made, however informally it arrives.'
+        rule: 'Individuals may ask to access or correct the personal information the organisation holds about them. Requests are answered within a reasonable period, free of charge for correction, and any refusal is explained in writing with how to complain.',
+        because: 'APPs 12 and 13 give these rights, and the OAIC treats 30 days as the benchmark for a reasonable period. The Privacy Act gives no general right to have information deleted, so this statement does not promise one; where the organisation does delete on request, it says so here.'
       },
       {
         rule: 'Personal information is retained only for as long as necessary for the purpose it was collected, then securely destroyed or de-identified.',
@@ -896,6 +901,21 @@ window.POLICY_TEMPLATES = [
       {
         rule: 'The privacy obligations this organisation operates under include: {{regulatory}}. The specific personal-information categories collected, and every third party they are disclosed to, must be listed here before this policy is published externally.',
         because: 'A published privacy statement is a representation the organisation can be held to, so a generic one is a promise nobody has checked it keeps.'
+      },
+      {
+        rule: 'This policy states: the kinds of personal information the organisation collects and holds; how it collects and holds it; the purposes for which it collects, holds, uses and discloses it; how an individual can access and seek correction of it; how an individual can complain about a breach of the Australian Privacy Principles and how the organisation will deal with the complaint; and whether it is likely to disclose personal information to overseas recipients and, if practicable, the countries they are in. [To be completed: the kinds of personal information, how it is collected and held, the purposes, and the overseas countries]',
+        because: 'APP 1.4 lists what an APP privacy policy must contain. A policy missing one of these items does not comply, however well the rest is written.',
+        requiresFw: 'privacyact'
+      },
+      {
+        rule: 'Where a computer program uses personal information to make, or substantially make, a decision that could significantly affect an individual’s rights or interests, this policy says which kinds of personal information are used, which kinds of decisions are made solely by the program, and which kinds of decisions the program does something substantially and directly related to making. [To be completed: the automated decisions the organisation makes; if it makes none, delete this statement]',
+        because: 'APP 1.7 to 1.9, added by the Privacy and Other Legislation Amendment Act 2024, apply from 10 December 2026. They cover decisions made by any computer program, including rules-based software, not only AI.',
+        requiresFw: 'privacyact'
+      },
+      {
+        rule: 'This policy is available free of charge, on the organisation’s website, and in another form on request.',
+        because: 'APP 1.5 and 1.6 require the policy to be available free of charge and in an appropriate form.',
+        requiresFw: 'privacyact'
       }
     ],
     roles: [
@@ -921,7 +941,7 @@ window.POLICY_TEMPLATES = [
       'Incident Response Plan'
     ],
     reviewCadence: '{{Interval:document-review}}, or whenever privacy law or the organisation’s data handling practices change materially.',
-    controls: ['A.1.2.3'],
+    controls: ['A.1.2.3', 'APP1.3', 'APP1.4', 'APP1.5', 'APP1.7'],
     frameworks: ['iso27701', 'privacyact']
   },
   {
@@ -964,7 +984,7 @@ window.POLICY_TEMPLATES = [
     roles: [
       {
         role: 'IT / platform owner',
-        responsibility: 'Implements and maintains encryption across the estate, monitors certificate expiry, and runs the annual algorithm review.'
+        responsibility: 'Implements and maintains encryption across the estate, monitors certificate expiry, and reviews the approved algorithms and key lengths {{cadence:document-review}} and when guidance changes.'
       },
       {
         role: 'Developers',
@@ -1075,7 +1095,7 @@ window.POLICY_TEMPLATES = [
         because: 'An unsupported version receives no security fixes at all, so its known vulnerabilities are permanent.'
       },
       {
-        rule: 'Vulnerabilities are remediated within timeframes set by severity, with critical vulnerabilities in internet-facing systems treated as urgent.',
+        rule: 'Vulnerabilities are remediated within timeframes set by severity, counted from when the finding is raised: Critical {{within:remediation-critical}}, High {{within:remediation-high}}, Medium {{within:remediation-medium}} and Low {{within:remediation-low}}. A critical vulnerability with a known exploit is patched {{within:patch-exploit}} of the fix being published, and critical vulnerabilities in internet-facing systems are treated as urgent.',
         because: 'Exploitation of a published critical vulnerability typically begins within days, and internet-facing systems are found by automated scanning almost immediately.'
       },
       {
@@ -1529,7 +1549,7 @@ window.POLICY_TEMPLATES = [
       },
       {
         role: 'Executive sponsor',
-        responsibility: 'Receives escalated deficiencies that cannot be remediated in time, approves the annual review of the testing program, and authorises co-sourcing where internal capability is insufficient.'
+        responsibility: 'Receives escalated deficiencies that cannot be remediated in time, approves the periodic review of the testing program, and authorises co-sourcing where internal capability is insufficient.'
       }
     ],
     exceptions: 'A control may be excluded from a testing cycle where testing would itself create unacceptable risk — for example a destructive test against a safety-critical system — provided the exclusion, its reasoning and the compensating assurance relied on instead are recorded at the time and reviewed at the next program review. Lack of time or resource is not an exception; it is a deficiency, and is escalated as one.',
@@ -2208,13 +2228,13 @@ window.POLICY_TEMPLATES = [
       },
       {
         title: 'Response at each risk level',
-        intro: 'What each level requires. Levels above the risk appetite set in this console must be treated, or their retention accepted by the executive sponsor.',
-        head: ['Level', 'Response', 'Reported to', 'Treatment plan agreed', 'Retention accepted by'],
+        intro: 'What each level requires. Levels above the risk appetite set in this console must be treated, or their retention accepted by the executive sponsor. Treatment actions are due within the remediation windows the organisation has set for each priority, which are the same windows the Actions register applies.',
+        head: ['Level', 'Response', 'Reported to', 'Treatment actions due', 'Retention accepted by'],
         rows: [
-          ['Critical', 'Not acceptable. Highest priority; interim measures immediately', 'Executive sponsor within 24 hours', 'Within 1 week; treatment within 30 days', 'Executive sponsor only, for up to 3 months'],
-          ['High', 'Not acceptable without treatment. Priority action', 'Executive sponsor within 1 week', 'Within 2 weeks; treatment within 90 days', 'Executive sponsor'],
-          ['Medium', 'Tolerable where further reduction is not reasonably practicable; treat where the benefit justifies it', 'ISMS manager; management review', 'Within 1 month where treated', 'Risk owner, if within appetite; otherwise the executive sponsor'],
-          ['Low', 'Acceptable. Monitor to confirm it stays low', 'Risk register reports', 'Not required', 'Risk owner']
+          ['Critical', 'Not acceptable. Highest priority; interim measures immediately', 'Executive sponsor, as soon as it is identified', '{{Within:remediation-critical}} of being raised', 'Executive sponsor only, for up to 3 months'],
+          ['High', 'Not acceptable without treatment. Priority action', 'Executive sponsor', '{{Within:remediation-high}} of being raised', 'Executive sponsor'],
+          ['Medium', 'Tolerable where further reduction is not reasonably practicable; treat where the benefit justifies it', 'ISMS manager; management review', 'Where treated, {{within:remediation-medium}} of being raised', 'Risk owner, if within appetite; otherwise the executive sponsor'],
+          ['Low', 'Acceptable. Monitor to confirm it stays low', 'Risk register reports', 'Where treated, {{within:remediation-low}} of being raised', 'Risk owner']
         ]
       }
     ],
@@ -2288,6 +2308,11 @@ window.POLICY_TEMPLATES = [
       {
         rule: 'For each metric, the organisation determines what is monitored and measured, the method (so results are valid, comparable and reproducible), when it is measured, who measures it, and when and by whom the results are analysed and evaluated. The evaluation covers both the performance and the effectiveness of the ISMS.',
         because: 'Clause 9.1 a) to f) set out exactly these determinations, and require methods that give comparable results over time.'
+      },
+      {
+        requiresFw: 'iso27701',
+        rule: 'Privacy objectives are set in the same way, for the processing of personal information within the scope, and are recorded in the objectives register alongside the information security objectives.',
+        because: 'ISO/IEC 27701:2025 Clause 6.2 requires privacy objectives that meet the same tests: measurable, owned, dated, resourced and monitored.'
       }
     ],
     roles: [
@@ -2765,6 +2790,11 @@ window.POLICY_TEMPLATES = [
       {
         rule: 'Each audit determines whether the ISMS conforms to the organisation’s own requirements and to ISO/IEC 27001, and whether it is effectively implemented and maintained.',
         because: 'Clause 9.2.1 states what internal audit must provide information on.'
+      },
+      {
+        requiresFw: 'iso27701',
+        rule: 'The audit programme also covers the privacy information management system: its management-system requirements, the ISO/IEC 27701 Annex A controls in its Statement of Applicability, and the privacy law that applies. Auditors for that work are competent in ISO/IEC 27701 and privacy law as well.',
+        because: 'ISO/IEC 27701:2025 Clause 9.2 requires internal audit of the privacy management system against its own requirements. An audit programme that names only ISO/IEC 27001 leaves it unaudited.'
       }
     ],
     roles: [
@@ -2786,7 +2816,7 @@ window.POLICY_TEMPLATES = [
       }
     ],
     exceptions: 'A scheduled audit may be deferred once, with the reason recorded and a new date set within the same audit cycle. An area may not go unaudited for a full cycle.',
-    nonCompliance: 'Missing the annual coverage of management-system clauses, or using an auditor who audits their own work, is a management-system nonconformity raised as a corrective action.',
+    nonCompliance: 'Missing the planned coverage of management-system clauses, or using an auditor who audits their own work, is a management-system nonconformity raised as a corrective action.',
     relatedDocuments: [
       'ISMS Scope Document',
       'Nonconformity & Corrective Action Procedure',
@@ -2805,7 +2835,7 @@ window.POLICY_TEMPLATES = [
     policyStatements: [
       {
         rule: 'Management review is held {{cadence:management-review}}, and more often during the first year of certification or after significant change.',
-        because: 'Clause 9.3.1 requires planned intervals, and one review a year is the minimum a certification body will accept.'
+        because: 'Clause 9.3.1 requires planned intervals. Certification bodies expect at least one review between surveillance audits, so an interval longer than 12 months needs a reason.'
       },
       {
         rule: 'The review is attended by top management with authority over the ISMS, not delegated entirely to the security function.',
@@ -2826,6 +2856,11 @@ window.POLICY_TEMPLATES = [
       {
         rule: 'Minutes recording attendees, inputs considered, decisions and actions are retained as documented information.',
         because: 'Clause 9.3.3 requires evidence of the results, and minutes are what an auditor asks for first.'
+      },
+      {
+        requiresFw: 'iso27701',
+        rule: 'The review considers privacy as well as information security under each input, such as privacy incidents and data breaches, requests and complaints from the people the information is about, changes in privacy law, and progress on privacy objectives.',
+        because: 'ISO/IEC 27701:2025 Clause 9.3 requires top management to review the privacy information management system. Recording privacy under each input is the evidence that it did.'
       }
     ],
     roles: [
@@ -2842,8 +2877,8 @@ window.POLICY_TEMPLATES = [
         responsibility: 'Deliver actions assigned at the review by their due date.'
       }
     ],
-    exceptions: 'A review may be rescheduled once within the same quarter with the executive sponsor’s agreement. The annual minimum is not waived.',
-    nonCompliance: 'Missing the annual review, or holding one that does not consider the required inputs, is a management-system nonconformity raised as a corrective action.',
+    exceptions: 'A review may be rescheduled once, by no more than three months, with the executive sponsor’s agreement. The planned interval is not waived.',
+    nonCompliance: 'Missing a planned review, or holding one that does not consider the required inputs, is a management-system nonconformity raised as a corrective action.',
     relatedDocuments: [
       'Information Security Objectives & Metrics',
       'Internal Audit Procedure & Programme',
@@ -3473,7 +3508,7 @@ window.POLICY_TEMPLATES = [
     roles: [
       {
         role: 'Privacy contact / officer',
-        responsibility: 'Owns the RoPA, runs the annual review, and assesses new processing activities as they are raised.'
+        responsibility: 'Owns the RoPA, reviews it {{cadence:document-review}}, and assesses new processing activities as they are raised.'
       },
       {
         role: 'Process and system owners',
@@ -3728,7 +3763,7 @@ window.POLICY_TEMPLATES = [
     roles: [
       {
         role: 'Privacy contact / officer',
-        responsibility: 'Determines the basis for each transfer, maintains the destination list, and runs the annual review.'
+        responsibility: 'Determines the basis for each transfer, maintains the destination list, and reviews it {{cadence:document-review}}.'
       },
       {
         role: 'Relationship / system owners',
@@ -3754,7 +3789,7 @@ window.POLICY_TEMPLATES = [
   {
     id: 'pii-processor-obligations-policy',
     title: 'PII Processor Obligations Policy',
-    purpose: 'This policy applies only where the organisation processes personal information on behalf of a customer — for example as a SaaS or service provider — rather than as controller of its own data. It sets out the additional obligations ISO/IEC 27701 Clause 8 places on an organisation acting as a PII processor.',
+    purpose: 'This policy applies only where the organisation processes personal information on behalf of a customer — for example as a SaaS or service provider — rather than as controller of its own data. It sets out the additional obligations ISO/IEC 27701:2025 Annex A (Table A.2, controls for PII processors) places on an organisation acting as a PII processor.',
     scope: 'Applies to every engagement where the organisation processes personal information on a customer’s instructions, and to the systems and subcontractors involved in that processing.',
     whyItMatters: 'This policy applies where the organisation handles personal information on a customer\'s behalf rather than for its own purposes — as a service provider. In that role the rules are different and, in some respects, stricter: the data is not ours to make decisions about.\n\nThe practical test is simple. If a use is not covered by the customer\'s instructions or the contract, the answer is no until the customer says otherwise — including uses that would obviously benefit them.',
     inPractice: [
