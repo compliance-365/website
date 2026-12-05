@@ -1,7 +1,7 @@
 ---
 title: "Introducing Checkpoint — the Compliance Console That Never Leaves Your Tenant"
 seoTitle: "Introducing Checkpoint — In-Tenant Compliance"
-description: "The compliance console we build every engagement on. Every record stored as SharePoint lists in your own tenant — no backend, no third-party platform."
+description: "The compliance console we build every engagement on. Every record stored as SharePoint lists in your own tenant — no vendor database, no third-party platform."
 date: 2026-07-09
 author: "Compliance365"
 tags: ["Checkpoint","ISO 27001","SOC 2","Essential Eight","AI Governance","Risk","Microsoft 365"]
@@ -10,7 +10,7 @@ image: "/assets/blog-checkpoint-console-launch.svg"
 
 <div style="background:#FAF7F1;border-radius:12px;padding:22px 26px;margin:24px 0;box-shadow:0 2px 8px rgba(0,0,0,0.04)">
   <p>Most third-party compliance and GRC platforms ask for the same thing before they're useful: a copy of your riskiest data. Your risk register. Your audit findings. Your control gaps. Uploaded into someone else's SaaS, sitting in someone else's database, subject to someone else's breach notification process — and gone from your view the day you stop paying the licence.</p>
-  <p>We built <strong>Checkpoint</strong> because that trade-off shouldn't be necessary. It's a compliance console that runs entirely against your own Microsoft 365 tenant — every register is a SharePoint list you already own, and every posture check reads your live Entra, Intune and Defender signals over Microsoft Graph. Nothing is copied anywhere. There is no backend to breach, because there is no backend.</p>
+  <p>We built <strong>Checkpoint</strong> because that trade-off shouldn't be necessary. It's a compliance console that runs entirely against your own Microsoft 365 tenant — every register is a SharePoint list you already own, and every posture check reads your live Entra, Intune and Defender signals over Microsoft Graph. Your compliance data is not copied anywhere. There is no vendor database of it to breach, because there is no such database.</p>
 </div>
 
 <hr style="margin:36px 0;border:0;border-top:1px solid #DDD8CF" />
@@ -91,7 +91,7 @@ The part we think matters most: vendor risk that asks the right question
 <hr style="margin:36px 0;border:0;border-top:1px solid #DDD8CF" />
 
 <h2 style="margin-top:2.2rem;color:#0B0B0C;font-size:1.6rem;font-weight:800">
-How the "no backend" part actually works
+How the "no copy of your data" part actually works
 </h2>
 
 <p>This is the claim that gets the most scepticism, so it's worth being precise about it:</p>
@@ -100,7 +100,7 @@ How the "no backend" part actually works
   <li><strong>Sign-in is your own Microsoft account</strong>, via MSAL's redirect flow — Checkpoint never sees or stores your credentials.</li>
   <li><strong>Posture checks are read-only Microsoft Graph calls</strong> made directly from your browser to Microsoft's own API. Write access to SharePoint is a separate consent step, requested only when a register first needs it.</li>
   <li><strong>Every register is a SharePoint list</strong> provisioned into your tenant — risks, actions, controls, evidence index, audit log, vendor register. They inherit your existing permissions, retention policy and version history. Offboarding costs nothing, because the data was always yours.</li>
-  <li><strong>The app itself is a static site</strong> with no server-side component: no database to breach, no API that holds a copy of your risk register, nothing to subpoena that isn't already inside your own tenant.</li>
+  <li><strong>The app itself is a static site</strong>: no database of client data to breach, no API that holds a copy of your risk register, nothing to subpoena that isn't already inside your own tenant. (Updated December 2026: the only things that reach Compliance365 are licence checks and error and setup-health reports, which hold no registers, evidence or scan results. Our <a href="/privacy/">Privacy Policy</a> lists exactly what they contain.)</li>
   <li>It ships with a strict Content-Security-Policy, no CDN dependencies at runtime, and content-hashed assets with Subresource Integrity — so what your browser executes is verifiably what we built, every time.</li>
 </ul>
 

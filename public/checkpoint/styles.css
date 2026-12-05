@@ -443,6 +443,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .gate-consent p{margin:0;color:var(--paper)}
 .gate-consent .btns{margin-top:12px}
 .gate .resid{margin-top:34px;padding-top:20px;border-top:1px solid var(--line);font-size:var(--fs-1);color:var(--paper-faint);letter-spacing:.04em;max-width:46ch;line-height:1.7}
+.gate .resid a{color:var(--paper-dim);text-decoration:underline}
 .gate .resid b,.wizard .resid b{color:var(--paper-dim);display:block;letter-spacing:.14em;text-transform:uppercase;font-size:var(--fs-eyebrow);margin-bottom:4px}
 
 /* ===== busy overlay ===== */
