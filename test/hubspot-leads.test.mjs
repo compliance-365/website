@@ -148,6 +148,7 @@ describe('the website sends leads', () => {
   test('the privacy policy says enquiries and sign-ups are kept in HubSpot', () => {
     const p = read('src/pages/privacy.astro');
     assert.match(p, /<strong>HubSpot:<\/strong> our customer relationship manager/);
-    assert.match(p, /Apollo\.io and HubSpot\./);
+    // Named among the overseas recipients in the cross-border section.
+    assert.match(p, /These providers include Anthropic, Apollo\.io, Google, HubSpot,/);
   });
 });

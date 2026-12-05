@@ -45,7 +45,7 @@ const faqLd = {
       name: 'Where does our compliance data live during the engagement?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Inside your own Microsoft 365 tenant, and nowhere else. Our Checkpoint console has no backend and no vendor database — every register (risks, controls, evidence, incidents, audit trail) is a SharePoint list in your tenant, and posture checks are read from Microsoft Graph at scan time in the browser. Nothing is copied to a third-party GRC platform, which matters when the data describes a government agency\'s security posture.'
+        text: 'Inside your own Microsoft 365 tenant, and nowhere else. Checkpoint keeps no copy of your data in a vendor database — every register (risks, controls, evidence, incidents, audit trail) is a SharePoint list in your tenant, and posture checks are read from Microsoft Graph at scan time in the browser. Nothing is copied to a third-party GRC platform, which matters when the data describes a government agency\'s security posture.'
       }
     },
     {
@@ -227,7 +227,7 @@ const faqLd = {
           <h3 style="margin:0 0 1.25rem;color:#A63A12;">Your gaps, in your tenant</h3>
           <ul class="muted" style="padding-left:1.2rem;line-height:2;margin:0;">
             <li>Every register is a SharePoint list inside your own Microsoft 365 tenant</li>
-            <li>No backend, no vendor database — posture checks are read at scan time and never leave the browser</li>
+            <li>No vendor database of your data — posture checks are read at scan time and never leave the browser</li>
             <li>Access governed by your existing Entra ID and SharePoint permissions</li>
             <li>Read-only Microsoft Graph permissions, consented incrementally by your admin</li>
             <li>Everything stays yours on day one and on the day we leave</li>
@@ -466,7 +466,7 @@ const faqLd = {
         <details class="acc-item">
           <summary>Where does our data live?</summary>
           <p class="acc-body">
-            In your own Microsoft 365 tenant, full stop. Checkpoint has no backend and no vendor database — registers are SharePoint lists in your tenant, and posture checks never leave the browser. There is no third-party platform holding your security posture.
+            In your own Microsoft 365 tenant. Checkpoint keeps no copy in a vendor database — registers are SharePoint lists in your tenant, and posture checks never leave the browser. There is no third-party platform holding your security posture.
           </p>
         </details>
         <details class="acc-item">

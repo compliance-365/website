@@ -6,7 +6,7 @@ const base = import.meta.env.BASE_URL || '/';
 ---
 <Base
   title="Cookie Policy — Compliance365"
-  description="How Compliance365 uses cookies. Google Analytics and Microsoft Clarity for site analytics only — no advertising cookies. Manage your preferences here."
+  description="How Compliance365 uses cookies. Google Analytics and Microsoft Clarity for site analytics, Apollo.io to see which organisations visit, and no advertising cookies. Manage your preferences here."
   robots="index,follow"
 >
   <Header />
@@ -19,7 +19,7 @@ const base = import.meta.env.BASE_URL || '/';
       <h1>Cookie Policy</h1>
       <p class="muted" style="max-width:680px;">
         We keep our cookie use minimal. This page explains what cookies we use, why, and how to control them.
-        Last updated: May 2026.
+        Last updated: 5 December 2026.
       </p>
     </div>
   </section>
@@ -72,7 +72,7 @@ const base = import.meta.env.BASE_URL || '/';
       <!-- What are cookies -->
       <h2>What are cookies?</h2>
       <p class="muted">
-        Cookies are small text files stored on your device when you visit a website. They help sites remember your preferences and understand how people use the site. We only use cookies that are necessary to operate the site or to improve it through anonymised analytics.
+        Cookies are small text files stored on your device when you visit a website. They help sites remember your preferences and understand how people use the site. We use cookies to operate the site, to understand how it is used, and to see which organisations visit it.
       </p>
 
       <!-- Cookie table -->
@@ -107,15 +107,15 @@ const base = import.meta.env.BASE_URL || '/';
             <tr style="border-bottom:1px solid #F5F0E8;">
               <td style="padding:10px 14px;color:#0B0B0C;font-weight:500;">_clck, _clsk</td>
               <td style="padding:10px 14px;color:var(--text-subtle);">Microsoft Clarity</td>
-              <td style="padding:10px 14px;color:var(--text-subtle);">Records anonymised session data to identify usability issues. Runs on every visit</td>
+              <td style="padding:10px 14px;color:var(--text-subtle);">Records session replays and heatmaps to identify usability issues. Runs on every visit</td>
               <td style="padding:10px 14px;"><span style="background:rgba(190, 74, 30,0.06);color:#A63A12;border:1px solid rgba(190, 74, 30,0.2);border-radius:999px;padding:2px 8px;font-size:.75rem;font-weight:700;">Analytics</span></td>
               <td style="padding:10px 14px;color:var(--text-subtle);">1 year / session</td>
             </tr>
             <tr style="border-bottom:1px solid #F5F0E8;background:#fafafa;">
               <td style="padding:10px 14px;color:#0B0B0C;font-weight:500;">apollo_*</td>
               <td style="padding:10px 14px;color:var(--text-subtle);">Apollo.io</td>
-              <td style="padding:10px 14px;color:var(--text-subtle);">Identifies the organisation visiting the site (company-level, not individual) to help us understand which businesses are interested in our services</td>
-              <td style="padding:10px 14px;"><span style="background:#f0fdf4;color:#166534;border:1px solid #86efac;border-radius:999px;padding:2px 8px;font-size:.75rem;font-weight:700;">Necessary</span></td>
+              <td style="padding:10px 14px;color:var(--text-subtle);">Identifies the organisation visiting the site (company-level, not your name), so we can decide which organisations to contact about our services. Runs on every visit</td>
+              <td style="padding:10px 14px;"><span style="background:#FDF1EA;color:#A63A12;border:1px solid #F3C3A8;border-radius:999px;padding:2px 8px;font-size:.75rem;font-weight:700;">Marketing</span></td>
               <td style="padding:10px 14px;color:var(--text-subtle);">Session</td>
             </tr>
           </tbody>
@@ -125,17 +125,18 @@ const base = import.meta.env.BASE_URL || '/';
       <!-- No ad cookies -->
       <div style="background:#f0fdf4;border-left:4px solid #16a34a;border-radius:0 8px 8px 0;padding:16px 20px;margin:2rem 0;">
         <strong style="color:#166534;">We do not use advertising or personalisation cookies.</strong>
-        <p class="muted small" style="margin:.4rem 0 0;">No data is shared with ad networks. No cross-site tracking. No profiling.</p>
+        <p class="muted small" style="margin:.4rem 0 0;">We do not use your visits to show you ads. If you arrive from one of our Google ads and then send an enquiry, we tell Google Ads only the ad click identifier and the time, to measure the ad. Apollo.io tells us which organisation visited, not who you are; see our <a href={`${base}privacy/`}>Privacy Policy</a>.</p>
       </div>
 
       <!-- Third parties -->
       <h2 style="margin-top:2.5rem;">Third-party services</h2>
       <p class="muted">
-        Google Analytics and Microsoft Clarity process anonymised usage data on their own infrastructure. Clarity runs on every visit; Google Analytics cookies are only set if you accept. You can review their privacy policies directly:
+        Google Analytics, Microsoft Clarity and Apollo.io process usage data on their own infrastructure, mainly in the United States. Clarity and Apollo.io run on every visit; Google Analytics cookies are only set if you accept (if you decline, Google Analytics receives only cookieless signals with no identifiers). You can review their privacy policies directly:
       </p>
       <ul class="muted" style="margin-top:.75rem;line-height:2;">
         <li><a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a></li>
         <li><a href="https://privacy.microsoft.com/en-us/privacystatement" target="_blank" rel="noopener">Microsoft Privacy Statement</a></li>
+        <li><a href="https://www.apollo.io/privacy-policy" target="_blank" rel="noopener">Apollo Privacy Policy</a></li>
       </ul>
 
       <!-- Contact -->

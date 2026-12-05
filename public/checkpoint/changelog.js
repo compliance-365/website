@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.232.0',
+    date: '2026-12-05',
+    entries: [
+      'The sign-in page now links to the Compliance365 Privacy Policy and Terms, and says plainly what Compliance365 receives from the app: licence checks and error and setup-health reports, never your registers, evidence or scan results.',
+      'The Privacy Policy now has an automated decisions section (Privacy Act APP 1.7 to 1.9, from 10 December 2026). It explains that Checkpoint access starts and ends automatically with your subscription, and that a person will review it if you think it is wrong.'
+    ]
+  },
+  {
     version: '1.231.0',
     date: '2026-12-05',
     entries: [

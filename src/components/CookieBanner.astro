@@ -15,7 +15,7 @@ const base = import.meta.env.BASE_URL || '/';
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
       </div>
       <p style="margin:0;font-size:.84rem;color:#3A3632;line-height:1.5;">
-        We use Microsoft Clarity (session recordings and heatmaps) on every visit to understand how the site is used. Google Analytics cookies are only set if you accept. No advertising or personalisation.
+        We use Microsoft Clarity (session recordings and heatmaps) on every visit to understand how the site is used, and Apollo.io to see which organisations visit. Google Analytics cookies are only set if you accept. No advertising cookies.
         <a href={`${base}cookies/`} style="color:#A63A12;text-decoration:underline;white-space:nowrap;">Cookie policy</a>
       </p>
     </div>
@@ -82,8 +82,8 @@ const base = import.meta.env.BASE_URL || '/';
     });
   })();
 
-  // Apollo — identifies visiting companies (not individuals), equivalent
-  // to server-side IP logging, no personal cookie consent required.
+  // Apollo — identifies visiting companies (not individuals). Runs on every
+  // visit; the banner, cookie page (as Marketing) and privacy policy say so.
   (function () {
     if (window.__apolloLoaded) return;
     window.__apolloLoaded = true;

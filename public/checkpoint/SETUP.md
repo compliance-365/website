@@ -602,8 +602,11 @@ every campaign permanently short of 100%.
 
 ## 6. Security posture summary (for client due-diligence)
 
-- No backend, no database, no telemetry. Static files only, by default —
-  the only exception is the optional §9 continuous-monitoring add-on,
+- No database of client data. Static files, plus two small services that
+  hold none of a client's registers, evidence or scan results: the licence
+  check (provision Lambda) and error / setup-health reporting
+  (report-error Lambda; setup-health can be turned off in Settings). The
+  Privacy Policy (section 11) lists what each receives. The other exception is the optional §9 continuous-monitoring add-on,
   which a client explicitly opts into deploying into their own Azure
   subscription; it is not part of the app you host.
 - All Graph calls originate in the user's browser with their own token,

@@ -87,7 +87,7 @@ const faqLd = {
       name: 'Where does our compliance data live during an RFFR engagement?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Inside your own Microsoft 365 tenant, and nowhere else. The Checkpoint console has no backend and no vendor database — every register (the SoA, risks, evidence, incidents, audit trail) is a SharePoint list in your tenant, and posture checks are read from Microsoft Graph in the browser at scan time. RFFR requires that data relating to the Services is not accessible from, transferred to, or stored outside Australia without written departmental approval — an architecture that never copies your posture data to a third-party platform is the cleanest way to hold that line.'
+        text: 'Inside your own Microsoft 365 tenant, and nowhere else. Checkpoint keeps no copy of your data in a vendor database — every register (the SoA, risks, evidence, incidents, audit trail) is a SharePoint list in your tenant, and posture checks are read from Microsoft Graph in the browser at scan time. RFFR requires that data relating to the Services is not accessible from, transferred to, or stored outside Australia without written departmental approval — an architecture that never copies your posture data to a third-party platform is the cleanest way to hold that line.'
       }
     }
   ]
@@ -374,7 +374,7 @@ const faqLd = {
         <details class="acc-item">
           <summary>Where does our data live?</summary>
           <p class="acc-body">
-            In your own Microsoft 365 tenant, full stop. No backend, no vendor database — the SoA and every register are SharePoint lists in your tenant, and posture checks never leave the browser. That directly supports RFFR's onshore-data obligation.
+            In your own Microsoft 365 tenant. No vendor database holds your data — the SoA and every register are SharePoint lists in your tenant, and posture checks never leave the browser. That directly supports RFFR's onshore-data obligation.
           </p>
         </details>
         <details class="acc-item">
