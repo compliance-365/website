@@ -6657,7 +6657,16 @@ function showModal(opts) {
       toastError('<b>Audit log entry not recorded:</b> ' + esc(e.message || e));
     });
   }
-  function warn(e) { console.error(e); toastError('<b>Sync issue:</b> ' + esc(e.message || e)); reportError(e, 'warn'); }
+  /* A message written for the person (store.js userError(): say, a link
+     longer than SharePoint takes) is shown as "Not saved" and is not
+     sent to Compliance365 as an error alert: nothing is broken, and the
+     person already has the fix in front of them. Anything else is a
+     sync problem and is reported as before. */
+  function warn(e) {
+    console.error(e);
+    if (e && e.userFacing) { toastError('<b>Not saved:</b> ' + esc(e.message)); return; }
+    toastError('<b>Sync issue:</b> ' + esc((e && e.message) || e)); reportError(e, 'warn');
+  }
 
   /* ── Unsaved changes: no write fails silently ─────────────────────
      Most register writes in this file follow `try { await

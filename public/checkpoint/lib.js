@@ -11,6 +11,33 @@
   if (typeof window !== 'undefined') window.CheckpointLib = lib;
 })(function () {
 
+  /* Shortens a long Microsoft 365 document link (1.234.0). A link copied
+     from the address bar, or pasted by an AI agent, carries viewer and
+     tracking settings (mobileredirect, wdOrigin and the like) that can
+     push it past a one-line SharePoint column's 255 characters. Those
+     settings only change how the viewer opens; the file is named by the
+     rest of the link, so dropping them gives a link that opens the same
+     file. Only Microsoft hosts, and only those settings: anything else,
+     or a link that is not a valid URL, comes back unchanged. */
+  var LINK_NOISE_PARAMS = ['mobileredirect', 'wdOrigin', 'wdExp', 'wdPreviousSession', 'wdPreviousSessionSrc', 'wdEnableRoaming',
+    'wdLOR', 'wdsle', 'wdHostClickTime', 'ct', 'clickparams', 'isSPOFile', 'ovuser']
+    .map(function (p) { return p.toLowerCase(); });
+  function isMicrosoftDocHost(host) {
+    return /(^|\.)(sharepoint\.com|sharepoint-df\.com|onedrive\.live\.com|office\.com|officeapps\.live\.com|teams\.microsoft\.com|1drv\.ms)$/i.test(host || '');
+  }
+  function shortenDocLink(url) {
+    var v = String(url == null ? '' : url).trim();
+    var m = /^(https?:\/\/([^\/?#]+)[^?#]*)(\?[^#]*)?(#.*)?$/i.exec(v);
+    if (!m || !m[3] || !isMicrosoftDocHost(m[2].replace(/:\d+$/, ''))) return v;
+    var kept = m[3].slice(1).split('&').filter(function (pair) {
+      if (!pair) return false;
+      var name = pair.split('=')[0];
+      try { name = decodeURIComponent(name); } catch (e) { /* keep the raw name */ }
+      return LINK_NOISE_PARAMS.indexOf(name.toLowerCase()) < 0;
+    });
+    return m[1] + (kept.length ? '?' + kept.join('&') : '') + (m[4] || '');
+  }
+
   /* Risk severity band — used for both inherent and residual scores. */
   function band(sc) {
     return sc >= 15 ? 'Critical' : sc >= 10 ? 'High' : sc >= 5 ? 'Medium' : 'Low';
@@ -12425,6 +12452,9 @@
       return what + (id ? ' ' + id : '');
     }
     function transient(e) {
+      /* A message the person has to act on (a value SharePoint won't
+         take) fails the same way every time, so it is not retried. */
+      if (e && e.userFacing) return false;
       var st = e && e.status;
       if (!st) return true;
       return st === 408 || st === 429 || st >= 500;
@@ -18053,6 +18083,7 @@
     CONTEXT_RISKS: CONTEXT_RISKS, contextRiskSuggestions: contextRiskSuggestions,
     CADENCES: CADENCES, cadenceCurrent: cadenceCurrent, resolveCadenceTokens: resolveCadenceTokens, cadenceKeysIn: cadenceKeysIn, cadenceSnapshot: cadenceSnapshot, statementApplies: statementApplies, statementParts: statementParts, statementEditorLine: statementEditorLine, showStatementReasons: showStatementReasons, policyPracticeGaps: policyPracticeGaps,
     addMonthsIso: addMonthsIso, reportDocControl: reportDocControl, docxLogoFromDataUrl: docxLogoFromDataUrl, LIVING_REPORT_TYPES: LIVING_REPORT_TYPES, certificationCycle: certificationCycle, certificationPrepSteps: certificationPrepSteps, ONBOARDING_DAYS: ONBOARDING_DAYS, onboardingSchedule: onboardingSchedule, internalAuditCoverage: internalAuditCoverage, internalAuditProgramme: internalAuditProgramme,
+    shortenDocLink: shortenDocLink, isMicrosoftDocHost: isMicrosoftDocHost,
     soaTextHash: soaTextHash, soaSnapshot: soaSnapshot, soaSnapshotDiff: soaSnapshotDiff, soaDiffLines: soaDiffLines, parseSoaApprovals: parseSoaApprovals, soaApprovalState: soaApprovalState, addSoaApproval: addSoaApproval
   };
 });

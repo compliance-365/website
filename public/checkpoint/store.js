@@ -3697,11 +3697,22 @@ window.SpStore = (function () {
     return 'The ' + name + ' entry is ' + n + ' characters long, but SharePoint only accepts up to ' + TEXT_LIMIT +
       ' characters here. Shorten it and try again.';
   }
+  /* A message the person can act on: shown as "Not saved" and not sent
+     to Compliance365 as an error alert (see warn() in app.js). */
+  function userError(message) { var e = new Error(message); e.userFacing = true; return e; }
   function checkTextLimits(k, fields) {
     var cols = oneLineColumns(k);
     for (var name in fields) {
       var v = fields[name];
-      if (cols[name] && typeof v === 'string' && v.length > TEXT_LIMIT) throw new Error(tooLongMessage(name, v));
+      if (!cols[name] || typeof v !== 'string' || v.length <= TEXT_LIMIT) continue;
+      /* A long Microsoft 365 link usually fits once its viewer and
+         tracking settings are dropped (lib.js shortenDocLink). The
+         shorter link is what gets saved. */
+      if (/^https?:\/\//i.test(v) && window.CheckpointLib && window.CheckpointLib.shortenDocLink) {
+        var short = window.CheckpointLib.shortenDocLink(v);
+        if (short.length <= TEXT_LIMIT) { fields[name] = short; continue; }
+      }
+      throw userError(tooLongMessage(name, v));
     }
   }
   async function addItem(k, fields) {
