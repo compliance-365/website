@@ -443,6 +443,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .gate-consent p{margin:0;color:var(--paper)}
 .gate-consent .btns{margin-top:12px}
 .gate .resid{margin-top:34px;padding-top:20px;border-top:1px solid var(--line);font-size:var(--fs-1);color:var(--paper-faint);letter-spacing:.04em;max-width:46ch;line-height:1.7}
+.gate .resid a{color:var(--paper-dim);text-decoration:underline}
 .gate .resid b,.wizard .resid b{color:var(--paper-dim);display:block;letter-spacing:.14em;text-transform:uppercase;font-size:var(--fs-eyebrow);margin-bottom:4px}
 
 /* ===== busy overlay ===== */
@@ -3123,3 +3124,7 @@ button.cm-tile:hover,button.cm-tile:focus-visible{outline:2px solid var(--gold-l
 .cm-tile.ef-fresh{background:var(--pass)}.cm-tile.ef-aging{background:color-mix(in srgb,var(--pass) 50%,var(--warn))}.cm-tile.ef-old{background:var(--warn)}.cm-tile.ef-stale{background:var(--fail)}.cm-tile.ef-never{background:transparent;box-shadow:inset 0 0 0 1.5px var(--fail)}
 .ef-list li i{background:var(--warn);box-shadow:none}
 @media(max-width:600px){.fp-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.fp-tile{padding:10px;gap:8px}.fp-stats{display:none}.fp-body{justify-content:center}.fp-ring{width:72px;height:72px}.fp-head{flex-direction:column}.fp-tile .btn{align-self:stretch}}
+
+/* 1.228.0: the scope statement on Start here and the Settings row. */
+.sh-scope-text{margin:0 0 8px;font-size:var(--fs-2);line-height:1.55;color:var(--paper)}
+.org-scope-stmt{margin:6px 0 0;font-size:var(--fs-2);line-height:1.5;max-width:60ch}

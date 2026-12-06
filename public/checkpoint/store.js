@@ -6,6 +6,12 @@
                  provisioned on first run via Microsoft Graph
    Both expose the same async interface used by app.js.
    ============================================================ */
+/* The user's own calendar date as YYYY-MM-DD (1.228.0) — the same as
+   CheckpointLib.todayStr(), kept here so store.js stands alone. */
+function storeToday(d) {
+  var x = d instanceof Date ? d : new Date();
+  return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+}
 
 /* ============================================================
    Framework registry — each entry is a purchasable module.
@@ -583,7 +589,7 @@ window.DEMO_NIST_SUBCATEGORIES = [
 /* The demo's ASD Essentials assessment: phase 1 and the capability
    domains part-way through, with the assessor's reasoning on each. */
 function demoEssentialsRatings() {
-  var on = new Date(Date.now() - 9 * 86400000).toISOString().slice(0, 10);
+  var on = storeToday(new Date(Date.now() - 9 * 86400000));
   var r = function (rating, why, ev) { return { r: rating, why: why, ev: ev || '', by: 'Sam Okafor', on: on }; };
   return {
     'IT.GOV-01.1|gov': r('PE', 'The CEO is named as accountable for cyber security in the ISMS roles, and reports to the board quarterly, but the risk appetite has not been revisited since 2024.', 'ISMS roles and responsibilities v2.1; board minutes March and June'),
@@ -927,13 +933,13 @@ window.THRESHOLD_DEFS = [
   { key: 'dormantAccountDays', label: 'Dormant account threshold (days)', desc: 'An ENABLED account with no sign-in in this many days is reported as dormant. Accounts that have never signed in are included, which is where break-glass accounts legitimately sit — check yours before acting on the list.', def: '90' },
   { key: 'dormantAccountReviewMax', label: 'Max dormant accounts (review)', desc: 'At or under this many dormant accounts is a Review — a handful is housekeeping and some are deliberate. More than this is a Fail: a directory with dozens of untouched enabled accounts is not one with dozens of break-glass accounts.', def: '5' },
   { key: 'mfaCoverageReviewPct', label: 'MFA registration review floor (%)', desc: 'Full coverage passes; at or above this floor shows as Review; below it fails. An administrator who cannot complete MFA fails the check outright regardless of this number — averaging a Global Administrator into a fleet-wide percentage is how the most valuable account in the tenant gets rounded away.', def: '95' },
-  { key: 'patchExploitWindowDays', label: 'Exploitable vulnerability patch window (days)', desc: 'With Defender advanced hunting available, the patch check reads Defender Vulnerability Management directly: a critical CVE with a known public exploit, published longer ago than this and still present on any device, fails; a high one is a Review. Essential Eight asks for two weeks (48 hours where an exploit exists, at Maturity Level 3) — set this to what your own patch policy commits to.', def: '14' },
+  { key: 'patchExploitWindowDays', label: 'Exploitable vulnerability patch window (days)', desc: 'With Defender advanced hunting available, the patch check reads Defender Vulnerability Management directly: a critical CVE with a known public exploit, published longer ago than this and still present on any device, fails; a high one is a Review. Essential Eight asks for two weeks (48 hours where an exploit exists, at Maturity Level 3) — the Vulnerability & Patch Management Policy states this window, so set it to what you actually do.', def: '14' },
   { key: 'edrCoverageReviewPct', label: 'EDR sensor coverage review floor (%)', desc: 'Every known device running a healthy Defender for Endpoint sensor is a pass. Below that but at or above this floor is a Review; below it is a Fail. Devices discovered on the network without a sensor count against coverage, as do onboarded sensors that have stopped reporting.', def: '90' },
   { key: 'phishSimCadenceDays', label: 'Phishing simulation cadence (days)', desc: 'A completed Defender attack simulation within this many days, with a compromise rate at or under the threshold below, passes the phishing-simulation check. Older than this is a Review — never a Fail, since no standard mandates simulation specifically.', def: '180' },
   { key: 'phishSimMaxCompromisePct', label: 'Phishing simulation compromise threshold (%)', desc: 'The share of targeted users compromised in the latest simulation above which the check shows Review — a signal to follow up with targeted training, not a failed control.', def: '20' },
   { key: 'auditLogWindowDays', label: 'Audit log review window (days)', desc: 'How far back the two Entra audit-log checks look — observed legacy authentication, and privileged role changes. Set this to match the review cadence your own ISMS commits to rather than leaving the 30-day default; a quarterly access review wants 90. Entra itself retains sign-in and directory audit logs for 30 days on P1/P2 (7 days on the free tier), so a longer window here silently returns only what Entra still holds.', def: '30' },
   { key: 'controlReviewCadenceDays', label: 'Control re-verification cadence (days)', desc: 'An Implemented control not re-verified within this many days shows as overdue for review on the Statement of Applicability, the Dashboard and the Audit Readiness Report. A posture-scan-backed control re-verifies itself automatically on every scan (see captureAutoEvidence() in app.js) — this cadence mainly governs the manually-attested ones.', def: '90' },
-  { key: 'riskReviewCadenceDays', label: 'Risk review cadence (days)', desc: 'An open risk not reviewed within this many days shows as overdue for review on the Risk register, the Dashboard and the Audit Readiness Report. ISO 27001 clause 8.2 requires risk assessments at planned intervals or on significant change, and the Risk Management Framework policy template commits to reviewing residual risk at least quarterly — which is where the 90-day default comes from. Set it to whatever your own framework actually says.', def: '90' },
+  { key: 'riskReviewCadenceDays', label: 'Risk review cadence (days)', desc: 'An open risk not reviewed within this many days shows as overdue for review on the Risk register, the Dashboard and the Audit Readiness Report. ISO 27001 clause 8.2 requires risk assessments at planned intervals or on significant change. Generated documents state this interval, so set it to what you actually do.', def: '90' },
   /* Document-wide frequencies. A generated document states these
      rather than a fixed number (lib CADENCES), so changing one here and
      regenerating keeps the documents saying what the organisation does. */
@@ -951,7 +957,7 @@ window.THRESHOLD_DEFS = [
      Checkpoint's, not a standard's — High = 14 days is anchored to ASD
      Essential Eight's two-week patching window (see E8.2/E8.6 below),
      and the rest step out from there. */
-  { key: 'remediationDaysCritical', label: 'Remediation window — Critical (days)', desc: 'Default due date for a newly-raised Critical action, counted from the day it is raised. Every date stays editable; this is the starting point, and the figure your risk treatment procedure should agree with.', def: '7' },
+  { key: 'remediationDaysCritical', label: 'Remediation window — Critical (days)', desc: 'Default due date for a newly-raised Critical action, counted from the day it is raised. Every date stays editable; this is the starting point. The Risk Management Framework and the Vulnerability & Patch Management Policy state this window, so regenerate them after changing it.', def: '7' },
   { key: 'remediationDaysHigh', label: 'Remediation window — High (days)', desc: 'Default due date for a newly-raised High action. The 14-day default matches ASD Essential Eight\'s two-week patching window.', def: '14' },
   { key: 'remediationDaysMedium', label: 'Remediation window — Medium (days)', desc: 'Default due date for a newly-raised Medium action. Also the fallback for an action whose priority is missing or unrecognised — an unclassified action should not silently become the most urgent thing in the register.', def: '30' },
   { key: 'remediationDaysLow', label: 'Remediation window — Low (days)', desc: 'Default due date for a newly-raised Low action.', def: '60' },
@@ -1331,6 +1337,14 @@ window.DOC_META_COLUMNS = [
      policy-vs-practice check can tell when the organisation has since
      changed one and the document no longer says what it does. */
   { name: 'DocCadences', text: {} },
+  /* What a generated document was built from (1.228.0): a fingerprint
+     of each scope & context answer and register value it uses, and of
+     which statements applied ({ token: hash }, JSON). Lets Checkpoint
+     show the document is out of date once an answer changes. Several
+     hundred characters for the ISMS Scope, so multi-line (a single-line
+     text column stops at 255). Added to existing libraries by
+     ensureDocColumns(), the Documents library's own column reconcile. */
+  { name: 'DocInputs', text: { allowMultipleLines: true } },
   /* Set only on an auto-evidence document (captureAutoEvidence() in
      app.js) — the same JSON the uploaded file itself contains, mirrored
      onto this column so the in-app evidence viewer (App.viewEvidence())
@@ -1722,7 +1736,7 @@ window.DemoStore = (function () {
       certification: { readiness: 30, docsAwaiting: 4, nextAudit: '' }, people: { handovers: 0, retired: 0, vendorsAdded: 0, certsExpiring: [] },
       quarterly: { accessReview: '', suppliersDue: 0, objectives: { open: 3, atRisk: 1 }, attestPct: null } };
   }
-  function daysFrom(n) { var d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
+  function daysFrom(n) { var d = new Date(); d.setDate(d.getDate() + n); return storeToday(d); }
 
   /* Every seeded scan carries the same `detail` JSON a real scan
      records, because two features read per-check results back out of
@@ -2002,7 +2016,7 @@ window.DemoStore = (function () {
         essentialsRatings: JSON.stringify(demoEssentialsRatings()),
         soc2Commitments: 'Patient portal available 99.9% of each month outside published maintenance windows; customer data encrypted in transit and at rest; security incidents affecting customer data notified within 72 hours of confirmation.',
         soc2Cuecs: JSON.stringify(window.CheckpointLib ? window.CheckpointLib.SOC2_CUEC_STARTERS.slice(0, 4) : []),
-        threatIntelTriage: JSON.stringify({ 'CVE-2023-27997': { status: 'na', note: 'No Fortinet devices in the estate; edge firewall is Palo Alto. Confirmed with K. Patel.', by: 'Sam Okafor', date: new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10) } }),
+        threatIntelTriage: JSON.stringify({ 'CVE-2023-27997': { status: 'na', note: 'No Fortinet devices in the estate; edge firewall is Palo Alto. Confirmed with K. Patel.', by: 'Sam Okafor', date: storeToday(new Date(Date.now() - 6 * 86400000)) } }),
         /* Scope & context questionnaire, answered (1.215.0). Without
            these the demo said "week 7, 42% built" on the Dashboard while
            every screen's Next step bar still asked for the very first
@@ -3396,7 +3410,7 @@ window.SpStore = (function () {
     owner: 'DocOwner', version: 'DocVersion', status: 'DocStatus',
     approvedBy: 'DocApprovedBy', approvalDate: 'DocApprovalDate',
     nextReview: 'DocNextReview', classification: 'DocClassification',
-    frameworks: 'DocFrameworks', tplId: 'DocTplId', origin: 'DocOrigin', cadences: 'DocCadences'
+    frameworks: 'DocFrameworks', tplId: 'DocTplId', origin: 'DocOrigin', cadences: 'DocCadences', inputs: 'DocInputs'
   };
   function docFieldsFrom(meta) {
     var out = {};
@@ -3703,6 +3717,21 @@ window.SpStore = (function () {
       method: 'PATCH', body: fields, scopes: CONFIG.scopesProvision
     });
   }
+  /* What was last read from, or written to, SharePoint for a control or
+     clause row, keyed by the in-memory object. See updateControl(). */
+  var rowBase = new WeakMap();
+  function controlRowFields(c) {
+    return { Applicable: !!c.app, Status: c.st, Owner: c.own || '', Justification: c.just || '', InclusionNote: c.incl || '', LastVerified: c.verified || '', EvidenceUrl: c.evidenceUrl || '', VerifiedBy: c.verifiedBy || '' };
+  }
+  function clauseRowFields(c) {
+    return { Status: c.st, Owner: c.own || '', LastVerified: c.verified || '', EvidenceUrl: c.evidenceUrl || '', VerifiedBy: c.verifiedBy || '', Requirements: JSON.stringify(c.reqs || {}) };
+  }
+  async function patchChanged(k, rec, fields) {
+    var send = window.CheckpointLib.changedFields(rowBase.get(rec), fields);
+    if (!Object.keys(send).length) return;
+    await patchItem(k, rec._sp, send);
+    rowBase.set(rec, Object.assign({}, rowBase.get(rec) || {}, send));
+  }
   /* Rows the load can reuse: set by a self-heal that read a whole list
      and changed nothing in it. Taken once, so a later load reads fresh. */
   var prefetched = {};
@@ -3937,11 +3966,15 @@ window.SpStore = (function () {
         }).sort(function (a, b) { return (a.date || '').localeCompare(b.date || ''); }),
         controls: ctlItems.map(function (i) {
           var f = i.fields;
-          return { _sp: i.id, id: f.Code, fw: f.Framework || 'iso27001', t: f.Title, app: !!f.Applicable, st: f.Status || 'Not started', own: f.Owner || '', map: f.MapsTo || '', just: f.Justification || '', incl: f.InclusionNote || '', verified: f.LastVerified || '', evidenceUrl: f.EvidenceUrl || '', verifiedBy: f.VerifiedBy || '' };
+          var c = { _sp: i.id, id: f.Code, fw: f.Framework || 'iso27001', t: f.Title, app: !!f.Applicable, st: f.Status || 'Not started', own: f.Owner || '', map: f.MapsTo || '', just: f.Justification || '', incl: f.InclusionNote || '', verified: f.LastVerified || '', evidenceUrl: f.EvidenceUrl || '', verifiedBy: f.VerifiedBy || '' };
+          rowBase.set(c, controlRowFields(c));
+          return c;
         }).sort(function (a, b) { return a.id.localeCompare(b.id, undefined, { numeric: true }); }),
         clauses: clauseItems.map(function (i) {
           var f = i.fields;
-          return { _sp: i.id, id: f.Code, fw: f.Framework || 'iso27001', t: f.Title, st: f.Status || 'Not started', own: f.Owner || '', verified: f.LastVerified || '', evidenceUrl: f.EvidenceUrl || '', verifiedBy: f.VerifiedBy || '', reqs: window.CheckpointLib.parseClauseConfirmations(f.Requirements) };
+          var cl = { _sp: i.id, id: f.Code, fw: f.Framework || 'iso27001', t: f.Title, st: f.Status || 'Not started', own: f.Owner || '', verified: f.LastVerified || '', evidenceUrl: f.EvidenceUrl || '', verifiedBy: f.VerifiedBy || '', reqs: window.CheckpointLib.parseClauseConfirmations(f.Requirements) };
+          rowBase.set(cl, clauseRowFields(cl));
+          return cl;
         }).sort(function (a, b) {
           /* Grouped by framework (FRAMEWORK_ORDER), then numerically by
              code — two frameworks' "4.1" must not interleave. */
@@ -4258,11 +4291,17 @@ window.SpStore = (function () {
       }
       S.actionUpdates.push(u);
     },
+    /* Sends only the fields that changed since this row was last read
+       or written (rowBase), never the whole in-memory copy. A tab
+       opened before someone else edited a control used to write its
+       old owner and SoA note back over theirs on the next save, and the
+       posture scan saves every control it captures evidence for
+       (MineGuard, 6 Dec 2026, fixed in 1.235.0). */
     updateControl: async function (c) {
-      await patchItem('Controls', c._sp, { Applicable: c.app, Status: c.st, Owner: c.own, Justification: c.just || '', InclusionNote: c.incl || '', LastVerified: c.verified || '', EvidenceUrl: c.evidenceUrl || '', VerifiedBy: c.verifiedBy || '' });
+      await patchChanged('Controls', c, controlRowFields(c));
     },
     updateClause: async function (c) {
-      await patchItem('Clauses', c._sp, { Status: c.st, Owner: c.own, LastVerified: c.verified || '', EvidenceUrl: c.evidenceUrl || '', VerifiedBy: c.verifiedBy || '', Requirements: JSON.stringify(c.reqs || {}) });
+      await patchChanged('Clauses', c, clauseRowFields(c));
     },
     addScan: async function (sc) {
       sc._sp = await addItem('Scans', { Title: 'Scan ' + sc.date, ScanDate: sc.date, Score: sc.score, Detail: sc.detail || '' });
@@ -4354,7 +4393,7 @@ window.SpStore = (function () {
     },
     /* app.js already unshifts to S.activity — the store only writes the item */
     logActivity: async function (msg) {
-      var t = new Date().toISOString().slice(0, 10);
+      var t = storeToday();
       await addItem('Activity', { Title: 'Entry', Message: msg, EntryDate: t });
     },
     setEntitlement: async function (fw, enabled) {

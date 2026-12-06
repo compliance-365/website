@@ -2591,7 +2591,17 @@
     'dormant-account': { label: 'Inactive account period', setting: 'dormantAccountDays', unit: 'days', def: 90, period: true },
     'document-review': { label: 'Document review', setting: 'documentReviewMonths', unit: 'months', def: 12 },
     'management-review': { label: 'Management review', setting: 'managementReviewMonths', unit: 'months', def: 12 },
-    'internal-audit': { label: 'Internal audit of the management system clauses', setting: 'internalAuditMonths', unit: 'months', def: 12 }
+    'internal-audit': { label: 'Internal audit of the management system clauses', setting: 'internalAuditMonths', unit: 'months', def: 12 },
+    /* Remediation windows (1.229.0): the Risk Management Framework and
+       the patch policy state the same windows the Actions register
+       applies (remediationDays* settings), so the document and the
+       register cannot disagree. Written {{within:key}} ("within 7
+       days"); defaults match app.js REMEDIATION_DAYS. */
+    'remediation-critical': { label: 'Remediation window, Critical actions', setting: 'remediationDaysCritical', unit: 'days', def: 7, period: true },
+    'remediation-high': { label: 'Remediation window, High actions', setting: 'remediationDaysHigh', unit: 'days', def: 14, period: true },
+    'remediation-medium': { label: 'Remediation window, Medium actions', setting: 'remediationDaysMedium', unit: 'days', def: 30, period: true },
+    'remediation-low': { label: 'Remediation window, Low actions', setting: 'remediationDaysLow', unit: 'days', def: 60, period: true },
+    'patch-exploit': { label: 'Patch window for exploited vulnerabilities', setting: 'patchExploitWindowDays', unit: 'days', def: 14, period: true }
   };
   var FREQ_PHRASE = { Monthly: 'monthly', Quarterly: 'quarterly', Biannual: 'every six months', Annual: 'annually' };
   function daysPhrase(n) {
@@ -2628,10 +2638,13 @@
   /* {{cadence:key}} and {{Interval:key}}, resolved. */
   function resolveCadenceTokens(str, state) {
     if (typeof str !== 'string' || str.indexOf('{{') === -1) return str;
-    return str.replace(/\{\{(cadence|Interval):([a-z-]+)\}\}/g, function (whole, kind, key) {
+    return str.replace(/\{\{(cadence|Interval|within|Within):([a-z-]+)\}\}/g, function (whole, kind, key) {
       var c = CADENCES[key];
       if (!c) return '';
       var cur = cadenceCurrent(key, state);
+      /* {{within:key}}: a window, "within 7 days" ({{Within:key}} at
+         the start of a sentence or table cell). */
+      if (kind === 'within' || kind === 'Within') return (kind === 'Within' ? 'Within ' : 'within ') + cur.phrase;
       if (kind === 'Interval') {
         var p = cur.phrase || 'at planned intervals';
         return p.charAt(0).toUpperCase() + p.slice(1);
@@ -2646,7 +2659,7 @@
   function cadenceKeysIn(content) {
     var json = typeof content === 'string' ? content : JSON.stringify(content || '');
     var out = [];
-    var re = /\{\{(?:cadence|Interval):([a-z-]+)\}\}/g, m;
+    var re = /\{\{(?:cadence|Interval|within|Within):([a-z-]+)\}\}/g, m;
     while ((m = re.exec(json))) if (CADENCES[m[1]] && out.indexOf(m[1]) === -1) out.push(m[1]);
     return out;
   }
@@ -2655,6 +2668,82 @@
   function cadenceSnapshot(keys, state) {
     var out = {};
     (keys || []).forEach(function (k) { out[k] = cadenceCurrent(k, state).value; });
+    return out;
+  }
+
+  /* Edit text (1.228.0): the editor shows a document with its answers
+     and frequencies filled in, so saving it used to store the filled-in
+     words and freeze them: later answers, frequencies and statements
+     that only apply to some organisations never reached that document
+     again. This puts back the template's own wording, tokens and
+     conditions for every part the person did not change, so only real
+     edits are frozen.
+       base    the content before the edit, with its {{tokens}}
+       shown   what the editor showed (base with tokens resolved and
+               non-applicable statements left out)
+       shownIdx  for each shown statement, its index in base
+       saved   what the editor saved */
+  function restoreTemplateTokens(base, shown, shownIdx, saved) {
+    base = base || {}; shown = shown || {}; saved = saved || {};
+    var norm = function (v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); };
+    var out = {};
+    Object.keys(saved).forEach(function (k) { out[k] = saved[k]; });
+    ['purpose', 'scope', 'leadershipCommitment', 'whyItMatters', 'exceptions', 'nonCompliance', 'reviewCadence'].forEach(function (k) {
+      if (typeof saved[k] === 'string' && base[k] !== undefined && norm(saved[k]) === norm(shown[k])) out[k] = base[k];
+    });
+    ['inPractice', 'relatedDocuments'].forEach(function (k) {
+      if (!Array.isArray(saved[k]) || !Array.isArray(shown[k]) || !Array.isArray(base[k])) return;
+      var shownN = shown[k].map(norm);
+      out[k] = saved[k].map(function (item) { var i = shownN.indexOf(norm(item)); return i > -1 && base[k][i] !== undefined ? base[k][i] : item; });
+    });
+    var pairKey = function (x, a, b) { return typeof x === 'string' ? norm(x) + '::' : norm(x && x[a]) + '::' + norm(x && x[b]); };
+    if (Array.isArray(saved.roles) && Array.isArray(shown.roles) && Array.isArray(base.roles)) {
+      var shownR = shown.roles.map(function (r) { return pairKey(r, 'role', 'responsibility'); });
+      out.roles = saved.roles.map(function (r) { var i = shownR.indexOf(pairKey(r, 'role', 'responsibility')); return i > -1 && base.roles[i] ? base.roles[i] : r; });
+    }
+    if (Array.isArray(saved.policyStatements) && Array.isArray(shown.policyStatements) && Array.isArray(base.policyStatements)) {
+      var idx = Array.isArray(shownIdx) ? shownIdx : shown.policyStatements.map(function (x, i) { return i; });
+      var shownS = shown.policyStatements.map(function (x) { return pairKey(x, 'rule', 'because'); });
+      var used = {};
+      var stmts = saved.policyStatements.map(function (st) {
+        var key = pairKey(st, 'rule', 'because');
+        for (var j = 0; j < shownS.length; j++) {
+          if (!used[j] && shownS[j] === key && base.policyStatements[idx[j]] !== undefined) { used[j] = true; return { from: idx[j], st: base.policyStatements[idx[j]] }; }
+        }
+        return { from: -1, st: st };
+      });
+      /* Statements the editor did not show (they do not apply today) are
+         kept, after the statement that came before them in the template. */
+      var shownSet = {};
+      idx.forEach(function (i) { shownSet[i] = true; });
+      base.policyStatements.forEach(function (st, h) {
+        if (shownSet[h]) return;
+        var at = -1;
+        for (var p = h - 1; p >= 0 && at === -1; p--) {
+          for (var q = 0; q < stmts.length; q++) if (stmts[q].from === p) { at = q; break; }
+        }
+        stmts.splice(at + 1, 0, { from: h, st: st });
+      });
+      out.policyStatements = stmts.map(function (x) { return x.st; });
+    }
+    return out;
+  }
+
+  /* A short, stable fingerprint of a piece of text (FNV-1a, 32-bit),
+     for recording what a document was built from without storing the
+     text itself. Not for security. */
+  function textFingerprint(v) {
+    var str = String(v == null ? '' : v), h = 0x811c9dc5;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return ('0000000' + h.toString(16)).slice(-8);
+  }
+  /* The answer and register tokens a template uses: {{scopeStatement}},
+     {{register:objectives}}. Frequencies ({{cadence:x}}) are tracked
+     separately. */
+  function inputTokensIn(content) {
+    var json = typeof content === 'string' ? content : JSON.stringify(content || '');
+    var out = [], re = /\{\{((?:register:)?\w+)\}\}/g, m;
+    while ((m = re.exec(json))) if (out.indexOf(m[1]) === -1) out.push(m[1]);
     return out;
   }
 
@@ -2668,8 +2757,13 @@
        unscheduled  approved, commits to a recurring activity that is
                     not in the compliance calendar
        overdue      approved, and that activity is overdue
-     s = { docs:[{ id, name, category, tplId, origin, status, cadences }],
-           templates:[template], calendar, settings, today }. */
+       inputs       an answer, the objectives, the exclusions or which
+                    statements apply has changed since it was made (keys)
+       inputs-legacy made before inputs were recorded, and no newer than
+                    the last scope & context save (since)
+     s = { docs:[{ id, name, category, tplId, origin, status, cadences, inputs, modified }],
+           templates:[template], calendar, settings, today,
+           currentInputs: { docName: { key: hash } }, profileSavedAt }. */
   function policyPracticeGaps(s) {
     s = s || {};
     var state = { calendar: s.calendar || [], settings: s.settings || {} };
@@ -2681,9 +2775,26 @@
       var t = tpls[d.tplId];
       if (!t) return;
       var keys = cadenceKeysIn(t);
-      if (!keys.length) return;
       var snap = null;
       try { snap = d.cadences ? JSON.parse(d.cadences) : null; } catch (e) { snap = null; }
+      /* 1.228.0: the answers, objectives, exclusions and applicable
+         statements the document was built from (d.inputs, hashed JSON),
+         against what it would be built from now (s.currentInputs, by
+         document name). A document made before this was recorded is out
+         of date if it is no newer than the last scope & context save. */
+      var cur = s.currentInputs && s.currentInputs[d.name];
+      if (cur && Object.keys(cur).length) {
+        var was = null;
+        try { was = d.inputs ? JSON.parse(d.inputs) : null; } catch (e) { was = null; }
+        if (was) {
+          var diff = Object.keys(cur).filter(function (k) { return was[k] !== undefined && was[k] !== cur[k]; });
+          if (diff.length) out.push({ kind: 'inputs', doc: d, keys: diff });
+        } else if (s.profileSavedAt && d.modified && String(d.modified).slice(0, 10) <= String(s.profileSavedAt).slice(0, 10) &&
+            Object.keys(cur).some(function (k) { return k !== '__brand' && k !== '__roles'; })) {
+          out.push({ kind: 'inputs-legacy', doc: d, since: String(s.profileSavedAt).slice(0, 10) });
+        }
+      }
+      if (!keys.length) return;
       if (!snap) {
         out.push({ kind: 'legacy', doc: d, keys: keys });
       } else {
@@ -2707,6 +2818,43 @@
       });
     });
     return out;
+  }
+
+  /* 1.230.0: a policy statement as it is shown in a document — a short
+     label the reader can scan for ("People in scope"), the rule in
+     normal weight, and the reason it exists. Templates carry an
+     explicit `label`. A statement without one (an edited draft, an
+     AI-tailored string, an older audit-log copy) takes its label from
+     a short "Label: rule" prefix where it has one, which is also how
+     the policy editor writes a label. A rule that already starts with
+     its own label ("Scope statement: ...") is not repeated. */
+  function statementParts(s) {
+    var obj = s && typeof s === 'object';
+    var rule = String(obj ? (s.rule || '') : (s || ''));
+    var because = obj ? String(s.because || '') : '';
+    var label = obj ? String(s.label || '').trim() : '';
+    var text = rule;
+    var m = /^([^:.{}\n]{2,64}):\s+([\s\S]+)$/.exec(rule);
+    var cut = false;
+    if (label) {
+      if (m && m[1].trim().toLowerCase() === label.toLowerCase()) { text = m[2]; cut = true; }
+    } else if (m && m[1].trim().split(/\s+/).length <= 8) {
+      label = m[1].trim(); text = m[2]; cut = true;
+    }
+    if (cut) text = text.charAt(0).toUpperCase() + text.slice(1);
+    return { label: label, text: text, because: because };
+  }
+  /* The editor line for a statement: "Label: rule :: reason". */
+  function statementEditorLine(s) {
+    var p = statementParts(s);
+    var head = p.label ? p.label + ': ' + p.text : p.text;
+    return p.because ? head + ' :: ' + p.because : head;
+  }
+  /* Whether a statement's reason ("why this matters") is printed:
+     always in a draft, and in an approved copy unless the organisation
+     chose to keep the reasons to drafts (Settings, docGuidanceNotes). */
+  function showStatementReasons(approved, setting) {
+    return !approved || setting !== 'drafts';
   }
 
   /* A statement may carry `when: { orgKey: [values] }`: it applies only
@@ -5352,6 +5500,11 @@
     function h2(n) { return ('0' + n.toString(16)).slice(-2).toUpperCase(); }
     return h2(mix(bg.r, r)) + h2(mix(bg.g, g)) + h2(mix(bg.b, b));
   }
+  /* The accent mixed toward white — readable on an ink background. */
+  function docxLighten(hex, weight) {
+    var c = [0, 2, 4].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); });
+    return c.map(function (v) { return ('0' + Math.round(v + (255 - v) * weight).toString(16)).slice(-2).toUpperCase(); }).join('');
+  }
   function docxRun(text, r) {
     r = r || {};
     var rPr = [];
@@ -5912,9 +6065,15 @@
     var logo = docxLogoFromDataUrl(opts.logoUrl);
     if (logo) out.push(docxLogoParagraph(logo));
     out.push(docxP(opts.clientLabel || 'This organisation', { style: 'ClientName', after: logo ? 600 : 900 }));
-    out.push(docxP((t.docKind || 'Policy').toUpperCase(), { after: 80 }, { bold: true, color: accent, sz: 20 }));
-    out.push(docxP(t.title, { style: 'Title', after: 240 }));
-    out.push(docxP('', { borderBottom: { sz: 18, color: accent }, after: 480 }));
+    /* 1.230.0: the title sits in a light block of the client's colour,
+       like the cover of a Compliance365 proposal, with the document kind
+       in the colour itself above it. */
+    var wash = docxLighten(accent, 0.86);
+    out.push(docxP('', { shade: wash, before: 0, after: 0 }));
+    out.push(docxP((t.docKind || 'Policy').toUpperCase(), { shade: wash, indent: 240, before: 0, after: 60 }, { bold: true, color: accent, sz: 18 }));
+    out.push(docxP(t.title, { style: 'Title', shade: wash, indent: 240, before: 0, after: 0 }, { color: '0B0B0C' }));
+    out.push(docxP('', { shade: wash, before: 0, after: 0 }));
+    out.push(docxP('', { after: 480 }));
     out.push(docxTable([
       ['Version', ver + (opts.approved ? '' : ' (draft)'), opts.approved ? 'Effective' : 'Generated', opts.approved ? approvedOn : (opts.generatedDate || '')],
       ['Owner', opts.owner || '—', 'Next review', opts.reviewDate || '—'],
@@ -5977,21 +6136,36 @@
      (docxP's array form) so the number alone carries colour/weight and
      the rule reads as plain body text — closer to a "badge" than
      "the whole sentence is coloured". */
-  function docxStatement(n, rule, because, accent, layout) {
+  /* A numbered statement: its label as a short heading (1.230.0), the
+     rule in normal weight beneath it, and the reason as a quiet note.
+     `p` is statementParts() output; an unlabelled statement keeps the
+     rule on the number's line, in bold as before. */
+  function docxStatement(n, p, accent, layout) {
+    var label = p.label, rule = p.text, because = p.because;
     var xml;
     if (layout === 'enterprise') {
-      xml = docxP([{ text: n + '   ', bold: true, color: accent }, { text: rule, bold: true, color: '14213D' }],
-        { before: 140, after: because ? 20 : 120 });
-    } else if (layout === 'formal') {
-      xml = docxP([{ text: n + '.  ', bold: true, color: accent }, { text: rule, bold: true, color: '1A1A1A' }],
+      if (label) {
+        xml = docxP([{ text: n + '   ', bold: true, color: accent }, { text: label, bold: true, color: '0B0B0C' }], { before: 200, after: 40 }) +
+          docxP(rule, { indent: 480, after: because ? 60 : 140 }, { color: '0B0B0C' });
+      } else {
+        xml = docxP([{ text: n + '   ', bold: true, color: accent }, { text: rule, color: '0B0B0C' }], { before: 200, after: because ? 60 : 140 });
+      }
+      if (because) xml += docxP([{ text: 'Why: ', bold: true, color: '5B5B60', sz: 17 }, { text: because, color: '5B5B60', sz: 17 }], { borderLeft: { sz: 8, color: 'E4E0D8' }, indent: 600, after: 160 });
+      return xml;
+    }
+    var head = label ? label + '. ' : '';
+    if (layout === 'formal') {
+      xml = docxP([{ text: n + '.  ', bold: true, color: accent }].concat(label ? [{ text: head, bold: true, color: '1A1A1A' }, { text: rule, color: '1A1A1A' }] : [{ text: rule, bold: true, color: '1A1A1A' }]),
         { before: 160, after: because ? 20 : 120 });
     } else if (layout === 'minimal') {
-      xml = docxP([{ text: n + '   ', color: '999999' }, { text: rule, color: '111111' }],
+      xml = docxP([{ text: n + '   ', color: '999999' }].concat(label ? [{ text: head, bold: true, color: '111111' }] : []).concat([{ text: rule, color: '111111' }]),
         { before: 200, after: because ? 20 : 160 });
     } else {
-      xml = docxP(n + '.  ' + rule, { before: 160, after: because ? 20 : 120 }, { bold: true, color: accent });
+      xml = label
+        ? docxP([{ text: n + '.  ' + head, bold: true, color: accent }, { text: rule }], { before: 160, after: because ? 20 : 120 })
+        : docxP(n + '.  ' + rule, { before: 160, after: because ? 20 : 120 }, { bold: true, color: accent });
     }
-    if (because) xml += docxP(because, { after: 120, indent: layout === 'enterprise' ? 480 : 240 }, layout === 'enterprise' ? { color: '4A5568' } : { italic: true, color: '6B675E' });
+    if (because) xml += docxP(because, { after: 120, indent: 240 }, { italic: true, color: '6B675E' });
     return xml;
   }
   /* Plain bordered table, direct per-cell formatting rather than a
@@ -6102,6 +6276,15 @@
     parts.push(docxP('', { after: 160 }));
     }
 
+    /* At a glance (1.230.0): the key facts of a document such as the
+       ISMS scope, first, so a reader finds them without reading every
+       clause. Rows come from the template's atAGlance list. */
+    if (t.atAGlance && t.atAGlance.length) {
+      parts.push(docxP('AT A GLANCE', { before: ent ? 0 : 200, after: 100 }, { bold: true, color: accent, sz: 18 }));
+      parts.push(docxTable(t.atAGlance.map(function (g) { return [g.label, g.value]; }), [2600, 6800], { borderColor: tableBorder, headerShade: 'F4F2EE' }));
+      parts.push(docxP('', { after: 200 }));
+    }
+
     /* A leadership-authored foreword, distinct from the staff-facing
        "What this means for you" below it — placed right after the
        document-control table so it reads before anything else, the way
@@ -6146,10 +6329,11 @@
     parts.push(docxP(t.scope || '', { after: 120 }));
 
     parts.push(docxHeading('Policy'));
+    var showWhy = showStatementReasons(!!opts.approved, opts.guidanceNotes);
     (t.policyStatements || []).forEach(function (s, i) {
-      var rule = typeof s === 'string' ? s : s.rule;
-      var because = typeof s === 'string' ? '' : (s.because || '');
-      parts.push(docxStatement(ent ? sec + '.' + (i + 1) : i + 1, rule, because, accent, layout));
+      var p = statementParts(s);
+      if (!showWhy) p.because = '';
+      parts.push(docxStatement(ent ? sec + '.' + (i + 1) : i + 1, p, accent, layout));
     });
 
     /* Reference tables (a risk framework's scales and matrix), the same
@@ -6354,6 +6538,18 @@
     var data = new TextEncoder().encode(canonicalJson(payload));
     var sig = await subtle.sign('Ed25519', privateKey, data);
     return bytesToBase64(new Uint8Array(sig));
+  }
+
+  /* Today's date (or the given Date's), as YYYY-MM-DD in the user's own
+     time zone. new Date().toISOString() is the UTC date, which in
+     Brisbane is still yesterday until 10am: an action completed at 8am
+     on 5 Dec was dated 4 Dec. Every "today" in the app comes from here
+     (1.228.0). Date strings are still added to and compared in UTC,
+     which is safe because they carry no time. */
+  function todayStr(d) {
+    var x = d instanceof Date ? d : new Date();
+    if (isNaN(x)) return '';
+    return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
   }
 
   /* Adds `days` calendar days to a YYYY-MM-DD string, in UTC, with no
@@ -9914,7 +10110,7 @@
      ever what was actually recorded. Housekeeping (exports, reminders,
      reports, settings noise) is left out on purpose. */
   var ISMS_CHANGE_AREAS = [
-    { key: 'scope', label: 'Scope and context', re: /^(Scope answer changed|Organisation profile updated|Applicability toggled|Control applicability changed|Exclusion justification changed)$/ },
+    { key: 'scope', label: 'Scope and context', re: /^(Scope answer changed|Organisation profile updated|Applicability toggled|Control applicability changed|Exclusion justification changed|Inclusion justification changed)$/ },
     { key: 'policies', label: 'Policies and documents', re: /^(Policy document approved|Own document uploaded|Document approval request completed)$/, docs: true },
     { key: 'risks', label: 'Risks and opportunities', re: /^(Risk added manually|Business risk approved from findings|Risk closed|Risk closed — resolution approved|Residual risk accepted|Risk reopened|Opportunity added|Risk deleted)$/ },
     { key: 'suppliers', label: 'Suppliers', re: /^((Vendor|Supplier) added|Supplier certificate renewed|(Vendor|Supplier) reviewed)$/ },
@@ -11798,7 +11994,9 @@
     if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
     var d = new Date(s);
     if (isNaN(d.getTime())) return '';
-    return d.toISOString().slice(0, 10);
+    // Parsed as local midnight, so read it back as a local date: the UTC
+    // date was the day before anywhere east of Greenwich (1.228.0).
+    return todayStr(d);
   }
 
   /* Clause 4 drafting — turns the scope & context questionnaire's
@@ -12621,6 +12819,89 @@
     return out;
   }
 
+  /* The SoA note a practitioner writes for an included control
+     (InclusionNote). Trimmed, inner runs of spaces kept as typed, line
+     breaks folded to "; " because the SoA prints it in one cell. */
+  var SOA_NOTE_HELP = 'Printed first in the Statement of Applicability as this control\u2019s justification for inclusion, before the reasons Checkpoint works out from your risks, legal register and checks. Use it for what an auditor should read about this control: why it is included, and what it does or does not cover yet. Changing it marks the SoA as changed since approval, so it is approved again. Leave blank to clear.';
+  function tidySoaNote(v) {
+    return String(v == null ? '' : v).split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).join('; ').slice(0, 1000);
+  }
+
+  /* The fields a SharePoint row update should send: only those whose
+     value differs from what was last read or written for that row.
+     Sending every field from an in-memory copy meant a tab opened
+     before someone else's edit wrote its old values back over that
+     edit (1.235.0: a posture scan in an older tab cleared control
+     owners and SoA notes set in another tab, with no audit entry). No
+     base (a row created this session) sends everything, as before. */
+  function changedFields(base, next) {
+    if (!base) return Object.assign({}, next);
+    var out = {};
+    Object.keys(next).forEach(function (k) {
+      var a = base[k], b = next[k];
+      if (a === b) return;
+      if (a == null && b === '') return;
+      if (b == null && a === '') return;
+      out[k] = b;
+    });
+    return out;
+  }
+
+  /* Control owners and SoA notes that the audit log says were set, but
+     that are now blank with no logged change clearing them. That is the
+     mark of the 1.234.0 scan bug (an unlogged overwrite), so the newest
+     logged value can be put back. A value cleared on purpose is logged
+     as "(none)" and is never offered. Never offers to replace a value
+     that is there now. */
+  var AUDIT_RESTORE_FIELDS = {
+    'Control owner changed': { field: 'own', label: 'Owner' },
+    'Inclusion justification changed': { field: 'incl', label: 'SoA note' },
+    'Exclusion justification changed': { field: 'just', label: 'Exclusion justification' }
+  };
+  function auditRestoreCandidates(controls, auditLog) {
+    var latest = {};
+    (auditLog || []).forEach(function (e) {
+      if (!e || e.targetType !== 'Control' || !AUDIT_RESTORE_FIELDS[e.action]) return;
+      var k = e.targetId + '\u0000' + e.action;
+      var cur = latest[k];
+      if (!cur || String(e.entryDateTime || '') > String(cur.entryDateTime || '')) latest[k] = e;
+    });
+    var out = [];
+    (controls || []).forEach(function (c) {
+      var key = (c.fw || 'iso27001') + '|' + c.id;
+      Object.keys(AUDIT_RESTORE_FIELDS).forEach(function (action) {
+        var e = latest[key + '\u0000' + action];
+        if (!e) return;
+        var def = AUDIT_RESTORE_FIELDS[action];
+        var val = String(e.after || '').trim();
+        if (!val || val === '(none)') return;
+        if (String(c[def.field] || '').trim()) return;
+        out.push({ key: key, id: c.id, fw: c.fw || 'iso27001', field: def.field, label: def.label, value: val, loggedAt: e.entryDateTime || '', loggedBy: e.actor || '' });
+      });
+    });
+    return out.sort(function (a, b) {
+      return a.id.localeCompare(b.id, undefined, { numeric: true }) || a.label.localeCompare(b.label);
+    });
+  }
+
+  /* Where a posture check's signal comes from, in the words the
+     "Covered another way?" dialog uses. Checks from the GitHub and AWS
+     collectors are not Microsoft signal, so the dialog and the check
+     row must not say they are. */
+  function checkSignalSource(def) {
+    var cap = def && def.requiresCapability;
+    if (cap === 'github') return 'GitHub';
+    if (cap === 'aws') return 'AWS';
+    return 'Microsoft 365';
+  }
+  /* The one-line headline a dispositioned check shows. Names the tool
+     when one was recorded ("Covered by Semgrep"). */
+  function dispositionHeadline(disp, source) {
+    if (!disp) return '';
+    if (disp.disposition === 'alternative') return disp.tool ? 'Covered by ' + String(disp.tool).trim() : 'Covered outside ' + (source || 'Microsoft 365');
+    return 'Recorded as not applicable';
+  }
+
   /* ============================================================
      Mandatory documented information — the Stage 1 checklist
      ------------------------------------------------------------
@@ -13086,10 +13367,12 @@
      procedures and registers. Where a requirement has no `auto701` of
      its own, its ISO 27001 source is carried over: documents that serve
      both (their templates list iso27701) stay, the Information Security
-     Policy becomes the Privacy Policy, Stage 1 checklist items that
+     Policy stays (for an ISO 27701 tenant it carries the Clause 5.2
+     privacy commitments; the published Privacy Policy is a notice to
+     the public, not the management-system policy), Stage 1 checklist items that
      count every risk or audit become the privacy-scoped register rules,
      and the ISMS core becomes the PIMS core. */
-  var DOC_701 = { 'infosec-policy': 'privacy-policy-skeleton' };
+  var DOC_701 = {};
   var MD_701 = { '8.2': 'riskReviewed', '8.3': 'riskActioned', '6.1.3 e)': 'riskTreated', '6.1.3 d)': 'soa', '9.2': 'auditDone', '9.1': 'kpis' };
   var MD_SHARED_701 = ['9.3', '6.2', '7.2', '7.5', '10.2', 'A.5.31', 'A.5.19'];
   function autoFor701(src) {
@@ -13140,7 +13423,7 @@
   function clauseRecordStatus(kind, s) {
     var fw = s.fw || 'iso27001';
     var is42 = fw === 'iso42001', is701 = fw === 'iso27701';
-    var today = s.today || new Date().toISOString().slice(0, 10);
+    var today = s.today || todayStr();
     var within = function (d, days) { return !!d && daysBetweenDateStr(String(d).slice(0, 10), today) <= days; };
     var riskWord = is42 ? 'AI risk' : is701 ? 'privacy risk' : 'risk';
     var openRisks = (s.risks || []).filter(function (r) { return r && r.status !== 'Closed' && (is42 ? isAiRisk(r) : is701 ? isPrivacyRisk(r) : true); });
@@ -13202,8 +13485,11 @@
         var rows = (s.training || []).filter(function (t) { return is42 ? t.courseId === AI_TRAINING_COURSE : is701 ? t.courseId === PRIVACY_TRAINING_COURSE : true; });
         return fromCheck(trainingCheckResult(rows, today), is42 ? 'The AI use and oversight course has not been assigned' : is701 ? 'The privacy and personal information course has not been assigned' : 'No training assigned in Checkpoint');
       case 'policyAcknowledged':
-        var title = is42 ? /\bAI Policy\b/i : is701 ? /\bPrivacy Policy\b/i : /Information Security Policy/i;
-        var policyName = is42 ? 'AI Policy' : is701 ? 'Privacy Policy' : 'Information Security Policy';
+        /* ISO 27701: the Information Security Policy carries the Clause 5.2
+           privacy commitments, so acknowledging it counts; an older
+           tenant's Privacy Policy campaign still counts too. */
+        var title = is42 ? /\bAI Policy\b/i : is701 ? /Information Security Policy|\bPrivacy Policy\b/i : /Information Security Policy/i;
+        var policyName = is42 ? 'AI Policy' : 'Information Security Policy';
         var camp = attestationCampaigns((s.attestations || []).filter(function (r) { return title.test(r.docName || ''); }))[0];
         if (!camp) return { st: 'missing', note: 'No acknowledgement campaign for the ' + policyName + ' yet' };
         return camp.pct >= 90 ? { st: 'done', note: camp.acknowledged + ' of ' + (camp.acknowledged + camp.outstanding) + ' staff acknowledged the policy (' + camp.pct + '%)' }
@@ -13709,7 +13995,7 @@
     var noResidual = scored.filter(function (x) { return x.inherent && x.residual === null; });
     var high = scored.filter(function (x) { return (x.residual !== null ? x.residual : x.inherent) >= 15; });
     var decided = !!(ia && ia.decision && ia.decisionBy);
-    var t = today || new Date().toISOString().slice(0, 10);
+    var t = today || todayStr();
     var overdue = !!(ia && ia.nextDue && ia.nextDue < t);
     var gaps = [];
     if (!entries.length) gaps.push('No impacts recorded yet');
@@ -13751,7 +14037,7 @@
   };
   var AI_ACT_LITERACY = 'Take measures to support AI literacy among staff and others operating AI on your behalf, suited to their role and the context of use (Article 4, as amended by the 2026 Digital Omnibus). Applies to providers and deployers whatever the risk tier.';
   function aiActTimeline(tier, today) {
-    var t = today || new Date().toISOString().slice(0, 10);
+    var t = today || todayStr();
     var keys = ['literacy'].concat(tier === 'Prohibited' ? ['Prohibited'] : tier === 'High' ? ['Limited', 'High'] : tier === 'Limited' ? ['Limited'] : []);
     return keys.map(function (k) {
       var x = AI_ACT_APPLIES[k];
@@ -13831,7 +14117,7 @@
   }
   function piaSummary(r, today) {
     var pia = (r && r.pia) || null;
-    var t = today || new Date().toISOString().slice(0, 10);
+    var t = today || todayStr();
     var entries = (pia && pia.entries || []).filter(function (e) { return e && (e.risk || e.area); });
     var rated = entries.map(function (e) {
       var inh = aiImpactScore(e.L, e.I), res = (e.rL || e.rI) ? aiImpactScore(e.rL, e.rI) : null;
@@ -13883,7 +14169,7 @@
     var pia = piaSummary(r, today);
     if (pia.status === 'Completed') controls.push('A.1.2.6');
     if (pia.gaps.length && pia.status !== 'Not needed') gaps.push.apply(gaps, pia.gaps.map(function (g) { return 'PIA: ' + g; }));
-    var t = today || new Date().toISOString().slice(0, 10);
+    var t = today || todayStr();
     if (!r.lastReviewed || addMonthsIso(r.lastReviewed, 12) < t) gaps.push('Not reviewed in the last 12 months');
     if (!ropaFieldFilled(r.owner)) gaps.push('No owner');
     return { gaps: gaps, controls: controls.filter(function (x, i, a) { return a.indexOf(x) === i; }), pia: pia };
@@ -13894,7 +14180,7 @@
      request under APP 12; the client can change it per request. */
   var PRIVACY_REQUEST_DAYS = 30;
   function privacyRequestSummary(reqs, today) {
-    var t = today || new Date().toISOString().slice(0, 10);
+    var t = today || todayStr();
     var open = (reqs || []).filter(function (r) { return r.status !== 'Completed' && r.status !== 'Refused'; });
     var overdue = open.filter(function (r) { return r.due && r.due < t; });
     var closed = (reqs || []).filter(function (r) { return r.closed && r.received; });
@@ -13941,7 +14227,7 @@
      criterion verified with evidence that month. A month with no
      evidence for a criterion is a gap an auditor's sample can land in. */
   function soc2PeriodCoverage(controls, history, maps, start, today) {
-    var t = today || new Date().toISOString().slice(0, 10);
+    var t = today || todayStr();
     var s = start || addMonthsIso(t, -11);
     var months = [];
     var d = s.slice(0, 7);
@@ -13979,7 +14265,7 @@
      organisation controls (CSOCs) written down and its own assurance
      report (usually a SOC 2) on file and current. */
   function soc2SubserviceReview(vendors, today) {
-    var t = today || new Date().toISOString().slice(0, 10);
+    var t = today || todayStr();
     return (vendors || []).filter(function (v) { return v.subservice === 'Carved out' || v.subservice === 'Inclusive'; }).map(function (v) {
       var gaps = [];
       if (v.subservice === 'Carved out' && !String(v.csocs || '').trim()) gaps.push('No complementary subservice organisation controls (CSOCs) written down');
@@ -16738,7 +17024,7 @@
   }
   function auditInterviewPlan(audit, wp, auto, carry, opts) {
     var a = audit || {}, w = wp || {}, o = opts || {}, results = a.results || {};
-    var today = o.today || new Date().toISOString().slice(0, 10);
+    var today = o.today || todayStr();
     var day = a.planned && a.planned >= today ? a.planned : nextWorkday(today);
     var acts = {};
     (o.actions || []).forEach(function (x) { if (x && x.id) acts[x.id] = x; });
@@ -17099,7 +17385,7 @@
     'prospect': null
   };
   function buildMspDemoPortfolio(today) {
-    today = /^\d{4}-\d{2}-\d{2}$/.test(String(today || '')) ? String(today) : new Date().toISOString().slice(0, 10);
+    today = /^\d{4}-\d{2}-\d{2}$/.test(String(today || '')) ? String(today) : todayStr();
     var seed = 20261204;
     var rnd = function () {
       seed = (seed + 0x6D2B79F5) | 0;
@@ -17763,7 +18049,7 @@
     themeModeOf: themeModeOf, themeModeIsLight: themeModeIsLight, menuLayoutOf: menuLayoutOf, areaTabs: areaTabs,
     ringArcs: ringArcs, readinessParts: readinessParts, scoreSparkline: scoreSparkline, riskGrid: riskGrid, upcomingTimeline: upcomingTimeline, clientHealthBars: clientHealthBars,
     ownerConsoleMode: ownerConsoleMode, ismsTransferQuestionStale: ismsTransferQuestionStale, buildMspDemoPortfolio: buildMspDemoPortfolio, MSP_DEMO_CLIENTS: MSP_DEMO_CLIENTS,
-    band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, newRiskPlan: newRiskPlan, NEW_RISK_ACTION_NEEDED: NEW_RISK_ACTION_NEEDED, riskLibrary: riskLibrary, libraryRiskDraft: libraryRiskDraft, registerSizeNote: registerSizeNote, riskPlanGaps: riskPlanGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, oauthConsentRiskResult: oauthConsentRiskResult, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
+    band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, newRiskPlan: newRiskPlan, NEW_RISK_ACTION_NEEDED: NEW_RISK_ACTION_NEEDED, riskLibrary: riskLibrary, libraryRiskDraft: libraryRiskDraft, registerSizeNote: registerSizeNote, riskPlanGaps: riskPlanGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, oauthConsentRiskResult: oauthConsentRiskResult, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, SOA_NOTE_HELP: SOA_NOTE_HELP, tidySoaNote: tidySoaNote, checkSignalSource: checkSignalSource, dispositionHeadline: dispositionHeadline, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
     suggestVendorCriticality: suggestVendorCriticality, parseMapTokens: parseMapTokens,
     sharedEvidenceClosure: sharedEvidenceClosure, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
     controlsForCheck: controlsForCheck, operatingEffectiveness: operatingEffectiveness,
@@ -17790,7 +18076,7 @@
     toCsv: toCsv, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
     canonicalJson: canonicalJson, base64ToBytes: base64ToBytes, bytesToBase64: bytesToBase64,
     verifyEntitlementSignature: verifyEntitlementSignature, signEntitlementPayload: signEntitlementPayload,
-    evaluateEntitlement: evaluateEntitlement, reconcileActivationSources: reconcileActivationSources, addDaysToDateStr: addDaysToDateStr,
+    evaluateEntitlement: evaluateEntitlement, reconcileActivationSources: reconcileActivationSources, addDaysToDateStr: addDaysToDateStr, todayStr: todayStr, textFingerprint: textFingerprint, inputTokensIn: inputTokensIn, restoreTemplateTokens: restoreTemplateTokens,
     latestEntitlementsByTenant: latestEntitlementsByTenant, computePartnerRevenue: computePartnerRevenue,
     entitlementAnnualValue: entitlementAnnualValue, isAgreedPrice: isAgreedPrice, moduleRevenueShares: moduleRevenueShares, computePaymentStatus: computePaymentStatus,
     computeNextBestModule: computeNextBestModule, computeClientHealth: computeClientHealth,
@@ -17883,9 +18169,10 @@
     rhythmControlFw: rhythmControlFw, operatingRhythmFor: operatingRhythmFor, rhythmControlsFor: rhythmControlsFor,
     aiInventoryCheckResult: aiInventoryCheckResult, aiImpactCheckResult: aiImpactCheckResult,
     CONTEXT_RISKS: CONTEXT_RISKS, contextRiskSuggestions: contextRiskSuggestions,
-    CADENCES: CADENCES, cadenceCurrent: cadenceCurrent, resolveCadenceTokens: resolveCadenceTokens, cadenceKeysIn: cadenceKeysIn, cadenceSnapshot: cadenceSnapshot, statementApplies: statementApplies, policyPracticeGaps: policyPracticeGaps,
+    CADENCES: CADENCES, cadenceCurrent: cadenceCurrent, resolveCadenceTokens: resolveCadenceTokens, cadenceKeysIn: cadenceKeysIn, cadenceSnapshot: cadenceSnapshot, statementApplies: statementApplies, statementParts: statementParts, statementEditorLine: statementEditorLine, showStatementReasons: showStatementReasons, policyPracticeGaps: policyPracticeGaps,
     addMonthsIso: addMonthsIso, reportDocControl: reportDocControl, docxLogoFromDataUrl: docxLogoFromDataUrl, LIVING_REPORT_TYPES: LIVING_REPORT_TYPES, certificationCycle: certificationCycle, certificationPrepSteps: certificationPrepSteps, ONBOARDING_DAYS: ONBOARDING_DAYS, onboardingSchedule: onboardingSchedule, internalAuditCoverage: internalAuditCoverage, internalAuditProgramme: internalAuditProgramme,
     soaTextHash: soaTextHash, soaSnapshot: soaSnapshot, soaSnapshotDiff: soaSnapshotDiff, soaDiffLines: soaDiffLines, parseSoaApprovals: parseSoaApprovals, soaApprovalState: soaApprovalState, addSoaApproval: addSoaApproval,
+    changedFields: changedFields, AUDIT_RESTORE_FIELDS: AUDIT_RESTORE_FIELDS, auditRestoreCandidates: auditRestoreCandidates,
     describeWindowError: describeWindowError, foreignScriptOrigins: foreignScriptOrigins, firstReportOf: firstReportOf
   };
 });

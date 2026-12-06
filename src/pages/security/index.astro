@@ -139,7 +139,7 @@ const permStages = [
     <p class="sec-eyebrow">Architecture</p>
     <h2 style="color:#FAF7F1;max-width:26ch;">Your data has one home: your own tenant.</h2>
     <p class="muted" style="max-width:680px;margin:16px 0 0;color:rgba(250,247,241,.62);font-size:15px;line-height:1.75;">
-      Checkpoint has no backend and no database of its own. There is nowhere for your data to go except the Microsoft 365 tenant it already lives in — compare that to the typical third-party GRC platform, where your risk register and audit findings are copied into someone else's cloud.
+      Checkpoint has no database of your compliance data. Your registers, evidence and scan results stay in the Microsoft 365 tenant they already live in — compare that to the typical third-party GRC platform, where your risk register and audit findings are copied into someone else's cloud.
     </p>
     <div class="bd-grid">
       <div class="bd-panel bd-panel-a">
@@ -236,8 +236,8 @@ object-src 'none'; base-uri 'self'</pre>
         <p>Every script Checkpoint ships is content-hashed at build time and served with a matching SRI <code>integrity</code> attribute — if a byte changes anywhere in the delivery path, the browser refuses to run it. The version number is injected from a single source of truth and verified before release, so a build can never silently ship stale or mismatched code.</p>
       </div>
       <div class="eng-card">
-        <div class="eng-card-head"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-save"/></svg><h3>No backend. No database.</h3></div>
-        <p>Checkpoint is a static web app. It has no server to breach and no database to exfiltrate, because neither exists. Every register is a SharePoint list; every scan reads Microsoft Graph directly from your browser, signed in as you. Off-boarding costs you nothing — the data was always yours.</p>
+        <div class="eng-card-head"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-save"/></svg><h3>No copy of your data.</h3></div>
+        <p>Checkpoint is a static web app with no database of client data to breach. Every register is a SharePoint list; every scan reads Microsoft Graph directly from your browser, signed in as you. Our only server-side pieces check licences and receive error and setup-health reports, which hold no registers, evidence or scan results. Off-boarding costs you nothing — the data was always yours.</p>
       </div>
       <div class="eng-card">
         <div class="eng-card-head"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-note"/></svg><h3>Tamper-evident audit logging</h3></div>

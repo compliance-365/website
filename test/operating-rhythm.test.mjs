@@ -119,7 +119,7 @@ describe('operating rhythm', () => {
     assert.match(app, /'addCalItem', 'completeCalItem', 'editCalItem', 'setupOperatingRhythm'/);
     assert.match(app, /rhythmCompletionUpdates\(rdef, S\.controls, evidenceUrl, c\.lastCompleted, attester, markImplemented\)/);
     assert.match(app, /rhythm: \{ action: 'App\.setupOperatingRhythm'/);
-    assert.match(app, /planOperatingRhythm\(S\.calendar \|\| \[\], new Date\(\)\.toISOString\(\)\.slice\(0, 10\), entitledFrameworks\(\)\)/);
+    assert.match(app, /planOperatingRhythm\(S\.calendar \|\| \[\], window\.CheckpointLib\.todayStr\(\), entitledFrameworks\(\)\)/);
   });
 });
 

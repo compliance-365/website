@@ -6,7 +6,7 @@
     "build": "astro build",
     "postbuild": "node scripts/csp-inline-hashes.mjs dist && node scripts/minify-checkpoint-assets.mjs && node scripts/hash-checkpoint-assets.mjs && node scripts/build-content-packs.mjs && node scripts/build-llms-full.mjs dist",
     "dev": "astro dev",
-    "test": "node --test 'test/**/*.test.mjs'",
+    "test": "TZ=Australia/Brisbane node --test 'test/**/*.test.mjs'",
     "issue-entitlement": "node tools/issue-entitlement.mjs",
     "onboarding-shots": "node scripts/capture-onboarding-shots.mjs && node scripts/inline-onboarding-shots.mjs",
     "check:cors": "node scripts/check-endpoint-cors.mjs",

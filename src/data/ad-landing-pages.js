@@ -165,7 +165,7 @@ export const AD_LANDING_PAGES = [
     caseStudy: { slug: 'gov-qld-is18', label: 'Queensland Government agency: IS18 assurance report in 4 weeks, readiness 48% → 82%' },
     faqs: [
       { q: 'Does IS18 apply to suppliers, or only agencies?', a: 'Both. It binds Queensland Government departments directly and reaches ICT suppliers through contract schedules, standing offers and panel requirements.' },
-      { q: 'Where does our data go?', a: 'Nowhere but your own Microsoft 365 tenant. Our Checkpoint console has no backend or vendor database; every register is a SharePoint list you own.' },
+      { q: 'Where does our data go?', a: 'Your own Microsoft 365 tenant. Checkpoint keeps no copy of your compliance data: every register is a SharePoint list you own. We receive only licence checks and error reports, which hold none of your registers or evidence.' },
       { q: 'We already have ISO 27001. How much is left?', a: 'Roughly 30–40%: QGISCF classification, Essential Eight maturity reporting, incident reporting to the Cyber Security Unit, breach notification and the annual return.' },
       { q: 'How long does a full programme take?', a: 'Typically 8–16 weeks depending on current maturity and estate size. Organisations with an existing ISO 27001 or ASD-aligned programme move faster.' },
     ],

@@ -1,4 +1,4 @@
-// 1.226.0: "Script error." alerts. A cross-origin error the browser has
+// 1.236.0 (built as 1.226.0): "Script error." alerts. A cross-origin error the browser has
 // stripped of detail (usually a browser extension, often in Safari) is
 // reported as window.onerror.opaque and emailed as low priority; real
 // errors keep their own location instead of one made up in the handler;

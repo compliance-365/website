@@ -36,7 +36,12 @@
 <!-- connect-src's https://cloudflare-dns.com: the posture scan's email
      security checks look up the public SPF, DMARC and DKIM records of the
      tenant's verified domains over DNS-over-HTTPS. Only domain names are sent. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://graph.microsoft.com https://login.microsoftonline.com https://*.openai.azure.com https://*.cognitiveservices.azure.com https://chlzljct24.execute-api.ap-southeast-2.amazonaws.com https://ef6k1tyuhi.execute-api.ap-southeast-2.amazonaws.com https://h1bocfvysl.execute-api.ap-southeast-2.amazonaws.com https://nwz245iqz4.execute-api.ap-southeast-2.amazonaws.com https://rha5tsq48h.execute-api.ap-southeast-2.amazonaws.com https://zzb9g575zh.execute-api.ap-southeast-2.amazonaws.com https://cloudflare-dns.com https://management.azure.com; object-src 'none'; base-uri 'self'">
+<!-- font-src data: (1.228.0): the Trust Center preview and printed
+     documents render in a srcdoc iframe, which inherits this policy, and
+     embed Bricolage and Manrope as data: URLs so a downloaded page needs
+     no font files. With 'self' only, the preview fell back to system
+     fonts. A data: font cannot run script or send data anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' https://graph.microsoft.com https://login.microsoftonline.com https://*.openai.azure.com https://*.cognitiveservices.azure.com https://chlzljct24.execute-api.ap-southeast-2.amazonaws.com https://ef6k1tyuhi.execute-api.ap-southeast-2.amazonaws.com https://h1bocfvysl.execute-api.ap-southeast-2.amazonaws.com https://nwz245iqz4.execute-api.ap-southeast-2.amazonaws.com https://rha5tsq48h.execute-api.ap-southeast-2.amazonaws.com https://zzb9g575zh.execute-api.ap-southeast-2.amazonaws.com https://cloudflare-dns.com https://management.azure.com; object-src 'none'; base-uri 'self'">
 <title>Checkpoint — Compliance365 Console</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg?v=4" id="faviconLink">
 <link rel="stylesheet" href="styles.css">
@@ -76,7 +81,7 @@
   <div class="gate-consent" id="gateConsent" hidden role="alert"></div>
   <p class="note" id="gateTenantNote" hidden></p>
   <p class="note" id="gateNote">Sign-in uses the Microsoft permissions your organisation's administrator approved for Checkpoint, once, for everyone. <button class="lnk" data-action="App.showSignInPermissions">See exactly what Checkpoint asks for</button>. Not an administrator? <button class="lnk" data-action="App.askAdminForConsent">Ask your IT admin to approve it</button></p>
-  <div class="resid"><b>Data residency</b>Checkpoint has no backend and no database. Your registers live in your SharePoint; posture checks are read at scan time and never leave the browser.</div>
+  <div class="resid"><b>Data residency</b>Checkpoint keeps no copy of your data. Your registers live in your SharePoint; posture checks are read at scan time and never leave the browser. We receive only licence checks and error and setup-health reports. <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a> · <a href="/terms/" target="_blank" rel="noopener">Terms</a></div>
 </div>
 
 <!-- BUSY OVERLAY -->
@@ -102,7 +107,7 @@
         <h1>Let's get <em>your tenant</em> set up.</h1>
         <p>Checkpoint checks your Microsoft 365 security settings, keeps your risks and actions in one place and builds your Statement of Applicability, with every record stored in SharePoint inside <em>your own</em> tenant.</p>
         <div class="resid" style="margin:26px auto 0;max-width:52ch;text-align:left">
-          <b>Data residency</b>Checkpoint has no backend and no database. Nothing is copied anywhere else — posture checks are read at scan time straight from Microsoft Graph and never leave your browser. Setup takes about five minutes.
+          <b>Data residency</b>Checkpoint keeps no copy of your data. Your registers stay in your SharePoint — posture checks are read at scan time straight from Microsoft Graph and never leave your browser. Setup takes about five minutes.
         </div>
         <div class="btns" style="justify-content:center;margin-top:30px">
           <button class="btn" data-action="Wizard.next">Get started</button>
@@ -1124,6 +1129,7 @@
       <!-- The framework switcher leads; the evidence check and exclusions
            sit side by side as one compact strip under the toolbar. -->
       <div style="margin:14px 0"><button class="btn ghost sm" data-action="App.exportCsv" data-id="controls">Export CSV — every framework</button><button class="btn ghost sm" data-action="App.exportXlsx" data-id="controls">Excel — every framework</button><button class="btn ghost sm" data-action="App.exportRegisterWord" data-id="controls">Word — this framework</button><button class="btn ghost sm" data-action="App.importSoa">Import SoA — this framework</button></div>
+      <div id="soaRestore"></div>
       <div class="soa-strip">
         <div id="soaEvidenceCheck"></div>
         <div id="soaApproval"></div>

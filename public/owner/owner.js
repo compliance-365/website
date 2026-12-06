@@ -454,7 +454,7 @@ function showModal(opts) {
         tenantLookupFailed: true
       };
     }
-    var today = new Date().toISOString().slice(0, 10);
+    var today = window.CheckpointLib.todayStr();
     var evalResult = window.CheckpointLib.evaluateEntitlement(parsed.payload, ids, today);
     if (evalResult.status === 'mismatch') {
       return { ok: false, reason: 'This activation file is issued for a different tenant.' };
@@ -1079,7 +1079,7 @@ function showModal(opts) {
 
   /* ================= rendering: the console itself ================= */
   var PARTNER_DATA = null;
-  function todayStr() { return new Date().toISOString().slice(0, 10); }
+  function todayStr() { return window.CheckpointLib.todayStr(); }
   /* The client-facing Checkpoint address, which is also the redirect
      the consent flow returns to. Derived from this console's own
      location rather than hardcoded — the two are served from the same
@@ -2366,7 +2366,7 @@ function showModal(opts) {
       c.readinessByFw = summary.readinessByFw; c.appVersion = summary.appVersion; c.driftAlerts = summary.driftAlerts;
       if (summary.progress) {
         c.progress = summary.progress;
-        c.progressHistory = window.CheckpointLib.mergeProgressHistory(c.progressHistory, summary.progress, new Date().toISOString().slice(0, 10)).history;
+        c.progressHistory = window.CheckpointLib.mergeProgressHistory(c.progressHistory, summary.progress, window.CheckpointLib.todayStr()).history;
       }
       c.syncError = '';
       /* Next-best-module and readiness trend are both computed HERE,
@@ -2379,7 +2379,7 @@ function showModal(opts) {
       c.nextBestModule = nextBest ? nextBest.moduleId : '';
       c.nextBestModulePct = nextBest ? nextBest.pct : null;
       var history = (c.scoreHistory || []).slice();
-      history.push({ date: new Date().toISOString().slice(0, 10), score: summary.score });
+      history.push({ date: window.CheckpointLib.todayStr(), score: summary.score });
       c.scoreHistory = history.slice(-3);
       await updatePartnerClient(c);
       audit('Partner client synced', 'PartnerClient', c._sp, '', (summary.name || c.name) + ' — score ' + summary.score + ', synced by ' + summary.signedInAs);
@@ -2721,7 +2721,7 @@ function showModal(opts) {
        lets a developer see this console's UI on a real test tenant
        without a genuine signed partner file lying around. */
     if (!verified && simulatedDevBypass()) {
-      ENTITLEMENT_STATE = { status: 'valid', type: 'partner', frameworks: [], tenantId: (tenantInfo && tenantInfo.id) || 'dev', issuedAt: new Date().toISOString().slice(0, 10), expiry: '2099-01-01' };
+      ENTITLEMENT_STATE = { status: 'valid', type: 'partner', frameworks: [], tenantId: (tenantInfo && tenantInfo.id) || 'dev', issuedAt: window.CheckpointLib.todayStr(), expiry: '2099-01-01' };
       verified = true;
     } else if (resolved.winner) {
       ENTITLEMENT_STATE = resolved.winner.evalResult;
@@ -3024,7 +3024,7 @@ function showModal(opts) {
         }
       });
       if (!v) return;
-      var e = { tenantId: v.tenantId, type: v.type, modules: v.modules.split(',').map(function (s) { return s.trim(); }).filter(Boolean), issuedAt: v.issuedAt || new Date().toISOString().slice(0, 10), expiry: v.expiry };
+      var e = { tenantId: v.tenantId, type: v.type, modules: v.modules.split(',').map(function (s) { return s.trim(); }).filter(Boolean), issuedAt: v.issuedAt || window.CheckpointLib.todayStr(), expiry: v.expiry };
       try { await addPartnerEntitlementRecord(e); } catch (ex) { warn(ex); toast('Could not record entitlement: ' + esc(ex.message || ex)); return; }
       PARTNER_DATA.entitlements.push(e);
       audit('Partner entitlement recorded', 'PartnerEntitlement', e._sp, '', v.tenantId + ' — ' + v.type + ' until ' + v.expiry);

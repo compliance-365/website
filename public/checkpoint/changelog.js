@@ -12,19 +12,88 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
-    version: '1.227.0',
-    date: '2026-12-04',
-    entries: [
-      'Error reports and setup health reports that Checkpoint sends to Compliance365 are now deleted automatically. Error reports are deleted after 90 days. A client\u2019s setup health record is deleted 30 days after their licence ends (or access is revoked). A daily check does the deleting, and each run that deletes something is recorded in the Compliance365 audit log as counts only.'
-    ]
-  },
-  {
-    version: '1.226.0',
-    date: '2026-12-04',
+    version: '1.236.0',
+    date: '2026-12-07',
     entries: [
       'Clearer error alerts. When a browser extension or another outside script fails on a Checkpoint page, Safari and other browsers report only \u201cScript error.\u201d with no detail. Checkpoint now recognises these, and the alert email marks them low priority (likely a browser extension or outside script), with how long the tab had been open and any outside scripts that were on the page.',
       'The same error in one browser tab is now reported once, not once per repeat, so one problem is one alert email.',
       'Error alerts now say how long the browser tab had been open, which shows when someone is running an older version in a tab left open across an update. Errors without detail no longer show a misleading Checkpoint file and line.'
+    ]
+  },
+  {
+    version: '1.235.0',
+    date: '2026-12-07',
+    entries: [
+      'Fixed: a posture scan could clear the Owner and SoA note on controls it attached evidence to, without an audit log entry. It happened when the scan ran in a Checkpoint window opened before those values were set (for example another tab or browser). Saving a control or clause now only changes the fields that were actually changed, so an older window can no longer write old values back.',
+      'Every change the posture scan makes to a control is now in the audit log: the new evidence link (\u201cEvidence link changed\u201d) and the new Last verified date (\u201cControl verified\u201d). Clauses that Checkpoint re-verifies automatically are logged too.',
+      'If owners or SoA notes were cleared this way, the Statement of Applicability shows \u201cto put back from the audit log\u201d. Choose Review and restore to see each value the audit log holds and put them back. Each restore is recorded in the audit log, and a value that is filled in now is never replaced.'
+    ]
+  },
+  {
+    version: '1.233.0',
+    date: '2026-12-06',
+    entries: [
+      'Fixed: the \u201cChecking what your tenant can tell us\u201d step of setup could stop on \u201cChecking\u2026\u201d with Continue greyed out, so setup could not go on. This also caught an existing client whose Checkpoint site was not found straight away at sign-in. The step now finishes and Continue works. No data was affected.'
+    ]
+  },
+  {
+    version: '1.232.0',
+    date: '2026-12-05',
+    entries: [
+      'The sign-in page now links to the Compliance365 Privacy Policy and Terms, and says plainly what Compliance365 receives from the app: licence checks and error and setup-health reports, never your registers, evidence or scan results.',
+      'The Privacy Policy now has an automated decisions section (Privacy Act APP 1.7 to 1.9, from 10 December 2026). It explains that Checkpoint access starts and ends automatically with your subscription, and that a person will review it if you think it is wrong.'
+    ]
+  },
+  {
+    version: '1.231.0',
+    date: '2026-12-05',
+    entries: [
+      'You can now write a Statement of Applicability note for a control that is in scope. Open the control and choose \u201cAdd SoA note\u201d beside \u201cWhy included\u201d. The note prints first in the SoA as the control\u2019s justification for inclusion, ahead of the reasons Checkpoint works out from your risks, legal register and checks. Use it for what an auditor should read, such as what a control does and does not cover yet. Changing it marks the SoA as changed since approval, so it is approved again, and the change is recorded in the audit log.',
+      '\u201cCovered another way?\u201d on GitHub and AWS checks no longer talks about Microsoft. The dialog says the check is scored from GitHub or AWS, and a covered check now names the tool, for example \u201cCovered by Semgrep\u201d.'
+    ]
+  },
+  {
+    version: '1.230.0',
+    date: '2026-12-04',
+    entries: [
+      'Policy documents are easier to read. Every clause in every policy, procedure and plan now has a short heading (\u201cPeople in scope\u201d, \u201cBackups\u201d, \u201cRemediation timeframes\u201d), with the rule beneath it in normal type instead of one long bold paragraph, so a reader can find what they need at a glance.',
+      'The reason behind each clause now sits beneath it as a quiet \u201cWhy\u201d note. Drafts always show it. In Settings, Client branding, you can choose to leave it out of approved copies so staff and auditors read the rules alone.',
+      'New Enterprise look, in the style of a professional proposal: a light cover page with a soft circle of your brand colour, the Bricolage Grotesque typeface, each section number in a coloured circle, a contents page of its own, and tables with header rows in your colour. It uses your own brand colour and logo.',
+      'The ISMS Scope Document and AI Management System Scope now open with an \u201cAt a glance\u201d box: the scope statement, the organisation, and its services, locations or AI systems.',
+      'Word export: the same clause headings, \u201cWhy\u201d notes and At a glance box, and a light title block in your colour on the cover.',
+      'Policy editor: a statement line can start with a short label and a colon (\u201cBackups: ...\u201d), which becomes the clause heading.'
+    ]
+  },
+  {
+    version: '1.229.0',
+    date: '2026-12-04',
+    entries: [
+      'Privacy Policy (Privacy Act clients): now covers everything APP 1.4 says a privacy policy must contain, and has a section for automated decisions (APP 1.7 to 1.9, which apply from 10 December 2026). Both are marked \u201cto be completed\u201d until you fill them in, so the policy cannot be approved with them blank. It no longer promises a right to have information deleted, which the Privacy Act does not give.',
+      'Risk Management Framework: the \u201cResponse at each risk level\u201d table now states the remediation windows set in Settings, the same ones the Actions register uses. Before, it said 30 days for Critical and 90 for High while the register defaulted to 7 and 14, which an auditor would notice.',
+      'Vulnerability & Patch Management Policy: now states the remediation window for each severity and the patch window for exploited vulnerabilities, taken from your settings.',
+      'ISO 27701 clients: the Information Security Policy now also carries the privacy commitments Clause 5.2 asks for, and it is the evidence for Clause 5.2 (the published Privacy Policy is a notice to the public, not the management-system policy). The objectives, internal audit and management review documents now cover privacy as well. Clients without ISO 27701 see no change.',
+      'PII Processor Obligations Policy: refers to ISO/IEC 27701:2025 Annex A Table A.2 instead of Clause 8, which was the 2019 numbering.',
+      'Documents no longer say \u201cannual\u201d where the organisation sets the interval: internal audit, management review, supplier, cryptography, record of processing and international transfer documents now state your own setting.'
+    ]
+  },
+  {
+    version: '1.228.0',
+    date: '2026-12-04',
+    entries: [
+      'Dates are now recorded in your own time zone. Before 10am in Brisbane (11am in Sydney or Melbourne during daylight saving), Checkpoint recorded yesterday\u2019s date: an action completed at 8am on 5 December was logged as 4 December, and the same went for approvals, reviews, evidence and progress notes. Records made from now on carry the right date. Records made before this release keep the date they were given.',
+      'Documents now show when they are out of date. A document generated before you changed your scope & context answers, objectives, SoA exclusions or branding is marked \u201cout of date\u201d in Documents, and Policy vs practice says what changed, with one click to update it (or re-approve it, if it is already approved). Documents generated before this release are marked if they are older than your latest scope & context answers.',
+      'Saving the scope & context questionnaire now offers to update the draft documents that use your answers, there and then. Approved documents are listed for re-approval rather than changed without an approval.',
+      'Edit text no longer freezes a document. Parts you did not change keep following your answers, frequencies and settings, and statements that do not apply to you today are kept for when they do. Before, saving an edit fixed every answer and frequency in that document as they were on the day.',
+      'Your scope statement is now shown on Start here and on the Settings row for Scope & context, so you can find it after answering the questionnaire.',
+      'Trust Center: the live preview and printed copy now show your Trust Center in its proper fonts. They were falling back to the browser\u2019s default font, so the preview did not quite match the page your readers see.',
+      'MSP console on a phone: the header, summary and dashboard now fit the screen. \u201cBack to client console\u201d was off the right-hand edge and every tab scrolled sideways.'
+    ]
+  },
+  {
+    version: '1.227.0',
+    date: '2026-12-04',
+    entries: [
+      'Error reports and setup health reports that Checkpoint sends to Compliance365 are now deleted automatically. Error reports are deleted after 90 days. A client\u2019s setup health record is deleted 30 days after their licence ends (or access is revoked). A daily check does the deleting, and each run that deletes something is recorded in the Compliance365 audit log as counts only.'
     ]
   },
   {
