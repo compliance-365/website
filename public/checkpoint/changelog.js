@@ -12,11 +12,20 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
-    version: '1.234.0',
-    date: '2026-12-06',
+    version: '1.236.0',
+    date: '2026-12-07',
     entries: [
       'Long SharePoint and OneDrive links now save more often. SharePoint takes up to 255 characters in a link field. A link copied from the address bar carries extra viewer settings that can push it over. Checkpoint now drops those settings, which leaves a link to the same file that usually fits. If a link is still too long, Checkpoint asks you to use the file\u2019s Share menu and Copy link, as before.',
       'When something you entered can\u2019t be saved, such as an entry longer than SharePoint allows, Checkpoint now says \u201cNot saved\u201d and tells you what to change. It used to say \u201cSync issue\u201d and keep retrying in the background.'
+    ]
+  },
+  {
+    version: '1.235.0',
+    date: '2026-12-07',
+    entries: [
+      'Fixed: a posture scan could clear the Owner and SoA note on controls it attached evidence to, without an audit log entry. It happened when the scan ran in a Checkpoint window opened before those values were set (for example another tab or browser). Saving a control or clause now only changes the fields that were actually changed, so an older window can no longer write old values back.',
+      'Every change the posture scan makes to a control is now in the audit log: the new evidence link (\u201cEvidence link changed\u201d) and the new Last verified date (\u201cControl verified\u201d). Clauses that Checkpoint re-verifies automatically are logged too.',
+      'If owners or SoA notes were cleared this way, the Statement of Applicability shows \u201cto put back from the audit log\u201d. Choose Review and restore to see each value the audit log holds and put them back. Each restore is recorded in the audit log, and a value that is filled in now is never replaced.'
     ]
   },
   {
