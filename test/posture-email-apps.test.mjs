@@ -195,7 +195,7 @@ describe('Microsoft Defender for Cloud (opt-in)', () => {
     assert.equal(window.DEFAULT_SETTINGS.azureConnected, 'false');
     assert.match(graph, /if \(settings && settings\.azureConnected === 'true'\) \{/);
     assert.match(graph, /acquireTokenSilent\(\{ scopes: CONFIG\.scopesAzure/);
-    assert.match(app, /if \(c\.requiresCapability === 'azure'\) return !!\(S\.settings && S\.settings\.azureConnected === 'true'\);/);
+    assert.match(app, /if \(c\.requiresCapability === 'azure'\) return !!\(st\.settings && st\.settings\.azureConnected === 'true'\);/);
     assert.match(read('public/checkpoint/index.html'), /connect-src [^;]*https:\/\/management\.azure\.com/);
     assert.match(read('public/checkpoint/config.js'), /scopesAzure: \['https:\/\/management\.azure\.com\/user_impersonation'\]/);
     ['connectAzure', 'disconnectAzure'].forEach((a) => assert.match(app, new RegExp("MUTATING_ACTIONS = new Set\\(\\[[\\s\\S]*'" + a + "'")));

@@ -101,9 +101,12 @@ describe('Checkpoint data claims', () => {
     for (const f of files) assert.doesNotMatch(read(f), /no backend and no (vendor )?database|There is no backend|No backend\. No database|no backend or vendor database/i, f);
   });
   test('version and changelog are in step', () => {
+    /* Was pinned to 1.232.0; later releases keep the 1.232.0 entry and
+       keep VERSION in step with the newest changelog entry. */
     const v = read('public/checkpoint/VERSION').trim();
-    assert.equal(v, '1.232.0');
-    assert.match(read('public/checkpoint/changelog.js'), /version: '1\.232\.0'/);
+    const log = read('public/checkpoint/changelog.js');
+    assert.match(log, /version: '1\.232\.0'/);
+    assert.equal(log.match(/version: '([\d.]+)'/)[1], v);
   });
 });
 
