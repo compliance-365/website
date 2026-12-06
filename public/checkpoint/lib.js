@@ -12827,6 +12827,63 @@
     return String(v == null ? '' : v).split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).join('; ').slice(0, 1000);
   }
 
+  /* The fields a SharePoint row update should send: only those whose
+     value differs from what was last read or written for that row.
+     Sending every field from an in-memory copy meant a tab opened
+     before someone else's edit wrote its old values back over that
+     edit (1.235.0: a posture scan in an older tab cleared control
+     owners and SoA notes set in another tab, with no audit entry). No
+     base (a row created this session) sends everything, as before. */
+  function changedFields(base, next) {
+    if (!base) return Object.assign({}, next);
+    var out = {};
+    Object.keys(next).forEach(function (k) {
+      var a = base[k], b = next[k];
+      if (a === b) return;
+      if (a == null && b === '') return;
+      if (b == null && a === '') return;
+      out[k] = b;
+    });
+    return out;
+  }
+
+  /* Control owners and SoA notes that the audit log says were set, but
+     that are now blank with no logged change clearing them. That is the
+     mark of the 1.234.0 scan bug (an unlogged overwrite), so the newest
+     logged value can be put back. A value cleared on purpose is logged
+     as "(none)" and is never offered. Never offers to replace a value
+     that is there now. */
+  var AUDIT_RESTORE_FIELDS = {
+    'Control owner changed': { field: 'own', label: 'Owner' },
+    'Inclusion justification changed': { field: 'incl', label: 'SoA note' },
+    'Exclusion justification changed': { field: 'just', label: 'Exclusion justification' }
+  };
+  function auditRestoreCandidates(controls, auditLog) {
+    var latest = {};
+    (auditLog || []).forEach(function (e) {
+      if (!e || e.targetType !== 'Control' || !AUDIT_RESTORE_FIELDS[e.action]) return;
+      var k = e.targetId + '\u0000' + e.action;
+      var cur = latest[k];
+      if (!cur || String(e.entryDateTime || '') > String(cur.entryDateTime || '')) latest[k] = e;
+    });
+    var out = [];
+    (controls || []).forEach(function (c) {
+      var key = (c.fw || 'iso27001') + '|' + c.id;
+      Object.keys(AUDIT_RESTORE_FIELDS).forEach(function (action) {
+        var e = latest[key + '\u0000' + action];
+        if (!e) return;
+        var def = AUDIT_RESTORE_FIELDS[action];
+        var val = String(e.after || '').trim();
+        if (!val || val === '(none)') return;
+        if (String(c[def.field] || '').trim()) return;
+        out.push({ key: key, id: c.id, fw: c.fw || 'iso27001', field: def.field, label: def.label, value: val, loggedAt: e.entryDateTime || '', loggedBy: e.actor || '' });
+      });
+    });
+    return out.sort(function (a, b) {
+      return a.id.localeCompare(b.id, undefined, { numeric: true }) || a.label.localeCompare(b.label);
+    });
+  }
+
   /* Where a posture check's signal comes from, in the words the
      "Covered another way?" dialog uses. Checks from the GitHub and AWS
      collectors are not Microsoft signal, so the dialog and the check
@@ -18053,6 +18110,7 @@
     CONTEXT_RISKS: CONTEXT_RISKS, contextRiskSuggestions: contextRiskSuggestions,
     CADENCES: CADENCES, cadenceCurrent: cadenceCurrent, resolveCadenceTokens: resolveCadenceTokens, cadenceKeysIn: cadenceKeysIn, cadenceSnapshot: cadenceSnapshot, statementApplies: statementApplies, statementParts: statementParts, statementEditorLine: statementEditorLine, showStatementReasons: showStatementReasons, policyPracticeGaps: policyPracticeGaps,
     addMonthsIso: addMonthsIso, reportDocControl: reportDocControl, docxLogoFromDataUrl: docxLogoFromDataUrl, LIVING_REPORT_TYPES: LIVING_REPORT_TYPES, certificationCycle: certificationCycle, certificationPrepSteps: certificationPrepSteps, ONBOARDING_DAYS: ONBOARDING_DAYS, onboardingSchedule: onboardingSchedule, internalAuditCoverage: internalAuditCoverage, internalAuditProgramme: internalAuditProgramme,
-    soaTextHash: soaTextHash, soaSnapshot: soaSnapshot, soaSnapshotDiff: soaSnapshotDiff, soaDiffLines: soaDiffLines, parseSoaApprovals: parseSoaApprovals, soaApprovalState: soaApprovalState, addSoaApproval: addSoaApproval
+    soaTextHash: soaTextHash, soaSnapshot: soaSnapshot, soaSnapshotDiff: soaSnapshotDiff, soaDiffLines: soaDiffLines, parseSoaApprovals: parseSoaApprovals, soaApprovalState: soaApprovalState, addSoaApproval: addSoaApproval,
+    changedFields: changedFields, AUDIT_RESTORE_FIELDS: AUDIT_RESTORE_FIELDS, auditRestoreCandidates: auditRestoreCandidates
   };
 });

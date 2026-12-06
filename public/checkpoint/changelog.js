@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.235.0',
+    date: '2026-12-07',
+    entries: [
+      'Fixed: a posture scan could clear the Owner and SoA note on controls it attached evidence to, without an audit log entry. It happened when the scan ran in a Checkpoint window opened before those values were set (for example another tab or browser). Saving a control or clause now only changes the fields that were actually changed, so an older window can no longer write old values back.',
+      'Every change the posture scan makes to a control is now in the audit log: the new evidence link (\u201cEvidence link changed\u201d) and the new Last verified date (\u201cControl verified\u201d). Clauses that Checkpoint re-verifies automatically are logged too.',
+      'If owners or SoA notes were cleared this way, the Statement of Applicability shows \u201cto put back from the audit log\u201d. Choose Review and restore to see each value the audit log holds and put them back. Each restore is recorded in the audit log, and a value that is filled in now is never replaced.'
+    ]
+  },
+  {
     version: '1.233.0',
     date: '2026-12-06',
     entries: [
