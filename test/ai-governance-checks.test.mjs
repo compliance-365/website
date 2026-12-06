@@ -59,7 +59,7 @@ describe('wiring', () => {
     assert.deepEqual(defs, ['ai-inventory', 'ai-impact']);
   });
   test('without the module they are hidden and outside the score', () => {
-    assert.match(app, /if \(c\.requiresModule\) return !!\(S\.entitlements && S\.entitlements\[c\.requiresModule\]\);/);
+    assert.match(app, /if \(c\.requiresModule\) return !!\(st\.entitlements && st\.entitlements\[c\.requiresModule\]\);/);
     assert.match(app, /out\['ai-impact'\] = aiOn \? L\.aiImpactCheckResult\(S\.aiSystems \|\| \[\], today\) : aiOff;/);
     assert.match(app, /if \(!aiOn\) out\['ai-inventory'\] = aiOff;/);
     assert.equal(Lib.score([{ id: 'x', scored: true }], { lastResults: { x: 'manual' } }), 100, 'manual never counts against the score');

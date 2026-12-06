@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.233.0',
+    date: '2026-12-06',
+    entries: [
+      'Fixed: the \u201cChecking what your tenant can tell us\u201d step of setup could stop on \u201cChecking\u2026\u201d with Continue greyed out, so setup could not go on. This also caught an existing client whose Checkpoint site was not found straight away at sign-in. The step now finishes and Continue works. No data was affected.'
+    ]
+  },
+  {
     version: '1.232.0',
     date: '2026-12-05',
     entries: [

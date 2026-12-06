@@ -35131,11 +35131,18 @@ function showModal(opts) {
        and the answer is already knowable without any probe at all. */
     var awsOn = awsResultsPresent();
     var ghOn = githubResultsPresent();
+    /* The setup wizard's capability step calls this before anything is
+       loaded, so S is still null there (an onboarded client lands on it
+       too when the startup check can't find their site). Reading
+       S.settings straight off null crashed the step in 1.206.0-1.232.0
+       and left it stuck on "Checking…". With no state yet, nothing is
+       entitled and Azure is not connected. */
+    var st = S || {};
     return window.CHECK_DEFS.filter(function (c) {
-      if (c.requiresModule) return !!(S.entitlements && S.entitlements[c.requiresModule]);
+      if (c.requiresModule) return !!(st.entitlements && st.entitlements[c.requiresModule]);
       if (c.requiresCapability === 'aws') return awsOn;
       if (c.requiresCapability === 'github') return ghOn;
-      if (c.requiresCapability === 'azure') return !!(S.settings && S.settings.azureConnected === 'true');
+      if (c.requiresCapability === 'azure') return !!(st.settings && st.settings.azureConnected === 'true');
       if (!c.requiresCapability) return true;
       var cap = CAP && CAP[c.requiresCapability];
       return !(cap && cap.status === 'not-deployed');
@@ -35856,8 +35863,16 @@ function showModal(opts) {
       }
     });
     var okCount = keys.filter(function (k) { return cap[k] && cap[k].available; }).length;
-    var counts = automatableCheckCount();
-    sumEl.innerHTML = okCount + ' of ' + keys.length + ' capabilities available in this tenant — ' + counts.automatable + ' of ' + counts.total + ' posture checks will run automatically; the rest show as Manual until that licence or access is in place.';
+    /* The summary line is information only. If counting ever fails,
+       still let the client continue rather than leave the step stuck
+       on "Checking…" (what happened in 1.232.0). */
+    try {
+      var counts = automatableCheckCount();
+      sumEl.innerHTML = okCount + ' of ' + keys.length + ' capabilities available in this tenant — ' + counts.automatable + ' of ' + counts.total + ' posture checks will run automatically; the rest show as Manual until that licence or access is in place.';
+    } catch (e) {
+      sumEl.textContent = okCount + ' of ' + keys.length + ' capabilities available in this tenant.';
+      reportError(e, 'wizard.capabilityCount');
+    }
     nextBtn.disabled = false;
     nextBtn.textContent = 'Continue';
   }
