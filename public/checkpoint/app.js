@@ -980,7 +980,7 @@ function showModal(opts) {
     'closeRisk', 'reopenRisk', 'deleteRisk', 'addOpportunity', 'editOpportunity', 'reviewOpportunity', 'deleteOpportunity', 'editRiskFinancials', 'setFinancialScale', 'markRiskReviewed', 'recordAssessedResidual', 'confirmTargetResidual',
     'saveVendor', 'sendVendorQuestionnaire', 'recordVendorQuestionnaire', 'requestVendorQuestionnaireLink', 'markVendorReviewed', 'toggleVendorPublicListed',
     'saveAiSystem', 'advanceAiImpactStatus', 'toggleSoc2Pack', 'addSubservice', 'editSubservice', 'editCuecs', 'editSoc2Description', 'soc2BridgeLetter', 'addRopa', 'editRopa', 'openRopa', 'openPia', 'piaAddRow', 'piaRemoveRow', 'savePia', 'piaReport', 'addPrivacyRequest', 'editPrivacyRequest', 'openAiImpact', 'aiIaAddRow', 'aiIaRemoveRow', 'saveAiImpact', 'aiIaRaiseRisk', 'aiImpactReport', 'addAiCandidate', 'dismissAiCandidate',
-    'toggleApp', 'setSt', 'verifyControl', 'setControlEvidence', 'setControlJustification', 'setControlInclusionNote', 'setControlOwner', 'applySharedEvidence',
+    'toggleApp', 'setSt', 'verifyControl', 'setControlEvidence', 'setControlJustification', 'setControlInclusionNote', 'restoreFromAuditLog', 'setControlOwner', 'applySharedEvidence',
     'setClauseStatus', 'verifyClause', 'setClauseEvidence', 'setClauseOwner', 'confirmClauseRequirement', 'removeClauseRequirement',
     'addControlEvidenceFiles', 'addClauseEvidenceFiles', 'syncEvidenceFolders',
     'toggleShareSetupHealth',
@@ -2084,10 +2084,22 @@ function showModal(opts) {
              control keeps re-verifying itself every scan, and the folder
              still shows beside it in the SoA. */
           if (c.evidenceUrl && c.verifiedBy !== AUTO_EVIDENCE_TAG && !isEvidenceFolderUrl(c.evidenceUrl)) continue;
+          /* Only the evidence link, Last verified and Verified by change,
+             and Store.updateControl() sends only those, so an owner or
+             SoA note is never written back from an older copy. Every
+             change is in the audit log (1.235.0: it was not). */
+          var key = c.fw + '|' + c.id;
+          var prev = { evidenceUrl: c.evidenceUrl, verified: c.verified, verifiedBy: c.verifiedBy };
+          if (prev.evidenceUrl === uploaded.url && prev.verified === today && prev.verifiedBy === AUTO_EVIDENCE_TAG) continue;
           c.evidenceUrl = uploaded.url;
           c.verifiedBy = AUTO_EVIDENCE_TAG;
           c.verified = today;
-          try { await Store.updateControl(c); } catch (e2) { warn(e2); }
+          try { await Store.updateControl(c); } catch (e2) {
+            c.evidenceUrl = prev.evidenceUrl; c.verified = prev.verified; c.verifiedBy = prev.verifiedBy;
+            warn(e2); continue;
+          }
+          if (prev.evidenceUrl !== c.evidenceUrl) audit('Evidence link changed', 'Control', key, prev.evidenceUrl || '(none)', c.evidenceUrl + ' (posture scan, ' + id + ')');
+          audit('Control verified', 'Control', key, (prev.verified || 'never verified') + (prev.verifiedBy ? ' by ' + prev.verifiedBy : ''), today + ' by ' + AUTO_EVIDENCE_TAG);
         }
       } catch (e) {
         console.error('Auto-evidence capture failed for ' + id + ':', e);
@@ -15351,7 +15363,28 @@ function showModal(opts) {
     el.innerHTML = h + '</details>';
   }
 
+  /* Owners and SoA notes the audit log says were set but that are now
+     blank, with no logged change clearing them: what the posture scan
+     bug fixed in 1.235.0 left behind. Shown only when there is
+     something to put back; nothing changes until a person confirms. */
+  function auditRestoreCandidatesNow() {
+    return window.CheckpointLib.auditRestoreCandidates(S.controls || [], S.auditLog || []);
+  }
+  function renderSoaRestore() {
+    var el = document.getElementById('soaRestore');
+    if (!el) return;
+    var list = READONLY ? [] : auditRestoreCandidatesNow();
+    if (!list.length) { el.innerHTML = ''; return; }
+    var ids = {};
+    list.forEach(function (x) { ids[x.id] = 1; });
+    var n = Object.keys(ids).length;
+    el.innerHTML = '<div class="proposed-card" style="margin:0 0 14px"><h4>' + list.length + ' value' + (list.length === 1 ? '' : 's') + ' to put back from the audit log</h4>' +
+      '<div class="src">The audit log shows an owner or SoA note was set on ' + n + ' control' + (n === 1 ? '' : 's') + ' (' + esc(Object.keys(ids).slice(0, 8).join(', ')) + (n > 8 ? ', \u2026' : '') + '), but it is blank now and no change clearing it was recorded. A posture scan before version 1.235.0 could do this. Review the values and put them back; each one is recorded in the audit log.</div>' +
+      '<div style="margin-top:8px"><button class="btn sm" data-action="App.restoreFromAuditLog">Review and restore</button></div></div>';
+  }
+
   function renderSoa() {
+    renderSoaRestore();
     renderExclusionCard();
     renderSoaApproval();
     renderEvidenceChecks();
@@ -17097,6 +17130,14 @@ function showModal(opts) {
       if (u.set.st) {
         audit('Clause status changed', 'Clause', clauseLabel(c), c.st, 'Implemented (automated: ' + u.note + ')');
         promoted.push(clauseLabel(c));
+      }
+      /* A re-verification is a change to the clause too, so it is logged
+         (1.235.0). Store.updateClause() sends only what changed. */
+      if (u.set.verified && u.set.verified !== c.verified) {
+        audit('Clause verified', 'Clause', clauseLabel(c), (c.verified || 'never verified') + (c.verifiedBy ? ' by ' + c.verifiedBy : ''), u.set.verified + ' by ' + (u.set.verifiedBy || c.verifiedBy || 'automation') + ' (automated: ' + u.note + ')');
+      }
+      if (u.set.evidenceUrl && u.set.evidenceUrl !== c.evidenceUrl) {
+        audit('Evidence link changed', 'Clause', clauseLabel(c), c.evidenceUrl || '(none)', u.set.evidenceUrl + ' (automated: ' + u.note + ')');
       }
       Object.keys(u.set).forEach(function (k) { c[k] = u.set[k]; });
       Store.updateClause(c).catch(function (e) { warn(e); });
@@ -25968,6 +26009,49 @@ function showModal(opts) {
        is never printed as the reason for putting it in. A change shows
        in the SoA's "changed since approval" comparison, so the SoA is
        re-approved with the new wording. */
+    /* Puts back owners and SoA notes that were cleared without an audit
+       entry (the posture scan bug fixed in 1.235.0), using the newest
+       value the audit log holds. Never replaces a value that is there. */
+    restoreFromAuditLog: async function () {
+      var list = auditRestoreCandidatesNow();
+      if (!list.length) { toast('Nothing to restore. Every owner and SoA note matches the audit log.'); renderSoa(); return; }
+      var ok = await showModal({
+        title: 'Restore from the audit log',
+        message: 'These values were recorded in the audit log, then cleared without an audit entry. Restore puts each one back and records it in the audit log. A value that is filled in now is never replaced.',
+        table: { header: ['Control', 'Field', 'Value to restore', 'Last set'], rows: list.map(function (x) { return [x.id, x.label, x.value, (x.loggedAt ? fmtDate(x.loggedAt.slice(0, 10)) : '') + (x.loggedBy ? ' by ' + x.loggedBy : '')]; }) },
+        confirmText: 'Restore ' + list.length,
+        cancelText: 'Not now'
+      });
+      if (!ok) return;
+      var actions = { own: 'Control owner changed', incl: 'Inclusion justification changed', just: 'Exclusion justification changed' };
+      var byKey = {};
+      list.forEach(function (x) { (byKey[x.key] = byKey[x.key] || []).push(x); });
+      busy(true);
+      var done = 0, failed = 0;
+      var keys = Object.keys(byKey);
+      for (var i = 0; i < keys.length; i++) {
+        var parts = keys[i].split('|');
+        var c = S.controls.find(function (y) { return y.fw === parts[0] && y.id === parts[1]; });
+        if (!c) continue;
+        var items = byKey[keys[i]].filter(function (x) { return !String(c[x.field] || '').trim(); });
+        if (!items.length) continue;
+        var prev = {};
+        items.forEach(function (x) { prev[x.field] = c[x.field]; c[x.field] = x.value; });
+        try { await Store.updateControl(c); } catch (e) {
+          items.forEach(function (x) { c[x.field] = prev[x.field]; });
+          warn(e); failed += items.length; continue;
+        }
+        items.forEach(function (x) {
+          audit(actions[x.field], 'Control', keys[i], '(none)', x.value + ' (restored from audit log entry of ' + (x.loggedAt || 'unknown date') + ')');
+          done++;
+        });
+      }
+      busy(false);
+      renderSoa(); renderDash();
+      if (done) log('<b>' + done + '</b> control owner or SoA note value' + (done === 1 ? '' : 's') + ' restored from the audit log.');
+      toast(done ? '<b>' + done + '</b> value' + (done === 1 ? '' : 's') + ' restored from the audit log.' + (failed ? ' ' + failed + ' could not be saved; try again.' : '') : 'Nothing was restored.');
+    },
+
     setControlInclusionNote: async function (key) {
       var parts = key.split('|'), c = S.controls.find(function (x) { return x.fw === parts[0] && x.id === parts[1]; });
       if (!c) return;

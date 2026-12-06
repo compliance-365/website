@@ -3717,6 +3717,21 @@ window.SpStore = (function () {
       method: 'PATCH', body: fields, scopes: CONFIG.scopesProvision
     });
   }
+  /* What was last read from, or written to, SharePoint for a control or
+     clause row, keyed by the in-memory object. See updateControl(). */
+  var rowBase = new WeakMap();
+  function controlRowFields(c) {
+    return { Applicable: !!c.app, Status: c.st, Owner: c.own || '', Justification: c.just || '', InclusionNote: c.incl || '', LastVerified: c.verified || '', EvidenceUrl: c.evidenceUrl || '', VerifiedBy: c.verifiedBy || '' };
+  }
+  function clauseRowFields(c) {
+    return { Status: c.st, Owner: c.own || '', LastVerified: c.verified || '', EvidenceUrl: c.evidenceUrl || '', VerifiedBy: c.verifiedBy || '', Requirements: JSON.stringify(c.reqs || {}) };
+  }
+  async function patchChanged(k, rec, fields) {
+    var send = window.CheckpointLib.changedFields(rowBase.get(rec), fields);
+    if (!Object.keys(send).length) return;
+    await patchItem(k, rec._sp, send);
+    rowBase.set(rec, Object.assign({}, rowBase.get(rec) || {}, send));
+  }
   /* Rows the load can reuse: set by a self-heal that read a whole list
      and changed nothing in it. Taken once, so a later load reads fresh. */
   var prefetched = {};
@@ -3951,11 +3966,15 @@ window.SpStore = (function () {
         }).sort(function (a, b) { return (a.date || '').localeCompare(b.date || ''); }),
         controls: ctlItems.map(function (i) {
           var f = i.fields;
-          return { _sp: i.id, id: f.Code, fw: f.Framework || 'iso27001', t: f.Title, app: !!f.Applicable, st: f.Status || 'Not started', own: f.Owner || '', map: f.MapsTo || '', just: f.Justification || '', incl: f.InclusionNote || '', verified: f.LastVerified || '', evidenceUrl: f.EvidenceUrl || '', verifiedBy: f.VerifiedBy || '' };
+          var c = { _sp: i.id, id: f.Code, fw: f.Framework || 'iso27001', t: f.Title, app: !!f.Applicable, st: f.Status || 'Not started', own: f.Owner || '', map: f.MapsTo || '', just: f.Justification || '', incl: f.InclusionNote || '', verified: f.LastVerified || '', evidenceUrl: f.EvidenceUrl || '', verifiedBy: f.VerifiedBy || '' };
+          rowBase.set(c, controlRowFields(c));
+          return c;
         }).sort(function (a, b) { return a.id.localeCompare(b.id, undefined, { numeric: true }); }),
         clauses: clauseItems.map(function (i) {
           var f = i.fields;
-          return { _sp: i.id, id: f.Code, fw: f.Framework || 'iso27001', t: f.Title, st: f.Status || 'Not started', own: f.Owner || '', verified: f.LastVerified || '', evidenceUrl: f.EvidenceUrl || '', verifiedBy: f.VerifiedBy || '', reqs: window.CheckpointLib.parseClauseConfirmations(f.Requirements) };
+          var cl = { _sp: i.id, id: f.Code, fw: f.Framework || 'iso27001', t: f.Title, st: f.Status || 'Not started', own: f.Owner || '', verified: f.LastVerified || '', evidenceUrl: f.EvidenceUrl || '', verifiedBy: f.VerifiedBy || '', reqs: window.CheckpointLib.parseClauseConfirmations(f.Requirements) };
+          rowBase.set(cl, clauseRowFields(cl));
+          return cl;
         }).sort(function (a, b) {
           /* Grouped by framework (FRAMEWORK_ORDER), then numerically by
              code — two frameworks' "4.1" must not interleave. */
@@ -4272,11 +4291,17 @@ window.SpStore = (function () {
       }
       S.actionUpdates.push(u);
     },
+    /* Sends only the fields that changed since this row was last read
+       or written (rowBase), never the whole in-memory copy. A tab
+       opened before someone else edited a control used to write its
+       old owner and SoA note back over theirs on the next save, and the
+       posture scan saves every control it captures evidence for
+       (MineGuard, 6 Dec 2026, fixed in 1.235.0). */
     updateControl: async function (c) {
-      await patchItem('Controls', c._sp, { Applicable: c.app, Status: c.st, Owner: c.own, Justification: c.just || '', InclusionNote: c.incl || '', LastVerified: c.verified || '', EvidenceUrl: c.evidenceUrl || '', VerifiedBy: c.verifiedBy || '' });
+      await patchChanged('Controls', c, controlRowFields(c));
     },
     updateClause: async function (c) {
-      await patchItem('Clauses', c._sp, { Status: c.st, Owner: c.own, LastVerified: c.verified || '', EvidenceUrl: c.evidenceUrl || '', VerifiedBy: c.verifiedBy || '', Requirements: JSON.stringify(c.reqs || {}) });
+      await patchChanged('Clauses', c, clauseRowFields(c));
     },
     addScan: async function (sc) {
       sc._sp = await addItem('Scans', { Title: 'Scan ' + sc.date, ScanDate: sc.date, Score: sc.score, Detail: sc.detail || '' });
