@@ -1,4 +1,4 @@
-// Checkpoint 1.242.0: stop screens breaking before their data has loaded,
+// Checkpoint 1.244.0: stop screens breaking before their data has loaded,
 // and stop long action titles from failing to save.
 //
 // Three MineGuard alerts in a week had one cause: something drew a screen
@@ -131,7 +131,7 @@ async function openPage(query) {
   return { context, page, problems };
 }
 
-describe('Checkpoint 1.242.0 — nothing breaks before the data loads (browser)', { skip: skipReason || undefined }, () => {
+describe('Checkpoint 1.244.0 — nothing breaks before the data loads (browser)', { skip: skipReason || undefined }, () => {
   after(async () => {
     if (browser) await browser.close();
     if (server) await new Promise((resolve) => server.close(resolve));

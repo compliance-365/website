@@ -12,12 +12,21 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
-    version: '1.242.0',
+    version: '1.244.0',
     date: '2026-12-08',
     entries: [
       'Fixed: when you unticked a policy statement on \u201cDo you do this?\u201d and asked for an action, the action was not raised if the statement was long. An action title can now be any length: a long one is shortened to fit SharePoint and the full wording is kept in the action\u2019s notes. The same applies to long audit findings you paste in.',
       'Pressing Ctrl+K (or Cmd+K) on the sign-in or set-up screen no longer causes an error. Search opens once your registers have loaded.',
       'Screens no longer try to draw before your registers have loaded, for example when your computer switches between light and dark mode while the sign-in screen is showing.'
+    ]
+  },
+  {
+    version: '1.243.0',
+    date: '2026-12-07',
+    entries: [
+      'Clearer error alerts. When a browser extension or another outside script fails on a Checkpoint page, Safari and other browsers report only \u201cScript error.\u201d with no detail. Checkpoint now recognises these, and the alert email marks them low priority (likely a browser extension or outside script), with how long the tab had been open and any outside scripts that were on the page.',
+      'The same error in one browser tab is now reported once, not once per repeat, so one problem is one alert email.',
+      'Error alerts now say how long the browser tab had been open, which shows when someone is running an older version in a tab left open across an update. Errors without detail no longer show a misleading Checkpoint file and line.'
     ]
   },
   {

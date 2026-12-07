@@ -3703,7 +3703,7 @@ window.SpStore = (function () {
   /* An action title past SharePoint's 255 characters (one Checkpoint
      built, or a pasted audit finding) is cut at a word and the full
      wording kept in the notes, so the action is still saved (lib
-     fitActionTitle, 1.242.0). */
+     fitActionTitle, 1.244.0). */
   function fitTitleOf(a) {
     var L = window.CheckpointLib;
     if (!L || !L.fitActionTitle) return;

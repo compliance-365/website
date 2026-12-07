@@ -237,14 +237,17 @@ function showModal(opts) {
      compliance data. */
   var _errorReportCount = 0;
   var REPORT_ERROR_MAX = 20;
+  var _errorReportsSeen = {};    /* source|message -> true; one report per distinct error per tab (lib.firstReportOf) */
+  var _tabOpenedAt = Date.now(); /* how long this tab has been open goes with each report, so a tab left open across a release shows as such */
   function reportError(err, source, extraContext) {
     try {
       if (!CONFIG.errorReportUrl) return;
       if (_errorReportCount >= REPORT_ERROR_MAX) return;
+      if (!window.CheckpointLib.firstReportOf(_errorReportsSeen, source, (err && err.message) || String(err))) return;
       _errorReportCount++;
       var acc = (window.Graph && window.Graph.getAccount && window.Graph.getAccount()) || null;
       var activeView = document.querySelector('.view.on');
-      var context = Object.assign({ view: activeView ? activeView.id : '', dataLoaded: !!S }, extraContext || {});
+      var context = Object.assign({ view: activeView ? activeView.id : '', dataLoaded: !!S, tabOpenMinutes: Math.round((Date.now() - _tabOpenedAt) / 60000) }, extraContext || {});
       var payload = {
         tenantId: (acc && acc.tenantId) || '',
         message: (err && err.message) || String(err),
@@ -268,8 +271,22 @@ function showModal(opts) {
       }).catch(function () { /* fire-and-forget — a failed report isn't itself worth reporting */ });
     } catch (e) { /* reportError() itself must never throw */ }
   }
+  /* A failed <script>/<img> load also fires 'error', but on the element,
+     and never bubbles here, so every event this sees is a thrown error.
+     lib.describeWindowError() reads it: a cross-origin "Script error."
+     with no detail (usually a browser extension) is reported as
+     window.onerror.opaque, which the alert email marks as low priority,
+     with the other script origins on the page to help tell what it
+     was. Real errors keep their own stack, or the event's file:line
+     when there is no error object, never a stack made up here. */
   window.addEventListener('error', function (e) {
-    reportError(e.error || new Error(e.message || 'Unknown error'), 'window.onerror');
+    var d = window.CheckpointLib.describeWindowError(e, location.origin);
+    var extra = null;
+    if (d.opaque) {
+      var srcs = Array.prototype.map.call(document.scripts || [], function (el) { return el.src; });
+      extra = { opaque: true, otherScripts: window.CheckpointLib.foreignScriptOrigins(srcs, location.origin) };
+    }
+    reportError({ message: d.message, stack: d.stack }, d.source, extra);
   });
   window.addEventListener('unhandledrejection', function (e) {
     var reason = e.reason;
@@ -21086,7 +21103,7 @@ function showModal(opts) {
   var STATIC_VIEWS = { reports: true };
   function renderView(v) {
     /* Nothing to draw until the registers have loaded: renderAll() draws
-       every screen once they have (1.242.0). */
+       every screen once they have (1.244.0). */
     if (!S) return;
     var fn = VIEW_RENDERERS[v];
     if (fn) { fn(); return; }
@@ -21685,7 +21702,7 @@ function showModal(opts) {
          piecemeal). */
       if (RESTRICTED_ACCESS) return;
       /* Ctrl/Cmd-K works on the sign-in and set-up screens too: there is
-         nothing to search until the registers have loaded (1.242.0). */
+         nothing to search until the registers have loaded (1.244.0). */
       if (!S) return;
       var overlay = document.getElementById('cmdkOverlay');
       var box = document.getElementById('cmdk');
