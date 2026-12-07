@@ -12,7 +12,7 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
-    version: '1.239.0',
+    version: '1.240.0',
     date: '2026-12-07',
     entries: [
       'Clearer error alerts. When a browser extension or another outside script fails on a Checkpoint page, Safari and other browsers report only \u201cScript error.\u201d with no detail. Checkpoint now recognises these, and the alert email marks them low priority (likely a browser extension or outside script), with how long the tab had been open and any outside scripts that were on the page.',
