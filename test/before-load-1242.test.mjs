@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { join, extname } from 'node:path';
+import { join, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import CheckpointLib from '../public/checkpoint/lib.js';
 
@@ -91,10 +91,12 @@ try { ({ chromium } = await import('playwright')); } catch (e) { skipReason = 'p
 if (!skipReason) {
   server = createServer(async (req, res) => {
     try {
-      let p = join(PUBLIC_DIR, decodeURIComponent(req.url.split('?')[0]));
-      let st = await stat(p).catch(() => null);
-      if (st && st.isDirectory()) { p = join(p, 'index.html'); st = await stat(p).catch(() => null); }
-      if (!st) { res.writeHead(404); res.end('Not found'); return; }
+      // Only files under public/: a request can't climb out of it.
+      const root = resolve(PUBLIC_DIR);
+      const p = resolve(root, '.' + decodeURIComponent(req.url.split('?')[0]));
+      if (!p.startsWith(root + sep)) { res.writeHead(403); res.end(); return; }
+      const st = await stat(p).catch(() => null);
+      if (!st || !st.isFile()) { res.writeHead(404); res.end('Not found'); return; }
       res.writeHead(200, { 'Content-Type': MIME[extname(p)] || 'application/octet-stream' });
       res.end(await readFile(p));
     } catch (e) { res.writeHead(500); res.end(); }
