@@ -12,12 +12,19 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
-    version: '1.240.0',
+    version: '1.242.0',
     date: '2026-12-07',
     entries: [
       'Clearer error alerts. When a browser extension or another outside script fails on a Checkpoint page, Safari and other browsers report only \u201cScript error.\u201d with no detail. Checkpoint now recognises these, and the alert email marks them low priority (likely a browser extension or outside script), with how long the tab had been open and any outside scripts that were on the page.',
       'The same error in one browser tab is now reported once, not once per repeat, so one problem is one alert email.',
       'Error alerts now say how long the browser tab had been open, which shows when someone is running an older version in a tab left open across an update. Errors without detail no longer show a misleading Checkpoint file and line.'
+    ]
+  },
+  {
+    version: '1.241.0',
+    date: '2026-12-08',
+    entries: [
+      'Fixed: opening a register from the menu before Checkpoint had finished loading your records could raise an error alert (\u201cCannot read properties of null\u201d). The menu is hidden behind the sign-in and loading screens, so a person can\u2019t click it there, but a browser agent or script could. Checkpoint now ignores those clicks until your records have loaded, then opens normally. No records were read, changed or lost.'
     ]
   },
   {

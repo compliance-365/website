@@ -21531,6 +21531,13 @@ function showModal(opts) {
   /* ================= app actions ================= */
   window.App = {
     go: function (v, fromHistory) {
+      /* 1.241.0: no screen can draw before the registers have loaded.
+         The menu exists in the page from the start, hidden behind the
+         sign-in, set-up and loading screens, and a script or browser
+         agent can still click it there (MineGuard, 8 Dec 2026: "Cannot
+         read properties of null (reading 'actions')"). Nothing to show
+         yet, so do nothing; the console opens normally once loaded. */
+      if (!S) return;
       if (Store && Store.kind === 'demo') noteDemoView(v);
       /* Each screen is a step in the browser's history, so Back and
          Forward move between screens instead of leaving Checkpoint. The
@@ -36577,6 +36584,10 @@ function showModal(opts) {
     if (e.target.closest('[data-change-action]')) return;
     var el = e.target.closest('[data-action]');
     if (!el) return;
+    /* 1.241.0: the console's own buttons wait for the registers, for the
+       same reason as App.go() above. The sign-in, set-up and loading
+       screens sit outside #appShell, so their buttons still work. */
+    if (!S && el.closest('#appShell')) return;
     var fn = resolvePath(el.dataset.action);
     if (!fn) return;
     if (el.tagName === 'A') e.preventDefault();
