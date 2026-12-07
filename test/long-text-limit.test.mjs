@@ -17,7 +17,7 @@ function balanced(at) {
   return store.slice(i, j + 1);
 }
 const DEFS = Function('return ' + balanced(store.indexOf('var DEFS = {')))();
-const checkTextLimits = Function('DEFS', slice('  var TEXT_LIMIT = 255;', '  async function addItem(') + 'return checkTextLimits;')(DEFS);
+const checkTextLimits = Function('DEFS', 'window', slice('  var TEXT_LIMIT = 255;', '  async function addItem(') + 'return checkTextLimits;')(DEFS, {});
 const longUrl = 'https://contoso.sharepoint.com/:w:/r/sites/Compliance/_layouts/15/Doc.aspx?sourcedoc=%7B' + 'A'.repeat(200) + '%7D&action=default';
 
 test('a link too long for a one-line column is stopped with the Copy link hint and the 255 limit', () => {

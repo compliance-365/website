@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.239.0',
+    date: '2026-12-07',
+    entries: [
+      'Long SharePoint and OneDrive links now save more often. SharePoint takes up to 255 characters in a link field. A link copied from the address bar carries extra viewer settings that can push it over. Checkpoint now drops those settings, which leaves a link to the same file that usually fits. If a link is still too long, Checkpoint asks you to use the file\u2019s Share menu and Copy link, as before.',
+      'When something you entered can\u2019t be saved, such as an entry longer than SharePoint allows, Checkpoint now says \u201cNot saved\u201d and tells you what to change. It used to say \u201cSync issue\u201d and keep retrying in the background.'
+    ]
+  },
+  {
     version: '1.238.0',
     date: '2026-12-07',
     entries: [
