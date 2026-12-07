@@ -7,7 +7,8 @@
  * The same code builds two sites:
  *   - au   (default) https://www.compliance365.com.au: the full site.
  *   - intl (SITE_VARIANT=intl) https://www.compliance365.io: the country
- *     pages for the US, UK and UAE, plus a "choose your region" home.
+ *     pages for the US, UK, UAE, Singapore and New Zealand, plus a
+ *     "choose your region" home.
  *     Every other path on .io is a redirect stub to the same path on
  *     .com.au (scripts/finalize-intl.mjs), so Checkpoint, Microsoft
  *     sign-in, the forms and their CORS allowlists only ever run on
@@ -31,17 +32,20 @@ export const VARIANT = env.SITE_VARIANT === 'intl' ? 'intl' : 'au';
 export const SITE_ORIGIN = VARIANT === 'intl' ? INTL_ORIGIN : AU_ORIGIN;
 
 /* The country pages. `hreflang` is what Google reads; `ogLocale` is the
-   closest Open Graph locale (there is no en_AE, and the UAE uses British
-   English). */
+   closest Open Graph locale (there is no en_AE, en_SG or en_NZ, and all
+   three use British spelling). `in` is how copy names the country after
+   "in" ("in the UK", "in Singapore"). */
 export const REGIONS = {
-  us: { name: 'United States', short: 'US', hreflang: 'en-US', ogLocale: 'en_US' },
-  uk: { name: 'United Kingdom', short: 'UK', hreflang: 'en-GB', ogLocale: 'en_GB' },
-  ae: { name: 'United Arab Emirates', short: 'UAE', hreflang: 'en-AE', ogLocale: 'en_GB' },
+  us: { name: 'United States', short: 'US', in: 'the US', hreflang: 'en-US', ogLocale: 'en_US' },
+  uk: { name: 'United Kingdom', short: 'UK', in: 'the UK', hreflang: 'en-GB', ogLocale: 'en_GB' },
+  ae: { name: 'United Arab Emirates', short: 'UAE', in: 'the UAE', hreflang: 'en-AE', ogLocale: 'en_GB' },
+  sg: { name: 'Singapore', short: 'SG', in: 'Singapore', hreflang: 'en-SG', ogLocale: 'en_GB' },
+  nz: { name: 'New Zealand', short: 'NZ', in: 'New Zealand', hreflang: 'en-NZ', ogLocale: 'en_GB' },
 };
 
 /* Paths that are real pages on .io. The "choose your region" page is
    built at /world/ and moved to / by scripts/finalize-intl.mjs.
-   HUB_PATHS are the home page and the three country pages, which share
+   HUB_PATHS are the home page and the country pages, which share
    an hreflang cluster. INTL_GUIDES are country-specific guides and tools
    (src/pages/[region]/[page].astro); each has no equivalent elsewhere,
    so it is canonical to itself and carries no hreflang. */
@@ -60,7 +64,7 @@ export function canonicalFor(path) {
   return VARIANT === 'intl' && isIntlPath(p) ? INTL_ORIGIN + p : AU_ORIGIN + p;
 }
 
-/** The hreflang cluster: Australian home, the three country pages, and
+/** The hreflang cluster: Australian home, the country pages, and
  *  the region chooser as x-default. */
 export function hreflangCluster() {
   return [
