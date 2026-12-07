@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.238.0',
+    date: '2026-12-07',
+    entries: [
+      'Fixed: Start here could say \u201cGenerate the policies and procedures, 0 of 14 generated\u201d when your documents were already generated and approved. Checkpoint reads the document library a moment after your other registers, and Start here counted the documents before they had arrived. It now shows \u201cLoading\u2026\u201d until they are in, then shows your real step. Your documents were never affected.',
+      'The Guided build and the Next step bar wait for the document library in the same way, and the next step in the weekly email is only saved once your documents have been read.'
+    ]
+  },
+  {
     version: '1.235.0',
     date: '2026-12-07',
     entries: [
