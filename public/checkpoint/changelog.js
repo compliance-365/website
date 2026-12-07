@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.242.0',
+    date: '2026-12-08',
+    entries: [
+      'Fixed: when you unticked a policy statement on \u201cDo you do this?\u201d and asked for an action, the action was not raised if the statement was long. An action title can now be any length: a long one is shortened to fit SharePoint and the full wording is kept in the action\u2019s notes. The same applies to long audit findings you paste in.',
+      'Pressing Ctrl+K (or Cmd+K) on the sign-in or set-up screen no longer causes an error. Search opens once your registers have loaded.',
+      'Screens no longer try to draw before your registers have loaded, for example when your computer switches between light and dark mode while the sign-in screen is showing.'
+    ]
+  },
+  {
     version: '1.239.0',
     date: '2026-12-07',
     entries: [

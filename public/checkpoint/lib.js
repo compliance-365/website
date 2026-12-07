@@ -25,6 +25,23 @@
   function isMicrosoftDocHost(host) {
     return /(^|\.)(sharepoint\.com|sharepoint-df\.com|onedrive\.live\.com|office\.com|officeapps\.live\.com|teams\.microsoft\.com|1drv\.ms)$/i.test(host || '');
   }
+  /* SharePoint keeps 255 characters in a one-line column such as Title,
+     and refuses the whole save past that. Typed titles are checked in
+     the form (overLimitMessage); a title Checkpoint builds itself (an
+     action raised from a policy statement, a CVE, an ASD Essentials
+     line) is cut at a word, and the full wording kept with the action's
+     notes so nothing is lost and the action is still raised (1.242.0). */
+  var TITLE_LIMIT = 255;
+  function fitActionTitle(title, notes) {
+    var t = String(title == null ? '' : title).trim();
+    var n = String(notes == null ? '' : notes);
+    if (t.length <= TITLE_LIMIT) return { title: t, notes: n, cut: false };
+    var cut = t.slice(0, TITLE_LIMIT - 1);
+    var sp = cut.lastIndexOf(' ');
+    if (sp > TITLE_LIMIT * 0.6) cut = cut.slice(0, sp);
+    cut = cut.replace(/[\s,;:.\-\u2013\u2014]+$/, '') + '\u2026';
+    return { title: cut, notes: 'In full: ' + t + (n ? '\n\n' + n : ''), cut: true };
+  }
   function shortenDocLink(url) {
     var v = String(url == null ? '' : url).trim();
     var m = /^(https?:\/\/([^\/?#]+)[^?#]*)(\?[^#]*)?(#.*)?$/i.exec(v);
@@ -18166,6 +18183,7 @@
     addMonthsIso: addMonthsIso, reportDocControl: reportDocControl, docxLogoFromDataUrl: docxLogoFromDataUrl, LIVING_REPORT_TYPES: LIVING_REPORT_TYPES, certificationCycle: certificationCycle, certificationPrepSteps: certificationPrepSteps, ONBOARDING_DAYS: ONBOARDING_DAYS, onboardingSchedule: onboardingSchedule, internalAuditCoverage: internalAuditCoverage, internalAuditProgramme: internalAuditProgramme,
     shortenDocLink: shortenDocLink, isMicrosoftDocHost: isMicrosoftDocHost,
     soaTextHash: soaTextHash, soaSnapshot: soaSnapshot, soaSnapshotDiff: soaSnapshotDiff, soaDiffLines: soaDiffLines, parseSoaApprovals: parseSoaApprovals, soaApprovalState: soaApprovalState, addSoaApproval: addSoaApproval,
-    changedFields: changedFields, AUDIT_RESTORE_FIELDS: AUDIT_RESTORE_FIELDS, auditRestoreCandidates: auditRestoreCandidates
+    changedFields: changedFields, AUDIT_RESTORE_FIELDS: AUDIT_RESTORE_FIELDS, auditRestoreCandidates: auditRestoreCandidates,
+    TITLE_LIMIT: TITLE_LIMIT, fitActionTitle: fitActionTitle
   };
 });
