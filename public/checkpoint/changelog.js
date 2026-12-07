@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.241.0',
+    date: '2026-12-08',
+    entries: [
+      'Fixed: opening a register from the menu before Checkpoint had finished loading your records could raise an error alert (\u201cCannot read properties of null\u201d). The menu is hidden behind the sign-in and loading screens, so a person can\u2019t click it there, but a browser agent or script could. Checkpoint now ignores those clicks until your records have loaded, then opens normally. No records were read, changed or lost.'
+    ]
+  },
+  {
     version: '1.239.0',
     date: '2026-12-07',
     entries: [
