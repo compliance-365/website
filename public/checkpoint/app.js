@@ -7012,11 +7012,28 @@ function showModal(opts) {
      the nav counts are refreshed. A failure is logged and left alone:
      the governance row stays on "Loading…" rather than asserting a
      number it doesn't have, and opening Documents retries anyway. */
+  /* 'ready' | 'loading' | 'failed' (CheckpointLib.documentRegisterState).
+     Until 'ready' on a live tenant the register is unknown, not empty. */
+  function docRegisterState() {
+    return window.CheckpointLib.documentRegisterState(Store && Store.kind, window._docs, window._docsLoadFailed);
+  }
+  /* 1.238.0: Start here, the Guided build and the Next step bar count
+     the documents too. They were not redrawn when the register landed,
+     so a client who opened Checkpoint on Start here saw "0 of 14
+     generated" and was told to generate documents they already had. */
+  function rerenderBuildViews() {
+    var v = currentView();
+    if (v === 'start') renderStart();
+    if (v === 'build') renderBuild();
+    applyGuidedNav();
+    renderNextStepBar();
+  }
   function loadDocumentRegisterInBackground() {
     if (window._docs) return;
     Store.listDocuments().then(function (docs) {
       window._docs = docs;
       implementControlsFromApprovedDocuments(docs);
+      window._docsLoadFailed = false;
       /* The policy and bcp checks score from this register, and it was
          empty when applyRegisterCheckResults() last ran — recompute now
          that it is loaded, or those two would sit on a first-paint
@@ -7026,8 +7043,13 @@ function showModal(opts) {
       runClauseAutomation();
       renderDash();
       renderScanChecks(true);
+      rerenderBuildViews();
       scheduleProgressSnapshot();
-    }).catch(function (e) { console.error(e); });
+    }).catch(function (e) {
+      console.error(e);
+      window._docsLoadFailed = true;
+      try { rerenderBuildViews(); } catch (x) { warn(x); }
+    });
   }
 
   /* "Getting started" — a Dashboard checklist for a brand-new tenant,
@@ -7278,6 +7300,7 @@ function showModal(opts) {
       scans: (S.scans || []).length,
       docs: (window._docs || S.documents || []).map(function (d) { return { tplId: d.tplId, status: docStatusOf(d) }; }),
       pathTemplates: pathTemplates,
+      docsUnknown: docRegisterState() === 'ready' ? '' : docRegisterState(),
       risks: S.risks, appControls: primaryFw ? frameworkAppRows(primaryFw) : [],
       objectives: S.objectives, training: S.training, vendors: S.vendors, aiSystems: S.aiSystems,
       audits: S.audits, reviews: S.reviews, clauses: visibleClauses(), calendar: S.calendar,
@@ -8099,7 +8122,7 @@ function showModal(opts) {
     return {
       roles: { label: 'Name the ISMS owner and the top management sponsor', why: 'Who runs the system day to day, and who in top management chairs its monthly review (Clause 5.3).', done: !!(s.owner && s.chair), detail: !s.owner && !s.chair ? 'Neither named yet' : !s.chair ? 'No top management sponsor named' : !s.owner ? 'No ISMS owner named' : '' },
       appetite: { label: 'Agree how much risk the business will accept', why: 'Risks above this level must be reduced or accepted in writing by top management.', done: !!(agreed && agreed.date), detail: agreed && agreed.date ? '' : 'Currently ' + (st.riskAppetite || 'Medium') + ' by default, not yet agreed' },
-      riskmethod: { label: 'Approve the risk management framework', why: 'The written method: how risks are scored (likelihood times impact), how often they are reviewed and who can accept them.', done: !!(method && docStatusOf(method) === 'Approved'), detail: method ? 'In ' + docStatusOf(method) : 'Not generated yet' },
+      riskmethod: { label: 'Approve the risk management framework', why: 'The written method: how risks are scored (likelihood times impact), how often they are reviewed and who can accept them.', done: !!(method && docStatusOf(method) === 'Approved'), detail: method ? 'In ' + docStatusOf(method) : docRegisterState() !== 'ready' ? window.CheckpointLib.documentRegisterNote(docRegisterState()) : 'Not generated yet' },
       treated: { label: 'Give every risk a treatment and an owner', why: 'Reduce, avoid, share or accept, and the person responsible for it.', done: open.length > 0 && !untreated, detail: !open.length ? 'No risks yet: do the risk assessment first' : untreated ? untreated + ' without a treatment or owner' : '' },
       accepted: { label: 'Top management accepts, or has reduced, the risks above appetite', why: 'A risk above the agreed level stays only if top management accepts it in writing.', done: open.length > 0 && !above, detail: above ? above + ' above appetite without acceptance' : '' },
       ack: { label: 'Send the approved policies to staff to acknowledge', why: 'Everyone confirms they have read the policies that apply to them (Clause 7.3).', done: !!((S.attestations || []).length && !waiting.length), detail: waiting.length ? waiting.length + ' approved polic' + (waiting.length === 1 ? 'y' : 'ies') + ' not sent yet' : !(S.attestations || []).length ? 'Nothing sent yet' : '' }
@@ -8123,6 +8146,7 @@ function showModal(opts) {
   function renderBuild() {
     var el = document.getElementById('buildBody');
     if (!el) return;
+    if (docRegisterState() === 'loading') { el.innerHTML = '<div class="card"><p class="src">Loading your registers and documents…</p></div>'; return; }
     var b = buildState();
     var idx = window._buildStage != null ? Math.min(window._buildStage, b.stages.length - 1) : b.current;
     var st = b.stages[idx];
@@ -8206,6 +8230,9 @@ function showModal(opts) {
      email (azure/PostureMonitor) can say what to do next. */
   function rememberNextStep(h) {
     if (!isGuidedClient() || READONLY || RESTRICTED_ACCESS) return;
+    /* Never store a step worked out before the documents were read: the
+       weekly email would tell the client to generate documents they have. */
+    if (docRegisterState() !== 'ready') return;
     var rec = window.CheckpointLib.nextStepRecord(h);
     var val = rec ? JSON.stringify(rec) : (h && h.complete ? '{"complete":true}' : '');
     if (!val || (S.settings.buildNextStep || '') === val) return;
@@ -8217,7 +8244,7 @@ function showModal(opts) {
      opens with (azure/PostureMonitor buildDigestHtml), for a guided
      client; empty otherwise. */
   function digestNextStepHtml() {
-    if (!isGuidedClient()) return '';
+    if (!isGuidedClient() || docRegisterState() !== 'ready') return '';
     var h = null;
     try { h = window.CheckpointLib.startHere(buildState()); } catch (e) { h = null; }
     if (!h || h.complete || !h.next) return '';
@@ -8240,7 +8267,7 @@ function showModal(opts) {
     var L = window.CheckpointLib;
     var h = null;
     try { h = L.startHere(buildState()); } catch (e) { warn(e); }
-    if (!h) { el.innerHTML = '<div class="card"><p class="src">Loading your registers…</p></div>'; return; }
+    if (!h || docRegisterState() === 'loading') { el.innerHTML = '<div class="card"><p class="src">Loading your registers and documents…</p></div>'; return; }
     rememberNextStep(h);
     var ro = !!READONLY;
     var guides = L.howTosForStage(h.key).concat(h.complete ? [] : [L.howTo('around')]).filter(Boolean);
@@ -8305,7 +8332,7 @@ function showModal(opts) {
     var slot = head.querySelector('.page-guide .pg-foot') || head;
     var bar = head.querySelector('.next-step-bar');
     if (bar && bar.parentNode !== slot) { bar.remove(); bar = null; }
-    var off = !guidedUi() || RESTRICTED_ACCESS || READONLY || nextStepHidden() || ['start', 'build', 'selftest', 'auditor', 'dash'].indexOf(v) !== -1 || !S;
+    var off = !guidedUi() || RESTRICTED_ACCESS || READONLY || nextStepHidden() || ['start', 'build', 'selftest', 'auditor', 'dash'].indexOf(v) !== -1 || !S || docRegisterState() !== 'ready';
     var h = null;
     if (!off) { try { h = window.CheckpointLib.startHere(buildState()); } catch (e) { h = null; } }
     if (h) rememberNextStep(h);
@@ -21145,6 +21172,9 @@ function showModal(opts) {
   async function saveProgressSnapshot() {
     try {
       if (!Store || Store.kind !== 'sharepoint' || READONLY || !S) return;
+      /* The plan counts the documents: wait for the register (its load
+         schedules the snapshot again). */
+      if (docRegisterState() !== 'ready') return;
       var today = window.CheckpointLib.todayStr();
       var ent = entitledFrameworks();
       var ctx = clauseContext();
