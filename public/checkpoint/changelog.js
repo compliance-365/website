@@ -12,12 +12,20 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
-    version: '1.237.0',
+    version: '1.239.0',
     date: '2026-12-07',
     entries: [
       'Clearer error alerts. When a browser extension or another outside script fails on a Checkpoint page, Safari and other browsers report only \u201cScript error.\u201d with no detail. Checkpoint now recognises these, and the alert email marks them low priority (likely a browser extension or outside script), with how long the tab had been open and any outside scripts that were on the page.',
       'The same error in one browser tab is now reported once, not once per repeat, so one problem is one alert email.',
       'Error alerts now say how long the browser tab had been open, which shows when someone is running an older version in a tab left open across an update. Errors without detail no longer show a misleading Checkpoint file and line.'
+    ]
+  },
+  {
+    version: '1.238.0',
+    date: '2026-12-07',
+    entries: [
+      'Fixed: Start here could say \u201cGenerate the policies and procedures, 0 of 14 generated\u201d when your documents were already generated and approved. Checkpoint reads the document library a moment after your other registers, and Start here counted the documents before they had arrived. It now shows \u201cLoading\u2026\u201d until they are in, then shows your real step. Your documents were never affected.',
+      'The Guided build and the Next step bar wait for the document library in the same way, and the next step in the weekly email is only saved once your documents have been read.'
     ]
   },
   {
