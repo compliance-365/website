@@ -15875,9 +15875,33 @@
     return { target: target, daysToTarget: daysToTarget, milestones: ms, atRisk: late.length > 0 || warnings.some(function (w) { return /slip|passed/.test(w); }), warnings: warnings };
   }
 
+  /* 1.238.0: the document library is a SharePoint drive, loaded after
+     the rest of the registers (see loadDocumentRegisterInBackground in
+     app.js). Until it arrives the register is unknown, not empty, so
+     nothing may say "0 of 14 generated" or tell the client to generate
+     documents they already have. kind = Store.kind; docs = the loaded
+     register or null/undefined; failed = the load failed.
+     Returns 'ready' | 'loading' | 'failed'. */
+  function documentRegisterState(kind, docs, failed) {
+    if (kind !== 'sharepoint') return 'ready';
+    if (Array.isArray(docs)) return 'ready';
+    return failed ? 'failed' : 'loading';
+  }
+  /* What a document step says while the register is unknown. */
+  function documentRegisterNote(state) {
+    if (state === 'loading') return 'Checking the document library';
+    if (state === 'failed') return 'Could not read the document library just now: refresh the page to check again';
+    return '';
+  }
+
   function certificationPathSteps(s) {
     s = s || {};
     var today = s.today;
+    /* s.docsUnknown: 'loading' or 'failed' (documentRegisterState) when
+       the document library has not been read, so the two document steps
+       say so instead of a count. */
+    var docsUnknown = s.docsUnknown === 'loading' || s.docsUnknown === 'failed';
+    var docsNote = documentRegisterNote(s.docsUnknown);
     var docs = s.docs || [];
     var byTpl = {};
     docs.forEach(function (d) { if (d && d.tplId) byTpl[d.tplId] = d; });
@@ -15903,11 +15927,11 @@
       { id: 'docs', phase: 'Document', label: 'Generate the policies and procedures',
         why: 'One click drafts every document the frameworks need, linked to the clauses and controls they evidence.',
         done: tpls.length > 0 && generated.length === tpls.length,
-        detail: tpls.length ? generated.length + ' of ' + tpls.length + ' generated' : '' },
+        detail: docsUnknown ? docsNote : tpls.length ? generated.length + ' of ' + tpls.length + ' generated' : '' },
       { id: 'approve', phase: 'Document', label: 'Approve the document set',
         why: 'Management reviews and approves the drafts in one sitting. An approved document is what counts as evidence.',
         done: tpls.length > 0 && approved.length === tpls.length,
-        detail: generated.length ? approved.length + ' of ' + tpls.length + ' approved' : '' },
+        detail: docsUnknown ? docsNote : generated.length ? approved.length + ' of ' + tpls.length + ' approved' : '' },
       { id: 'risks', phase: 'Assess', label: 'Review and treat the risks',
         why: 'Approve the risks the scan proposed, add any it could not see, and record how each will be treated.',
         done: openRisks.length > 0 && openRisks.every(function (r) { return r.treat && r.owner; }),
@@ -18095,7 +18119,7 @@
     parseAuditScope: parseAuditScope, auditWorkpack: auditWorkpack, auditAutoTest: auditAutoTest, shortFinding: shortFinding, auditRadar: auditRadar, radarTrack: radarTrack, findingRetest: findingRetest, auditCarryForward: auditCarryForward, auditEvidenceAsks: auditEvidenceAsks, auditInterviewPlan: auditInterviewPlan, auditDeliverySummary: auditDeliverySummary, accountFindings: accountFindings, ACCOUNT_FINDING_LABEL: ACCOUNT_FINDING_LABEL, ACCOUNT_STALE_DAYS: ACCOUNT_STALE_DAYS, accountExceptionLive: accountExceptionLive, accountEmail: accountEmail, accessReviewBuild: accessReviewBuild, accessReviewProgress: accessReviewProgress, accessReviewDecide: accessReviewDecide, accessItemKey: accessItemKey, accessReviewActions: accessReviewActions, accessReviewEmail: accessReviewEmail, compactAccessReviews: compactAccessReviews, RESTORE_DEFAULT_SETS: RESTORE_DEFAULT_SETS, parseRestoreSets: parseRestoreSets, restoreSetsText: restoreSetsText, restoreTestAssess: restoreTestAssess, restoreCoverage: restoreCoverage, fmtHours: fmtHours, auditInterviewIcs: auditInterviewIcs, busyFromSchedules: busyFromSchedules, auditClosingSummary: auditClosingSummary, radarMatches: radarMatches, AUDIT_RESULTS: AUDIT_RESULTS, parseAuditResults: parseAuditResults,
     auditWorkpackLines: auditWorkpackLines, auditResultsSummary: auditResultsSummary, CLAUSE_AUDIT_PROMPTS: CLAUSE_AUDIT_PROMPTS,
     clauseOperatingEvidence: clauseOperatingEvidence, clauseAutomationUpdates: clauseAutomationUpdates,
-    createWriteGuard: createWriteGuard, certificationPathSteps: certificationPathSteps,
+    createWriteGuard: createWriteGuard, certificationPathSteps: certificationPathSteps, documentRegisterState: documentRegisterState, documentRegisterNote: documentRegisterNote,
     OPERATING_RHYTHM: OPERATING_RHYTHM, rhythmKeyOf: rhythmKeyOf, rhythmDef: rhythmDef, rhythmDefFor: rhythmDefFor, CALENDAR_STATUSES: CALENDAR_STATUSES, calendarItemLive: calendarItemLive, rhythmNotesText: rhythmNotesText, rhythmLastEvidence: rhythmLastEvidence,
     planOperatingRhythm: planOperatingRhythm, rhythmCompletionUpdates: rhythmCompletionUpdates,
     planSoaImport: planSoaImport, soaControlFor: soaControlFor, SOA_IMPORT_SPEC: SOA_IMPORT_SPEC,
