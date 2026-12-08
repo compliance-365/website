@@ -27091,7 +27091,7 @@ function showModal(opts) {
       card.innerHTML = '<p class="src" style="margin:0" id="unloggedProgress">Reading version history…</p>';
       var res;
       try {
-        res = await Store.rowVersions(function (done, total) {
+        res = await Store.rowVersions(S, function (done, total) {
           var p = document.getElementById('unloggedProgress');
           if (p) p.textContent = 'Reading version history… ' + done + ' of ' + total;
         });
@@ -27150,6 +27150,7 @@ function showModal(opts) {
       busy(true);
       try {
         await Store.deleteObjective(o);
+        S.objectives = (S.objectives || []).filter(function (x) { return x !== o; });
         audit('Objective deleted', 'Objective', o.id, o.title + ' — ' + (o.metric || '') + (o.target ? ' — ' + o.target : '') + ' — owner ' + (o.owner || '') + ' — due ' + (o.due || '') + ' — ' + (o.status || ''), '(deleted)');
         toast('<b>' + esc(o.id) + '</b> deleted');
       } catch (e) { warn(e); }
