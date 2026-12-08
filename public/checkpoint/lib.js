@@ -18112,6 +18112,194 @@
     return { list: list, entry: entry };
   }
 
+  /* ── Two windows at once (1.245.0) ────────────────────────────────
+     MineGuard, 6 Dec 2026: two Checkpoint windows were open together
+     (a person's and an AI agent's browser). Each took the next number
+     from the registers it had loaded when it opened, so both saved
+     ACT-038 to ACT-042, R-024 and UPD-0013/14. Numbers now also count
+     what SharePoint holds (floors read just before saving), duplicates
+     already saved can be renumbered with a reviewed, audit-logged
+     repair, and a setting saved from an older window is merged with
+     what is there now instead of replacing it. */
+  function refIdParts(id) {
+    var m = /^([A-Za-z]+-)(\d+)$/.exec(String(id == null ? '' : id).trim());
+    return m ? { prefix: m[1].toUpperCase(), num: parseInt(m[2], 10), width: m[2].length } : null;
+  }
+  /* The highest number in use for each prefix, e.g. { 'ACT-': 80 }. */
+  function idFloorsFrom(ids, into) {
+    var out = into || {};
+    (ids || []).forEach(function (id) {
+      var p = refIdParts(id);
+      if (p && p.num > (out[p.prefix] || 0)) out[p.prefix] = p.num;
+    });
+    return out;
+  }
+  /* The highest number in a register, counting the floor SharePoint
+     reported as well as the records this window holds. */
+  function maxRefNum(list, floor) {
+    var max = (list || []).reduce(function (m, x) {
+      var n = parseInt(String(x && x.id).replace(/\D/g, ''), 10) || 0;
+      return Math.max(m, n);
+    }, 0);
+    return Math.max(max, Number(floor) || 0);
+  }
+
+  var DUP_REGISTERS = [
+    { key: 'risks', label: 'Risk' }, { key: 'opportunities', label: 'Opportunity' }, { key: 'actions', label: 'Action' },
+    { key: 'actionUpdates', label: 'Action update' }, { key: 'auditRequests', label: 'Audit request' },
+    { key: 'vendors', label: 'Supplier' }, { key: 'aiSystems', label: 'AI system' }, { key: 'audits', label: 'Audit' },
+    { key: 'incidents', label: 'Incident' }, { key: 'reviews', label: 'Management review' }, { key: 'objectives', label: 'Objective' },
+    { key: 'answers', label: 'Answer' }, { key: 'assets', label: 'Asset' }, { key: 'legal', label: 'Legal requirement' },
+    { key: 'ropa', label: 'Processing activity' }, { key: 'privacyRequests', label: 'Privacy request' },
+    { key: 'calendar', label: 'Calendar item' }, { key: 'training', label: 'Training record' }, { key: 'attestations', label: 'Policy acknowledgement' }
+  ];
+  /* Where one record points at another by its ID. */
+  var DUP_REFS = [
+    { key: 'actions', field: 'risk', to: ['risks', 'opportunities'] },
+    { key: 'risks', field: 'actions', many: true, to: ['actions'] },
+    { key: 'opportunities', field: 'actions', many: true, to: ['actions'] },
+    { key: 'actionUpdates', field: 'action', to: ['actions'] },
+    { key: 'ticketLinks', field: 'action', to: ['actions'] },
+    { key: 'incidents', field: 'actionRefs', many: true, to: ['actions'] },
+    { key: 'incidents', field: 'riskRefs', many: true, to: ['risks'] },
+    { key: 'audits', field: 'findingRefs', many: true, to: ['actions'] },
+    { key: 'vendors', field: 'riskRefs', many: true, to: ['risks'] },
+    { key: 'vendors', field: 'calRef', to: ['calendar'] }
+  ];
+  function dupRecordTitle(r) {
+    var t = String((r && (r.title || r.name || r.question || r.note || r.scope || r.ref || r.courseTitle || r.docName)) || '').replace(/\s+/g, ' ').trim();
+    return t.length > 70 ? t.slice(0, 69) + '…' : t;
+  }
+  /* Oldest first: SharePoint's created time, then its item number,
+     then the order the records were loaded in. */
+  function byCreated(a, b) {
+    var ca = String(a.rec._created || ''), cb = String(b.rec._created || '');
+    if (ca && cb && ca !== cb) return ca < cb ? -1 : 1;
+    var sa = Number(a.rec._sp) || 0, sb = Number(b.rec._sp) || 0;
+    if (sa && sb && sa !== sb) return sa - sb;
+    return a.i - b.i;
+  }
+  /* Every ID held by more than one record in the same register, with
+     its records oldest first. The first keeps the ID. */
+  function findDuplicateIds(data) {
+    var groups = [];
+    DUP_REGISTERS.forEach(function (reg) {
+      var by = {};
+      ((data && data[reg.key]) || []).forEach(function (r, i) {
+        if (!r || r.id == null || r.id === '') return;
+        (by[r.id] = by[r.id] || []).push({ rec: r, i: i });
+      });
+      Object.keys(by).forEach(function (id) {
+        if (by[id].length < 2) return;
+        groups.push({ key: reg.key, label: reg.label, id: id, copies: by[id].sort(byCreated).map(function (x) { return x.rec; }) });
+      });
+    });
+    return groups;
+  }
+  /* What the repair will do, for a person to review before anything
+     changes:
+     - renumber: each later record gets the next free number for its
+       prefix (above what this window holds and what SharePoint
+       reported in floors), keeping the number's width;
+     - refs: every link to a duplicated ID (an update's action, a
+       risk's actions, an action's risk...), with the record it most
+       likely meant. A link made before the later record existed meant
+       the first. A link from a record that is itself a later
+       duplicate came from the same out-of-date window, so it meant
+       the later record made at or before it. Anything else is marked
+       unsure and defaults to the first record, which is the one
+       Checkpoint has been showing. */
+  function duplicateRepairPlan(data, floors) {
+    var groups = findDuplicateIds(data);
+    var plan = { groups: groups, renumber: [], refs: [] };
+    if (!groups.length) return plan;
+    var allIds = [];
+    DUP_REGISTERS.forEach(function (reg) { ((data && data[reg.key]) || []).forEach(function (r) { if (r) allIds.push(r.id); }); });
+    var next = idFloorsFrom(allIds);
+    Object.keys(floors || {}).forEach(function (p) { if ((floors[p] || 0) > (next[p] || 0)) next[p] = floors[p]; });
+    var later = [], newIdOf = [];
+    groups.forEach(function (g) {
+      var p = refIdParts(g.id);
+      g.newIds = [g.id];
+      for (var k = 1; k < g.copies.length; k++) {
+        if (!p) { g.newIds.push(null); continue; }
+        next[p.prefix] = (next[p.prefix] || 0) + 1;
+        var nid = p.prefix + String(next[p.prefix]).padStart(Math.max(p.width, 3), '0');
+        g.newIds.push(nid);
+        later.push(g.copies[k]); newIdOf.push(nid);
+        plan.renumber.push({ key: g.key, label: g.label, rec: g.copies[k], oldId: g.id, newId: nid, title: dupRecordTitle(g.copies[k]), firstTitle: dupRecordTitle(g.copies[0]) });
+      }
+    });
+    function groupFor(regs, id) {
+      for (var i = 0; i < groups.length; i++) if (groups[i].id === id && regs.indexOf(groups[i].key) !== -1) return groups[i];
+      return null;
+    }
+    DUP_REFS.forEach(function (def) {
+      ((data && data[def.key]) || []).forEach(function (x) {
+        if (!x) return;
+        var vals = def.many ? (Array.isArray(x[def.field]) ? x[def.field] : []) : [x[def.field]];
+        vals.forEach(function (v, idx) {
+          var g = v ? groupFor(def.to, v) : null;
+          if (!g) return;
+          var tX = String(x._created || ''), t1 = String(g.copies[1]._created || '');
+          var pick = 0, sure = false;
+          if (tX && t1 && tX < t1) sure = true;
+          else if (later.indexOf(x) !== -1) {
+            pick = 1;
+            for (var k = 1; k < g.copies.length; k++) if (!tX || !g.copies[k]._created || String(g.copies[k]._created) <= tX) pick = k;
+            sure = true;
+          }
+          var li = later.indexOf(x);
+          plan.refs.push({
+            key: def.key, field: def.field, many: !!def.many, index: def.many ? idx : null, rec: x,
+            recId: li === -1 ? x.id : newIdOf[li], recTitle: dupRecordTitle(x), id: v, group: g, pick: pick, sure: sure,
+            options: g.copies.map(function (c, k) { return { id: g.newIds[k], title: dupRecordTitle(c) }; })
+          });
+        });
+      });
+    });
+    return plan;
+  }
+
+  /* A setting is one SharePoint row holding a value, often a JSON list
+     or object. A window that loaded it before another window changed it
+     used to write its whole old copy back. This keeps the other
+     window's change and applies only what this window changed:
+     list entries (matched by id when they have one) added, changed or
+     removed here, and object keys changed here. A plain value is last
+     write wins, as a person chose it. */
+  function mergeSettingValue(base, server, mine) {
+    if (server === base || server == null) return mine;
+    if (mine === base) return server;
+    var b, s, m;
+    try { s = JSON.parse(server); m = JSON.parse(mine); } catch (e) { return mine; }
+    /* No earlier copy here (the row was made by another window after
+       this one loaded): this window started from nothing. */
+    try { b = base == null ? (Array.isArray(m) ? [] : {}) : JSON.parse(base); } catch (e) { return mine; }
+    var j = function (x) { return JSON.stringify(x); };
+    if (Array.isArray(b) && Array.isArray(s) && Array.isArray(m)) {
+      var keyOf = function (e) { return (e && typeof e === 'object' && e.id != null) ? 'id:' + e.id : 'j:' + j(e); };
+      var bm = {}, mm = {};
+      b.forEach(function (e) { bm[keyOf(e)] = e; });
+      m.forEach(function (e) { mm[keyOf(e)] = e; });
+      var out = s.filter(function (e) { var k = keyOf(e); return !(k in bm && !(k in mm)); })
+        .map(function (e) { var k = keyOf(e); return (k in mm && (!(k in bm) || j(mm[k]) !== j(bm[k]))) ? mm[k] : e; });
+      var have = {};
+      out.forEach(function (e) { have[keyOf(e)] = 1; });
+      m.forEach(function (e) { var k = keyOf(e); if (!have[k] && (!(k in bm) || j(e) !== j(bm[k]))) { out.push(e); have[k] = 1; } });
+      return j(out);
+    }
+    var isObj = function (x) { return x && typeof x === 'object' && !Array.isArray(x); };
+    if (isObj(b) && isObj(s) && isObj(m)) {
+      var o = Object.assign({}, s);
+      Object.keys(Object.assign({}, b, m)).forEach(function (k) {
+        if (j(m[k]) === j(b[k])) return;
+        if (m[k] === undefined) delete o[k]; else o[k] = m[k];
+      });
+      return j(o);
+    }
+    return mine;
+  }
   return {
     normaliseDateInput: normaliseDateInput,
     MONITOR_SETUP_ROLES: MONITOR_SETUP_ROLES, MONITOR_REGIONS: MONITOR_REGIONS, monitorAppName: monitorAppName, monitorAppNameOk: monitorAppNameOk, monitorPackageUrl: monitorPackageUrl, monitorDeployParameters: monitorDeployParameters, monitorRolesToAssign: monitorRolesToAssign,
@@ -18246,6 +18434,8 @@
     soaTextHash: soaTextHash, soaSnapshot: soaSnapshot, soaSnapshotDiff: soaSnapshotDiff, soaDiffLines: soaDiffLines, parseSoaApprovals: parseSoaApprovals, soaApprovalState: soaApprovalState, addSoaApproval: addSoaApproval,
     changedFields: changedFields, AUDIT_RESTORE_FIELDS: AUDIT_RESTORE_FIELDS, auditRestoreCandidates: auditRestoreCandidates,
     describeWindowError: describeWindowError, foreignScriptOrigins: foreignScriptOrigins, firstReportOf: firstReportOf,
-    TITLE_LIMIT: TITLE_LIMIT, fitActionTitle: fitActionTitle
+    TITLE_LIMIT: TITLE_LIMIT, fitActionTitle: fitActionTitle,
+    refIdParts: refIdParts, idFloorsFrom: idFloorsFrom, maxRefNum: maxRefNum, DUP_REGISTERS: DUP_REGISTERS, DUP_REFS: DUP_REFS,
+    findDuplicateIds: findDuplicateIds, duplicateRepairPlan: duplicateRepairPlan, mergeSettingValue: mergeSettingValue
   };
 });

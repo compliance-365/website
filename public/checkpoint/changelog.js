@@ -12,6 +12,16 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.245.0',
+    date: '2026-12-08',
+    entries: [
+      'Fixed: two Checkpoint windows open at the same time (two tabs, two browsers, or an AI agent\u2019s browser alongside yours) could give new records the same number, for example two ACT-041s. Checkpoint now checks which numbers are in use in SharePoint just before saving a record, so a number is never used twice. If another window took the number a moment earlier, nothing is saved and you are asked to try again, and the next try uses the next free number.',
+      'New: if any records already share an ID, the Risk register and Actions pages show a \u201cReview and fix\u201d card. It gives each later record the next free number, moves its updates and links with it, and asks you to confirm which record any unclear update belongs to. Each change is recorded in the audit log.',
+      'Fixed: saving a change in a window opened earlier no longer writes that window\u2019s older copy of the other fields back over changes made in another window. Only the fields you changed are saved, for every register (this was already the case for controls and clauses from 1.235.0).',
+      'Fixed: a setting saved from a window opened earlier now keeps what another window added to it, for example a security review booked in the other window, instead of replacing it. A setting or policy draft saved in two windows stays as one record.'
+    ]
+  },
+  {
     version: '1.244.0',
     date: '2026-12-08',
     entries: [
