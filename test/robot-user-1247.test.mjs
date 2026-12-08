@@ -120,6 +120,7 @@ describe('two windows, in the app itself', { skip: skipReason || false }, () => 
     const robot = await openRobotWindows(browser, srv.baseUrl, { count: 2 });
     const [a, b] = robot.pages;
     await robot.open(a); await robot.open(b);
+    await robot.ready(a); await robot.ready(b);
     await closeModal(a); await closeModal(b);
     const statusEntries = () => robot.items('AuditLog').filter((e) => e.TargetId === 'iso27001|A.5.3' && /status changed/.test(e.Action));
     const until = async (fn) => { for (let i = 0; i < 100 && !fn(); i++) await new Promise((r) => setTimeout(r, 50)); };
@@ -146,9 +147,10 @@ describe('two windows, in the app itself', { skip: skipReason || false }, () => 
   test('an older window cannot delete a record another window has just changed', async () => {
     const robot = await openRobotWindows(browser, srv.baseUrl, { count: 2 });
     const [a, b] = robot.pages;
-    await robot.open(a);
+    await robot.open(a); await robot.ready(a);
     await seedFromDemo(a);
     await robot.open(a); await robot.open(b);
+    await robot.ready(a); await robot.ready(b);
     // B reads the objectives, then A changes one: B's copy is now out of date.
     const outcome = await b.evaluate(async () => {
       window.__S = await window.SpStore.load(); return window.__S.objectives[0].id;
@@ -165,7 +167,7 @@ describe('two windows, in the app itself', { skip: skipReason || false }, () => 
   test('deleting an action records the change on its risk too', async () => {
     const robot = await openRobotWindows(browser, srv.baseUrl, { count: 1 });
     const [a] = robot.pages;
-    await robot.open(a); await seedFromDemo(a); await robot.open(a); await closeModal(a);
+    await robot.open(a); await robot.ready(a); await seedFromDemo(a); await robot.open(a); await robot.ready(a); await closeModal(a);
     const linked = robot.items('Actions').find((f) => f.RiskRef && robot.items('Risks').some((r) => r.RefId === f.RiskRef && String(r.ActionRefs || '').includes(f.RefId)));
     assert.ok(linked, 'the demo has an action treating a risk');
     const pending = a.evaluate((id) => window.App.deleteAction(id), linked.RefId);

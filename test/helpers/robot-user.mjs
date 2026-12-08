@@ -150,6 +150,13 @@ export async function openRobotWindows(browser, baseUrl, opts) {
     T, pages, list,
     items: (n) => (list(n) ? Object.values(list(n).items).map((i) => i.fields) : []),
     open: (page, wait) => page.goto(baseUrl + '/checkpoint/index.html?demo=1', { waitUntil: wait || 'networkidle' }),
+    /* Waits until the window has loaded its records (the SoA has drawn
+       its status menus), as a person would before working. On a slow
+       machine networkidle can come first. */
+    ready: async (page) => {
+      await page.evaluate(() => window.App && window.App.go && window.App.go('soa')).catch(() => {});
+      await page.waitForSelector('select[data-change-action="App.setSt"]', { state: 'attached', timeout: 30000 });
+    },
     close: async () => { for (const p of pages) await p.context().close().catch(() => {}); }
   };
 }
@@ -409,9 +416,11 @@ export async function runRobot(robot, opts) {
   const steps = opts.steps || 200;
   const [first, ...rest] = robot.pages;
   await robot.open(first);
+  await robot.ready(first);
   if (opts.sample !== false) {
     trail.push('seeded ' + JSON.stringify(await seedFromDemo(first)));
     await robot.open(first);
+    await robot.ready(first);
     // The seeding saved without audit entries on purpose; start the
     // version history from here.
     for (const L of Object.values(robot.T.lists)) for (const it of Object.values(L.items)) it.versions = (it.versions || []).slice(-1);
