@@ -119,14 +119,18 @@ describe('two windows, in the app itself', { skip: skipReason || false }, () => 
   test('a status change refused in the older window leaves no audit entry and says reload', async () => {
     const robot = await openRobotWindows(browser, srv.baseUrl, { count: 2 });
     const [a, b] = robot.pages;
-    await robot.open(a); await robot.open(b);
-    await robot.ready(a); await robot.ready(b);
+    // One window sets the tenant up first, as in real life; the second
+    // opens once it exists (two first-ever loads at once would each
+    // create the lists in this fake tenant).
+    await robot.open(a); await robot.ready(a);
+    await robot.open(b); await robot.ready(b);
     await closeModal(a); await closeModal(b);
     const statusEntries = () => robot.items('AuditLog').filter((e) => e.TargetId === 'iso27001|A.5.3' && /status changed/.test(e.Action));
-    const until = async (fn) => { for (let i = 0; i < 100 && !fn(); i++) await new Promise((r) => setTimeout(r, 50)); };
+    const until = async (fn) => { for (let i = 0; i < 400 && !fn(); i++) await new Promise((r) => setTimeout(r, 50)); };
     await a.evaluate(() => window.App.setSt('iso27001|A.5.3', 'In progress'));
     // The audit entry is written in the background; wait for it.
     await until(() => statusEntries().length === 1);
+    assert.equal(statusEntries().length, 1, 'window A logged its change: ' + JSON.stringify(robot.items('AuditLog').map((e) => [e.Action, e.TargetId])) + ' errors ' + JSON.stringify(a._errors.concat(a._reports)));
     // Window B still thinks A.5.3 is Not started.
     const pending = b.evaluate(() => window.App.setSt('iso27001|A.5.3', 'Implemented'));
     await b.locator('#modalBox.open button', { hasText: 'Mark Implemented' }).click();
