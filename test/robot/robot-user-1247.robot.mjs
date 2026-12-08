@@ -25,16 +25,16 @@
 // 5. Assets, the legal register, the answer library, reviews and audit
 //    requests had no "not saved" banner when a save failed.
 //
-// Replay a robot run: ROBOT_SEED=7 ROBOT_STEPS=400 npm test -- test/robot-user-1247.test.mjs
+// Replay a robot run: ROBOT_SEED=7 ROBOT_STEPS=400 npm run test:robot
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import CheckpointLib from '../public/checkpoint/lib.js';
-import { startStaticServer } from './helpers/two-windows.mjs';
-import { openRobotWindows, runRobot, inspect, seedFromDemo, MUTATING, ROBOT_SKIP } from './helpers/robot-user.mjs';
+import CheckpointLib from '../../public/checkpoint/lib.js';
+import { startStaticServer } from '../helpers/two-windows.mjs';
+import { openRobotWindows, runRobot, inspect, seedFromDemo, MUTATING, ROBOT_SKIP } from '../helpers/robot-user.mjs';
 
 const L = CheckpointLib;
-const read = (f) => readFileSync(new URL('../public/checkpoint/' + f, import.meta.url), 'utf8');
+const read = (f) => readFileSync(new URL('../../public/checkpoint/' + f, import.meta.url), 'utf8');
 const app = read('app.js'), store = read('store.js');
 
 describe('write guard: a refused save is not an unsaved change', () => {
