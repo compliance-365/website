@@ -27,6 +27,9 @@ param clientId string = ''
 @allowed([ 'secret', 'managedIdentity' ])
 param authMode string = 'secret'
 
+@description('IANA time zone the organisation works in, e.g. Australia/Brisbane or Australia/Sydney. The monitor dates records and checks with today\'s date in this zone, not UTC.')
+param timeZone string = 'Australia/Brisbane'
+
 @description('Optional. URL of the monitor code package (a release zip). When set, the Function App runs that package and no separate code deploy is needed.')
 param packageUrl string = ''
 
@@ -131,6 +134,7 @@ resource functionApp 'Microsoft.Web/sites@2022-03-01' = {
         { name: 'EVIDENCE_LINK_SECRET', value: evidenceLinkSecret }
         { name: 'VENDOR_LINK_SECRET', value: vendorLinkSecret }
         { name: 'AUTH_MODE', value: authMode }
+        { name: 'CHECKPOINT_TIME_ZONE', value: timeZone }
       ], empty(packageUrl) ? [] : [
         { name: 'WEBSITE_RUN_FROM_PACKAGE', value: packageUrl }
       ])

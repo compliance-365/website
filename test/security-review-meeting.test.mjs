@@ -149,10 +149,16 @@ describe('in the browser', { skip: skipReason || false }, () => {
     await page.click('#drawer .sr-m[data-key="escalations"] .sr-m-head');
     await page.click('#drawer button[data-action="App.srEscalate"][data-id$="|ACT-004|extend"]');
     await page.waitForSelector('#modalBox .m-field input');
-    await page.locator('#modalBox .m-field input').first().fill('2026-12-15');
+    // The new date must fall after the meeting, and the demo's meeting
+    // date moves with today's date, so take the date Checkpoint offers
+    // (30 days after the meeting) rather than a fixed one. A fixed
+    // 15 Dec 2026 stopped working once the demo meeting moved to January.
+    const newDue = await page.locator('#modalBox .m-field input').first().inputValue();
+    assert.match(newDue, /^\d{4}-\d{2}-\d{2}$/);
     await page.locator('#modalBox .m-btns .btn:not(.ghost)').click();
     await page.waitForTimeout(400);
-    assert.match(await page.locator('#drawer').innerText(), /extended to 15 Dec 2026, by Mei Chen/);
+    const shown = new Date(newDue + 'T00:00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
+    assert.match(await page.locator('#drawer').innerText(), new RegExp('extended to ' + shown + ', by Mei Chen'));
     assert.equal(await page.inputValue('#drawer #srOutcome'), 'On track; phishing programme slipped');
     assert.match(await page.inputValue('#drawer #srNote-risks'), /^Supplier clauses still the top risk\.\nDecision: Send the security schedule/);
     // Noted, no change: the figures become the minute and the next item opens.

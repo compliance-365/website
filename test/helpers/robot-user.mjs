@@ -61,11 +61,52 @@ function pasteText(r, n) {
 
 const LONG = [12, 80, 300, 1200];
 
+/* The tenant's document library, shared by every window: folders by
+   path, files in them. Enough for the evidence-folder sync and the
+   scan's evidence files (1.249.0). */
+export function fakeDrive() {
+  const items = { root: { id: 'root', name: '', path: '', folder: true, children: [] } };
+  let seq = 1;
+  const url = (path) => 'https://contoso.sharepoint.com/sites/compliance/Shared%20Documents/' + path.split('/').map(encodeURIComponent).join('/');
+  const view = (it) => ({ id: it.id, name: it.name, webUrl: url(it.path), lastModifiedDateTime: it.modified || '', folder: it.folder ? { childCount: it.children.length } : undefined, file: it.folder ? undefined : {} });
+  function child(parentId, name, folder) {
+    const p = items[parentId];
+    let it = p.children.map((id) => items[id]).find((x) => x.name === name);
+    if (!it) {
+      it = { id: 'd' + seq++, name, path: (p.path ? p.path + '/' : '') + name, folder: !!folder, children: [], modified: new Date().toISOString(), fields: {} };
+      items[it.id] = it; p.children.push(it.id);
+    }
+    return it;
+  }
+  function ensure(segments) { let id = 'root'; for (const s of segments) id = child(id, s, true).id; return items[id]; }
+  return {
+    items,
+    ensure,
+    /* What a person does in SharePoint or Teams: drops a file in. */
+    addFile(segments, name) { const f = child(ensure(segments).id, name, false); f.modified = new Date().toISOString(); return view(f); },
+    find(path) { return Object.values(items).find((x) => x.path === path) || null; },
+    op(name, args) {
+      if (name === 'ensureFolderPath') { const f = ensure(args[1]); return { id: f.id, webUrl: url(f.path) }; }
+      if (name === 'listChildFolders') return (items[args[1]] ? items[args[1]].children : []).map((id) => items[id]).filter((x) => x.folder).map((x) => ({ id: x.id, name: x.name, webUrl: url(x.path), childCount: x.children.length }));
+      if (name === 'createChildFolders') { const out = {}; for (const n of args[2]) { const f = child(args[1], n, true); out[n] = { id: f.id, webUrl: url(f.path) }; } return out; }
+      if (name === 'listChildrenMany') { const out = {}; for (const id of args[1]) out[id] = (items[id] ? items[id].children : []).map((c) => { const v = view(items[c]); return { id: v.id, name: v.name, webUrl: v.webUrl, lastModifiedDateTime: v.lastModifiedDateTime, folder: !!items[c].folder }; }); return out; }
+      if (name === 'uploadSmallFile') { const f = child(ensure([args[1] || 'Other']).id, args[2], false); f.modified = new Date().toISOString(); return { id: f.id, name: f.name, webUrl: url(f.path) }; }
+      if (name === 'uploadSmallFileTo') { const f = child(args[1], args[2], false); f.modified = new Date().toISOString(); return { id: f.id, name: f.name, webUrl: url(f.path) }; }
+      if (name === 'setDriveItemFields') { if (items[args[1]]) Object.assign(items[args[1]].fields, args[2]); return {}; }
+      if (name === 'listDriveFiles' || name === 'listChildrenOf') return [];
+      return {};
+    }
+  };
+}
+
 /* Installs the fake tenant into a page before any of its scripts run:
    Graph talks to the fake SharePoint, and ?demo=1 opens the live store
    (SpStore) instead of the demo's sample data. */
-async function wireWindow(page, T, name) {
+async function wireWindow(page, T, name, realScan) {
   page._errors = []; page._reports = [];
+  await page.exposeFunction('__fakeDrive', (op, args) => {
+    try { return { ok: T.drive.op(op, args) }; } catch (e) { return { err: String(e && e.message || e) }; }
+  });
   page.on('pageerror', (e) => page._errors.push({ window: name, message: String(e && e.message || e), stack: String(e && e.stack || '').split('\n').slice(0, 4).join(' | ') }));
   page.on('dialog', (d) => d.accept().catch(() => {}));
   page.on('popup', (p) => p.close().catch(() => {}));
@@ -92,7 +133,7 @@ async function wireWindow(page, T, name) {
   // Anything else outside the fake tenant is refused, as a tenant
   // without that permission or licence would.
   await page.route(/management\.azure\.com|login\.microsoftonline|cloudflare-dns|clarity\.ms|paddle/, (route) => route.fulfill({ status: 403, contentType: 'application/json', body: '{"error":{"code":"Authorization_RequestDenied","message":"robot: outside the fake tenant"}}' }));
-  await page.addInitScript((who) => {
+  await page.addInitScript((opts) => {
     const call = async (method, url, body) => {
       const r = await window.__fakeSp(method, url, body === undefined ? null : body);
       if (r.err) { const e = new Error('Graph ' + r.err); e.status = r.err; throw e; }
@@ -102,16 +143,28 @@ async function wireWindow(page, T, name) {
       G.g = (url, opts) => { opts = opts || {}; return call((opts.method || 'GET').toUpperCase(), url, opts.body); };
       G.gAll = async (url) => { const r = await call('GET', url); return (r && r.value) || []; };
       G.batch = async (reqs) => Promise.all(reqs.map(async (r) => { try { return { id: r.id, status: 200, body: await call((r.method || 'GET').toUpperCase(), r.url, r.body) }; } catch (e) { return { id: r.id, status: e.status || 500, body: {} }; } }));
-      for (const k of ['ensureFolderPath', 'createChildFolders', 'listChildFolders', 'listChildrenMany', 'listDriveFiles', 'setDriveItemFields', 'uploadFileToPath', 'uploadSmallFile', 'uploadSmallFileTo'])
-        if (G[k]) G[k] = async () => (k.startsWith('list') ? [] : { id: 'f1', webUrl: 'https://contoso.sharepoint.com/f1' });
+      /* Files: the tenant's one document library (fakeDrive). A File
+         travels as its name only. */
+      for (const k of ['ensureFolderPath', 'createChildFolders', 'listChildFolders', 'listChildrenMany', 'listDriveFiles', 'setDriveItemFields', 'uploadSmallFile', 'uploadSmallFileTo'])
+        if (G[k]) G[k] = async (...args) => {
+          const r = await window.__fakeDrive(k, args.map((a) => (a instanceof Blob ? { name: a.name, size: a.size } : a)));
+          if (r.err) throw new Error(r.err);
+          return r.ok;
+        };
+      if (G.uploadFileToPath) G.uploadFileToPath = async () => ({ id: 'f1', webUrl: 'https://contoso.sharepoint.com/f1' });
       window.__robotInit = G.init().catch(() => false);
       G.tenantInfo = async () => ({ id: 't-robot', name: 'Contoso Robot', domain: 'contoso.com', displayName: 'Contoso Robot' });
       G.tenantName = async () => 'Contoso Robot';
-      G.detectCapabilities = async () => ({});
       G.detectRole = async () => ({ readOnly: false, detected: true, restricted: false, roles: ['Global Administrator'] });
-      G.runPostureChecks = async () => [];
+      /* realScan: the real posture scan runs against the fake tenant,
+         which answers its Graph calls with a client's probe data. */
+      if (!opts.realScan) {
+        G.detectCapabilities = async () => ({});
+        G.runPostureChecks = async () => [];
+      }
     };
     // A signed-in Microsoft session for this window's person.
+    const who = opts.who;
     const msalAcct = { name: who, username: who.toLowerCase().replace(/\W+/g, '.') + '@contoso.com', tenantId: 't-robot', homeAccountId: 'h-' + who, localAccountId: 'u-' + who, idTokenClaims: { tid: 't-robot', oid: 'u-' + who } };
     class FakeMsal {
       async initialize() {} async handleRedirectPromise() { return null; }
@@ -127,7 +180,7 @@ async function wireWindow(page, T, name) {
     Object.defineProperty(window, 'CHECKPOINT_CONFIG', { configurable: true, get: () => CFG, set: (v) => { CFG = v; if (CFG) { CFG.site = '/sites/compliance'; } } });
     window.CHECKPOINT_ACTIVATION = { verified: true };
     try { localStorage.setItem('cpSignedInBefore', '1'); } catch (e) { /* ignore */ }
-  }, name);
+  }, { who: name, realScan: !!realScan });
 }
 
 /* Opens `count` windows (default 3) on one fake tenant. The first opens
@@ -136,13 +189,14 @@ async function wireWindow(page, T, name) {
 export async function openRobotWindows(browser, baseUrl, opts) {
   opts = opts || {};
   const T = fakeTenant({ realClock: true });
+  T.drive = fakeDrive();
   const names = ['Ekin', 'Agent browser', 'Cem'].slice(0, opts.count || 3);
   const pages = [];
   for (const name of names) {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 860 } });
     const page = await ctx.newPage();
     page._name = name;
-    await wireWindow(page, T, name);
+    await wireWindow(page, T, name, opts.realScan);
     pages.push(page);
   }
   const list = (n) => Object.values(T.lists).find((l) => l.name === 'Checkpoint ' + n);
@@ -183,6 +237,12 @@ export async function seedFromDemo(page) {
     }
     return n;
   });
+}
+
+/* Seeding saves without audit entries on purpose: forget the version
+   history up to now, so inspect() judges only what happens next. */
+export function startHistoryHere(robot) {
+  for (const L of Object.values(robot.T.lists)) for (const it of Object.values(L.items)) it.versions = (it.versions || []).slice(-1);
 }
 
 /* The registers whose rows carry a RefId that must be unique. */
@@ -421,9 +481,7 @@ export async function runRobot(robot, opts) {
     trail.push('seeded ' + JSON.stringify(await seedFromDemo(first)));
     await robot.open(first);
     await robot.ready(first);
-    // The seeding saved without audit entries on purpose; start the
-    // version history from here.
-    for (const L of Object.values(robot.T.lists)) for (const it of Object.values(L.items)) it.versions = (it.versions || []).slice(-1);
+    startHistoryHere(robot);
   }
   const views = await first.evaluate(() => Array.from(document.querySelectorAll('.view')).map((v) => v.id.replace(/^v-?/, '').replace(/^view-?/, '')).filter((v) => v && v !== 'selftest'));
   const opened = [first];

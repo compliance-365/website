@@ -12,6 +12,16 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.249.0',
+    date: '2026-12-09',
+    entries: [
+      'Fixed: two windows importing a CSV file at the same moment could give two risks or actions the same ID, or report some rows as \u201cfailed to write\u201d. Each imported row now gets its own number; if another window takes a number first, the row takes the next free one.',
+      'Fixed: linking evidence to a control or clause, generating or approving a policy, completing a calendar activity, and the automatic clause updates after a scan wrote their audit entries before the save. If another window had changed the record first and the save was refused, the audit log still said the status had changed. Entries are now written only once SharePoint has kept the change.',
+      'Fixed: the scheduled monitor (Azure) used the UTC date as \u201ctoday\u201d, so before 10am in Brisbane it dated scan records, evidence and supplier reply-by dates a day early. It now uses your organisation\u2019s time zone. A monitor set up from Settings now records the time zone of the person setting it up; existing monitors use Brisbane time until updated.',
+      'Behind the scenes: the saves nobody clicks (the posture scan, the evidence-folder sync and CSV imports) are now tested in two windows at once on every release, with the scan reading a realistic Microsoft 365 tenant, and checked for lost changes, duplicate IDs and changes with no audit entry.'
+    ]
+  },
+  {
     version: '1.248.0',
     date: '2026-12-08',
     entries: [

@@ -3768,12 +3768,34 @@ window.SpStore = (function () {
     window.CheckpointLib.idFloorsFrom(ids, idFloors);
     return ids;
   }
+  /* e.idTaken lets a caller adding many rows (a CSV import) take the
+     next free number and carry on (1.249.0). readRefIds() has already
+     raised this window's floor above every number SharePoint holds. */
+  function idTakenError(id) {
+    var e = userError(id + ' is already in use: another Checkpoint window or person saved a record with that number since this window opened. Nothing was saved. Try again and Checkpoint will use the next free number.');
+    e.idTaken = id;
+    return e;
+  }
   async function checkIdFree(k, ids) {
     var held = await readRefIds(k);
     var taken = (ids || []).filter(function (id) { return held.indexOf(id) !== -1; });
-    if (taken.length) {
-      throw userError(taken[0] + ' is already in use: another Checkpoint window or person saved a record with that number since this window opened. Nothing was saved. Try again and Checkpoint will use the next free number.');
-    }
+    if (taken.length) throw idTakenError(taken[0]);
+  }
+  /* Two windows can both find a number free and both save it in the same
+     moment (two CSV imports at once did, 1.249.0). After saving, the row
+     SharePoint created first keeps the number; the later one is taken
+     back out before anything else refers to it, and the caller is told
+     the number was taken. A read that fails leaves the row in place. */
+  async function settleIdRace(k, refId, itemId) {
+    var rows;
+    try { rows = await Graph.gAll('/sites/' + siteId + '/lists/' + lists[k] + '/items?$select=id&$expand=fields($select=RefId)&$top=999', provisionOpts); }
+    catch (e) { return; }
+    window.CheckpointLib.idFloorsFrom(rows.map(function (i) { return i.fields && i.fields.RefId; }).filter(Boolean), idFloors);
+    if (!window.CheckpointLib.refIdRaceLost(rows, refId, itemId)) return;
+    try { await Graph.g('/sites/' + siteId + '/lists/' + lists[k] + '/items/' + itemId, { method: 'DELETE', scopes: CONFIG.scopesProvision }); }
+    catch (e) { return; }
+    delete rawBase[k + '|' + itemId];
+    throw idTakenError(refId);
   }
   var _syncSoonAt = 0;
   /* last fields read from, or written to, each row: 'List|itemId' */
@@ -3786,6 +3808,7 @@ window.SpStore = (function () {
     });
     if (j && j.id != null) rawBase[k + '|' + j.id] = Object.assign({}, fields);
     if (fields.RefId) window.CheckpointLib.idFloorsFrom([fields.RefId], idFloors);
+    if (fields.RefId && GUARDED_LISTS[k] && j && j.id != null) await settleIdRace(k, fields.RefId, j.id);
     return j.id;
   }
   /* Reads the row as SharePoint holds it now and refuses the save when
