@@ -33,10 +33,14 @@ export async function startStaticServer() {
   return { server, baseUrl: 'http://127.0.0.1:' + server.address().port };
 }
 
-function fakeTenant() {
+export function fakeTenant(opts) {
+  opts = opts || {};
   const lists = {}; const problems = []; const writes = [];
   let seq = 1, itemSeq = 1, clock = Date.parse('2026-12-06T00:00:00Z');
-  const now = () => new Date(clock += 1000).toISOString();
+  /* realClock: version times follow the real clock (never going
+     backwards), so they can be compared with the audit log's own
+     times, as the robot user does. */
+  const now = () => new Date(clock = opts.realClock ? Math.max(clock + 1, Date.now()) : clock + 1000).toISOString();
   let who = 'Window user';
   // SharePoint keeps a version of a row each time it is saved (1.246.0).
   function saveVersion(it) {

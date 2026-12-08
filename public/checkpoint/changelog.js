@@ -12,6 +12,18 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.247.0',
+    date: '2026-12-08',
+    entries: [
+      'Fixed: when a save was refused because another window had changed the same record first, the audit log still recorded the change as if it had been made, and the screen kept showing it. The refused change is no longer logged, and a banner says the window is out of date, with a Reload button, until you reload.',
+      'Fixed: deleting a record from a window opened earlier could remove changes another window had just made to it (a status moved on, a treatment added). Checkpoint now checks first; if the record changed, nothing is deleted and you are asked to reload.',
+      'Fixed: when a risk’s status moved with its treatment actions, or an action treating it was deleted or moved to another risk, only the action had an audit entry. The risk now gets its own entry too.',
+      'Fixed: internal audit results and notes, and changes to risk appetite, the scan reminder and the automatic overdue scan, were saved without an audit entry. They are now logged.',
+      'Fixed: a failed save in the asset register, legal register, answer library, reviews or audit requests showed only a short message that disappeared. It now stays in the “not saved” banner with Retry, like the other registers.',
+      'Behind the scenes: every release is now tested by a “robot user” that works Checkpoint in three windows at once, clicking fast, before pages finish loading, pasting long text and accepting every prompt, then checks that nothing was duplicated, lost, changed without an audit entry or logged without being saved.'
+    ]
+  },
+  {
     version: '1.246.0',
     date: '2026-12-08',
     entries: [
