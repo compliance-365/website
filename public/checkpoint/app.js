@@ -6742,6 +6742,9 @@ function showModal(opts) {
      blocks the action it's recording: a logging failure surfaces a
      non-blocking toast, not a broken workflow. */
   function audit(action, targetType, targetId, before, after) {
+    /* The save this entry describes was refused (another window changed
+       the record first): nothing changed, so nothing is logged. */
+    if (auditTargetRefused(targetId)) { console.warn('Audit entry not written, save refused:', action, targetId); return; }
     var acc = (typeof Graph !== 'undefined' && Graph.getAccount()) || null;
     var entry = {
       actor: (acc && (acc.name || acc.username)) || (Store.kind === 'demo' ? 'Demo user' : 'Practitioner'),
@@ -6804,12 +6807,62 @@ function showModal(opts) {
     'addAiSystem', 'updateAiSystem', 'setCheckDisposition', 'clearCheckDisposition', 'setEntitlement', 'setSetting',
     'updateDocumentMeta', 'addAttestations', 'updateAttestation', 'addTrainingAssignments', 'updateTrainingRecord',
     'addAudit', 'updateAudit', 'addIncident', 'updateIncident', 'addReview', 'addObjective', 'updateObjective', 'deleteObjective',
-    'addCalendarItem', 'updateCalendarItem', 'addRopa', 'updateRopa', 'addPrivacyRequest', 'updatePrivacyRequest'
+    'addCalendarItem', 'updateCalendarItem', 'addRopa', 'updateRopa', 'addPrivacyRequest', 'updatePrivacyRequest',
+    /* 1.247.0: these registers had no unsaved-changes banner, so a failed
+       save (or one refused because another window changed the record)
+       showed only a toast that vanished. Updates and deletes only: an
+       add retried after a lost answer could save a second row. */
+    'updateAuditRequest', 'updateReview', 'updateAsset', 'deleteAsset', 'deleteRopa',
+    'updateLegal', 'deleteLegal', 'updateAnswer', 'deleteAnswer'
   ];
   var WRITE_GUARD = window.CheckpointLib.createWriteGuard({
     methods: STORE_WRITE_METHODS,
-    onChange: function () { renderUnsavedBanner(); }
+    onChange: function () { renderUnsavedBanner(); },
+    onRefused: function (e, method, args) { noteRefusedSave(e, method, args[0]); flushAfterSave(method, args[0], false); },
+    onSaved: function (method, args) { clearRefusedSave(method, args[0]); flushAfterSave(method, args[0], true); }
   });
+
+  /* ── Saves refused because another window got there first (1.247.0) ─
+     store.js refuses a save when another window or person changed the
+     same field after this window read it (1.246.0). Most handlers here
+     go on to write their audit entry after `catch (e) { warn(e); }`, so
+     before this the audit log recorded a change SharePoint never got
+     ("Control status changed Implemented -> In progress" while the row
+     still said Implemented). The robot user found it on its first
+     two-window run. Now: the audit entry for a refused record is not
+     written, and a banner that stays until reload says the window is
+     out of date, because every later save from it would be refused too. */
+  var _refusedSaves = [];
+  var _staleNotice = '';
+  function refusedKeys(method, rec) {
+    if (rec == null) return [];
+    if (typeof rec !== 'object') return [String(rec)];
+    var keys = [];
+    if (rec.id != null) {
+      keys.push(String(rec.id));
+      if (/Control/.test(method)) keys.push((rec.fw || 'iso27001') + '|' + rec.id);
+      if (/Clause/.test(method)) { try { keys.push(clauseLabel(rec)); } catch (e) { /* label only */ } }
+    }
+    if (rec.name) keys.push(String(rec.name));
+    return keys;
+  }
+  function noteRefusedSave(e, method, rec) {
+    _refusedSaves.push({ method: method, keys: refusedKeys(method, rec), at: Date.now() });
+    _staleNotice = (e && e.message) || 'This window is out of date.';
+    renderUnsavedBanner();
+  }
+  function clearRefusedSave(method, rec) {
+    var keys = refusedKeys(method, rec);
+    if (!keys.length || !_refusedSaves.length) return;
+    _refusedSaves = _refusedSaves.filter(function (x) { return !x.keys.some(function (k) { return keys.indexOf(k) !== -1; }); });
+  }
+  /* True when the record an audit entry is about was just refused. */
+  function auditTargetRefused(targetId) {
+    if (!_refusedSaves.length) return false;
+    var now = Date.now(), t = String(targetId);
+    _refusedSaves = _refusedSaves.filter(function (x) { return now - x.at < 60000; });
+    return _refusedSaves.some(function (x) { return x.keys.indexOf(t) !== -1; });
+  }
   WRITE_GUARD.wrap(window.SpStore);
   WRITE_GUARD.wrap(window.DemoStore);
 
@@ -6818,6 +6871,12 @@ function showModal(opts) {
     var el = document.getElementById('saveFailBanner');
     if (!el) return;
     var items = WRITE_GUARD.pending();
+    if (_staleNotice && !items.length) {
+      el.style.display = 'block';
+      el.innerHTML = '<b>This window is out of date.</b> ' + esc(_staleNotice) +
+        ' <button class="btn ghost sm" data-action="App.reloadStaleWindow" style="margin-left:6px">Reload now</button>';
+      return;
+    }
     if (!items.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
     var latest = items[items.length - 1];
     el.style.display = 'block';
@@ -11735,12 +11794,32 @@ function showModal(opts) {
      manual edits/deletes keep a risk's status honest. Never overrides a
      deliberately Closed risk; Done AND Cancelled both count as resolved
      (a cancelled treatment action shouldn't hold a risk open forever). */
-  function recomputeRiskStatus(r) {
+  function recomputeRiskStatus(r, quiet) {
     if (!r || r.status === 'Closed') return;
     var linked = (r.actions || []).map(function (id) { return S.actions.find(function (a) { return a.id === id; }); }).filter(Boolean);
     if (!linked.length) return;
     var resolved = linked.every(function (a) { return a.status === 'Done' || a.status === 'Cancelled'; });
+    var prev = r.status;
     r.status = resolved ? 'Monitored' : 'In treatment';
+    if (!quiet && prev !== r.status) noteAfterSave(r, 'Risk status changed', prev, r.status + ' (follows its treatment actions)');
+  }
+  /* A change to a risk made as a side effect of an action (its status
+     following its treatment actions, an action deleted or moved) is
+     logged against the risk once the risk has saved (1.247.0). Before,
+     only the action had an entry, so the risk register's own history
+     had changes nobody could account for. Held off the record's saved
+     fields, and dropped if the save is refused. */
+  function noteAfterSave(rec, action, before, after) {
+    if (!rec) return;
+    if (!Object.prototype.hasOwnProperty.call(rec, '_afterSave')) Object.defineProperty(rec, '_afterSave', { value: [], writable: true, enumerable: false, configurable: true });
+    rec._afterSave.push({ action: action, before: before, after: after });
+  }
+  function flushAfterSave(method, rec, saved) {
+    if (!rec || typeof rec !== 'object' || !rec._afterSave || !rec._afterSave.length) return;
+    var notes = rec._afterSave; rec._afterSave = [];
+    if (!saved) return;
+    var type = /Risk/.test(method) ? 'Risk' : 'Record';
+    notes.forEach(function (n) { audit(n.action, type, rec.id, n.before, n.after); });
   }
 
   /* Moves an action's risk link, keeping BOTH sides of the relationship
@@ -11754,6 +11833,7 @@ function showModal(opts) {
       var oldR = (S.risks || []).find(function (r) { return r.id === oldRiskId; });
       if (oldR && oldR.actions) {
         oldR.actions = oldR.actions.filter(function (x) { return x !== a.id; });
+        noteAfterSave(oldR, 'Risk treatment changed', a.id + ' linked', a.id + ' moved to ' + (newRiskId || 'no risk'));
         recomputeRiskStatus(oldR);
         try { await Store.updateRisk(oldR); } catch (e) { warn(e); }
       }
@@ -15161,7 +15241,8 @@ function showModal(opts) {
       b.results = b.results || {};
       if ((b.results[key] || {}).r) continue;
       b.results[key] = Object.assign({}, b.results[key] || {}, { r: r.r, note: r.note || '', by: r.by || '', date: r.date || '', ref: r.ref || '', shared: a.id });
-      try { await Store.updateAudit(b); n++; } catch (e) { warn(e); }
+      try { await Store.updateAudit(b); n++; } catch (e) { warn(e); continue; }
+      audit('Audit result recorded', 'Audit', b.id, '', r.r + ' for ' + key.replace('|', ' ') + ' (shared from ' + a.id + ')');
     }
     return n;
   }
@@ -24544,7 +24625,7 @@ function showModal(opts) {
       busy(true);
       try {
         r.status = 'Open';
-        recomputeRiskStatus(r);
+        recomputeRiskStatus(r, true);
         await Store.updateRisk(r);
         audit('Risk reopened', 'Risk', r.id, 'Closed', r.status);
         toast('<b>' + r.id + '</b> reopened');
@@ -24688,6 +24769,7 @@ function showModal(opts) {
         await Store.deleteAction(a);
         S.actions = S.actions.filter(function (x) { return x.id !== id; });
         if (r && r.actions) {
+          if (r.actions.indexOf(id) !== -1) noteAfterSave(r, 'Risk treatment changed', id + ' linked', id + ' removed (action deleted)');
           r.actions = r.actions.filter(function (x) { return x !== id; });
           recomputeRiskStatus(r);
           try { await Store.updateRisk(r); } catch (e) { warn(e); }
@@ -25091,7 +25173,7 @@ function showModal(opts) {
         owner: u ? u.name : vals.owner.trim(), ownerEmail: u ? (u.mail || u.upn || '') : '', due: vals.due, status: 'Open', evidenceUrl: '', src: 'Supplier questionnaire ' + v.id };
       try {
         await Store.addAction(act);
-        audit('Action raised', 'Action', act.id, '', 'Questionnaire gaps at supplier ' + v.id + ' (' + v.name + ')');
+        audit('Action raised', 'Action', act.id, '', 'Questionnaire gaps at supplier ' + v.id + ' (' + v.name + ')' + (tp ? ', treating risk ' + tp.id : ''));
         if (tp && (v.riskRefs || []).indexOf(tp.id) === -1) { v.riskRefs = (v.riskRefs || []).concat([tp.id]); await Store.updateVendor(v); }
         if (tp && (tp.actions || []).indexOf(act.id) === -1) { tp.actions = (tp.actions || []).concat([act.id]); await Store.updateRisk(tp); }
       } catch (e) { warn(e); busy(false); return; }
@@ -28285,6 +28367,7 @@ function showModal(opts) {
        never regenerated or overwritten (edit or regenerate those one at
        a time). No preview per document: the set is reviewed where it
        lands, in the register, before approval. */
+    reloadStaleWindow: function () { location.reload(); },
     retryUnsaved: async function () {
       busy(true);
       var left = await retryUnsaved();
@@ -30668,9 +30751,11 @@ function showModal(opts) {
       var parts = String(ref).split('#'), a = (S.audits || []).find(function (x) { return x.id === parts[0]; });
       var key = parts.slice(1).join('#'), r = a && a.results && a.results[key];
       if (!r || !r.iv) return;
+      var prevNote = r.note || '';
       r.note = (String(r.note || '').trim() ? r.note + ' ' : '') + r.iv.note;
       if (!r.iv.s) delete r.iv;
       try { await Store.updateAudit(a); } catch (e) { warn(e); }
+      audit('Audit note changed', 'Audit', a.id, key.replace('|', ' ') + ': ' + prevNote.slice(0, 200), r.note.slice(0, 200) + ' (from interview)');
       App.conductAudit(a.id);
     },
     dismissInterviewDraft: async function (ref) {
@@ -30713,6 +30798,7 @@ function showModal(opts) {
       if (!a) return;
       var key = parts.slice(1).join('#');
       a.results = a.results || {};
+      var prevResult = (a.results[key] && a.results[key].r) || '';
       var r = a.results[key] = Object.assign({}, a.results[key] || {}, { r: value, by: (Graph.getAccount() && Graph.getAccount().name) || a.auditor || '', date: window.CheckpointLib.todayStr() });
       /* A result the auditor changed is theirs, not Checkpoint's. */
       if (r.auto && r.auto.suggest !== value) delete r.auto;
@@ -30732,6 +30818,7 @@ function showModal(opts) {
         else { delete r.r; delete r.auto; }
       }
       try { await Store.updateAudit(a); } catch (e) { warn(e); }
+      if (prevResult !== ((a.results[key] && a.results[key].r) || '')) audit('Audit result recorded', 'Audit', a.id, prevResult ? prevResult + ' for ' + key.replace('|', ' ') : '', ((a.results[key] && a.results[key].r) || 'cleared') + ' for ' + key.replace('|', ' '));
       if (value) { var shared = await shareIntegratedResult(a, key); if (shared) toast('Clause ' + key.split('|')[1] + ' recorded in ' + shared + ' integrated audit' + (shared === 1 ? '' : 's') + ' too'); }
       App.conductAudit(a.id);
     },
@@ -30741,8 +30828,11 @@ function showModal(opts) {
       if (!a) return;
       var key = parts.slice(1).join('#');
       a.results = a.results || {};
+      var prevNote = (a.results[key] && a.results[key].note) || '';
       a.results[key] = Object.assign({}, a.results[key] || {}, { note: String(value || '').trim() });
+      if (prevNote === a.results[key].note) return;
       try { await Store.updateAudit(a); } catch (e) { warn(e); }
+      audit('Audit note changed', 'Audit', a.id, key.replace('|', ' ') + ': ' + prevNote.slice(0, 200), a.results[key].note.slice(0, 200));
     },
 
     /* Raise a finding straight from an internal audit — creates the
@@ -32307,8 +32397,10 @@ function showModal(opts) {
     },
 
     setRiskAppetite: async function (level) {
+      var prevAppetite = S.settings.riskAppetite || '';
       S.settings.riskAppetite = level;
       try { await Store.setSetting('riskAppetite', level); } catch (e) { warn(e); }
+      if (prevAppetite !== level) audit('Setting changed', 'Setting', 'riskAppetite', prevAppetite, level);
       log('Risk appetite set to <b>' + esc(level) + '</b>.');
       toast('Risk appetite set to <b>' + esc(level) + '</b>');
       renderDash(); renderFrameworksAdmin();
@@ -32457,13 +32549,16 @@ function showModal(opts) {
       var next = ((S.settings && S.settings.autoScanOverdue) || 'true') === 'false' ? 'true' : 'false';
       S.settings.autoScanOverdue = next;
       try { await Store.setSetting('autoScanOverdue', next); } catch (e) { warn(e); }
+      audit('Setting changed', 'Setting', 'autoScanOverdue', next === 'true' ? 'false' : 'true', next);
       toast(next === 'true' ? 'An overdue scan now runs by itself when a practitioner opens Checkpoint' : 'Overdue scans now only show a reminder');
       renderFrameworksAdmin(); renderDash();
     },
 
     setScanCadence: async function (days) {
+      var prevDays = S.settings.scanCadenceDays || '';
       S.settings.scanCadenceDays = days;
       try { await Store.setSetting('scanCadenceDays', days); } catch (e) { warn(e); }
+      if (String(prevDays) !== String(days)) audit('Setting changed', 'Setting', 'scanCadenceDays', prevDays, days);
       toast('Scan reminder set to every <b>' + esc(days) + '</b> days');
       renderDash();
     },

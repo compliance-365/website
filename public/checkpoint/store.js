@@ -3793,7 +3793,25 @@ window.SpStore = (function () {
      this window read it (lib fieldConflicts, 1.246.0). A read that
      fails for any reason but a missing row lets the save go ahead as
      before, so a slow read never blocks work. */
-  async function refuseStaleWrite(k, itemId, base, send, what) {
+  /* A delete from a window that read the row before someone else
+     changed it is refused the same way (1.247.0): the other window's
+     change (a treatment added, a status moved on) would otherwise go
+     with the row, unseen. Compares the list's own columns only, not
+     SharePoint's bookkeeping fields. */
+  async function refuseStaleDelete(k, itemId, what) {
+    var base = rawBase[k + '|' + itemId];
+    if (!base) return;
+    var cols = ['Title'].concat((DEFS[k] || []).map(function (c) { return c.name; }));
+    var send = {};
+    cols.forEach(function (f) { if (Object.prototype.hasOwnProperty.call(base, f)) send[f] = base[f]; });
+    await refuseStaleWrite(k, itemId, base, send, what, 'deleted');
+  }
+  async function deleteRow(k, itemId, what) {
+    await refuseStaleDelete(k, itemId, what);
+    await Graph.g('/sites/' + siteId + '/lists/' + lists[k] + '/items/' + itemId, { method: 'DELETE', scopes: CONFIG.scopesProvision });
+    delete rawBase[k + '|' + itemId];
+  }
+  async function refuseStaleWrite(k, itemId, base, send, what, verb) {
     if (!base || itemId == null) return;
     var current;
     try {
@@ -3805,7 +3823,7 @@ window.SpStore = (function () {
     if (!current || typeof current !== 'object') return;
     var clash = window.CheckpointLib.fieldConflicts(base, current, send);
     if (!clash.length) return;
-    var err = userError((what || 'This record') + ' was changed in another window or by another person after this window opened (' + clash.join(', ') + '). Nothing was saved. Reload Checkpoint to see the latest, then make the change again.');
+    var err = userError((what || 'This record') + ' was changed in another window or by another person after this window opened (' + clash.join(', ') + '). Nothing was ' + (verb || 'saved') + '. Reload Checkpoint to see the latest, then make the change again.');
     err.staleWindow = true; err.fields = clash;
     throw err;
   }
@@ -4397,7 +4415,7 @@ window.SpStore = (function () {
       });
     },
     deleteRisk: async function (r) {
-      await Graph.g('/sites/' + siteId + '/lists/' + lists.Risks + '/items/' + r._sp, { method: 'DELETE', scopes: CONFIG.scopesProvision });
+      await deleteRow('Risks', r._sp, r.id || r.name || null);
     },
     addAction: async function (a) {
       fitTitleOf(a);
@@ -4426,7 +4444,7 @@ window.SpStore = (function () {
       });
     },
     deleteAction: async function (a) {
-      await Graph.g('/sites/' + siteId + '/lists/' + lists.Actions + '/items/' + a._sp, { method: 'DELETE', scopes: CONFIG.scopesProvision });
+      await deleteRow('Actions', a._sp, a.id || a.name || null);
     },
     /* Append-only — no update/delete counterpart, same immutability the
        audit log already relies on for its own credibility. */
@@ -4815,13 +4833,13 @@ window.SpStore = (function () {
     },
     updateAsset: async function (a) { await patchItem('Assets', a._sp, assetFields(a, false)); },
     deleteAsset: async function (a) {
-      await Graph.g('/sites/' + siteId + '/lists/' + lists.Assets + '/items/' + a._sp, { method: 'DELETE', scopes: CONFIG.scopesProvision });
+      await deleteRow('Assets', a._sp, a.id || a.name || null);
       S.assets = (S.assets || []).filter(function (x) { return x !== a; });
     },
     addRopa: async function (r) { r._sp = await addItem('ProcessingActivities', ropaFields(r, true)); S.ropa = S.ropa || []; S.ropa.push(r); },
     updateRopa: async function (r) { await patchItem('ProcessingActivities', r._sp, ropaFields(r, false)); },
     deleteRopa: async function (r) {
-      await Graph.g('/sites/' + siteId + '/lists/' + lists.ProcessingActivities + '/items/' + r._sp, { method: 'DELETE', scopes: CONFIG.scopesProvision });
+      await deleteRow('ProcessingActivities', r._sp, r.id || r.name || null);
       S.ropa = (S.ropa || []).filter(function (x) { return x !== r; });
     },
     addPrivacyRequest: async function (r) { r._sp = await addItem('PrivacyRequests', privacyRequestFields(r, true)); S.privacyRequests = S.privacyRequests || []; S.privacyRequests.push(r); },
@@ -4833,7 +4851,7 @@ window.SpStore = (function () {
     },
     updateLegal: async function (r) { await patchItem('LegalRegister', r._sp, legalFields(r, false)); },
     deleteLegal: async function (r) {
-      await Graph.g('/sites/' + siteId + '/lists/' + lists.LegalRegister + '/items/' + r._sp, { method: 'DELETE', scopes: CONFIG.scopesProvision });
+      await deleteRow('LegalRegister', r._sp, r.id || r.name || null);
       S.legal = (S.legal || []).filter(function (x) { return x !== r; });
     },
     addAnswer: async function (a) {
@@ -4845,7 +4863,7 @@ window.SpStore = (function () {
       await patchItem('Answers', a._sp, answerFields(a, false));
     },
     deleteAnswer: async function (a) {
-      await Graph.g('/sites/' + siteId + '/lists/' + lists.Answers + '/items/' + a._sp, { method: 'DELETE', scopes: CONFIG.scopesProvision });
+      await deleteRow('Answers', a._sp, a.id || a.name || null);
       S.answers = (S.answers || []).filter(function (x) { return x !== a; });
     },
     addObjective: async function (o) {
@@ -4856,7 +4874,7 @@ window.SpStore = (function () {
       S.objectives.push(o);
     },
     deleteObjective: async function (o) {
-      await Graph.g('/sites/' + siteId + '/lists/' + lists.Objectives + '/items/' + o._sp, { method: 'DELETE', scopes: CONFIG.scopesProvision });
+      await deleteRow('Objectives', o._sp, o.id || o.name || null);
       S.objectives = (S.objectives || []).filter(function (x) { return x !== o; });
     },
     /* SharePoint's saved versions of every control and clause row, for

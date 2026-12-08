@@ -149,7 +149,8 @@ describe('in the code', () => {
     assert.match(app, /'editObjective', 'deleteObjective'/);
     assert.match(app, /'updateObjective', 'deleteObjective',/);
     assert.match(app, /audit\('Objective deleted'/);
-    assert.match(store, /deleteObjective: async function \(o\) \{\s*await Graph\.g\('\/sites\/' \+ siteId \+ '\/lists\/' \+ lists\.Objectives/);
+    // 1.247.0: deletes go through deleteRow(), which first checks the row was not changed elsewhere.
+    assert.match(store, /deleteObjective: async function \(o\) \{\s*await deleteRow\('Objectives', o\._sp/);
   });
   test('the audit-gap check is on the Audit log screen', () => {
     assert.match(index, /data-action="App\.checkUnloggedChanges"/);

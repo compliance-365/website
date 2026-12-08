@@ -12455,6 +12455,13 @@
     opts = opts || {};
     var methods = opts.methods || [];
     var onChange = opts.onChange || function () {};
+    /* onRefused(err, method, args): a save refused because another
+       window changed the record first (store.js refuseStaleWrite,
+       err.staleWindow). Retrying can never succeed from this window,
+       so it is not queued; the app tells the person to reload instead
+       (1.247.0). onSaved(method, args): any write that went through. */
+    var onRefused = opts.onRefused || null;
+    var onSaved = opts.onSaved || function () {};
     var delay = opts.retryDelayMs == null ? 1500 : opts.retryDelayMs;
     var queue = {};
     function keyOf(method, args) {
@@ -12487,12 +12494,13 @@
           var self = this, args = Array.prototype.slice.call(arguments);
           var key = keyOf(name, args);
           var attempt = function () { return Promise.resolve().then(function () { return orig.apply(self, args); }); };
-          return attempt().then(function (r) { clear(key); return r; }, function (e) {
+          return attempt().then(function (r) { clear(key); onSaved(name, args); return r; }, function (e) {
+            if (e && e.staleWindow && onRefused) { clear(key); onRefused(e, name, args); return Promise.reject(e); }
             var retried = transient(e)
               ? new Promise(function (res) { setTimeout(res, delay); }).then(attempt)
               : Promise.reject(e);
-            return retried.then(function (r) { clear(key); return r; }, function (err) {
-              queue[key] = { key: key, label: labelOf(name, args), error: (err && err.message) || String(err), at: new Date(), retry: attempt };
+            return retried.then(function (r) { clear(key); onSaved(name, args); return r; }, function (err) {
+              queue[key] = { key: key, label: labelOf(name, args), error: (err && err.message) || String(err), at: new Date(), retry: attempt, method: name, args: args };
               onChange();
               throw err;
             });
@@ -12508,7 +12516,7 @@
         return p.then(function () {
           var item = queue[k];
           if (!item) return;
-          return item.retry().then(function () { delete queue[k]; }, function (e) { item.error = (e && e.message) || String(e); item.at = new Date(); });
+          return item.retry().then(function () { delete queue[k]; onSaved(item.method, item.args); }, function (e) { item.error = (e && e.message) || String(e); item.at = new Date(); });
         });
       }, Promise.resolve()).then(function () { onChange(); return Object.keys(queue).length; });
     }
