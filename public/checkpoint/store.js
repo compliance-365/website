@@ -2403,6 +2403,14 @@ window.DemoStore = (function () {
     logActivity: async function () { persist(); },
     setEntitlement: async function (fw, enabled) { S.entitlements[fw] = enabled; persist(); },
     setSetting: async function (key, value) { S.settings[key] = value; persist(); },
+    /* One browser's demo: there is no other window's SharePoint to read. */
+    syncIds: async function () { return {}; },
+    syncIdsSoon: function () { },
+    idFloor: function () { return 0; },
+    idFloors: function () { return {}; },
+    renumberRecord: async function (key, rec, newId) { rec.id = newId; persist(); },
+    relinkActionUpdate: async function (u, actionId) { u.action = actionId; persist(); },
+    relinkTicketLink: async function (l, actionId) { l.action = actionId; persist(); },
     listDocuments: async function () { return (S.documents || []).slice(); },
     uploadDocument: async function () { throw new Error("Demo mode has no real tenant to store files in — sign in to a real tenant to use Documents."); },
     uploadBackup: async function () { throw new Error("Demo mode has no SharePoint to back up to — the backup was downloaded instead."); },
@@ -3725,18 +3733,65 @@ window.SpStore = (function () {
       throw userError(tooLongMessage(name, v));
     }
   }
+  /* ── Two windows at once (1.245.0) ──────────────────────────────
+     Each window holds the registers it loaded when it opened. A second
+     window (another tab, browser, or an AI agent's browser) can save in
+     between, so nothing here trusts that copy alone:
+     - a new record's ID is checked against SharePoint just before it is
+       saved, and is never saved twice (ID_LISTS, checkIdFree);
+     - the next number counts the highest SharePoint holds (idFloors),
+       read before saving and in the background;
+     - a row update sends only the fields this window changed since it
+       last read or wrote that row (rawBase), never its whole old copy;
+     - a setting is merged with what is there now (setSetting). */
+  /* register -> list, and whether the list's Title holds the ID */
+  var ID_LISTS = {
+    risks: { list: 'Risks' }, opportunities: { list: 'Risks' }, actions: { list: 'Actions' },
+    actionUpdates: { list: 'ActionUpdates', titleIsId: true }, auditRequests: { list: 'AuditRequests' },
+    vendors: { list: 'Vendors' }, aiSystems: { list: 'AISystems' }, audits: { list: 'Audits', titleIsId: true },
+    incidents: { list: 'Incidents' }, reviews: { list: 'Reviews', titleIsId: true }, objectives: { list: 'Objectives' },
+    answers: { list: 'Answers' }, assets: { list: 'Assets' }, legal: { list: 'LegalRegister' },
+    ropa: { list: 'ProcessingActivities' }, privacyRequests: { list: 'PrivacyRequests' }, calendar: { list: 'Calendar' },
+    training: { list: 'Training', titleIsId: true, bulk: true }, attestations: { list: 'Attestations', titleIsId: true, bulk: true }
+  };
+  var GUARDED_LISTS = {};
+  Object.keys(ID_LISTS).forEach(function (k) { if (!ID_LISTS[k].bulk) GUARDED_LISTS[ID_LISTS[k].list] = true; });
+  var idFloors = {};
+  async function readRefIds(k) {
+    var rows = await Graph.gAll('/sites/' + siteId + '/lists/' + lists[k] + '/items?$select=id&$expand=fields($select=RefId)&$top=999', provisionOpts);
+    var ids = rows.map(function (i) { return i.fields && i.fields.RefId; }).filter(Boolean);
+    window.CheckpointLib.idFloorsFrom(ids, idFloors);
+    return ids;
+  }
+  async function checkIdFree(k, ids) {
+    var held = await readRefIds(k);
+    var taken = (ids || []).filter(function (id) { return held.indexOf(id) !== -1; });
+    if (taken.length) {
+      throw userError(taken[0] + ' is already in use: another Checkpoint window or person saved a record with that number since this window opened. Nothing was saved. Try again and Checkpoint will use the next free number.');
+    }
+  }
+  var _syncSoonAt = 0;
+  /* last fields read from, or written to, each row: 'List|itemId' */
+  var rawBase = {};
   async function addItem(k, fields) {
     checkTextLimits(k, fields);
+    if (fields.RefId && GUARDED_LISTS[k]) await checkIdFree(k, [fields.RefId]);
     var j = await Graph.g('/sites/' + siteId + '/lists/' + lists[k] + '/items', {
       method: 'POST', body: { fields: fields }, scopes: CONFIG.scopesProvision
     });
+    if (j && j.id != null) rawBase[k + '|' + j.id] = Object.assign({}, fields);
+    if (fields.RefId) window.CheckpointLib.idFloorsFrom([fields.RefId], idFloors);
     return j.id;
   }
   async function patchItem(k, itemId, fields) {
     checkTextLimits(k, fields);
+    var base = rawBase[k + '|' + itemId];
+    var send = window.CheckpointLib.changedFields(base, fields);
+    if (!Object.keys(send).length) return;
     await Graph.g('/sites/' + siteId + '/lists/' + lists[k] + '/items/' + itemId + '/fields', {
-      method: 'PATCH', body: fields, scopes: CONFIG.scopesProvision
+      method: 'PATCH', body: send, scopes: CONFIG.scopesProvision
     });
+    rawBase[k + '|' + itemId] = Object.assign({}, base || {}, send);
   }
   /* What was last read from, or written to, SharePoint for a control or
      clause row, keyed by the in-memory object. See updateControl(). */
@@ -3907,6 +3962,8 @@ window.SpStore = (function () {
     kind: 'sharepoint',
     /* Test-only: the list keys load() reads (test/sharepoint-load-speed). */
     _defs: DEFS,
+    /* Tests only: forget what each row last held, so the next update sends every field (as a row loaded with no base would). */
+    _forgetRowBases: function () { rawBase = {}; },
     /* Resolved Graph site id ("hostname,guid,guid") and SharePoint
        hostname for the site this tenant's lists live on — populated the
        moment resolveSite() first runs (load(), or either read-only probe
@@ -3927,6 +3984,14 @@ window.SpStore = (function () {
          sign-in. Controls and Clauses were just read by the self-heal
          above and are reused rather than fetched twice. */
       var got = await loadItems(['Risks', 'Actions', 'ActionUpdates', 'Controls', 'Clauses', 'Scans', 'Activity', 'Entitlements', 'Settings', 'Audits', 'Reviews', 'Objectives', 'Answers', 'Assets', 'LegalRegister', 'ProcessingActivities', 'PrivacyRequests', 'Calendar', 'AuditLog', 'Alerts', 'Vendors', 'AISystems', 'Attestations', 'Training', 'PolicyDrafts', 'Incidents', 'CheckDispositions', 'TicketLinks', 'AuditRequests']);
+      rawBase = {};
+      Object.keys(got).forEach(function (k) {
+        (got[k] || []).forEach(function (i) {
+          if (!i || i.id == null || !i.fields) return;
+          rawBase[k + '|' + i.id] = Object.assign({}, i.fields);
+          if (i.fields.RefId) window.CheckpointLib.idFloorsFrom([i.fields.RefId], idFloors);
+        });
+      });
       var riskItems = got.Risks;
       var actItems = got.Actions;
       var actUpdItems = got.ActionUpdates;
@@ -4218,7 +4283,52 @@ window.SpStore = (function () {
         S.settings[f.SettingKey] = f.SettingValue;
         settingsRowId[f.SettingKey] = i.id;
       });
+      /* When each record was created, for the duplicate-ID repair. */
+      Object.keys(ID_LISTS).concat(['ticketLinks']).forEach(function (key) {
+        var listKey = key === 'ticketLinks' ? 'TicketLinks' : ID_LISTS[key].list;
+        var when = {};
+        (got[listKey] || []).forEach(function (i) { if (i && i.createdDateTime) when[i.id] = i.createdDateTime; });
+        (S[key] || []).forEach(function (r) { if (r && r._sp != null && when[r._sp]) r._created = when[r._sp]; });
+      });
       return S;
+    },
+    /* Reads which IDs SharePoint holds for these lists now, so the next
+       number counts records another window saved. */
+    syncIds: async function (keys) {
+      var ks = (keys || Object.keys(GUARDED_LISTS)).filter(function (k, i, a) { return lists[k] && a.indexOf(k) === i; });
+      await Promise.all(ks.map(function (k) { return readRefIds(k); }));
+      return Object.assign({}, idFloors);
+    },
+    /* The same, in the background, at most every 15 seconds: when a
+       person starts a change or comes back to the window. */
+    syncIdsSoon: function () {
+      if (!siteId || Date.now() - _syncSoonAt < 15000) return;
+      _syncSoonAt = Date.now();
+      Promise.all(['Risks', 'Actions', 'ActionUpdates'].filter(function (k) { return lists[k]; }).map(function (k) { return readRefIds(k).catch(function () { }); }));
+    },
+    idFloor: function (prefix) { return idFloors[prefix] || 0; },
+    idFloors: function () { return Object.assign({}, idFloors); },
+    ID_LISTS: ID_LISTS,
+    /* The duplicate-ID repair: gives a record a new ID. Checked free
+       first, so the repair can't make a new duplicate. */
+    renumberRecord: async function (key, rec, newId) {
+      var d = ID_LISTS[key];
+      if (!d || !rec || rec._sp == null) throw userError('This record can\'t be renumbered here.');
+      await checkIdFree(d.list, [newId]);
+      var f = { RefId: newId };
+      if (d.titleIsId) f.Title = newId;
+      await patchItem(d.list, rec._sp, f);
+      rec.id = newId;
+    },
+    /* Moves an update, or a ticket link, to the action it belongs to.
+       Updates are otherwise never changed; the audit log records this. */
+    relinkActionUpdate: async function (u, actionId) {
+      await patchItem('ActionUpdates', u._sp, { ActionRef: actionId });
+      u.action = actionId;
+    },
+    relinkTicketLink: async function (l, actionId) {
+      await patchItem('TicketLinks', l._sp, { ActionRef: actionId });
+      l.action = actionId;
     },
     addRisk: async function (r) {
       r._sp = await addItem('Risks', {
@@ -4428,10 +4538,38 @@ window.SpStore = (function () {
       }
     },
     setSetting: async function (key, value) {
+      var before = S.settings[key];
       S.settings[key] = value;
       _settingsCache = null;
       async function write() {
-        if (settingsRowId[key]) { await patchItem('Settings', settingsRowId[key], { SettingValue: value }); return; }
+        /* Read the row as it is now. Another window may have created it
+           (one row per setting, never a second) or changed it: keep
+           that change and apply only this window's (lib mergeSettingValue). */
+        var rowId = settingsRowId[key];
+        var fresh = null;
+        try {
+          if (rowId) fresh = await Graph.g('/sites/' + siteId + '/lists/' + lists.Settings + '/items/' + rowId + '?$expand=fields', provisionOpts);
+          else {
+            var rows = await Graph.gAll('/sites/' + siteId + '/lists/' + lists.Settings + '/items?$expand=fields&$top=999', provisionOpts);
+            fresh = rows.filter(function (i) { return i.fields && i.fields.SettingKey === key; }).pop() || null;
+            if (fresh) rowId = settingsRowId[key] = fresh.id;
+          }
+        } catch (e) { fresh = null; }
+        if (rowId) {
+          var base = rawBase['Settings|' + rowId];
+          var server = fresh && fresh.fields ? fresh.fields.SettingValue : undefined;
+          var send = value;
+          if (server !== undefined) {
+            /* What this window last knew: the row as read or written, or
+               (a row another window made) the value it held before. */
+            var known = base ? base.SettingValue : (before === window.DEFAULT_SETTINGS[key] ? undefined : before);
+            send = window.CheckpointLib.mergeSettingValue(known, server, value);
+            rawBase['Settings|' + rowId] = Object.assign({}, base || fresh.fields, { SettingValue: server });
+          }
+          if (send !== value) S.settings[key] = send;
+          await patchItem('Settings', rowId, { SettingValue: send });
+          return;
+        }
         settingsRowId[key] = await addItem('Settings', { Title: key, SettingKey: key, SettingValue: value });
       }
       try {
@@ -4566,6 +4704,7 @@ window.SpStore = (function () {
        with no record of which half. onProgress lets the caller show
        how far it got. */
     addAttestations: async function (rows, onProgress) {
+      await checkIdFree('Attestations', rows.map(function (a) { return a.id; }));
       for (var i = 0; i < rows.length; i++) {
         var a = rows[i];
         a._sp = await addItem('Attestations', {
@@ -4585,6 +4724,7 @@ window.SpStore = (function () {
       });
     },
     addTrainingAssignments: async function (rows, onProgress) {
+      await checkIdFree('Training', rows.map(function (t) { return t.id; }));
       for (var i = 0; i < rows.length; i++) {
         var t = rows[i];
         t._sp = await addItem('Training', {
@@ -4738,6 +4878,17 @@ window.SpStore = (function () {
         if (cleared) {
           S._clearedPolicyDrafts = S._clearedPolicyDrafts.filter(function (d) { return d !== cleared; });
           existing = { _sp: cleared._sp, docName: cleared.docName };
+          S.policyDrafts.push(existing);
+        }
+      }
+      if (!existing) {
+        /* Another window may have saved this policy since this one
+           opened: update that row rather than add a second (1.245.0). */
+        var rows = await Graph.gAll('/sites/' + siteId + '/lists/' + lists.PolicyDrafts + '/items?$expand=fields&$top=999', provisionOpts);
+        var row = rows.filter(function (i) { return i.fields && i.fields.DocName === draft.docName; }).pop();
+        if (row) {
+          rawBase['PolicyDrafts|' + row.id] = Object.assign({}, row.fields);
+          existing = { _sp: row.id, docName: draft.docName };
           S.policyDrafts.push(existing);
         }
       }

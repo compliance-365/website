@@ -112,6 +112,9 @@ describe('live store against a fake SharePoint', { skip: skipReason || false }, 
     const rec = pick(k);
     if (!Object.keys(rec).length) { problems.push(`(harness) no demo ${k} record for add${n}`); continue; }
     await run('add' + n, () => sp['add' + n](rec));
+    // 1.245.0: an update sends only changed fields. Forget the row's
+    // base so every field each update writes is still checked here.
+    sp._forgetRowBases();
     if (sp['update' + n]) await run('update' + n, () => sp['update' + n](rec));
     if (sp['delete' + n]) await run('delete' + n, () => sp['delete' + n](rec));
   }

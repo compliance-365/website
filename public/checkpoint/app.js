@@ -997,7 +997,7 @@ function showModal(opts) {
     'closeRisk', 'reopenRisk', 'deleteRisk', 'addOpportunity', 'editOpportunity', 'reviewOpportunity', 'deleteOpportunity', 'editRiskFinancials', 'setFinancialScale', 'markRiskReviewed', 'recordAssessedResidual', 'confirmTargetResidual',
     'saveVendor', 'sendVendorQuestionnaire', 'recordVendorQuestionnaire', 'requestVendorQuestionnaireLink', 'markVendorReviewed', 'toggleVendorPublicListed',
     'saveAiSystem', 'advanceAiImpactStatus', 'toggleSoc2Pack', 'addSubservice', 'editSubservice', 'editCuecs', 'editSoc2Description', 'soc2BridgeLetter', 'addRopa', 'editRopa', 'openRopa', 'openPia', 'piaAddRow', 'piaRemoveRow', 'savePia', 'piaReport', 'addPrivacyRequest', 'editPrivacyRequest', 'openAiImpact', 'aiIaAddRow', 'aiIaRemoveRow', 'saveAiImpact', 'aiIaRaiseRisk', 'aiImpactReport', 'addAiCandidate', 'dismissAiCandidate',
-    'toggleApp', 'setSt', 'verifyControl', 'setControlEvidence', 'setControlJustification', 'setControlInclusionNote', 'restoreFromAuditLog', 'setControlOwner', 'applySharedEvidence',
+    'toggleApp', 'setSt', 'verifyControl', 'setControlEvidence', 'setControlJustification', 'setControlInclusionNote', 'restoreFromAuditLog', 'fixDuplicateIds', 'setControlOwner', 'applySharedEvidence',
     'setClauseStatus', 'verifyClause', 'setClauseEvidence', 'setClauseOwner', 'confirmClauseRequirement', 'removeClauseRequirement',
     'addControlEvidenceFiles', 'addClauseEvidenceFiles', 'syncEvidenceFolders',
     'toggleShareSetupHealth',
@@ -1793,7 +1793,7 @@ function showModal(opts) {
         { key: 'Owner', aliases: ['Risk owner'] },
         { key: 'Treatment', aliases: ['Treat'], validate: oneOf('Treatment', RISK_TREATMENTS.concat(LEGACY_TREATMENT_TERMS)) }
       ],
-      maxId: function () { return S.risks.reduce(function (m, r) { var n = parseInt(String(r.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0); },
+      maxId: function () { return regMax(S.risks, 'R-'); },
       /* Mirrors addManualRisk() exactly, minus the DOM: same ID scheme,
          same defaults, same shape -- an imported risk must be
          indistinguishable from a hand-entered one to every other part
@@ -1830,7 +1830,7 @@ function showModal(opts) {
          to an ID that does not exist in this tenant would leave a risk
          permanently un-closable. Imported actions are linked in the UI,
          where the picker can only offer real risks. */
-      maxId: function () { return S.actions.reduce(function (m, a) { var n = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0); },
+      maxId: function () { return regMax(S.actions, 'ACT-'); },
       apply: async function (rec, seq, base) {
         var a = {
           id: 'ACT-' + String(base + 1 + seq).padStart(3, '0'),
@@ -1865,7 +1865,7 @@ function showModal(opts) {
         { key: 'Certifications', aliases: ['Certification', 'Certs'] },
         { key: 'Certificate expiry', aliases: ['Cert expiry', 'Expiry'], validate: function (v) { return normaliseDate(v) ? null : 'Certificate expiry must be a date (YYYY-MM-DD or DD/MM/YYYY)'; } }
       ],
-      maxId: function () { return (S.vendors || []).reduce(function (m, x) { var n = parseInt(String(x.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0); },
+      maxId: function () { return regMax(S.vendors, 'VEN-'); },
       /* Same shape as a vendor added by hand. The review date comes from
          criticality and certificate expiry, exactly as saveVendor does. */
       apply: async function (rec, seq, base) {
@@ -1899,7 +1899,7 @@ function showModal(opts) {
         { key: 'Criticality', validate: oneOf('Criticality', ['Critical', 'High', 'Medium', 'Low']) },
         { key: 'Location', aliases: ['Where', 'Site', 'System'] }
       ],
-      maxId: function () { return (S.assets || []).reduce(function (m, x) { var n = parseInt(String(x.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0); },
+      maxId: function () { return regMax(S.assets, 'AST-'); },
       apply: async function (rec, seq, base) {
         var a = {
           id: 'AST-' + String(base + 1 + seq).padStart(3, '0'), name: rec.Asset,
@@ -2531,7 +2531,7 @@ function showModal(opts) {
      tenant) never creates a second entry. */
   async function ensureAiSelfSystemSeeded() {
     if ((S.aiSystems || []).some(function (a) { return a.name === 'Checkpoint AI Assistant'; })) return;
-    var maxA = (S.aiSystems || []).reduce(function (m, x) { var n = parseInt(String(x.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+    var maxA = regMax(S.aiSystems, 'AI-');
     var na = {
       id: 'AI-' + String(maxA + 1).padStart(3, '0'),
       name: 'Checkpoint AI Assistant',
@@ -6424,7 +6424,7 @@ function showModal(opts) {
       } catch (e) { warn(e); toastError('Could not save the confirmed statements: ' + esc(e.message || e)); return false; }
       if (vals.raise) {
         var control = (t.controls || []).find(function (c) { return /^A\.[5-8]\./.test(c); }) || '';
-        var maxA = (S.actions || []).reduce(function (m, a) { var n = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+        var maxA = regMax(S.actions, 'ACT-');
         for (var i = 0; i < dropped.length; i++) {
           var text = resolveOrgTokens(typeof dropped[i] === 'string' ? dropped[i] : dropped[i].rule);
           try {
@@ -7133,7 +7133,7 @@ function showModal(opts) {
         try { await Store.updateCalendarItem(cal); } catch (e) { warn(e); }
         continue;
       }
-      var maxC = (S.calendar || []).reduce(function (m, c) { var n = parseInt(String(c.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+      var maxC = regMax(S.calendar, 'CAL-');
       try {
         await Store.addCalendarItem({
           id: 'CAL-' + String(maxC + 1).padStart(3, '0'), title: w.title, category: w.category, freq: 'Once',
@@ -10054,7 +10054,8 @@ function showModal(opts) {
   async function approveProposedTemplate(tpl) {
     var t = TPL[tpl];
     if (!t) return null;
-    var maxA = S.actions.reduce(function (m, a) { var n = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+    try { await Store.syncIds(['Risks', 'Actions']); } catch (e) { /* the save itself still checks */ }
+    var maxA = regMax(S.actions, 'ACT-');
     var rid = nextRegId(S.risks, 'R-');
     var owner = (Graph.getAccount() && Graph.getAccount().name) || 'Practitioner';
     var actIds = t.actions.map(function (_, i) { return 'ACT-' + String(maxA + 1 + i).padStart(3, '0'); });
@@ -10101,7 +10102,8 @@ function showModal(opts) {
   async function approveProposalGroup(g) {
     if (!g) return null;
     if (!g.biz) return approveProposedTemplate(g.tpls[0]);
-    var maxA = S.actions.reduce(function (m, a) { var n = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+    try { await Store.syncIds(['Risks', 'Actions']); } catch (e) { /* the save itself still checks */ }
+    var maxA = regMax(S.actions, 'ACT-');
     var owner = (Graph.getAccount() && Graph.getAccount().name) || 'Practitioner';
     var today = window.CheckpointLib.todayStr();
     var vuln = g.tpls.map(function (tpl) { return findingLabel(tpl); }).join('; ');
@@ -11258,6 +11260,7 @@ function showModal(opts) {
   }
 
   function renderRisks() {
+    renderDupIds();
     renderTidy('risks');
     renderRiskJourney();
     renderRiskGrouping();
@@ -11513,6 +11516,7 @@ function showModal(opts) {
   function renderActions() {
     renderTidy('actions');
     renderActionsDashboard();
+    renderDupIds();
     var ag = document.getElementById('actGroupBy');
     if (ag) ag.innerHTML = '<span class="src" style="align-self:center;margin-right:4px">Group by</span>' + [['none', 'None'], ['owner', 'Owner'], ['risk', 'Risk']].map(function (g) {
       return '<button class="f-pill' + (_actGroup === g[0] ? ' on' : '') + '" aria-pressed="' + (_actGroup === g[0]) + '" data-action="App.groupActions" data-id="' + g[0] + '">' + g[1] + '</button>';
@@ -11686,6 +11690,7 @@ function showModal(opts) {
       var m = /^UPD-(\d+)$/.exec(u.id || '');
       if (m) max = Math.max(max, Number(m[1]));
     });
+    if (Store && Store.idFloor) max = Math.max(max, Store.idFloor('UPD-'));
     return max + 1;
   }
 
@@ -11764,6 +11769,7 @@ function showModal(opts) {
     var newStatus = opts && opts.status;
     var who = (Graph.getAccount() && Graph.getAccount().name) || (Store.kind === 'demo' ? 'Demo user' : 'Practitioner');
     var today = window.CheckpointLib.todayStr();
+    try { await Store.syncIds(['ActionUpdates']); } catch (e) { /* the save itself still checks */ }
     var upd = {
       id: 'UPD-' + String(nextActionUpdateSeq()).padStart(4, '0'),
       action: a.id, date: today, note: note, evidenceUrl: evidenceUrl,
@@ -11802,7 +11808,7 @@ function showModal(opts) {
       try { await Store.updateCalendarItem(cal); } catch (e) { warn(e); }
       return;
     }
-    var maxC = (S.calendar || []).reduce(function (m, c) { var n = parseInt(String(c.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+    var maxC = regMax(S.calendar, 'CAL-');
     var newCal = {
       id: 'CAL-' + String(maxC + 1).padStart(3, '0'), title: 'Supplier review — ' + v.name,
       category: 'Supplier security review', freq: 'Annual', nextDue: v.nextReviewDue,
@@ -11837,7 +11843,7 @@ function showModal(opts) {
       try { await Store.updateCalendarItem(cal); } catch (e) { warn(e); }
       return;
     }
-    var maxC = (S.calendar || []).reduce(function (m, c) { var n = parseInt(String(c.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+    var maxC = regMax(S.calendar, 'CAL-');
     try {
       await Store.addCalendarItem({
         id: 'CAL-' + String(maxC + 1).padStart(3, '0'), title: title,
@@ -14447,7 +14453,7 @@ function showModal(opts) {
         var cal = (S.calendar || []).find(function (c) { return c.category === 'Management review' && L.calendarItemLive(c); });
         if (cal) { cal.lastCompleted = r.date; cal.nextDue = r.nextDue; await Store.updateCalendarItem(cal); }
         else {
-          var maxC = (S.calendar || []).reduce(function (m, c) { var n = parseInt(String(c.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+          var maxC = regMax(S.calendar, 'CAL-');
           await Store.addCalendarItem({ id: 'CAL-' + String(maxC + 1).padStart(3, '0'), title: 'Management review', category: 'Management review', freq: (parseInt(S.settings && S.settings.managementReviewMonths, 10) || 12) <= 3 ? 'Quarterly' : (parseInt(S.settings && S.settings.managementReviewMonths, 10) || 12) <= 6 ? 'Biannual' : 'Annual', nextDue: r.nextDue, lastCompleted: r.date, owner: owner, notes: 'Booked from ' + r.id, status: 'Active' });
         }
       }
@@ -15434,6 +15440,24 @@ function showModal(opts) {
     el.innerHTML = '<div class="proposed-card" style="margin:0 0 14px"><h4>' + list.length + ' value' + (list.length === 1 ? '' : 's') + ' to put back from the audit log</h4>' +
       '<div class="src">The audit log shows an owner or SoA note was set on ' + n + ' control' + (n === 1 ? '' : 's') + ' (' + esc(Object.keys(ids).slice(0, 8).join(', ')) + (n > 8 ? ', \u2026' : '') + '), but it is blank now and no change clearing it was recorded. A posture scan before version 1.235.0 could do this. Review the values and put them back; each one is recorded in the audit log.</div>' +
       '<div style="margin-top:8px"><button class="btn sm" data-action="App.restoreFromAuditLog">Review and restore</button></div></div>';
+  }
+
+  /* Records that share an ID with another record (two windows open at
+     once before 1.245.0 could both save the same number). Shown on the
+     Risk register and Actions pages until fixed; nothing changes until
+     a person reviews the repair. */
+  function renderDupIds() {
+    var groups = (S && !READONLY) ? window.CheckpointLib.findDuplicateIds(S) : [];
+    ['riskDupIds', 'actDupIds'].forEach(function (elId) {
+      var el = document.getElementById(elId);
+      if (!el) return;
+      if (!groups.length) { el.innerHTML = ''; return; }
+      var n = groups.reduce(function (m, g) { return m + g.copies.length - 1; }, 0);
+      el.innerHTML = '<div class="proposed-card" style="margin:0 0 14px"><h4>' + n + ' record' + (n === 1 ? ' shares its ID' : 's share an ID') + ' with another record</h4>' +
+        '<div class="src">' + esc(groups.slice(0, 10).map(function (g) { return g.id; }).join(', ')) + (groups.length > 10 ? ', \u2026' : '') +
+        '. Two Checkpoint windows open at the same time could save the same number before version 1.245.0. Until this is fixed, opening, editing or deleting one of these records can change the other. Fix gives each later record the next free number and moves its updates and links with it. You review it first, and every change is recorded in the audit log.</div>' +
+        '<div style="margin-top:8px"><button class="btn sm" data-action="App.fixDuplicateIds">Review and fix</button></div></div>';
+    });
   }
 
   function renderSoa() {
@@ -17503,6 +17527,7 @@ function showModal(opts) {
       var m = /^TRN-(\d+)$/.exec(t.id || '');
       if (m) max = Math.max(max, Number(m[1]));
     });
+    if (Store && Store.idFloor) max = Math.max(max, Store.idFloor('TRN-'));
     return max + 1;
   }
 
@@ -17563,6 +17588,7 @@ function showModal(opts) {
       var m = /^ATT-(\d+)$/.exec(r.id || '');
       if (m) max = Math.max(max, Number(m[1]));
     });
+    if (Store && Store.idFloor) max = Math.max(max, Store.idFloor('ATT-'));
     return max + 1;
   }
 
@@ -18286,8 +18312,14 @@ function showModal(opts) {
       '<p class="src" style="margin:4px 0 0">A risk links to this asset through its \u201cAssets affected\u201d field.</p></div>';
   }
   function nextRegId(list, prefix) {
-    var max = (list || []).reduce(function (m, x) { var n = parseInt(String(x.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
-    return prefix + String(max + 1).padStart(3, '0');
+    return prefix + String(regMax(list, prefix) + 1).padStart(3, '0');
+  }
+  /* The highest number used in a register: what this window holds, and
+     what SharePoint held when last read (Store.idFloor). A window open
+     since morning no longer hands out a number another window has
+     saved since (MineGuard, 6 Dec 2026; 1.245.0). */
+  function regMax(list, prefix) {
+    return window.CheckpointLib.maxRefNum(list, Store && Store.idFloor ? Store.idFloor(prefix) : 0);
   }
 
   /* ================= Legal & regulatory register (A.5.31) ================= */
@@ -18706,7 +18738,7 @@ function showModal(opts) {
   }
 
   function nextAnswerId() {
-    var max = (S.answers || []).reduce(function (m, a) { var n = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+    var max = regMax(S.answers, 'ANS-');
     return 'ANS-' + String(max + 1).padStart(3, '0');
   }
 
@@ -22792,7 +22824,7 @@ function showModal(opts) {
         validate: function (x) { return x.title ? null : 'Say what was asked for.'; }
       });
       if (!v) return;
-      var n = (S.auditRequests || []).reduce(function (m, r) { var k = parseInt(String(r.id).replace(/\D/g, ''), 10); return k > m ? k : m; }, 0) + 1;
+      var n = regMax(S.auditRequests, 'AR-') + 1;
       var r = { id: 'AR-' + String(n).padStart(3, '0'), title: v.title, request: v.request || '', requestedBy: v.requestedBy || '', requested: window.CheckpointLib.todayStr(), due: v.due || '', owner: v.owner || '', status: 'Open', response: '', evidenceUrl: '', answered: '' };
       try { await Store.addAuditRequest(r); } catch (e) { warn(e); toastError('Could not save the request.'); return; }
       audit('Audit request logged', 'AuditRequest', r.id, '', r.title + (r.owner ? ' (to ' + r.owner + ')' : ''));
@@ -23724,7 +23756,8 @@ function showModal(opts) {
       });
       if (plan.error) { errEl.textContent = plan.error; toast(esc(plan.error)); return; }
       errEl.textContent = '';
-      var maxA = S.actions.reduce(function (m, a) { var n = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+      try { await Store.syncIds(['Risks', 'Actions']); } catch (e) { /* the save itself still checks */ }
+      var maxA = regMax(S.actions, 'ACT-');
       var rid = nextRegId(S.risks, 'R-');
       var owner = document.getElementById('nrOwner').value.trim() || 'Unassigned';
       var actionLines = plan.actions;
@@ -23996,7 +24029,7 @@ function showModal(opts) {
           audit('Opportunity updated', 'Risk', o.id, before, o.L + '×' + o.I + ' ' + o.status + ' / ' + o.treat);
           toast('<b>' + o.id + '</b> updated');
         } else {
-          var maxO = (S.opportunities || []).reduce(function (m, x) { var n = parseInt(String(x.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+          var maxO = regMax(S.opportunities, 'O-');
           var nid = 'O-' + String(maxO + 1).padStart(3, '0');
           var today = window.CheckpointLib.todayStr();
           var who = (Graph.getAccount() && Graph.getAccount().name) || (Store.kind === 'demo' ? 'Demo user' : 'Practitioner');
@@ -24749,7 +24782,7 @@ function showModal(opts) {
           log('<b>' + v.id + '</b> updated: ' + esc(v.name) + '.');
           toast('<b>' + v.id + '</b> updated');
         } else {
-          var maxV = (S.vendors || []).reduce(function (m, x) { var n = parseInt(String(x.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+          var maxV = regMax(S.vendors, 'VEN-');
           var nv = {
             id: 'VEN-' + String(maxV + 1).padStart(3, '0'), name: name,
             service: document.getElementById('vService').value.trim(),
@@ -25185,7 +25218,7 @@ function showModal(opts) {
           log('<b>' + a.id + '</b> updated: ' + esc(a.name) + '.');
           toast('<b>' + a.id + '</b> updated');
         } else {
-          var maxA = (S.aiSystems || []).reduce(function (m, x) { var n = parseInt(String(x.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+          var maxA = regMax(S.aiSystems, 'AI-');
           var na = {
             id: 'AI-' + String(maxA + 1).padStart(3, '0'), name: name,
             purpose: document.getElementById('aiPurpose').value.trim(),
@@ -26081,6 +26114,78 @@ function showModal(opts) {
     /* Puts back owners and SoA notes that were cleared without an audit
        entry (the posture scan bug fixed in 1.235.0), using the newest
        value the audit log holds. Never replaces a value that is there. */
+    /* Renumbers the later of two records that share an ID, and moves
+       each link (an update's action, a risk's actions...) to the
+       record the person confirms it belongs to. Audit-logged. */
+    fixDuplicateIds: async function () {
+      var L = window.CheckpointLib;
+      var keys = L.findDuplicateIds(S).map(function (g) { return Store.ID_LISTS ? (Store.ID_LISTS[g.key] || {}).list : null; }).filter(Boolean);
+      busy(true);
+      try { if (keys.length) await Store.syncIds(keys); } catch (e) { warn(e); }
+      busy(false);
+      var plan = L.duplicateRepairPlan(S, Store.idFloors ? Store.idFloors() : {});
+      if (!plan.renumber.length) { toast('No records share an ID.'); renderDupIds(); return; }
+      var refFields = plan.refs.map(function (r, i) {
+        return {
+          id: 'r' + i, type: 'select', value: String(r.pick),
+          label: r.recId + (r.recTitle ? ' (' + r.recTitle + ')' : '') + ' links to ' + r.id + (r.sure ? '' : ' (please check)') + '. It belongs to:',
+          options: r.options.map(function (o, k) { return { value: String(k), label: o.id + (k ? ' (renumbered from ' + r.id + ')' : '') + (o.title ? ': ' + o.title : '') }; })
+        };
+      });
+      var vals = await showModal({
+        title: 'Fix duplicate IDs',
+        message: 'Close any other Checkpoint windows first, including an AI agent\'s browser. Each later record below gets the next free number. The first record keeps its ID.' +
+          (plan.refs.length ? ' Then check which record each link belongs to. Checkpoint has suggested one from when each record was made.' : '') +
+          ' Every change is recorded in the audit log.',
+        table: { header: ['Register', 'Now', 'Becomes', 'Record', 'Keeps the ID'], rows: plan.renumber.map(function (x) { return [x.label, x.oldId, x.newId, x.title, x.firstTitle]; }) },
+        fields: refFields,
+        confirmText: 'Fix ' + plan.renumber.length + ' record' + (plan.renumber.length === 1 ? '' : 's'),
+        cancelText: 'Not now'
+      });
+      if (!vals) return;
+      busy(true);
+      var done = 0, moved = 0, failed = [];
+      for (var i = 0; i < plan.renumber.length; i++) {
+        var x = plan.renumber[i];
+        try { await Store.renumberRecord(x.key, x.rec, x.newId); }
+        catch (e) { warn(e); failed.push(x.oldId + ' (' + (e && e.message ? e.message : 'not saved') + ')'); continue; }
+        audit('Duplicate ID renumbered', x.label, x.newId, x.oldId, x.newId + ': ' + (x.title || '(untitled)') + '. Shared ' + x.oldId + ' with "' + (x.firstTitle || '(untitled)') + '", which keeps it.');
+        done++;
+      }
+      var renumbered = {};
+      plan.renumber.forEach(function (x) { if (x.rec.id === x.newId) renumbered[x.newId] = true; });
+      var dirty = [];
+      plan.refs.forEach(function (r, i) {
+        var k = parseInt(vals['r' + i], 10) || 0;
+        var to = r.options[k] && r.options[k].id;
+        if (!to || to === r.id || !renumbered[to]) return;
+        if (r.key === 'actionUpdates' || r.key === 'ticketLinks') { dirty.push({ r: r, to: to }); return; }
+        if (r.many) r.rec[r.field][r.index] = to; else r.rec[r.field] = to;
+        if (!dirty.some(function (d) { return d.rec === r.rec; })) dirty.push({ rec: r.rec, key: r.key });
+        audit('Link moved to renumbered record', (L.DUP_REGISTERS.find(function (g) { return g.key === r.key; }) || {}).label || r.key, r.rec.id, r.id, to + ' (duplicate ID repair)');
+        moved++;
+      });
+      for (var j = 0; j < dirty.length; j++) {
+        var d = dirty[j];
+        try {
+          if (d.r) {
+            if (d.r.key === 'actionUpdates') await Store.relinkActionUpdate(d.r.rec, d.to); else await Store.relinkTicketLink(d.r.rec, d.to);
+            audit('Link moved to renumbered record', d.r.key === 'actionUpdates' ? 'Action update' : 'Ticket link', d.r.rec.id, d.r.id, d.to + ' (duplicate ID repair)');
+            moved++;
+          } else if (d.key === 'actions') await Store.updateAction(d.rec);
+          else if (d.key === 'risks' || d.key === 'opportunities') await Store.updateRisk(d.rec);
+          else if (d.key === 'incidents') await Store.updateIncident(d.rec);
+          else if (d.key === 'audits') await Store.updateAudit(d.rec);
+          else if (d.key === 'vendors') await Store.updateVendor(d.rec);
+        } catch (e) { warn(e); failed.push((d.rec || d.r.rec).id + ' link (' + (e && e.message ? e.message : 'not saved') + ')'); }
+      }
+      busy(false);
+      if (done) log('<b>' + done + '</b> duplicate record ID' + (done === 1 ? '' : 's') + ' renumbered, ' + moved + ' link' + (moved === 1 ? '' : 's') + ' moved.');
+      renderAll();
+      if (failed.length) await showModal({ title: 'Some changes were not saved', message: done + ' renumbered, ' + moved + ' links moved. Not saved:\n' + failed.slice(0, 10).join('\n') + '\n\nReload Checkpoint and choose Review and fix again.', confirmText: 'Close', cancelText: 'Cancel' });
+      else toast('<b>' + done + '</b> record' + (done === 1 ? '' : 's') + ' renumbered and ' + moved + ' link' + (moved === 1 ? '' : 's') + ' moved. Each change is in the audit log.');
+    },
+
     restoreFromAuditLog: async function () {
       var list = auditRestoreCandidatesNow();
       if (!list.length) { toast('Nothing to restore. Every owner and SoA note matches the audit log.'); renderSoa(); return; }
@@ -28684,13 +28789,13 @@ function showModal(opts) {
       busy(true);
       var n = 0;
       for (var i = 0; i < todo.length; i++) {
-        var maxA = (S.audits || []).reduce(function (m, a) { var k = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, k); }, 0);
+        var maxA = regMax(S.audits, 'AUD-');
         var a = { id: 'AUD-' + String(maxA + 1).padStart(3, '0'), fw: 'iso27001', scope: todo[i].scope, auditor: v.auditor || 'Unassigned',
           planned: todo[i].planned, completed: '', status: 'Planned', summary: '', findingRefs: [] };
         try {
           await Store.addAudit(a); n++;
           audit('Internal audit scheduled', 'Audit', a.id, '', a.scope + ' \u2014 planned ' + a.planned + ' (risk-weighted plan)');
-          var maxC = (S.calendar || []).reduce(function (m, c) { var k = parseInt(String(c.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, k); }, 0);
+          var maxC = regMax(S.calendar, 'CAL-');
           await Store.addCalendarItem({ id: 'CAL-' + String(maxC + 1).padStart(3, '0'), title: 'Internal audit ' + a.id + ': ' + a.scope.replace(/: focus on .*$/, ''), category: 'Internal audit', freq: 'Once',
             nextDue: a.planned, lastCompleted: '', owner: (secReviewSetup() || {}).owner || v.auditor || '', notes: 'Scheduled from the risk-weighted audit plan (' + a.id + ')', status: 'Active' });
         } catch (e) { warn(e); }
@@ -28718,7 +28823,7 @@ function showModal(opts) {
       busy(true);
       var n = 0;
       for (var i = 0; i < plan.length; i++) {
-        var maxA = (S.audits || []).reduce(function (m, a) { var k = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, k); }, 0);
+        var maxA = regMax(S.audits, 'AUD-');
         var a = { id: 'AUD-' + String(maxA + 1).padStart(3, '0'), fw: auditFw, scope: plan[i].scope, auditor: ok.auditor || 'Unassigned',
           planned: plan[i].planned, completed: '', status: 'Planned', summary: '', findingRefs: [] };
         try { await Store.addAudit(a); n++; audit('Internal audit scheduled', 'Audit', a.id, '', a.scope + ' — planned ' + a.planned); }
@@ -28822,7 +28927,7 @@ function showModal(opts) {
         try {
           if (cal) { cal.title = w.title; cal.nextDue = w.nextDue; cal.status = 'Active'; await Store.updateCalendarItem(cal); }
           else {
-            var maxC = (S.calendar || []).reduce(function (m, c) { var n = parseInt(String(c.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+            var maxC = regMax(S.calendar, 'CAL-');
             await Store.addCalendarItem({ id: 'CAL-' + String(maxC + 1).padStart(3, '0'), title: w.title, category: 'External surveillance audit', freq: 'One-off',
               nextDue: w.nextDue, lastCompleted: '', owner: '', notes: 'Certification audit booking (' + w.marker + ')', status: 'Active' });
           }
@@ -28844,7 +28949,7 @@ function showModal(opts) {
     addAudit: async function () {
       var scope = document.getElementById('naAuditScope').value.trim();
       if (!scope) { toast('Enter a scope first'); return; }
-      var maxA = (S.audits || []).reduce(function (m, a) { var n = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+      var maxA = regMax(S.audits, 'AUD-');
       var a = {
         id: 'AUD-' + String(maxA + 1).padStart(3, '0'),
         fw: document.getElementById('naAuditFw').value,
@@ -28933,7 +29038,7 @@ function showModal(opts) {
       var pick = lib.filter(function (o) { return st.picked[o.key]; });
       if (!pick.length) return;
       if (!String(st.owner || '').trim()) { toast('Name an owner: Clause 6.2 expects each objective to be owned.'); document.getElementById('objLibOwner').focus(); return; }
-      var maxO = (S.objectives || []).reduce(function (m, o) { var k = parseInt(String(o.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, k); }, 0);
+      var maxO = regMax(S.objectives, 'OBJ-');
       busy(true);
       var n = 0;
       for (var i = 0; i < pick.length; i++) {
@@ -28950,7 +29055,7 @@ function showModal(opts) {
     addManualObjective: async function () {
       var title = document.getElementById('naObjTitle').value.trim();
       if (!title) { toast('Enter an objective first'); return; }
-      var maxO = (S.objectives || []).reduce(function (m, o) { var n = parseInt(String(o.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+      var maxO = regMax(S.objectives, 'OBJ-');
       var o = {
         id: 'OBJ-' + String(maxO + 1).padStart(3, '0'),
         title: title,
@@ -29552,7 +29657,7 @@ function showModal(opts) {
       if (essCalItem()) { toast('The re-assessment is already on the calendar.'); return; }
       var L = window.CheckpointLib, stale = L.essentialsStale(essModel(), essRatings(), essTodayIso(), essReviewMonths());
       var nextDue = stale.length ? daysFrom(30) : L.addDaysIso(essTodayIso(), 365);
-      var maxC = (S.calendar || []).reduce(function (m, c) { var n = parseInt(String(c.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+      var maxC = regMax(S.calendar, 'CAL-');
       var item = { id: 'CAL-' + String(maxC + 1).padStart(3, '0'), title: 'ASD Essentials re-assessment', category: ESS_CAL_CATEGORY, freq: 'Annual', nextDue: nextDue,
         lastCompleted: '', owner: myDisplayName() || '', notes: 'Review every ASD Essentials rating that is due, starting with phase 1.', status: 'Active' };
       try { await Store.addCalendarItem(item); } catch (e) { warn(e); toast('Could not add the calendar item.'); return; }
@@ -30411,7 +30516,7 @@ function showModal(opts) {
       busy(true);
       var ids = [a.id].concat(auditSiblings(a.id).map(function (x) { return x.id; }));
       for (var i = 0; i < fws.length; i++) {
-        var maxA = (S.audits || []).reduce(function (m, x) { var n = parseInt(String(x.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+        var maxA = regMax(S.audits, 'AUD-');
         var b = { id: 'AUD-' + String(maxA + 1).padStart(3, '0'), fw: fws[i], scope: a.scope, auditor: a.auditor, planned: a.planned, completed: '', status: 'Planned', summary: '', findingRefs: [] };
         try { await Store.addAudit(b); ids.push(b.id); audit('Internal audit scheduled', 'Audit', b.id, '', b.scope + ' \u2014 planned ' + b.planned + ', integrated with ' + a.id); } catch (e) { warn(e); }
       }
@@ -30490,7 +30595,7 @@ function showModal(opts) {
     addIncident: async function () {
       var title = document.getElementById('naIncTitle').value.trim();
       if (!title) { toast('Describe what happened first'); return; }
-      var maxN = (S.incidents || []).reduce(function (m, n) { var x = parseInt(String(n.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, x); }, 0);
+      var maxN = regMax(S.incidents, 'INC-');
       var detected = document.getElementById('naIncDetected').value || window.CheckpointLib.todayStr();
       var isPrivacyBreach = document.getElementById('naIncPrivacy').value === 'yes';
       var n = {
@@ -31377,7 +31482,7 @@ function showModal(opts) {
       var reviewId = '', reviewFull = null;
       var covered = a.items.map(function (i) { return i.key; }).concat(a.quietKeys || []);
       if (a.kind === 'mr') {
-        var maxR = (S.reviews || []).reduce(function (m, r) { var q = parseInt(String(r.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, q); }, 0);
+        var maxR = regMax(S.reviews, 'MR-');
         var auto = App.autoReviewInputs();
         var itemOf = { priorActions: ['actions', 'escalations'], issues: ['issues'], interestedParties: ['context'], performance: ['incidents', 'posture', 'audits', 'objectives'], feedback: ['context'], riskStatus: ['risks'], improvement: ['decisions'] };
         var inputNotes = {};
@@ -31436,7 +31541,7 @@ function showModal(opts) {
       var missing = L.mrReadiness(d);
       if (missing.length) { toast('Still to do: ' + esc(missing[0])); App.mrStep(4); return; }
       var today = window.CheckpointLib.todayStr();
-      var maxR = (S.reviews || []).reduce(function (m, r) { var n = parseInt(String(r.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+      var maxR = regMax(S.reviews, 'MR-');
       var id = 'MR-' + String(maxR + 1).padStart(3, '0');
       busy(true);
       var raised = [];
@@ -31519,7 +31624,7 @@ function showModal(opts) {
     addCalItem: async function () {
       var title = document.getElementById('naCalTitle').value.trim();
       if (!title) { toast('Enter an activity title first'); return; }
-      var maxC = (S.calendar || []).reduce(function (m, c) { var n = parseInt(String(c.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+      var maxC = regMax(S.calendar, 'CAL-');
       var c = {
         id: 'CAL-' + String(maxC + 1).padStart(3, '0'),
         title: title,
@@ -31685,7 +31790,7 @@ function showModal(opts) {
       busy(true);
       await saveAuditorEntries(list);
       var marker = 'auditor:' + v.email.trim().toLowerCase();
-      var maxC = (S.calendar || []).reduce(function (m, c) { var n = parseInt(String(c.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+      var maxC = regMax(S.calendar, 'CAL-');
       var existing = (S.calendar || []).find(function (c) { return (c.notes || '').indexOf(marker) !== -1; });
       try {
         if (existing) { existing.nextDue = v.to; existing.status = 'Active'; await Store.updateCalendarItem(existing); }
@@ -31794,7 +31899,7 @@ function showModal(opts) {
         validate: function (x) { return String(x.owner || '').trim() ? null : 'Name an owner — Clause 6.2 expects each objective to be owned.'; }
       });
       if (!v) return;
-      var maxO = (S.objectives || []).reduce(function (m, o) { var n = parseInt(String(o.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+      var maxO = regMax(S.objectives, 'OBJ-');
       busy(true);
       var n = 0;
       for (var i = 0; i < sugg.length; i++) {
@@ -31821,7 +31926,7 @@ function showModal(opts) {
         validate: function (x) { return String(x.owner || '').trim() ? null : 'Name an owner — Clause 6.1.1 expects each to be owned.'; }
       });
       if (!v) return;
-      var maxO = (S.opportunities || []).reduce(function (m, x) { var k = parseInt(String(x.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, k); }, 0);
+      var maxO = regMax(S.opportunities, 'O-');
       var today = window.CheckpointLib.todayStr();
       var who = (Graph.getAccount() && Graph.getAccount().name) || (Store.kind === 'demo' ? 'Demo user' : 'Practitioner');
       busy(true);
@@ -31898,7 +32003,7 @@ function showModal(opts) {
       busy(true);
       var n = 0;
       for (var i = 0; i < plan.length; i++) {
-        var maxA = (S.audits || []).reduce(function (m, a) { var k = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, k); }, 0);
+        var maxA = regMax(S.audits, 'AUD-');
         var a = { id: 'AUD-' + String(maxA + 1).padStart(3, '0'), fw: plan[i].fw, scope: plan[i].scope, auditor: (v.auditor || '').trim() || 'Unassigned',
           planned: plan[i].planned, completed: '', status: 'Planned', summary: '', findingRefs: [] };
         try { await Store.addAudit(a); n++; audit('Internal audit scheduled', 'Audit', a.id, '', a.scope + ' — planned ' + a.planned); }
@@ -31938,7 +32043,7 @@ function showModal(opts) {
         confirmText: 'Schedule ' + plan.length + ' activit' + (plan.length === 1 ? 'y' : 'ies')
       });
       if (!vals) return;
-      var maxC = (S.calendar || []).reduce(function (m, c) { var n = parseInt(String(c.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+      var maxC = regMax(S.calendar, 'CAL-');
       busy(true);
       var added = 0;
       for (var i = 0; i < plan.length; i++) {
@@ -33883,6 +33988,7 @@ function showModal(opts) {
       if (!rows.length) { toast('Nothing to import'); return; }
 
       busy(true);
+      try { await Store.syncIds([{ risks: 'Risks', actions: 'Actions', vendors: 'Vendors', assets: 'Assets' }[reg.key]].filter(Boolean)); } catch (e) { /* each save still checks */ }
       var added = [], failed = [], base = reg.maxId();
       for (var i = 0; i < rows.length; i++) {
         try { added.push(await reg.apply(rows[i].rec, added.length, base)); }
@@ -36603,8 +36709,13 @@ function showModal(opts) {
        yet, or an <a> — disabled has no effect on anchors). Still just
        UX: see the READONLY comment near the top of this file. */
     if (READONLY && isMutatingAction(el.dataset.action)) { toast('Read-only access — ask a practitioner to make this change.'); return; }
+    /* About to change something: check which numbers SharePoint holds
+       now, in the background, so a new record takes the next free one
+       even if another window saved since this one opened (1.245.0). */
+    if (S && Store && Store.syncIdsSoon && (isMutatingAction(el.dataset.action) || HIDE_ACTIONS.has(String(el.dataset.action).slice(4)))) Store.syncIdsSoon();
     runAction(fn, el.dataset.id);
   });
+  window.addEventListener('focus', function () { if (S && Store && Store.syncIdsSoon) Store.syncIdsSoon(); });
 
   /* mousedown, not click — search results must select before the
      search input's blur handler closes the results dropdown */
