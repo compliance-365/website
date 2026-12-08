@@ -15242,7 +15242,7 @@ function showModal(opts) {
       if ((b.results[key] || {}).r) continue;
       b.results[key] = Object.assign({}, b.results[key] || {}, { r: r.r, note: r.note || '', by: r.by || '', date: r.date || '', ref: r.ref || '', shared: a.id });
       try { await Store.updateAudit(b); n++; } catch (e) { warn(e); continue; }
-      audit('Audit result recorded', 'Audit', b.id, '', r.r + ' for ' + key.replace('|', ' ') + ' (shared from ' + a.id + ')');
+      audit('Audit result recorded', 'Audit', b.id, '', r.r + ' for ' + key.replace(/\|/g, ' ') + ' (shared from ' + a.id + ')');
     }
     return n;
   }
@@ -30755,7 +30755,7 @@ function showModal(opts) {
       r.note = (String(r.note || '').trim() ? r.note + ' ' : '') + r.iv.note;
       if (!r.iv.s) delete r.iv;
       try { await Store.updateAudit(a); } catch (e) { warn(e); }
-      audit('Audit note changed', 'Audit', a.id, key.replace('|', ' ') + ': ' + prevNote.slice(0, 200), r.note.slice(0, 200) + ' (from interview)');
+      audit('Audit note changed', 'Audit', a.id, key.replace(/\|/g, ' ') + ': ' + prevNote.slice(0, 200), r.note.slice(0, 200) + ' (from interview)');
       App.conductAudit(a.id);
     },
     dismissInterviewDraft: async function (ref) {
@@ -30818,7 +30818,7 @@ function showModal(opts) {
         else { delete r.r; delete r.auto; }
       }
       try { await Store.updateAudit(a); } catch (e) { warn(e); }
-      if (prevResult !== ((a.results[key] && a.results[key].r) || '')) audit('Audit result recorded', 'Audit', a.id, prevResult ? prevResult + ' for ' + key.replace('|', ' ') : '', ((a.results[key] && a.results[key].r) || 'cleared') + ' for ' + key.replace('|', ' '));
+      if (prevResult !== ((a.results[key] && a.results[key].r) || '')) audit('Audit result recorded', 'Audit', a.id, prevResult ? prevResult + ' for ' + key.replace(/\|/g, ' ') : '', ((a.results[key] && a.results[key].r) || 'cleared') + ' for ' + key.replace(/\|/g, ' '));
       if (value) { var shared = await shareIntegratedResult(a, key); if (shared) toast('Clause ' + key.split('|')[1] + ' recorded in ' + shared + ' integrated audit' + (shared === 1 ? '' : 's') + ' too'); }
       App.conductAudit(a.id);
     },
@@ -30832,7 +30832,7 @@ function showModal(opts) {
       a.results[key] = Object.assign({}, a.results[key] || {}, { note: String(value || '').trim() });
       if (prevNote === a.results[key].note) return;
       try { await Store.updateAudit(a); } catch (e) { warn(e); }
-      audit('Audit note changed', 'Audit', a.id, key.replace('|', ' ') + ': ' + prevNote.slice(0, 200), a.results[key].note.slice(0, 200));
+      audit('Audit note changed', 'Audit', a.id, key.replace(/\|/g, ' ') + ': ' + prevNote.slice(0, 200), a.results[key].note.slice(0, 200));
     },
 
     /* Raise a finding straight from an internal audit — creates the
