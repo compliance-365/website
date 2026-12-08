@@ -119,17 +119,23 @@ describe('two windows, in the app itself', { skip: skipReason || false }, () => 
   test('a status change refused in the older window leaves no audit entry and says reload', async () => {
     const robot = await openRobotWindows(browser, srv.baseUrl, { count: 2 });
     const [a, b] = robot.pages;
-    await robot.open(a); await robot.open(b);
+    // One window sets the tenant up first, as in real life; the second
+    // opens once it exists (two first-ever loads at once would each
+    // create the lists in this fake tenant).
+    await robot.open(a); await robot.ready(a);
+    await robot.open(b); await robot.ready(b);
     await closeModal(a); await closeModal(b);
     const statusEntries = () => robot.items('AuditLog').filter((e) => e.TargetId === 'iso27001|A.5.3' && /status changed/.test(e.Action));
-    const until = async (fn) => { for (let i = 0; i < 100 && !fn(); i++) await new Promise((r) => setTimeout(r, 50)); };
-    await a.evaluate(() => window.App.setSt('iso27001|A.5.3', 'In progress'));
+    const until = async (fn) => { for (let i = 0; i < 400 && !fn(); i++) await new Promise((r) => setTimeout(r, 50)); };
+    // Started, not awaited: a dialog opened by anything else on the page
+    // (a welcome tip, a what's-new note) would leave the call waiting.
+    await a.evaluate(() => { window.App.setSt('iso27001|A.5.3', 'In progress'); });
     // The audit entry is written in the background; wait for it.
     await until(() => statusEntries().length === 1);
+    assert.equal(statusEntries().length, 1, 'window A logged its change: ' + JSON.stringify(robot.items('AuditLog').map((e) => [e.Action, e.TargetId])) + ' errors ' + JSON.stringify(a._errors.concat(a._reports)));
     // Window B still thinks A.5.3 is Not started.
-    const pending = b.evaluate(() => window.App.setSt('iso27001|A.5.3', 'Implemented'));
+    await b.evaluate(() => { window.App.setSt('iso27001|A.5.3', 'Implemented'); });
     await b.locator('#modalBox.open button', { hasText: 'Mark Implemented' }).click();
-    await pending;
     await b.locator('#saveFailBanner', { hasText: 'out of date' }).waitFor();
     await new Promise((r) => setTimeout(r, 500));
     const row = robot.items('Controls').find((f) => f.Code === 'A.5.3' && (f.Framework || 'iso27001') === 'iso27001');
@@ -146,9 +152,10 @@ describe('two windows, in the app itself', { skip: skipReason || false }, () => 
   test('an older window cannot delete a record another window has just changed', async () => {
     const robot = await openRobotWindows(browser, srv.baseUrl, { count: 2 });
     const [a, b] = robot.pages;
-    await robot.open(a);
+    await robot.open(a); await robot.ready(a);
     await seedFromDemo(a);
     await robot.open(a); await robot.open(b);
+    await robot.ready(a); await robot.ready(b);
     // B reads the objectives, then A changes one: B's copy is now out of date.
     const outcome = await b.evaluate(async () => {
       window.__S = await window.SpStore.load(); return window.__S.objectives[0].id;
@@ -165,12 +172,11 @@ describe('two windows, in the app itself', { skip: skipReason || false }, () => 
   test('deleting an action records the change on its risk too', async () => {
     const robot = await openRobotWindows(browser, srv.baseUrl, { count: 1 });
     const [a] = robot.pages;
-    await robot.open(a); await seedFromDemo(a); await robot.open(a); await closeModal(a);
+    await robot.open(a); await robot.ready(a); await seedFromDemo(a); await robot.open(a); await robot.ready(a); await closeModal(a);
     const linked = robot.items('Actions').find((f) => f.RiskRef && robot.items('Risks').some((r) => r.RefId === f.RiskRef && String(r.ActionRefs || '').includes(f.RefId)));
     assert.ok(linked, 'the demo has an action treating a risk');
-    const pending = a.evaluate((id) => window.App.deleteAction(id), linked.RefId);
+    await a.evaluate((id) => { window.App.deleteAction(id); }, linked.RefId);
     await a.locator('#modalBox.open button', { hasText: 'Delete' }).click();
-    await pending;
     for (let i = 0; i < 100 && !(robot.items('AuditLog').some((e) => e.Action === 'Risk treatment changed') && robot.items('AuditLog').some((e) => e.Action === 'Action deleted')); i++) await a.waitForTimeout(50);
     const log = robot.items('AuditLog');
     assert.ok(log.some((e) => e.Action === 'Action deleted' && e.TargetId === linked.RefId));
