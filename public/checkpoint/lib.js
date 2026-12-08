@@ -7597,7 +7597,12 @@
     'Directory.Read.All', 'IdentityRiskyUser.Read.All', 'AccessReview.Read.All',
     'DeviceManagementManagedDevices.Read.All', 'DeviceManagementConfiguration.Read.All',
     'SecurityEvents.Read.All', 'Sites.Selected', 'SecurityIncident.Read.All',
-    'SubjectRightsRequest.Read.All', 'LifecycleWorkflows.Read.All'
+    'SubjectRightsRequest.Read.All', 'LifecycleWorkflows.Read.All',
+    /* Missing from this list (but in README.md's table and the one-click
+       setup) until 1.248.0, so a monitor set up by hand from the in-app
+       steps could not read sign-in or audit logs, and four checks went
+       Manual on every scheduled scan (MineGuard, 8 Dec 2026). */
+    'AuditLog.Read.All'
   ];
 
   /* The exact HTTP request (README.md §3) a tenant admin runs once, from
@@ -7698,7 +7703,7 @@
      permissions given to the monitor's managed identity: the app
      registration list plus AuditLog.Read.All (README.md §2 table), which
      the sign-in and audit-log checks need. */
-  var MONITOR_SETUP_ROLES = MONITOR_APP_PERMISSIONS.concat(['AuditLog.Read.All']);
+  var MONITOR_SETUP_ROLES = MONITOR_APP_PERMISSIONS.slice();
   var MONITOR_REGIONS = [
     { value: 'australiaeast', label: 'Australia East (Sydney)' },
     { value: 'australiasoutheast', label: 'Australia Southeast (Melbourne)' },

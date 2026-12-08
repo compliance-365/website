@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.248.0',
+    date: '2026-12-08',
+    entries: [
+      'Fixed: Audit log \u203a \u201cFind changes with no audit entry\u201d could stop straight away with \u201cCannot read properties of null (reading \u2018controls\u2019)\u201d. It now checks the controls and clauses this window has loaded.',
+      'Fixed: the scheduled monitor\u2019s set-up steps listed the Microsoft Graph permissions to grant without AuditLog.Read.All. A monitor set up from those steps could not read sign-in or audit logs, so four checks showed \u201cManual\u201d after every scheduled scan. If your monitor was set up by hand, add the AuditLog.Read.All application permission to its app registration and grant admin consent.',
+      'The scheduled monitor now marks a check for a feature your licences don\u2019t include (for example Entra ID P2 or Microsoft Purview) as Manual, the same as a scan from the browser, instead of Review. A check no longer flips between the two depending on which scan ran last.'
+    ]
+  },
+  {
     version: '1.247.0',
     date: '2026-12-08',
     entries: [

@@ -4875,17 +4875,22 @@ window.SpStore = (function () {
     },
     deleteObjective: async function (o) {
       await deleteRow('Objectives', o._sp, o.id || o.name || null);
-      S.objectives = (S.objectives || []).filter(function (x) { return x !== o; });
+      if (S) S.objectives = (S.objectives || []).filter(function (x) { return x !== o; });
     },
     /* SharePoint's saved versions of every control and clause row, for
        "Changes with no audit entry" (lib unloggedFieldChanges, 1.246.0).
        Read-only. Returns [{ key, kind, title, versions: [{ at, by,
        fields }] }]; a row whose history can't be read is listed in
        `unreadable`. onProgress(done, total) is optional. */
-    rowVersions: async function (onProgress) {
+    rowVersions: async function (state, onProgress) {
+      /* The records come from the caller (the window's own registers),
+         not this store's copy: MineGuard's 1.247.0 session had no copy
+         here and the check failed with "reading 'controls'" (1.248.0). */
+      if (typeof state === 'function') { onProgress = state; state = null; }
+      var src = state || S || {};
       var jobs = [];
-      (S.controls || []).forEach(function (c) { if (c._sp) jobs.push({ list: 'Controls', id: c._sp, key: (c.fw || 'iso27001') + '|' + c.id, kind: 'Control', title: c.t || '' }); });
-      (S.clauses || []).forEach(function (c) { if (c._sp) jobs.push({ list: 'Clauses', id: c._sp, key: (c.fw && c.fw !== 'iso27001' ? c.fw + ' ' : '') + 'Clause ' + c.id, kind: 'Clause', title: c.t || '' }); });
+      (src.controls || []).forEach(function (c) { if (c._sp) jobs.push({ list: 'Controls', id: c._sp, key: (c.fw || 'iso27001') + '|' + c.id, kind: 'Control', title: c.t || '' }); });
+      (src.clauses || []).forEach(function (c) { if (c._sp) jobs.push({ list: 'Clauses', id: c._sp, key: (c.fw && c.fw !== 'iso27001' ? c.fw + ' ' : '') + 'Clause ' + c.id, kind: 'Clause', title: c.t || '' }); });
       var out = [], unreadable = [], next = 0, done = 0;
       async function one(j) {
         var base = '/sites/' + siteId + '/lists/' + lists[j.list] + '/items/' + j.id + '/versions';
