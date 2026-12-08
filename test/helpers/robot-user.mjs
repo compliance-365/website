@@ -20,7 +20,7 @@
 //               audit entry saying so
 //
 // The run is driven by a seed, so a failure can be replayed exactly:
-//   ROBOT_SEED=1234 npm test -- test/robot-user-1247.test.mjs
+//   ROBOT_SEED=1234 ROBOT_STEPS=400 npm run test:robot
 import { fakeTenant } from './two-windows.mjs';
 import CheckpointLib from '../../public/checkpoint/lib.js';
 import { readFileSync } from 'node:fs';
