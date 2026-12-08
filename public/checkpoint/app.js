@@ -1025,7 +1025,7 @@ function showModal(opts) {
     'launchCampaign', 'remindCampaign', 'assignTraining', 'remindTraining', 'assignInductionTraining',
     'emailStatusUpdate', 'addAudit', 'completeAudit', 'raiseAuditFinding', 'acceptAuditSuggestion', 'acceptAuditConforms', 'requestAuditEvidence', 'sendAuditInvites', 'useRetestAsEffectiveness', 'checkAccounts', 'expectAccount', 'startAccessReview', 'decideAccess', 'acceptAccessSuggestions', 'confirmAccessAll', 'sendAccessReview', 'finishAccessReview', 'cancelAccessReview', 'recordRestoreTest', 'editRestoreSets', 'fileChangeSample', 'removeCopiedEvidence', 'phishFollowUp', 'chooseReviewGroups', 'planIntegratedAudit', 'auditInterviewRecap', 'useInterviewNote', 'dismissInterviewDraft', 'recordReview', 'mrSave', 'mrField', 'mrVerdict', 'mrAddAction', 'mrRemoveAction', 'mrToggleSignOff', 'mrSaveDraft', 'mrDiscard', 'signOffReview',
     'recordCertificate', 'recordCertAudit', 'raiseCertFinding', 'planInternalAudits',
-    'addManualObjective', 'editObjective', 'addLibraryObjectives',
+    'addManualObjective', 'editObjective', 'deleteObjective', 'addLibraryObjectives', 'logUnloggedChanges',
     /* Approving writes to the Answer library; AI drafting is gated for
        the same reason aiInterpretEvidence is. Matching evidence and
        exporting are read-only and open to a Viewer. */
@@ -2060,7 +2060,8 @@ function showModal(opts) {
      audit()/log(). */
   async function captureAutoEvidence(raw, today) {
     if (!raw || Store.kind !== 'sharepoint') return;
-    var ids = Object.keys(raw);
+    var ids = Object.keys(raw), captured = [];
+    /* 1. One dated, hashed file per check, as before. */
     for (var i = 0; i < ids.length; i++) {
       var id = ids[i];
       var result = S.lastResults ? S.lastResults[id] : undefined;
@@ -2080,48 +2081,115 @@ function showModal(opts) {
         var file = new File([json], filename, { type: 'application/json' });
         /* The same JSON also goes onto the file's DocEvidenceJson column
            (extraFields, not meta) — App.viewEvidence() reads it back
-           from there. Graph's /content endpoint (what reading the file
-           itself back would require) redirects to a storage URL with no
-           CORS grant for this app's origin, so it can never be fetched
-           from the browser — a normal field read doesn't have that
-           problem. The uploaded FILE remains the durable, hashed
-           evidence artifact either way; this is purely so it can be
-           previewed in-app without ever leaving Checkpoint. */
+           from there. Graph's /content endpoint redirects to a storage
+           URL with no CORS grant for this app's origin, so the file
+           itself can't be read from the browser. The uploaded FILE is
+           the durable, hashed evidence either way. */
         var uploaded = await Store.uploadDocument(file, 'Auto-evidence', null, { DocEvidenceJson: json });
-
-        var hashBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(json));
-        var hashHex = Array.prototype.map.call(new Uint8Array(hashBuf), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+        var hashHex = await sha256Hex(json);
         audit('Auto-evidence captured', 'Document', filename, '', 'sha256:' + hashHex);
-
-        var targets = controlsForCheck(id);
-        for (var j = 0; j < targets.length; j++) {
-          var c = targets[j];
-          /* A human's own link is never touched. A link the evidence-folder
-             sync made is not a human's: scan evidence replaces it so the
-             control keeps re-verifying itself every scan, and the folder
-             still shows beside it in the SoA. */
-          if (c.evidenceUrl && c.verifiedBy !== AUTO_EVIDENCE_TAG && !isEvidenceFolderUrl(c.evidenceUrl)) continue;
-          /* Only the evidence link, Last verified and Verified by change,
-             and Store.updateControl() sends only those, so an owner or
-             SoA note is never written back from an older copy. Every
-             change is in the audit log (1.235.0: it was not). */
-          var key = c.fw + '|' + c.id;
-          var prev = { evidenceUrl: c.evidenceUrl, verified: c.verified, verifiedBy: c.verifiedBy };
-          if (prev.evidenceUrl === uploaded.url && prev.verified === today && prev.verifiedBy === AUTO_EVIDENCE_TAG) continue;
-          c.evidenceUrl = uploaded.url;
-          c.verifiedBy = AUTO_EVIDENCE_TAG;
-          c.verified = today;
-          try { await Store.updateControl(c); } catch (e2) {
-            c.evidenceUrl = prev.evidenceUrl; c.verified = prev.verified; c.verifiedBy = prev.verifiedBy;
-            warn(e2); continue;
-          }
-          if (prev.evidenceUrl !== c.evidenceUrl) audit('Evidence link changed', 'Control', key, prev.evidenceUrl || '(none)', c.evidenceUrl + ' (posture scan, ' + id + ')');
-          audit('Control verified', 'Control', key, (prev.verified || 'never verified') + (prev.verifiedBy ? ' by ' + prev.verifiedBy : ''), today + ' by ' + AUTO_EVIDENCE_TAG);
-        }
+        captured.push({ checkId: id, label: content.label, result: result, note: content.note || '', url: uploaded.url, file: filename, sha256: hashHex });
       } catch (e) {
         console.error('Auto-evidence capture failed for ' + id + ':', e);
       }
     }
+    /* 2. One record per control listing every check behind it, linked
+       once, with one audit entry (1.246.0). Each check used to write its
+       own file over the control's link in turn, so only the last check
+       survived (A.8.5 changed six times in 30 seconds at MineGuard on
+       8 Dec 2026) and every check after the first logged another
+       identical "Control verified". Controls with the same checks share
+       one record. */
+    var groups = window.CheckpointLib.scanEvidenceGroups(captured, function (checkId) {
+      return controlsForCheck(checkId).map(function (c) { return c.fw + '|' + c.id; });
+    });
+    for (var g = 0; g < groups.length; g++) {
+      var grp = groups[g];
+      var targets = grp.controls.map(function (key) {
+        var parts = key.split('|');
+        return S.controls.find(function (x) { return x.fw === parts[0] && x.id === parts[1]; });
+      }).filter(function (c) {
+        /* A human's own link is never touched. A link the evidence-folder
+           sync made is not a human's: scan evidence replaces it so the
+           control keeps re-verifying itself every scan, and the folder
+           still shows beside it in the SoA. */
+        return c && !(c.evidenceUrl && c.verifiedBy !== AUTO_EVIDENCE_TAG && !isEvidenceFolderUrl(c.evidenceUrl));
+      });
+      if (!targets.length) continue;
+      var recUrl;
+      try {
+        var record = {
+          kind: 'posture-scan-control-record',
+          generatedAt: new Date().toISOString(),
+          scanDate: today,
+          controls: grp.controls,
+          checks: grp.checks.map(function (c) { return { checkId: c.checkId, label: c.label, result: c.result, note: c.note, file: c.file, url: c.url, sha256: c.sha256 }; })
+        };
+        var recJson = JSON.stringify(record, null, 2);
+        var recName = 'posture-scan-' + today + '-' + (await sha256Hex(grp.checkIds.join('+'))).slice(0, 8) + '.json';
+        var recUp = await Store.uploadDocument(new File([recJson], recName, { type: 'application/json' }), 'Auto-evidence', null, { DocEvidenceJson: recJson });
+        recUrl = recUp.url;
+        audit('Auto-evidence captured', 'Document', recName, '', 'sha256:' + (await sha256Hex(recJson)) + ' (record of ' + grp.checkIds.length + ' check' + (grp.checkIds.length === 1 ? '' : 's') + ': ' + grp.checkIds.join(', ') + ')');
+      } catch (e) {
+        console.error('Auto-evidence record failed for ' + grp.checkIds.join('+') + ':', e);
+        continue;
+      }
+      var checkNames = grp.checks.map(function (c) { return c.label; }).join('; ');
+      for (var j = 0; j < targets.length; j++) {
+        var c = targets[j];
+        var key = c.fw + '|' + c.id;
+        var prev = { evidenceUrl: c.evidenceUrl, verified: c.verified, verifiedBy: c.verifiedBy };
+        c.evidenceUrl = recUrl;
+        c.verifiedBy = AUTO_EVIDENCE_TAG;
+        c.verified = today;
+        /* Only the evidence link, Last verified and Verified by change,
+           and Store.updateControl() sends only those. If another window
+           changed any of them since this one loaded, nothing is saved. */
+        try { await Store.updateControl(c); } catch (e2) {
+          c.evidenceUrl = prev.evidenceUrl; c.verified = prev.verified; c.verifiedBy = prev.verifiedBy;
+          if (!(e2 && e2.staleWindow)) warn(e2);
+          continue;
+        }
+        audit('Control verified', 'Control', key,
+          (prev.verified || 'never verified') + (prev.verifiedBy ? ' by ' + prev.verifiedBy : '') + '; evidence ' + (prev.evidenceUrl || '(none)'),
+          today + ' by ' + AUTO_EVIDENCE_TAG + '; evidence ' + recUrl + ' (posture scan record of ' + grp.checks.length + ' check' + (grp.checks.length === 1 ? '' : 's') + ': ' + checkNames + ')');
+      }
+    }
+  }
+  /* One scan's record for a control (1.246.0): every check behind it,
+     with its result, and each check's own data read from its file. */
+  function scanResultChip(r) {
+    var label = r === 'pass' ? 'Pass' : r === 'review' ? 'Review' : r === 'fail' ? 'Fail' : (r || 'Unknown');
+    var cls = r === 'pass' ? 'st-Implemented' : r === 'review' ? 'st-Intreatment' : r === 'fail' ? 'st-Open' : 'st-Proposed';
+    return '<span class="chip ' + cls + '">' + esc(label) + '</span>';
+  }
+  async function showScanRecord(c, rec, drawerEl) {
+    var checks = Array.isArray(rec.checks) ? rec.checks : [];
+    var datas = await Promise.all(checks.map(function (k) {
+      if (!k.url) return Promise.resolve(null);
+      return Graph.fetchSharedItemField(k.url, 'DocEvidenceJson').then(function (raw) { try { return JSON.parse(raw); } catch (e) { return null; } }, function () { return null; });
+    }));
+    drawerEl.innerHTML =
+      '<button class="x" data-action="App.closeDrawer">' + icon('close') + '</button>' +
+      '<div class="id-t">' + esc(c.id) + '</div><h2>Evidence</h2>' +
+      '<div class="d-sec">' +
+      '<div class="d-kv"><span>Posture scan</span><b>' + (rec.scanDate ? fmtDate(rec.scanDate) : '—') + '</b></div>' +
+      '<div class="d-kv"><span>Checks behind this control</span><b>' + checks.length + '</b></div>' +
+      '<p class="src" style="margin-top:6px">These automated checks cover the settings the scan can read. They support this control but may not cover all of it.</p>' +
+      '</div>' +
+      checks.map(function (k, i) {
+        var d = datas[i];
+        return '<div class="d-sec scan-rec-check"><h4>' + esc(k.label || k.checkId) + ' ' + scanResultChip(k.result) + '</h4>' +
+          (k.note ? '<div class="src">' + esc(k.note) + '</div>' : '') +
+          (d ? renderEvidenceData(d.data) : '<p class="src">Preview not available.</p>') +
+          (k.url && isSafeUrl(k.url) ? '<p style="margin-top:4px"><a href="' + esc(k.url) + '" target="_blank" rel="noopener" class="evidence-link">Open this check’s file ' + icon('external') + '</a>' + (k.sha256 ? ' <span class="src">sha256 ' + esc(String(k.sha256).slice(0, 12)) + '…</span>' : '') + '</p>' : '') +
+          '</div>';
+      }).join('') +
+      '<p style="margin-top:4px"><a href="' + esc(c.evidenceUrl) + '" target="_blank" rel="noopener" class="evidence-link">Open the scan record ' + icon('external') + '</a></p>';
+  }
+  async function sha256Hex(text) {
+    var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.prototype.map.call(new Uint8Array(buf), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
   }
 
   /* ================= Evidence folders =================
@@ -2161,13 +2229,19 @@ function showModal(opts) {
       var kind = sets[i].kind, r = sets[i].u.record, set = sets[i].u.set;
       var label = kind === 'control' ? r.fw + '|' + r.id : clauseLabel(r);
       var entity = kind === 'control' ? 'Control' : 'Clause';
+      /* Saved first, logged after: a save refused because another window
+         changed this record (1.246.0) must leave no audit entry claiming
+         it happened. */
+      var before = { evidenceUrl: r.evidenceUrl, st: r.st };
       r.evidenceUrl = set.evidenceUrl;
-      audit('Evidence link changed', entity, label, '(none)', set.evidenceUrl + ' (evidence folder has files)');
-      if (set.st) {
-        audit(entity + ' status changed', entity, label, r.st, set.st + ' (evidence folder has files)');
-        r.st = set.st;
+      if (set.st) r.st = set.st;
+      try { await (kind === 'control' ? Store.updateControl(r) : Store.updateClause(r)); } catch (e) {
+        r.evidenceUrl = before.evidenceUrl; r.st = before.st;
+        if (!(e && e.staleWindow)) warn(e);
+        continue;
       }
-      try { await (kind === 'control' ? Store.updateControl(r) : Store.updateClause(r)); } catch (e) { warn(e); }
+      audit('Evidence link changed', entity, label, before.evidenceUrl || '(none)', set.evidenceUrl + ' (evidence folder has files)');
+      if (set.st) audit(entity + ' status changed', entity, label, before.st, set.st + ' (evidence folder has files)');
       linked.push(kind);
     }
     return linked;
@@ -6729,7 +6803,7 @@ function showModal(opts) {
     'updateControl', 'updateClause', 'addScan', 'saveScanState', 'acknowledgeAlert', 'addVendor', 'updateVendor',
     'addAiSystem', 'updateAiSystem', 'setCheckDisposition', 'clearCheckDisposition', 'setEntitlement', 'setSetting',
     'updateDocumentMeta', 'addAttestations', 'updateAttestation', 'addTrainingAssignments', 'updateTrainingRecord',
-    'addAudit', 'updateAudit', 'addIncident', 'updateIncident', 'addReview', 'addObjective', 'updateObjective',
+    'addAudit', 'updateAudit', 'addIncident', 'updateIncident', 'addReview', 'addObjective', 'updateObjective', 'deleteObjective',
     'addCalendarItem', 'updateCalendarItem', 'addRopa', 'updateRopa', 'addPrivacyRequest', 'updatePrivacyRequest'
   ];
   var WRITE_GUARD = window.CheckpointLib.createWriteGuard({
@@ -9924,7 +9998,7 @@ function showModal(opts) {
     el.innerHTML = keys.map(function (k) {
       var c = CAP[k];
       if (!c) return '';
-      var label = c.available ? 'Available' : (c.status === 'noAccess' ? 'No access' : 'Not licensed');
+      var label = c.available ? 'Available' : (c.status === 'noAccess' ? 'No access' : c.status === 'busy' ? 'Not checked (busy)' : 'Not licensed');
       return '<div class="wiz-cap-row"><div><div class="wiz-cap-label">' + esc(c.label) + ' <span class="src">(' + esc(c.licence) + ')</span></div>' +
         (c.note ? '<div class="wiz-cap-note">' + esc(c.note) + '</div>' : '') + '</div>' +
         '<span class="chip ' + (c.available ? 'st-Implemented' : 'st-Notstarted') + '">' + esc(label) + '</span></div>';
@@ -10025,6 +10099,15 @@ function showModal(opts) {
     var src = SUGGESTION_SOURCES[fw];
     if (!src) return null;
     return { action: src.action, key: src.key, list: S[src.key] || [] };
+  }
+  /* The checks behind one suggestion, with this scan's result for each,
+     so the card says what the suggestion rests on (1.246.0). */
+  function suggestionChecks(p) {
+    return String((p && p.checkLabel) || '').split(' · ').filter(Boolean).map(function (label) {
+      var def = (window.CHECK_DEFS || []).find(function (d) { return d.label === label; });
+      var r = def ? checkResult(def) : '';
+      return { label: label, result: r };
+    });
   }
   function pendingSuggestions(fw) { var s = suggestionSourceFor(fw); return s ? s.list.length : 0; }
   function totalPendingSuggestions() {
@@ -10175,11 +10258,12 @@ function showModal(opts) {
     var prevSt = c.st;
     c.st = p.to;
     try { await Store.updateControl(c); } catch (e) { warn(e); return false; }
-    audit('Control status changed', 'Control', fw + '|' + p.code, prevSt, p.to + ' (scan-suggested, practitioner-confirmed)');
+    audit('Control status changed', 'Control', fw + '|' + p.code, prevSt, p.to + ' (scan-suggested from ' + p.checkLabel + ', practitioner-confirmed)');
     return true;
   }
 
   var _proposalOpen = {};
+  var _unlogged = null;
   function renderProposed() {
     var w = document.getElementById('proposedWrap');
     var groups = proposalGroups();
@@ -15645,7 +15729,7 @@ function showModal(opts) {
             var down = isSuggestionDowngrade(p);
             return '<div class="proposed-card' + (down ? ' sugg-down' : '') + '"><h4>' + esc(p.code) + ' — ' + esc(p.from) + ' ' + (down ? '↓' : '→') + ' ' + esc(p.to) + '</h4>' +
               (down ? '<div class="sugg-down-flag">' + icon('flag') + ' Moves this control backwards — confirming removes an implementation status you recorded, because the live signal no longer supports it.</div>' : '') +
-              '<div class="meta">Based on posture check <b>' + esc(p.checkLabel) + '</b></div>' +
+              '<div class="meta sugg-basis">' + esc(window.CheckpointLib.suggestionBasis(suggestionChecks(p), p.to)) + '</div>' +
               '<button class="btn ' + (down ? 'ghost ' : '') + 'sm" data-action="App.confirm' + suggAction + 'Suggestion" data-id="' + esc(p.code) + '">' + (down ? 'Confirm downgrade' : 'Confirm') + '</button> ' +
               '<button class="btn ghost sm" data-action="App.dismiss' + suggAction + 'Suggestion" data-id="' + esc(p.code) + '">Dismiss</button></div>';
           }).join('') + '</div>'
@@ -17896,7 +17980,7 @@ function showModal(opts) {
     wrap.innerHTML = objectives.map(function (o) {
       var overdue = o.status !== 'Achieved' && o.due && o.due < today;
       var m = objectiveMeasure(o);
-      return '<tr><td style="color:var(--paper)">' + esc(o.title) + (o.metric ? '<div class="src">' + esc(o.metric) + (o.target ? ' — ' + esc(o.target) : '') + '</div>' : '') +
+      return '<tr><td style="color:var(--paper)"><span class="src obj-id">' + esc(o.id) + '</span> ' + esc(o.title) + (o.metric ? '<div class="src">' + esc(o.metric) + (o.target ? ' — ' + esc(o.target) : '') + '</div>' : '') +
         (m ? '<div class="src" style="color:' + (m.met ? 'var(--pass)' : 'var(--warn)') + '">Measured by Checkpoint: ' + esc(m.display) + '</div>' : '') +
         ciaChips(window.CheckpointLib.objectiveCia(o)) +
         (o.resources ? '<div class="src">Resources: ' + esc(o.resources) + '</div>' : '<div class="src" style="color:var(--warn)">No resources recorded (Clause 6.2)</div>') + '</td>' +
@@ -17904,7 +17988,8 @@ function showModal(opts) {
         '<td style="color:' + (overdue ? 'var(--fail)' : 'inherit') + '">' + fmtDate(o.due) + (overdue ? ' ' + icon('flag') : '') + '</td>' +
         '<td><span class="chip ' + objectiveStatusCls(o.status) + '">' + esc(o.status) + '</span></td>' +
         '<td style="color:var(--paper-dim);font-size:var(--fs-2)">' + esc(o.notes || '—') + '</td>' +
-        '<td style="white-space:nowrap"><button class="btn ghost sm" data-action="App.editObjective" data-id="' + esc(o.id) + '">Edit</button></td></tr>';
+        '<td style="white-space:nowrap"><button class="btn ghost sm" data-action="App.editObjective" data-id="' + esc(o.id) + '">Edit</button>' +
+          (READONLY ? '' : ' <button class="btn ghost sm" data-action="App.deleteObjective" data-id="' + esc(o.id) + '" aria-label="Delete ' + esc(o.id) + '">Delete</button>') + '</td></tr>';
     }).join('');
     revealRows(wrap);
   }
@@ -23477,6 +23562,7 @@ function showModal(opts) {
       try {
         var rawField = await Graph.fetchSharedItemField(c.evidenceUrl, 'DocEvidenceJson');
         var content = JSON.parse(rawField);
+        if (content && content.kind === 'posture-scan-control-record') { await showScanRecord(c, content, drawerEl); return; }
         var resultLabel = content.result === 'pass' ? 'Pass' : content.result === 'review' ? 'Review' : content.result === 'fail' ? 'Fail' : (content.result || 'Unknown');
         var resultCls = content.result === 'pass' ? 'st-Implemented' : content.result === 'review' ? 'st-Intreatment' : content.result === 'fail' ? 'st-Open' : 'st-Proposed';
         /* Same admin-portal deep link the SoA's own guidance panel uses
@@ -26896,6 +26982,99 @@ function showModal(opts) {
        in the plain terms an assessor would want, rather than a bare
        pass/fail. Read-only: it recomputes hashes from the entries
        already loaded and writes nothing. */
+    /* Changes with no audit entry (1.246.0). Reads SharePoint's saved
+       versions of every control and clause row and lists any change to
+       status, owner, SoA note, exclusion justification, evidence link or
+       verification that has no matching audit entry (lib
+       unloggedFieldChanges). Read-only until a person chooses to record
+       what it found. Built for MineGuard after the 6-7 Dec 2026
+       two-window problem, so any client can check this themselves. */
+    checkUnloggedChanges: async function () {
+      var card = document.getElementById('unloggedCard');
+      if (!card) return;
+      card.style.display = '';
+      if (Store.kind !== 'sharepoint') { card.innerHTML = '<p class="src" style="margin:0">This check reads SharePoint version history, so it needs a connected tenant (not the demo).</p>'; return; }
+      var today = window.CheckpointLib.todayStr();
+      var v = await showModal({
+        title: 'Find changes with no audit entry',
+        message: 'Checkpoint reads the saved versions SharePoint keeps of every control and clause, and lists any change to status, owner, SoA note, exclusion justification, evidence link or verification that has no matching audit log entry. Nothing is changed. It takes about a minute.',
+        fields: [
+          { id: 'from', label: 'From', type: 'date', value: daysFrom(-14) },
+          { id: 'to', label: 'To', type: 'date', value: today }
+        ],
+        confirmText: 'Check',
+        validate: function (x) { return x.from && x.to && x.from <= x.to ? null : 'Choose a From date on or before the To date.'; }
+      });
+      if (!v) { card.style.display = 'none'; return; }
+      card.innerHTML = '<p class="src" style="margin:0" id="unloggedProgress">Reading version history…</p>';
+      var res;
+      try {
+        res = await Store.rowVersions(function (done, total) {
+          var p = document.getElementById('unloggedProgress');
+          if (p) p.textContent = 'Reading version history… ' + done + ' of ' + total;
+        });
+      } catch (e) { warn(e); card.innerHTML = '<p style="color:var(--fail);margin:0">Could not read version history: ' + esc(e.message || e) + '</p>'; return; }
+      var rows = window.CheckpointLib.unloggedFieldChanges(res.records, S.auditLog || [], { from: v.from, to: v.to });
+      var withHistory = res.records.filter(function (r) { return (r.versions || []).length > 1; }).length;
+      _unlogged = { rows: rows, from: v.from, to: v.to };
+      var fmtAt = function (iso) { var d = new Date(iso); return isNaN(d) ? esc(iso) : esc(d.toLocaleString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })); };
+      var cut = function (x) { x = String(x || ''); return x ? esc(x.length > 80 ? x.slice(0, 77) + '…' : x) : '<span class="src">(blank)</span>'; };
+      var h = '<h3 style="margin-top:0">Changes with no audit entry, ' + esc(fmtDateY(v.from)) + ' to ' + esc(fmtDateY(v.to)) + '</h3>' +
+        '<div class="d-kv"><span>Records checked</span><b>' + (res.total - res.unreadable.length) + ' of ' + res.total + '</b></div>' +
+        '<div class="d-kv"><span>Records with saved versions</span><b>' + withHistory + '</b></div>' +
+        (res.unreadable.length ? '<p class="src" style="color:var(--warn)">Version history could not be read for ' + res.unreadable.length + ': ' + esc(res.unreadable.slice(0, 10).join(', ')) + (res.unreadable.length > 10 ? ', …' : '') + '.</p>' : '') +
+        (!withHistory ? '<p class="src" style="color:var(--warn)">No record had more than one saved version. Version history may be turned off for these lists in SharePoint, so this check cannot show what changed.</p>' : '');
+      if (!rows.length) {
+        h += '<p style="margin:8px 0 0">' + icon('check') + ' Every change in this period has a matching audit log entry.</p>';
+      } else {
+        h += '<p style="margin:8px 0">' + rows.length + ' change' + (rows.length === 1 ? '' : 's') + ' saved with no matching audit entry. Check each one is right. You can add them to the audit log as found changes, so the log is complete for your auditor.</p>' +
+          '<table class="unlogged-table"><thead><tr><th>Record</th><th>What changed</th><th>Before</th><th>After</th><th>When</th><th>Saved by</th></tr></thead><tbody>' +
+          rows.map(function (r) { return '<tr><td>' + esc(r.key) + '</td><td>' + esc(r.label) + '</td><td>' + cut(r.before) + '</td><td>' + cut(r.after) + '</td><td>' + fmtAt(r.at) + '</td><td>' + esc(r.by || '—') + '</td></tr>'; }).join('') +
+          '</tbody></table>' +
+          '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">' +
+            '<button class="btn ghost sm" data-action="App.exportUnloggedChanges">Download CSV</button>' +
+            (READONLY ? '' : '<button class="btn sm" data-action="App.logUnloggedChanges">Add ' + rows.length + ' to the audit log</button>') +
+          '</div>';
+      }
+      card.innerHTML = h;
+      audit('Audit log completeness checked', 'AuditLog', v.from + ' to ' + v.to, '', rows.length + ' change(s) with no audit entry; ' + (res.total - res.unreadable.length) + ' record(s) read');
+    },
+    exportUnloggedChanges: function () {
+      if (!_unlogged || !_unlogged.rows.length) return;
+      var rows = [['Record', 'What changed', 'Before', 'After', 'Saved at (UTC)', 'Saved by']].concat(_unlogged.rows.map(function (r) { return [r.key, r.label, r.before, r.after, r.at, r.by]; }));
+      downloadTextFile('changes-with-no-audit-entry-' + _unlogged.from + '-to-' + _unlogged.to + '.csv', 'text/csv;charset=utf-8', window.CheckpointLib.toCsv(rows));
+    },
+    logUnloggedChanges: async function () {
+      if (!_unlogged || !_unlogged.rows.length) return;
+      var list = _unlogged.rows;
+      var ok = await showModal({ title: 'Add ' + list.length + ' found change' + (list.length === 1 ? '' : 's') + ' to the audit log?', message: 'Each change is added as a new entry, "Unlogged change found", with the time and person SharePoint recorded for it. Existing entries are not changed.', confirmText: 'Add to audit log', cancelText: 'Cancel' });
+      if (!ok) return;
+      var today = window.CheckpointLib.todayStr();
+      list.forEach(function (r) {
+        audit('Unlogged change found', r.kind, r.key, r.label + ': ' + (r.before || '(blank)'), (r.after || '(blank)') + ' (saved ' + r.at + (r.by ? ' by ' + r.by : '') + '; found in SharePoint version history on ' + today + ')');
+      });
+      toast('<b>' + list.length + '</b> found change' + (list.length === 1 ? '' : 's') + ' added to the audit log');
+      _unlogged = null;
+      var card = document.getElementById('unloggedCard');
+      if (card) card.innerHTML = '<p style="margin:0">' + icon('check') + ' ' + list.length + ' found change' + (list.length === 1 ? '' : 's') + ' added to the audit log.</p>';
+      renderAuditLog();
+    },
+
+    deleteObjective: async function (id) {
+      var o = (S.objectives || []).find(function (x) { return x.id === id; });
+      if (!o) return;
+      var ok = await showModal({ title: 'Delete ' + o.id + '?', message: 'Permanently remove “' + o.title + '”? Use this for a duplicate or an objective added by mistake. For one you have dropped, set it to Missed with a note instead, so its history stays visible. This can\'t be undone; the full record is kept in the audit log and SharePoint version history.', confirmText: 'Delete', cancelText: 'Keep' });
+      if (!ok) return;
+      busy(true);
+      try {
+        await Store.deleteObjective(o);
+        audit('Objective deleted', 'Objective', o.id, o.title + ' — ' + (o.metric || '') + (o.target ? ' — ' + o.target : '') + ' — owner ' + (o.owner || '') + ' — due ' + (o.due || '') + ' — ' + (o.status || ''), '(deleted)');
+        toast('<b>' + esc(o.id) + '</b> deleted');
+      } catch (e) { warn(e); }
+      busy(false);
+      renderObjectives(); renderNavCounts(); try { renderClauses(); } catch (e) { /* view not built */ }
+    },
+
     verifyAuditChain: async function () {
       var card = document.getElementById('auditChainCard');
       if (!card) return;
@@ -32578,7 +32757,7 @@ function showModal(opts) {
       S.e8Proposed = S.e8Proposed.filter(function (x) { return x !== p; });
       log('<b>' + esc(c.id) + '</b> set to <b>' + esc(p.to) + '</b> — confirmed from posture scan suggestion (' + esc(p.checkLabel) + ').');
       toast('<b>' + esc(c.id) + '</b> → ' + esc(p.to));
-      audit('Control status changed', 'Control', 'essential8|' + p.code, prevSt, p.to + ' (scan-suggested, practitioner-confirmed)');
+      audit('Control status changed', 'Control', 'essential8|' + p.code, prevSt, p.to + ' (scan-suggested from ' + p.checkLabel + ', practitioner-confirmed)');
       renderSoa(); renderDash();
     },
 
@@ -32603,7 +32782,7 @@ function showModal(opts) {
       S.is18Proposed = S.is18Proposed.filter(function (x) { return x !== p; });
       log('<b>' + esc(c.id) + '</b> set to <b>' + esc(p.to) + '</b> — confirmed from posture scan suggestion (' + esc(p.checkLabel) + ').');
       toast('<b>' + esc(c.id) + '</b> → ' + esc(p.to));
-      audit('Control status changed', 'Control', 'is18|' + p.code, prevSt, p.to + ' (scan-suggested, practitioner-confirmed)');
+      audit('Control status changed', 'Control', 'is18|' + p.code, prevSt, p.to + ' (scan-suggested from ' + p.checkLabel + ', practitioner-confirmed)');
       renderSoa(); renderDash();
     },
 
@@ -32629,7 +32808,7 @@ function showModal(opts) {
       S.rffrProposed = S.rffrProposed.filter(function (x) { return x !== p; });
       log('<b>' + esc(c.id) + '</b> set to <b>' + esc(p.to) + '</b> — confirmed from posture scan suggestion (' + esc(p.checkLabel) + ').');
       toast('<b>' + esc(c.id) + '</b> → ' + esc(p.to));
-      audit('Control status changed', 'Control', 'rffr|' + p.code, prevSt, p.to + ' (scan-suggested, practitioner-confirmed)');
+      audit('Control status changed', 'Control', 'rffr|' + p.code, prevSt, p.to + ' (scan-suggested from ' + p.checkLabel + ', practitioner-confirmed)');
       renderSoa(); renderDash();
     },
 
@@ -32655,7 +32834,7 @@ function showModal(opts) {
       S.iso42001Proposed = S.iso42001Proposed.filter(function (x) { return x !== p; });
       log('<b>' + esc(c.id) + '</b> set to <b>' + esc(p.to) + '</b> — confirmed from posture scan suggestion (' + esc(p.checkLabel) + ').');
       toast('<b>' + esc(c.id) + '</b> → ' + esc(p.to));
-      audit('Control status changed', 'Control', 'iso42001|' + p.code, prevSt, p.to + ' (scan-suggested, practitioner-confirmed)');
+      audit('Control status changed', 'Control', 'iso42001|' + p.code, prevSt, p.to + ' (scan-suggested from ' + p.checkLabel + ', practitioner-confirmed)');
       renderSoa(); renderDash();
     },
 
@@ -32681,7 +32860,7 @@ function showModal(opts) {
       S.iso27701Proposed = S.iso27701Proposed.filter(function (x) { return x !== p; });
       log('<b>' + esc(c.id) + '</b> set to <b>' + esc(p.to) + '</b> — confirmed from posture scan suggestion (' + esc(p.checkLabel) + ').');
       toast('<b>' + esc(c.id) + '</b> → ' + esc(p.to));
-      audit('Control status changed', 'Control', 'iso27701|' + p.code, prevSt, p.to + ' (scan-suggested, practitioner-confirmed)');
+      audit('Control status changed', 'Control', 'iso27701|' + p.code, prevSt, p.to + ' (scan-suggested from ' + p.checkLabel + ', practitioner-confirmed)');
       renderSoa(); renderDash();
     },
 
@@ -32707,7 +32886,7 @@ function showModal(opts) {
       S.soc2Proposed = S.soc2Proposed.filter(function (x) { return x !== p; });
       log('<b>' + esc(c.id) + '</b> set to <b>' + esc(p.to) + '</b> — confirmed from posture scan suggestion (' + esc(p.checkLabel) + ').');
       toast('<b>' + esc(c.id) + '</b> → ' + esc(p.to));
-      audit('Control status changed', 'Control', 'soc2|' + p.code, prevSt, p.to + ' (scan-suggested, practitioner-confirmed)');
+      audit('Control status changed', 'Control', 'soc2|' + p.code, prevSt, p.to + ' (scan-suggested from ' + p.checkLabel + ', practitioner-confirmed)');
       renderSoa(); renderDash();
     },
 
@@ -32733,7 +32912,7 @@ function showModal(opts) {
       S.nistcsfProposed = S.nistcsfProposed.filter(function (x) { return x !== p; });
       log('<b>' + esc(c.id) + '</b> set to <b>' + esc(p.to) + '</b> — confirmed from posture scan suggestion (' + esc(p.checkLabel) + ').');
       toast('<b>' + esc(c.id) + '</b> → ' + esc(p.to));
-      audit('Control status changed', 'Control', 'nistcsf|' + p.code, prevSt, p.to + ' (scan-suggested, practitioner-confirmed)');
+      audit('Control status changed', 'Control', 'nistcsf|' + p.code, prevSt, p.to + ' (scan-suggested from ' + p.checkLabel + ', practitioner-confirmed)');
       renderSoa(); renderDash();
     },
 
@@ -32760,7 +32939,7 @@ function showModal(opts) {
       S.iso27001Proposed = S.iso27001Proposed.filter(function (x) { return x !== p; });
       log('<b>' + esc(c.id) + '</b> set to <b>' + esc(p.to) + '</b> — confirmed from posture scan suggestion (' + esc(p.checkLabel) + ').');
       toast('<b>' + esc(c.id) + '</b> → ' + esc(p.to));
-      audit('Control status changed', 'Control', 'iso27001|' + p.code, prevSt, p.to + ' (scan-suggested, practitioner-confirmed)');
+      audit('Control status changed', 'Control', 'iso27001|' + p.code, prevSt, p.to + ' (scan-suggested from ' + p.checkLabel + ', practitioner-confirmed)');
       renderSoa(); renderDash();
     },
 

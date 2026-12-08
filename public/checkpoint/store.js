@@ -1405,8 +1405,11 @@ window.CHECK_CONTROLS = {
   'ca-sif': ['A.8.2', 'A.8.5'],
   'ca-tou': ['A.5.10'],
   'ca-cas': ['A.5.23'],
-  'email-spf': ['A.5.14', 'A.8.20'],
-  'email-dmarc': ['A.5.14', 'A.8.20'],
+  /* Email authentication is information transfer (A.5.14), not network
+     security: A.8.20 was mapped here until 1.246.0, so two passing email
+     checks suggested A.8.20 Implemented (MineGuard, 6 Dec 2026). */
+  'email-spf': ['A.5.14'],
+  'email-dmarc': ['A.5.14'],
   'email-dkim': ['A.5.14', 'A.8.24'],
   'app-credentials': ['A.5.17', 'A.8.24'],
   'mail-forwarding': ['A.5.14', 'A.8.12'],
@@ -2463,6 +2466,8 @@ window.DemoStore = (function () {
     updateAnswer: async function () { persist(); },
     deleteAnswer: async function (a) { S.answers = (S.answers || []).filter(function (x) { return x !== a; }); persist(); },
     updateObjective: async function () { persist(); },
+    deleteObjective: async function (o) { S.objectives = (S.objectives || []).filter(function (x) { return x !== o; }); persist(); },
+    rowVersions: async function () { return { records: [], unreadable: [], total: 0, demo: true }; },
     addCalendarItem: async function (c) { S.calendar.push(c); persist(); },
     updateCalendarItem: async function () { persist(); },
     appendAudit: async function (entry) {
@@ -3783,15 +3788,40 @@ window.SpStore = (function () {
     if (fields.RefId) window.CheckpointLib.idFloorsFrom([fields.RefId], idFloors);
     return j.id;
   }
-  async function patchItem(k, itemId, fields) {
+  /* Reads the row as SharePoint holds it now and refuses the save when
+     a field this window is about to change was changed elsewhere since
+     this window read it (lib fieldConflicts, 1.246.0). A read that
+     fails for any reason but a missing row lets the save go ahead as
+     before, so a slow read never blocks work. */
+  async function refuseStaleWrite(k, itemId, base, send, what) {
+    if (!base || itemId == null) return;
+    var current;
+    try {
+      current = await Graph.g('/sites/' + siteId + '/lists/' + lists[k] + '/items/' + itemId + '/fields', { scopes: CONFIG.scopesProvision, retries: 1 });
+    } catch (e) {
+      if (e && e.status === 404) throw e;
+      return;
+    }
+    if (!current || typeof current !== 'object') return;
+    var clash = window.CheckpointLib.fieldConflicts(base, current, send);
+    if (!clash.length) return;
+    var err = userError((what || 'This record') + ' was changed in another window or by another person after this window opened (' + clash.join(', ') + '). Nothing was saved. Reload Checkpoint to see the latest, then make the change again.');
+    err.staleWindow = true; err.fields = clash;
+    throw err;
+  }
+  async function patchItem(k, itemId, fields, what) {
     checkTextLimits(k, fields);
     var base = rawBase[k + '|' + itemId];
     var send = window.CheckpointLib.changedFields(base, fields);
     if (!Object.keys(send).length) return;
+    await refuseStaleWrite(k, itemId, base, send, what || (fields && (fields.RefId || fields.Title)) || null);
+    await writeFields(k, itemId, send);
+  }
+  async function writeFields(k, itemId, send) {
     await Graph.g('/sites/' + siteId + '/lists/' + lists[k] + '/items/' + itemId + '/fields', {
       method: 'PATCH', body: send, scopes: CONFIG.scopesProvision
     });
-    rawBase[k + '|' + itemId] = Object.assign({}, base || {}, send);
+    rawBase[k + '|' + itemId] = Object.assign({}, rawBase[k + '|' + itemId] || {}, send);
   }
   /* What was last read from, or written to, SharePoint for a control or
      clause row, keyed by the in-memory object. See updateControl(). */
@@ -3805,7 +3835,11 @@ window.SpStore = (function () {
   async function patchChanged(k, rec, fields) {
     var send = window.CheckpointLib.changedFields(rowBase.get(rec), fields);
     if (!Object.keys(send).length) return;
-    await patchItem(k, rec._sp, send);
+    /* Checked against what this window last read for the row (rowBase),
+       in Checkpoint's own shape, not rawBase. */
+    await refuseStaleWrite(k, rec._sp, rowBase.get(rec), send, (rec.fw && rec.fw !== 'iso27001' ? rec.fw + ' ' : '') + (k === 'Clauses' ? 'Clause ' : '') + rec.id);
+    checkTextLimits(k, send);
+    await writeFields(k, rec._sp, send);
     rowBase.set(rec, Object.assign({}, rowBase.get(rec) || {}, send));
   }
   /* Rows the load can reuse: set by a self-heal that read a whole list
@@ -4820,6 +4854,49 @@ window.SpStore = (function () {
         Owner: o.owner, DueDate: o.due || '', Status: o.status || 'Not started', ProgressNotes: o.notes || '', Resources: o.resources || '', Cia: (o.cia || []).join(',')
       });
       S.objectives.push(o);
+    },
+    deleteObjective: async function (o) {
+      await Graph.g('/sites/' + siteId + '/lists/' + lists.Objectives + '/items/' + o._sp, { method: 'DELETE', scopes: CONFIG.scopesProvision });
+      S.objectives = (S.objectives || []).filter(function (x) { return x !== o; });
+    },
+    /* SharePoint's saved versions of every control and clause row, for
+       "Changes with no audit entry" (lib unloggedFieldChanges, 1.246.0).
+       Read-only. Returns [{ key, kind, title, versions: [{ at, by,
+       fields }] }]; a row whose history can't be read is listed in
+       `unreadable`. onProgress(done, total) is optional. */
+    rowVersions: async function (onProgress) {
+      var jobs = [];
+      (S.controls || []).forEach(function (c) { if (c._sp) jobs.push({ list: 'Controls', id: c._sp, key: (c.fw || 'iso27001') + '|' + c.id, kind: 'Control', title: c.t || '' }); });
+      (S.clauses || []).forEach(function (c) { if (c._sp) jobs.push({ list: 'Clauses', id: c._sp, key: (c.fw && c.fw !== 'iso27001' ? c.fw + ' ' : '') + 'Clause ' + c.id, kind: 'Clause', title: c.t || '' }); });
+      var out = [], unreadable = [], next = 0, done = 0;
+      async function one(j) {
+        var base = '/sites/' + siteId + '/lists/' + lists[j.list] + '/items/' + j.id + '/versions';
+        var vs;
+        try { vs = await Graph.gAll(base + '?$expand=fields&$top=200', provisionOpts); }
+        catch (e) { if (e && e.status === 400) vs = await Graph.gAll(base + '?$top=200', provisionOpts); else throw e; }
+        for (var i = 0; i < vs.length; i++) {
+          if (!vs[i].fields && vs[i].id) {
+            try { vs[i].fields = await Graph.g(base + '/' + encodeURIComponent(vs[i].id) + '/fields', provisionOpts); } catch (e) { vs[i].fields = null; }
+          }
+        }
+        return vs.map(function (v) {
+          var by = v.lastModifiedBy && (v.lastModifiedBy.user || v.lastModifiedBy.application);
+          return { at: v.lastModifiedDateTime, by: by ? (by.displayName || by.email || '') : '', fields: v.fields || null };
+        });
+      }
+      async function worker() {
+        while (next < jobs.length) {
+          var j = jobs[next++];
+          try { out.push({ key: j.key, kind: j.kind, title: j.title, versions: await one(j) }); }
+          catch (e) { unreadable.push(j.key); }
+          done++;
+          if (onProgress) onProgress(done, jobs.length);
+        }
+      }
+      var pool = [];
+      for (var w = 0; w < Math.min(LOAD_CONCURRENCY, jobs.length); w++) pool.push(worker());
+      await Promise.all(pool);
+      return { records: out, unreadable: unreadable, total: jobs.length };
     },
     updateObjective: async function (o) {
       await patchItem('Objectives', o._sp, {

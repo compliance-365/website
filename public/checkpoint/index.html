@@ -1672,8 +1672,10 @@
       <div style="margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap">
         <button class="btn ghost sm" data-action="App.exportCsv" data-id="auditlog">Export CSV</button>
         <button class="btn ghost sm" data-action="App.verifyAuditChain">Verify integrity</button>
+        <button class="btn ghost sm" data-action="App.checkUnloggedChanges">Find changes with no audit entry</button>
       </div>
       <div class="card" id="auditChainCard" style="margin-bottom:16px;display:none"></div>
+      <div class="card" id="unloggedCard" style="margin-bottom:16px;display:none"></div>
       <div class="card" style="padding:0 10px"><table><thead><tr><th scope="col">When</th><th scope="col">Actor</th><th scope="col">Action</th><th scope="col">Target</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody id="auditLogRows"></tbody></table></div>
     </section>
 

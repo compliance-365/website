@@ -79,8 +79,9 @@ describe('the scan and the store', () => {
   });
   test('the scan audit-logs every control it changes', () => {
     const fn = app.slice(app.indexOf('async function captureAutoEvidence'), app.indexOf('/* ================= Evidence folders'));
-    assert.match(fn, /audit\('Evidence link changed', 'Control', key/);
-    assert.match(fn, /audit\('Control verified', 'Control', key/);
+    // 1.246.0: one entry per control per scan, naming the old and new evidence link.
+    assert.match(fn, /audit\('Control verified', 'Control', key,/);
+    assert.match(fn, /'; evidence ' \+ \(prev\.evidenceUrl \|\| '\(none\)'\)/);
   });
   test('restoreFromAuditLog is a mutating action', () => {
     assert.match(app, /'setControlInclusionNote', 'restoreFromAuditLog',/);

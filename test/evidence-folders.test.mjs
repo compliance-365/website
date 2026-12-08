@@ -249,6 +249,7 @@ describe('wiring', () => {
     assert.equal(EVIDENCE_ROOT, 'Evidence');
   });
   test('scan evidence may replace a folder link, but never a person\'s', () => {
-    assert.match(app, /c\.verifiedBy !== AUTO_EVIDENCE_TAG && !isEvidenceFolderUrl\(c\.evidenceUrl\)\) continue;/);
+    // 1.246.0: the scan filters its targets once per control record.
+    assert.match(app, /return c && !\(c\.evidenceUrl && c\.verifiedBy !== AUTO_EVIDENCE_TAG && !isEvidenceFolderUrl\(c\.evidenceUrl\)\);/);
   });
 });
