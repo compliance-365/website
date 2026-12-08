@@ -3700,6 +3700,16 @@ window.SpStore = (function () {
   /* A message the person can act on: shown as "Not saved" and not sent
      to Compliance365 as an error alert (see warn() in app.js). */
   function userError(message) { var e = new Error(message); e.userFacing = true; return e; }
+  /* An action title past SharePoint's 255 characters (one Checkpoint
+     built, or a pasted audit finding) is cut at a word and the full
+     wording kept in the notes, so the action is still saved (lib
+     fitActionTitle, 1.244.0). */
+  function fitTitleOf(a) {
+    var L = window.CheckpointLib;
+    if (!L || !L.fitActionTitle) return;
+    var f = L.fitActionTitle(a.title, a.evidence);
+    if (f.cut) { a.title = f.title; a.evidence = f.notes; }
+  }
   function checkTextLimits(k, fields) {
     var cols = oneLineColumns(k);
     for (var name in fields) {
@@ -4246,6 +4256,7 @@ window.SpStore = (function () {
       await Graph.g('/sites/' + siteId + '/lists/' + lists.Risks + '/items/' + r._sp, { method: 'DELETE', scopes: CONFIG.scopesProvision });
     },
     addAction: async function (a) {
+      fitTitleOf(a);
       a._sp = await addItem('Actions', {
         Title: a.title, RefId: a.id, RiskRef: a.risk, Control: a.control, Priority: a.pr,
         Owner: a.owner, DueDate: a.due, Status: a.status, Evidence: a.evidence || '', Source: a.src,
@@ -4261,6 +4272,7 @@ window.SpStore = (function () {
        CAPA fields (Correction/RootCause/Effectiveness*) persisted for
        nonconformities — see capaStatus() in lib.js. */
     updateAction: async function (a) {
+      fitTitleOf(a);
       await patchItem('Actions', a._sp, {
         Title: a.title, RiskRef: a.risk || '', Control: a.control || '', Priority: a.pr,
         Status: a.status, Evidence: a.evidence || '', Owner: a.owner, DueDate: a.due, Source: a.src || '',

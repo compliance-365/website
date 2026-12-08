@@ -247,7 +247,7 @@ function showModal(opts) {
       _errorReportCount++;
       var acc = (window.Graph && window.Graph.getAccount && window.Graph.getAccount()) || null;
       var activeView = document.querySelector('.view.on');
-      var context = Object.assign({ view: activeView ? activeView.id : '', tabOpenMinutes: Math.round((Date.now() - _tabOpenedAt) / 60000) }, extraContext || {});
+      var context = Object.assign({ view: activeView ? activeView.id : '', dataLoaded: !!S, tabOpenMinutes: Math.round((Date.now() - _tabOpenedAt) / 60000) }, extraContext || {});
       var payload = {
         tenantId: (acc && acc.tenantId) || '',
         message: (err && err.message) || String(err),
@@ -21102,6 +21102,9 @@ function showModal(opts) {
      purpose", never "forgotten". */
   var STATIC_VIEWS = { reports: true };
   function renderView(v) {
+    /* Nothing to draw until the registers have loaded: renderAll() draws
+       every screen once they have (1.244.0). */
+    if (!S) return;
     var fn = VIEW_RENDERERS[v];
     if (fn) { fn(); return; }
     if (!STATIC_VIEWS[v]) warn('renderView: no renderer registered for view "' + v + '"');
@@ -21268,7 +21271,7 @@ function showModal(opts) {
     }
     App.go('auditor');
   }
-  function renderAll() { if (!_dirUsers && !_dirLoading && Store && Store.kind) loadDirectory().then(function () { ['risks', 'actions', 'vendors', 'assets', 'legal'].forEach(renderTidy); }); setTimeout(landAuditorOnce, 0); if (!_ownerRemindersTried && ownerRemindersDue()) { _ownerRemindersTried = true; sendOwnerReminders(true).catch(warn); } autoSecurityReview().catch(warn); autoAccountCheck(); applyTrainingCheckResult(); applyRegisterCheckResults(); backfillScanRiskCia(); runClauseAutomation(); syncObjectiveMeasures(); refreshContextProposals(); renderNavCounts(); renderDash(); loadDocumentRegisterInBackground(); renderScanChecks(true); renderScanDrift(); renderCoverage(); renderProposed(); renderResolvable(); renderRisks(); renderActions(); renderVendors(); renderAiSystems(); renderSoa(); renderFrameworksAdmin(); renderFeatureVisibility(); scheduleScrollRegions(); renderPageGuide(((document.querySelector('.view.on') || {}).id || '').replace(/^v-/, '')); renderNextStepBar(); applyGuidedNav(); maybeWelcome(); renderTrialBanner(); scheduleProgressSnapshot(); }
+  function renderAll() { if (!S) return; if (!_dirUsers && !_dirLoading && Store && Store.kind) loadDirectory().then(function () { ['risks', 'actions', 'vendors', 'assets', 'legal'].forEach(renderTidy); }); setTimeout(landAuditorOnce, 0); if (!_ownerRemindersTried && ownerRemindersDue()) { _ownerRemindersTried = true; sendOwnerReminders(true).catch(warn); } autoSecurityReview().catch(warn); autoAccountCheck(); applyTrainingCheckResult(); applyRegisterCheckResults(); backfillScanRiskCia(); runClauseAutomation(); syncObjectiveMeasures(); refreshContextProposals(); renderNavCounts(); renderDash(); loadDocumentRegisterInBackground(); renderScanChecks(true); renderScanDrift(); renderCoverage(); renderProposed(); renderResolvable(); renderRisks(); renderActions(); renderVendors(); renderAiSystems(); renderSoa(); renderFrameworksAdmin(); renderFeatureVisibility(); scheduleScrollRegions(); renderPageGuide(((document.querySelector('.view.on') || {}).id || '').replace(/^v-/, '')); renderNextStepBar(); applyGuidedNav(); maybeWelcome(); renderTrialBanner(); scheduleProgressSnapshot(); }
 
   function renderGaugeFromLast() {
     var last = S.scans[S.scans.length - 1], C = 2 * Math.PI * 52;
@@ -21698,6 +21701,9 @@ function showModal(opts) {
          index — closes in one line here instead of being filtered
          piecemeal). */
       if (RESTRICTED_ACCESS) return;
+      /* Ctrl/Cmd-K works on the sign-in and set-up screens too: there is
+         nothing to search until the registers have loaded (1.244.0). */
+      if (!S) return;
       var overlay = document.getElementById('cmdkOverlay');
       var box = document.getElementById('cmdk');
       var input = document.getElementById('cmdkInput');
@@ -21726,7 +21732,7 @@ function showModal(opts) {
       _paletteReturnFocus = null;
     },
 
-    paletteInput: function (q) { renderPalette(q); },
+    paletteInput: function (q) { if (S) renderPalette(q); },
 
     /* Same aria-activedescendant combobox pattern as the old dropdown
        (see its own removed comment) — real focus stays on #cmdkInput
@@ -34162,6 +34168,7 @@ function showModal(opts) {
       var _onThemeMq = function () {
         if (themeMode() !== 'auto') return;
         applyThemeAttribute(themeModeIsLight('auto'));
+        if (!S) return; /* the sign-in screen only needs the colours */
         try { renderDash(); renderRisks(); } catch (e) { warn(e); }
       };
       if (_themeMq.addEventListener) _themeMq.addEventListener('change', _onThemeMq); else if (_themeMq.addListener) _themeMq.addListener(_onThemeMq);
@@ -36611,6 +36618,8 @@ function showModal(opts) {
   document.addEventListener('change', function (e) {
     var el = e.target.closest('[data-change-action]');
     if (!el) return;
+    /* The console's controls exist, hidden, before its data has loaded. */
+    if (!S && el.closest('#appShell')) return;
     var fn = resolvePath(el.dataset.changeAction);
     if (!fn) return;
     if (READONLY && isMutatingAction(el.dataset.changeAction)) { toast('Read-only access — ask a practitioner to make this change.'); return; }
