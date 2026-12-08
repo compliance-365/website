@@ -1781,6 +1781,9 @@ function showModal(opts) {
     return plan.skipped.length + ' row' + (plan.skipped.length === 1 ? '' : 's') + ' will be skipped:\n' + lines.join('\n');
   }
 
+  /* How many times one imported row takes the next free number after
+     another window took the one it tried (1.249.0). */
+  var IMPORT_ID_RETRIES = 25;
   var IMPORT_REGISTERS = [
     {
       key: 'risks', label: 'Risks', dupKey: 'Risk',
@@ -34282,11 +34285,17 @@ function showModal(opts) {
         /* Another window (or person) taking the next number while this
            import runs is not a failed row: the row takes the next free
            number instead (1.249.0). Two imports at once used to lose
-           rows here as "failed to write". */
+           rows here as "failed to write". Two windows importing in step
+           can keep reaching for the same next number, so each retry
+           waits a short, random moment to fall out of step. */
         for (var tries = 0; ; tries++) {
           try { added.push(await reg.apply(rows[i].rec, added.length, base)); break; }
           catch (e) {
-            if (e && e.idTaken && tries < 5) { base = Math.max(base + 1, reg.maxId() - added.length); continue; }
+            if (e && e.idTaken && tries < IMPORT_ID_RETRIES) {
+              await new Promise(function (r) { setTimeout(r, 50 + Math.floor(Math.random() * 250)); });
+              base = Math.max(base + 1, reg.maxId() - added.length);
+              continue;
+            }
             failed.push('line ' + rows[i].line + ' — ' + (e && e.message ? e.message : 'write failed'));
             break;
           }

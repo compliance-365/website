@@ -28,7 +28,8 @@ test('a number taken by another window: the add checks again after saving, and s
 });
 
 test('a CSV import takes the next free number instead of failing the row', () => {
-  assert.match(app, /if \(e && e\.idTaken && tries < 5\) \{ base = Math\.max\(base \+ 1, reg\.maxId\(\) - added\.length\); continue; \}/);
+  assert.match(app, /if \(e && e\.idTaken && tries < IMPORT_ID_RETRIES\) \{[\s\S]{0,160}base = Math\.max\(base \+ 1, reg\.maxId\(\) - added\.length\);\s*continue;/);
+  assert.match(app, /var IMPORT_ID_RETRIES = 25;/);
 });
 
 test('automatic status and evidence changes are logged only once SharePoint has kept them', () => {

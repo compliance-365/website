@@ -205,21 +205,22 @@ describe('CSV imports', { skip: skipReason || false, timeout: 300000 }, () => {
     await page.locator('#modalBox.open button', { hasText: 'Import' }).click();
   }
   const risksCsv = (who, n) => 'Risk,Category,Likelihood,Impact,Owner,Treatment\n' + Array.from({ length: n }, (_, i) => `"${who} imported risk ${i + 1}, from the old register",Operational,${(i % 5) + 1},${((i + 2) % 5) + 1},${who},Mitigate`).join('\n');
-  const actionsCsv = (who, n) => 'Title,Priority,Owner,Due\n' + Array.from({ length: n }, (_, i) => `${who} finding ${i + 1}: ${'x'.repeat(i * 40)},High,${who},2027-02-0${(i % 9) + 1}`).join('\n');
+  const actionsCsv = (who, n) => 'Title,Priority,Owner,Due\n' + Array.from({ length: n }, (_, i) => `${who} finding ${i + 1}: ${'x'.repeat(i * 25)},High,${who},2027-02-0${(i % 9) + 1}`).join('\n');
 
   test('two windows importing at once: every row added once, with its own ID and an entry', async () => {
     const robot = await twoWindows();
     const [a, b] = robot.pages;
     const before = { risks: robot.items('Risks').length, actions: robot.items('Actions').length };
-    await Promise.all([importCsv(a, 'risks', risksCsv('Ekin', 6)), importCsv(b, 'risks', risksCsv('Agent', 6))]);
+    await Promise.all([importCsv(a, 'risks', risksCsv('Ekin', 10)), importCsv(b, 'risks', risksCsv('Agent', 10))]);
     await until(() => audits(robot, (e) => e.Action === 'Register imported (CSV)').length === 2, 30000);
-    await Promise.all([importCsv(a, 'actions', actionsCsv('Ekin', 5)), importCsv(b, 'actions', actionsCsv('Agent', 5))]);
+    await Promise.all([importCsv(a, 'actions', actionsCsv('Ekin', 8)), importCsv(b, 'actions', actionsCsv('Agent', 8))]);
     await until(() => audits(robot, (e) => e.Action === 'Register imported (CSV)').length === 4, 30000);
     const imports = audits(robot, (e) => e.Action === 'Register imported (CSV)');
     assert.equal(imports.length, 4, JSON.stringify(imports.map((e) => e.After)));
-    for (const e of imports) assert.doesNotMatch(e.After, /failed/, 'no row failed: ' + e.After);
-    assert.equal(robot.items('Risks').length, before.risks + 12, 'all 12 risks are there');
-    assert.equal(robot.items('Actions').length, before.actions + 10, 'all 10 actions are there');
+    const why = async () => (await Promise.all(robot.pages.map((p) => p.locator('#modalBox.open').innerText().catch(() => '')))).join(' | ');
+    for (const e of imports) assert.doesNotMatch(e.After, /failed/, 'no row failed: ' + e.After + ' — ' + await why());
+    assert.equal(robot.items('Risks').length, before.risks + 20, 'all 20 risks are there');
+    assert.equal(robot.items('Actions').length, before.actions + 16, 'all 16 actions are there');
     // Every new row is named in an import entry.
     const named = imports.map((e) => e.After).join(' ');
     for (const f of robot.items('Risks').filter((x) => /imported risk/.test(x.Title))) assert.ok(named.includes(f.RefId), f.RefId + ' has no audit entry');
