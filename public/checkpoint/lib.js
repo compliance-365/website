@@ -12931,6 +12931,154 @@
     });
   }
 
+  /* ============================================================
+     Stale-window conflicts (1.246.0)
+     ------------------------------------------------------------
+     1.235.0 and 1.245.0 made every save send only the fields it
+     changed. That stops a window opened earlier from writing back
+     fields it did not touch. It does not stop a window from changing a
+     field on the strength of an old value: MineGuard, 7 Dec 2026, an
+     older window still held A.5.3 as "Not started" with no evidence,
+     so its evidence-folder sync moved it to "In progress" and linked
+     the folder, over a control another window had just verified as
+     Implemented. So every update now reads the row first: a field this
+     window wants to change that someone else has changed since this
+     window read it is a conflict, and nothing is saved.
+
+     normFieldValue() makes SharePoint's answers comparable with what
+     Checkpoint sent: null and '' are the same, a date-only value comes
+     back as midnight UTC, and booleans and numbers come back typed. */
+  function normFieldValue(v) {
+    if (v === null || v === undefined) return '';
+    if (typeof v === 'boolean') return v ? 'true' : 'false';
+    var s = String(v).replace(/\r\n/g, '\n').trim();
+    var m = s.match(/^(\d{4}-\d{2}-\d{2})T00:00:00(\.0+)?Z$/);
+    return m ? m[1] : s;
+  }
+  /* The fields in `send` that someone else changed since `base` was read:
+     `current` (SharePoint now) differs from `base`, and is not already
+     the value being sent. No base (a row this window created) never
+     conflicts. A field `current` does not carry (a column the read did
+     not return) is not treated as changed. */
+  function fieldConflicts(base, current, send) {
+    if (!base || !current) return [];
+    return Object.keys(send || {}).filter(function (k) {
+      if (!Object.prototype.hasOwnProperty.call(current, k)) return false;
+      var b = normFieldValue(base[k]), c = normFieldValue(current[k]), n = normFieldValue(send[k]);
+      return c !== b && c !== n;
+    });
+  }
+
+  /* ============================================================
+     Changes with no audit entry (1.246.0)
+     ------------------------------------------------------------
+     SharePoint keeps a version of every control and clause row each
+     time it is saved. Comparing those versions with the audit log
+     shows any change that was saved without an audit entry, which is
+     what the 6-7 Dec 2026 two-window problem left behind at MineGuard.
+     records: [{ key, kind: 'Control'|'Clause', title, versions: [{ at,
+     by, fields }] }] in any order. auditLog: Checkpoint's entries.
+     opts: { from, to } (YYYY-MM-DD, inclusive), windowMinutes (how far
+     apart a save and its audit entry may be; default 15).
+     A change counts as logged when an audit entry for the same record
+     (or a bulk entry such as an owner hand-over) whose action fits the
+     field is within the window. Returns one row per unlogged field
+     change, newest first. */
+  var UNLOGGED_FIELDS = {
+    Status: { label: 'Status', fits: /status changed|applicab|restor/i },
+    Applicable: { label: 'Applicable', fits: /applicab|restor/i },
+    Owner: { label: 'Owner', fits: /owner|hand.?over|restor/i },
+    InclusionNote: { label: 'SoA note', fits: /inclusion justification|soa note|restor/i },
+    Justification: { label: 'Exclusion justification', fits: /exclusion justification|applicab|restor/i },
+    EvidenceUrl: { label: 'Evidence link', fits: /evidence|verified|restor/i },
+    LastVerified: { label: 'Last verified', fits: /verified|status changed|evidence/i },
+    VerifiedBy: { label: 'Verified by', fits: /verified|status changed|evidence/i },
+    Requirements: { label: 'Requirement confirmations', fits: /requirement|restor/i }
+  };
+  var BULK_AUDIT = /owners matched|leaver hand.?over/i;
+  function unloggedFieldChanges(records, auditLog, opts) {
+    opts = opts || {};
+    var win = (opts.windowMinutes == null ? 15 : opts.windowMinutes) * 60000;
+    var from = opts.from || '', to = opts.to || '';
+    var byTarget = {}, bulk = [];
+    (auditLog || []).forEach(function (e) {
+      if (!e) return;
+      var t = Date.parse(e.entryDateTime || '');
+      if (isNaN(t)) return;
+      var item = { t: t, action: String(e.action || '') };
+      if (BULK_AUDIT.test(item.action)) bulk.push(item);
+      var k = String(e.targetId || '');
+      (byTarget[k] = byTarget[k] || []).push(item);
+    });
+    var out = [];
+    (records || []).forEach(function (r) {
+      var vs = (r.versions || []).filter(function (v) { return v && v.fields && !isNaN(Date.parse(v.at)); })
+        .slice().sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at); });
+      for (var i = 1; i < vs.length; i++) {
+        var prev = vs[i - 1], cur = vs[i], at = Date.parse(cur.at), day = String(cur.at).slice(0, 10);
+        if ((from && day < from) || (to && day > to)) continue;
+        Object.keys(UNLOGGED_FIELDS).forEach(function (f) {
+          if (!Object.prototype.hasOwnProperty.call(cur.fields, f) && !Object.prototype.hasOwnProperty.call(prev.fields, f)) return;
+          var a = normFieldValue(prev.fields[f]), b = normFieldValue(cur.fields[f]);
+          if (a === b) return;
+          var def = UNLOGGED_FIELDS[f];
+          var near = function (x) { return Math.abs(x.t - at) <= win; };
+          var logged = (byTarget[r.key] || []).some(function (x) { return near(x) && def.fits.test(x.action); }) ||
+            (f === 'Owner' && bulk.some(near));
+          if (logged) return;
+          out.push({ key: r.key, kind: r.kind || 'Control', title: r.title || '', field: f, label: def.label, before: a, after: b, at: cur.at, by: cur.by || '' });
+        });
+      }
+    });
+    return out.sort(function (x, y) { return Date.parse(y.at) - Date.parse(x.at) || String(x.key).localeCompare(String(y.key)); });
+  }
+
+  /* ============================================================
+     Posture scan evidence, one record per control (1.246.0)
+     ------------------------------------------------------------
+     Each check's own file is still uploaded, but a control is linked to
+     ONE record that lists every check behind it, written once per scan.
+     Before this, each check wrote its file over the control's link in
+     turn, so only the last survived (A.8.5's link changed six times in
+     30 seconds at MineGuard on 8 Dec 2026) and every check after the
+     first added another identical "Control verified" entry.
+     captured: [{ checkId, label, result, note, url, sha256 }].
+     controlsOf(checkId) -> control keys ('fw|code'). Controls with the
+     same set of checks share one record. Returns
+     [{ checkIds, checks, controls: [key] }], in a stable order. */
+  function scanEvidenceGroups(captured, controlsOf) {
+    var byCheck = {};
+    (captured || []).forEach(function (c) { if (c && c.checkId && c.url) byCheck[c.checkId] = c; });
+    var perControl = {};
+    Object.keys(byCheck).forEach(function (id) {
+      (controlsOf(id) || []).forEach(function (key) {
+        (perControl[key] = perControl[key] || []).indexOf(id) === -1 && perControl[key].push(id);
+      });
+    });
+    var groups = {}, order = [];
+    Object.keys(perControl).sort().forEach(function (key) {
+      var ids = perControl[key].slice().sort();
+      var gk = ids.join('+');
+      if (!groups[gk]) { groups[gk] = { checkIds: ids, checks: ids.map(function (id) { return byCheck[id]; }), controls: [] }; order.push(gk); }
+      groups[gk].controls.push(key);
+    });
+    return order.map(function (k) { return groups[k]; });
+  }
+  /* The checks behind a scan suggestion, worded for the person
+     confirming it, so nobody confirms "Implemented" without seeing that
+     it rests on, say, two email settings (A.8.20 at MineGuard, 6 Dec
+     2026). checks: [{ label, result }]. */
+  function suggestionBasis(checks, to) {
+    var list = (checks || []).filter(Boolean);
+    var word = { pass: 'passed', review: 'needs review', fail: 'failed' };
+    var parts = list.map(function (c) { return c.label + ' (' + (word[c.result] || c.result || 'no result') + ')'; });
+    var line = list.length ? 'Based on ' + list.length + ' automated check' + (list.length === 1 ? '' : 's') + ': ' + parts.join('; ') + '.' : 'No automated check supports this.';
+    var caveat = to === 'Implemented'
+      ? ' The scan sees only these settings, not the whole control. Confirm only if your policies and practice cover the rest of it.'
+      : '';
+    return line + caveat;
+  }
+
   /* Where a posture check's signal comes from, in the words the
      "Covered another way?" dialog uses. Checks from the GitHub and AWS
      collectors are not Microsoft signal, so the dialog and the check
@@ -18436,6 +18584,8 @@
     describeWindowError: describeWindowError, foreignScriptOrigins: foreignScriptOrigins, firstReportOf: firstReportOf,
     TITLE_LIMIT: TITLE_LIMIT, fitActionTitle: fitActionTitle,
     refIdParts: refIdParts, idFloorsFrom: idFloorsFrom, maxRefNum: maxRefNum, DUP_REGISTERS: DUP_REGISTERS, DUP_REFS: DUP_REFS,
-    findDuplicateIds: findDuplicateIds, duplicateRepairPlan: duplicateRepairPlan, mergeSettingValue: mergeSettingValue
+    findDuplicateIds: findDuplicateIds, duplicateRepairPlan: duplicateRepairPlan, mergeSettingValue: mergeSettingValue,
+    normFieldValue: normFieldValue, fieldConflicts: fieldConflicts, UNLOGGED_FIELDS: UNLOGGED_FIELDS, unloggedFieldChanges: unloggedFieldChanges,
+    scanEvidenceGroups: scanEvidenceGroups, suggestionBasis: suggestionBasis
   };
 });

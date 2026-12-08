@@ -26,7 +26,8 @@ test('the wait is three plain steps, not technical messages', () => {
 });
 
 test('licence probes run together, once each, and start at the beginning of sign-in', () => {
-  assert.match(graph, /await Promise\.all\(CAPABILITY_PROBES\.map\(async function \(p\) \{\s*try \{\s*await g\(p\.path, Object\.assign\(\{ retries: 0 \}, p\.opts \|\| \{\}\)\);/);
+  // Each probe is tried once; only a throttled or unanswered probe is asked again (1.246.0).
+  assert.match(graph, /await Promise\.all\(CAPABILITY_PROBES\.map\(async function \(p\) \{\s*try \{\s*try \{ await g\(p\.path, Object\.assign\(\{ retries: 0 \}, p\.opts \|\| \{\}\)\); \}/);
   assert.match(graph, /var limit = typeof maxRetries === 'number' \? maxRetries : GRAPH_MAX_RETRIES;/);
   assert.match(app, /Graph\.detectCapabilities\(\)\.catch\(function \(\) \{\}\);\s*Graph\.detectRole\(\)\.catch\(function \(\) \{\}\);/);
 });

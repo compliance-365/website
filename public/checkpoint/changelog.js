@@ -12,6 +12,19 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.246.0',
+    date: '2026-12-08',
+    entries: [
+      'Fixed: a window opened earlier could still change a control on the strength of what it saw when it opened. For example, its evidence-folder sync could move a control you had just verified as Implemented back to In progress and swap its evidence link. Before every save, Checkpoint now checks whether someone else has changed that field since your window opened. If they have, nothing is saved and you are asked to reload. The posture scan and evidence-folder sync skip such records quietly and only write an audit entry once a change is saved.',
+      'New: Audit log \u203a \u201cFind changes with no audit entry\u201d. It reads the versions SharePoint keeps of every control and clause and lists any change to status, owner, SoA note, exclusion justification, evidence link or verification with no matching audit entry, with who saved it and when. Download the list, or add each one to the audit log as a found change.',
+      'Fixed: the posture scan wrote each check\u2019s result over a control\u2019s evidence link in turn, so only the last check was kept, and it logged a \u201cControl verified\u201d entry for every check. Each control is now linked once per scan to one record listing every check behind it, with one audit entry. View evidence shows each check and its data.',
+      'Fixed: the email SPF and DMARC checks were mapped to A.8.20 Networks security. They now support A.5.14 Information transfer only.',
+      'Scan suggestions now say which checks they rest on and each check\u2019s result. A suggestion to mark a control Implemented reminds you that the scan sees only those settings, not the whole control. The audit entry names the checks.',
+      'New: objectives can be deleted (for duplicates or ones added by mistake), and the objectives table shows each objective\u2019s ID. The deleted record is kept in the audit log.',
+      'The licence check now asks Microsoft 365 a second time when it is busy, instead of marking sign-in logs and reports unavailable for a day. When access is refused, the scan says the signed-in account probably lacks the role needed, or a time-limited role has ended.'
+    ]
+  },
+  {
     version: '1.245.0',
     date: '2026-12-08',
     entries: [

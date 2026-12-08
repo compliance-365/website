@@ -37,6 +37,12 @@ function fakeTenant() {
   const lists = {}; const problems = []; const writes = [];
   let seq = 1, itemSeq = 1, clock = Date.parse('2026-12-06T00:00:00Z');
   const now = () => new Date(clock += 1000).toISOString();
+  let who = 'Window user';
+  // SharePoint keeps a version of a row each time it is saved (1.246.0).
+  function saveVersion(it) {
+    it.versions = it.versions || [];
+    it.versions.push({ id: (it.versions.length + 1) + '.0', lastModifiedDateTime: now(), lastModifiedBy: { user: { displayName: who } }, fields: JSON.parse(JSON.stringify(it.fields)) });
+  }
   const colsFor = (cols) => [{ name: 'Title', text: {} }].concat(JSON.parse(JSON.stringify(cols || [])));
   function check(id, fields, how) {
     const L = lists[id];
@@ -61,17 +67,29 @@ function fakeTenant() {
         check(m[1], body.fields, 'add');
         const id = String(itemSeq++);
         L.items[id] = { id, createdDateTime: now(), fields: Object.assign({ id }, body.fields) };
+        saveVersion(L.items[id]);
         writes.push({ method, list: L.name, id, body: JSON.parse(JSON.stringify(body.fields)) });
         return JSON.parse(JSON.stringify(L.items[id]));
       }
       return { value: JSON.parse(JSON.stringify(Object.values(L ? L.items : {}))) };
     }
+    if ((m = u.match(/^\/sites\/site1\/lists\/([^/]+)\/items\/([^/]+)\/versions$/))) {
+      const it = lists[m[1]] && lists[m[1]].items[m[2]];
+      if (!it) { const e = { status: 404 }; throw e; }
+      // Newest first, as Graph returns them.
+      return { value: JSON.parse(JSON.stringify((it.versions || []).slice().reverse())) };
+    }
     if ((m = u.match(/^\/sites\/site1\/lists\/([^/]+)\/items\/([^/]+)\/fields$/))) {
+      const it = lists[m[1]] && lists[m[1]].items[m[2]];
+      if (method === 'GET') {
+        if (!it) { const e = { status: 404 }; throw e; }
+        return JSON.parse(JSON.stringify(it.fields));
+      }
       check(m[1], body, 'update');
-      const it = lists[m[1]].items[m[2]];
       writes.push({ method, list: lists[m[1]].name, id: m[2], body: JSON.parse(JSON.stringify(body)) });
       if (!it) { const e = { status: 404 }; throw e; }
       Object.assign(it.fields, body);
+      saveVersion(it);
       return body;
     }
     if ((m = u.match(/^\/sites\/site1\/lists\/([^/]+)\/items\/([^/]+)$/))) {
@@ -81,7 +99,7 @@ function fakeTenant() {
     }
     return { value: [] };
   }
-  return { lists, problems, writes, route };
+  return { lists, problems, writes, route, setWho: (n) => { who = n; }, saveVersion };
 }
 
 /* Opens two pages on the same fake tenant and loads the live store in
@@ -136,7 +154,16 @@ export async function openTwoWindows(browser, baseUrl) {
     seed: (name, rows, createdAt) => rows.forEach((f, i) => {
       const L = list(name); const id = String(seedSeq++);
       L.items[id] = { id, createdDateTime: createdAt ? createdAt(i) : new Date(Date.parse('2026-12-05T00:00:00Z') + i * 60000).toISOString(), fields: Object.assign({ id }, f) };
+      T.saveVersion(L.items[id]);
     }),
+    /* Who the fake SharePoint records as saving the next versions. */
+    setWho: T.setWho,
+    /* Changes a row in SharePoint directly, as another person or window would. */
+    edit: (name, match, fields) => {
+      const it = Object.values(list(name).items).find((i) => Object.keys(match).every((k) => i.fields[k] === match[k]));
+      if (!it) throw new Error('no row in ' + name + ' matching ' + JSON.stringify(match));
+      Object.assign(it.fields, fields); T.saveVersion(it);
+    },
     load: (page) => page.evaluate(async () => { window.__S = await window.SpStore.load(); return true; }),
     close: async () => { for (const p of pages) await p.close(); }
   };
