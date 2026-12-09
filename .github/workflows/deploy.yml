@@ -197,6 +197,45 @@ jobs:
       - name: Full-text file for AI assistants (llms-full.txt)
         run: node scripts/build-llms-full.mjs dist
 
+      - name: Build the live Checkpoint (the version clients use)
+        # Staged releases. Everything above built Checkpoint from main; that
+        # copy goes to /checkpoint-next/ for Matt's own tenant. Clients use
+        # /checkpoint/, built here from the checkpoint-live branch, which
+        # only moves when Matt runs "Promote Checkpoint to all clients"
+        # (promote-checkpoint.yml) after testing. Same pipeline as above:
+        # `npm run build` runs package.json's postbuild (CSP hashes, minify,
+        # content hashing, content packs) for that commit's own code.
+        # No checkpoint-live branch yet: clients get main, as before.
+        id: live
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          REQUIRE_ALL_PACKS: '1'
+        run: |
+          set -euo pipefail
+          if ! git ls-remote --exit-code --heads origin checkpoint-live >/dev/null; then
+            echo "No checkpoint-live branch yet: /checkpoint/ gets main, the same as /checkpoint-next/."
+            echo "dir=-" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --no-tags --depth=1 origin checkpoint-live
+          sha=$(git rev-parse FETCH_HEAD)
+          live="$RUNNER_TEMP/checkpoint-live"
+          git worktree add --detach "$live" "$sha"
+          # Today's exchange rates, the premium content and its keys, as above.
+          cp public/checkpoint/fx-rates.json "$live/public/checkpoint/fx-rates.json"
+          ln -s "$GITHUB_WORKSPACE/checkpoint-content" "$live/checkpoint-content"
+          if [ -f tools/module-keys.json ]; then cp tools/module-keys.json "$live/tools/module-keys.json"; fi
+          (cd "$live" && npm ci --include=dev && npm run build)
+          echo "Live Checkpoint $(cat "$live/public/checkpoint/VERSION") built from $sha"
+          echo "dir=$live/dist" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Put both versions in the site (/checkpoint/ and /checkpoint-next/)
+        env:
+          LIVE_DIR: ${{ steps.live.outputs.dir }}
+          LIVE_SHA: ${{ steps.live.outputs.sha }}
+        run: node scripts/compose-checkpoint-channels.mjs dist "$LIVE_DIR" "$GITHUB_SHA" "$LIVE_SHA"
+
       - name: Ensure .nojekyll (avoid GitHub Pages quirks)
         run: |
           touch dist/.nojekyll

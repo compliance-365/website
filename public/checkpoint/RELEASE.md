@@ -128,25 +128,53 @@ not a `<link>` tag — SRI only applies to `<script>` and `<link rel=
 
 ---
 
-## 3. Branch protection & required review
+## 3. Branch protection and staged releases
 
-**Not currently configured** — this is a recommendation for the repository
-owner to apply via GitHub (Settings → Branches → Branch protection rules
-for `main`), not something applied automatically by shipping this file:
+### Protecting `main`
 
-- Require a pull request before merging to `main` (no direct pushes).
-- Require at least one approving review.
-- Require status checks to pass before merging, once any CI checks exist
-  beyond the deploy workflow itself.
-- Do not allow force-pushes or branch deletion for `main`.
-- Consider requiring signed commits if multiple people gain push access.
+`main` is protected by a repository ruleset (Settings > Rules > Rulesets),
+which the repository owner sets up once in GitHub:
 
-The reasoning: `.github/workflows/deploy.yml` publishes straight to
-production on every push to `main` with no build/test gate today. Branch
-protection plus required review is the cheapest control available to make
-sure a compromised or careless commit can't reach production unreviewed —
-it costs nothing to configure and doesn't require any code change, just an
-admin visiting the repo settings once.
+- Changes reach `main` only through a pull request (no direct pushes).
+- The `test` and `security-review` checks must pass, and the branch must be
+  up to date with `main`, before the merge button works.
+- CodeQL code scanning results must have no new high or critical alerts.
+- No force-pushes and no deleting `main`.
+- No required approving review: Compliance365 has one developer, and GitHub
+  does not let you approve your own pull request. The passing checks are
+  the gate instead.
+
+### Staged releases: the owner's tenant first
+
+Every merge to `main` deploys the new code to `/checkpoint-next/` only.
+Clients keep using `/checkpoint/`, which is built from the
+`checkpoint-live` branch. The release steps are:
+
+1. Merge the pull request. About two minutes later `/checkpoint-next/`
+   (its page title ends "(preview)") runs the new version.
+   `/checkpoint-next/build.json` shows the version and commit.
+2. Sign in there with the Compliance365 tenant and test the release on
+   real data.
+3. When it is good, run Actions > "Promote Checkpoint to all clients" and
+   type the version you tested. The workflow checks that version is the
+   one on `/checkpoint-next/`, that the commit is on `main` and that its
+   `test` check passed. It then moves `checkpoint-live` to that commit and
+   redeploys, and every client gets it.
+4. To roll back, run the same workflow with the older version and its
+   commit (the Summary of the previous promote lists it).
+
+Notes:
+
+- Both copies share one Entra app registration, so
+  `https://www.compliance365.com.au/checkpoint-next/` must be listed as a
+  Single-page application redirect URI next to `/checkpoint/`.
+- Both copies use the same SharePoint site. A release that adds list
+  columns adds them to the owner's tenant first; clients get them when the
+  release is promoted and their app runs `COLUMN_RECONCILE`.
+- The Azure monitor package and the AWS Lambdas are released separately
+  and are not staged by this.
+- Until the first promote creates `checkpoint-live`, `/checkpoint/` gets
+  `main`, as before.
 
 ---
 
