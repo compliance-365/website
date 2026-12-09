@@ -98,4 +98,12 @@ describe('deploy and promote workflows', () => {
     assert.doesNotMatch(promote, /refs\/heads\/main/);
     assert.match(promote, /gh workflow run deploy\.yml/);
   });
+
+  test('the first promote works when checkpoint-live does not exist yet', () => {
+    // gh api prints the 404 body on stdout, so reading the branch with
+    // git/ref/heads/... put that JSON into OLD and the first run tried to
+    // PATCH a branch that did not exist. matching-refs returns [] instead.
+    assert.doesNotMatch(promote, /git\/ref\/heads\/checkpoint-live/);
+    assert.match(promote, /git\/matching-refs\/heads\/checkpoint-live/);
+  });
 });
