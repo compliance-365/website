@@ -1781,6 +1781,9 @@ function showModal(opts) {
     return plan.skipped.length + ' row' + (plan.skipped.length === 1 ? '' : 's') + ' will be skipped:\n' + lines.join('\n');
   }
 
+  /* How many times one imported row takes the next free number after
+     another window took the one it tried (1.249.0). */
+  var IMPORT_ID_RETRIES = 25;
   var IMPORT_REGISTERS = [
     {
       key: 'risks', label: 'Risks', dupKey: 'Risk',
@@ -2023,8 +2026,10 @@ function showModal(opts) {
          point of a shared control — but only onto a target with nothing
          of its own already attached. A practitioner's own link is never
          overwritten, same rule captureAutoEvidence() follows. */
-      if (!target.evidenceUrl && source.evidenceUrl) { target.evidenceUrl = source.evidenceUrl; audit('Evidence link changed', 'Control', p.fw + '|' + p.code, '(none)', source.evidenceUrl + ' (cross-framework from ' + p.viaFw + '|' + p.viaCode + ')'); }
+      var linkedHere = false;
+      if (!target.evidenceUrl && source.evidenceUrl) { target.evidenceUrl = source.evidenceUrl; linkedHere = true; }
       try { await Store.updateControl(target); } catch (e) { warn(e); continue; }
+      if (linkedHere) audit('Evidence link changed', 'Control', p.fw + '|' + p.code, '(none)', source.evidenceUrl + ' (cross-framework from ' + p.viaFw + '|' + p.viaCode + ')');
       audit('Control status changed', 'Control', p.fw + '|' + p.code, prev, p.to + ' (cross-framework from ' + p.viaFw + '|' + p.viaCode + ', practitioner-confirmed)');
       applied++;
     }
@@ -2368,11 +2373,11 @@ function showModal(opts) {
       }
       var ups = Lib.evidenceFolderLinkUpdates([rec], kind, _evFolders);
       if (ups.length) {
-        var set = ups[0].set;
+        var set = ups[0].set, prevSt = rec.st;
+        var upEntries = [['Evidence link changed', entity, label, '(none)', set.evidenceUrl + ' (evidence folder)']];
         rec.evidenceUrl = set.evidenceUrl;
-        audit('Evidence link changed', entity, label, '(none)', set.evidenceUrl + ' (evidence folder)');
-        if (set.st) { audit(entity + ' status changed', entity, label, rec.st, set.st + ' (evidence uploaded)'); rec.st = set.st; }
-        try { await (kind === 'control' ? Store.updateControl(rec) : Store.updateClause(rec)); } catch (e2) { warn(e2); }
+        if (set.st) { upEntries.push([entity + ' status changed', entity, label, prevSt, set.st + ' (evidence uploaded)']); rec.st = set.st; }
+        await saveThenAudit(kind === 'control' ? Store.updateControl(rec) : Store.updateClause(rec), upEntries);
         renderDash(); renderNavCounts();
       }
       toast('Added ' + res.uploaded.length + ' file' + (res.uploaded.length === 1 ? '' : 's') + ' to <b>' + esc(rec.id) + '</b>’s evidence folder' + (ups.length ? ' and linked it' + (ups[0].set.st ? ' — moved to In progress' : '') : '') + '.');
@@ -6252,9 +6257,9 @@ function showModal(opts) {
     if (!updates.length) return '';
     var implemented = [], progressed = [], linked = 0;
     updates.forEach(function (u) {
-      var c = u.clause;
+      var c = u.clause, entries = [];
       if (u.set.evidenceUrl) {
-        audit('Evidence link changed', 'Clause', clauseLabel(c), '(none)', u.set.evidenceUrl);
+        entries.push(['Evidence link changed', 'Clause', clauseLabel(c), '(none)', u.set.evidenceUrl]);
         c.evidenceUrl = u.set.evidenceUrl;
         linked++;
       }
@@ -6263,11 +6268,11 @@ function showModal(opts) {
          the clause to In progress and the checklist shows what is left. */
       if (u.set.st === 'Implemented' && !clauseGateFor(c).ok) u.set.st = c.st === 'In progress' ? '' : 'In progress';
       if (u.set.st) {
-        audit('Clause status changed', 'Clause', clauseLabel(c), c.st, u.set.st + (stage === 'approved' ? ' (document approved)' : ' (document generated)'));
+        entries.push(['Clause status changed', 'Clause', clauseLabel(c), c.st, u.set.st + (stage === 'approved' ? ' (document approved)' : ' (document generated)')]);
         c.st = u.set.st;
         (u.set.st === 'Implemented' ? implemented : progressed).push(c.id);
       }
-      Store.updateClause(c).catch(function (e) { warn(e); });
+      saveThenAudit(Store.updateClause(c), entries);
     });
     renderClauses(); renderNavCounts(); renderDash();
     var parts = [];
@@ -6323,18 +6328,18 @@ function showModal(opts) {
     templateControlsPresent(t.controls).forEach(function (c) {
       if (c.evidenceUrl && c.evidenceUrl !== docUrl) return;
       var key = c.fw + '|' + c.id;
-      var changed = false;
+      var entries = [];
       if (!c.evidenceUrl) {
         c.evidenceUrl = docUrl;
-        audit('Evidence link changed', 'Control', key, '(none)', docUrl);
-        linked++; changed = true;
+        entries.push(['Evidence link changed', 'Control', key, '(none)', docUrl]);
+        linked++;
       }
       if (c.st === 'Not started') {
         c.st = 'In progress';
-        audit('Control status changed', 'Control', key, 'Not started', 'In progress (policy generated)');
-        bumped++; changed = true;
+        entries.push(['Control status changed', 'Control', key, 'Not started', 'In progress (policy generated)']);
+        bumped++;
       }
-      if (changed) Store.updateControl(c).catch(function (e) { warn(e); });
+      if (entries.length) saveThenAudit(Store.updateControl(c), entries);
     });
     if (!linked && !bumped) return '';
     renderSoa(); renderDash();
@@ -6525,8 +6530,7 @@ function showModal(opts) {
       if (!c.evidenceUrl) c.evidenceUrl = docUrl;
       c.verified = approvalDate || c.verified || '';
       c.verifiedBy = approvedBy || c.verifiedBy || '';
-      audit('Control status changed', 'Control', c.fw + '|' + c.id, before, 'Implemented (approved document is the control)');
-      Store.updateControl(c).catch(function (e) { warn(e); });
+      saveThenAudit(Store.updateControl(c), [['Control status changed', 'Control', c.fw + '|' + c.id, before, 'Implemented (approved document is the control)']]);
     });
     return list.length;
   }
@@ -6741,6 +6745,16 @@ function showModal(opts) {
      before/after) for evidence (ISO 27001 A.8.15, SOC 2 CC7.2). Never
      blocks the action it's recording: a logging failure surfaces a
      non-blocking toast, not a broken workflow. */
+  /* Writes the audit entries for a save once SharePoint has kept it
+     (1.249.0). Logged first, a save refused because another window had
+     changed the record left an entry for a change that never happened.
+     entries: [[action, targetType, targetId, before, after], ...]. */
+  function saveThenAudit(save, entries) {
+    return save.then(function (r) {
+      entries.forEach(function (e) { audit(e[0], e[1], e[2], e[3], e[4]); });
+      return r;
+    }, function (e) { warn(e); });
+  }
   function audit(action, targetType, targetId, before, after) {
     /* The save this entry describes was refused (another window changed
        the record first): nothing changed, so nothing is logged. */
@@ -10785,12 +10799,12 @@ function showModal(opts) {
       var attester = (typeof Graph !== 'undefined' && Graph.getAccount && Graph.getAccount() && Graph.getAccount().name) || 'Practitioner';
       var ups = L.rhythmCompletionUpdates(rdef, S.controls, evidenceUrl, c.lastCompleted, attester, markImplemented);
       ups.forEach(function (u) {
-        var ctl = u.control, key = ctl.fw + '|' + ctl.id;
-        if (u.set.evidenceUrl) audit('Evidence link changed', 'Control', key, '(none)', u.set.evidenceUrl);
-        if (u.set.st) audit('Control status changed', 'Control', key, ctl.st, u.set.st + ' (' + c.title + ' completed)');
-        audit('Control verified', 'Control', key, ctl.verified || 'never verified', u.set.verified + ' by ' + u.set.verifiedBy);
+        var ctl = u.control, key = ctl.fw + '|' + ctl.id, entries = [];
+        if (u.set.evidenceUrl) entries.push(['Evidence link changed', 'Control', key, '(none)', u.set.evidenceUrl]);
+        if (u.set.st) entries.push(['Control status changed', 'Control', key, ctl.st, u.set.st + ' (' + c.title + ' completed)']);
+        entries.push(['Control verified', 'Control', key, ctl.verified || 'never verified', u.set.verified + ' by ' + u.set.verifiedBy]);
         Object.keys(u.set).forEach(function (k) { ctl[k] = u.set[k]; });
-        Store.updateControl(ctl).catch(function (e) { warn(e); });
+        saveThenAudit(Store.updateControl(ctl), entries);
       });
       if (ups.length) toast(ups.length + ' control' + (ups.length > 1 ? 's' : '') + ' verified: ' + esc(ups.map(function (u) { return u.control.id; }).join(', ')));
       renderSoa();
@@ -17368,21 +17382,21 @@ function showModal(opts) {
     _clauseAutomationBusy = true;
     var promoted = [];
     updates.forEach(function (u) {
-      var c = u.clause;
+      var c = u.clause, entries = [];
       if (u.set.st) {
-        audit('Clause status changed', 'Clause', clauseLabel(c), c.st, 'Implemented (automated: ' + u.note + ')');
+        entries.push(['Clause status changed', 'Clause', clauseLabel(c), c.st, 'Implemented (automated: ' + u.note + ')']);
         promoted.push(clauseLabel(c));
       }
       /* A re-verification is a change to the clause too, so it is logged
          (1.235.0). Store.updateClause() sends only what changed. */
       if (u.set.verified && u.set.verified !== c.verified) {
-        audit('Clause verified', 'Clause', clauseLabel(c), (c.verified || 'never verified') + (c.verifiedBy ? ' by ' + c.verifiedBy : ''), u.set.verified + ' by ' + (u.set.verifiedBy || c.verifiedBy || 'automation') + ' (automated: ' + u.note + ')');
+        entries.push(['Clause verified', 'Clause', clauseLabel(c), (c.verified || 'never verified') + (c.verifiedBy ? ' by ' + c.verifiedBy : ''), u.set.verified + ' by ' + (u.set.verifiedBy || c.verifiedBy || 'automation') + ' (automated: ' + u.note + ')']);
       }
       if (u.set.evidenceUrl && u.set.evidenceUrl !== c.evidenceUrl) {
-        audit('Evidence link changed', 'Clause', clauseLabel(c), c.evidenceUrl || '(none)', u.set.evidenceUrl + ' (automated: ' + u.note + ')');
+        entries.push(['Evidence link changed', 'Clause', clauseLabel(c), c.evidenceUrl || '(none)', u.set.evidenceUrl + ' (automated: ' + u.note + ')']);
       }
       Object.keys(u.set).forEach(function (k) { c[k] = u.set[k]; });
-      Store.updateClause(c).catch(function (e) { warn(e); });
+      saveThenAudit(Store.updateClause(c), entries);
     });
     _clauseAutomationBusy = false;
     renderClauses(); renderNavCounts();
@@ -26215,14 +26229,16 @@ function showModal(opts) {
          bumps the untouched default, never overwrites "In progress"/
          "Implemented" set by hand, and only on a real link — clearing
          the field doesn't regress the status. */
-      var bumped = false;
+      var bumped = false, prevSt = c.st;
       if (url && c.st === 'Not started') {
-        var prevSt = c.st;
         c.st = 'In progress';
-        audit('Control status changed', 'Control', key, prevSt, 'In progress (evidence linked)');
         bumped = true;
       }
+      /* Saved first, logged after (1.249.0): a save refused because
+         another window changed this control must leave no entry saying
+         its status moved. */
       try { await Store.updateControl(c); } catch (e) { warn(e); }
+      if (bumped) audit('Control status changed', 'Control', key, prevSt, 'In progress (evidence linked)');
       audit('Evidence link changed', 'Control', key, prevUrl || '(none)', url || '(none)');
       renderSoa();
       if (bumped) { renderDash(); toast('<b>' + esc(c.id) + '</b> moved to In progress.'); }
@@ -26626,14 +26642,14 @@ function showModal(opts) {
       var url = urlVals.url;
       var prevUrl = c.evidenceUrl;
       c.evidenceUrl = url;
-      var bumped = false;
+      var bumped = false, prevSt = c.st;
       if (url && c.st === 'Not started') {
-        var prevSt = c.st;
         c.st = 'In progress';
-        audit('Clause status changed', 'Clause', clauseLabel(c), prevSt, 'In progress (evidence linked)');
         bumped = true;
       }
+      /* Saved first, logged after (1.249.0). */
       try { await Store.updateClause(c); } catch (e) { warn(e); }
+      if (bumped) audit('Clause status changed', 'Clause', clauseLabel(c), prevSt, 'In progress (evidence linked)');
       audit('Evidence link changed', 'Clause', clauseLabel(c), prevUrl || '(none)', url || '(none)');
       renderClauses(); renderNavCounts();
       if (bumped) { renderDash(); toast('<b>' + esc(clauseLabel(c)) + '</b> moved to In progress.'); }
@@ -28732,8 +28748,7 @@ function showModal(opts) {
               var ckey = c.fw + '|' + c.id;
               var prevSt = c.st;
               c.st = 'Implemented';
-              audit('Control status changed', 'Control', ckey, prevSt, 'Implemented (policy approved)');
-              Store.updateControl(c).catch(function (e) { warn(e); });
+              saveThenAudit(Store.updateControl(c), [['Control status changed', 'Control', ckey, prevSt, 'Implemented (policy approved)']]);
             });
             renderSoa(); renderDash();
             toast(eligible.length + ' control' + (eligible.length > 1 ? 's' : '') + ' marked Implemented.');
@@ -32472,7 +32487,8 @@ function showModal(opts) {
         var depPath = base + '/resourcegroups/' + rg + '/providers/Microsoft.Resources/deployments/' + depName + '?api-version=2021-04-01';
         await Graph.armRequest('PUT', depPath, azTok, { properties: { mode: 'Incremental', template: template, parameters: L.monitorDeployParameters({
           name: name, region: v.region, tenantId: tenantId, packageUrl: L.monitorPackageUrl(window.CHECKPOINT_VERSION),
-          spHostname: hostname, spSitePath: CONFIG.site === 'root' ? '' : CONFIG.site, listPrefix: CONFIG.listPrefix || 'Checkpoint'
+          spHostname: hostname, spSitePath: CONFIG.site === 'root' ? '' : CONFIG.site, listPrefix: CONFIG.listPrefix || 'Checkpoint',
+          timeZone: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })()
         }) } });
         var dep = null;
         for (var t2 = 0; t2 < 120; t2++) {
@@ -34266,8 +34282,24 @@ function showModal(opts) {
       try { await Store.syncIds([{ risks: 'Risks', actions: 'Actions', vendors: 'Vendors', assets: 'Assets' }[reg.key]].filter(Boolean)); } catch (e) { /* each save still checks */ }
       var added = [], failed = [], base = reg.maxId();
       for (var i = 0; i < rows.length; i++) {
-        try { added.push(await reg.apply(rows[i].rec, added.length, base)); }
-        catch (e) { failed.push('line ' + rows[i].line + ' — ' + (e && e.message ? e.message : 'write failed')); }
+        /* Another window (or person) taking the next number while this
+           import runs is not a failed row: the row takes the next free
+           number instead (1.249.0). Two imports at once used to lose
+           rows here as "failed to write". Two windows importing in step
+           can keep reaching for the same next number, so each retry
+           waits a short, random moment to fall out of step. */
+        for (var tries = 0; ; tries++) {
+          try { added.push(await reg.apply(rows[i].rec, added.length, base)); break; }
+          catch (e) {
+            if (e && e.idTaken && tries < IMPORT_ID_RETRIES) {
+              await new Promise(function (r) { setTimeout(r, 50 + Math.floor(Math.random() * 250)); });
+              base = Math.max(base + 1, reg.maxId() - added.length);
+              continue;
+            }
+            failed.push('line ' + rows[i].line + ' — ' + (e && e.message ? e.message : 'write failed'));
+            break;
+          }
+        }
       }
       busy(false);
 

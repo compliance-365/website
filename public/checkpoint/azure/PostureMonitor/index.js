@@ -19,6 +19,7 @@
  * permission this identity holds.
  */
 
+const { today: localToday } = require('../lib/localDate');
 const { getAppToken, graphClient, resolveSiteId, resolveOptionalLists } = require('../lib/graph');
 const { mintEvidenceToken } = require('../lib/evidenceToken');
 const { mintVendorToken } = require('../lib/vendorToken');
@@ -1218,7 +1219,7 @@ async function runPostureChecks(g, gAll, settings) {
      OWN recorded dueDateTime rather than assuming a jurisdiction, since
      Priva carries a due date per request already. */
   try {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localToday();
     const srrs = await gAll('/security/subjectRightsRequests?$select=id,status,dueDateTime,createdDateTime,type&$top=999');
     const open = srrs.filter(r => r && r.status !== 'closed' && r.status !== 'Closed');
     const overdue = open.filter(r => { const d = (r.dueDateTime || '').slice(0, 10); return d && d < today; });
@@ -2336,14 +2337,14 @@ async function announceSlackConnection(g, context, siteId, lists, settings, toda
 }
 async function recordSlackStatus(g, context, siteId, lists, settings) {
   if (!SLACK.url || SLACK.lastError === undefined) return;
-  const value = SLACK.lastError ? new Date().toISOString().slice(0, 10) + ': ' + SLACK.lastError : '';
+  const value = SLACK.lastError ? localToday() + ': ' + SLACK.lastError : '';
   if ((settings.slackLastError || '') === value) return;
   try { await setSetting(g, siteId, lists.Settings, 'slackLastError', value); }
   catch (e) { context.log.error('Checkpoint: could not record the Slack delivery status: ' + (e && e.message ? e.message : e)); }
 }
 async function recordTeamsStatus(g, context, siteId, lists, settings) {
   if (!TEAMS.url || TEAMS.lastError === undefined) return;
-  const value = TEAMS.lastError ? new Date().toISOString().slice(0, 10) + ': ' + TEAMS.lastError : '';
+  const value = TEAMS.lastError ? localToday() + ': ' + TEAMS.lastError : '';
   if ((settings.teamsLastError || '') === value) return;
   try { await setSetting(g, siteId, lists.Settings, 'teamsLastError', value); }
   catch (e) { context.log.error('Checkpoint: could not record the Teams delivery status: ' + (e && e.message ? e.message : e)); }
@@ -2655,7 +2656,8 @@ async function runSecurityReview(g, gAll, context, siteId, lists, optional, sett
 }
 
 module.exports = async function (context, myTimer) {
-  const today = new Date().toISOString().slice(0, 10);
+  /* Today where the organisation is, not in UTC (1.249.0). */
+  const today = localToday();
   try {
     const token = await getAppToken();
     const { g, gAll } = graphClient(token);

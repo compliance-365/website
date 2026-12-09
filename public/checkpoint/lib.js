@@ -6596,6 +6596,23 @@
     return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
   }
 
+  /* Today's date where the organisation is, for code that does not run
+     in the person's browser: the scheduled monitor runs in Azure on UTC,
+     so before 10am Brisbane its "today" was yesterday (1.249.0; the same
+     fault todayStr() fixed in the app in 1.228.0). tz is an IANA zone;
+     an unknown or blank one falls back to Australia/Brisbane. Copied
+     exactly in azure/lib/localDate.js (test/monitor-local-date-1249). */
+  function todayInZone(tz, d) {
+    var x = d instanceof Date ? d : new Date();
+    if (isNaN(x)) return '';
+    var zone = tz || 'Australia/Brisbane';
+    var parts;
+    try { parts = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(x); }
+    catch (e) { parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Brisbane', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(x); }
+    var get = function (t) { var p = parts.find(function (q) { return q.type === t; }); return p ? p.value : ''; };
+    return get('year') + '-' + get('month') + '-' + get('day');
+  }
+
   /* Adds `days` calendar days to a YYYY-MM-DD string, in UTC, with no
      dependency on the ambient clock (the date to add to is always a
      parameter). Used to compute a grace-period cutoff, and (in
@@ -7727,7 +7744,10 @@
     var p = {
       functionAppName: o.name, location: o.region, tenantId: o.tenantId, clientId: '',
       authMode: 'managedIdentity', packageUrl: o.packageUrl, clientSecret: '',
-      spHostname: o.spHostname, spSitePath: o.spSitePath || '', listPrefix: o.listPrefix || 'Checkpoint'
+      spHostname: o.spHostname, spSitePath: o.spSitePath || '', listPrefix: o.listPrefix || 'Checkpoint',
+      /* The time zone of the person setting it up, so the monitor's
+         "today" is theirs, not UTC (1.249.0). */
+      timeZone: o.timeZone || 'Australia/Brisbane'
     };
     var out = {};
     Object.keys(p).forEach(function (k) { out[k] = { value: p[k] }; });
@@ -18287,6 +18307,15 @@
     return m ? { prefix: m[1].toUpperCase(), num: parseInt(m[2], 10), width: m[2].length } : null;
   }
   /* The highest number in use for each prefix, e.g. { 'ACT-': 80 }. */
+  /* Whether a row just saved with refId lost a race for the number:
+     another row holds it and SharePoint created that one first (lower
+     item id). rows: [{ id, fields: { RefId } }] (1.249.0). */
+  function refIdRaceLost(rows, refId, itemId) {
+    var mine = Number(itemId);
+    return (rows || []).some(function (r) {
+      return r && r.fields && r.fields.RefId === refId && String(r.id) !== String(itemId) && Number(r.id) < mine;
+    });
+  }
   function idFloorsFrom(ids, into) {
     var out = into || {};
     (ids || []).forEach(function (id) {
@@ -18598,6 +18627,8 @@
     TITLE_LIMIT: TITLE_LIMIT, fitActionTitle: fitActionTitle,
     refIdParts: refIdParts, idFloorsFrom: idFloorsFrom, maxRefNum: maxRefNum, DUP_REGISTERS: DUP_REGISTERS, DUP_REFS: DUP_REFS,
     findDuplicateIds: findDuplicateIds, duplicateRepairPlan: duplicateRepairPlan, mergeSettingValue: mergeSettingValue,
+    todayInZone: todayInZone,
+    refIdRaceLost: refIdRaceLost,
     normFieldValue: normFieldValue, fieldConflicts: fieldConflicts, UNLOGGED_FIELDS: UNLOGGED_FIELDS, unloggedFieldChanges: unloggedFieldChanges,
     scanEvidenceGroups: scanEvidenceGroups, suggestionBasis: suggestionBasis
   };

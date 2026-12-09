@@ -38,6 +38,7 @@
  * other row.
  */
 
+const { today: localToday } = require('../lib/localDate');
 const { getAppToken, graphClient, resolveSiteId, resolveOptionalLists } = require('../lib/graph');
 const { verifyEvidenceToken } = require('../lib/evidenceToken');
 
@@ -150,7 +151,7 @@ module.exports = async function (context, req) {
     context.res = json(400, { ok: false, error: validated.error });
     return;
   }
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localToday();
   const author = (f.Owner ? f.Owner + ' ' : '') + '(submitted via evidence link, no Checkpoint sign-in)';
   const updateId = newUpdateId();
   try {
