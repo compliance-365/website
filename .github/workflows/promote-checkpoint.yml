@@ -70,7 +70,10 @@ jobs:
           fi
 
           # The full test suite must have passed on that commit.
-          tests=$(gh api "repos/$REPO/commits/$COMMIT/check-runs?check_name=test&per_page=100" --jq '[.check_runs[] | select(.app.slug == "github-actions") | .conclusion] | if length == 0 then "none" elif all(. == "success") then "success" else "failed" end')
+          tests=$(gh api "repos/$REPO/commits/$COMMIT/check-runs?check_name=test&per_page=100" --jq '[.check_runs[] | select(.app.slug == "github-actions")] | if length == 0 then "none" elif any(.status != "completed") then "running" elif all(.conclusion == "success") then "success" else "failed" end')
+          if [ "$tests" = "running" ]; then
+            echo "::error::The tests on $COMMIT are still running (they take about 10 minutes after a merge). Run this again when they finish. Nothing promoted."; exit 1
+          fi
           if [ "$tests" != "success" ]; then
             echo "::error::The test check on $COMMIT is '$tests', not passed. Nothing promoted."; exit 1
           fi
