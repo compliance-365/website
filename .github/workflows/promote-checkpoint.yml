@@ -1,0 +1,115 @@
+name: Promote Checkpoint to all clients
+
+# Staged releases. Every merge to main deploys Checkpoint to
+# /checkpoint-next/ only, where Matt tests it on his own tenant. Clients
+# use /checkpoint/, which is built from the checkpoint-live branch. This
+# workflow moves checkpoint-live to the exact commit Matt tested (read from
+# /checkpoint-next/build.json) and redeploys, so that version reaches
+# every client.
+#
+# To run: Actions > "Promote Checkpoint to all clients" > Run workflow,
+# type the version you tested (for example 1.250.0).
+#
+# To roll back: run it again with the older version and that version's
+# commit (Actions history or /checkpoint/build.json before the promote).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The Checkpoint version you tested on /checkpoint-next/ (for example 1.250.0)"
+        required: true
+        type: string
+      commit:
+        description: "Leave empty. Only to roll back: the full commit of an older version"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: promote-checkpoint
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Work out which commit to promote
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANT: ${{ inputs.version }}
+          COMMIT: ${{ inputs.commit }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          WANT=$(printf '%s' "$WANT" | tr -d '[:space:]')
+          COMMIT=$(printf '%s' "$COMMIT" | tr -d '[:space:]')
+          if [ -z "$COMMIT" ]; then
+            build=$(curl -fsS --retry 3 "https://www.compliance365.com.au/checkpoint-next/build.json?t=$(date +%s)")
+            COMMIT=$(printf '%s' "$build" | jq -r .commit)
+            echo "The preview at /checkpoint-next/ is version $(printf '%s' "$build" | jq -r .version), commit $COMMIT."
+          fi
+          if ! printf '%s' "$COMMIT" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::Not a full commit id: '$COMMIT'"; exit 1
+          fi
+
+          # Only commits that are already on main can go to clients.
+          status=$(gh api "repos/$REPO/compare/$COMMIT...main" --jq .status)
+          if [ "$status" != "ahead" ] && [ "$status" != "identical" ]; then
+            echo "::error::Commit $COMMIT is not on main ($status). Nothing promoted."; exit 1
+          fi
+
+          # The version typed must be the version in that commit, so Matt
+          # promotes exactly what he tested and nothing newer.
+          have=$(gh api "repos/$REPO/contents/public/checkpoint/VERSION?ref=$COMMIT" --jq .content | base64 -d | tr -d '[:space:]')
+          if [ "$have" != "$WANT" ]; then
+            echo "::error::You typed $WANT but that commit is version $have. Test $have on /checkpoint-next/ first, or type $have. Nothing promoted."; exit 1
+          fi
+
+          # The full test suite must have passed on that commit.
+          tests=$(gh api "repos/$REPO/commits/$COMMIT/check-runs?check_name=test&per_page=100" --jq '[.check_runs[] | select(.app.slug == "github-actions") | .conclusion] | if length == 0 then "none" elif all(. == "success") then "success" else "failed" end')
+          if [ "$tests" != "success" ]; then
+            echo "::error::The test check on $COMMIT is '$tests', not passed. Nothing promoted."; exit 1
+          fi
+
+          old=$(gh api "repos/$REPO/git/ref/heads/checkpoint-live" --jq .object.sha 2>/dev/null || echo "")
+          echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
+          echo "old=$old" >> "$GITHUB_OUTPUT"
+          echo "version=$have" >> "$GITHUB_OUTPUT"
+
+      - name: Move checkpoint-live to it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          COMMIT: ${{ steps.pick.outputs.commit }}
+          OLD: ${{ steps.pick.outputs.old }}
+        run: |
+          set -euo pipefail
+          if [ -n "$OLD" ]; then
+            gh api -X PATCH "repos/$REPO/git/refs/heads/checkpoint-live" -f sha="$COMMIT" -F force=true >/dev/null
+          else
+            gh api -X POST "repos/$REPO/git/refs" -f ref="refs/heads/checkpoint-live" -f sha="$COMMIT" >/dev/null
+          fi
+
+      - name: Redeploy the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh workflow run deploy.yml --repo "$REPO" --ref main
+
+      - name: Summary
+        env:
+          VERSION: ${{ steps.pick.outputs.version }}
+          COMMIT: ${{ steps.pick.outputs.commit }}
+          OLD: ${{ steps.pick.outputs.old }}
+        run: |
+          {
+            echo "### Checkpoint $VERSION is going to all clients"
+            echo ""
+            echo "- Promoted commit: \`$COMMIT\`"
+            echo "- Previous live commit: \`${OLD:-none (first promote)}\` (use it to roll back)"
+            echo "- The \"Deploy to GitHub Pages\" run just started publishes it. Check https://www.compliance365.com.au/checkpoint/build.json in about two minutes."
+          } >> "$GITHUB_STEP_SUMMARY"
