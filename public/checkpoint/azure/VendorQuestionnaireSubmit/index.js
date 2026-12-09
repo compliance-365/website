@@ -28,6 +28,7 @@
  * client has classified or is treating them.
  */
 
+const { today: localToday, todayInZone } = require('../lib/localDate');
 const { getAppToken, graphClient, resolveSiteId, resolveOptionalLists } = require('../lib/graph');
 const { verifyVendorToken } = require('../lib/vendorToken');
 const { VENDOR_QUESTIONNAIRE, supplierFormFrom } = require('../lib/vendorQuestions');
@@ -146,7 +147,7 @@ module.exports = async function (context, req) {
       context.res = json(200, { ok: true, mode: 'renewal', name: f.Title || '', service: f.Service || '', certifications: f.Certifications || '', certExpiry: f.CertExpiryDate || '' });
       return;
     }
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localToday();
     const r = validateVendorRenewal(req.body, today);
     if (!r.ok) { context.res = json(400, { ok: false, error: r.error }); return; }
     try {
@@ -188,7 +189,7 @@ module.exports = async function (context, req) {
       ok: true,
       name: f.Title || '', service: f.Service || '',
       from: from,
-      replyBy: verified.expires ? new Date(verified.expires * 1000).toISOString().slice(0, 10) : '',
+      replyBy: verified.expires ? todayInZone(process.env.CHECKPOINT_TIME_ZONE || '', new Date(verified.expires * 1000)) : '',
       previous: previous,
       questions: VENDOR_QUESTIONNAIRE
     });
@@ -201,7 +202,7 @@ module.exports = async function (context, req) {
     context.res = json(400, { ok: false, error: validated.error });
     return;
   }
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localToday();
   try {
     await g(`/sites/${siteId}/lists/${lists.Vendors}/items/${encodeURIComponent(verified.vendorItemId)}/fields`, {
       method: 'PATCH',

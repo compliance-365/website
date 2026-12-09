@@ -12,6 +12,110 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.249.0',
+    date: '2026-12-09',
+    entries: [
+      'Fixed: two windows importing a CSV file at the same moment could give two risks or actions the same ID, or report some rows as \u201cfailed to write\u201d. Each imported row now gets its own number; if another window takes a number first, the row takes the next free one.',
+      'Fixed: linking evidence to a control or clause, generating or approving a policy, completing a calendar activity, and the automatic clause updates after a scan wrote their audit entries before the save. If another window had changed the record first and the save was refused, the audit log still said the status had changed. Entries are now written only once SharePoint has kept the change.',
+      'Fixed: the scheduled monitor (Azure) used the UTC date as \u201ctoday\u201d, so before 10am in Brisbane it dated scan records, evidence and supplier reply-by dates a day early. It now uses your organisation\u2019s time zone. A monitor set up from Settings now records the time zone of the person setting it up; existing monitors use Brisbane time until updated.',
+      'Behind the scenes: the saves nobody clicks (the posture scan, the evidence-folder sync and CSV imports) are now tested in two windows at once on every release, with the scan reading a realistic Microsoft 365 tenant, and checked for lost changes, duplicate IDs and changes with no audit entry.'
+    ]
+  },
+  {
+    version: '1.248.0',
+    date: '2026-12-08',
+    entries: [
+      'Fixed: Audit log \u203a \u201cFind changes with no audit entry\u201d could stop straight away with \u201cCannot read properties of null (reading \u2018controls\u2019)\u201d. It now checks the controls and clauses this window has loaded.',
+      'Fixed: the scheduled monitor\u2019s set-up steps listed the Microsoft Graph permissions to grant without AuditLog.Read.All. A monitor set up from those steps could not read sign-in or audit logs, so four checks showed \u201cManual\u201d after every scheduled scan. If your monitor was set up by hand, add the AuditLog.Read.All application permission to its app registration and grant admin consent.',
+      'The scheduled monitor now marks a check for a feature your licences don\u2019t include (for example Entra ID P2 or Microsoft Purview) as Manual, the same as a scan from the browser, instead of Review. A check no longer flips between the two depending on which scan ran last.'
+    ]
+  },
+  {
+    version: '1.247.0',
+    date: '2026-12-08',
+    entries: [
+      'Fixed: when a save was refused because another window had changed the same record first, the audit log still recorded the change as if it had been made, and the screen kept showing it. The refused change is no longer logged, and a banner says the window is out of date, with a Reload button, until you reload.',
+      'Fixed: deleting a record from a window opened earlier could remove changes another window had just made to it (a status moved on, a treatment added). Checkpoint now checks first; if the record changed, nothing is deleted and you are asked to reload.',
+      'Fixed: when a risk’s status moved with its treatment actions, or an action treating it was deleted or moved to another risk, only the action had an audit entry. The risk now gets its own entry too.',
+      'Fixed: internal audit results and notes, and changes to risk appetite, the scan reminder and the automatic overdue scan, were saved without an audit entry. They are now logged.',
+      'Fixed: a failed save in the asset register, legal register, answer library, reviews or audit requests showed only a short message that disappeared. It now stays in the “not saved” banner with Retry, like the other registers.',
+      'Behind the scenes: every release is now tested by a “robot user” that works Checkpoint in three windows at once, clicking fast, before pages finish loading, pasting long text and accepting every prompt, then checks that nothing was duplicated, lost, changed without an audit entry or logged without being saved.'
+    ]
+  },
+  {
+    version: '1.246.0',
+    date: '2026-12-08',
+    entries: [
+      'Fixed: a window opened earlier could still change a control on the strength of what it saw when it opened. For example, its evidence-folder sync could move a control you had just verified as Implemented back to In progress and swap its evidence link. Before every save, Checkpoint now checks whether someone else has changed that field since your window opened. If they have, nothing is saved and you are asked to reload. The posture scan and evidence-folder sync skip such records quietly and only write an audit entry once a change is saved.',
+      'New: Audit log \u203a \u201cFind changes with no audit entry\u201d. It reads the versions SharePoint keeps of every control and clause and lists any change to status, owner, SoA note, exclusion justification, evidence link or verification with no matching audit entry, with who saved it and when. Download the list, or add each one to the audit log as a found change.',
+      'Fixed: the posture scan wrote each check\u2019s result over a control\u2019s evidence link in turn, so only the last check was kept, and it logged a \u201cControl verified\u201d entry for every check. Each control is now linked once per scan to one record listing every check behind it, with one audit entry. View evidence shows each check and its data.',
+      'Fixed: the email SPF and DMARC checks were mapped to A.8.20 Networks security. They now support A.5.14 Information transfer only.',
+      'Scan suggestions now say which checks they rest on and each check\u2019s result. A suggestion to mark a control Implemented reminds you that the scan sees only those settings, not the whole control. The audit entry names the checks.',
+      'New: objectives can be deleted (for duplicates or ones added by mistake), and the objectives table shows each objective\u2019s ID. The deleted record is kept in the audit log.',
+      'The licence check now asks Microsoft 365 a second time when it is busy, instead of marking sign-in logs and reports unavailable for a day. When access is refused, the scan says the signed-in account probably lacks the role needed, or a time-limited role has ended.'
+    ]
+  },
+  {
+    version: '1.245.0',
+    date: '2026-12-08',
+    entries: [
+      'Fixed: two Checkpoint windows open at the same time (two tabs, two browsers, or an AI agent\u2019s browser alongside yours) could give new records the same number, for example two ACT-041s. Checkpoint now checks which numbers are in use in SharePoint just before saving a record, so a number is never used twice. If another window took the number a moment earlier, nothing is saved and you are asked to try again, and the next try uses the next free number.',
+      'New: if any records already share an ID, the Risk register and Actions pages show a \u201cReview and fix\u201d card. It gives each later record the next free number, moves its updates and links with it, and asks you to confirm which record any unclear update belongs to. Each change is recorded in the audit log.',
+      'Fixed: saving a change in a window opened earlier no longer writes that window\u2019s older copy of the other fields back over changes made in another window. Only the fields you changed are saved, for every register (this was already the case for controls and clauses from 1.235.0).',
+      'Fixed: a setting saved from a window opened earlier now keeps what another window added to it, for example a security review booked in the other window, instead of replacing it. A setting or policy draft saved in two windows stays as one record.'
+    ]
+  },
+  {
+    version: '1.244.0',
+    date: '2026-12-08',
+    entries: [
+      'Fixed: when you unticked a policy statement on \u201cDo you do this?\u201d and asked for an action, the action was not raised if the statement was long. An action title can now be any length: a long one is shortened to fit SharePoint and the full wording is kept in the action\u2019s notes. The same applies to long audit findings you paste in.',
+      'Pressing Ctrl+K (or Cmd+K) on the sign-in or set-up screen no longer causes an error. Search opens once your registers have loaded.',
+      'Screens no longer try to draw before your registers have loaded, for example when your computer switches between light and dark mode while the sign-in screen is showing.'
+    ]
+  },
+  {
+    version: '1.243.0',
+    date: '2026-12-07',
+    entries: [
+      'Clearer error alerts. When a browser extension or another outside script fails on a Checkpoint page, Safari and other browsers report only \u201cScript error.\u201d with no detail. Checkpoint now recognises these, and the alert email marks them low priority (likely a browser extension or outside script), with how long the tab had been open and any outside scripts that were on the page.',
+      'The same error in one browser tab is now reported once, not once per repeat, so one problem is one alert email.',
+      'Error alerts now say how long the browser tab had been open, which shows when someone is running an older version in a tab left open across an update. Errors without detail no longer show a misleading Checkpoint file and line.'
+    ]
+  },
+  {
+    version: '1.241.0',
+    date: '2026-12-08',
+    entries: [
+      'Fixed: opening a register from the menu before Checkpoint had finished loading your records could raise an error alert (\u201cCannot read properties of null\u201d). The menu is hidden behind the sign-in and loading screens, so a person can\u2019t click it there, but a browser agent or script could. Checkpoint now ignores those clicks until your records have loaded, then opens normally. No records were read, changed or lost.'
+    ]
+  },
+  {
+    version: '1.239.0',
+    date: '2026-12-07',
+    entries: [
+      'Long SharePoint and OneDrive links now save more often. SharePoint takes up to 255 characters in a link field. A link copied from the address bar carries extra viewer settings that can push it over. Checkpoint now drops those settings, which leaves a link to the same file that usually fits. If a link is still too long, Checkpoint asks you to use the file\u2019s Share menu and Copy link, as before.',
+      'When something you entered can\u2019t be saved, such as an entry longer than SharePoint allows, Checkpoint now says \u201cNot saved\u201d and tells you what to change. It used to say \u201cSync issue\u201d and keep retrying in the background.'
+    ]
+  },
+  {
+    version: '1.238.0',
+    date: '2026-12-07',
+    entries: [
+      'Fixed: Start here could say \u201cGenerate the policies and procedures, 0 of 14 generated\u201d when your documents were already generated and approved. Checkpoint reads the document library a moment after your other registers, and Start here counted the documents before they had arrived. It now shows \u201cLoading\u2026\u201d until they are in, then shows your real step. Your documents were never affected.',
+      'The Guided build and the Next step bar wait for the document library in the same way, and the next step in the weekly email is only saved once your documents have been read.'
+    ]
+  },
+  {
+    version: '1.235.0',
+    date: '2026-12-07',
+    entries: [
+      'Fixed: a posture scan could clear the Owner and SoA note on controls it attached evidence to, without an audit log entry. It happened when the scan ran in a Checkpoint window opened before those values were set (for example another tab or browser). Saving a control or clause now only changes the fields that were actually changed, so an older window can no longer write old values back.',
+      'Every change the posture scan makes to a control is now in the audit log: the new evidence link (\u201cEvidence link changed\u201d) and the new Last verified date (\u201cControl verified\u201d). Clauses that Checkpoint re-verifies automatically are logged too.',
+      'If owners or SoA notes were cleared this way, the Statement of Applicability shows \u201cto put back from the audit log\u201d. Choose Review and restore to see each value the audit log holds and put them back. Each restore is recorded in the audit log, and a value that is filled in now is never replaced.'
+    ]
+  },
+  {
     version: '1.233.0',
     date: '2026-12-06',
     entries: [

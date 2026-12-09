@@ -19,6 +19,7 @@
  * permission this identity holds.
  */
 
+const { today: localToday } = require('../lib/localDate');
 const { getAppToken, graphClient, resolveSiteId, resolveOptionalLists } = require('../lib/graph');
 const { mintEvidenceToken } = require('../lib/evidenceToken');
 const { mintVendorToken } = require('../lib/vendorToken');
@@ -35,6 +36,14 @@ function weeklyOnly(settings, owner, email) {
 const SR = require('../lib/securityReview');
 const BK = require('../lib/backup');
 const ACK = require('../lib/acknowledgements');
+
+/* A Graph refusal (401/403) or a feature the tenant has no licence for
+   (400/404/501) is 'manual', the same as the browser scan gives when a
+   capability is missing; only an unexpected error stays 'review'.
+   Before 1.248.0 these were 'review', so a check flipped between
+   'review' (scheduled scan) and 'manual' (browser scan) on a tenant
+   without Entra ID P2 or Purview (MineGuard, 8 Dec 2026). */
+function notAvailable(e) { return !!(e && [400, 401, 403, 404, 501].indexOf(e.status) > -1); }
 
 /* Where the owner-driven evidence page lives — Compliance365's own
    public site (GitHub Pages, per RELEASE.md), the same domain the
@@ -643,10 +652,18 @@ async function runPostureChecks(g, gAll, settings) {
       const grants = (p.grantControls && p.grantControls.builtInControls) || [];
       return levels.length > 0 && (grants.indexOf('block') > -1 || grants.indexOf('passwordChange') > -1);
     });
+    /* Risk conditions only work with Identity Protection (Entra ID P2).
+       Without it the browser scan says Manual; so does this (1.248.0). */
+    let identityProtection = true;
+    try { await g('/identityProtection/riskyUsers?$top=1'); } catch (e) { if (notAvailable(e)) identityProtection = false; }
+    if (!identityProtection) {
+      set('ca-risk', 'manual', 'Risk-based Conditional Access needs Microsoft Entra ID P2 (Identity Protection), which this tenant or identity cannot read.');
+    } else {
     set('ca-risk', (signInRisk && userRisk) ? 'pass' : (signInRisk || userRisk) ? 'review' : 'fail',
       (signInRisk && userRisk) ? 'Conditional Access enforces both sign-in-risk and user-risk based access controls'
         : (signInRisk || userRisk) ? (signInRisk ? 'Sign-in-risk' : 'User-risk') + ' is enforced by Conditional Access, but not both'
         : 'No Conditional Access policy enforces sign-in-risk or user-risk based access controls');
+    }
 
     const caSif = enabled.some(p => {
       const roles = (p.conditions && p.conditions.users && p.conditions.users.includeRoles) || [];
@@ -686,7 +703,7 @@ async function runPostureChecks(g, gAll, settings) {
     if (total === 0) set('pim', 'review', 'No privileged role assignments found — could not determine PIM usage');
     else set('pim', permanentCount <= PIM_PASS ? 'pass' : permanentCount <= PIM_REVIEW ? 'review' : 'fail',
       eligibleCount + ' of ' + total + ' privileged assignment(s) are eligible (PIM); ' + permanentCount + ' remain permanent (target ≤' + maxPermanentPrivileged + ' permanent)');
-  } catch (e) { set('pim', 'review', 'PIM not licensed or not readable: ' + e.message); }
+  } catch (e) { set('pim', notAvailable(e) ? 'manual' : 'review', (notAvailable(e) ? 'PIM is not available to this identity (needs Entra ID P2 and RoleManagement.Read.Directory): ' : 'Could not read PIM: ') + e.message); }
 
   /* leaver (A.5.11/A.5.18/A.6.5) and sod (A.5.3) share one Graph read —
      every user plus, per activated directory role, that role's members —
@@ -765,7 +782,7 @@ async function runPostureChecks(g, gAll, settings) {
     const risky = await gAll("/identityProtection/riskyUsers?$filter=riskState eq 'atRisk'&$select=id&$top=999");
     const rn = risky.length;
     set('riskyusers', rn === 0 ? 'pass' : rn <= riskyUsersReviewMax ? 'review' : 'fail', rn + ' risky user(s) currently flagged and unresolved (review threshold: ' + riskyUsersReviewMax + ')');
-  } catch (e) { set('riskyusers', 'review', 'Identity Protection not licensed or not readable: ' + e.message); }
+  } catch (e) { set('riskyusers', notAvailable(e) ? 'manual' : 'review', (notAvailable(e) ? 'Identity Protection is not available (needs Entra ID P2): ' : 'Could not read risky users: ') + e.message); }
 
   try {
     /* lastSyncDateTime, isEncrypted and jailBroken are added to the
@@ -907,7 +924,7 @@ async function runPostureChecks(g, gAll, settings) {
     set('access-review', reviews.length ? 'pass' : 'fail',
       reviews.length ? reviews.length + ' access review definition(s) configured — verify at least one has completed a full review cycle recently'
         : 'No Entra Access Reviews configured — access rights are not being reviewed at a planned interval');
-  } catch (e) { set('access-review', 'review', 'Access Reviews not licensed or not readable: ' + e.message); }
+  } catch (e) { set('access-review', notAvailable(e) ? 'manual' : 'review', (notAvailable(e) ? 'Access Reviews are not available (needs Entra ID P2 or Governance): ' : 'Could not read Access Reviews: ') + e.message); }
 
   let ss = null;
   try { const scores = await g('/security/secureScores?$top=1'); ss = (scores.value || [])[0] || null; } catch (e) { /* handled below */ }
@@ -1202,7 +1219,7 @@ async function runPostureChecks(g, gAll, settings) {
      OWN recorded dueDateTime rather than assuming a jurisdiction, since
      Priva carries a due date per request already. */
   try {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localToday();
     const srrs = await gAll('/security/subjectRightsRequests?$select=id,status,dueDateTime,createdDateTime,type&$top=999');
     const open = srrs.filter(r => r && r.status !== 'closed' && r.status !== 'Closed');
     const overdue = open.filter(r => { const d = (r.dueDateTime || '').slice(0, 10); return d && d < today; });
@@ -1213,7 +1230,7 @@ async function runPostureChecks(g, gAll, settings) {
         : open.length + ' open request(s)' +
           (overdue.length ? '; ' + overdue.length + ' PAST their statutory due date' : '') +
           (soon.length ? '; ' + soon.length + ' due within 7 days' : ''));
-  } catch (e) { set('privacy-srr', 'review', 'Subject rights requests not readable: ' + e.message); }
+  } catch (e) { set('privacy-srr', notAvailable(e) ? 'manual' : 'review', (notAvailable(e) ? 'Subject rights requests are not available (needs Microsoft Priva / Purview): ' : 'Could not read subject rights requests: ') + e.message); }
 
   /* --- lifecycle-workflows (Entra ID Governance) — needs the
      LifecycleWorkflows.Read.All application permission. Mirrors lib.js's
@@ -1234,7 +1251,7 @@ async function runPostureChecks(g, gAll, settings) {
         ? 'No Lifecycle Workflows configured — joiner/leaver processing is not automated'
         : enabled.length + ' of ' + list.length + ' workflow(s) enabled — joiner ' + (joiner ? 'automated' : 'not automated') +
           ', leaver ' + (leaver ? 'automated' : 'not automated') + ', mover ' + (mover ? 'automated' : 'not automated'));
-  } catch (e) { set('lifecycle-workflows', 'review', 'Could not read Lifecycle Workflows: ' + e.message); }
+  } catch (e) { set('lifecycle-workflows', notAvailable(e) ? 'manual' : 'review', (notAvailable(e) ? 'Lifecycle Workflows are not available (needs Entra ID Governance): ' : 'Could not read Lifecycle Workflows: ') + e.message); }
 
   return { results, notes, facts };
 }
@@ -2320,14 +2337,14 @@ async function announceSlackConnection(g, context, siteId, lists, settings, toda
 }
 async function recordSlackStatus(g, context, siteId, lists, settings) {
   if (!SLACK.url || SLACK.lastError === undefined) return;
-  const value = SLACK.lastError ? new Date().toISOString().slice(0, 10) + ': ' + SLACK.lastError : '';
+  const value = SLACK.lastError ? localToday() + ': ' + SLACK.lastError : '';
   if ((settings.slackLastError || '') === value) return;
   try { await setSetting(g, siteId, lists.Settings, 'slackLastError', value); }
   catch (e) { context.log.error('Checkpoint: could not record the Slack delivery status: ' + (e && e.message ? e.message : e)); }
 }
 async function recordTeamsStatus(g, context, siteId, lists, settings) {
   if (!TEAMS.url || TEAMS.lastError === undefined) return;
-  const value = TEAMS.lastError ? new Date().toISOString().slice(0, 10) + ': ' + TEAMS.lastError : '';
+  const value = TEAMS.lastError ? localToday() + ': ' + TEAMS.lastError : '';
   if ((settings.teamsLastError || '') === value) return;
   try { await setSetting(g, siteId, lists.Settings, 'teamsLastError', value); }
   catch (e) { context.log.error('Checkpoint: could not record the Teams delivery status: ' + (e && e.message ? e.message : e)); }
@@ -2639,7 +2656,8 @@ async function runSecurityReview(g, gAll, context, siteId, lists, optional, sett
 }
 
 module.exports = async function (context, myTimer) {
-  const today = new Date().toISOString().slice(0, 10);
+  /* Today where the organisation is, not in UTC (1.249.0). */
+  const today = localToday();
   try {
     const token = await getAppToken();
     const { g, gAll } = graphClient(token);

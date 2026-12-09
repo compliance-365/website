@@ -520,7 +520,10 @@ window.Graph = (function () {
   function probeOnce() {
     if (!capabilitiesInFlight) {
       capabilitiesInFlight = probeCapabilities().then(function (out) {
-        capabilitiesFromStore = false; storeCapabilities(out); return out;
+        capabilitiesFromStore = false;
+        /* A busy answer is not remembered: the next sign-in asks again. */
+        if (!Object.keys(out).some(function (k) { return out[k] && out[k].status === 'busy'; })) storeCapabilities(out);
+        return out;
       }).finally(function () { capabilitiesInFlight = null; });
     }
     return capabilitiesInFlight;
@@ -551,9 +554,22 @@ window.Graph = (function () {
        on every sign-in was most of the wait before the dashboard. */
     await Promise.all(CAPABILITY_PROBES.map(async function (p) {
       try {
-        await g(p.path, Object.assign({ retries: 0 }, p.opts || {}));
+        try { await g(p.path, Object.assign({ retries: 0 }, p.opts || {})); }
+        catch (e1) {
+          /* Throttled (429) or no answer at all: Microsoft did not say
+             no, so ask once more before calling it unavailable. The
+             reports endpoints behind four checks throttle hard, and two
+             windows signing in together can trip it (1.246.0). */
+          if (!(e1 && (e1.status === 429 || !e1.status))) throw e1;
+          await new Promise(function (r) { setTimeout(r, 1500); });
+          await g(p.path, Object.assign({ retries: 0 }, p.opts || {}));
+        }
         out[p.key] = { key: p.key, label: p.label, licence: p.licence, available: true, status: 'available', note: '' };
       } catch (e) {
+        if (e && (e.status === 429 || !e.status)) {
+          out[p.key] = { key: p.key, label: p.label, licence: p.licence, available: false, status: 'busy', note: 'Microsoft 365 did not answer in time (busy or throttled), so this was not checked. Run the scan again in a few minutes.', error: e && e.message };
+          return;
+        }
         /* Graph's error shape for "this doesn't exist for this tenant"
            varies by endpoint — a 401/403 most often means the SIGNED-IN
            ACCOUNT lacks the role/access (a non-admin, or a genuinely
@@ -563,7 +579,12 @@ window.Graph = (function () {
            surfaced as "not available" — the distinction only changes
            the status label, never whether dependent checks get skipped. */
         var status = (e.status === 401 || e.status === 403) ? 'noAccess' : 'notLicensed';
-        out[p.key] = { key: p.key, label: p.label, licence: p.licence, available: false, status: status, note: p.note, error: e.message };
+        /* Says which of the two it was, so a client can tell "my account
+           lacks a role" from "we are not licensed" (1.246.0). */
+        var why = status === 'noAccess'
+          ? ' Microsoft 365 refused the signed-in account (' + e.status + '), which usually means it does not hold the role this needs, or a time-limited (PIM) role has ended.'
+          : '';
+        out[p.key] = { key: p.key, label: p.label, licence: p.licence, available: false, status: status, note: p.note + why, error: e.message };
       }
     }));
     var ordered = {};

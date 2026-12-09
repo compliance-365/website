@@ -112,6 +112,9 @@ describe('live store against a fake SharePoint', { skip: skipReason || false }, 
     const rec = pick(k);
     if (!Object.keys(rec).length) { problems.push(`(harness) no demo ${k} record for add${n}`); continue; }
     await run('add' + n, () => sp['add' + n](rec));
+    // 1.245.0: an update sends only changed fields. Forget the row's
+    // base so every field each update writes is still checked here.
+    sp._forgetRowBases();
     if (sp['update' + n]) await run('update' + n, () => sp['update' + n](rec));
     if (sp['delete' + n]) await run('delete' + n, () => sp['delete' + n](rec));
   }
@@ -137,10 +140,15 @@ describe('live store against a fake SharePoint', { skip: skipReason || false }, 
   await run('savePolicyDraft(reset)', () => sp.savePolicyDraft({ docName: 'Information Security Policy.html', tplId: 'isp', content: null, updatedBy: '', updatedDate: '' }));
   await run('setCheckDisposition', () => sp.setCheckDisposition({ checkId: 'mfa-all', disposition: 'accepted', reason: 'r', by: 'b', date: '2026-10-10', until: '2027-01-01' }));
   await run('clearCheckDisposition', () => sp.clearCheckDisposition('mfa-all'));
+  // 1.234.0: a long SharePoint link pasted with viewer settings saves
+  // shortened, in the real browser against the fake SharePoint.
+  const fileLink = 'https://contoso.sharepoint.com/:w:/r/sites/ISMS/_layouts/15/Doc.aspx?sourcedoc=%7B1234ABCD-1234-1234-1234-1234567890AB%7D&file=Information%20Security%20Policy.docx&action=default';
+  await run('addActionUpdate(long link)', () => sp.addActionUpdate(Object.assign(pick('actionUpdates'), { id: 'UPD-LONG', evidenceUrl: fileLink + '&mobileredirect=true&wdOrigin=TEAMS-MAGLEV.p2p_ns.rwc&wdExp=TEAMS-TREATMENT&wdhostclicktime=1733480000000' })));
   let S2; try { S2 = await sp.load(); } catch (e) { problems.push('reload threw: ' + e.message); }
+  const longBack = ((S2 && S2.actionUpdates) || []).some((u) => u.id === 'UPD-LONG' && u.evidenceUrl === fileLink);
   await run('savePolicyDraft(after reload, re-edit)', () => sp.savePolicyDraft({ docName: 'Information Security Policy.html', tplId: 'isp', content: { scope: 'z' }, updatedBy: 'E', updatedDate: '2026-10-11' }));
   const draftList = Object.values(lists).find((l) => /PolicyDrafts|Policy Drafts/i.test(l.name));
-  return { problems: [...new Set(problems)], unknown: [...new Set(unknown)], calls, controls: (S.controls || []).length, clauses: (S.clauses || []).length, draftItems: draftList ? Object.keys(draftList.items).length : -1, draftList: draftList && draftList.name, names: names.slice(0, 3) };
+  return { problems: [...new Set(problems)], unknown: [...new Set(unknown)], calls, controls: (S.controls || []).length, clauses: (S.clauses || []).length, draftItems: draftList ? Object.keys(draftList.items).length : -1, draftList: draftList && draftList.name, names: names.slice(0, 3), longBack };
 });
     assert.equal(r.fatal, undefined, r.fatal);
     assert.deepEqual(r.problems, [], r.problems.join('\n'));
@@ -148,6 +156,7 @@ describe('live store against a fake SharePoint', { skip: skipReason || false }, 
     assert.ok(r.controls > 0 && r.clauses > 0, 'load seeded controls and clauses');
     assert.equal(r.draftItems, 1, 'add, update, reset and re-edit after reload keep one PolicyDrafts item');
     assert.ok(r.calls.POST > 100 && r.calls.PATCH > 10, 'the writes actually ran');
+    assert.equal(r.longBack, true, 'a long SharePoint link saves without its viewer settings and reads back');
     assert.deepEqual(errors, []);
     await page.close();
   });

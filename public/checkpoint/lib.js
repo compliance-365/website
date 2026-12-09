@@ -11,6 +11,50 @@
   if (typeof window !== 'undefined') window.CheckpointLib = lib;
 })(function () {
 
+  /* Shortens a long Microsoft 365 document link (1.234.0). A link copied
+     from the address bar, or pasted by an AI agent, carries viewer and
+     tracking settings (mobileredirect, wdOrigin and the like) that can
+     push it past a one-line SharePoint column's 255 characters. Those
+     settings only change how the viewer opens; the file is named by the
+     rest of the link, so dropping them gives a link that opens the same
+     file. Only Microsoft hosts, and only those settings: anything else,
+     or a link that is not a valid URL, comes back unchanged. */
+  var LINK_NOISE_PARAMS = ['mobileredirect', 'wdOrigin', 'wdExp', 'wdPreviousSession', 'wdPreviousSessionSrc', 'wdEnableRoaming',
+    'wdLOR', 'wdsle', 'wdHostClickTime', 'ct', 'clickparams', 'isSPOFile', 'ovuser']
+    .map(function (p) { return p.toLowerCase(); });
+  function isMicrosoftDocHost(host) {
+    return /(^|\.)(sharepoint\.com|sharepoint-df\.com|onedrive\.live\.com|office\.com|officeapps\.live\.com|teams\.microsoft\.com|1drv\.ms)$/i.test(host || '');
+  }
+  /* SharePoint keeps 255 characters in a one-line column such as Title,
+     and refuses the whole save past that. Typed titles are checked in
+     the form (overLimitMessage); a title Checkpoint builds itself (an
+     action raised from a policy statement, a CVE, an ASD Essentials
+     line) is cut at a word, and the full wording kept with the action's
+     notes so nothing is lost and the action is still raised (1.244.0). */
+  var TITLE_LIMIT = 255;
+  function fitActionTitle(title, notes) {
+    var t = String(title == null ? '' : title).trim();
+    var n = String(notes == null ? '' : notes);
+    if (t.length <= TITLE_LIMIT) return { title: t, notes: n, cut: false };
+    var cut = t.slice(0, TITLE_LIMIT - 1);
+    var sp = cut.lastIndexOf(' ');
+    if (sp > TITLE_LIMIT * 0.6) cut = cut.slice(0, sp);
+    cut = cut.replace(/[\s,;:.\-\u2013\u2014]+$/, '') + '\u2026';
+    return { title: cut, notes: 'In full: ' + t + (n ? '\n\n' + n : ''), cut: true };
+  }
+  function shortenDocLink(url) {
+    var v = String(url == null ? '' : url).trim();
+    var m = /^(https?:\/\/([^\/?#]+)[^?#]*)(\?[^#]*)?(#.*)?$/i.exec(v);
+    if (!m || !m[3] || !isMicrosoftDocHost(m[2].replace(/:\d+$/, ''))) return v;
+    var kept = m[3].slice(1).split('&').filter(function (pair) {
+      if (!pair) return false;
+      var name = pair.split('=')[0];
+      try { name = decodeURIComponent(name); } catch (e) { /* keep the raw name */ }
+      return LINK_NOISE_PARAMS.indexOf(name.toLowerCase()) < 0;
+    });
+    return m[1] + (kept.length ? '?' + kept.join('&') : '') + (m[4] || '');
+  }
+
   /* Risk severity band — used for both inherent and residual scores. */
   function band(sc) {
     return sc >= 15 ? 'Critical' : sc >= 10 ? 'High' : sc >= 5 ? 'Medium' : 'Low';
@@ -6552,6 +6596,23 @@
     return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
   }
 
+  /* Today's date where the organisation is, for code that does not run
+     in the person's browser: the scheduled monitor runs in Azure on UTC,
+     so before 10am Brisbane its "today" was yesterday (1.249.0; the same
+     fault todayStr() fixed in the app in 1.228.0). tz is an IANA zone;
+     an unknown or blank one falls back to Australia/Brisbane. Copied
+     exactly in azure/lib/localDate.js (test/monitor-local-date-1249). */
+  function todayInZone(tz, d) {
+    var x = d instanceof Date ? d : new Date();
+    if (isNaN(x)) return '';
+    var zone = tz || 'Australia/Brisbane';
+    var parts;
+    try { parts = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(x); }
+    catch (e) { parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Brisbane', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(x); }
+    var get = function (t) { var p = parts.find(function (q) { return q.type === t; }); return p ? p.value : ''; };
+    return get('year') + '-' + get('month') + '-' + get('day');
+  }
+
   /* Adds `days` calendar days to a YYYY-MM-DD string, in UTC, with no
      dependency on the ambient clock (the date to add to is always a
      parameter). Used to compute a grace-period cutoff, and (in
@@ -7553,7 +7614,12 @@
     'Directory.Read.All', 'IdentityRiskyUser.Read.All', 'AccessReview.Read.All',
     'DeviceManagementManagedDevices.Read.All', 'DeviceManagementConfiguration.Read.All',
     'SecurityEvents.Read.All', 'Sites.Selected', 'SecurityIncident.Read.All',
-    'SubjectRightsRequest.Read.All', 'LifecycleWorkflows.Read.All'
+    'SubjectRightsRequest.Read.All', 'LifecycleWorkflows.Read.All',
+    /* Missing from this list (but in README.md's table and the one-click
+       setup) until 1.248.0, so a monitor set up by hand from the in-app
+       steps could not read sign-in or audit logs, and four checks went
+       Manual on every scheduled scan (MineGuard, 8 Dec 2026). */
+    'AuditLog.Read.All'
   ];
 
   /* The exact HTTP request (README.md §3) a tenant admin runs once, from
@@ -7654,7 +7720,7 @@
      permissions given to the monitor's managed identity: the app
      registration list plus AuditLog.Read.All (README.md §2 table), which
      the sign-in and audit-log checks need. */
-  var MONITOR_SETUP_ROLES = MONITOR_APP_PERMISSIONS.concat(['AuditLog.Read.All']);
+  var MONITOR_SETUP_ROLES = MONITOR_APP_PERMISSIONS.slice();
   var MONITOR_REGIONS = [
     { value: 'australiaeast', label: 'Australia East (Sydney)' },
     { value: 'australiasoutheast', label: 'Australia Southeast (Melbourne)' },
@@ -7678,7 +7744,10 @@
     var p = {
       functionAppName: o.name, location: o.region, tenantId: o.tenantId, clientId: '',
       authMode: 'managedIdentity', packageUrl: o.packageUrl, clientSecret: '',
-      spHostname: o.spHostname, spSitePath: o.spSitePath || '', listPrefix: o.listPrefix || 'Checkpoint'
+      spHostname: o.spHostname, spSitePath: o.spSitePath || '', listPrefix: o.listPrefix || 'Checkpoint',
+      /* The time zone of the person setting it up, so the monitor's
+         "today" is theirs, not UTC (1.249.0). */
+      timeZone: o.timeZone || 'Australia/Brisbane'
     };
     var out = {};
     Object.keys(p).forEach(function (k) { out[k] = { value: p[k] }; });
@@ -12411,6 +12480,13 @@
     opts = opts || {};
     var methods = opts.methods || [];
     var onChange = opts.onChange || function () {};
+    /* onRefused(err, method, args): a save refused because another
+       window changed the record first (store.js refuseStaleWrite,
+       err.staleWindow). Retrying can never succeed from this window,
+       so it is not queued; the app tells the person to reload instead
+       (1.247.0). onSaved(method, args): any write that went through. */
+    var onRefused = opts.onRefused || null;
+    var onSaved = opts.onSaved || function () {};
     var delay = opts.retryDelayMs == null ? 1500 : opts.retryDelayMs;
     var queue = {};
     function keyOf(method, args) {
@@ -12425,6 +12501,9 @@
       return what + (id ? ' ' + id : '');
     }
     function transient(e) {
+      /* A message the person has to act on (a value SharePoint won't
+         take) fails the same way every time, so it is not retried. */
+      if (e && e.userFacing) return false;
       var st = e && e.status;
       if (!st) return true;
       return st === 408 || st === 429 || st >= 500;
@@ -12440,12 +12519,13 @@
           var self = this, args = Array.prototype.slice.call(arguments);
           var key = keyOf(name, args);
           var attempt = function () { return Promise.resolve().then(function () { return orig.apply(self, args); }); };
-          return attempt().then(function (r) { clear(key); return r; }, function (e) {
+          return attempt().then(function (r) { clear(key); onSaved(name, args); return r; }, function (e) {
+            if (e && e.staleWindow && onRefused) { clear(key); onRefused(e, name, args); return Promise.reject(e); }
             var retried = transient(e)
               ? new Promise(function (res) { setTimeout(res, delay); }).then(attempt)
               : Promise.reject(e);
-            return retried.then(function (r) { clear(key); return r; }, function (err) {
-              queue[key] = { key: key, label: labelOf(name, args), error: (err && err.message) || String(err), at: new Date(), retry: attempt };
+            return retried.then(function (r) { clear(key); onSaved(name, args); return r; }, function (err) {
+              queue[key] = { key: key, label: labelOf(name, args), error: (err && err.message) || String(err), at: new Date(), retry: attempt, method: name, args: args };
               onChange();
               throw err;
             });
@@ -12461,7 +12541,7 @@
         return p.then(function () {
           var item = queue[k];
           if (!item) return;
-          return item.retry().then(function () { delete queue[k]; }, function (e) { item.error = (e && e.message) || String(e); item.at = new Date(); });
+          return item.retry().then(function () { delete queue[k]; onSaved(item.method, item.args); }, function (e) { item.error = (e && e.message) || String(e); item.at = new Date(); });
         });
       }, Promise.resolve()).then(function () { onChange(); return Object.keys(queue).length; });
     }
@@ -12825,6 +12905,211 @@
   var SOA_NOTE_HELP = 'Printed first in the Statement of Applicability as this control\u2019s justification for inclusion, before the reasons Checkpoint works out from your risks, legal register and checks. Use it for what an auditor should read about this control: why it is included, and what it does or does not cover yet. Changing it marks the SoA as changed since approval, so it is approved again. Leave blank to clear.';
   function tidySoaNote(v) {
     return String(v == null ? '' : v).split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).join('; ').slice(0, 1000);
+  }
+
+  /* The fields a SharePoint row update should send: only those whose
+     value differs from what was last read or written for that row.
+     Sending every field from an in-memory copy meant a tab opened
+     before someone else's edit wrote its old values back over that
+     edit (1.235.0: a posture scan in an older tab cleared control
+     owners and SoA notes set in another tab, with no audit entry). No
+     base (a row created this session) sends everything, as before. */
+  function changedFields(base, next) {
+    if (!base) return Object.assign({}, next);
+    var out = {};
+    Object.keys(next).forEach(function (k) {
+      var a = base[k], b = next[k];
+      if (a === b) return;
+      if (a == null && b === '') return;
+      if (b == null && a === '') return;
+      out[k] = b;
+    });
+    return out;
+  }
+
+  /* Control owners and SoA notes that the audit log says were set, but
+     that are now blank with no logged change clearing them. That is the
+     mark of the 1.234.0 scan bug (an unlogged overwrite), so the newest
+     logged value can be put back. A value cleared on purpose is logged
+     as "(none)" and is never offered. Never offers to replace a value
+     that is there now. */
+  var AUDIT_RESTORE_FIELDS = {
+    'Control owner changed': { field: 'own', label: 'Owner' },
+    'Inclusion justification changed': { field: 'incl', label: 'SoA note' },
+    'Exclusion justification changed': { field: 'just', label: 'Exclusion justification' }
+  };
+  function auditRestoreCandidates(controls, auditLog) {
+    var latest = {};
+    (auditLog || []).forEach(function (e) {
+      if (!e || e.targetType !== 'Control' || !AUDIT_RESTORE_FIELDS[e.action]) return;
+      var k = e.targetId + '\u0000' + e.action;
+      var cur = latest[k];
+      if (!cur || String(e.entryDateTime || '') > String(cur.entryDateTime || '')) latest[k] = e;
+    });
+    var out = [];
+    (controls || []).forEach(function (c) {
+      var key = (c.fw || 'iso27001') + '|' + c.id;
+      Object.keys(AUDIT_RESTORE_FIELDS).forEach(function (action) {
+        var e = latest[key + '\u0000' + action];
+        if (!e) return;
+        var def = AUDIT_RESTORE_FIELDS[action];
+        var val = String(e.after || '').trim();
+        if (!val || val === '(none)') return;
+        if (String(c[def.field] || '').trim()) return;
+        out.push({ key: key, id: c.id, fw: c.fw || 'iso27001', field: def.field, label: def.label, value: val, loggedAt: e.entryDateTime || '', loggedBy: e.actor || '' });
+      });
+    });
+    return out.sort(function (a, b) {
+      return a.id.localeCompare(b.id, undefined, { numeric: true }) || a.label.localeCompare(b.label);
+    });
+  }
+
+  /* ============================================================
+     Stale-window conflicts (1.246.0)
+     ------------------------------------------------------------
+     1.235.0 and 1.245.0 made every save send only the fields it
+     changed. That stops a window opened earlier from writing back
+     fields it did not touch. It does not stop a window from changing a
+     field on the strength of an old value: MineGuard, 7 Dec 2026, an
+     older window still held A.5.3 as "Not started" with no evidence,
+     so its evidence-folder sync moved it to "In progress" and linked
+     the folder, over a control another window had just verified as
+     Implemented. So every update now reads the row first: a field this
+     window wants to change that someone else has changed since this
+     window read it is a conflict, and nothing is saved.
+
+     normFieldValue() makes SharePoint's answers comparable with what
+     Checkpoint sent: null and '' are the same, a date-only value comes
+     back as midnight UTC, and booleans and numbers come back typed. */
+  function normFieldValue(v) {
+    if (v === null || v === undefined) return '';
+    if (typeof v === 'boolean') return v ? 'true' : 'false';
+    var s = String(v).replace(/\r\n/g, '\n').trim();
+    var m = s.match(/^(\d{4}-\d{2}-\d{2})T00:00:00(\.0+)?Z$/);
+    return m ? m[1] : s;
+  }
+  /* The fields in `send` that someone else changed since `base` was read:
+     `current` (SharePoint now) differs from `base`, and is not already
+     the value being sent. No base (a row this window created) never
+     conflicts. A field `current` does not carry (a column the read did
+     not return) is not treated as changed. */
+  function fieldConflicts(base, current, send) {
+    if (!base || !current) return [];
+    return Object.keys(send || {}).filter(function (k) {
+      if (!Object.prototype.hasOwnProperty.call(current, k)) return false;
+      var b = normFieldValue(base[k]), c = normFieldValue(current[k]), n = normFieldValue(send[k]);
+      return c !== b && c !== n;
+    });
+  }
+
+  /* ============================================================
+     Changes with no audit entry (1.246.0)
+     ------------------------------------------------------------
+     SharePoint keeps a version of every control and clause row each
+     time it is saved. Comparing those versions with the audit log
+     shows any change that was saved without an audit entry, which is
+     what the 6-7 Dec 2026 two-window problem left behind at MineGuard.
+     records: [{ key, kind: 'Control'|'Clause', title, versions: [{ at,
+     by, fields }] }] in any order. auditLog: Checkpoint's entries.
+     opts: { from, to } (YYYY-MM-DD, inclusive), windowMinutes (how far
+     apart a save and its audit entry may be; default 15).
+     A change counts as logged when an audit entry for the same record
+     (or a bulk entry such as an owner hand-over) whose action fits the
+     field is within the window. Returns one row per unlogged field
+     change, newest first. */
+  var UNLOGGED_FIELDS = {
+    Status: { label: 'Status', fits: /status changed|applicab|restor/i },
+    Applicable: { label: 'Applicable', fits: /applicab|restor/i },
+    Owner: { label: 'Owner', fits: /owner|hand.?over|restor/i },
+    InclusionNote: { label: 'SoA note', fits: /inclusion justification|soa note|restor/i },
+    Justification: { label: 'Exclusion justification', fits: /exclusion justification|applicab|restor/i },
+    EvidenceUrl: { label: 'Evidence link', fits: /evidence|verified|restor/i },
+    LastVerified: { label: 'Last verified', fits: /verified|status changed|evidence/i },
+    VerifiedBy: { label: 'Verified by', fits: /verified|status changed|evidence/i },
+    Requirements: { label: 'Requirement confirmations', fits: /requirement|restor/i }
+  };
+  var BULK_AUDIT = /owners matched|leaver hand.?over/i;
+  function unloggedFieldChanges(records, auditLog, opts) {
+    opts = opts || {};
+    var win = (opts.windowMinutes == null ? 15 : opts.windowMinutes) * 60000;
+    var from = opts.from || '', to = opts.to || '';
+    var byTarget = {}, bulk = [];
+    (auditLog || []).forEach(function (e) {
+      if (!e) return;
+      var t = Date.parse(e.entryDateTime || '');
+      if (isNaN(t)) return;
+      var item = { t: t, action: String(e.action || '') };
+      if (BULK_AUDIT.test(item.action)) bulk.push(item);
+      var k = String(e.targetId || '');
+      (byTarget[k] = byTarget[k] || []).push(item);
+    });
+    var out = [];
+    (records || []).forEach(function (r) {
+      var vs = (r.versions || []).filter(function (v) { return v && v.fields && !isNaN(Date.parse(v.at)); })
+        .slice().sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at); });
+      for (var i = 1; i < vs.length; i++) {
+        var prev = vs[i - 1], cur = vs[i], at = Date.parse(cur.at), day = String(cur.at).slice(0, 10);
+        if ((from && day < from) || (to && day > to)) continue;
+        Object.keys(UNLOGGED_FIELDS).forEach(function (f) {
+          if (!Object.prototype.hasOwnProperty.call(cur.fields, f) && !Object.prototype.hasOwnProperty.call(prev.fields, f)) return;
+          var a = normFieldValue(prev.fields[f]), b = normFieldValue(cur.fields[f]);
+          if (a === b) return;
+          var def = UNLOGGED_FIELDS[f];
+          var near = function (x) { return Math.abs(x.t - at) <= win; };
+          var logged = (byTarget[r.key] || []).some(function (x) { return near(x) && def.fits.test(x.action); }) ||
+            (f === 'Owner' && bulk.some(near));
+          if (logged) return;
+          out.push({ key: r.key, kind: r.kind || 'Control', title: r.title || '', field: f, label: def.label, before: a, after: b, at: cur.at, by: cur.by || '' });
+        });
+      }
+    });
+    return out.sort(function (x, y) { return Date.parse(y.at) - Date.parse(x.at) || String(x.key).localeCompare(String(y.key)); });
+  }
+
+  /* ============================================================
+     Posture scan evidence, one record per control (1.246.0)
+     ------------------------------------------------------------
+     Each check's own file is still uploaded, but a control is linked to
+     ONE record that lists every check behind it, written once per scan.
+     Before this, each check wrote its file over the control's link in
+     turn, so only the last survived (A.8.5's link changed six times in
+     30 seconds at MineGuard on 8 Dec 2026) and every check after the
+     first added another identical "Control verified" entry.
+     captured: [{ checkId, label, result, note, url, sha256 }].
+     controlsOf(checkId) -> control keys ('fw|code'). Controls with the
+     same set of checks share one record. Returns
+     [{ checkIds, checks, controls: [key] }], in a stable order. */
+  function scanEvidenceGroups(captured, controlsOf) {
+    var byCheck = {};
+    (captured || []).forEach(function (c) { if (c && c.checkId && c.url) byCheck[c.checkId] = c; });
+    var perControl = {};
+    Object.keys(byCheck).forEach(function (id) {
+      (controlsOf(id) || []).forEach(function (key) {
+        (perControl[key] = perControl[key] || []).indexOf(id) === -1 && perControl[key].push(id);
+      });
+    });
+    var groups = {}, order = [];
+    Object.keys(perControl).sort().forEach(function (key) {
+      var ids = perControl[key].slice().sort();
+      var gk = ids.join('+');
+      if (!groups[gk]) { groups[gk] = { checkIds: ids, checks: ids.map(function (id) { return byCheck[id]; }), controls: [] }; order.push(gk); }
+      groups[gk].controls.push(key);
+    });
+    return order.map(function (k) { return groups[k]; });
+  }
+  /* The checks behind a scan suggestion, worded for the person
+     confirming it, so nobody confirms "Implemented" without seeing that
+     it rests on, say, two email settings (A.8.20 at MineGuard, 6 Dec
+     2026). checks: [{ label, result }]. */
+  function suggestionBasis(checks, to) {
+    var list = (checks || []).filter(Boolean);
+    var word = { pass: 'passed', review: 'needs review', fail: 'failed' };
+    var parts = list.map(function (c) { return c.label + ' (' + (word[c.result] || c.result || 'no result') + ')'; });
+    var line = list.length ? 'Based on ' + list.length + ' automated check' + (list.length === 1 ? '' : 's') + ': ' + parts.join('; ') + '.' : 'No automated check supports this.';
+    var caveat = to === 'Implemented'
+      ? ' The scan sees only these settings, not the whole control. Confirm only if your policies and practice cover the rest of it.'
+      : '';
+    return line + caveat;
   }
 
   /* Where a posture check's signal comes from, in the words the
@@ -15818,9 +16103,33 @@
     return { target: target, daysToTarget: daysToTarget, milestones: ms, atRisk: late.length > 0 || warnings.some(function (w) { return /slip|passed/.test(w); }), warnings: warnings };
   }
 
+  /* 1.238.0: the document library is a SharePoint drive, loaded after
+     the rest of the registers (see loadDocumentRegisterInBackground in
+     app.js). Until it arrives the register is unknown, not empty, so
+     nothing may say "0 of 14 generated" or tell the client to generate
+     documents they already have. kind = Store.kind; docs = the loaded
+     register or null/undefined; failed = the load failed.
+     Returns 'ready' | 'loading' | 'failed'. */
+  function documentRegisterState(kind, docs, failed) {
+    if (kind !== 'sharepoint') return 'ready';
+    if (Array.isArray(docs)) return 'ready';
+    return failed ? 'failed' : 'loading';
+  }
+  /* What a document step says while the register is unknown. */
+  function documentRegisterNote(state) {
+    if (state === 'loading') return 'Checking the document library';
+    if (state === 'failed') return 'Could not read the document library just now: refresh the page to check again';
+    return '';
+  }
+
   function certificationPathSteps(s) {
     s = s || {};
     var today = s.today;
+    /* s.docsUnknown: 'loading' or 'failed' (documentRegisterState) when
+       the document library has not been read, so the two document steps
+       say so instead of a count. */
+    var docsUnknown = s.docsUnknown === 'loading' || s.docsUnknown === 'failed';
+    var docsNote = documentRegisterNote(s.docsUnknown);
     var docs = s.docs || [];
     var byTpl = {};
     docs.forEach(function (d) { if (d && d.tplId) byTpl[d.tplId] = d; });
@@ -15846,11 +16155,11 @@
       { id: 'docs', phase: 'Document', label: 'Generate the policies and procedures',
         why: 'One click drafts every document the frameworks need, linked to the clauses and controls they evidence.',
         done: tpls.length > 0 && generated.length === tpls.length,
-        detail: tpls.length ? generated.length + ' of ' + tpls.length + ' generated' : '' },
+        detail: docsUnknown ? docsNote : tpls.length ? generated.length + ' of ' + tpls.length + ' generated' : '' },
       { id: 'approve', phase: 'Document', label: 'Approve the document set',
         why: 'Management reviews and approves the drafts in one sitting. An approved document is what counts as evidence.',
         done: tpls.length > 0 && approved.length === tpls.length,
-        detail: generated.length ? approved.length + ' of ' + tpls.length + ' approved' : '' },
+        detail: docsUnknown ? docsNote : generated.length ? approved.length + ' of ' + tpls.length + ' approved' : '' },
       { id: 'risks', phase: 'Assess', label: 'Review and treat the risks',
         why: 'Approve the risks the scan proposed, add any it could not see, and record how each will be treated.',
         done: openRisks.length > 0 && openRisks.every(function (r) { return r.treat && r.owner; }),
@@ -17827,6 +18136,67 @@
     return m === 'true' || (m === 'auto' && !!deviceLight);
   }
 
+  /* Error reporting: what a window 'error' event actually tells us.
+     When an error comes from a script the page did not load from its own
+     origin (most often a browser extension, or a script a proxy or
+     add-on injected), the browser hides the detail: the message is just
+     "Script error." with no error object, file or line. That is rarely a
+     Checkpoint fault, so it is marked opaque and the alert email labels
+     it low priority (likely an extension or outside script). Anything with
+     real detail keeps it, and its location comes from the event itself,
+     never from a stack made up inside the error handler. */
+  function describeWindowError(ev, pageOrigin) {
+    ev = ev || {};
+    var message = String(ev.message == null ? '' : ev.message).trim();
+    var file = String(ev.filename || '');
+    var where = file ? file + (ev.lineno ? ':' + ev.lineno + (ev.colno ? ':' + ev.colno : '') : '') : '';
+    var err = ev.error;
+    var hasError = !!err && typeof err === 'object';
+    var fromElsewhere = false;
+    if (file && pageOrigin) {
+      try { fromElsewhere = new URL(file, pageOrigin).origin !== pageOrigin; } catch (e) { fromElsewhere = true; }
+    }
+    var opaque = !hasError && (message === '' || /^script error\.?$/i.test(message)) && (!file || fromElsewhere);
+    if (opaque) {
+      return {
+        opaque: true,
+        source: 'window.onerror.opaque',
+        message: 'Script error. (detail hidden by the browser: it came from a script Checkpoint does not serve, usually a browser extension)',
+        stack: where
+      };
+    }
+    return {
+      opaque: false,
+      source: 'window.onerror',
+      message: (hasError && err.message) || message || 'Unknown error',
+      stack: (hasError && err.stack) || where
+    };
+  }
+
+  /* Scripts on the page that Checkpoint did not serve (another origin,
+     or an extension scheme such as safari-web-extension:), as origins
+     only, so an opaque error report says what else was running. */
+  function foreignScriptOrigins(srcs, pageOrigin) {
+    var out = [];
+    (srcs || []).forEach(function (src) {
+      if (!src) return;
+      var o;
+      try { var u = new URL(src, pageOrigin); o = u.origin && u.origin !== 'null' ? u.origin : u.protocol; } catch (e) { o = 'unparsed'; }
+      if (o !== pageOrigin && out.indexOf(o) < 0) out.push(o);
+    });
+    return out.slice(0, 10);
+  }
+
+  /* One report per distinct error per browser tab: a burst of the same
+     error (one per animation frame, or one per listener) is one problem,
+     not five alert emails. Returns true the first time a key is seen. */
+  function firstReportOf(seen, source, message) {
+    var key = String(source || '') + '|' + String(message || '').slice(0, 200);
+    if (seen[key]) return false;
+    seen[key] = true;
+    return true;
+  }
+
   /* Approved, versioned Statement of Applicability (1.215.0).
      ISO/IEC 27001 Clause 6.1.3 d) asks for a Statement of Applicability
      and Clause 7.5 for it to be controlled: identified, approved and
@@ -17923,6 +18293,203 @@
     return { list: list, entry: entry };
   }
 
+  /* ── Two windows at once (1.245.0) ────────────────────────────────
+     MineGuard, 6 Dec 2026: two Checkpoint windows were open together
+     (a person's and an AI agent's browser). Each took the next number
+     from the registers it had loaded when it opened, so both saved
+     ACT-038 to ACT-042, R-024 and UPD-0013/14. Numbers now also count
+     what SharePoint holds (floors read just before saving), duplicates
+     already saved can be renumbered with a reviewed, audit-logged
+     repair, and a setting saved from an older window is merged with
+     what is there now instead of replacing it. */
+  function refIdParts(id) {
+    var m = /^([A-Za-z]+-)(\d+)$/.exec(String(id == null ? '' : id).trim());
+    return m ? { prefix: m[1].toUpperCase(), num: parseInt(m[2], 10), width: m[2].length } : null;
+  }
+  /* The highest number in use for each prefix, e.g. { 'ACT-': 80 }. */
+  /* Whether a row just saved with refId lost a race for the number:
+     another row holds it and SharePoint created that one first (lower
+     item id). rows: [{ id, fields: { RefId } }] (1.249.0). */
+  function refIdRaceLost(rows, refId, itemId) {
+    var mine = Number(itemId);
+    return (rows || []).some(function (r) {
+      return r && r.fields && r.fields.RefId === refId && String(r.id) !== String(itemId) && Number(r.id) < mine;
+    });
+  }
+  function idFloorsFrom(ids, into) {
+    var out = into || {};
+    (ids || []).forEach(function (id) {
+      var p = refIdParts(id);
+      if (p && p.num > (out[p.prefix] || 0)) out[p.prefix] = p.num;
+    });
+    return out;
+  }
+  /* The highest number in a register, counting the floor SharePoint
+     reported as well as the records this window holds. */
+  function maxRefNum(list, floor) {
+    var max = (list || []).reduce(function (m, x) {
+      var n = parseInt(String(x && x.id).replace(/\D/g, ''), 10) || 0;
+      return Math.max(m, n);
+    }, 0);
+    return Math.max(max, Number(floor) || 0);
+  }
+
+  var DUP_REGISTERS = [
+    { key: 'risks', label: 'Risk' }, { key: 'opportunities', label: 'Opportunity' }, { key: 'actions', label: 'Action' },
+    { key: 'actionUpdates', label: 'Action update' }, { key: 'auditRequests', label: 'Audit request' },
+    { key: 'vendors', label: 'Supplier' }, { key: 'aiSystems', label: 'AI system' }, { key: 'audits', label: 'Audit' },
+    { key: 'incidents', label: 'Incident' }, { key: 'reviews', label: 'Management review' }, { key: 'objectives', label: 'Objective' },
+    { key: 'answers', label: 'Answer' }, { key: 'assets', label: 'Asset' }, { key: 'legal', label: 'Legal requirement' },
+    { key: 'ropa', label: 'Processing activity' }, { key: 'privacyRequests', label: 'Privacy request' },
+    { key: 'calendar', label: 'Calendar item' }, { key: 'training', label: 'Training record' }, { key: 'attestations', label: 'Policy acknowledgement' }
+  ];
+  /* Where one record points at another by its ID. */
+  var DUP_REFS = [
+    { key: 'actions', field: 'risk', to: ['risks', 'opportunities'] },
+    { key: 'risks', field: 'actions', many: true, to: ['actions'] },
+    { key: 'opportunities', field: 'actions', many: true, to: ['actions'] },
+    { key: 'actionUpdates', field: 'action', to: ['actions'] },
+    { key: 'ticketLinks', field: 'action', to: ['actions'] },
+    { key: 'incidents', field: 'actionRefs', many: true, to: ['actions'] },
+    { key: 'incidents', field: 'riskRefs', many: true, to: ['risks'] },
+    { key: 'audits', field: 'findingRefs', many: true, to: ['actions'] },
+    { key: 'vendors', field: 'riskRefs', many: true, to: ['risks'] },
+    { key: 'vendors', field: 'calRef', to: ['calendar'] }
+  ];
+  function dupRecordTitle(r) {
+    var t = String((r && (r.title || r.name || r.question || r.note || r.scope || r.ref || r.courseTitle || r.docName)) || '').replace(/\s+/g, ' ').trim();
+    return t.length > 70 ? t.slice(0, 69) + '…' : t;
+  }
+  /* Oldest first: SharePoint's created time, then its item number,
+     then the order the records were loaded in. */
+  function byCreated(a, b) {
+    var ca = String(a.rec._created || ''), cb = String(b.rec._created || '');
+    if (ca && cb && ca !== cb) return ca < cb ? -1 : 1;
+    var sa = Number(a.rec._sp) || 0, sb = Number(b.rec._sp) || 0;
+    if (sa && sb && sa !== sb) return sa - sb;
+    return a.i - b.i;
+  }
+  /* Every ID held by more than one record in the same register, with
+     its records oldest first. The first keeps the ID. */
+  function findDuplicateIds(data) {
+    var groups = [];
+    DUP_REGISTERS.forEach(function (reg) {
+      var by = {};
+      ((data && data[reg.key]) || []).forEach(function (r, i) {
+        if (!r || r.id == null || r.id === '') return;
+        (by[r.id] = by[r.id] || []).push({ rec: r, i: i });
+      });
+      Object.keys(by).forEach(function (id) {
+        if (by[id].length < 2) return;
+        groups.push({ key: reg.key, label: reg.label, id: id, copies: by[id].sort(byCreated).map(function (x) { return x.rec; }) });
+      });
+    });
+    return groups;
+  }
+  /* What the repair will do, for a person to review before anything
+     changes:
+     - renumber: each later record gets the next free number for its
+       prefix (above what this window holds and what SharePoint
+       reported in floors), keeping the number's width;
+     - refs: every link to a duplicated ID (an update's action, a
+       risk's actions, an action's risk...), with the record it most
+       likely meant. A link made before the later record existed meant
+       the first. A link from a record that is itself a later
+       duplicate came from the same out-of-date window, so it meant
+       the later record made at or before it. Anything else is marked
+       unsure and defaults to the first record, which is the one
+       Checkpoint has been showing. */
+  function duplicateRepairPlan(data, floors) {
+    var groups = findDuplicateIds(data);
+    var plan = { groups: groups, renumber: [], refs: [] };
+    if (!groups.length) return plan;
+    var allIds = [];
+    DUP_REGISTERS.forEach(function (reg) { ((data && data[reg.key]) || []).forEach(function (r) { if (r) allIds.push(r.id); }); });
+    var next = idFloorsFrom(allIds);
+    Object.keys(floors || {}).forEach(function (p) { if ((floors[p] || 0) > (next[p] || 0)) next[p] = floors[p]; });
+    var later = [], newIdOf = [];
+    groups.forEach(function (g) {
+      var p = refIdParts(g.id);
+      g.newIds = [g.id];
+      for (var k = 1; k < g.copies.length; k++) {
+        if (!p) { g.newIds.push(null); continue; }
+        next[p.prefix] = (next[p.prefix] || 0) + 1;
+        var nid = p.prefix + String(next[p.prefix]).padStart(Math.max(p.width, 3), '0');
+        g.newIds.push(nid);
+        later.push(g.copies[k]); newIdOf.push(nid);
+        plan.renumber.push({ key: g.key, label: g.label, rec: g.copies[k], oldId: g.id, newId: nid, title: dupRecordTitle(g.copies[k]), firstTitle: dupRecordTitle(g.copies[0]) });
+      }
+    });
+    function groupFor(regs, id) {
+      for (var i = 0; i < groups.length; i++) if (groups[i].id === id && regs.indexOf(groups[i].key) !== -1) return groups[i];
+      return null;
+    }
+    DUP_REFS.forEach(function (def) {
+      ((data && data[def.key]) || []).forEach(function (x) {
+        if (!x) return;
+        var vals = def.many ? (Array.isArray(x[def.field]) ? x[def.field] : []) : [x[def.field]];
+        vals.forEach(function (v, idx) {
+          var g = v ? groupFor(def.to, v) : null;
+          if (!g) return;
+          var tX = String(x._created || ''), t1 = String(g.copies[1]._created || '');
+          var pick = 0, sure = false;
+          if (tX && t1 && tX < t1) sure = true;
+          else if (later.indexOf(x) !== -1) {
+            pick = 1;
+            for (var k = 1; k < g.copies.length; k++) if (!tX || !g.copies[k]._created || String(g.copies[k]._created) <= tX) pick = k;
+            sure = true;
+          }
+          var li = later.indexOf(x);
+          plan.refs.push({
+            key: def.key, field: def.field, many: !!def.many, index: def.many ? idx : null, rec: x,
+            recId: li === -1 ? x.id : newIdOf[li], recTitle: dupRecordTitle(x), id: v, group: g, pick: pick, sure: sure,
+            options: g.copies.map(function (c, k) { return { id: g.newIds[k], title: dupRecordTitle(c) }; })
+          });
+        });
+      });
+    });
+    return plan;
+  }
+
+  /* A setting is one SharePoint row holding a value, often a JSON list
+     or object. A window that loaded it before another window changed it
+     used to write its whole old copy back. This keeps the other
+     window's change and applies only what this window changed:
+     list entries (matched by id when they have one) added, changed or
+     removed here, and object keys changed here. A plain value is last
+     write wins, as a person chose it. */
+  function mergeSettingValue(base, server, mine) {
+    if (server === base || server == null) return mine;
+    if (mine === base) return server;
+    var b, s, m;
+    try { s = JSON.parse(server); m = JSON.parse(mine); } catch (e) { return mine; }
+    /* No earlier copy here (the row was made by another window after
+       this one loaded): this window started from nothing. */
+    try { b = base == null ? (Array.isArray(m) ? [] : {}) : JSON.parse(base); } catch (e) { return mine; }
+    var j = function (x) { return JSON.stringify(x); };
+    if (Array.isArray(b) && Array.isArray(s) && Array.isArray(m)) {
+      var keyOf = function (e) { return (e && typeof e === 'object' && e.id != null) ? 'id:' + e.id : 'j:' + j(e); };
+      var bm = {}, mm = {};
+      b.forEach(function (e) { bm[keyOf(e)] = e; });
+      m.forEach(function (e) { mm[keyOf(e)] = e; });
+      var out = s.filter(function (e) { var k = keyOf(e); return !(k in bm && !(k in mm)); })
+        .map(function (e) { var k = keyOf(e); return (k in mm && (!(k in bm) || j(mm[k]) !== j(bm[k]))) ? mm[k] : e; });
+      var have = {};
+      out.forEach(function (e) { have[keyOf(e)] = 1; });
+      m.forEach(function (e) { var k = keyOf(e); if (!have[k] && (!(k in bm) || j(e) !== j(bm[k]))) { out.push(e); have[k] = 1; } });
+      return j(out);
+    }
+    var isObj = function (x) { return x && typeof x === 'object' && !Array.isArray(x); };
+    if (isObj(b) && isObj(s) && isObj(m)) {
+      var o = Object.assign({}, s);
+      Object.keys(Object.assign({}, b, m)).forEach(function (k) {
+        if (j(m[k]) === j(b[k])) return;
+        if (m[k] === undefined) delete o[k]; else o[k] = m[k];
+      });
+      return j(o);
+    }
+    return mine;
+  }
   return {
     normaliseDateInput: normaliseDateInput,
     MONITOR_SETUP_ROLES: MONITOR_SETUP_ROLES, MONITOR_REGIONS: MONITOR_REGIONS, monitorAppName: monitorAppName, monitorAppNameOk: monitorAppNameOk, monitorPackageUrl: monitorPackageUrl, monitorDeployParameters: monitorDeployParameters, monitorRolesToAssign: monitorRolesToAssign,
@@ -18038,7 +18605,7 @@
     parseAuditScope: parseAuditScope, auditWorkpack: auditWorkpack, auditAutoTest: auditAutoTest, shortFinding: shortFinding, auditRadar: auditRadar, radarTrack: radarTrack, findingRetest: findingRetest, auditCarryForward: auditCarryForward, auditEvidenceAsks: auditEvidenceAsks, auditInterviewPlan: auditInterviewPlan, auditDeliverySummary: auditDeliverySummary, accountFindings: accountFindings, ACCOUNT_FINDING_LABEL: ACCOUNT_FINDING_LABEL, ACCOUNT_STALE_DAYS: ACCOUNT_STALE_DAYS, accountExceptionLive: accountExceptionLive, accountEmail: accountEmail, accessReviewBuild: accessReviewBuild, accessReviewProgress: accessReviewProgress, accessReviewDecide: accessReviewDecide, accessItemKey: accessItemKey, accessReviewActions: accessReviewActions, accessReviewEmail: accessReviewEmail, compactAccessReviews: compactAccessReviews, RESTORE_DEFAULT_SETS: RESTORE_DEFAULT_SETS, parseRestoreSets: parseRestoreSets, restoreSetsText: restoreSetsText, restoreTestAssess: restoreTestAssess, restoreCoverage: restoreCoverage, fmtHours: fmtHours, auditInterviewIcs: auditInterviewIcs, busyFromSchedules: busyFromSchedules, auditClosingSummary: auditClosingSummary, radarMatches: radarMatches, AUDIT_RESULTS: AUDIT_RESULTS, parseAuditResults: parseAuditResults,
     auditWorkpackLines: auditWorkpackLines, auditResultsSummary: auditResultsSummary, CLAUSE_AUDIT_PROMPTS: CLAUSE_AUDIT_PROMPTS,
     clauseOperatingEvidence: clauseOperatingEvidence, clauseAutomationUpdates: clauseAutomationUpdates,
-    createWriteGuard: createWriteGuard, certificationPathSteps: certificationPathSteps,
+    createWriteGuard: createWriteGuard, certificationPathSteps: certificationPathSteps, documentRegisterState: documentRegisterState, documentRegisterNote: documentRegisterNote,
     OPERATING_RHYTHM: OPERATING_RHYTHM, rhythmKeyOf: rhythmKeyOf, rhythmDef: rhythmDef, rhythmDefFor: rhythmDefFor, CALENDAR_STATUSES: CALENDAR_STATUSES, calendarItemLive: calendarItemLive, rhythmNotesText: rhythmNotesText, rhythmLastEvidence: rhythmLastEvidence,
     planOperatingRhythm: planOperatingRhythm, rhythmCompletionUpdates: rhythmCompletionUpdates,
     planSoaImport: planSoaImport, soaControlFor: soaControlFor, SOA_IMPORT_SPEC: SOA_IMPORT_SPEC,
@@ -18053,6 +18620,16 @@
     CONTEXT_RISKS: CONTEXT_RISKS, contextRiskSuggestions: contextRiskSuggestions,
     CADENCES: CADENCES, cadenceCurrent: cadenceCurrent, resolveCadenceTokens: resolveCadenceTokens, cadenceKeysIn: cadenceKeysIn, cadenceSnapshot: cadenceSnapshot, statementApplies: statementApplies, statementParts: statementParts, statementEditorLine: statementEditorLine, showStatementReasons: showStatementReasons, policyPracticeGaps: policyPracticeGaps,
     addMonthsIso: addMonthsIso, reportDocControl: reportDocControl, docxLogoFromDataUrl: docxLogoFromDataUrl, LIVING_REPORT_TYPES: LIVING_REPORT_TYPES, certificationCycle: certificationCycle, certificationPrepSteps: certificationPrepSteps, ONBOARDING_DAYS: ONBOARDING_DAYS, onboardingSchedule: onboardingSchedule, internalAuditCoverage: internalAuditCoverage, internalAuditProgramme: internalAuditProgramme,
-    soaTextHash: soaTextHash, soaSnapshot: soaSnapshot, soaSnapshotDiff: soaSnapshotDiff, soaDiffLines: soaDiffLines, parseSoaApprovals: parseSoaApprovals, soaApprovalState: soaApprovalState, addSoaApproval: addSoaApproval
+    shortenDocLink: shortenDocLink, isMicrosoftDocHost: isMicrosoftDocHost,
+    soaTextHash: soaTextHash, soaSnapshot: soaSnapshot, soaSnapshotDiff: soaSnapshotDiff, soaDiffLines: soaDiffLines, parseSoaApprovals: parseSoaApprovals, soaApprovalState: soaApprovalState, addSoaApproval: addSoaApproval,
+    changedFields: changedFields, AUDIT_RESTORE_FIELDS: AUDIT_RESTORE_FIELDS, auditRestoreCandidates: auditRestoreCandidates,
+    describeWindowError: describeWindowError, foreignScriptOrigins: foreignScriptOrigins, firstReportOf: firstReportOf,
+    TITLE_LIMIT: TITLE_LIMIT, fitActionTitle: fitActionTitle,
+    refIdParts: refIdParts, idFloorsFrom: idFloorsFrom, maxRefNum: maxRefNum, DUP_REGISTERS: DUP_REGISTERS, DUP_REFS: DUP_REFS,
+    findDuplicateIds: findDuplicateIds, duplicateRepairPlan: duplicateRepairPlan, mergeSettingValue: mergeSettingValue,
+    todayInZone: todayInZone,
+    refIdRaceLost: refIdRaceLost,
+    normFieldValue: normFieldValue, fieldConflicts: fieldConflicts, UNLOGGED_FIELDS: UNLOGGED_FIELDS, unloggedFieldChanges: unloggedFieldChanges,
+    scanEvidenceGroups: scanEvidenceGroups, suggestionBasis: suggestionBasis
   };
 });

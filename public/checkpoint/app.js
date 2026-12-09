@@ -237,14 +237,17 @@ function showModal(opts) {
      compliance data. */
   var _errorReportCount = 0;
   var REPORT_ERROR_MAX = 20;
+  var _errorReportsSeen = {};    /* source|message -> true; one report per distinct error per tab (lib.firstReportOf) */
+  var _tabOpenedAt = Date.now(); /* how long this tab has been open goes with each report, so a tab left open across a release shows as such */
   function reportError(err, source, extraContext) {
     try {
       if (!CONFIG.errorReportUrl) return;
       if (_errorReportCount >= REPORT_ERROR_MAX) return;
+      if (!window.CheckpointLib.firstReportOf(_errorReportsSeen, source, (err && err.message) || String(err))) return;
       _errorReportCount++;
       var acc = (window.Graph && window.Graph.getAccount && window.Graph.getAccount()) || null;
       var activeView = document.querySelector('.view.on');
-      var context = Object.assign({ view: activeView ? activeView.id : '' }, extraContext || {});
+      var context = Object.assign({ view: activeView ? activeView.id : '', dataLoaded: !!S, tabOpenMinutes: Math.round((Date.now() - _tabOpenedAt) / 60000) }, extraContext || {});
       var payload = {
         tenantId: (acc && acc.tenantId) || '',
         message: (err && err.message) || String(err),
@@ -268,8 +271,22 @@ function showModal(opts) {
       }).catch(function () { /* fire-and-forget — a failed report isn't itself worth reporting */ });
     } catch (e) { /* reportError() itself must never throw */ }
   }
+  /* A failed <script>/<img> load also fires 'error', but on the element,
+     and never bubbles here, so every event this sees is a thrown error.
+     lib.describeWindowError() reads it: a cross-origin "Script error."
+     with no detail (usually a browser extension) is reported as
+     window.onerror.opaque, which the alert email marks as low priority,
+     with the other script origins on the page to help tell what it
+     was. Real errors keep their own stack, or the event's file:line
+     when there is no error object, never a stack made up here. */
   window.addEventListener('error', function (e) {
-    reportError(e.error || new Error(e.message || 'Unknown error'), 'window.onerror');
+    var d = window.CheckpointLib.describeWindowError(e, location.origin);
+    var extra = null;
+    if (d.opaque) {
+      var srcs = Array.prototype.map.call(document.scripts || [], function (el) { return el.src; });
+      extra = { opaque: true, otherScripts: window.CheckpointLib.foreignScriptOrigins(srcs, location.origin) };
+    }
+    reportError({ message: d.message, stack: d.stack }, d.source, extra);
   });
   window.addEventListener('unhandledrejection', function (e) {
     var reason = e.reason;
@@ -980,7 +997,7 @@ function showModal(opts) {
     'closeRisk', 'reopenRisk', 'deleteRisk', 'addOpportunity', 'editOpportunity', 'reviewOpportunity', 'deleteOpportunity', 'editRiskFinancials', 'setFinancialScale', 'markRiskReviewed', 'recordAssessedResidual', 'confirmTargetResidual',
     'saveVendor', 'sendVendorQuestionnaire', 'recordVendorQuestionnaire', 'requestVendorQuestionnaireLink', 'markVendorReviewed', 'toggleVendorPublicListed',
     'saveAiSystem', 'advanceAiImpactStatus', 'toggleSoc2Pack', 'addSubservice', 'editSubservice', 'editCuecs', 'editSoc2Description', 'soc2BridgeLetter', 'addRopa', 'editRopa', 'openRopa', 'openPia', 'piaAddRow', 'piaRemoveRow', 'savePia', 'piaReport', 'addPrivacyRequest', 'editPrivacyRequest', 'openAiImpact', 'aiIaAddRow', 'aiIaRemoveRow', 'saveAiImpact', 'aiIaRaiseRisk', 'aiImpactReport', 'addAiCandidate', 'dismissAiCandidate',
-    'toggleApp', 'setSt', 'verifyControl', 'setControlEvidence', 'setControlJustification', 'setControlInclusionNote', 'setControlOwner', 'applySharedEvidence',
+    'toggleApp', 'setSt', 'verifyControl', 'setControlEvidence', 'setControlJustification', 'setControlInclusionNote', 'restoreFromAuditLog', 'fixDuplicateIds', 'setControlOwner', 'applySharedEvidence',
     'setClauseStatus', 'verifyClause', 'setClauseEvidence', 'setClauseOwner', 'confirmClauseRequirement', 'removeClauseRequirement',
     'addControlEvidenceFiles', 'addClauseEvidenceFiles', 'syncEvidenceFolders',
     'toggleShareSetupHealth',
@@ -1008,7 +1025,7 @@ function showModal(opts) {
     'launchCampaign', 'remindCampaign', 'assignTraining', 'remindTraining', 'assignInductionTraining',
     'emailStatusUpdate', 'addAudit', 'completeAudit', 'raiseAuditFinding', 'acceptAuditSuggestion', 'acceptAuditConforms', 'requestAuditEvidence', 'sendAuditInvites', 'useRetestAsEffectiveness', 'checkAccounts', 'expectAccount', 'startAccessReview', 'decideAccess', 'acceptAccessSuggestions', 'confirmAccessAll', 'sendAccessReview', 'finishAccessReview', 'cancelAccessReview', 'recordRestoreTest', 'editRestoreSets', 'fileChangeSample', 'removeCopiedEvidence', 'phishFollowUp', 'chooseReviewGroups', 'planIntegratedAudit', 'auditInterviewRecap', 'useInterviewNote', 'dismissInterviewDraft', 'recordReview', 'mrSave', 'mrField', 'mrVerdict', 'mrAddAction', 'mrRemoveAction', 'mrToggleSignOff', 'mrSaveDraft', 'mrDiscard', 'signOffReview',
     'recordCertificate', 'recordCertAudit', 'raiseCertFinding', 'planInternalAudits',
-    'addManualObjective', 'editObjective', 'addLibraryObjectives',
+    'addManualObjective', 'editObjective', 'deleteObjective', 'addLibraryObjectives', 'logUnloggedChanges',
     /* Approving writes to the Answer library; AI drafting is gated for
        the same reason aiInterpretEvidence is. Matching evidence and
        exporting are read-only and open to a Viewer. */
@@ -1764,6 +1781,9 @@ function showModal(opts) {
     return plan.skipped.length + ' row' + (plan.skipped.length === 1 ? '' : 's') + ' will be skipped:\n' + lines.join('\n');
   }
 
+  /* How many times one imported row takes the next free number after
+     another window took the one it tried (1.249.0). */
+  var IMPORT_ID_RETRIES = 25;
   var IMPORT_REGISTERS = [
     {
       key: 'risks', label: 'Risks', dupKey: 'Risk',
@@ -1776,7 +1796,7 @@ function showModal(opts) {
         { key: 'Owner', aliases: ['Risk owner'] },
         { key: 'Treatment', aliases: ['Treat'], validate: oneOf('Treatment', RISK_TREATMENTS.concat(LEGACY_TREATMENT_TERMS)) }
       ],
-      maxId: function () { return S.risks.reduce(function (m, r) { var n = parseInt(String(r.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0); },
+      maxId: function () { return regMax(S.risks, 'R-'); },
       /* Mirrors addManualRisk() exactly, minus the DOM: same ID scheme,
          same defaults, same shape -- an imported risk must be
          indistinguishable from a hand-entered one to every other part
@@ -1813,7 +1833,7 @@ function showModal(opts) {
          to an ID that does not exist in this tenant would leave a risk
          permanently un-closable. Imported actions are linked in the UI,
          where the picker can only offer real risks. */
-      maxId: function () { return S.actions.reduce(function (m, a) { var n = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0); },
+      maxId: function () { return regMax(S.actions, 'ACT-'); },
       apply: async function (rec, seq, base) {
         var a = {
           id: 'ACT-' + String(base + 1 + seq).padStart(3, '0'),
@@ -1848,7 +1868,7 @@ function showModal(opts) {
         { key: 'Certifications', aliases: ['Certification', 'Certs'] },
         { key: 'Certificate expiry', aliases: ['Cert expiry', 'Expiry'], validate: function (v) { return normaliseDate(v) ? null : 'Certificate expiry must be a date (YYYY-MM-DD or DD/MM/YYYY)'; } }
       ],
-      maxId: function () { return (S.vendors || []).reduce(function (m, x) { var n = parseInt(String(x.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0); },
+      maxId: function () { return regMax(S.vendors, 'VEN-'); },
       /* Same shape as a vendor added by hand. The review date comes from
          criticality and certificate expiry, exactly as saveVendor does. */
       apply: async function (rec, seq, base) {
@@ -1882,7 +1902,7 @@ function showModal(opts) {
         { key: 'Criticality', validate: oneOf('Criticality', ['Critical', 'High', 'Medium', 'Low']) },
         { key: 'Location', aliases: ['Where', 'Site', 'System'] }
       ],
-      maxId: function () { return (S.assets || []).reduce(function (m, x) { var n = parseInt(String(x.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0); },
+      maxId: function () { return regMax(S.assets, 'AST-'); },
       apply: async function (rec, seq, base) {
         var a = {
           id: 'AST-' + String(base + 1 + seq).padStart(3, '0'), name: rec.Asset,
@@ -2006,8 +2026,10 @@ function showModal(opts) {
          point of a shared control — but only onto a target with nothing
          of its own already attached. A practitioner's own link is never
          overwritten, same rule captureAutoEvidence() follows. */
-      if (!target.evidenceUrl && source.evidenceUrl) { target.evidenceUrl = source.evidenceUrl; audit('Evidence link changed', 'Control', p.fw + '|' + p.code, '(none)', source.evidenceUrl + ' (cross-framework from ' + p.viaFw + '|' + p.viaCode + ')'); }
+      var linkedHere = false;
+      if (!target.evidenceUrl && source.evidenceUrl) { target.evidenceUrl = source.evidenceUrl; linkedHere = true; }
       try { await Store.updateControl(target); } catch (e) { warn(e); continue; }
+      if (linkedHere) audit('Evidence link changed', 'Control', p.fw + '|' + p.code, '(none)', source.evidenceUrl + ' (cross-framework from ' + p.viaFw + '|' + p.viaCode + ')');
       audit('Control status changed', 'Control', p.fw + '|' + p.code, prev, p.to + ' (cross-framework from ' + p.viaFw + '|' + p.viaCode + ', practitioner-confirmed)');
       applied++;
     }
@@ -2043,7 +2065,8 @@ function showModal(opts) {
      audit()/log(). */
   async function captureAutoEvidence(raw, today) {
     if (!raw || Store.kind !== 'sharepoint') return;
-    var ids = Object.keys(raw);
+    var ids = Object.keys(raw), captured = [];
+    /* 1. One dated, hashed file per check, as before. */
     for (var i = 0; i < ids.length; i++) {
       var id = ids[i];
       var result = S.lastResults ? S.lastResults[id] : undefined;
@@ -2063,36 +2086,115 @@ function showModal(opts) {
         var file = new File([json], filename, { type: 'application/json' });
         /* The same JSON also goes onto the file's DocEvidenceJson column
            (extraFields, not meta) — App.viewEvidence() reads it back
-           from there. Graph's /content endpoint (what reading the file
-           itself back would require) redirects to a storage URL with no
-           CORS grant for this app's origin, so it can never be fetched
-           from the browser — a normal field read doesn't have that
-           problem. The uploaded FILE remains the durable, hashed
-           evidence artifact either way; this is purely so it can be
-           previewed in-app without ever leaving Checkpoint. */
+           from there. Graph's /content endpoint redirects to a storage
+           URL with no CORS grant for this app's origin, so the file
+           itself can't be read from the browser. The uploaded FILE is
+           the durable, hashed evidence either way. */
         var uploaded = await Store.uploadDocument(file, 'Auto-evidence', null, { DocEvidenceJson: json });
-
-        var hashBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(json));
-        var hashHex = Array.prototype.map.call(new Uint8Array(hashBuf), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+        var hashHex = await sha256Hex(json);
         audit('Auto-evidence captured', 'Document', filename, '', 'sha256:' + hashHex);
-
-        var targets = controlsForCheck(id);
-        for (var j = 0; j < targets.length; j++) {
-          var c = targets[j];
-          /* A human's own link is never touched. A link the evidence-folder
-             sync made is not a human's: scan evidence replaces it so the
-             control keeps re-verifying itself every scan, and the folder
-             still shows beside it in the SoA. */
-          if (c.evidenceUrl && c.verifiedBy !== AUTO_EVIDENCE_TAG && !isEvidenceFolderUrl(c.evidenceUrl)) continue;
-          c.evidenceUrl = uploaded.url;
-          c.verifiedBy = AUTO_EVIDENCE_TAG;
-          c.verified = today;
-          try { await Store.updateControl(c); } catch (e2) { warn(e2); }
-        }
+        captured.push({ checkId: id, label: content.label, result: result, note: content.note || '', url: uploaded.url, file: filename, sha256: hashHex });
       } catch (e) {
         console.error('Auto-evidence capture failed for ' + id + ':', e);
       }
     }
+    /* 2. One record per control listing every check behind it, linked
+       once, with one audit entry (1.246.0). Each check used to write its
+       own file over the control's link in turn, so only the last check
+       survived (A.8.5 changed six times in 30 seconds at MineGuard on
+       8 Dec 2026) and every check after the first logged another
+       identical "Control verified". Controls with the same checks share
+       one record. */
+    var groups = window.CheckpointLib.scanEvidenceGroups(captured, function (checkId) {
+      return controlsForCheck(checkId).map(function (c) { return c.fw + '|' + c.id; });
+    });
+    for (var g = 0; g < groups.length; g++) {
+      var grp = groups[g];
+      var targets = grp.controls.map(function (key) {
+        var parts = key.split('|');
+        return S.controls.find(function (x) { return x.fw === parts[0] && x.id === parts[1]; });
+      }).filter(function (c) {
+        /* A human's own link is never touched. A link the evidence-folder
+           sync made is not a human's: scan evidence replaces it so the
+           control keeps re-verifying itself every scan, and the folder
+           still shows beside it in the SoA. */
+        return c && !(c.evidenceUrl && c.verifiedBy !== AUTO_EVIDENCE_TAG && !isEvidenceFolderUrl(c.evidenceUrl));
+      });
+      if (!targets.length) continue;
+      var recUrl;
+      try {
+        var record = {
+          kind: 'posture-scan-control-record',
+          generatedAt: new Date().toISOString(),
+          scanDate: today,
+          controls: grp.controls,
+          checks: grp.checks.map(function (c) { return { checkId: c.checkId, label: c.label, result: c.result, note: c.note, file: c.file, url: c.url, sha256: c.sha256 }; })
+        };
+        var recJson = JSON.stringify(record, null, 2);
+        var recName = 'posture-scan-' + today + '-' + (await sha256Hex(grp.checkIds.join('+'))).slice(0, 8) + '.json';
+        var recUp = await Store.uploadDocument(new File([recJson], recName, { type: 'application/json' }), 'Auto-evidence', null, { DocEvidenceJson: recJson });
+        recUrl = recUp.url;
+        audit('Auto-evidence captured', 'Document', recName, '', 'sha256:' + (await sha256Hex(recJson)) + ' (record of ' + grp.checkIds.length + ' check' + (grp.checkIds.length === 1 ? '' : 's') + ': ' + grp.checkIds.join(', ') + ')');
+      } catch (e) {
+        console.error('Auto-evidence record failed for ' + grp.checkIds.join('+') + ':', e);
+        continue;
+      }
+      var checkNames = grp.checks.map(function (c) { return c.label; }).join('; ');
+      for (var j = 0; j < targets.length; j++) {
+        var c = targets[j];
+        var key = c.fw + '|' + c.id;
+        var prev = { evidenceUrl: c.evidenceUrl, verified: c.verified, verifiedBy: c.verifiedBy };
+        c.evidenceUrl = recUrl;
+        c.verifiedBy = AUTO_EVIDENCE_TAG;
+        c.verified = today;
+        /* Only the evidence link, Last verified and Verified by change,
+           and Store.updateControl() sends only those. If another window
+           changed any of them since this one loaded, nothing is saved. */
+        try { await Store.updateControl(c); } catch (e2) {
+          c.evidenceUrl = prev.evidenceUrl; c.verified = prev.verified; c.verifiedBy = prev.verifiedBy;
+          if (!(e2 && e2.staleWindow)) warn(e2);
+          continue;
+        }
+        audit('Control verified', 'Control', key,
+          (prev.verified || 'never verified') + (prev.verifiedBy ? ' by ' + prev.verifiedBy : '') + '; evidence ' + (prev.evidenceUrl || '(none)'),
+          today + ' by ' + AUTO_EVIDENCE_TAG + '; evidence ' + recUrl + ' (posture scan record of ' + grp.checks.length + ' check' + (grp.checks.length === 1 ? '' : 's') + ': ' + checkNames + ')');
+      }
+    }
+  }
+  /* One scan's record for a control (1.246.0): every check behind it,
+     with its result, and each check's own data read from its file. */
+  function scanResultChip(r) {
+    var label = r === 'pass' ? 'Pass' : r === 'review' ? 'Review' : r === 'fail' ? 'Fail' : (r || 'Unknown');
+    var cls = r === 'pass' ? 'st-Implemented' : r === 'review' ? 'st-Intreatment' : r === 'fail' ? 'st-Open' : 'st-Proposed';
+    return '<span class="chip ' + cls + '">' + esc(label) + '</span>';
+  }
+  async function showScanRecord(c, rec, drawerEl) {
+    var checks = Array.isArray(rec.checks) ? rec.checks : [];
+    var datas = await Promise.all(checks.map(function (k) {
+      if (!k.url) return Promise.resolve(null);
+      return Graph.fetchSharedItemField(k.url, 'DocEvidenceJson').then(function (raw) { try { return JSON.parse(raw); } catch (e) { return null; } }, function () { return null; });
+    }));
+    drawerEl.innerHTML =
+      '<button class="x" data-action="App.closeDrawer">' + icon('close') + '</button>' +
+      '<div class="id-t">' + esc(c.id) + '</div><h2>Evidence</h2>' +
+      '<div class="d-sec">' +
+      '<div class="d-kv"><span>Posture scan</span><b>' + (rec.scanDate ? fmtDate(rec.scanDate) : '—') + '</b></div>' +
+      '<div class="d-kv"><span>Checks behind this control</span><b>' + checks.length + '</b></div>' +
+      '<p class="src" style="margin-top:6px">These automated checks cover the settings the scan can read. They support this control but may not cover all of it.</p>' +
+      '</div>' +
+      checks.map(function (k, i) {
+        var d = datas[i];
+        return '<div class="d-sec scan-rec-check"><h4>' + esc(k.label || k.checkId) + ' ' + scanResultChip(k.result) + '</h4>' +
+          (k.note ? '<div class="src">' + esc(k.note) + '</div>' : '') +
+          (d ? renderEvidenceData(d.data) : '<p class="src">Preview not available.</p>') +
+          (k.url && isSafeUrl(k.url) ? '<p style="margin-top:4px"><a href="' + esc(k.url) + '" target="_blank" rel="noopener" class="evidence-link">Open this check’s file ' + icon('external') + '</a>' + (k.sha256 ? ' <span class="src">sha256 ' + esc(String(k.sha256).slice(0, 12)) + '…</span>' : '') + '</p>' : '') +
+          '</div>';
+      }).join('') +
+      '<p style="margin-top:4px"><a href="' + esc(c.evidenceUrl) + '" target="_blank" rel="noopener" class="evidence-link">Open the scan record ' + icon('external') + '</a></p>';
+  }
+  async function sha256Hex(text) {
+    var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.prototype.map.call(new Uint8Array(buf), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
   }
 
   /* ================= Evidence folders =================
@@ -2132,13 +2234,19 @@ function showModal(opts) {
       var kind = sets[i].kind, r = sets[i].u.record, set = sets[i].u.set;
       var label = kind === 'control' ? r.fw + '|' + r.id : clauseLabel(r);
       var entity = kind === 'control' ? 'Control' : 'Clause';
+      /* Saved first, logged after: a save refused because another window
+         changed this record (1.246.0) must leave no audit entry claiming
+         it happened. */
+      var before = { evidenceUrl: r.evidenceUrl, st: r.st };
       r.evidenceUrl = set.evidenceUrl;
-      audit('Evidence link changed', entity, label, '(none)', set.evidenceUrl + ' (evidence folder has files)');
-      if (set.st) {
-        audit(entity + ' status changed', entity, label, r.st, set.st + ' (evidence folder has files)');
-        r.st = set.st;
+      if (set.st) r.st = set.st;
+      try { await (kind === 'control' ? Store.updateControl(r) : Store.updateClause(r)); } catch (e) {
+        r.evidenceUrl = before.evidenceUrl; r.st = before.st;
+        if (!(e && e.staleWindow)) warn(e);
+        continue;
       }
-      try { await (kind === 'control' ? Store.updateControl(r) : Store.updateClause(r)); } catch (e) { warn(e); }
+      audit('Evidence link changed', entity, label, before.evidenceUrl || '(none)', set.evidenceUrl + ' (evidence folder has files)');
+      if (set.st) audit(entity + ' status changed', entity, label, before.st, set.st + ' (evidence folder has files)');
       linked.push(kind);
     }
     return linked;
@@ -2265,11 +2373,11 @@ function showModal(opts) {
       }
       var ups = Lib.evidenceFolderLinkUpdates([rec], kind, _evFolders);
       if (ups.length) {
-        var set = ups[0].set;
+        var set = ups[0].set, prevSt = rec.st;
+        var upEntries = [['Evidence link changed', entity, label, '(none)', set.evidenceUrl + ' (evidence folder)']];
         rec.evidenceUrl = set.evidenceUrl;
-        audit('Evidence link changed', entity, label, '(none)', set.evidenceUrl + ' (evidence folder)');
-        if (set.st) { audit(entity + ' status changed', entity, label, rec.st, set.st + ' (evidence uploaded)'); rec.st = set.st; }
-        try { await (kind === 'control' ? Store.updateControl(rec) : Store.updateClause(rec)); } catch (e2) { warn(e2); }
+        if (set.st) { upEntries.push([entity + ' status changed', entity, label, prevSt, set.st + ' (evidence uploaded)']); rec.st = set.st; }
+        await saveThenAudit(kind === 'control' ? Store.updateControl(rec) : Store.updateClause(rec), upEntries);
         renderDash(); renderNavCounts();
       }
       toast('Added ' + res.uploaded.length + ' file' + (res.uploaded.length === 1 ? '' : 's') + ' to <b>' + esc(rec.id) + '</b>’s evidence folder' + (ups.length ? ' and linked it' + (ups[0].set.st ? ' — moved to In progress' : '') : '') + '.');
@@ -2502,7 +2610,7 @@ function showModal(opts) {
      tenant) never creates a second entry. */
   async function ensureAiSelfSystemSeeded() {
     if ((S.aiSystems || []).some(function (a) { return a.name === 'Checkpoint AI Assistant'; })) return;
-    var maxA = (S.aiSystems || []).reduce(function (m, x) { var n = parseInt(String(x.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+    var maxA = regMax(S.aiSystems, 'AI-');
     var na = {
       id: 'AI-' + String(maxA + 1).padStart(3, '0'),
       name: 'Checkpoint AI Assistant',
@@ -6149,9 +6257,9 @@ function showModal(opts) {
     if (!updates.length) return '';
     var implemented = [], progressed = [], linked = 0;
     updates.forEach(function (u) {
-      var c = u.clause;
+      var c = u.clause, entries = [];
       if (u.set.evidenceUrl) {
-        audit('Evidence link changed', 'Clause', clauseLabel(c), '(none)', u.set.evidenceUrl);
+        entries.push(['Evidence link changed', 'Clause', clauseLabel(c), '(none)', u.set.evidenceUrl]);
         c.evidenceUrl = u.set.evidenceUrl;
         linked++;
       }
@@ -6160,11 +6268,11 @@ function showModal(opts) {
          the clause to In progress and the checklist shows what is left. */
       if (u.set.st === 'Implemented' && !clauseGateFor(c).ok) u.set.st = c.st === 'In progress' ? '' : 'In progress';
       if (u.set.st) {
-        audit('Clause status changed', 'Clause', clauseLabel(c), c.st, u.set.st + (stage === 'approved' ? ' (document approved)' : ' (document generated)'));
+        entries.push(['Clause status changed', 'Clause', clauseLabel(c), c.st, u.set.st + (stage === 'approved' ? ' (document approved)' : ' (document generated)')]);
         c.st = u.set.st;
         (u.set.st === 'Implemented' ? implemented : progressed).push(c.id);
       }
-      Store.updateClause(c).catch(function (e) { warn(e); });
+      saveThenAudit(Store.updateClause(c), entries);
     });
     renderClauses(); renderNavCounts(); renderDash();
     var parts = [];
@@ -6220,18 +6328,18 @@ function showModal(opts) {
     templateControlsPresent(t.controls).forEach(function (c) {
       if (c.evidenceUrl && c.evidenceUrl !== docUrl) return;
       var key = c.fw + '|' + c.id;
-      var changed = false;
+      var entries = [];
       if (!c.evidenceUrl) {
         c.evidenceUrl = docUrl;
-        audit('Evidence link changed', 'Control', key, '(none)', docUrl);
-        linked++; changed = true;
+        entries.push(['Evidence link changed', 'Control', key, '(none)', docUrl]);
+        linked++;
       }
       if (c.st === 'Not started') {
         c.st = 'In progress';
-        audit('Control status changed', 'Control', key, 'Not started', 'In progress (policy generated)');
-        bumped++; changed = true;
+        entries.push(['Control status changed', 'Control', key, 'Not started', 'In progress (policy generated)']);
+        bumped++;
       }
-      if (changed) Store.updateControl(c).catch(function (e) { warn(e); });
+      if (entries.length) saveThenAudit(Store.updateControl(c), entries);
     });
     if (!linked && !bumped) return '';
     renderSoa(); renderDash();
@@ -6395,7 +6503,7 @@ function showModal(opts) {
       } catch (e) { warn(e); toastError('Could not save the confirmed statements: ' + esc(e.message || e)); return false; }
       if (vals.raise) {
         var control = (t.controls || []).find(function (c) { return /^A\.[5-8]\./.test(c); }) || '';
-        var maxA = (S.actions || []).reduce(function (m, a) { var n = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+        var maxA = regMax(S.actions, 'ACT-');
         for (var i = 0; i < dropped.length; i++) {
           var text = resolveOrgTokens(typeof dropped[i] === 'string' ? dropped[i] : dropped[i].rule);
           try {
@@ -6422,8 +6530,7 @@ function showModal(opts) {
       if (!c.evidenceUrl) c.evidenceUrl = docUrl;
       c.verified = approvalDate || c.verified || '';
       c.verifiedBy = approvedBy || c.verifiedBy || '';
-      audit('Control status changed', 'Control', c.fw + '|' + c.id, before, 'Implemented (approved document is the control)');
-      Store.updateControl(c).catch(function (e) { warn(e); });
+      saveThenAudit(Store.updateControl(c), [['Control status changed', 'Control', c.fw + '|' + c.id, before, 'Implemented (approved document is the control)']]);
     });
     return list.length;
   }
@@ -6638,7 +6745,20 @@ function showModal(opts) {
      before/after) for evidence (ISO 27001 A.8.15, SOC 2 CC7.2). Never
      blocks the action it's recording: a logging failure surfaces a
      non-blocking toast, not a broken workflow. */
+  /* Writes the audit entries for a save once SharePoint has kept it
+     (1.249.0). Logged first, a save refused because another window had
+     changed the record left an entry for a change that never happened.
+     entries: [[action, targetType, targetId, before, after], ...]. */
+  function saveThenAudit(save, entries) {
+    return save.then(function (r) {
+      entries.forEach(function (e) { audit(e[0], e[1], e[2], e[3], e[4]); });
+      return r;
+    }, function (e) { warn(e); });
+  }
   function audit(action, targetType, targetId, before, after) {
+    /* The save this entry describes was refused (another window changed
+       the record first): nothing changed, so nothing is logged. */
+    if (auditTargetRefused(targetId)) { console.warn('Audit entry not written, save refused:', action, targetId); return; }
     var acc = (typeof Graph !== 'undefined' && Graph.getAccount()) || null;
     var entry = {
       actor: (acc && (acc.name || acc.username)) || (Store.kind === 'demo' ? 'Demo user' : 'Practitioner'),
@@ -6657,7 +6777,16 @@ function showModal(opts) {
       toastError('<b>Audit log entry not recorded:</b> ' + esc(e.message || e));
     });
   }
-  function warn(e) { console.error(e); toastError('<b>Sync issue:</b> ' + esc(e.message || e)); reportError(e, 'warn'); }
+  /* A message written for the person (store.js userError(): say, a link
+     longer than SharePoint takes) is shown as "Not saved" and is not
+     sent to Compliance365 as an error alert: nothing is broken, and the
+     person already has the fix in front of them. Anything else is a
+     sync problem and is reported as before. */
+  function warn(e) {
+    console.error(e);
+    if (e && e.userFacing) { toastError('<b>Not saved:</b> ' + esc(e.message)); return; }
+    toastError('<b>Sync issue:</b> ' + esc((e && e.message) || e)); reportError(e, 'warn');
+  }
 
   /* ── Unsaved changes: no write fails silently ─────────────────────
      Most register writes in this file follow `try { await
@@ -6691,13 +6820,63 @@ function showModal(opts) {
     'updateControl', 'updateClause', 'addScan', 'saveScanState', 'acknowledgeAlert', 'addVendor', 'updateVendor',
     'addAiSystem', 'updateAiSystem', 'setCheckDisposition', 'clearCheckDisposition', 'setEntitlement', 'setSetting',
     'updateDocumentMeta', 'addAttestations', 'updateAttestation', 'addTrainingAssignments', 'updateTrainingRecord',
-    'addAudit', 'updateAudit', 'addIncident', 'updateIncident', 'addReview', 'addObjective', 'updateObjective',
-    'addCalendarItem', 'updateCalendarItem', 'addRopa', 'updateRopa', 'addPrivacyRequest', 'updatePrivacyRequest'
+    'addAudit', 'updateAudit', 'addIncident', 'updateIncident', 'addReview', 'addObjective', 'updateObjective', 'deleteObjective',
+    'addCalendarItem', 'updateCalendarItem', 'addRopa', 'updateRopa', 'addPrivacyRequest', 'updatePrivacyRequest',
+    /* 1.247.0: these registers had no unsaved-changes banner, so a failed
+       save (or one refused because another window changed the record)
+       showed only a toast that vanished. Updates and deletes only: an
+       add retried after a lost answer could save a second row. */
+    'updateAuditRequest', 'updateReview', 'updateAsset', 'deleteAsset', 'deleteRopa',
+    'updateLegal', 'deleteLegal', 'updateAnswer', 'deleteAnswer'
   ];
   var WRITE_GUARD = window.CheckpointLib.createWriteGuard({
     methods: STORE_WRITE_METHODS,
-    onChange: function () { renderUnsavedBanner(); }
+    onChange: function () { renderUnsavedBanner(); },
+    onRefused: function (e, method, args) { noteRefusedSave(e, method, args[0]); flushAfterSave(method, args[0], false); },
+    onSaved: function (method, args) { clearRefusedSave(method, args[0]); flushAfterSave(method, args[0], true); }
   });
+
+  /* ── Saves refused because another window got there first (1.247.0) ─
+     store.js refuses a save when another window or person changed the
+     same field after this window read it (1.246.0). Most handlers here
+     go on to write their audit entry after `catch (e) { warn(e); }`, so
+     before this the audit log recorded a change SharePoint never got
+     ("Control status changed Implemented -> In progress" while the row
+     still said Implemented). The robot user found it on its first
+     two-window run. Now: the audit entry for a refused record is not
+     written, and a banner that stays until reload says the window is
+     out of date, because every later save from it would be refused too. */
+  var _refusedSaves = [];
+  var _staleNotice = '';
+  function refusedKeys(method, rec) {
+    if (rec == null) return [];
+    if (typeof rec !== 'object') return [String(rec)];
+    var keys = [];
+    if (rec.id != null) {
+      keys.push(String(rec.id));
+      if (/Control/.test(method)) keys.push((rec.fw || 'iso27001') + '|' + rec.id);
+      if (/Clause/.test(method)) { try { keys.push(clauseLabel(rec)); } catch (e) { /* label only */ } }
+    }
+    if (rec.name) keys.push(String(rec.name));
+    return keys;
+  }
+  function noteRefusedSave(e, method, rec) {
+    _refusedSaves.push({ method: method, keys: refusedKeys(method, rec), at: Date.now() });
+    _staleNotice = (e && e.message) || 'This window is out of date.';
+    renderUnsavedBanner();
+  }
+  function clearRefusedSave(method, rec) {
+    var keys = refusedKeys(method, rec);
+    if (!keys.length || !_refusedSaves.length) return;
+    _refusedSaves = _refusedSaves.filter(function (x) { return !x.keys.some(function (k) { return keys.indexOf(k) !== -1; }); });
+  }
+  /* True when the record an audit entry is about was just refused. */
+  function auditTargetRefused(targetId) {
+    if (!_refusedSaves.length) return false;
+    var now = Date.now(), t = String(targetId);
+    _refusedSaves = _refusedSaves.filter(function (x) { return now - x.at < 60000; });
+    return _refusedSaves.some(function (x) { return x.keys.indexOf(t) !== -1; });
+  }
   WRITE_GUARD.wrap(window.SpStore);
   WRITE_GUARD.wrap(window.DemoStore);
 
@@ -6706,6 +6885,12 @@ function showModal(opts) {
     var el = document.getElementById('saveFailBanner');
     if (!el) return;
     var items = WRITE_GUARD.pending();
+    if (_staleNotice && !items.length) {
+      el.style.display = 'block';
+      el.innerHTML = '<b>This window is out of date.</b> ' + esc(_staleNotice) +
+        ' <button class="btn ghost sm" data-action="App.reloadStaleWindow" style="margin-left:6px">Reload now</button>';
+      return;
+    }
     if (!items.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
     var latest = items[items.length - 1];
     el.style.display = 'block';
@@ -6991,11 +7176,28 @@ function showModal(opts) {
      the nav counts are refreshed. A failure is logged and left alone:
      the governance row stays on "Loading…" rather than asserting a
      number it doesn't have, and opening Documents retries anyway. */
+  /* 'ready' | 'loading' | 'failed' (CheckpointLib.documentRegisterState).
+     Until 'ready' on a live tenant the register is unknown, not empty. */
+  function docRegisterState() {
+    return window.CheckpointLib.documentRegisterState(Store && Store.kind, window._docs, window._docsLoadFailed);
+  }
+  /* 1.238.0: Start here, the Guided build and the Next step bar count
+     the documents too. They were not redrawn when the register landed,
+     so a client who opened Checkpoint on Start here saw "0 of 14
+     generated" and was told to generate documents they already had. */
+  function rerenderBuildViews() {
+    var v = currentView();
+    if (v === 'start') renderStart();
+    if (v === 'build') renderBuild();
+    applyGuidedNav();
+    renderNextStepBar();
+  }
   function loadDocumentRegisterInBackground() {
     if (window._docs) return;
     Store.listDocuments().then(function (docs) {
       window._docs = docs;
       implementControlsFromApprovedDocuments(docs);
+      window._docsLoadFailed = false;
       /* The policy and bcp checks score from this register, and it was
          empty when applyRegisterCheckResults() last ran — recompute now
          that it is loaded, or those two would sit on a first-paint
@@ -7005,8 +7207,13 @@ function showModal(opts) {
       runClauseAutomation();
       renderDash();
       renderScanChecks(true);
+      rerenderBuildViews();
       scheduleProgressSnapshot();
-    }).catch(function (e) { console.error(e); });
+    }).catch(function (e) {
+      console.error(e);
+      window._docsLoadFailed = true;
+      try { rerenderBuildViews(); } catch (x) { warn(x); }
+    });
   }
 
   /* "Getting started" — a Dashboard checklist for a brand-new tenant,
@@ -7073,7 +7280,7 @@ function showModal(opts) {
         try { await Store.updateCalendarItem(cal); } catch (e) { warn(e); }
         continue;
       }
-      var maxC = (S.calendar || []).reduce(function (m, c) { var n = parseInt(String(c.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+      var maxC = regMax(S.calendar, 'CAL-');
       try {
         await Store.addCalendarItem({
           id: 'CAL-' + String(maxC + 1).padStart(3, '0'), title: w.title, category: w.category, freq: 'Once',
@@ -7257,6 +7464,7 @@ function showModal(opts) {
       scans: (S.scans || []).length,
       docs: (window._docs || S.documents || []).map(function (d) { return { tplId: d.tplId, status: docStatusOf(d) }; }),
       pathTemplates: pathTemplates,
+      docsUnknown: docRegisterState() === 'ready' ? '' : docRegisterState(),
       risks: S.risks, appControls: primaryFw ? frameworkAppRows(primaryFw) : [],
       objectives: S.objectives, training: S.training, vendors: S.vendors, aiSystems: S.aiSystems,
       audits: S.audits, reviews: S.reviews, clauses: visibleClauses(), calendar: S.calendar,
@@ -8078,7 +8286,7 @@ function showModal(opts) {
     return {
       roles: { label: 'Name the ISMS owner and the top management sponsor', why: 'Who runs the system day to day, and who in top management chairs its monthly review (Clause 5.3).', done: !!(s.owner && s.chair), detail: !s.owner && !s.chair ? 'Neither named yet' : !s.chair ? 'No top management sponsor named' : !s.owner ? 'No ISMS owner named' : '' },
       appetite: { label: 'Agree how much risk the business will accept', why: 'Risks above this level must be reduced or accepted in writing by top management.', done: !!(agreed && agreed.date), detail: agreed && agreed.date ? '' : 'Currently ' + (st.riskAppetite || 'Medium') + ' by default, not yet agreed' },
-      riskmethod: { label: 'Approve the risk management framework', why: 'The written method: how risks are scored (likelihood times impact), how often they are reviewed and who can accept them.', done: !!(method && docStatusOf(method) === 'Approved'), detail: method ? 'In ' + docStatusOf(method) : 'Not generated yet' },
+      riskmethod: { label: 'Approve the risk management framework', why: 'The written method: how risks are scored (likelihood times impact), how often they are reviewed and who can accept them.', done: !!(method && docStatusOf(method) === 'Approved'), detail: method ? 'In ' + docStatusOf(method) : docRegisterState() !== 'ready' ? window.CheckpointLib.documentRegisterNote(docRegisterState()) : 'Not generated yet' },
       treated: { label: 'Give every risk a treatment and an owner', why: 'Reduce, avoid, share or accept, and the person responsible for it.', done: open.length > 0 && !untreated, detail: !open.length ? 'No risks yet: do the risk assessment first' : untreated ? untreated + ' without a treatment or owner' : '' },
       accepted: { label: 'Top management accepts, or has reduced, the risks above appetite', why: 'A risk above the agreed level stays only if top management accepts it in writing.', done: open.length > 0 && !above, detail: above ? above + ' above appetite without acceptance' : '' },
       ack: { label: 'Send the approved policies to staff to acknowledge', why: 'Everyone confirms they have read the policies that apply to them (Clause 7.3).', done: !!((S.attestations || []).length && !waiting.length), detail: waiting.length ? waiting.length + ' approved polic' + (waiting.length === 1 ? 'y' : 'ies') + ' not sent yet' : !(S.attestations || []).length ? 'Nothing sent yet' : '' }
@@ -8102,6 +8310,7 @@ function showModal(opts) {
   function renderBuild() {
     var el = document.getElementById('buildBody');
     if (!el) return;
+    if (docRegisterState() === 'loading') { el.innerHTML = '<div class="card"><p class="src">Loading your registers and documents…</p></div>'; return; }
     var b = buildState();
     var idx = window._buildStage != null ? Math.min(window._buildStage, b.stages.length - 1) : b.current;
     var st = b.stages[idx];
@@ -8185,6 +8394,9 @@ function showModal(opts) {
      email (azure/PostureMonitor) can say what to do next. */
   function rememberNextStep(h) {
     if (!isGuidedClient() || READONLY || RESTRICTED_ACCESS) return;
+    /* Never store a step worked out before the documents were read: the
+       weekly email would tell the client to generate documents they have. */
+    if (docRegisterState() !== 'ready') return;
     var rec = window.CheckpointLib.nextStepRecord(h);
     var val = rec ? JSON.stringify(rec) : (h && h.complete ? '{"complete":true}' : '');
     if (!val || (S.settings.buildNextStep || '') === val) return;
@@ -8196,7 +8408,7 @@ function showModal(opts) {
      opens with (azure/PostureMonitor buildDigestHtml), for a guided
      client; empty otherwise. */
   function digestNextStepHtml() {
-    if (!isGuidedClient()) return '';
+    if (!isGuidedClient() || docRegisterState() !== 'ready') return '';
     var h = null;
     try { h = window.CheckpointLib.startHere(buildState()); } catch (e) { h = null; }
     if (!h || h.complete || !h.next) return '';
@@ -8219,7 +8431,7 @@ function showModal(opts) {
     var L = window.CheckpointLib;
     var h = null;
     try { h = L.startHere(buildState()); } catch (e) { warn(e); }
-    if (!h) { el.innerHTML = '<div class="card"><p class="src">Loading your registers…</p></div>'; return; }
+    if (!h || docRegisterState() === 'loading') { el.innerHTML = '<div class="card"><p class="src">Loading your registers and documents…</p></div>'; return; }
     rememberNextStep(h);
     var ro = !!READONLY;
     var guides = L.howTosForStage(h.key).concat(h.complete ? [] : [L.howTo('around')]).filter(Boolean);
@@ -8284,7 +8496,7 @@ function showModal(opts) {
     var slot = head.querySelector('.page-guide .pg-foot') || head;
     var bar = head.querySelector('.next-step-bar');
     if (bar && bar.parentNode !== slot) { bar.remove(); bar = null; }
-    var off = !guidedUi() || RESTRICTED_ACCESS || READONLY || nextStepHidden() || ['start', 'build', 'selftest', 'auditor', 'dash'].indexOf(v) !== -1 || !S;
+    var off = !guidedUi() || RESTRICTED_ACCESS || READONLY || nextStepHidden() || ['start', 'build', 'selftest', 'auditor', 'dash'].indexOf(v) !== -1 || !S || docRegisterState() !== 'ready';
     var h = null;
     if (!off) { try { h = window.CheckpointLib.startHere(buildState()); } catch (e) { h = null; } }
     if (h) rememberNextStep(h);
@@ -9859,7 +10071,7 @@ function showModal(opts) {
     el.innerHTML = keys.map(function (k) {
       var c = CAP[k];
       if (!c) return '';
-      var label = c.available ? 'Available' : (c.status === 'noAccess' ? 'No access' : 'Not licensed');
+      var label = c.available ? 'Available' : (c.status === 'noAccess' ? 'No access' : c.status === 'busy' ? 'Not checked (busy)' : 'Not licensed');
       return '<div class="wiz-cap-row"><div><div class="wiz-cap-label">' + esc(c.label) + ' <span class="src">(' + esc(c.licence) + ')</span></div>' +
         (c.note ? '<div class="wiz-cap-note">' + esc(c.note) + '</div>' : '') + '</div>' +
         '<span class="chip ' + (c.available ? 'st-Implemented' : 'st-Notstarted') + '">' + esc(label) + '</span></div>';
@@ -9961,6 +10173,15 @@ function showModal(opts) {
     if (!src) return null;
     return { action: src.action, key: src.key, list: S[src.key] || [] };
   }
+  /* The checks behind one suggestion, with this scan's result for each,
+     so the card says what the suggestion rests on (1.246.0). */
+  function suggestionChecks(p) {
+    return String((p && p.checkLabel) || '').split(' · ').filter(Boolean).map(function (label) {
+      var def = (window.CHECK_DEFS || []).find(function (d) { return d.label === label; });
+      var r = def ? checkResult(def) : '';
+      return { label: label, result: r };
+    });
+  }
   function pendingSuggestions(fw) { var s = suggestionSourceFor(fw); return s ? s.list.length : 0; }
   function totalPendingSuggestions() {
     return entitledFrameworks().reduce(function (n, fw) { return n + pendingSuggestions(fw); }, 0);
@@ -9989,7 +10210,8 @@ function showModal(opts) {
   async function approveProposedTemplate(tpl) {
     var t = TPL[tpl];
     if (!t) return null;
-    var maxA = S.actions.reduce(function (m, a) { var n = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+    try { await Store.syncIds(['Risks', 'Actions']); } catch (e) { /* the save itself still checks */ }
+    var maxA = regMax(S.actions, 'ACT-');
     var rid = nextRegId(S.risks, 'R-');
     var owner = (Graph.getAccount() && Graph.getAccount().name) || 'Practitioner';
     var actIds = t.actions.map(function (_, i) { return 'ACT-' + String(maxA + 1 + i).padStart(3, '0'); });
@@ -10036,7 +10258,8 @@ function showModal(opts) {
   async function approveProposalGroup(g) {
     if (!g) return null;
     if (!g.biz) return approveProposedTemplate(g.tpls[0]);
-    var maxA = S.actions.reduce(function (m, a) { var n = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+    try { await Store.syncIds(['Risks', 'Actions']); } catch (e) { /* the save itself still checks */ }
+    var maxA = regMax(S.actions, 'ACT-');
     var owner = (Graph.getAccount() && Graph.getAccount().name) || 'Practitioner';
     var today = window.CheckpointLib.todayStr();
     var vuln = g.tpls.map(function (tpl) { return findingLabel(tpl); }).join('; ');
@@ -10108,11 +10331,12 @@ function showModal(opts) {
     var prevSt = c.st;
     c.st = p.to;
     try { await Store.updateControl(c); } catch (e) { warn(e); return false; }
-    audit('Control status changed', 'Control', fw + '|' + p.code, prevSt, p.to + ' (scan-suggested, practitioner-confirmed)');
+    audit('Control status changed', 'Control', fw + '|' + p.code, prevSt, p.to + ' (scan-suggested from ' + p.checkLabel + ', practitioner-confirmed)');
     return true;
   }
 
   var _proposalOpen = {};
+  var _unlogged = null;
   function renderProposed() {
     var w = document.getElementById('proposedWrap');
     var groups = proposalGroups();
@@ -10575,12 +10799,12 @@ function showModal(opts) {
       var attester = (typeof Graph !== 'undefined' && Graph.getAccount && Graph.getAccount() && Graph.getAccount().name) || 'Practitioner';
       var ups = L.rhythmCompletionUpdates(rdef, S.controls, evidenceUrl, c.lastCompleted, attester, markImplemented);
       ups.forEach(function (u) {
-        var ctl = u.control, key = ctl.fw + '|' + ctl.id;
-        if (u.set.evidenceUrl) audit('Evidence link changed', 'Control', key, '(none)', u.set.evidenceUrl);
-        if (u.set.st) audit('Control status changed', 'Control', key, ctl.st, u.set.st + ' (' + c.title + ' completed)');
-        audit('Control verified', 'Control', key, ctl.verified || 'never verified', u.set.verified + ' by ' + u.set.verifiedBy);
+        var ctl = u.control, key = ctl.fw + '|' + ctl.id, entries = [];
+        if (u.set.evidenceUrl) entries.push(['Evidence link changed', 'Control', key, '(none)', u.set.evidenceUrl]);
+        if (u.set.st) entries.push(['Control status changed', 'Control', key, ctl.st, u.set.st + ' (' + c.title + ' completed)']);
+        entries.push(['Control verified', 'Control', key, ctl.verified || 'never verified', u.set.verified + ' by ' + u.set.verifiedBy]);
         Object.keys(u.set).forEach(function (k) { ctl[k] = u.set[k]; });
-        Store.updateControl(ctl).catch(function (e) { warn(e); });
+        saveThenAudit(Store.updateControl(ctl), entries);
       });
       if (ups.length) toast(ups.length + ' control' + (ups.length > 1 ? 's' : '') + ' verified: ' + esc(ups.map(function (u) { return u.control.id; }).join(', ')));
       renderSoa();
@@ -11193,6 +11417,7 @@ function showModal(opts) {
   }
 
   function renderRisks() {
+    renderDupIds();
     renderTidy('risks');
     renderRiskJourney();
     renderRiskGrouping();
@@ -11448,6 +11673,7 @@ function showModal(opts) {
   function renderActions() {
     renderTidy('actions');
     renderActionsDashboard();
+    renderDupIds();
     var ag = document.getElementById('actGroupBy');
     if (ag) ag.innerHTML = '<span class="src" style="align-self:center;margin-right:4px">Group by</span>' + [['none', 'None'], ['owner', 'Owner'], ['risk', 'Risk']].map(function (g) {
       return '<button class="f-pill' + (_actGroup === g[0] ? ' on' : '') + '" aria-pressed="' + (_actGroup === g[0]) + '" data-action="App.groupActions" data-id="' + g[0] + '">' + g[1] + '</button>';
@@ -11582,12 +11808,32 @@ function showModal(opts) {
      manual edits/deletes keep a risk's status honest. Never overrides a
      deliberately Closed risk; Done AND Cancelled both count as resolved
      (a cancelled treatment action shouldn't hold a risk open forever). */
-  function recomputeRiskStatus(r) {
+  function recomputeRiskStatus(r, quiet) {
     if (!r || r.status === 'Closed') return;
     var linked = (r.actions || []).map(function (id) { return S.actions.find(function (a) { return a.id === id; }); }).filter(Boolean);
     if (!linked.length) return;
     var resolved = linked.every(function (a) { return a.status === 'Done' || a.status === 'Cancelled'; });
+    var prev = r.status;
     r.status = resolved ? 'Monitored' : 'In treatment';
+    if (!quiet && prev !== r.status) noteAfterSave(r, 'Risk status changed', prev, r.status + ' (follows its treatment actions)');
+  }
+  /* A change to a risk made as a side effect of an action (its status
+     following its treatment actions, an action deleted or moved) is
+     logged against the risk once the risk has saved (1.247.0). Before,
+     only the action had an entry, so the risk register's own history
+     had changes nobody could account for. Held off the record's saved
+     fields, and dropped if the save is refused. */
+  function noteAfterSave(rec, action, before, after) {
+    if (!rec) return;
+    if (!Object.prototype.hasOwnProperty.call(rec, '_afterSave')) Object.defineProperty(rec, '_afterSave', { value: [], writable: true, enumerable: false, configurable: true });
+    rec._afterSave.push({ action: action, before: before, after: after });
+  }
+  function flushAfterSave(method, rec, saved) {
+    if (!rec || typeof rec !== 'object' || !rec._afterSave || !rec._afterSave.length) return;
+    var notes = rec._afterSave; rec._afterSave = [];
+    if (!saved) return;
+    var type = /Risk/.test(method) ? 'Risk' : 'Record';
+    notes.forEach(function (n) { audit(n.action, type, rec.id, n.before, n.after); });
   }
 
   /* Moves an action's risk link, keeping BOTH sides of the relationship
@@ -11601,6 +11847,7 @@ function showModal(opts) {
       var oldR = (S.risks || []).find(function (r) { return r.id === oldRiskId; });
       if (oldR && oldR.actions) {
         oldR.actions = oldR.actions.filter(function (x) { return x !== a.id; });
+        noteAfterSave(oldR, 'Risk treatment changed', a.id + ' linked', a.id + ' moved to ' + (newRiskId || 'no risk'));
         recomputeRiskStatus(oldR);
         try { await Store.updateRisk(oldR); } catch (e) { warn(e); }
       }
@@ -11621,6 +11868,7 @@ function showModal(opts) {
       var m = /^UPD-(\d+)$/.exec(u.id || '');
       if (m) max = Math.max(max, Number(m[1]));
     });
+    if (Store && Store.idFloor) max = Math.max(max, Store.idFloor('UPD-'));
     return max + 1;
   }
 
@@ -11699,6 +11947,7 @@ function showModal(opts) {
     var newStatus = opts && opts.status;
     var who = (Graph.getAccount() && Graph.getAccount().name) || (Store.kind === 'demo' ? 'Demo user' : 'Practitioner');
     var today = window.CheckpointLib.todayStr();
+    try { await Store.syncIds(['ActionUpdates']); } catch (e) { /* the save itself still checks */ }
     var upd = {
       id: 'UPD-' + String(nextActionUpdateSeq()).padStart(4, '0'),
       action: a.id, date: today, note: note, evidenceUrl: evidenceUrl,
@@ -11737,7 +11986,7 @@ function showModal(opts) {
       try { await Store.updateCalendarItem(cal); } catch (e) { warn(e); }
       return;
     }
-    var maxC = (S.calendar || []).reduce(function (m, c) { var n = parseInt(String(c.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+    var maxC = regMax(S.calendar, 'CAL-');
     var newCal = {
       id: 'CAL-' + String(maxC + 1).padStart(3, '0'), title: 'Supplier review — ' + v.name,
       category: 'Supplier security review', freq: 'Annual', nextDue: v.nextReviewDue,
@@ -11772,7 +12021,7 @@ function showModal(opts) {
       try { await Store.updateCalendarItem(cal); } catch (e) { warn(e); }
       return;
     }
-    var maxC = (S.calendar || []).reduce(function (m, c) { var n = parseInt(String(c.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+    var maxC = regMax(S.calendar, 'CAL-');
     try {
       await Store.addCalendarItem({
         id: 'CAL-' + String(maxC + 1).padStart(3, '0'), title: title,
@@ -14382,7 +14631,7 @@ function showModal(opts) {
         var cal = (S.calendar || []).find(function (c) { return c.category === 'Management review' && L.calendarItemLive(c); });
         if (cal) { cal.lastCompleted = r.date; cal.nextDue = r.nextDue; await Store.updateCalendarItem(cal); }
         else {
-          var maxC = (S.calendar || []).reduce(function (m, c) { var n = parseInt(String(c.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+          var maxC = regMax(S.calendar, 'CAL-');
           await Store.addCalendarItem({ id: 'CAL-' + String(maxC + 1).padStart(3, '0'), title: 'Management review', category: 'Management review', freq: (parseInt(S.settings && S.settings.managementReviewMonths, 10) || 12) <= 3 ? 'Quarterly' : (parseInt(S.settings && S.settings.managementReviewMonths, 10) || 12) <= 6 ? 'Biannual' : 'Annual', nextDue: r.nextDue, lastCompleted: r.date, owner: owner, notes: 'Booked from ' + r.id, status: 'Active' });
         }
       }
@@ -15006,7 +15255,8 @@ function showModal(opts) {
       b.results = b.results || {};
       if ((b.results[key] || {}).r) continue;
       b.results[key] = Object.assign({}, b.results[key] || {}, { r: r.r, note: r.note || '', by: r.by || '', date: r.date || '', ref: r.ref || '', shared: a.id });
-      try { await Store.updateAudit(b); n++; } catch (e) { warn(e); }
+      try { await Store.updateAudit(b); n++; } catch (e) { warn(e); continue; }
+      audit('Audit result recorded', 'Audit', b.id, '', r.r + ' for ' + key.replace(/\|/g, ' ') + ' (shared from ' + a.id + ')');
     }
     return n;
   }
@@ -15351,7 +15601,46 @@ function showModal(opts) {
     el.innerHTML = h + '</details>';
   }
 
+  /* Owners and SoA notes the audit log says were set but that are now
+     blank, with no logged change clearing them: what the posture scan
+     bug fixed in 1.235.0 left behind. Shown only when there is
+     something to put back; nothing changes until a person confirms. */
+  function auditRestoreCandidatesNow() {
+    return window.CheckpointLib.auditRestoreCandidates(S.controls || [], S.auditLog || []);
+  }
+  function renderSoaRestore() {
+    var el = document.getElementById('soaRestore');
+    if (!el) return;
+    var list = READONLY ? [] : auditRestoreCandidatesNow();
+    if (!list.length) { el.innerHTML = ''; return; }
+    var ids = {};
+    list.forEach(function (x) { ids[x.id] = 1; });
+    var n = Object.keys(ids).length;
+    el.innerHTML = '<div class="proposed-card" style="margin:0 0 14px"><h4>' + list.length + ' value' + (list.length === 1 ? '' : 's') + ' to put back from the audit log</h4>' +
+      '<div class="src">The audit log shows an owner or SoA note was set on ' + n + ' control' + (n === 1 ? '' : 's') + ' (' + esc(Object.keys(ids).slice(0, 8).join(', ')) + (n > 8 ? ', \u2026' : '') + '), but it is blank now and no change clearing it was recorded. A posture scan before version 1.235.0 could do this. Review the values and put them back; each one is recorded in the audit log.</div>' +
+      '<div style="margin-top:8px"><button class="btn sm" data-action="App.restoreFromAuditLog">Review and restore</button></div></div>';
+  }
+
+  /* Records that share an ID with another record (two windows open at
+     once before 1.245.0 could both save the same number). Shown on the
+     Risk register and Actions pages until fixed; nothing changes until
+     a person reviews the repair. */
+  function renderDupIds() {
+    var groups = (S && !READONLY) ? window.CheckpointLib.findDuplicateIds(S) : [];
+    ['riskDupIds', 'actDupIds'].forEach(function (elId) {
+      var el = document.getElementById(elId);
+      if (!el) return;
+      if (!groups.length) { el.innerHTML = ''; return; }
+      var n = groups.reduce(function (m, g) { return m + g.copies.length - 1; }, 0);
+      el.innerHTML = '<div class="proposed-card" style="margin:0 0 14px"><h4>' + n + ' record' + (n === 1 ? ' shares its ID' : 's share an ID') + ' with another record</h4>' +
+        '<div class="src">' + esc(groups.slice(0, 10).map(function (g) { return g.id; }).join(', ')) + (groups.length > 10 ? ', \u2026' : '') +
+        '. Two Checkpoint windows open at the same time could save the same number before version 1.245.0. Until this is fixed, opening, editing or deleting one of these records can change the other. Fix gives each later record the next free number and moves its updates and links with it. You review it first, and every change is recorded in the audit log.</div>' +
+        '<div style="margin-top:8px"><button class="btn sm" data-action="App.fixDuplicateIds">Review and fix</button></div></div>';
+    });
+  }
+
   function renderSoa() {
+    renderSoaRestore();
     renderExclusionCard();
     renderSoaApproval();
     renderEvidenceChecks();
@@ -15535,7 +15824,7 @@ function showModal(opts) {
             var down = isSuggestionDowngrade(p);
             return '<div class="proposed-card' + (down ? ' sugg-down' : '') + '"><h4>' + esc(p.code) + ' — ' + esc(p.from) + ' ' + (down ? '↓' : '→') + ' ' + esc(p.to) + '</h4>' +
               (down ? '<div class="sugg-down-flag">' + icon('flag') + ' Moves this control backwards — confirming removes an implementation status you recorded, because the live signal no longer supports it.</div>' : '') +
-              '<div class="meta">Based on posture check <b>' + esc(p.checkLabel) + '</b></div>' +
+              '<div class="meta sugg-basis">' + esc(window.CheckpointLib.suggestionBasis(suggestionChecks(p), p.to)) + '</div>' +
               '<button class="btn ' + (down ? 'ghost ' : '') + 'sm" data-action="App.confirm' + suggAction + 'Suggestion" data-id="' + esc(p.code) + '">' + (down ? 'Confirm downgrade' : 'Confirm') + '</button> ' +
               '<button class="btn ghost sm" data-action="App.dismiss' + suggAction + 'Suggestion" data-id="' + esc(p.code) + '">Dismiss</button></div>';
           }).join('') + '</div>'
@@ -17093,13 +17382,21 @@ function showModal(opts) {
     _clauseAutomationBusy = true;
     var promoted = [];
     updates.forEach(function (u) {
-      var c = u.clause;
+      var c = u.clause, entries = [];
       if (u.set.st) {
-        audit('Clause status changed', 'Clause', clauseLabel(c), c.st, 'Implemented (automated: ' + u.note + ')');
+        entries.push(['Clause status changed', 'Clause', clauseLabel(c), c.st, 'Implemented (automated: ' + u.note + ')']);
         promoted.push(clauseLabel(c));
       }
+      /* A re-verification is a change to the clause too, so it is logged
+         (1.235.0). Store.updateClause() sends only what changed. */
+      if (u.set.verified && u.set.verified !== c.verified) {
+        entries.push(['Clause verified', 'Clause', clauseLabel(c), (c.verified || 'never verified') + (c.verifiedBy ? ' by ' + c.verifiedBy : ''), u.set.verified + ' by ' + (u.set.verifiedBy || c.verifiedBy || 'automation') + ' (automated: ' + u.note + ')']);
+      }
+      if (u.set.evidenceUrl && u.set.evidenceUrl !== c.evidenceUrl) {
+        entries.push(['Evidence link changed', 'Clause', clauseLabel(c), c.evidenceUrl || '(none)', u.set.evidenceUrl + ' (automated: ' + u.note + ')']);
+      }
       Object.keys(u.set).forEach(function (k) { c[k] = u.set[k]; });
-      Store.updateClause(c).catch(function (e) { warn(e); });
+      saveThenAudit(Store.updateClause(c), entries);
     });
     _clauseAutomationBusy = false;
     renderClauses(); renderNavCounts();
@@ -17409,6 +17706,7 @@ function showModal(opts) {
       var m = /^TRN-(\d+)$/.exec(t.id || '');
       if (m) max = Math.max(max, Number(m[1]));
     });
+    if (Store && Store.idFloor) max = Math.max(max, Store.idFloor('TRN-'));
     return max + 1;
   }
 
@@ -17469,6 +17767,7 @@ function showModal(opts) {
       var m = /^ATT-(\d+)$/.exec(r.id || '');
       if (m) max = Math.max(max, Number(m[1]));
     });
+    if (Store && Store.idFloor) max = Math.max(max, Store.idFloor('ATT-'));
     return max + 1;
   }
 
@@ -17776,7 +18075,7 @@ function showModal(opts) {
     wrap.innerHTML = objectives.map(function (o) {
       var overdue = o.status !== 'Achieved' && o.due && o.due < today;
       var m = objectiveMeasure(o);
-      return '<tr><td style="color:var(--paper)">' + esc(o.title) + (o.metric ? '<div class="src">' + esc(o.metric) + (o.target ? ' — ' + esc(o.target) : '') + '</div>' : '') +
+      return '<tr><td style="color:var(--paper)"><span class="src obj-id">' + esc(o.id) + '</span> ' + esc(o.title) + (o.metric ? '<div class="src">' + esc(o.metric) + (o.target ? ' — ' + esc(o.target) : '') + '</div>' : '') +
         (m ? '<div class="src" style="color:' + (m.met ? 'var(--pass)' : 'var(--warn)') + '">Measured by Checkpoint: ' + esc(m.display) + '</div>' : '') +
         ciaChips(window.CheckpointLib.objectiveCia(o)) +
         (o.resources ? '<div class="src">Resources: ' + esc(o.resources) + '</div>' : '<div class="src" style="color:var(--warn)">No resources recorded (Clause 6.2)</div>') + '</td>' +
@@ -17784,7 +18083,8 @@ function showModal(opts) {
         '<td style="color:' + (overdue ? 'var(--fail)' : 'inherit') + '">' + fmtDate(o.due) + (overdue ? ' ' + icon('flag') : '') + '</td>' +
         '<td><span class="chip ' + objectiveStatusCls(o.status) + '">' + esc(o.status) + '</span></td>' +
         '<td style="color:var(--paper-dim);font-size:var(--fs-2)">' + esc(o.notes || '—') + '</td>' +
-        '<td style="white-space:nowrap"><button class="btn ghost sm" data-action="App.editObjective" data-id="' + esc(o.id) + '">Edit</button></td></tr>';
+        '<td style="white-space:nowrap"><button class="btn ghost sm" data-action="App.editObjective" data-id="' + esc(o.id) + '">Edit</button>' +
+          (READONLY ? '' : ' <button class="btn ghost sm" data-action="App.deleteObjective" data-id="' + esc(o.id) + '" aria-label="Delete ' + esc(o.id) + '">Delete</button>') + '</td></tr>';
     }).join('');
     revealRows(wrap);
   }
@@ -18192,8 +18492,14 @@ function showModal(opts) {
       '<p class="src" style="margin:4px 0 0">A risk links to this asset through its \u201cAssets affected\u201d field.</p></div>';
   }
   function nextRegId(list, prefix) {
-    var max = (list || []).reduce(function (m, x) { var n = parseInt(String(x.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
-    return prefix + String(max + 1).padStart(3, '0');
+    return prefix + String(regMax(list, prefix) + 1).padStart(3, '0');
+  }
+  /* The highest number used in a register: what this window holds, and
+     what SharePoint held when last read (Store.idFloor). A window open
+     since morning no longer hands out a number another window has
+     saved since (MineGuard, 6 Dec 2026; 1.245.0). */
+  function regMax(list, prefix) {
+    return window.CheckpointLib.maxRefNum(list, Store && Store.idFloor ? Store.idFloor(prefix) : 0);
   }
 
   /* ================= Legal & regulatory register (A.5.31) ================= */
@@ -18612,7 +18918,7 @@ function showModal(opts) {
   }
 
   function nextAnswerId() {
-    var max = (S.answers || []).reduce(function (m, a) { var n = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+    var max = regMax(S.answers, 'ANS-');
     return 'ANS-' + String(max + 1).padStart(3, '0');
   }
 
@@ -21008,6 +21314,9 @@ function showModal(opts) {
      purpose", never "forgotten". */
   var STATIC_VIEWS = { reports: true };
   function renderView(v) {
+    /* Nothing to draw until the registers have loaded: renderAll() draws
+       every screen once they have (1.244.0). */
+    if (!S) return;
     var fn = VIEW_RENDERERS[v];
     if (fn) { fn(); return; }
     if (!STATIC_VIEWS[v]) warn('renderView: no renderer registered for view "' + v + '"');
@@ -21095,6 +21404,9 @@ function showModal(opts) {
   async function saveProgressSnapshot() {
     try {
       if (!Store || Store.kind !== 'sharepoint' || READONLY || !S) return;
+      /* The plan counts the documents: wait for the register (its load
+         schedules the snapshot again). */
+      if (docRegisterState() !== 'ready') return;
       var today = window.CheckpointLib.todayStr();
       var ent = entitledFrameworks();
       var ctx = clauseContext();
@@ -21171,7 +21483,7 @@ function showModal(opts) {
     }
     App.go('auditor');
   }
-  function renderAll() { if (!_dirUsers && !_dirLoading && Store && Store.kind) loadDirectory().then(function () { ['risks', 'actions', 'vendors', 'assets', 'legal'].forEach(renderTidy); }); setTimeout(landAuditorOnce, 0); if (!_ownerRemindersTried && ownerRemindersDue()) { _ownerRemindersTried = true; sendOwnerReminders(true).catch(warn); } autoSecurityReview().catch(warn); autoAccountCheck(); applyTrainingCheckResult(); applyRegisterCheckResults(); backfillScanRiskCia(); runClauseAutomation(); syncObjectiveMeasures(); refreshContextProposals(); renderNavCounts(); renderDash(); loadDocumentRegisterInBackground(); renderScanChecks(true); renderScanDrift(); renderCoverage(); renderProposed(); renderResolvable(); renderRisks(); renderActions(); renderVendors(); renderAiSystems(); renderSoa(); renderFrameworksAdmin(); renderFeatureVisibility(); scheduleScrollRegions(); renderPageGuide(((document.querySelector('.view.on') || {}).id || '').replace(/^v-/, '')); renderNextStepBar(); applyGuidedNav(); maybeWelcome(); renderTrialBanner(); scheduleProgressSnapshot(); }
+  function renderAll() { if (!S) return; if (!_dirUsers && !_dirLoading && Store && Store.kind) loadDirectory().then(function () { ['risks', 'actions', 'vendors', 'assets', 'legal'].forEach(renderTidy); }); setTimeout(landAuditorOnce, 0); if (!_ownerRemindersTried && ownerRemindersDue()) { _ownerRemindersTried = true; sendOwnerReminders(true).catch(warn); } autoSecurityReview().catch(warn); autoAccountCheck(); applyTrainingCheckResult(); applyRegisterCheckResults(); backfillScanRiskCia(); runClauseAutomation(); syncObjectiveMeasures(); refreshContextProposals(); renderNavCounts(); renderDash(); loadDocumentRegisterInBackground(); renderScanChecks(true); renderScanDrift(); renderCoverage(); renderProposed(); renderResolvable(); renderRisks(); renderActions(); renderVendors(); renderAiSystems(); renderSoa(); renderFrameworksAdmin(); renderFeatureVisibility(); scheduleScrollRegions(); renderPageGuide(((document.querySelector('.view.on') || {}).id || '').replace(/^v-/, '')); renderNextStepBar(); applyGuidedNav(); maybeWelcome(); renderTrialBanner(); scheduleProgressSnapshot(); }
 
   function renderGaugeFromLast() {
     var last = S.scans[S.scans.length - 1], C = 2 * Math.PI * 52;
@@ -21434,6 +21746,13 @@ function showModal(opts) {
   /* ================= app actions ================= */
   window.App = {
     go: function (v, fromHistory) {
+      /* 1.241.0: no screen can draw before the registers have loaded.
+         The menu exists in the page from the start, hidden behind the
+         sign-in, set-up and loading screens, and a script or browser
+         agent can still click it there (MineGuard, 8 Dec 2026: "Cannot
+         read properties of null (reading 'actions')"). Nothing to show
+         yet, so do nothing; the console opens normally once loaded. */
+      if (!S) return;
       if (Store && Store.kind === 'demo') noteDemoView(v);
       /* Each screen is a step in the browser's history, so Back and
          Forward move between screens instead of leaving Checkpoint. The
@@ -21594,6 +21913,9 @@ function showModal(opts) {
          index — closes in one line here instead of being filtered
          piecemeal). */
       if (RESTRICTED_ACCESS) return;
+      /* Ctrl/Cmd-K works on the sign-in and set-up screens too: there is
+         nothing to search until the registers have loaded (1.244.0). */
+      if (!S) return;
       var overlay = document.getElementById('cmdkOverlay');
       var box = document.getElementById('cmdk');
       var input = document.getElementById('cmdkInput');
@@ -21622,7 +21944,7 @@ function showModal(opts) {
       _paletteReturnFocus = null;
     },
 
-    paletteInput: function (q) { renderPalette(q); },
+    paletteInput: function (q) { if (S) renderPalette(q); },
 
     /* Same aria-activedescendant combobox pattern as the old dropdown
        (see its own removed comment) — real focus stays on #cmdkInput
@@ -22682,7 +23004,7 @@ function showModal(opts) {
         validate: function (x) { return x.title ? null : 'Say what was asked for.'; }
       });
       if (!v) return;
-      var n = (S.auditRequests || []).reduce(function (m, r) { var k = parseInt(String(r.id).replace(/\D/g, ''), 10); return k > m ? k : m; }, 0) + 1;
+      var n = regMax(S.auditRequests, 'AR-') + 1;
       var r = { id: 'AR-' + String(n).padStart(3, '0'), title: v.title, request: v.request || '', requestedBy: v.requestedBy || '', requested: window.CheckpointLib.todayStr(), due: v.due || '', owner: v.owner || '', status: 'Open', response: '', evidenceUrl: '', answered: '' };
       try { await Store.addAuditRequest(r); } catch (e) { warn(e); toastError('Could not save the request.'); return; }
       audit('Audit request logged', 'AuditRequest', r.id, '', r.title + (r.owner ? ' (to ' + r.owner + ')' : ''));
@@ -23335,6 +23657,7 @@ function showModal(opts) {
       try {
         var rawField = await Graph.fetchSharedItemField(c.evidenceUrl, 'DocEvidenceJson');
         var content = JSON.parse(rawField);
+        if (content && content.kind === 'posture-scan-control-record') { await showScanRecord(c, content, drawerEl); return; }
         var resultLabel = content.result === 'pass' ? 'Pass' : content.result === 'review' ? 'Review' : content.result === 'fail' ? 'Fail' : (content.result || 'Unknown');
         var resultCls = content.result === 'pass' ? 'st-Implemented' : content.result === 'review' ? 'st-Intreatment' : content.result === 'fail' ? 'st-Open' : 'st-Proposed';
         /* Same admin-portal deep link the SoA's own guidance panel uses
@@ -23614,7 +23937,8 @@ function showModal(opts) {
       });
       if (plan.error) { errEl.textContent = plan.error; toast(esc(plan.error)); return; }
       errEl.textContent = '';
-      var maxA = S.actions.reduce(function (m, a) { var n = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+      try { await Store.syncIds(['Risks', 'Actions']); } catch (e) { /* the save itself still checks */ }
+      var maxA = regMax(S.actions, 'ACT-');
       var rid = nextRegId(S.risks, 'R-');
       var owner = document.getElementById('nrOwner').value.trim() || 'Unassigned';
       var actionLines = plan.actions;
@@ -23886,7 +24210,7 @@ function showModal(opts) {
           audit('Opportunity updated', 'Risk', o.id, before, o.L + '×' + o.I + ' ' + o.status + ' / ' + o.treat);
           toast('<b>' + o.id + '</b> updated');
         } else {
-          var maxO = (S.opportunities || []).reduce(function (m, x) { var n = parseInt(String(x.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+          var maxO = regMax(S.opportunities, 'O-');
           var nid = 'O-' + String(maxO + 1).padStart(3, '0');
           var today = window.CheckpointLib.todayStr();
           var who = (Graph.getAccount() && Graph.getAccount().name) || (Store.kind === 'demo' ? 'Demo user' : 'Practitioner');
@@ -24315,7 +24639,7 @@ function showModal(opts) {
       busy(true);
       try {
         r.status = 'Open';
-        recomputeRiskStatus(r);
+        recomputeRiskStatus(r, true);
         await Store.updateRisk(r);
         audit('Risk reopened', 'Risk', r.id, 'Closed', r.status);
         toast('<b>' + r.id + '</b> reopened');
@@ -24459,6 +24783,7 @@ function showModal(opts) {
         await Store.deleteAction(a);
         S.actions = S.actions.filter(function (x) { return x.id !== id; });
         if (r && r.actions) {
+          if (r.actions.indexOf(id) !== -1) noteAfterSave(r, 'Risk treatment changed', id + ' linked', id + ' removed (action deleted)');
           r.actions = r.actions.filter(function (x) { return x !== id; });
           recomputeRiskStatus(r);
           try { await Store.updateRisk(r); } catch (e) { warn(e); }
@@ -24639,7 +24964,7 @@ function showModal(opts) {
           log('<b>' + v.id + '</b> updated: ' + esc(v.name) + '.');
           toast('<b>' + v.id + '</b> updated');
         } else {
-          var maxV = (S.vendors || []).reduce(function (m, x) { var n = parseInt(String(x.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+          var maxV = regMax(S.vendors, 'VEN-');
           var nv = {
             id: 'VEN-' + String(maxV + 1).padStart(3, '0'), name: name,
             service: document.getElementById('vService').value.trim(),
@@ -24862,7 +25187,7 @@ function showModal(opts) {
         owner: u ? u.name : vals.owner.trim(), ownerEmail: u ? (u.mail || u.upn || '') : '', due: vals.due, status: 'Open', evidenceUrl: '', src: 'Supplier questionnaire ' + v.id };
       try {
         await Store.addAction(act);
-        audit('Action raised', 'Action', act.id, '', 'Questionnaire gaps at supplier ' + v.id + ' (' + v.name + ')');
+        audit('Action raised', 'Action', act.id, '', 'Questionnaire gaps at supplier ' + v.id + ' (' + v.name + ')' + (tp ? ', treating risk ' + tp.id : ''));
         if (tp && (v.riskRefs || []).indexOf(tp.id) === -1) { v.riskRefs = (v.riskRefs || []).concat([tp.id]); await Store.updateVendor(v); }
         if (tp && (tp.actions || []).indexOf(act.id) === -1) { tp.actions = (tp.actions || []).concat([act.id]); await Store.updateRisk(tp); }
       } catch (e) { warn(e); busy(false); return; }
@@ -25075,7 +25400,7 @@ function showModal(opts) {
           log('<b>' + a.id + '</b> updated: ' + esc(a.name) + '.');
           toast('<b>' + a.id + '</b> updated');
         } else {
-          var maxA = (S.aiSystems || []).reduce(function (m, x) { var n = parseInt(String(x.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+          var maxA = regMax(S.aiSystems, 'AI-');
           var na = {
             id: 'AI-' + String(maxA + 1).padStart(3, '0'), name: name,
             purpose: document.getElementById('aiPurpose').value.trim(),
@@ -25904,14 +26229,16 @@ function showModal(opts) {
          bumps the untouched default, never overwrites "In progress"/
          "Implemented" set by hand, and only on a real link — clearing
          the field doesn't regress the status. */
-      var bumped = false;
+      var bumped = false, prevSt = c.st;
       if (url && c.st === 'Not started') {
-        var prevSt = c.st;
         c.st = 'In progress';
-        audit('Control status changed', 'Control', key, prevSt, 'In progress (evidence linked)');
         bumped = true;
       }
+      /* Saved first, logged after (1.249.0): a save refused because
+         another window changed this control must leave no entry saying
+         its status moved. */
       try { await Store.updateControl(c); } catch (e) { warn(e); }
+      if (bumped) audit('Control status changed', 'Control', key, prevSt, 'In progress (evidence linked)');
       audit('Evidence link changed', 'Control', key, prevUrl || '(none)', url || '(none)');
       renderSoa();
       if (bumped) { renderDash(); toast('<b>' + esc(c.id) + '</b> moved to In progress.'); }
@@ -25968,6 +26295,121 @@ function showModal(opts) {
        is never printed as the reason for putting it in. A change shows
        in the SoA's "changed since approval" comparison, so the SoA is
        re-approved with the new wording. */
+    /* Puts back owners and SoA notes that were cleared without an audit
+       entry (the posture scan bug fixed in 1.235.0), using the newest
+       value the audit log holds. Never replaces a value that is there. */
+    /* Renumbers the later of two records that share an ID, and moves
+       each link (an update's action, a risk's actions...) to the
+       record the person confirms it belongs to. Audit-logged. */
+    fixDuplicateIds: async function () {
+      var L = window.CheckpointLib;
+      var keys = L.findDuplicateIds(S).map(function (g) { return Store.ID_LISTS ? (Store.ID_LISTS[g.key] || {}).list : null; }).filter(Boolean);
+      busy(true);
+      try { if (keys.length) await Store.syncIds(keys); } catch (e) { warn(e); }
+      busy(false);
+      var plan = L.duplicateRepairPlan(S, Store.idFloors ? Store.idFloors() : {});
+      if (!plan.renumber.length) { toast('No records share an ID.'); renderDupIds(); return; }
+      var refFields = plan.refs.map(function (r, i) {
+        return {
+          id: 'r' + i, type: 'select', value: String(r.pick),
+          label: r.recId + (r.recTitle ? ' (' + r.recTitle + ')' : '') + ' links to ' + r.id + (r.sure ? '' : ' (please check)') + '. It belongs to:',
+          options: r.options.map(function (o, k) { return { value: String(k), label: o.id + (k ? ' (renumbered from ' + r.id + ')' : '') + (o.title ? ': ' + o.title : '') }; })
+        };
+      });
+      var vals = await showModal({
+        title: 'Fix duplicate IDs',
+        message: 'Close any other Checkpoint windows first, including an AI agent\'s browser. Each later record below gets the next free number. The first record keeps its ID.' +
+          (plan.refs.length ? ' Then check which record each link belongs to. Checkpoint has suggested one from when each record was made.' : '') +
+          ' Every change is recorded in the audit log.',
+        table: { header: ['Register', 'Now', 'Becomes', 'Record', 'Keeps the ID'], rows: plan.renumber.map(function (x) { return [x.label, x.oldId, x.newId, x.title, x.firstTitle]; }) },
+        fields: refFields,
+        confirmText: 'Fix ' + plan.renumber.length + ' record' + (plan.renumber.length === 1 ? '' : 's'),
+        cancelText: 'Not now'
+      });
+      if (!vals) return;
+      busy(true);
+      var done = 0, moved = 0, failed = [];
+      for (var i = 0; i < plan.renumber.length; i++) {
+        var x = plan.renumber[i];
+        try { await Store.renumberRecord(x.key, x.rec, x.newId); }
+        catch (e) { warn(e); failed.push(x.oldId + ' (' + (e && e.message ? e.message : 'not saved') + ')'); continue; }
+        audit('Duplicate ID renumbered', x.label, x.newId, x.oldId, x.newId + ': ' + (x.title || '(untitled)') + '. Shared ' + x.oldId + ' with "' + (x.firstTitle || '(untitled)') + '", which keeps it.');
+        done++;
+      }
+      var renumbered = {};
+      plan.renumber.forEach(function (x) { if (x.rec.id === x.newId) renumbered[x.newId] = true; });
+      var dirty = [];
+      plan.refs.forEach(function (r, i) {
+        var k = parseInt(vals['r' + i], 10) || 0;
+        var to = r.options[k] && r.options[k].id;
+        if (!to || to === r.id || !renumbered[to]) return;
+        if (r.key === 'actionUpdates' || r.key === 'ticketLinks') { dirty.push({ r: r, to: to }); return; }
+        if (r.many) r.rec[r.field][r.index] = to; else r.rec[r.field] = to;
+        if (!dirty.some(function (d) { return d.rec === r.rec; })) dirty.push({ rec: r.rec, key: r.key });
+        audit('Link moved to renumbered record', (L.DUP_REGISTERS.find(function (g) { return g.key === r.key; }) || {}).label || r.key, r.rec.id, r.id, to + ' (duplicate ID repair)');
+        moved++;
+      });
+      for (var j = 0; j < dirty.length; j++) {
+        var d = dirty[j];
+        try {
+          if (d.r) {
+            if (d.r.key === 'actionUpdates') await Store.relinkActionUpdate(d.r.rec, d.to); else await Store.relinkTicketLink(d.r.rec, d.to);
+            audit('Link moved to renumbered record', d.r.key === 'actionUpdates' ? 'Action update' : 'Ticket link', d.r.rec.id, d.r.id, d.to + ' (duplicate ID repair)');
+            moved++;
+          } else if (d.key === 'actions') await Store.updateAction(d.rec);
+          else if (d.key === 'risks' || d.key === 'opportunities') await Store.updateRisk(d.rec);
+          else if (d.key === 'incidents') await Store.updateIncident(d.rec);
+          else if (d.key === 'audits') await Store.updateAudit(d.rec);
+          else if (d.key === 'vendors') await Store.updateVendor(d.rec);
+        } catch (e) { warn(e); failed.push((d.rec || d.r.rec).id + ' link (' + (e && e.message ? e.message : 'not saved') + ')'); }
+      }
+      busy(false);
+      if (done) log('<b>' + done + '</b> duplicate record ID' + (done === 1 ? '' : 's') + ' renumbered, ' + moved + ' link' + (moved === 1 ? '' : 's') + ' moved.');
+      renderAll();
+      if (failed.length) await showModal({ title: 'Some changes were not saved', message: done + ' renumbered, ' + moved + ' links moved. Not saved:\n' + failed.slice(0, 10).join('\n') + '\n\nReload Checkpoint and choose Review and fix again.', confirmText: 'Close', cancelText: 'Cancel' });
+      else toast('<b>' + done + '</b> record' + (done === 1 ? '' : 's') + ' renumbered and ' + moved + ' link' + (moved === 1 ? '' : 's') + ' moved. Each change is in the audit log.');
+    },
+
+    restoreFromAuditLog: async function () {
+      var list = auditRestoreCandidatesNow();
+      if (!list.length) { toast('Nothing to restore. Every owner and SoA note matches the audit log.'); renderSoa(); return; }
+      var ok = await showModal({
+        title: 'Restore from the audit log',
+        message: 'These values were recorded in the audit log, then cleared without an audit entry. Restore puts each one back and records it in the audit log. A value that is filled in now is never replaced.',
+        table: { header: ['Control', 'Field', 'Value to restore', 'Last set'], rows: list.map(function (x) { return [x.id, x.label, x.value, (x.loggedAt ? fmtDate(x.loggedAt.slice(0, 10)) : '') + (x.loggedBy ? ' by ' + x.loggedBy : '')]; }) },
+        confirmText: 'Restore ' + list.length,
+        cancelText: 'Not now'
+      });
+      if (!ok) return;
+      var actions = { own: 'Control owner changed', incl: 'Inclusion justification changed', just: 'Exclusion justification changed' };
+      var byKey = {};
+      list.forEach(function (x) { (byKey[x.key] = byKey[x.key] || []).push(x); });
+      busy(true);
+      var done = 0, failed = 0;
+      var keys = Object.keys(byKey);
+      for (var i = 0; i < keys.length; i++) {
+        var parts = keys[i].split('|');
+        var c = S.controls.find(function (y) { return y.fw === parts[0] && y.id === parts[1]; });
+        if (!c) continue;
+        var items = byKey[keys[i]].filter(function (x) { return !String(c[x.field] || '').trim(); });
+        if (!items.length) continue;
+        var prev = {};
+        items.forEach(function (x) { prev[x.field] = c[x.field]; c[x.field] = x.value; });
+        try { await Store.updateControl(c); } catch (e) {
+          items.forEach(function (x) { c[x.field] = prev[x.field]; });
+          warn(e); failed += items.length; continue;
+        }
+        items.forEach(function (x) {
+          audit(actions[x.field], 'Control', keys[i], '(none)', x.value + ' (restored from audit log entry of ' + (x.loggedAt || 'unknown date') + ')');
+          done++;
+        });
+      }
+      busy(false);
+      renderSoa(); renderDash();
+      if (done) log('<b>' + done + '</b> control owner or SoA note value' + (done === 1 ? '' : 's') + ' restored from the audit log.');
+      toast(done ? '<b>' + done + '</b> value' + (done === 1 ? '' : 's') + ' restored from the audit log.' + (failed ? ' ' + failed + ' could not be saved; try again.' : '') : 'Nothing was restored.');
+    },
+
     setControlInclusionNote: async function (key) {
       var parts = key.split('|'), c = S.controls.find(function (x) { return x.fw === parts[0] && x.id === parts[1]; });
       if (!c) return;
@@ -26200,14 +26642,14 @@ function showModal(opts) {
       var url = urlVals.url;
       var prevUrl = c.evidenceUrl;
       c.evidenceUrl = url;
-      var bumped = false;
+      var bumped = false, prevSt = c.st;
       if (url && c.st === 'Not started') {
-        var prevSt = c.st;
         c.st = 'In progress';
-        audit('Clause status changed', 'Clause', clauseLabel(c), prevSt, 'In progress (evidence linked)');
         bumped = true;
       }
+      /* Saved first, logged after (1.249.0). */
       try { await Store.updateClause(c); } catch (e) { warn(e); }
+      if (bumped) audit('Clause status changed', 'Clause', clauseLabel(c), prevSt, 'In progress (evidence linked)');
       audit('Evidence link changed', 'Clause', clauseLabel(c), prevUrl || '(none)', url || '(none)');
       renderClauses(); renderNavCounts();
       if (bumped) { renderDash(); toast('<b>' + esc(clauseLabel(c)) + '</b> moved to In progress.'); }
@@ -26638,6 +27080,100 @@ function showModal(opts) {
        in the plain terms an assessor would want, rather than a bare
        pass/fail. Read-only: it recomputes hashes from the entries
        already loaded and writes nothing. */
+    /* Changes with no audit entry (1.246.0). Reads SharePoint's saved
+       versions of every control and clause row and lists any change to
+       status, owner, SoA note, exclusion justification, evidence link or
+       verification that has no matching audit entry (lib
+       unloggedFieldChanges). Read-only until a person chooses to record
+       what it found. Built for MineGuard after the 6-7 Dec 2026
+       two-window problem, so any client can check this themselves. */
+    checkUnloggedChanges: async function () {
+      var card = document.getElementById('unloggedCard');
+      if (!card) return;
+      card.style.display = '';
+      if (Store.kind !== 'sharepoint') { card.innerHTML = '<p class="src" style="margin:0">This check reads SharePoint version history, so it needs a connected tenant (not the demo).</p>'; return; }
+      var today = window.CheckpointLib.todayStr();
+      var v = await showModal({
+        title: 'Find changes with no audit entry',
+        message: 'Checkpoint reads the saved versions SharePoint keeps of every control and clause, and lists any change to status, owner, SoA note, exclusion justification, evidence link or verification that has no matching audit log entry. Nothing is changed. It takes about a minute.',
+        fields: [
+          { id: 'from', label: 'From', type: 'date', value: daysFrom(-14) },
+          { id: 'to', label: 'To', type: 'date', value: today }
+        ],
+        confirmText: 'Check',
+        validate: function (x) { return x.from && x.to && x.from <= x.to ? null : 'Choose a From date on or before the To date.'; }
+      });
+      if (!v) { card.style.display = 'none'; return; }
+      card.innerHTML = '<p class="src" style="margin:0" id="unloggedProgress">Reading version history…</p>';
+      var res;
+      try {
+        res = await Store.rowVersions(S, function (done, total) {
+          var p = document.getElementById('unloggedProgress');
+          if (p) p.textContent = 'Reading version history… ' + done + ' of ' + total;
+        });
+      } catch (e) { warn(e); card.innerHTML = '<p style="color:var(--fail);margin:0">Could not read version history: ' + esc(e.message || e) + '</p>'; return; }
+      var rows = window.CheckpointLib.unloggedFieldChanges(res.records, S.auditLog || [], { from: v.from, to: v.to });
+      var withHistory = res.records.filter(function (r) { return (r.versions || []).length > 1; }).length;
+      _unlogged = { rows: rows, from: v.from, to: v.to };
+      var fmtAt = function (iso) { var d = new Date(iso); return isNaN(d) ? esc(iso) : esc(d.toLocaleString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })); };
+      var cut = function (x) { x = String(x || ''); return x ? esc(x.length > 80 ? x.slice(0, 77) + '…' : x) : '<span class="src">(blank)</span>'; };
+      var h = '<h3 style="margin-top:0">Changes with no audit entry, ' + esc(fmtDateY(v.from)) + ' to ' + esc(fmtDateY(v.to)) + '</h3>' +
+        '<div class="d-kv"><span>Records checked</span><b>' + (res.total - res.unreadable.length) + ' of ' + res.total + '</b></div>' +
+        '<div class="d-kv"><span>Records with saved versions</span><b>' + withHistory + '</b></div>' +
+        (res.unreadable.length ? '<p class="src" style="color:var(--warn)">Version history could not be read for ' + res.unreadable.length + ': ' + esc(res.unreadable.slice(0, 10).join(', ')) + (res.unreadable.length > 10 ? ', …' : '') + '.</p>' : '') +
+        (!withHistory ? '<p class="src" style="color:var(--warn)">No record had more than one saved version. Version history may be turned off for these lists in SharePoint, so this check cannot show what changed.</p>' : '');
+      if (!rows.length) {
+        h += '<p style="margin:8px 0 0">' + icon('check') + ' Every change in this period has a matching audit log entry.</p>';
+      } else {
+        h += '<p style="margin:8px 0">' + rows.length + ' change' + (rows.length === 1 ? '' : 's') + ' saved with no matching audit entry. Check each one is right. You can add them to the audit log as found changes, so the log is complete for your auditor.</p>' +
+          '<table class="unlogged-table"><thead><tr><th>Record</th><th>What changed</th><th>Before</th><th>After</th><th>When</th><th>Saved by</th></tr></thead><tbody>' +
+          rows.map(function (r) { return '<tr><td>' + esc(r.key) + '</td><td>' + esc(r.label) + '</td><td>' + cut(r.before) + '</td><td>' + cut(r.after) + '</td><td>' + fmtAt(r.at) + '</td><td>' + esc(r.by || '—') + '</td></tr>'; }).join('') +
+          '</tbody></table>' +
+          '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">' +
+            '<button class="btn ghost sm" data-action="App.exportUnloggedChanges">Download CSV</button>' +
+            (READONLY ? '' : '<button class="btn sm" data-action="App.logUnloggedChanges">Add ' + rows.length + ' to the audit log</button>') +
+          '</div>';
+      }
+      card.innerHTML = h;
+      audit('Audit log completeness checked', 'AuditLog', v.from + ' to ' + v.to, '', rows.length + ' change(s) with no audit entry; ' + (res.total - res.unreadable.length) + ' record(s) read');
+    },
+    exportUnloggedChanges: function () {
+      if (!_unlogged || !_unlogged.rows.length) return;
+      var rows = [['Record', 'What changed', 'Before', 'After', 'Saved at (UTC)', 'Saved by']].concat(_unlogged.rows.map(function (r) { return [r.key, r.label, r.before, r.after, r.at, r.by]; }));
+      downloadTextFile('changes-with-no-audit-entry-' + _unlogged.from + '-to-' + _unlogged.to + '.csv', 'text/csv;charset=utf-8', window.CheckpointLib.toCsv(rows));
+    },
+    logUnloggedChanges: async function () {
+      if (!_unlogged || !_unlogged.rows.length) return;
+      var list = _unlogged.rows;
+      var ok = await showModal({ title: 'Add ' + list.length + ' found change' + (list.length === 1 ? '' : 's') + ' to the audit log?', message: 'Each change is added as a new entry, "Unlogged change found", with the time and person SharePoint recorded for it. Existing entries are not changed.', confirmText: 'Add to audit log', cancelText: 'Cancel' });
+      if (!ok) return;
+      var today = window.CheckpointLib.todayStr();
+      list.forEach(function (r) {
+        audit('Unlogged change found', r.kind, r.key, r.label + ': ' + (r.before || '(blank)'), (r.after || '(blank)') + ' (saved ' + r.at + (r.by ? ' by ' + r.by : '') + '; found in SharePoint version history on ' + today + ')');
+      });
+      toast('<b>' + list.length + '</b> found change' + (list.length === 1 ? '' : 's') + ' added to the audit log');
+      _unlogged = null;
+      var card = document.getElementById('unloggedCard');
+      if (card) card.innerHTML = '<p style="margin:0">' + icon('check') + ' ' + list.length + ' found change' + (list.length === 1 ? '' : 's') + ' added to the audit log.</p>';
+      renderAuditLog();
+    },
+
+    deleteObjective: async function (id) {
+      var o = (S.objectives || []).find(function (x) { return x.id === id; });
+      if (!o) return;
+      var ok = await showModal({ title: 'Delete ' + o.id + '?', message: 'Permanently remove “' + o.title + '”? Use this for a duplicate or an objective added by mistake. For one you have dropped, set it to Missed with a note instead, so its history stays visible. This can\'t be undone; the full record is kept in the audit log and SharePoint version history.', confirmText: 'Delete', cancelText: 'Keep' });
+      if (!ok) return;
+      busy(true);
+      try {
+        await Store.deleteObjective(o);
+        S.objectives = (S.objectives || []).filter(function (x) { return x !== o; });
+        audit('Objective deleted', 'Objective', o.id, o.title + ' — ' + (o.metric || '') + (o.target ? ' — ' + o.target : '') + ' — owner ' + (o.owner || '') + ' — due ' + (o.due || '') + ' — ' + (o.status || ''), '(deleted)');
+        toast('<b>' + esc(o.id) + '</b> deleted');
+      } catch (e) { warn(e); }
+      busy(false);
+      renderObjectives(); renderNavCounts(); try { renderClauses(); } catch (e) { /* view not built */ }
+    },
+
     verifyAuditChain: async function () {
       var card = document.getElementById('auditChainCard');
       if (!card) return;
@@ -27848,6 +28384,7 @@ function showModal(opts) {
        never regenerated or overwritten (edit or regenerate those one at
        a time). No preview per document: the set is reviewed where it
        lands, in the register, before approval. */
+    reloadStaleWindow: function () { location.reload(); },
     retryUnsaved: async function () {
       busy(true);
       var left = await retryUnsaved();
@@ -28211,8 +28748,7 @@ function showModal(opts) {
               var ckey = c.fw + '|' + c.id;
               var prevSt = c.st;
               c.st = 'Implemented';
-              audit('Control status changed', 'Control', ckey, prevSt, 'Implemented (policy approved)');
-              Store.updateControl(c).catch(function (e) { warn(e); });
+              saveThenAudit(Store.updateControl(c), [['Control status changed', 'Control', ckey, prevSt, 'Implemented (policy approved)']]);
             });
             renderSoa(); renderDash();
             toast(eligible.length + ' control' + (eligible.length > 1 ? 's' : '') + ' marked Implemented.');
@@ -28531,13 +29067,13 @@ function showModal(opts) {
       busy(true);
       var n = 0;
       for (var i = 0; i < todo.length; i++) {
-        var maxA = (S.audits || []).reduce(function (m, a) { var k = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, k); }, 0);
+        var maxA = regMax(S.audits, 'AUD-');
         var a = { id: 'AUD-' + String(maxA + 1).padStart(3, '0'), fw: 'iso27001', scope: todo[i].scope, auditor: v.auditor || 'Unassigned',
           planned: todo[i].planned, completed: '', status: 'Planned', summary: '', findingRefs: [] };
         try {
           await Store.addAudit(a); n++;
           audit('Internal audit scheduled', 'Audit', a.id, '', a.scope + ' \u2014 planned ' + a.planned + ' (risk-weighted plan)');
-          var maxC = (S.calendar || []).reduce(function (m, c) { var k = parseInt(String(c.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, k); }, 0);
+          var maxC = regMax(S.calendar, 'CAL-');
           await Store.addCalendarItem({ id: 'CAL-' + String(maxC + 1).padStart(3, '0'), title: 'Internal audit ' + a.id + ': ' + a.scope.replace(/: focus on .*$/, ''), category: 'Internal audit', freq: 'Once',
             nextDue: a.planned, lastCompleted: '', owner: (secReviewSetup() || {}).owner || v.auditor || '', notes: 'Scheduled from the risk-weighted audit plan (' + a.id + ')', status: 'Active' });
         } catch (e) { warn(e); }
@@ -28565,7 +29101,7 @@ function showModal(opts) {
       busy(true);
       var n = 0;
       for (var i = 0; i < plan.length; i++) {
-        var maxA = (S.audits || []).reduce(function (m, a) { var k = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, k); }, 0);
+        var maxA = regMax(S.audits, 'AUD-');
         var a = { id: 'AUD-' + String(maxA + 1).padStart(3, '0'), fw: auditFw, scope: plan[i].scope, auditor: ok.auditor || 'Unassigned',
           planned: plan[i].planned, completed: '', status: 'Planned', summary: '', findingRefs: [] };
         try { await Store.addAudit(a); n++; audit('Internal audit scheduled', 'Audit', a.id, '', a.scope + ' — planned ' + a.planned); }
@@ -28669,7 +29205,7 @@ function showModal(opts) {
         try {
           if (cal) { cal.title = w.title; cal.nextDue = w.nextDue; cal.status = 'Active'; await Store.updateCalendarItem(cal); }
           else {
-            var maxC = (S.calendar || []).reduce(function (m, c) { var n = parseInt(String(c.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+            var maxC = regMax(S.calendar, 'CAL-');
             await Store.addCalendarItem({ id: 'CAL-' + String(maxC + 1).padStart(3, '0'), title: w.title, category: 'External surveillance audit', freq: 'One-off',
               nextDue: w.nextDue, lastCompleted: '', owner: '', notes: 'Certification audit booking (' + w.marker + ')', status: 'Active' });
           }
@@ -28691,7 +29227,7 @@ function showModal(opts) {
     addAudit: async function () {
       var scope = document.getElementById('naAuditScope').value.trim();
       if (!scope) { toast('Enter a scope first'); return; }
-      var maxA = (S.audits || []).reduce(function (m, a) { var n = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+      var maxA = regMax(S.audits, 'AUD-');
       var a = {
         id: 'AUD-' + String(maxA + 1).padStart(3, '0'),
         fw: document.getElementById('naAuditFw').value,
@@ -28780,7 +29316,7 @@ function showModal(opts) {
       var pick = lib.filter(function (o) { return st.picked[o.key]; });
       if (!pick.length) return;
       if (!String(st.owner || '').trim()) { toast('Name an owner: Clause 6.2 expects each objective to be owned.'); document.getElementById('objLibOwner').focus(); return; }
-      var maxO = (S.objectives || []).reduce(function (m, o) { var k = parseInt(String(o.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, k); }, 0);
+      var maxO = regMax(S.objectives, 'OBJ-');
       busy(true);
       var n = 0;
       for (var i = 0; i < pick.length; i++) {
@@ -28797,7 +29333,7 @@ function showModal(opts) {
     addManualObjective: async function () {
       var title = document.getElementById('naObjTitle').value.trim();
       if (!title) { toast('Enter an objective first'); return; }
-      var maxO = (S.objectives || []).reduce(function (m, o) { var n = parseInt(String(o.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+      var maxO = regMax(S.objectives, 'OBJ-');
       var o = {
         id: 'OBJ-' + String(maxO + 1).padStart(3, '0'),
         title: title,
@@ -29399,7 +29935,7 @@ function showModal(opts) {
       if (essCalItem()) { toast('The re-assessment is already on the calendar.'); return; }
       var L = window.CheckpointLib, stale = L.essentialsStale(essModel(), essRatings(), essTodayIso(), essReviewMonths());
       var nextDue = stale.length ? daysFrom(30) : L.addDaysIso(essTodayIso(), 365);
-      var maxC = (S.calendar || []).reduce(function (m, c) { var n = parseInt(String(c.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+      var maxC = regMax(S.calendar, 'CAL-');
       var item = { id: 'CAL-' + String(maxC + 1).padStart(3, '0'), title: 'ASD Essentials re-assessment', category: ESS_CAL_CATEGORY, freq: 'Annual', nextDue: nextDue,
         lastCompleted: '', owner: myDisplayName() || '', notes: 'Review every ASD Essentials rating that is due, starting with phase 1.', status: 'Active' };
       try { await Store.addCalendarItem(item); } catch (e) { warn(e); toast('Could not add the calendar item.'); return; }
@@ -30231,9 +30767,11 @@ function showModal(opts) {
       var parts = String(ref).split('#'), a = (S.audits || []).find(function (x) { return x.id === parts[0]; });
       var key = parts.slice(1).join('#'), r = a && a.results && a.results[key];
       if (!r || !r.iv) return;
+      var prevNote = r.note || '';
       r.note = (String(r.note || '').trim() ? r.note + ' ' : '') + r.iv.note;
       if (!r.iv.s) delete r.iv;
       try { await Store.updateAudit(a); } catch (e) { warn(e); }
+      audit('Audit note changed', 'Audit', a.id, key.replace(/\|/g, ' ') + ': ' + prevNote.slice(0, 200), r.note.slice(0, 200) + ' (from interview)');
       App.conductAudit(a.id);
     },
     dismissInterviewDraft: async function (ref) {
@@ -30258,7 +30796,7 @@ function showModal(opts) {
       busy(true);
       var ids = [a.id].concat(auditSiblings(a.id).map(function (x) { return x.id; }));
       for (var i = 0; i < fws.length; i++) {
-        var maxA = (S.audits || []).reduce(function (m, x) { var n = parseInt(String(x.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+        var maxA = regMax(S.audits, 'AUD-');
         var b = { id: 'AUD-' + String(maxA + 1).padStart(3, '0'), fw: fws[i], scope: a.scope, auditor: a.auditor, planned: a.planned, completed: '', status: 'Planned', summary: '', findingRefs: [] };
         try { await Store.addAudit(b); ids.push(b.id); audit('Internal audit scheduled', 'Audit', b.id, '', b.scope + ' \u2014 planned ' + b.planned + ', integrated with ' + a.id); } catch (e) { warn(e); }
       }
@@ -30276,6 +30814,7 @@ function showModal(opts) {
       if (!a) return;
       var key = parts.slice(1).join('#');
       a.results = a.results || {};
+      var prevResult = (a.results[key] && a.results[key].r) || '';
       var r = a.results[key] = Object.assign({}, a.results[key] || {}, { r: value, by: (Graph.getAccount() && Graph.getAccount().name) || a.auditor || '', date: window.CheckpointLib.todayStr() });
       /* A result the auditor changed is theirs, not Checkpoint's. */
       if (r.auto && r.auto.suggest !== value) delete r.auto;
@@ -30295,6 +30834,7 @@ function showModal(opts) {
         else { delete r.r; delete r.auto; }
       }
       try { await Store.updateAudit(a); } catch (e) { warn(e); }
+      if (prevResult !== ((a.results[key] && a.results[key].r) || '')) audit('Audit result recorded', 'Audit', a.id, prevResult ? prevResult + ' for ' + key.replace(/\|/g, ' ') : '', ((a.results[key] && a.results[key].r) || 'cleared') + ' for ' + key.replace(/\|/g, ' '));
       if (value) { var shared = await shareIntegratedResult(a, key); if (shared) toast('Clause ' + key.split('|')[1] + ' recorded in ' + shared + ' integrated audit' + (shared === 1 ? '' : 's') + ' too'); }
       App.conductAudit(a.id);
     },
@@ -30304,8 +30844,11 @@ function showModal(opts) {
       if (!a) return;
       var key = parts.slice(1).join('#');
       a.results = a.results || {};
+      var prevNote = (a.results[key] && a.results[key].note) || '';
       a.results[key] = Object.assign({}, a.results[key] || {}, { note: String(value || '').trim() });
+      if (prevNote === a.results[key].note) return;
       try { await Store.updateAudit(a); } catch (e) { warn(e); }
+      audit('Audit note changed', 'Audit', a.id, key.replace(/\|/g, ' ') + ': ' + prevNote.slice(0, 200), a.results[key].note.slice(0, 200));
     },
 
     /* Raise a finding straight from an internal audit — creates the
@@ -30337,7 +30880,7 @@ function showModal(opts) {
     addIncident: async function () {
       var title = document.getElementById('naIncTitle').value.trim();
       if (!title) { toast('Describe what happened first'); return; }
-      var maxN = (S.incidents || []).reduce(function (m, n) { var x = parseInt(String(n.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, x); }, 0);
+      var maxN = regMax(S.incidents, 'INC-');
       var detected = document.getElementById('naIncDetected').value || window.CheckpointLib.todayStr();
       var isPrivacyBreach = document.getElementById('naIncPrivacy').value === 'yes';
       var n = {
@@ -31224,7 +31767,7 @@ function showModal(opts) {
       var reviewId = '', reviewFull = null;
       var covered = a.items.map(function (i) { return i.key; }).concat(a.quietKeys || []);
       if (a.kind === 'mr') {
-        var maxR = (S.reviews || []).reduce(function (m, r) { var q = parseInt(String(r.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, q); }, 0);
+        var maxR = regMax(S.reviews, 'MR-');
         var auto = App.autoReviewInputs();
         var itemOf = { priorActions: ['actions', 'escalations'], issues: ['issues'], interestedParties: ['context'], performance: ['incidents', 'posture', 'audits', 'objectives'], feedback: ['context'], riskStatus: ['risks'], improvement: ['decisions'] };
         var inputNotes = {};
@@ -31283,7 +31826,7 @@ function showModal(opts) {
       var missing = L.mrReadiness(d);
       if (missing.length) { toast('Still to do: ' + esc(missing[0])); App.mrStep(4); return; }
       var today = window.CheckpointLib.todayStr();
-      var maxR = (S.reviews || []).reduce(function (m, r) { var n = parseInt(String(r.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+      var maxR = regMax(S.reviews, 'MR-');
       var id = 'MR-' + String(maxR + 1).padStart(3, '0');
       busy(true);
       var raised = [];
@@ -31366,7 +31909,7 @@ function showModal(opts) {
     addCalItem: async function () {
       var title = document.getElementById('naCalTitle').value.trim();
       if (!title) { toast('Enter an activity title first'); return; }
-      var maxC = (S.calendar || []).reduce(function (m, c) { var n = parseInt(String(c.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+      var maxC = regMax(S.calendar, 'CAL-');
       var c = {
         id: 'CAL-' + String(maxC + 1).padStart(3, '0'),
         title: title,
@@ -31532,7 +32075,7 @@ function showModal(opts) {
       busy(true);
       await saveAuditorEntries(list);
       var marker = 'auditor:' + v.email.trim().toLowerCase();
-      var maxC = (S.calendar || []).reduce(function (m, c) { var n = parseInt(String(c.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+      var maxC = regMax(S.calendar, 'CAL-');
       var existing = (S.calendar || []).find(function (c) { return (c.notes || '').indexOf(marker) !== -1; });
       try {
         if (existing) { existing.nextDue = v.to; existing.status = 'Active'; await Store.updateCalendarItem(existing); }
@@ -31641,7 +32184,7 @@ function showModal(opts) {
         validate: function (x) { return String(x.owner || '').trim() ? null : 'Name an owner — Clause 6.2 expects each objective to be owned.'; }
       });
       if (!v) return;
-      var maxO = (S.objectives || []).reduce(function (m, o) { var n = parseInt(String(o.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+      var maxO = regMax(S.objectives, 'OBJ-');
       busy(true);
       var n = 0;
       for (var i = 0; i < sugg.length; i++) {
@@ -31668,7 +32211,7 @@ function showModal(opts) {
         validate: function (x) { return String(x.owner || '').trim() ? null : 'Name an owner — Clause 6.1.1 expects each to be owned.'; }
       });
       if (!v) return;
-      var maxO = (S.opportunities || []).reduce(function (m, x) { var k = parseInt(String(x.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, k); }, 0);
+      var maxO = regMax(S.opportunities, 'O-');
       var today = window.CheckpointLib.todayStr();
       var who = (Graph.getAccount() && Graph.getAccount().name) || (Store.kind === 'demo' ? 'Demo user' : 'Practitioner');
       busy(true);
@@ -31745,7 +32288,7 @@ function showModal(opts) {
       busy(true);
       var n = 0;
       for (var i = 0; i < plan.length; i++) {
-        var maxA = (S.audits || []).reduce(function (m, a) { var k = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, k); }, 0);
+        var maxA = regMax(S.audits, 'AUD-');
         var a = { id: 'AUD-' + String(maxA + 1).padStart(3, '0'), fw: plan[i].fw, scope: plan[i].scope, auditor: (v.auditor || '').trim() || 'Unassigned',
           planned: plan[i].planned, completed: '', status: 'Planned', summary: '', findingRefs: [] };
         try { await Store.addAudit(a); n++; audit('Internal audit scheduled', 'Audit', a.id, '', a.scope + ' — planned ' + a.planned); }
@@ -31785,7 +32328,7 @@ function showModal(opts) {
         confirmText: 'Schedule ' + plan.length + ' activit' + (plan.length === 1 ? 'y' : 'ies')
       });
       if (!vals) return;
-      var maxC = (S.calendar || []).reduce(function (m, c) { var n = parseInt(String(c.id).replace(/\D/g, ''), 10) || 0; return Math.max(m, n); }, 0);
+      var maxC = regMax(S.calendar, 'CAL-');
       busy(true);
       var added = 0;
       for (var i = 0; i < plan.length; i++) {
@@ -31870,8 +32413,10 @@ function showModal(opts) {
     },
 
     setRiskAppetite: async function (level) {
+      var prevAppetite = S.settings.riskAppetite || '';
       S.settings.riskAppetite = level;
       try { await Store.setSetting('riskAppetite', level); } catch (e) { warn(e); }
+      if (prevAppetite !== level) audit('Setting changed', 'Setting', 'riskAppetite', prevAppetite, level);
       log('Risk appetite set to <b>' + esc(level) + '</b>.');
       toast('Risk appetite set to <b>' + esc(level) + '</b>');
       renderDash(); renderFrameworksAdmin();
@@ -31942,7 +32487,8 @@ function showModal(opts) {
         var depPath = base + '/resourcegroups/' + rg + '/providers/Microsoft.Resources/deployments/' + depName + '?api-version=2021-04-01';
         await Graph.armRequest('PUT', depPath, azTok, { properties: { mode: 'Incremental', template: template, parameters: L.monitorDeployParameters({
           name: name, region: v.region, tenantId: tenantId, packageUrl: L.monitorPackageUrl(window.CHECKPOINT_VERSION),
-          spHostname: hostname, spSitePath: CONFIG.site === 'root' ? '' : CONFIG.site, listPrefix: CONFIG.listPrefix || 'Checkpoint'
+          spHostname: hostname, spSitePath: CONFIG.site === 'root' ? '' : CONFIG.site, listPrefix: CONFIG.listPrefix || 'Checkpoint',
+          timeZone: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })()
         }) } });
         var dep = null;
         for (var t2 = 0; t2 < 120; t2++) {
@@ -32020,13 +32566,16 @@ function showModal(opts) {
       var next = ((S.settings && S.settings.autoScanOverdue) || 'true') === 'false' ? 'true' : 'false';
       S.settings.autoScanOverdue = next;
       try { await Store.setSetting('autoScanOverdue', next); } catch (e) { warn(e); }
+      audit('Setting changed', 'Setting', 'autoScanOverdue', next === 'true' ? 'false' : 'true', next);
       toast(next === 'true' ? 'An overdue scan now runs by itself when a practitioner opens Checkpoint' : 'Overdue scans now only show a reminder');
       renderFrameworksAdmin(); renderDash();
     },
 
     setScanCadence: async function (days) {
+      var prevDays = S.settings.scanCadenceDays || '';
       S.settings.scanCadenceDays = days;
       try { await Store.setSetting('scanCadenceDays', days); } catch (e) { warn(e); }
+      if (String(prevDays) !== String(days)) audit('Setting changed', 'Setting', 'scanCadenceDays', prevDays, days);
       toast('Scan reminder set to every <b>' + esc(days) + '</b> days');
       renderDash();
     },
@@ -32320,7 +32869,7 @@ function showModal(opts) {
       S.e8Proposed = S.e8Proposed.filter(function (x) { return x !== p; });
       log('<b>' + esc(c.id) + '</b> set to <b>' + esc(p.to) + '</b> — confirmed from posture scan suggestion (' + esc(p.checkLabel) + ').');
       toast('<b>' + esc(c.id) + '</b> → ' + esc(p.to));
-      audit('Control status changed', 'Control', 'essential8|' + p.code, prevSt, p.to + ' (scan-suggested, practitioner-confirmed)');
+      audit('Control status changed', 'Control', 'essential8|' + p.code, prevSt, p.to + ' (scan-suggested from ' + p.checkLabel + ', practitioner-confirmed)');
       renderSoa(); renderDash();
     },
 
@@ -32345,7 +32894,7 @@ function showModal(opts) {
       S.is18Proposed = S.is18Proposed.filter(function (x) { return x !== p; });
       log('<b>' + esc(c.id) + '</b> set to <b>' + esc(p.to) + '</b> — confirmed from posture scan suggestion (' + esc(p.checkLabel) + ').');
       toast('<b>' + esc(c.id) + '</b> → ' + esc(p.to));
-      audit('Control status changed', 'Control', 'is18|' + p.code, prevSt, p.to + ' (scan-suggested, practitioner-confirmed)');
+      audit('Control status changed', 'Control', 'is18|' + p.code, prevSt, p.to + ' (scan-suggested from ' + p.checkLabel + ', practitioner-confirmed)');
       renderSoa(); renderDash();
     },
 
@@ -32371,7 +32920,7 @@ function showModal(opts) {
       S.rffrProposed = S.rffrProposed.filter(function (x) { return x !== p; });
       log('<b>' + esc(c.id) + '</b> set to <b>' + esc(p.to) + '</b> — confirmed from posture scan suggestion (' + esc(p.checkLabel) + ').');
       toast('<b>' + esc(c.id) + '</b> → ' + esc(p.to));
-      audit('Control status changed', 'Control', 'rffr|' + p.code, prevSt, p.to + ' (scan-suggested, practitioner-confirmed)');
+      audit('Control status changed', 'Control', 'rffr|' + p.code, prevSt, p.to + ' (scan-suggested from ' + p.checkLabel + ', practitioner-confirmed)');
       renderSoa(); renderDash();
     },
 
@@ -32397,7 +32946,7 @@ function showModal(opts) {
       S.iso42001Proposed = S.iso42001Proposed.filter(function (x) { return x !== p; });
       log('<b>' + esc(c.id) + '</b> set to <b>' + esc(p.to) + '</b> — confirmed from posture scan suggestion (' + esc(p.checkLabel) + ').');
       toast('<b>' + esc(c.id) + '</b> → ' + esc(p.to));
-      audit('Control status changed', 'Control', 'iso42001|' + p.code, prevSt, p.to + ' (scan-suggested, practitioner-confirmed)');
+      audit('Control status changed', 'Control', 'iso42001|' + p.code, prevSt, p.to + ' (scan-suggested from ' + p.checkLabel + ', practitioner-confirmed)');
       renderSoa(); renderDash();
     },
 
@@ -32423,7 +32972,7 @@ function showModal(opts) {
       S.iso27701Proposed = S.iso27701Proposed.filter(function (x) { return x !== p; });
       log('<b>' + esc(c.id) + '</b> set to <b>' + esc(p.to) + '</b> — confirmed from posture scan suggestion (' + esc(p.checkLabel) + ').');
       toast('<b>' + esc(c.id) + '</b> → ' + esc(p.to));
-      audit('Control status changed', 'Control', 'iso27701|' + p.code, prevSt, p.to + ' (scan-suggested, practitioner-confirmed)');
+      audit('Control status changed', 'Control', 'iso27701|' + p.code, prevSt, p.to + ' (scan-suggested from ' + p.checkLabel + ', practitioner-confirmed)');
       renderSoa(); renderDash();
     },
 
@@ -32449,7 +32998,7 @@ function showModal(opts) {
       S.soc2Proposed = S.soc2Proposed.filter(function (x) { return x !== p; });
       log('<b>' + esc(c.id) + '</b> set to <b>' + esc(p.to) + '</b> — confirmed from posture scan suggestion (' + esc(p.checkLabel) + ').');
       toast('<b>' + esc(c.id) + '</b> → ' + esc(p.to));
-      audit('Control status changed', 'Control', 'soc2|' + p.code, prevSt, p.to + ' (scan-suggested, practitioner-confirmed)');
+      audit('Control status changed', 'Control', 'soc2|' + p.code, prevSt, p.to + ' (scan-suggested from ' + p.checkLabel + ', practitioner-confirmed)');
       renderSoa(); renderDash();
     },
 
@@ -32475,7 +33024,7 @@ function showModal(opts) {
       S.nistcsfProposed = S.nistcsfProposed.filter(function (x) { return x !== p; });
       log('<b>' + esc(c.id) + '</b> set to <b>' + esc(p.to) + '</b> — confirmed from posture scan suggestion (' + esc(p.checkLabel) + ').');
       toast('<b>' + esc(c.id) + '</b> → ' + esc(p.to));
-      audit('Control status changed', 'Control', 'nistcsf|' + p.code, prevSt, p.to + ' (scan-suggested, practitioner-confirmed)');
+      audit('Control status changed', 'Control', 'nistcsf|' + p.code, prevSt, p.to + ' (scan-suggested from ' + p.checkLabel + ', practitioner-confirmed)');
       renderSoa(); renderDash();
     },
 
@@ -32502,7 +33051,7 @@ function showModal(opts) {
       S.iso27001Proposed = S.iso27001Proposed.filter(function (x) { return x !== p; });
       log('<b>' + esc(c.id) + '</b> set to <b>' + esc(p.to) + '</b> — confirmed from posture scan suggestion (' + esc(p.checkLabel) + ').');
       toast('<b>' + esc(c.id) + '</b> → ' + esc(p.to));
-      audit('Control status changed', 'Control', 'iso27001|' + p.code, prevSt, p.to + ' (scan-suggested, practitioner-confirmed)');
+      audit('Control status changed', 'Control', 'iso27001|' + p.code, prevSt, p.to + ' (scan-suggested from ' + p.checkLabel + ', practitioner-confirmed)');
       renderSoa(); renderDash();
     },
 
@@ -33730,10 +34279,27 @@ function showModal(opts) {
       if (!rows.length) { toast('Nothing to import'); return; }
 
       busy(true);
+      try { await Store.syncIds([{ risks: 'Risks', actions: 'Actions', vendors: 'Vendors', assets: 'Assets' }[reg.key]].filter(Boolean)); } catch (e) { /* each save still checks */ }
       var added = [], failed = [], base = reg.maxId();
       for (var i = 0; i < rows.length; i++) {
-        try { added.push(await reg.apply(rows[i].rec, added.length, base)); }
-        catch (e) { failed.push('line ' + rows[i].line + ' — ' + (e && e.message ? e.message : 'write failed')); }
+        /* Another window (or person) taking the next number while this
+           import runs is not a failed row: the row takes the next free
+           number instead (1.249.0). Two imports at once used to lose
+           rows here as "failed to write". Two windows importing in step
+           can keep reaching for the same next number, so each retry
+           waits a short, random moment to fall out of step. */
+        for (var tries = 0; ; tries++) {
+          try { added.push(await reg.apply(rows[i].rec, added.length, base)); break; }
+          catch (e) {
+            if (e && e.idTaken && tries < IMPORT_ID_RETRIES) {
+              await new Promise(function (r) { setTimeout(r, 50 + Math.floor(Math.random() * 250)); });
+              base = Math.max(base + 1, reg.maxId() - added.length);
+              continue;
+            }
+            failed.push('line ' + rows[i].line + ' — ' + (e && e.message ? e.message : 'write failed'));
+            break;
+          }
+        }
       }
       busy(false);
 
@@ -34015,6 +34581,7 @@ function showModal(opts) {
       var _onThemeMq = function () {
         if (themeMode() !== 'auto') return;
         applyThemeAttribute(themeModeIsLight('auto'));
+        if (!S) return; /* the sign-in screen only needs the colours */
         try { renderDash(); renderRisks(); } catch (e) { warn(e); }
       };
       if (_themeMq.addEventListener) _themeMq.addEventListener('change', _onThemeMq); else if (_themeMq.addListener) _themeMq.addListener(_onThemeMq);
@@ -36437,6 +37004,10 @@ function showModal(opts) {
     if (e.target.closest('[data-change-action]')) return;
     var el = e.target.closest('[data-action]');
     if (!el) return;
+    /* 1.241.0: the console's own buttons wait for the registers, for the
+       same reason as App.go() above. The sign-in, set-up and loading
+       screens sit outside #appShell, so their buttons still work. */
+    if (!S && el.closest('#appShell')) return;
     var fn = resolvePath(el.dataset.action);
     if (!fn) return;
     if (el.tagName === 'A') e.preventDefault();
@@ -36445,8 +37016,13 @@ function showModal(opts) {
        yet, or an <a> — disabled has no effect on anchors). Still just
        UX: see the READONLY comment near the top of this file. */
     if (READONLY && isMutatingAction(el.dataset.action)) { toast('Read-only access — ask a practitioner to make this change.'); return; }
+    /* About to change something: check which numbers SharePoint holds
+       now, in the background, so a new record takes the next free one
+       even if another window saved since this one opened (1.245.0). */
+    if (S && Store && Store.syncIdsSoon && (isMutatingAction(el.dataset.action) || HIDE_ACTIONS.has(String(el.dataset.action).slice(4)))) Store.syncIdsSoon();
     runAction(fn, el.dataset.id);
   });
+  window.addEventListener('focus', function () { if (S && Store && Store.syncIdsSoon) Store.syncIdsSoon(); });
 
   /* mousedown, not click — search results must select before the
      search input's blur handler closes the results dropdown */
@@ -36460,6 +37036,8 @@ function showModal(opts) {
   document.addEventListener('change', function (e) {
     var el = e.target.closest('[data-change-action]');
     if (!el) return;
+    /* The console's controls exist, hidden, before its data has loaded. */
+    if (!S && el.closest('#appShell')) return;
     var fn = resolvePath(el.dataset.changeAction);
     if (!fn) return;
     if (READONLY && isMutatingAction(el.dataset.changeAction)) { toast('Read-only access — ask a practitioner to make this change.'); return; }

@@ -1405,8 +1405,11 @@ window.CHECK_CONTROLS = {
   'ca-sif': ['A.8.2', 'A.8.5'],
   'ca-tou': ['A.5.10'],
   'ca-cas': ['A.5.23'],
-  'email-spf': ['A.5.14', 'A.8.20'],
-  'email-dmarc': ['A.5.14', 'A.8.20'],
+  /* Email authentication is information transfer (A.5.14), not network
+     security: A.8.20 was mapped here until 1.246.0, so two passing email
+     checks suggested A.8.20 Implemented (MineGuard, 6 Dec 2026). */
+  'email-spf': ['A.5.14'],
+  'email-dmarc': ['A.5.14'],
   'email-dkim': ['A.5.14', 'A.8.24'],
   'app-credentials': ['A.5.17', 'A.8.24'],
   'mail-forwarding': ['A.5.14', 'A.8.12'],
@@ -2403,6 +2406,14 @@ window.DemoStore = (function () {
     logActivity: async function () { persist(); },
     setEntitlement: async function (fw, enabled) { S.entitlements[fw] = enabled; persist(); },
     setSetting: async function (key, value) { S.settings[key] = value; persist(); },
+    /* One browser's demo: there is no other window's SharePoint to read. */
+    syncIds: async function () { return {}; },
+    syncIdsSoon: function () { },
+    idFloor: function () { return 0; },
+    idFloors: function () { return {}; },
+    renumberRecord: async function (key, rec, newId) { rec.id = newId; persist(); },
+    relinkActionUpdate: async function (u, actionId) { u.action = actionId; persist(); },
+    relinkTicketLink: async function (l, actionId) { l.action = actionId; persist(); },
     listDocuments: async function () { return (S.documents || []).slice(); },
     uploadDocument: async function () { throw new Error("Demo mode has no real tenant to store files in — sign in to a real tenant to use Documents."); },
     uploadBackup: async function () { throw new Error("Demo mode has no SharePoint to back up to — the backup was downloaded instead."); },
@@ -2455,6 +2466,8 @@ window.DemoStore = (function () {
     updateAnswer: async function () { persist(); },
     deleteAnswer: async function (a) { S.answers = (S.answers || []).filter(function (x) { return x !== a; }); persist(); },
     updateObjective: async function () { persist(); },
+    deleteObjective: async function (o) { S.objectives = (S.objectives || []).filter(function (x) { return x !== o; }); persist(); },
+    rowVersions: async function () { return { records: [], unreadable: [], total: 0, demo: true }; },
     addCalendarItem: async function (c) { S.calendar.push(c); persist(); },
     updateCalendarItem: async function () { persist(); },
     appendAudit: async function (entry) {
@@ -3697,25 +3710,178 @@ window.SpStore = (function () {
     return 'The ' + name + ' entry is ' + n + ' characters long, but SharePoint only accepts up to ' + TEXT_LIMIT +
       ' characters here. Shorten it and try again.';
   }
+  /* A message the person can act on: shown as "Not saved" and not sent
+     to Compliance365 as an error alert (see warn() in app.js). */
+  function userError(message) { var e = new Error(message); e.userFacing = true; return e; }
+  /* An action title past SharePoint's 255 characters (one Checkpoint
+     built, or a pasted audit finding) is cut at a word and the full
+     wording kept in the notes, so the action is still saved (lib
+     fitActionTitle, 1.244.0). */
+  function fitTitleOf(a) {
+    var L = window.CheckpointLib;
+    if (!L || !L.fitActionTitle) return;
+    var f = L.fitActionTitle(a.title, a.evidence);
+    if (f.cut) { a.title = f.title; a.evidence = f.notes; }
+  }
   function checkTextLimits(k, fields) {
     var cols = oneLineColumns(k);
     for (var name in fields) {
       var v = fields[name];
-      if (cols[name] && typeof v === 'string' && v.length > TEXT_LIMIT) throw new Error(tooLongMessage(name, v));
+      if (!cols[name] || typeof v !== 'string' || v.length <= TEXT_LIMIT) continue;
+      /* A long Microsoft 365 link usually fits once its viewer and
+         tracking settings are dropped (lib.js shortenDocLink). The
+         shorter link is what gets saved. */
+      if (/^https?:\/\//i.test(v) && window.CheckpointLib && window.CheckpointLib.shortenDocLink) {
+        var short = window.CheckpointLib.shortenDocLink(v);
+        if (short.length <= TEXT_LIMIT) { fields[name] = short; continue; }
+      }
+      throw userError(tooLongMessage(name, v));
     }
   }
+  /* ── Two windows at once (1.245.0) ──────────────────────────────
+     Each window holds the registers it loaded when it opened. A second
+     window (another tab, browser, or an AI agent's browser) can save in
+     between, so nothing here trusts that copy alone:
+     - a new record's ID is checked against SharePoint just before it is
+       saved, and is never saved twice (ID_LISTS, checkIdFree);
+     - the next number counts the highest SharePoint holds (idFloors),
+       read before saving and in the background;
+     - a row update sends only the fields this window changed since it
+       last read or wrote that row (rawBase), never its whole old copy;
+     - a setting is merged with what is there now (setSetting). */
+  /* register -> list, and whether the list's Title holds the ID */
+  var ID_LISTS = {
+    risks: { list: 'Risks' }, opportunities: { list: 'Risks' }, actions: { list: 'Actions' },
+    actionUpdates: { list: 'ActionUpdates', titleIsId: true }, auditRequests: { list: 'AuditRequests' },
+    vendors: { list: 'Vendors' }, aiSystems: { list: 'AISystems' }, audits: { list: 'Audits', titleIsId: true },
+    incidents: { list: 'Incidents' }, reviews: { list: 'Reviews', titleIsId: true }, objectives: { list: 'Objectives' },
+    answers: { list: 'Answers' }, assets: { list: 'Assets' }, legal: { list: 'LegalRegister' },
+    ropa: { list: 'ProcessingActivities' }, privacyRequests: { list: 'PrivacyRequests' }, calendar: { list: 'Calendar' },
+    training: { list: 'Training', titleIsId: true, bulk: true }, attestations: { list: 'Attestations', titleIsId: true, bulk: true }
+  };
+  var GUARDED_LISTS = {};
+  Object.keys(ID_LISTS).forEach(function (k) { if (!ID_LISTS[k].bulk) GUARDED_LISTS[ID_LISTS[k].list] = true; });
+  var idFloors = {};
+  async function readRefIds(k) {
+    var rows = await Graph.gAll('/sites/' + siteId + '/lists/' + lists[k] + '/items?$select=id&$expand=fields($select=RefId)&$top=999', provisionOpts);
+    var ids = rows.map(function (i) { return i.fields && i.fields.RefId; }).filter(Boolean);
+    window.CheckpointLib.idFloorsFrom(ids, idFloors);
+    return ids;
+  }
+  /* e.idTaken lets a caller adding many rows (a CSV import) take the
+     next free number and carry on (1.249.0). readRefIds() has already
+     raised this window's floor above every number SharePoint holds. */
+  function idTakenError(id) {
+    var e = userError(id + ' is already in use: another Checkpoint window or person saved a record with that number since this window opened. Nothing was saved. Try again and Checkpoint will use the next free number.');
+    e.idTaken = id;
+    return e;
+  }
+  async function checkIdFree(k, ids) {
+    var held = await readRefIds(k);
+    var taken = (ids || []).filter(function (id) { return held.indexOf(id) !== -1; });
+    if (taken.length) throw idTakenError(taken[0]);
+  }
+  /* Two windows can both find a number free and both save it in the same
+     moment (two CSV imports at once did, 1.249.0). After saving, the row
+     SharePoint created first keeps the number; the later one is taken
+     back out before anything else refers to it, and the caller is told
+     the number was taken. A read that fails leaves the row in place. */
+  async function settleIdRace(k, refId, itemId) {
+    var rows;
+    try { rows = await Graph.gAll('/sites/' + siteId + '/lists/' + lists[k] + '/items?$select=id&$expand=fields($select=RefId)&$top=999', provisionOpts); }
+    catch (e) { return; }
+    window.CheckpointLib.idFloorsFrom(rows.map(function (i) { return i.fields && i.fields.RefId; }).filter(Boolean), idFloors);
+    if (!window.CheckpointLib.refIdRaceLost(rows, refId, itemId)) return;
+    try { await Graph.g('/sites/' + siteId + '/lists/' + lists[k] + '/items/' + itemId, { method: 'DELETE', scopes: CONFIG.scopesProvision }); }
+    catch (e) { return; }
+    delete rawBase[k + '|' + itemId];
+    throw idTakenError(refId);
+  }
+  var _syncSoonAt = 0;
+  /* last fields read from, or written to, each row: 'List|itemId' */
+  var rawBase = {};
   async function addItem(k, fields) {
     checkTextLimits(k, fields);
+    if (fields.RefId && GUARDED_LISTS[k]) await checkIdFree(k, [fields.RefId]);
     var j = await Graph.g('/sites/' + siteId + '/lists/' + lists[k] + '/items', {
       method: 'POST', body: { fields: fields }, scopes: CONFIG.scopesProvision
     });
+    if (j && j.id != null) rawBase[k + '|' + j.id] = Object.assign({}, fields);
+    if (fields.RefId) window.CheckpointLib.idFloorsFrom([fields.RefId], idFloors);
+    if (fields.RefId && GUARDED_LISTS[k] && j && j.id != null) await settleIdRace(k, fields.RefId, j.id);
     return j.id;
   }
-  async function patchItem(k, itemId, fields) {
+  /* Reads the row as SharePoint holds it now and refuses the save when
+     a field this window is about to change was changed elsewhere since
+     this window read it (lib fieldConflicts, 1.246.0). A read that
+     fails for any reason but a missing row lets the save go ahead as
+     before, so a slow read never blocks work. */
+  /* A delete from a window that read the row before someone else
+     changed it is refused the same way (1.247.0): the other window's
+     change (a treatment added, a status moved on) would otherwise go
+     with the row, unseen. Compares the list's own columns only, not
+     SharePoint's bookkeeping fields. */
+  async function refuseStaleDelete(k, itemId, what) {
+    var base = rawBase[k + '|' + itemId];
+    if (!base) return;
+    var cols = ['Title'].concat((DEFS[k] || []).map(function (c) { return c.name; }));
+    var send = {};
+    cols.forEach(function (f) { if (Object.prototype.hasOwnProperty.call(base, f)) send[f] = base[f]; });
+    await refuseStaleWrite(k, itemId, base, send, what, 'deleted');
+  }
+  async function deleteRow(k, itemId, what) {
+    await refuseStaleDelete(k, itemId, what);
+    await Graph.g('/sites/' + siteId + '/lists/' + lists[k] + '/items/' + itemId, { method: 'DELETE', scopes: CONFIG.scopesProvision });
+    delete rawBase[k + '|' + itemId];
+  }
+  async function refuseStaleWrite(k, itemId, base, send, what, verb) {
+    if (!base || itemId == null) return;
+    var current;
+    try {
+      current = await Graph.g('/sites/' + siteId + '/lists/' + lists[k] + '/items/' + itemId + '/fields', { scopes: CONFIG.scopesProvision, retries: 1 });
+    } catch (e) {
+      if (e && e.status === 404) throw e;
+      return;
+    }
+    if (!current || typeof current !== 'object') return;
+    var clash = window.CheckpointLib.fieldConflicts(base, current, send);
+    if (!clash.length) return;
+    var err = userError((what || 'This record') + ' was changed in another window or by another person after this window opened (' + clash.join(', ') + '). Nothing was ' + (verb || 'saved') + '. Reload Checkpoint to see the latest, then make the change again.');
+    err.staleWindow = true; err.fields = clash;
+    throw err;
+  }
+  async function patchItem(k, itemId, fields, what) {
     checkTextLimits(k, fields);
+    var base = rawBase[k + '|' + itemId];
+    var send = window.CheckpointLib.changedFields(base, fields);
+    if (!Object.keys(send).length) return;
+    await refuseStaleWrite(k, itemId, base, send, what || (fields && (fields.RefId || fields.Title)) || null);
+    await writeFields(k, itemId, send);
+  }
+  async function writeFields(k, itemId, send) {
     await Graph.g('/sites/' + siteId + '/lists/' + lists[k] + '/items/' + itemId + '/fields', {
-      method: 'PATCH', body: fields, scopes: CONFIG.scopesProvision
+      method: 'PATCH', body: send, scopes: CONFIG.scopesProvision
     });
+    rawBase[k + '|' + itemId] = Object.assign({}, rawBase[k + '|' + itemId] || {}, send);
+  }
+  /* What was last read from, or written to, SharePoint for a control or
+     clause row, keyed by the in-memory object. See updateControl(). */
+  var rowBase = new WeakMap();
+  function controlRowFields(c) {
+    return { Applicable: !!c.app, Status: c.st, Owner: c.own || '', Justification: c.just || '', InclusionNote: c.incl || '', LastVerified: c.verified || '', EvidenceUrl: c.evidenceUrl || '', VerifiedBy: c.verifiedBy || '' };
+  }
+  function clauseRowFields(c) {
+    return { Status: c.st, Owner: c.own || '', LastVerified: c.verified || '', EvidenceUrl: c.evidenceUrl || '', VerifiedBy: c.verifiedBy || '', Requirements: JSON.stringify(c.reqs || {}) };
+  }
+  async function patchChanged(k, rec, fields) {
+    var send = window.CheckpointLib.changedFields(rowBase.get(rec), fields);
+    if (!Object.keys(send).length) return;
+    /* Checked against what this window last read for the row (rowBase),
+       in Checkpoint's own shape, not rawBase. */
+    await refuseStaleWrite(k, rec._sp, rowBase.get(rec), send, (rec.fw && rec.fw !== 'iso27001' ? rec.fw + ' ' : '') + (k === 'Clauses' ? 'Clause ' : '') + rec.id);
+    checkTextLimits(k, send);
+    await writeFields(k, rec._sp, send);
+    rowBase.set(rec, Object.assign({}, rowBase.get(rec) || {}, send));
   }
   /* Rows the load can reuse: set by a self-heal that read a whole list
      and changed nothing in it. Taken once, so a later load reads fresh. */
@@ -3871,6 +4037,8 @@ window.SpStore = (function () {
     kind: 'sharepoint',
     /* Test-only: the list keys load() reads (test/sharepoint-load-speed). */
     _defs: DEFS,
+    /* Tests only: forget what each row last held, so the next update sends every field (as a row loaded with no base would). */
+    _forgetRowBases: function () { rawBase = {}; },
     /* Resolved Graph site id ("hostname,guid,guid") and SharePoint
        hostname for the site this tenant's lists live on — populated the
        moment resolveSite() first runs (load(), or either read-only probe
@@ -3891,6 +4059,14 @@ window.SpStore = (function () {
          sign-in. Controls and Clauses were just read by the self-heal
          above and are reused rather than fetched twice. */
       var got = await loadItems(['Risks', 'Actions', 'ActionUpdates', 'Controls', 'Clauses', 'Scans', 'Activity', 'Entitlements', 'Settings', 'Audits', 'Reviews', 'Objectives', 'Answers', 'Assets', 'LegalRegister', 'ProcessingActivities', 'PrivacyRequests', 'Calendar', 'AuditLog', 'Alerts', 'Vendors', 'AISystems', 'Attestations', 'Training', 'PolicyDrafts', 'Incidents', 'CheckDispositions', 'TicketLinks', 'AuditRequests']);
+      rawBase = {};
+      Object.keys(got).forEach(function (k) {
+        (got[k] || []).forEach(function (i) {
+          if (!i || i.id == null || !i.fields) return;
+          rawBase[k + '|' + i.id] = Object.assign({}, i.fields);
+          if (i.fields.RefId) window.CheckpointLib.idFloorsFrom([i.fields.RefId], idFloors);
+        });
+      });
       var riskItems = got.Risks;
       var actItems = got.Actions;
       var actUpdItems = got.ActionUpdates;
@@ -3951,11 +4127,15 @@ window.SpStore = (function () {
         }).sort(function (a, b) { return (a.date || '').localeCompare(b.date || ''); }),
         controls: ctlItems.map(function (i) {
           var f = i.fields;
-          return { _sp: i.id, id: f.Code, fw: f.Framework || 'iso27001', t: f.Title, app: !!f.Applicable, st: f.Status || 'Not started', own: f.Owner || '', map: f.MapsTo || '', just: f.Justification || '', incl: f.InclusionNote || '', verified: f.LastVerified || '', evidenceUrl: f.EvidenceUrl || '', verifiedBy: f.VerifiedBy || '' };
+          var c = { _sp: i.id, id: f.Code, fw: f.Framework || 'iso27001', t: f.Title, app: !!f.Applicable, st: f.Status || 'Not started', own: f.Owner || '', map: f.MapsTo || '', just: f.Justification || '', incl: f.InclusionNote || '', verified: f.LastVerified || '', evidenceUrl: f.EvidenceUrl || '', verifiedBy: f.VerifiedBy || '' };
+          rowBase.set(c, controlRowFields(c));
+          return c;
         }).sort(function (a, b) { return a.id.localeCompare(b.id, undefined, { numeric: true }); }),
         clauses: clauseItems.map(function (i) {
           var f = i.fields;
-          return { _sp: i.id, id: f.Code, fw: f.Framework || 'iso27001', t: f.Title, st: f.Status || 'Not started', own: f.Owner || '', verified: f.LastVerified || '', evidenceUrl: f.EvidenceUrl || '', verifiedBy: f.VerifiedBy || '', reqs: window.CheckpointLib.parseClauseConfirmations(f.Requirements) };
+          var cl = { _sp: i.id, id: f.Code, fw: f.Framework || 'iso27001', t: f.Title, st: f.Status || 'Not started', own: f.Owner || '', verified: f.LastVerified || '', evidenceUrl: f.EvidenceUrl || '', verifiedBy: f.VerifiedBy || '', reqs: window.CheckpointLib.parseClauseConfirmations(f.Requirements) };
+          rowBase.set(cl, clauseRowFields(cl));
+          return cl;
         }).sort(function (a, b) {
           /* Grouped by framework (FRAMEWORK_ORDER), then numerically by
              code — two frameworks' "4.1" must not interleave. */
@@ -4178,7 +4358,52 @@ window.SpStore = (function () {
         S.settings[f.SettingKey] = f.SettingValue;
         settingsRowId[f.SettingKey] = i.id;
       });
+      /* When each record was created, for the duplicate-ID repair. */
+      Object.keys(ID_LISTS).concat(['ticketLinks']).forEach(function (key) {
+        var listKey = key === 'ticketLinks' ? 'TicketLinks' : ID_LISTS[key].list;
+        var when = {};
+        (got[listKey] || []).forEach(function (i) { if (i && i.createdDateTime) when[i.id] = i.createdDateTime; });
+        (S[key] || []).forEach(function (r) { if (r && r._sp != null && when[r._sp]) r._created = when[r._sp]; });
+      });
       return S;
+    },
+    /* Reads which IDs SharePoint holds for these lists now, so the next
+       number counts records another window saved. */
+    syncIds: async function (keys) {
+      var ks = (keys || Object.keys(GUARDED_LISTS)).filter(function (k, i, a) { return lists[k] && a.indexOf(k) === i; });
+      await Promise.all(ks.map(function (k) { return readRefIds(k); }));
+      return Object.assign({}, idFloors);
+    },
+    /* The same, in the background, at most every 15 seconds: when a
+       person starts a change or comes back to the window. */
+    syncIdsSoon: function () {
+      if (!siteId || Date.now() - _syncSoonAt < 15000) return;
+      _syncSoonAt = Date.now();
+      Promise.all(['Risks', 'Actions', 'ActionUpdates'].filter(function (k) { return lists[k]; }).map(function (k) { return readRefIds(k).catch(function () { }); }));
+    },
+    idFloor: function (prefix) { return idFloors[prefix] || 0; },
+    idFloors: function () { return Object.assign({}, idFloors); },
+    ID_LISTS: ID_LISTS,
+    /* The duplicate-ID repair: gives a record a new ID. Checked free
+       first, so the repair can't make a new duplicate. */
+    renumberRecord: async function (key, rec, newId) {
+      var d = ID_LISTS[key];
+      if (!d || !rec || rec._sp == null) throw userError('This record can\'t be renumbered here.');
+      await checkIdFree(d.list, [newId]);
+      var f = { RefId: newId };
+      if (d.titleIsId) f.Title = newId;
+      await patchItem(d.list, rec._sp, f);
+      rec.id = newId;
+    },
+    /* Moves an update, or a ticket link, to the action it belongs to.
+       Updates are otherwise never changed; the audit log records this. */
+    relinkActionUpdate: async function (u, actionId) {
+      await patchItem('ActionUpdates', u._sp, { ActionRef: actionId });
+      u.action = actionId;
+    },
+    relinkTicketLink: async function (l, actionId) {
+      await patchItem('TicketLinks', l._sp, { ActionRef: actionId });
+      l.action = actionId;
     },
     addRisk: async function (r) {
       r._sp = await addItem('Risks', {
@@ -4213,9 +4438,10 @@ window.SpStore = (function () {
       });
     },
     deleteRisk: async function (r) {
-      await Graph.g('/sites/' + siteId + '/lists/' + lists.Risks + '/items/' + r._sp, { method: 'DELETE', scopes: CONFIG.scopesProvision });
+      await deleteRow('Risks', r._sp, r.id || r.name || null);
     },
     addAction: async function (a) {
+      fitTitleOf(a);
       a._sp = await addItem('Actions', {
         Title: a.title, RefId: a.id, RiskRef: a.risk, Control: a.control, Priority: a.pr,
         Owner: a.owner, DueDate: a.due, Status: a.status, Evidence: a.evidence || '', Source: a.src,
@@ -4231,6 +4457,7 @@ window.SpStore = (function () {
        CAPA fields (Correction/RootCause/Effectiveness*) persisted for
        nonconformities — see capaStatus() in lib.js. */
     updateAction: async function (a) {
+      fitTitleOf(a);
       await patchItem('Actions', a._sp, {
         Title: a.title, RiskRef: a.risk || '', Control: a.control || '', Priority: a.pr,
         Status: a.status, Evidence: a.evidence || '', Owner: a.owner, DueDate: a.due, Source: a.src || '',
@@ -4240,7 +4467,7 @@ window.SpStore = (function () {
       });
     },
     deleteAction: async function (a) {
-      await Graph.g('/sites/' + siteId + '/lists/' + lists.Actions + '/items/' + a._sp, { method: 'DELETE', scopes: CONFIG.scopesProvision });
+      await deleteRow('Actions', a._sp, a.id || a.name || null);
     },
     /* Append-only — no update/delete counterpart, same immutability the
        audit log already relies on for its own credibility. */
@@ -4272,11 +4499,17 @@ window.SpStore = (function () {
       }
       S.actionUpdates.push(u);
     },
+    /* Sends only the fields that changed since this row was last read
+       or written (rowBase), never the whole in-memory copy. A tab
+       opened before someone else edited a control used to write its
+       old owner and SoA note back over theirs on the next save, and the
+       posture scan saves every control it captures evidence for
+       (MineGuard, 6 Dec 2026, fixed in 1.235.0). */
     updateControl: async function (c) {
-      await patchItem('Controls', c._sp, { Applicable: c.app, Status: c.st, Owner: c.own, Justification: c.just || '', InclusionNote: c.incl || '', LastVerified: c.verified || '', EvidenceUrl: c.evidenceUrl || '', VerifiedBy: c.verifiedBy || '' });
+      await patchChanged('Controls', c, controlRowFields(c));
     },
     updateClause: async function (c) {
-      await patchItem('Clauses', c._sp, { Status: c.st, Owner: c.own, LastVerified: c.verified || '', EvidenceUrl: c.evidenceUrl || '', VerifiedBy: c.verifiedBy || '', Requirements: JSON.stringify(c.reqs || {}) });
+      await patchChanged('Clauses', c, clauseRowFields(c));
     },
     addScan: async function (sc) {
       sc._sp = await addItem('Scans', { Title: 'Scan ' + sc.date, ScanDate: sc.date, Score: sc.score, Detail: sc.detail || '' });
@@ -4380,10 +4613,38 @@ window.SpStore = (function () {
       }
     },
     setSetting: async function (key, value) {
+      var before = S.settings[key];
       S.settings[key] = value;
       _settingsCache = null;
       async function write() {
-        if (settingsRowId[key]) { await patchItem('Settings', settingsRowId[key], { SettingValue: value }); return; }
+        /* Read the row as it is now. Another window may have created it
+           (one row per setting, never a second) or changed it: keep
+           that change and apply only this window's (lib mergeSettingValue). */
+        var rowId = settingsRowId[key];
+        var fresh = null;
+        try {
+          if (rowId) fresh = await Graph.g('/sites/' + siteId + '/lists/' + lists.Settings + '/items/' + rowId + '?$expand=fields', provisionOpts);
+          else {
+            var rows = await Graph.gAll('/sites/' + siteId + '/lists/' + lists.Settings + '/items?$expand=fields&$top=999', provisionOpts);
+            fresh = rows.filter(function (i) { return i.fields && i.fields.SettingKey === key; }).pop() || null;
+            if (fresh) rowId = settingsRowId[key] = fresh.id;
+          }
+        } catch (e) { fresh = null; }
+        if (rowId) {
+          var base = rawBase['Settings|' + rowId];
+          var server = fresh && fresh.fields ? fresh.fields.SettingValue : undefined;
+          var send = value;
+          if (server !== undefined) {
+            /* What this window last knew: the row as read or written, or
+               (a row another window made) the value it held before. */
+            var known = base ? base.SettingValue : (before === window.DEFAULT_SETTINGS[key] ? undefined : before);
+            send = window.CheckpointLib.mergeSettingValue(known, server, value);
+            rawBase['Settings|' + rowId] = Object.assign({}, base || fresh.fields, { SettingValue: server });
+          }
+          if (send !== value) S.settings[key] = send;
+          await patchItem('Settings', rowId, { SettingValue: send });
+          return;
+        }
         settingsRowId[key] = await addItem('Settings', { Title: key, SettingKey: key, SettingValue: value });
       }
       try {
@@ -4518,6 +4779,7 @@ window.SpStore = (function () {
        with no record of which half. onProgress lets the caller show
        how far it got. */
     addAttestations: async function (rows, onProgress) {
+      await checkIdFree('Attestations', rows.map(function (a) { return a.id; }));
       for (var i = 0; i < rows.length; i++) {
         var a = rows[i];
         a._sp = await addItem('Attestations', {
@@ -4537,6 +4799,7 @@ window.SpStore = (function () {
       });
     },
     addTrainingAssignments: async function (rows, onProgress) {
+      await checkIdFree('Training', rows.map(function (t) { return t.id; }));
       for (var i = 0; i < rows.length; i++) {
         var t = rows[i];
         t._sp = await addItem('Training', {
@@ -4593,13 +4856,13 @@ window.SpStore = (function () {
     },
     updateAsset: async function (a) { await patchItem('Assets', a._sp, assetFields(a, false)); },
     deleteAsset: async function (a) {
-      await Graph.g('/sites/' + siteId + '/lists/' + lists.Assets + '/items/' + a._sp, { method: 'DELETE', scopes: CONFIG.scopesProvision });
+      await deleteRow('Assets', a._sp, a.id || a.name || null);
       S.assets = (S.assets || []).filter(function (x) { return x !== a; });
     },
     addRopa: async function (r) { r._sp = await addItem('ProcessingActivities', ropaFields(r, true)); S.ropa = S.ropa || []; S.ropa.push(r); },
     updateRopa: async function (r) { await patchItem('ProcessingActivities', r._sp, ropaFields(r, false)); },
     deleteRopa: async function (r) {
-      await Graph.g('/sites/' + siteId + '/lists/' + lists.ProcessingActivities + '/items/' + r._sp, { method: 'DELETE', scopes: CONFIG.scopesProvision });
+      await deleteRow('ProcessingActivities', r._sp, r.id || r.name || null);
       S.ropa = (S.ropa || []).filter(function (x) { return x !== r; });
     },
     addPrivacyRequest: async function (r) { r._sp = await addItem('PrivacyRequests', privacyRequestFields(r, true)); S.privacyRequests = S.privacyRequests || []; S.privacyRequests.push(r); },
@@ -4611,7 +4874,7 @@ window.SpStore = (function () {
     },
     updateLegal: async function (r) { await patchItem('LegalRegister', r._sp, legalFields(r, false)); },
     deleteLegal: async function (r) {
-      await Graph.g('/sites/' + siteId + '/lists/' + lists.LegalRegister + '/items/' + r._sp, { method: 'DELETE', scopes: CONFIG.scopesProvision });
+      await deleteRow('LegalRegister', r._sp, r.id || r.name || null);
       S.legal = (S.legal || []).filter(function (x) { return x !== r; });
     },
     addAnswer: async function (a) {
@@ -4623,7 +4886,7 @@ window.SpStore = (function () {
       await patchItem('Answers', a._sp, answerFields(a, false));
     },
     deleteAnswer: async function (a) {
-      await Graph.g('/sites/' + siteId + '/lists/' + lists.Answers + '/items/' + a._sp, { method: 'DELETE', scopes: CONFIG.scopesProvision });
+      await deleteRow('Answers', a._sp, a.id || a.name || null);
       S.answers = (S.answers || []).filter(function (x) { return x !== a; });
     },
     addObjective: async function (o) {
@@ -4632,6 +4895,54 @@ window.SpStore = (function () {
         Owner: o.owner, DueDate: o.due || '', Status: o.status || 'Not started', ProgressNotes: o.notes || '', Resources: o.resources || '', Cia: (o.cia || []).join(',')
       });
       S.objectives.push(o);
+    },
+    deleteObjective: async function (o) {
+      await deleteRow('Objectives', o._sp, o.id || o.name || null);
+      if (S) S.objectives = (S.objectives || []).filter(function (x) { return x !== o; });
+    },
+    /* SharePoint's saved versions of every control and clause row, for
+       "Changes with no audit entry" (lib unloggedFieldChanges, 1.246.0).
+       Read-only. Returns [{ key, kind, title, versions: [{ at, by,
+       fields }] }]; a row whose history can't be read is listed in
+       `unreadable`. onProgress(done, total) is optional. */
+    rowVersions: async function (state, onProgress) {
+      /* The records come from the caller (the window's own registers),
+         not this store's copy: MineGuard's 1.247.0 session had no copy
+         here and the check failed with "reading 'controls'" (1.248.0). */
+      if (typeof state === 'function') { onProgress = state; state = null; }
+      var src = state || S || {};
+      var jobs = [];
+      (src.controls || []).forEach(function (c) { if (c._sp) jobs.push({ list: 'Controls', id: c._sp, key: (c.fw || 'iso27001') + '|' + c.id, kind: 'Control', title: c.t || '' }); });
+      (src.clauses || []).forEach(function (c) { if (c._sp) jobs.push({ list: 'Clauses', id: c._sp, key: (c.fw && c.fw !== 'iso27001' ? c.fw + ' ' : '') + 'Clause ' + c.id, kind: 'Clause', title: c.t || '' }); });
+      var out = [], unreadable = [], next = 0, done = 0;
+      async function one(j) {
+        var base = '/sites/' + siteId + '/lists/' + lists[j.list] + '/items/' + j.id + '/versions';
+        var vs;
+        try { vs = await Graph.gAll(base + '?$expand=fields&$top=200', provisionOpts); }
+        catch (e) { if (e && e.status === 400) vs = await Graph.gAll(base + '?$top=200', provisionOpts); else throw e; }
+        for (var i = 0; i < vs.length; i++) {
+          if (!vs[i].fields && vs[i].id) {
+            try { vs[i].fields = await Graph.g(base + '/' + encodeURIComponent(vs[i].id) + '/fields', provisionOpts); } catch (e) { vs[i].fields = null; }
+          }
+        }
+        return vs.map(function (v) {
+          var by = v.lastModifiedBy && (v.lastModifiedBy.user || v.lastModifiedBy.application);
+          return { at: v.lastModifiedDateTime, by: by ? (by.displayName || by.email || '') : '', fields: v.fields || null };
+        });
+      }
+      async function worker() {
+        while (next < jobs.length) {
+          var j = jobs[next++];
+          try { out.push({ key: j.key, kind: j.kind, title: j.title, versions: await one(j) }); }
+          catch (e) { unreadable.push(j.key); }
+          done++;
+          if (onProgress) onProgress(done, jobs.length);
+        }
+      }
+      var pool = [];
+      for (var w = 0; w < Math.min(LOAD_CONCURRENCY, jobs.length); w++) pool.push(worker());
+      await Promise.all(pool);
+      return { records: out, unreadable: unreadable, total: jobs.length };
     },
     updateObjective: async function (o) {
       await patchItem('Objectives', o._sp, {
@@ -4690,6 +5001,17 @@ window.SpStore = (function () {
         if (cleared) {
           S._clearedPolicyDrafts = S._clearedPolicyDrafts.filter(function (d) { return d !== cleared; });
           existing = { _sp: cleared._sp, docName: cleared.docName };
+          S.policyDrafts.push(existing);
+        }
+      }
+      if (!existing) {
+        /* Another window may have saved this policy since this one
+           opened: update that row rather than add a second (1.245.0). */
+        var rows = await Graph.gAll('/sites/' + siteId + '/lists/' + lists.PolicyDrafts + '/items?$expand=fields&$top=999', provisionOpts);
+        var row = rows.filter(function (i) { return i.fields && i.fields.DocName === draft.docName; }).pop();
+        if (row) {
+          rawBase['PolicyDrafts|' + row.id] = Object.assign({}, row.fields);
+          existing = { _sp: row.id, docName: draft.docName };
           S.policyDrafts.push(existing);
         }
       }
