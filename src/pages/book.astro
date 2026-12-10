@@ -130,7 +130,7 @@ const API_URL = 'https://zzb9g575zh.execute-api.ap-southeast-2.amazonaws.com/Pro
       form.reset();
       ok.textContent = 'Your message has been sent. We\'ll reply within 1 business day.';
       ok.style.display = 'block';
-      if (typeof gtag === 'function') gtag('event', 'quick_message_submit', { page_location: window.location.href });
+      if (typeof window.c365Track === 'function') window.c365Track('quick_message_submit');
     }catch(e){
       console.error(e);
       err.textContent = 'Could not send right now. Please email info@compliance365.com.au or try again.';

@@ -102,6 +102,20 @@ const canonical = Astro.url?.href || 'https://www.compliance365.com.au/404';
     })();
   </script>
 
+  <!-- Reports the missing address and the page that linked to it, so the
+       broken links behind GA4's "Page not found" views can be found and
+       fixed (GA4: Reports → Engagement → Events → page_not_found).
+       c365Track is defined at the end of BaseLayout, so wait for load. -->
+  <script is:inline>
+    window.addEventListener('load', function () {
+      try {
+        var ref = '';
+        try { if (document.referrer) { var u = new URL(document.referrer); ref = (u.origin + u.pathname).slice(0, 200); } } catch (e) {}
+        if (typeof window.c365Track === 'function') window.c365Track('page_not_found', { missing_path: location.pathname.slice(0, 200), link_from: ref || '(none: typed, bookmark or app)' });
+      } catch (e) {}
+    });
+  </script>
+
   <section class="container" style="padding:72px 20px;">
     <div class="card" style="padding:28px;border-radius:16px;display:flex;gap:24px;align-items:stretch;flex-wrap:wrap;">
       <div style="flex:1 1 460px;min-width:280px;display:flex;flex-direction:column">
