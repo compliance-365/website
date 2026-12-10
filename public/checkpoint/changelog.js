@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.251.0',
+    date: '2026-12-11',
+    entries: [
+      'Fixed: uploading several documents at once, or double-clicking Upload, just as your Microsoft sign-in had run out could show \u201cSync issue: Interaction is currently in progress\u201d. Checkpoint now starts one sign-in only, and the other uploads wait for it. Nothing is half-saved: a file that had not started uploading is simply not uploaded, so add it again after signing in.',
+      'If another Checkpoint window or tab is already signing in, you now see \u201cNot saved: Another Checkpoint window is signing in. Finish that sign-in, then try again.\u201d instead of a sync fault, and no error alert is sent.'
+    ]
+  },
+  {
     version: '1.250.0',
     date: '2026-12-10',
     entries: [
