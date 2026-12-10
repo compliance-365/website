@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.250.0',
+    date: '2026-12-10',
+    entries: [
+      'Fixed: a script or browser assistant that called one of Checkpoint\u2019s buttons by name (for example \u201cAdd progress update\u201d) before your records had finished loading caused an error alert. Every button now does nothing until your records are in, then works as normal. No data was read, changed or lost.'
+    ]
+  },
+  {
     version: '1.249.0',
     date: '2026-12-09',
     entries: [
