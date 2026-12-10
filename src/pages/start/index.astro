@@ -44,6 +44,8 @@ const live = isSelfServeLive();
               value: Number(totals.total || 0),
               items: (d.items || []).map(function (i) { return { item_id: (i.price_id || ''), item_name: (i.product && i.product.name) || i.price_name || '' }; })
             });
+            /* A trial sign-up is also a lead, counted with the others. */
+            if (typeof window.c365Lead === 'function') window.c365Lead('checkpoint_trial', { currency: d.currency_code || 'AUD' });
           } else if (ev.name === 'checkout.closed' && !done) {
             track('checkout_closed');
           }

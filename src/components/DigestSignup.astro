@@ -117,7 +117,7 @@ const formId = `digest-form-${Math.random().toString(36).slice(2, 7)}`;
       // ...) so it can be marked a conversion and imported into Google
       // Ads — a successful subscribe here was the one exception.
       try {
-        if (typeof gtag === 'function') gtag('event', 'newsletter_signup', { source: source, page_location: window.location.href });
+        if (typeof window.c365Track === 'function') window.c365Track('newsletter_signup', { source: source });
       } catch (_) {}
     } catch (_) {
       btn.disabled = false;

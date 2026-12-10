@@ -17,7 +17,12 @@ compete with them.
 ## 1. Conversion tracking (do this before spending)
 
 A sent enquiry form fires the GA4 event **`generate_lead`** with the
-parameters `form=ad_landing`, `framework` and `company_size`. Two more events
+parameters `lead_source=ad_landing`, `form=ad_landing`, `framework` and
+`company_size`. Since 10 Dec 2026 every other lead on the site fires the same
+`generate_lead`, once, with `lead_source` set to `contact_form`,
+`quick_message`, `checklist`, `posture_scan`, `free_roadmap` or
+`checkpoint_trial` (BaseLayout `c365Lead`). Register `lead_source` as an
+event-scoped custom dimension in GA4 to split the count. Two more events
 show where people drop out of the form:
 
 - `lp_form_start`: the visitor clicked into the form.

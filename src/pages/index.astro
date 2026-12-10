@@ -1184,15 +1184,17 @@ const faqLd = {
       input.removeAttribute('aria-invalid');
       btn.disabled = true; btn.textContent = 'Sending…';
       try {
-        const w = window as unknown as { c365LeadTouch?: () => unknown; gtag?: (...a: unknown[]) => void };
+        const w = window as unknown as { c365LeadTouch?: () => unknown; c365Track?: (n: string, p?: object) => void; c365Lead?: (s: string, p: object, done: () => void) => void };
         const res = await fetch(SUBSCRIBE_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, org: '', framework: 'Not specified', source: 'home-starter-pack', page: location.pathname, touch: typeof w.c365LeadTouch === 'function' ? w.c365LeadTouch() : null }),
         });
         if (!res.ok) throw new Error('Non-200');
-        if (typeof w.gtag === 'function') w.gtag('event', 'free_roadmap_signup', { framework: 'Not specified', page_location: location.href });
-        location.href = '/thank-you/';
+        if (typeof w.c365Track === 'function') w.c365Track('free_roadmap_signup', { framework: 'Not specified' });
+        // The page changes straight away, so wait (up to 600ms) for the lead to send.
+        if (typeof w.c365Lead === 'function') w.c365Lead('free_roadmap', { framework: 'Not specified' }, () => { location.href = '/thank-you/'; });
+        else location.href = '/thank-you/';
       } catch {
         btn.disabled = false; btn.textContent = 'Send it to me';
         if (note) note.innerHTML = 'Something went wrong. Please try again or email <a href="mailto:info@compliance365.com.au" style="color:#F0A97F">info@compliance365.com.au</a>.';

@@ -190,8 +190,11 @@ const pageDesc  = 'Free compliance starter pack — interactive ISO 27001 and Es
 
         if (!res.ok) throw new Error('Non-200');
 
-        if (typeof gtag === 'function') gtag('event', 'free_roadmap_signup', { framework, page_location: window.location.href });
-        window.location.href = '/thank-you/';
+        const w = window as unknown as { c365Track?: (n: string, p?: object) => void; c365Lead?: (s: string, p: object, done: () => void) => void };
+        if (typeof w.c365Track === 'function') w.c365Track('free_roadmap_signup', { framework });
+        // The page changes straight away, so wait (up to 600ms) for the lead to send.
+        if (typeof w.c365Lead === 'function') w.c365Lead('free_roadmap', { framework }, () => { window.location.href = '/thank-you/'; });
+        else window.location.href = '/thank-you/';
       } catch (_) {
         if (btn) { btn.disabled = false; btn.textContent = 'Send me the starter pack →'; }
         if (errorEl) errorEl.style.display = 'block';

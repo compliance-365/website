@@ -877,7 +877,50 @@ const ldJson = JSON.stringify({ "@context": "https://schema.org", "@graph": full
      visitor waits on. The lead sits under "lead" so a sign-up endpoint
      not yet updated for HubSpot rejects it (no top-level email) instead
      of emailing it as a new subscriber. */
+  /* One lead = one GA4 generate_lead, whatever form it came from, so
+     GA4 and Google Ads count every enquiry the same way. lead_source
+     says which (contact_form, quick_message, checklist, posture_scan,
+     ad_landing, free_roadmap, checkpoint_trial); register it in GA4 as
+     an event-scoped custom dimension to break the count down. Fired at
+     most once per source per page, so a double click or a retry is not
+     two leads. done() runs once the event is sent (or after 600ms), for
+     forms that leave the page straight afterwards. */
+  var leadsSent = {};
+  window.c365Lead = function (source, params, done) {
+    var finished = false;
+    var finish = function () { if (!finished) { finished = true; if (typeof done === 'function') done(); } };
+    try {
+      var src = String(source || 'other');
+      if (!leadsSent[src]) {
+        leadsSent[src] = true;
+        var p = {};
+        var extra = params || {};
+        for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k) && extra[k] !== undefined && extra[k] !== '') p[k] = extra[k];
+        p.lead_source = src;
+        if (typeof done === 'function') p.event_callback = finish;
+        window.c365Track('generate_lead', p);
+      }
+    } catch (e) { /* never get in the way of the form */ }
+    if (typeof done === 'function') setTimeout(finish, 600); else finished = true;
+  };
+  window.c365LeadType = function (form) {
+    var f = String(form || '');
+    if (/^contact form/i.test(f)) return 'contact_form';
+    if (/^quick message/i.test(f)) return 'quick_message';
+    if (/^posture scan/i.test(f)) return 'posture_scan';
+    if (/^ad landing/i.test(f)) return 'ad_landing';
+    if (/checklist|readiness check/i.test(f)) return 'checklist';
+    return 'other';
+  };
   window.c365SendLead = function (lead) {
+    /* The GA4 lead goes first and doesn't depend on the email: the form
+       has already been sent by the time this runs. Our own test
+       enquiries (an @compliance365.com.au address) are not counted. */
+    try {
+      if (!/@compliance365\.com\.au\s*$/i.test(String((lead && lead.email) || ''))) {
+        window.c365Lead((lead && lead.leadType) || window.c365LeadType(lead && lead.form), (lead && lead.track) || { form_name: String((lead && lead.form) || '').slice(0, 60) });
+      }
+    } catch (e) { /* never get in the way of the form */ }
     try {
       var email = String((lead && lead.email) || '').trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || /@compliance365\.com\.au$/i.test(email)) return;

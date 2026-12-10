@@ -318,8 +318,7 @@ const year = new Date().getFullYear();
         })
       });
       if (!res.ok) throw new Error('Request failed: ' + res.status);
-      if (typeof window.c365SendLead === 'function') window.c365SendLead({ email: email, name: name, company: company, form: 'Ad landing: ' + framework, subject: 'Quote request: ' + framework, message: details });
-      track('generate_lead', { form: 'ad_landing', framework: framework, company_size: val('lpSize'), approach: val('lpApproach') });
+      if (typeof window.c365SendLead === 'function') window.c365SendLead({ email: email, name: name, company: company, form: 'Ad landing: ' + framework, subject: 'Quote request: ' + framework, message: details, leadType: 'ad_landing', track: { form: 'ad_landing', framework: framework, company_size: val('lpSize'), approach: val('lpApproach') } });
 
       document.getElementById('lpFormWrap').hidden = true;
       var done = document.getElementById('lpDone');

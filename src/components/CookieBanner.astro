@@ -73,7 +73,19 @@ const base = import.meta.env.BASE_URL || '/';
     if (window.__gaLoaded) return;
     window.__gaLoaded = true;
     window.gtag('js', new Date());
-    window.gtag('config', GA_ID, { anonymize_ip: true });
+    /* Our own visits shouldn't count as visitors or leads. Open any page
+       once with ?internal=1 (and ?internal=0 to undo) and every event
+       from this browser carries traffic_type=internal, which GA4's
+       internal traffic filter drops. Works from any network, unlike an
+       IP address rule. */
+    var cfg = { anonymize_ip: true };
+    try {
+      var iq = new URLSearchParams(location.search).get('internal');
+      if (iq === '1') localStorage.setItem('c365Internal', '1');
+      else if (iq === '0') localStorage.removeItem('c365Internal');
+      if (localStorage.getItem('c365Internal') === '1') cfg.traffic_type = 'internal';
+    } catch (e) { /* storage blocked: counted as a normal visit */ }
+    window.gtag('config', GA_ID, cfg);
     afterLoad(function () {
       var s = document.createElement('script');
       s.async = true;
