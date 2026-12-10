@@ -34564,6 +34564,34 @@ function showModal(opts) {
     }
   };
 
+  /* 1.250.0: every App.* handler is safe to call before the records
+     have loaded. The menu and buttons are hidden behind the sign-in,
+     set-up and loading screens, and 1.241.0 stops clicks there, but a
+     script, the browser console or an AI agent can still call a handler
+     by name (MineGuard, 10 Dec 2026: App.addActionUpdate "Cannot read
+     properties of null (reading 'actions')"). Until S has loaded there
+     is nothing for a handler to read or change, so a call that fails
+     only because S is still empty does nothing. Handlers the sign-in and
+     set-up screens need keep working, and any other error still shows. */
+  (function guardAppBeforeLoad() {
+    function notLoadedError(e) {
+      return !S && e instanceof TypeError && /Cannot read propert(?:y|ies) of (?:null|undefined)/.test(String(e.message));
+    }
+    Object.keys(App).forEach(function (name) {
+      var fn = App[name];
+      if (typeof fn !== 'function') return;
+      App[name] = function () {
+        var out;
+        try { out = fn.apply(this, arguments); }
+        catch (e) { if (notLoadedError(e)) return undefined; throw e; }
+        if (out && typeof out.then === 'function') {
+          return out.then(function (v) { return v; }, function (e) { if (notLoadedError(e)) return undefined; throw e; });
+        }
+        return out;
+      };
+    });
+  })();
+
   /* ================= boot ================= */
   /* Applies (or removes) the light-theme attribute plus its one
      non-CSS-token side effect (the browser-chrome theme-color meta
