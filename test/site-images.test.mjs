@@ -38,3 +38,13 @@ test('link-preview cards fit long titles instead of cutting them mid-sentence', 
   assert.match(og, /fontSize: titleSize/);
   assert.match(og, /lastIndexOf\(' '\)/, 'clamp cuts at a word boundary');
 });
+
+test('email signature logo is a small hosted PNG at a fixed address', () => {
+  // Email signatures link this file by URL (Gmail, Apollo and Outlook strip
+  // embedded data: images). Keep the path stable: sent emails point at it.
+  const buf = readFileSync(new URL('../public/assets/email/c365-logo-112.png', import.meta.url));
+  assert.equal(buf.toString('ascii', 1, 4), 'PNG');
+  assert.equal(buf.readUInt32BE(16), 112, 'width is 2x the 56px display size');
+  assert.equal(buf.readUInt32BE(20), 112);
+  assert.ok(buf.length < 20 * 1024, 'small enough that mail clients load it quickly');
+});
