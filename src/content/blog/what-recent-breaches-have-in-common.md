@@ -1,7 +1,7 @@
 ---
 title: "What Recent Australian Data Breaches Have in Common: Five Questions for Your Own Business"
 seoTitle: "What Recent Australian Breaches Have in Common"
-description: "Many recent Australian data breaches involved a supplier, a legacy or test system, or access that was never reviewed. Five practical questions to ask about your own business."
+description: "Many recent Australian breaches involved a supplier, a legacy system or old access. Five practical questions to ask about your own business."
 date: 2026-12-10
 author: "Compliance365"
 tags: ["Data breach", "Supplier risk", "Incident response", "ISO 27001", "Essential Eight"]
