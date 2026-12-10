@@ -17,13 +17,61 @@ const minutes = c.time.replace(' min', ' minutes');
   <li>About {minutes}</li>
   <li>Free PDF report</li>
 </ul>
+<!-- Question 1, answered right here in the hero (Clarity, 8 Dec 2026:
+     most visitors to a checklist never clicked Start). The buttons press
+     the real question's buttons below, then move on to question 2, so
+     there is one set of answers and the scoring is unchanged. Filled in
+     by the script from the page's first question; without script the
+     Start link still works. -->
+<div class="cls-q1" hidden>
+  <p class="cls-q1-n">Question 1 of {c.questions}</p>
+  <p class="cls-q1-label"></p>
+  <div class="cls-q1-opts" role="group" aria-label="Your answer to question 1"></div>
+</div>
 <div class="cls-ctas">
   <a href="#stage-2" class="btn-hdk-primary cls-start">Start the assessment →</a>
 </div>
+
+<script>
+  const box = document.querySelector<HTMLElement>('.cls-q1');
+  const first = document.querySelector<HTMLElement>('#stage-2 .question.field');
+  const label = first?.querySelector('.q-label')?.textContent?.trim();
+  const opts = first ? Array.from(first.querySelectorAll<HTMLButtonElement>('.opt')) : [];
+  if (box && first && label && opts.length) {
+    box.querySelector('.cls-q1-label')!.textContent = label;
+    const wrap = box.querySelector('.cls-q1-opts')!;
+    opts.forEach((real) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cls-q1-opt';
+      b.textContent = (real.textContent || '').trim();
+      b.addEventListener('click', () => {
+        real.click();
+        const fields = document.querySelectorAll<HTMLElement>('#stage-2 .question.field');
+        const next = fields[1] || first;
+        next.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const nextBtn = next.querySelector<HTMLButtonElement>('.opt');
+        if (nextBtn) setTimeout(() => nextBtn.focus({ preventScroll: true }), 400);
+      });
+      wrap.appendChild(b);
+    });
+    box.hidden = false;
+    const start = document.querySelector<HTMLElement>('.cls-start');
+    if (start) { start.textContent = 'Or see all the questions ↓'; start.className = 'cls-start cls-start-link'; }
+  }
+</script>
 
 <style>
   .cls-meta { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin: 1.25rem 0 0; padding: 0; }
   .cls-meta li { display: flex; align-items: center; gap: .5rem; margin: 0; color: #FAF7F1; font-size: .9rem; font-weight: 600; font-family: Manrope, system-ui, sans-serif; }
   .cls-meta li::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #BE4A1E; }
   .cls-ctas { margin-top: 1.75rem; }
+  .cls-q1 { margin-top: 1.5rem; max-width: 640px; background: #FAF7F1; color: #0B0B0C; border-radius: 14px; padding: 1.1rem 1.25rem 1.25rem; }
+  .cls-q1-n { margin: 0 0 .35rem; font: 700 11px/1.4 Manrope, system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #A63A12; }
+  .cls-q1-label { margin: 0 0 .9rem; font-weight: 600; line-height: 1.5; color: #0B0B0C; }
+  .cls-q1-opts { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .cls-q1-opts :global(.cls-q1-opt) { padding: 9px 22px; border: 2px solid #C8C3B8; background: #fff; color: #0B0B0C; border-radius: 8px; cursor: pointer; font: 700 .9rem Manrope, system-ui, sans-serif; }
+  .cls-q1-opts :global(.cls-q1-opt:hover), .cls-q1-opts :global(.cls-q1-opt:focus-visible) { border-color: #BE4A1E; }
+  .cls-q1:not([hidden]) + .cls-ctas { margin-top: 1rem; }
+  :global(.cls-start-link) { color: #F0A97F; font-weight: 700; font-size: .9rem; text-decoration: none; border-bottom: 1px solid rgba(240,169,127,.5); }
 </style>
