@@ -88,7 +88,14 @@ window.Graph = (function () {
     if (opts.silent) req.prompt = 'none';
     else if (opts.selectAccount !== false) req.prompt = 'select_account';
     if (hint && (opts.silent || opts.selectAccount === false)) req.loginHint = hint;
-    await msalApp.loginRedirect(req);
+    if (redirectStarted) return;
+    redirectStarted = true;
+    try { await msalApp.loginRedirect(req); }
+    catch (e) {
+      redirectStarted = false;
+      if (isInteractionInProgress(e)) return; /* a sign-in is already under way */
+      throw e;
+    }
   }
   function lastLoginHint() { try { return localStorage.getItem('cpLoginHint') || ''; } catch (e) { return ''; } }
   function rememberLogin() {
@@ -125,10 +132,41 @@ window.Graph = (function () {
     try {
       return (await msalApp.acquireTokenSilent({ scopes: scopes, account: account })).accessToken;
     } catch (e) {
-      /* full-page redirect — the caller's promise chain is abandoned when
-         the browser navigates away, same caveat as signIn() above */
-      await msalApp.acquireTokenRedirect({ scopes: scopes });
+      return redirectForToken(scopes);
     }
+  }
+
+  /* Only one sign-in redirect may run at a time. Several calls can need a
+     fresh token together (a few files uploading at once, a double click),
+     and MSAL refuses a second redirect while the first is in progress
+     ("interaction_in_progress"). So the first call starts the redirect and
+     every later call in this page simply waits: the page is about to
+     navigate away, so those calls are abandoned with it, and none of them
+     goes on to send a request with no token. If another browser tab is
+     already signing in, the call stops with a plain message instead (shown
+     as "Not saved", not as a sync fault, and not reported as an error). */
+  var redirectStarted = false;
+  function signInBusyError() {
+    var err = new Error('Another Checkpoint window is signing in. Finish that sign-in, then try again.');
+    err.userFacing = true; err.code = 'sign_in_in_progress';
+    return err;
+  }
+  function isInteractionInProgress(e) {
+    return !!e && (e.errorCode === 'interaction_in_progress' || /interaction_in_progress/.test(String(e.message || '')));
+  }
+  async function redirectForToken(scopes) {
+    /* full-page redirect — the caller's promise chain is abandoned when
+       the browser navigates away, same caveat as signIn() above */
+    if (redirectStarted) return new Promise(function () {});
+    redirectStarted = true;
+    try {
+      await msalApp.acquireTokenRedirect({ scopes: scopes });
+    } catch (e) {
+      redirectStarted = false;
+      if (isInteractionInProgress(e)) throw signInBusyError();
+      throw e;
+    }
+    return new Promise(function () {});
   }
 
   /* Graph permissions actually granted to this app in this tenant, read
@@ -2661,7 +2699,9 @@ window.Graph = (function () {
       fetchWithGraphRetry: fetchWithGraphRetry,
       GRAPH_MAX_RETRIES: GRAPH_MAX_RETRIES,
       collectPages: collectPages,
-      encodeSharingUrl: encodeSharingUrl
+      encodeSharingUrl: encodeSharingUrl,
+      token: token,
+      setMsalForTest: function (m, acc) { msalApp = m; account = acc || null; redirectStarted = false; }
     }
   };
 })();
