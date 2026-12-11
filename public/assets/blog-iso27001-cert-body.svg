@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+  <title id="title">Choosing a certification body</title>
+  <desc id="desc">Card-style graphic for the guide "Choosing a certification body" with pills for Audit days, Three-year cost and Dates.</desc>
+  <rect width="1200" height="630" fill="#F5F0E8"/>
+  <g transform="translate(80,80)">
+    <circle cx="22" cy="20" r="18" fill="#BE4A1E"/>
+    <path d="M15 20l5 5 8-10" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="50" y="24" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="26" font-weight="700" fill="#0B0B0C">Compliance365</text>
+  </g>
+  <g transform="translate(80,140)">
+    <rect width="1040" height="360" rx="28" ry="28" fill="#FFFFFF" stroke="rgba(15,23,42,0.04)"/>
+    <text x="40" y="80" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="44" font-weight="700" fill="#0B0B0C">Choosing a certification body</text>
+    <line x1="40" y1="110" x2="1000" y2="110" stroke="#F5F0E8" stroke-width="3" stroke-linecap="round"/>
+    <text x="40" y="190" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="30" font-weight="600" fill="#BE4A1E">Accreditation</text>
+    <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="22" font-weight="600" fill="#0B0B0C">
+      <rect x="40" y="250" width="200" height="48" rx="24" fill="#F5F0E8"/><text x="140" y="281" text-anchor="middle">Audit days</text>
+      <rect x="260" y="250" width="220" height="48" rx="24" fill="#F5F0E8"/><text x="370" y="281" text-anchor="middle">Three-year cost</text>
+      <rect x="500" y="250" width="220" height="48" rx="24" fill="#F5F0E8"/><text x="610" y="281" text-anchor="middle">Dates</text>
+    </g>
+  </g>
+</svg>
