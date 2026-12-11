@@ -1,5 +1,5 @@
 ---
-import { VARIANT, AU_ORIGIN } from '../data/site.js';
+import { VARIANT, AU_ORIGIN, INTL_ORIGIN } from '../data/site.js';
 import org from '../../content/globals/footer.json';
 /* On the international site (www.compliance365.io) only the country
    pages exist, so the menu links straight to their .com.au pages. */
@@ -159,6 +159,18 @@ import { LINKEDIN_PAGE, FACEBOOK_PAGE } from '../data/social.js';
         <li><a href={base + 'security/'}>Security &amp; architecture</a></li>
         <li><a href={base + 'contact/'}>Contact</a></li>
       </ul>
+      {VARIANT !== 'intl' && (
+        <>
+          <h3 class="col-heading" style="margin-top:1.5rem;">Outside Australia?</h3>
+          <ul class="link-list">
+            <li><a href={INTL_ORIGIN + '/uk/'} hreflang="en-GB">United Kingdom</a></li>
+            <li><a href={INTL_ORIGIN + '/us/'} hreflang="en-US">United States</a></li>
+            <li><a href={INTL_ORIGIN + '/sg/'} hreflang="en-SG">Singapore</a></li>
+            <li><a href={INTL_ORIGIN + '/nz/'} hreflang="en-NZ">New Zealand</a></li>
+            <li><a href={INTL_ORIGIN + '/ae/'} hreflang="en-AE">United Arab Emirates</a></li>
+          </ul>
+        </>
+      )}
     </nav>
 
     <!-- Get started CTA -->

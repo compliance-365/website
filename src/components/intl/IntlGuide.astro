@@ -1,0 +1,89 @@
+---
+/* A text guide for one country on www.compliance365.io. Copy lives in
+   src/data/intl-guides.js. Same look as the other country guides. */
+import Base from '../../layouts/BaseLayout.astro';
+import Header from '../Header.astro';
+import Footer from '../Footer.astro';
+import CinematicBackground from '../CinematicBackground.astro';
+import { AU_ORIGIN, INTL_ORIGIN, REGIONS } from '../../data/site.js';
+
+const { slug, guide: g } = Astro.props;
+const ctaUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled';
+const url = `${INTL_ORIGIN}/${slug}/`;
+const region = REGIONS[g.region];
+const linkFor = (h) => (h.startsWith('/') ? h : `${AU_ORIGIN}/${h}`);
+const articleLd = {
+  '@type': 'Article', headline: g.title, description: g.description, url, inLanguage: region.hreflang,
+  author: { '@id': `${AU_ORIGIN}/#org` }, publisher: { '@id': `${AU_ORIGIN}/#org` },
+  datePublished: '2026-12-11', dateModified: '2026-12-11',
+};
+const faqLd = { '@type': 'FAQPage', mainEntity: g.faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) };
+---
+<Base title={g.title} description={g.description} schema={[articleLd, faqLd]}
+  breadcrumbs={[
+    { name: 'Compliance365', url: `${INTL_ORIGIN}/` },
+    { name: g.regionName, url: `${INTL_ORIGIN}/${g.region}/` },
+    { name: g.title, url },
+  ]}>
+  <Header />
+  <main id="main-content" tabindex="-1">
+  <section class="svc-hero">
+    <CinematicBackground static />
+    <div class="svc-hero-inner" style="grid-template-columns:1fr;max-width:920px;">
+      <div class="svc-hero-copy">
+        <p class="eyebrow">{g.eyebrow}</p>
+        <h1>{g.h1}<em>{g.h1em}</em></h1>
+        <p class="section-lead">{g.lead}</p>
+        <div class="hero-ctas">
+          <a href={ctaUrl} class="btn-hdk-primary" target="_blank" rel="noopener">Book a 30-min call</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="background:#FAF7F1;">
+    <div class="container ig-wrap">
+      {g.sections.map((s) => (
+        <>
+          <h2 class="ig-h2">{s.h}</h2>
+          {s.body.map((p) => <p class="ig-p">{p}</p>)}
+        </>
+      ))}
+
+      <h2 class="ig-h2">Common questions</h2>
+      <div class="ig-faq">
+        {g.faq.map((f, i) => (<details open={i === 0}><summary>{f.q}</summary><p>{f.a}</p></details>))}
+      </div>
+
+      <div class="ig-next">
+        <div>
+          <h3>Want to know where you stand?</h3>
+          <p>A 30-minute call tells you which scheme your buyers mean, and how much of it you already have in place.</p>
+          <p class="ig-rel">{g.related.map((r, i) => (<>{i > 0 && ' · '}<a href={linkFor(r.href)}>{r.name}</a></>))}</p>
+        </div>
+        <a class="btn-hdk-primary" href={ctaUrl} target="_blank" rel="noopener">Book a 30-min call</a>
+      </div>
+      <p class="ig-note">General guidance, not legal advice. Check the current rules with the regulator or your buyer. Last reviewed {g.reviewed}.</p>
+    </div>
+  </section>
+  </main>
+  <Footer />
+
+  <style>
+    .ig-wrap { max-width: 820px; }
+    .ig-h2 { margin: 2.2rem 0 .8rem; }
+    .ig-h2:first-child { margin-top: 0; }
+    .ig-p { font-size: 1rem; line-height: 1.75; color: #2A2724; margin: 0 0 1rem; }
+    .ig-faq { display: grid; gap: .6rem; }
+    .ig-faq details { background: #fff; border: 1px solid #E8E1D5; border-radius: 12px; padding: 1rem 1.2rem; }
+    .ig-faq summary { cursor: pointer; font-weight: 800; }
+    .ig-faq p { margin: .6rem 0 0; font-size: .92rem; line-height: 1.65; color: #4A4740; }
+    .ig-next { margin-top: 2rem; display: grid; grid-template-columns: 1fr auto; gap: 1.5rem; align-items: center; background: #0B0B0C; color: #FAF7F1; border-radius: 16px; padding: 1.5rem 1.75rem; }
+    .ig-next h3 { margin: 0 0 .3rem; color: #FAF7F1; }
+    .ig-next p { margin: 0; color: rgba(250,247,241,.75); font-size: .92rem; line-height: 1.6; }
+    .ig-rel { margin-top: .6rem !important; font-size: .85rem !important; }
+    .ig-rel a { color: #F0A97F; }
+    .ig-note { font-size: .8rem; color: #6B6860; margin-top: 1.25rem; }
+    @media (max-width: 900px) { .ig-next { grid-template-columns: 1fr; } }
+  </style>
+</Base>

@@ -54,6 +54,9 @@ export const INTL_GUIDES = [
   { region: 'uk', page: 'cyber-essentials-microsoft-365' },
   { region: 'uk', page: 'cyber-essentials-checker' },
   { region: 'us', page: 'iso-42001-microsoft' },
+  { region: 'sg', page: 'iso-27001-pdpa-cyber-trust' },
+  { region: 'nz', page: 'iso-27001-privacy-act-2020-nzism' },
+  { region: 'uk', page: 'iso-27001-or-cyber-essentials' },
 ];
 export const INTL_PATHS = [...HUB_PATHS, ...INTL_GUIDES.map((g) => `/${g.region}/${g.page}/`)];
 export const isIntlPath = (path) => INTL_PATHS.includes(path);

@@ -9,6 +9,8 @@ import { VARIANT, INTL_GUIDES } from '../../data/site.js';
 import CyberEssentialsGuide from '../../components/intl/CyberEssentialsGuide.astro';
 import CyberEssentialsChecker from '../../components/intl/CyberEssentialsChecker.astro';
 import Iso42001Microsoft from '../../components/intl/Iso42001Microsoft.astro';
+import IntlGuide from '../../components/intl/IntlGuide.astro';
+import { INTL_GUIDE_COPY } from '../../data/intl-guides.js';
 
 const PAGES = {
   'uk/cyber-essentials-microsoft-365': CyberEssentialsGuide,
@@ -22,7 +24,9 @@ export function getStaticPaths() {
 }
 
 const { region, page } = Astro.params;
-const Page = PAGES[`${region}/${page}`];
-if (!Page) throw new Error(`No component for /${region}/${page}/: add it to PAGES in src/pages/[region]/[page].astro`);
+const slug = `${region}/${page}`;
+const Page = PAGES[slug];
+const guide = INTL_GUIDE_COPY[slug];
+if (!Page && !guide) throw new Error(`No component for /${region}/${page}/: add it to PAGES in src/pages/[region]/[page].astro`);
 ---
-<Page />
+{Page ? <Page /> : <IntlGuide slug={slug} guide={guide} />}
