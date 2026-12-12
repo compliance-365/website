@@ -59,7 +59,7 @@ describe('the client saves it, the console syncs and shows it', () => {
     assert.match(owner, /i\.fields\.SettingKey === 'progressSnapshot'/);
     assert.match(owner, /if \(summary\.progress\) \{\n\s+c\.progress = summary\.progress;/);
     assert.match(owner, /\{ name: 'Progress', text: \{ allowMultipleLines: true \} \}/);
-    assert.match(owner, /'BlockedReason', 'Progress', 'ProgressHistory'\]/);
+    assert.match(owner, /'BlockedReason', 'Progress', 'ProgressHistory', 'LastAttempted'\]/);
     assert.match(owner, /Progress: c\.progress \? JSON\.stringify\(c\.progress\) : ''/);
   });
   test('the client panel shows it', () => {

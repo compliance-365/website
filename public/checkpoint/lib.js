@@ -7030,7 +7030,7 @@
        setup-health report (lambda/report-error.js health branch) — it
        arrives whether or not anyone has synced this client, so either
        source is enough to know something. */
-    if (!input.lastSynced && !input.lastSeen) return { color: 'unknown', reason: 'Never synced — no health data available' };
+    if (!input.lastSynced && !input.lastSeen && !input.syncError) return { color: 'unknown', reason: 'Never synced — no health data available' };
     if (input.syncError) return { color: 'red', reason: 'Sync error: ' + input.syncError };
     if (input.setupStatus === 'failing') return { color: 'red', reason: 'Setup problem: ' + (input.setupReason || 'see the client\'s Setup health') };
     if (input.entitlementStatus === 'expired') return { color: 'red', reason: 'Activation expired' };
@@ -7083,7 +7083,9 @@
       else queue.push(c);
     });
     queue.sort(function (a, b) {
-      var as = String(a.lastSynced || ''), bs = String(b.lastSynced || '');
+      /* by last ATTEMPT (falling back to last success on older rows), so a client
+         that keeps failing goes to the back instead of first in every run */
+      var as = String(a.lastAttempted || a.lastSynced || ''), bs = String(b.lastAttempted || b.lastSynced || '');
       /* Never-synced sorts ahead of everything, then oldest first.
          Ties broken by name so the order is stable between runs
          rather than depending on however the list arrived. */
@@ -7117,6 +7119,214 @@
       complete: !stoppedEarly && !failed,
       message: parts.join(' · ')
     };
+  }
+
+  /* ── Owner console at scale (1.253.0) ──────────────────────────────
+     Four pieces of pure logic behind the owner console's changes for a
+     long client roster. They live here so they are tested, and so the
+     console and its tests can never disagree about what they mean. */
+
+  /* 1. Reading a SharePoint list safely. A plain page-follower has no
+     way to stop: a list that has grown very large (error reports are
+     the one that only ever grows) is read in full on every load, and a
+     nextLink that repeats would never end. This stops at a row cap or a
+     page cap, stops if a link repeats, and SAYS it stopped so the
+     console can tell the person the view is not complete. */
+  var OWNER_LIST_MAX_ROWS = 20000;
+  var OWNER_LIST_MAX_PAGES = 400;
+  async function collectPagesCapped(firstUrl, fetchPage, opts) {
+    opts = opts || {};
+    var maxRows = opts.maxRows > 0 ? opts.maxRows : OWNER_LIST_MAX_ROWS;
+    var maxPages = opts.maxPages > 0 ? opts.maxPages : OWNER_LIST_MAX_PAGES;
+    var rows = [], url = firstUrl, pages = 0, seen = {}, truncated = false, reason = '';
+    while (url) {
+      if (seen[url]) { truncated = true; reason = 'repeat'; break; }
+      if (pages >= maxPages) { truncated = true; reason = 'pages'; break; }
+      seen[url] = true;
+      var j = await fetchPage(url);
+      pages++;
+      var batch = (j && j.value) || [];
+      for (var i = 0; i < batch.length; i++) rows.push(batch[i]);
+      var next = (j && j['@odata.nextLink']) || null;
+      if (rows.length >= maxRows) {
+        if (next || rows.length > maxRows) { truncated = true; reason = 'rows'; }
+        rows = rows.slice(0, maxRows);
+        break;
+      }
+      url = next;
+    }
+    return { rows: rows, truncated: truncated, reason: reason, pages: pages };
+  }
+
+  /* Error reports that may be tidied away: ones already acknowledged
+     and older than the keep period. Unread old ones are never touched;
+     they are counted so the console can say they were left. The keep
+     period is a setting with this default (it matches the 90 days
+     promised for error reports), not a rule baked into the screen. */
+  var ERROR_REPORT_KEEP_DAYS = 90;
+  function errorReportsToTrim(reports, today, keepDays) {
+    var keep = keepDays > 0 ? keepDays : ERROR_REPORT_KEEP_DAYS;
+    var out = { trim: [], unreadOld: 0, keepDays: keep };
+    (reports || []).forEach(function (r) {
+      var d = r && String(r.reportedAt || '').slice(0, 10);
+      if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+      if (daysBetweenDateStr(d, today) <= keep) return;
+      if (r.acknowledged) out.trim.push(r); else out.unreadOld++;
+    });
+    return out;
+  }
+
+  /* 2. When a client was last ATTEMPTED and when it last SUCCEEDED.
+     Before 1.253.0 a failed sync stamped "last synced" as if it had
+     worked, so a client that had not synced for a month could look
+     fresh. Now a success sets both times and a failure sets only the
+     attempt. A row that was already failing under the old behaviour
+     has no recorded attempt time; its "last synced" is really the
+     failed attempt, so it is read that way and its last success is
+     reported as not recorded rather than guessed. */
+  function agoText(days) {
+    if (days == null) return '';
+    if (days <= 0) return 'today';
+    if (days === 1) return 'yesterday';
+    return days + ' days ago';
+  }
+  function syncStatusFor(c, today) {
+    c = c || {};
+    var err = String(c.syncError || '');
+    var attempted = String(c.lastAttempted || ''), ok = String(c.lastSynced || '');
+    var legacyFail = !!err && !attempted;
+    if (legacyFail) { attempted = ok; ok = ''; }
+    if (!attempted) attempted = ok;
+    var dayOf = function (iso) { return iso ? daysBetweenDateStr(String(iso).slice(0, 10), today) : null; };
+    var okDays = dayOf(ok), attDays = dayOf(attempted);
+    var state = err ? 'failed' : (ok ? 'ok' : 'never');
+    var lines = [];
+    if (ok) lines.push('Last succeeded ' + agoText(okDays));
+    else if (legacyFail) lines.push('Last success not recorded');
+    else lines.push('Never synced');
+    if (err) lines.push('Last attempt ' + agoText(attDays) + ' failed');
+    return {
+      state: state, failed: !!err, error: err,
+      attemptedAt: attempted, succeededAt: ok, attemptedDays: attDays, succeededDays: okDays,
+      succeededUnknown: legacyFail, lines: lines
+    };
+  }
+
+  /* 3. Roster search, filter, sort and paging. Takes plain records (one
+     per client, built by the console from the same health, renewal and
+     sync functions the rest of the console uses) and returns one page. */
+  var ROSTER_PAGE_SIZES = [25, 50, 100];
+  var ROSTER_HEALTH_RANK = { red: 0, amber: 1, unknown: 2, green: 3 };
+  function rosterView(rows, opts) {
+    opts = opts || {};
+    var list = (Array.isArray(rows) ? rows : []).filter(function (r) { return r && typeof r === 'object'; });
+    var tokens = String(opts.query || '').toLowerCase().split(/\s+/).filter(Boolean);
+    var status = String(opts.status || ''), health = String(opts.health || '');
+    var matched = list.filter(function (r) {
+      if (status && r.status !== status) return false;
+      if (health === 'failed') { if (!r.syncFailed) return false; }
+      else if (health && r.healthColor !== health) return false;
+      if (!tokens.length) return true;
+      var hay = [r.name, r.tenantId, r.contactName, r.contactEmail, r.status, (r.modules || []).join(' ')].join(' ').toLowerCase();
+      return tokens.every(function (t) { return hay.indexOf(t) !== -1; });
+    });
+    var sort = String(opts.sort || 'name'), dir = opts.dir === 'desc' ? -1 : 1;
+    var keyOf = {
+      name: function (r) { return String(r.name || '').toLowerCase(); },
+      health: function (r) { var k = ROSTER_HEALTH_RANK[r.healthColor]; return k == null ? 2 : k; },
+      readiness: function (r) { return typeof r.readiness === 'number' ? r.readiness : null; },
+      renewal: function (r) { return typeof r.renewalDays === 'number' ? r.renewalDays : null; },
+      lastsync: function (r) { return r.succeededAt ? String(r.succeededAt) : ''; }
+    }[sort] || null;
+    if (!keyOf) { sort = 'name'; keyOf = function (r) { return String(r.name || '').toLowerCase(); }; }
+    matched = matched.slice().sort(function (a, b) {
+      var ka = keyOf(a), kb = keyOf(b);
+      /* A client with no value (no renewal on file, no readiness yet)
+         always sorts last, in either direction, rather than looking
+         like the best or the worst. */
+      if (ka === null && kb !== null) return 1;
+      if (ka !== null && kb === null) return -1;
+      if (ka !== kb && ka !== null) return (ka < kb ? -1 : 1) * dir;
+      return String(a.name || '').toLowerCase() < String(b.name || '').toLowerCase() ? -1 : String(a.name || '').toLowerCase() > String(b.name || '').toLowerCase() ? 1 : 0;
+    });
+    var pageSize = ROSTER_PAGE_SIZES.indexOf(opts.pageSize) !== -1 ? opts.pageSize : ROSTER_PAGE_SIZES[0];
+    var pageCount = Math.max(1, Math.ceil(matched.length / pageSize));
+    var page = Math.min(Math.max(1, parseInt(opts.page, 10) || 1), pageCount);
+    var start = (page - 1) * pageSize;
+    return {
+      rows: matched.slice(start, start + pageSize), total: list.length, matched: matched.length,
+      page: page, pageCount: pageCount, pageSize: pageSize, sort: sort, dir: dir === -1 ? 'desc' : 'asc',
+      from: matched.length ? start + 1 : 0, to: Math.min(matched.length, start + pageSize)
+    };
+  }
+
+  /* 4. The single "needs attention" list. One row per thing to do,
+     drawn from the same facts the rest of the console already shows:
+     overdue payments, renewals, failing or old syncs, clients who have
+     gone quiet, and unread error reports. The thresholds are settings
+     with these defaults (the quiet period matches the weekly email). */
+  var ATTENTION_DEFAULTS = { renewalDays: 60, quietDays: 14, staleSyncDays: 30 };
+  var ATTENTION_KINDS = ['payment', 'renewal', 'sync', 'error', 'quiet'];
+  var ATTENTION_KIND_LABEL = { payment: 'Payments', renewal: 'Renewals', sync: 'Sync', error: 'Errors', quiet: 'Gone quiet' };
+  function buildAttentionItems(input, opts) {
+    input = input || {};
+    var o = {};
+    ['renewalDays', 'quietDays', 'staleSyncDays'].forEach(function (k) { o[k] = opts && opts[k] > 0 ? opts[k] : ATTENTION_DEFAULTS[k]; });
+    var withPayments = !(opts && opts.payments === false), withErrors = !(opts && opts.errors === false);
+    var today = input.today;
+    var items = [];
+    var add = function (kind, level, c, text) { items.push({ kind: kind, level: level, clientId: c.id || '', name: c.name || c.tenantId || 'Unnamed client', text: text }); };
+    var plural = function (n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); };
+    var byTenant = {};
+    (input.clients || []).forEach(function (c) {
+      if (!c) return;
+      byTenant[String(c.tenantId || '').toLowerCase()] = c;
+      var licensed = c.renewalDays != null && c.renewalDays >= 0;
+      if (withPayments && c.paymentOverdue) add('payment', 'red', c, 'Payment overdue' + (c.paymentDays ? ' by ' + plural(c.paymentDays, 'day') : ''));
+      if (c.renewalDays != null && !c.renewed) {
+        var trial = c.entType === 'demo';
+        if (c.renewalDays < 0) add('renewal', 'red', c, (trial ? 'Trial' : 'Activation') + ' ended ' + plural(-c.renewalDays, 'day') + ' ago');
+        else if (c.renewalDays <= 30) add('renewal', 'red', c, (trial ? 'Trial ends' : 'Renews') + ' in ' + plural(c.renewalDays, 'day') + (trial ? '' : ', not yet renewed'));
+        else if (c.renewalDays <= o.renewalDays) add('renewal', 'amber', c, (trial ? 'Trial ends' : 'Renews') + ' in ' + plural(c.renewalDays, 'day') + (trial ? '' : ', not yet renewed'));
+      }
+      var s = c.sync || {};
+      if (s.failed) add('sync', 'red', c, 'Sync is failing: ' + s.error + '. ' + (s.succeededUnknown ? 'The last successful sync was not recorded.' : s.succeededAt ? 'The last successful sync was ' + agoText(s.succeededDays) + '.' : 'It has never synced successfully.'));
+      else if (licensed && s.state === 'never') add('sync', 'amber', c, 'Never synced');
+      else if (s.state === 'ok' && s.succeededDays != null && s.succeededDays > o.staleSyncDays) add('sync', 'amber', c, 'Last synced ' + plural(s.succeededDays, 'day') + ' ago, so the figures here are out of date');
+      if (licensed) {
+        if (!c.lastSeen) add('quiet', 'amber', c, 'Has not opened Checkpoint since it was set up');
+        else {
+          var idle = daysBetweenDateStr(String(c.lastSeen).slice(0, 10), today);
+          if (idle >= o.quietDays) add('quiet', 'amber', c, 'Last opened ' + plural(idle, 'day') + ' ago');
+        }
+      }
+    });
+    if (withErrors) {
+      var groups = {};
+      (input.errors || []).forEach(function (e) {
+        if (!e || e.acknowledged) return;
+        var key = String(e.tenantId || '').toLowerCase() || ('name:' + String(e.clientName || ''));
+        var g = groups[key] || (groups[key] = { tenantId: e.tenantId, clientName: e.clientName, n: 0, latest: null });
+        g.n++;
+        if (!g.latest || String(e.reportedAt || '') > String(g.latest.reportedAt || '')) g.latest = e;
+      });
+      Object.keys(groups).forEach(function (k) {
+        var g = groups[k], c = byTenant[String(g.tenantId || '').toLowerCase()] || { id: '', name: g.clientName || g.tenantId };
+        add('error', 'amber', c, plural(g.n, 'unread error report') + '. Latest: ' + String(g.latest.message || '').slice(0, 120));
+      });
+    }
+    var kindRank = {}; ATTENTION_KINDS.forEach(function (k, i) { kindRank[k] = i; });
+    items.sort(function (a, b) {
+      if (a.level !== b.level) return a.level === 'red' ? -1 : 1;
+      if (a.kind !== b.kind) return kindRank[a.kind] - kindRank[b.kind];
+      return String(a.name).toLowerCase() < String(b.name).toLowerCase() ? -1 : String(a.name).toLowerCase() > String(b.name).toLowerCase() ? 1 : 0;
+    });
+    var counts = { total: items.length, red: 0, clients: 0 };
+    ATTENTION_KINDS.forEach(function (k) { counts[k] = 0; });
+    var who = {};
+    items.forEach(function (i) { counts[i.kind]++; if (i.level === 'red') counts.red++; who[i.clientId || i.name] = true; });
+    counts.clients = Object.keys(who).length;
+    return { items: items, counts: counts, settings: o };
   }
 
   /* Ranks upsell candidates across a partner's whole client roster —
@@ -17662,7 +17872,7 @@
       var c = {
         _sp: id, name: name, tenantId: tenantId, sitePath: '', status: row[2] === 'prospect' ? 'Prospect' : row[2] === 'trial' ? 'Trial' : 'Active',
         contactName: contact, contactEmail: first + '@' + slug(name) + '.example', notes: '',
-        modules: [], lastSynced: '', lastSyncedBy: '', onboarded: false, score: null, lastScanDate: '',
+        modules: [], lastSynced: '', lastAttempted: '', lastSyncedBy: '', onboarded: false, score: null, lastScanDate: '',
         readinessByFw: {}, appVersion: '', driftAlerts: 0, syncError: '', nextBestModule: '', nextBestModulePct: null,
         scoreHistory: [], packSentAt: '', progress: null, progressHistory: [], headcount: headcount, locations: headcount > 150 ? 3 : headcount > 60 ? 2 : 1,
         scopeNotes: '', rolesConfiguredAt: '', lastActivationFileJson: '', lastActivationFileName: '', blocked: false, blockedAt: '', blockedReason: '',
@@ -17691,7 +17901,7 @@
       c.lastScanDate = day(-(prof.act ? Math.min(prof.act, 40) : int(1, 6)));
       c.driftAlerts = certified ? int(0, 1) : (prof.behind > 2 || prof.moved > 20 ? int(1, 3) : int(0, 1));
       c.scoreHistory = [{ date: day(-60), score: Math.max(20, c.score - int(6, 14)) }, { date: day(-30), score: Math.max(20, c.score - int(1, 6)) }, { date: day(-syncAge), score: c.score }];
-      if (prof.syncError) { c.syncError = prof.syncError; c.lastSynced = day(-1) + 'T02:14:00.000Z'; }
+      if (prof.syncError) { c.syncError = prof.syncError; c.lastAttempted = day(-1) + 'T02:14:00.000Z'; c.lastSynced = day(-9) + 'T02:10:00.000Z'; }
 
       var pathSteps = steps.map(function (s, k) { return { label: s.label, phase: s.phase, done: k < done }; });
       var clauseRows = function (frac) {
@@ -18530,7 +18740,7 @@
     entitlementAnnualValue: entitlementAnnualValue, isAgreedPrice: isAgreedPrice, moduleRevenueShares: moduleRevenueShares, computePaymentStatus: computePaymentStatus,
     computeNextBestModule: computeNextBestModule, computeClientHealth: computeClientHealth,
     rankUpsellOpportunities: rankUpsellOpportunities,
-    syncAllQueue: syncAllQueue, syncAllSummary: syncAllSummary,
+    syncAllQueue: syncAllQueue, syncAllSummary: syncAllSummary, collectPagesCapped: collectPagesCapped, errorReportsToTrim: errorReportsToTrim, ERROR_REPORT_KEEP_DAYS: ERROR_REPORT_KEEP_DAYS, OWNER_LIST_MAX_ROWS: OWNER_LIST_MAX_ROWS, syncStatusFor: syncStatusFor, rosterView: rosterView, ROSTER_PAGE_SIZES: ROSTER_PAGE_SIZES, buildAttentionItems: buildAttentionItems, ATTENTION_DEFAULTS: ATTENTION_DEFAULTS, ATTENTION_KINDS: ATTENTION_KINDS, ATTENTION_KIND_LABEL: ATTENTION_KIND_LABEL,
     daysBetweenDateStr: daysBetweenDateStr, normalizeEntitlementType: normalizeEntitlementType,
     addMonthsToDateStr: addMonthsToDateStr, isValidTenantIdentifier: isValidTenantIdentifier,
     findDuplicateTenantClient: findDuplicateTenantClient, buildClientIssuancePlan: buildClientIssuancePlan,

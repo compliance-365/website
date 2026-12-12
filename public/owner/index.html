@@ -40,6 +40,13 @@
 body.msp-mode [data-full-only]{display:none!important}
 .msp-only{display:none}
 body.msp-mode .msp-only{display:block}
+.roster-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.roster-tools input[type=search]{min-width:280px;flex:1 1 280px}
+.attn-chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.attn-chips .chip{cursor:pointer;border:1px solid var(--line);background:transparent;color:var(--paper-dim);font-family:inherit}
+.attn-chips .chip.on{color:var(--paper);border-color:var(--gold)}
+.load-notice{margin:14px 30px 0;padding:10px 14px;border:1px solid var(--warn);border-radius:var(--r-xs);font-size:12.5px;color:var(--paper)}
+.load-notice[hidden]{display:none}
 .demo-badge{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--gold-light);border:1px solid var(--gold);border-radius:999px;padding:4px 10px}
 /* Phones (1.228.0): the header, the summary pills and the two-column
    dashboard were wider than the screen, so "Back to client console" sat
@@ -50,6 +57,8 @@ body.msp-mode .msp-only{display:block}
   .owner-top{flex-wrap:wrap;padding:12px 16px;gap:10px}
   .owner-tabs{padding:10px 16px 0}
   #healthSummaryCard{padding:12px 16px 0!important}
+  .load-notice{margin:12px 16px 0}
+  .roster-tools input[type=search]{min-width:0;flex-basis:100%}
   #appShell .dash-2{grid-template-columns:minmax(0,1fr)}
   #appShell .card{overflow-x:auto;min-width:0}
 }
@@ -137,9 +146,11 @@ body.msp-mode .msp-only{display:block}
        renderHealthSummaryCard() in owner.js) so it never disagrees
        with the full strip. -->
   <div style="padding:14px 30px 0;display:flex;gap:10px;flex-wrap:wrap" id="healthSummaryCard"></div>
+  <div class="load-notice" id="loadNotice" role="alert" hidden></div>
 
   <nav class="owner-tabs" aria-label="Owner console views">
     <button class="owner-tab on" data-ov="dashboard" aria-current="page">Dashboard</button>
+    <button class="owner-tab" data-ov="attention">Needs attention<span id="attentionBadge" class="chip sev-Critical" style="margin-left:6px;display:none"></span></button>
     <button class="owner-tab" data-ov="delivery">Delivery</button>
     <button class="owner-tab" data-ov="roster">Roster</button>
     <button class="owner-tab" data-ov="newclient" data-full-only>+ New client</button>
@@ -155,6 +166,11 @@ body.msp-mode .msp-only{display:block}
   <section class="view on" id="ov-dashboard">
     <div class="vhead"><div class="rule"></div><h1>Dashboard</h1><p data-full-only>The single view for "what needs my attention today" — clients at churn risk, the strongest upsell signals, and renewals coming up soon. Every number here is the same computation the Roster, Revenue, Renewals, Module matrix and Client health tabs already make individually; this just puts what's actionable in one place instead of five.</p><p class="msp-only">What needs your attention today across every client you look after: who is off track, who is ready for another framework, and whose subscription renews soon. Each number comes from the client's own Checkpoint at its last sync.</p></div>
     <div id="ownerDashboardWrap"></div>
+  </section>
+
+  <section class="view" id="ov-attention">
+    <div class="vhead"><div class="rule"></div><h1>Needs attention</h1><p>Everything that wants a decision, in one list: overdue payments, renewals coming up, syncs that are failing or out of date, clients who have gone quiet, and unread error reports. Red items need action now. Open a client to deal with it; the list updates as you do.</p></div>
+    <div id="attentionWrap"><p class="src">Loading…</p></div>
   </section>
 
   <section class="view" id="ov-delivery">
@@ -180,12 +196,30 @@ body.msp-mode .msp-only{display:block}
       <button class="btn ghost" data-action="OwnerApp.partnerRefresh">Refresh</button>
     </div>
     <div class="card" id="partnerSyncAllBar" hidden style="margin-bottom:18px;font-size:12.5px"></div>
+    <div class="roster-tools" id="rosterTools" role="search" aria-label="Find clients">
+      <input type="search" class="mini" id="rosterSearch" placeholder="Search name, tenant, contact or module" aria-label="Search clients" data-input-action="OwnerApp.rosterSearch" autocomplete="off">
+      <select class="mini" id="rosterStatus" aria-label="Filter by status" data-change-action="OwnerApp.rosterStatus">
+        <option value="">All statuses</option><option>Prospect</option><option>Trial</option><option>Active</option><option>Expired</option><option>Churned</option>
+      </select>
+      <select class="mini" id="rosterHealth" aria-label="Filter by health" data-change-action="OwnerApp.rosterHealth">
+        <option value="">All health</option><option value="red">Red</option><option value="amber">Amber</option><option value="green">Green</option><option value="unknown">Not yet known</option><option value="failed">Sync failing</option>
+      </select>
+      <label class="src" for="rosterSort">Sort by</label>
+      <select class="mini" id="rosterSort" data-change-action="OwnerApp.rosterSort">
+        <option value="name">Name</option><option value="health">Health (worst first)</option><option value="readiness">Readiness</option><option value="renewal">Renewal date</option><option value="lastsync">Last successful sync</option>
+      </select>
+      <button class="btn ghost sm" id="rosterDirBtn" data-action="OwnerApp.rosterToggleDir">Ascending</button>
+      <label class="src" for="rosterPageSize">Per page</label>
+      <select class="mini" id="rosterPageSize" data-change-action="OwnerApp.rosterPageSize"><option>25</option><option>50</option><option>100</option></select>
+    </div>
+    <div class="src" id="rosterCount" role="status" aria-live="polite" style="margin:0 0 8px"></div>
     <div class="card" style="padding:0 10px">
       <table>
         <thead><tr><th scope="col">Client</th><th scope="col">Readiness</th><th scope="col">Status</th><th scope="col">Modules</th><th scope="col">Renewal</th><th scope="col">Last sync / health</th><th scope="col">Actions</th></tr></thead>
         <tbody id="partnerClientRows"><tr><td colspan="7" style="color:var(--paper-faint)">Loading…</td></tr></tbody>
       </table>
     </div>
+    <div id="rosterPager" style="margin-top:12px;display:flex;gap:12px;align-items:center"></div>
   </section>
 
   <section class="view" id="ov-newclient">
@@ -231,6 +265,7 @@ body.msp-mode .msp-only{display:block}
 
   <section class="view" id="ov-errors">
     <div class="vhead"><div class="rule"></div><h1>Client-side errors</h1><p>Every crash the Checkpoint browser app has reported about itself, across every client tenant — the only visibility Compliance365 has into a signed-in practitioner hitting a genuine bug, since nothing else in this app reports back here. Never a client's own posture, risk or compliance data: only the error, the app's own state, and the browser's own info. Requires the reporting Lambda to be deployed and <code>errorReportUrl</code> set in config.js (lambda/DEPLOY-ERROR-REPORTING.md) — empty until then, not broken.</p></div>
+    <div style="margin-bottom:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn ghost sm" id="tidyErrorsBtn" data-action="OwnerApp.tidyErrorReports" disabled>Tidy old reports</button><span class="src" id="errorReportNote"></span></div>
     <div class="card" style="padding:0 10px">
       <table>
         <thead><tr><th scope="col">When</th><th scope="col">Tenant</th><th scope="col">Error</th><th scope="col">Source</th><th scope="col">Status</th></tr></thead>

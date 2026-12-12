@@ -12,6 +12,16 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.253.0',
+    date: '2026-12-12',
+    entries: [
+      'Owner and MSP console only; nothing changes in your own Checkpoint. The Clients tab now has search, filters for status and health, sorting and paging, so a long list of clients stays quick to use.',
+      'New \u201cNeeds attention\u201d tab: one list of overdue payments, renewals coming up, failing or out-of-date syncs, clients who have gone quiet and unread error reports, with the most urgent first.',
+      'A failed sync no longer looks like a fresh one. Each client now shows when it last succeeded and, separately, when it was last tried and what went wrong.',
+      'Lists are read with a safety limit. If a list is ever too large to read in full, the console now says so instead of quietly showing part of it. Old acknowledged error reports can be tidied away from the Errors tab.'
+    ]
+  },
+  {
     version: '1.251.0',
     date: '2026-12-11',
     entries: [

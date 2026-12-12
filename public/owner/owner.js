@@ -696,6 +696,7 @@ function showModal(opts) {
          the Client costs tab alongside PartnerEntitlements/PartnerPrices.
          New columns → added to already-provisioned tenants via
          reconcilePartnerColumns() below, no re-provisioning needed. */
+      { name: 'LastAttempted', text: {} } /* ISO datetime of the last sync ATTEMPT, whether or not it worked. LastSynced is now only ever a success, so a failed sync can never make a client look fresh. */,
       { name: 'Headcount', number: {} } /* people in scope, for licensing/quoting */,
       { name: 'Locations', number: {} } /* sites/offices in scope */,
       { name: 'ScopeNotes', text: { allowMultipleLines: true } } /* anything else pertinent to licensing — cloud/on-prem mix, subsidiaries, systems in scope, etc. */,
@@ -812,8 +813,19 @@ function showModal(opts) {
   async function patchItem(listKey, itemId, fields) {
     await Graph.g('/sites/' + siteId + '/lists/' + lists[listKey] + '/items/' + itemId + '/fields', { method: 'PATCH', body: fields, scopes: CONFIG.scopesProvision });
   }
+  /* Every list read goes through the capped reader in lib.js. If a
+     list is bigger than the cap (or its paging misbehaves) the rows
+     read so far are used and the console says plainly that the view is
+     not complete, instead of hanging or quietly showing a part as the
+     whole. LOAD_NOTES holds one entry per list that was cut short. */
+  var LOAD_NOTES = {};
   async function items(listKey) {
-    return Graph.gAll('/sites/' + siteId + '/lists/' + lists[listKey] + '/items?$expand=fields&$top=200', provisionOpts);
+    var r = await window.CheckpointLib.collectPagesCapped(
+      '/sites/' + siteId + '/lists/' + lists[listKey] + '/items?$expand=fields&$top=500',
+      function (url) { return Graph.g(url, provisionOpts); });
+    if (r.truncated) LOAD_NOTES[listKey] = { rows: r.rows.length, reason: r.reason };
+    else delete LOAD_NOTES[listKey];
+    return r.rows;
   }
   function csv(a) { return (a || []).join(','); }
   function uncsv(s) { return s ? String(s).split(',').map(function (x) { return x.trim(); }).filter(Boolean) : []; }
@@ -857,7 +869,7 @@ function showModal(opts) {
      as store.js's reconcileColumns() for the client-facing lists. Add a
      list/column here whenever PARTNER_DEFS gains one. */
   var PARTNER_COLUMN_RECONCILE = {
-    PartnerClients: ['Headcount', 'Locations', 'ScopeNotes', 'RolesConfiguredAt', 'SitePath', 'LastActivationFileJson', 'LastActivationFileName', 'Blocked', 'BlockedAt', 'BlockedReason', 'Progress', 'ProgressHistory'],
+    PartnerClients: ['Headcount', 'Locations', 'ScopeNotes', 'RolesConfiguredAt', 'SitePath', 'LastActivationFileJson', 'LastActivationFileName', 'Blocked', 'BlockedAt', 'BlockedReason', 'Progress', 'ProgressHistory', 'LastAttempted'],
     PartnerEntitlements: ['PaymentStatus', 'InvoiceDueDate', 'PaidDate', 'SubscriptionId', 'PaddleStatus', 'AgreedPrice']
   };
   async function reconcilePartnerColumns(onStatus) {
@@ -894,7 +906,7 @@ function showModal(opts) {
          pasted URL (before the Edit form cleaned input) still works */
       sitePath: window.CheckpointLib.normaliseSitePath(f.SitePath) || '',
       contactName: f.ContactName || '', contactEmail: f.ContactEmail || '', notes: f.Notes || '',
-      modules: uncsv(f.Modules), lastSynced: f.LastSynced || '', lastSyncedBy: f.LastSyncedBy || '',
+      modules: uncsv(f.Modules), lastSynced: f.LastSynced || '', lastAttempted: f.LastAttempted || '', lastSyncedBy: f.LastSyncedBy || '',
       onboarded: !!f.Onboarded, score: typeof f.PostureScore === 'number' ? f.PostureScore : null,
       lastScanDate: f.LastScanDate || '', readinessByFw: readiness, appVersion: f.AppVersion || '',
       driftAlerts: typeof f.DriftAlerts === 'number' ? f.DriftAlerts : 0, syncError: f.SyncError || '',
@@ -977,7 +989,7 @@ function showModal(opts) {
       Title: c.name, ClientName: c.name, TenantId: c.tenantId, Status: c.status || 'Prospect',
       SitePath: c.sitePath || '',
       ContactName: c.contactName || '', ContactEmail: c.contactEmail || '', Notes: c.notes || '',
-      Modules: csv(c.modules), LastSynced: c.lastSynced || '', LastSyncedBy: c.lastSyncedBy || '',
+      Modules: csv(c.modules), LastSynced: c.lastSynced || '', LastAttempted: c.lastAttempted || '', LastSyncedBy: c.lastSyncedBy || '',
       Onboarded: !!c.onboarded, PostureScore: c.score, LastScanDate: c.lastScanDate || '',
       Readiness: JSON.stringify(c.readinessByFw || {}), AppVersion: c.appVersion || '',
       DriftAlerts: c.driftAlerts || 0, SyncError: c.syncError || '',
@@ -1567,17 +1579,63 @@ function showModal(opts) {
       }).join('') + '</tbody></table></div>';
   }
 
+  /* Roster search, filter, sort and paging (1.253.0). The controls are
+     fixed markup in index.html so typing never rebuilds the box being
+     typed in; only the rows, the count and the pager are redrawn. The
+     logic is CheckpointLib.rosterView(). */
+  var ROSTER_VIEW = { query: '', status: '', health: '', sort: 'name', dir: 'asc', page: 1, pageSize: 25 };
+  function rosterRecordFor(c) {
+    var ent = partnerLatestEntitlementFor(c.tenantId);
+    var days = ent ? partnerDaysUntil(ent.expiry) : null;
+    var health = clientHealthFor(c);
+    var sync = window.CheckpointLib.syncStatusFor(c, todayStr());
+    return {
+      c: c, ent: ent, days: days, health: health, sync: sync,
+      id: c._sp, name: c.name, tenantId: c.tenantId, contactName: c.contactName, contactEmail: c.contactEmail,
+      modules: clientModulesFor(c), status: c.status, healthColor: health.color,
+      readiness: partnerAvgReadiness(c), renewalDays: days, succeededAt: sync.succeededAt, syncFailed: sync.failed
+    };
+  }
+  function syncCell(r) {
+    var c = r.c, sy = r.sync;
+    var okLine = '<span title="' + esc(sy.succeededAt ? fmtDateTime(sy.succeededAt) : '') + '">' + esc(sy.lines[0]) + '</span>';
+    return '<i class="dot" style="background:' + HEALTH_COLOR_VAR[r.health.color] + ';margin-right:6px;vertical-align:middle" title="' + esc(r.health.reason) + '"></i>' + okLine +
+      (sy.failed ? '<div class="src" style="color:var(--fail)" title="' + esc(sy.attemptedAt ? fmtDateTime(sy.attemptedAt) : '') + '">' + esc(sy.lines[1]) + ': ' + esc(sy.error) + '</div>' : '') +
+      (!sy.failed && c.lastSyncedBy && sy.succeededAt ? '<div class="src">by ' + esc(c.lastSyncedBy) + '</div>' : '') + setupLine(c);
+  }
   async function renderPartnerClientRows() {
     var tbody = document.getElementById('partnerClientRows');
     if (!tbody) return;
     var clients = (PARTNER_DATA && PARTNER_DATA.clients) || [];
-    if (!clients.length) { tbody.innerHTML = emptyState({ asRow: true, colspan: 6, text: 'No clients yet.', cta: { label: '+ Add client', action: 'OwnerApp.partnerPromptAddClient' } }); return; }
-    tbody.innerHTML = clients.map(function (c) {
-      var ent = partnerLatestEntitlementFor(c.tenantId);
-      var days = ent ? partnerDaysUntil(ent.expiry) : null;
-      var flag = partnerRenewalFlag(days);
-      var health = clientHealthFor(c);
-      var avg = partnerAvgReadiness(c);
+    var countEl = document.getElementById('rosterCount'), pagerEl = document.getElementById('rosterPager');
+    if (!clients.length) {
+      tbody.innerHTML = emptyState({ asRow: true, colspan: 7, text: 'No clients yet.', cta: { label: '+ Add client', action: 'OwnerApp.partnerPromptAddClient' } });
+      if (countEl) countEl.textContent = '';
+      if (pagerEl) pagerEl.innerHTML = '';
+      return;
+    }
+    var records = clients.map(rosterRecordFor);
+    var v = window.CheckpointLib.rosterView(records, ROSTER_VIEW);
+    ROSTER_VIEW.page = v.page;
+    var filtering = !!(ROSTER_VIEW.query || ROSTER_VIEW.status || ROSTER_VIEW.health);
+    if (countEl) countEl.textContent = v.matched
+      ? 'Showing ' + v.from + '–' + v.to + ' of ' + v.matched + (filtering ? ' matching (' + v.total + ' clients in all)' : ' clients')
+      : '';
+    var dirBtn = document.getElementById('rosterDirBtn');
+    if (dirBtn) { dirBtn.textContent = v.dir === 'asc' ? 'Ascending' : 'Descending'; dirBtn.setAttribute('aria-label', 'Sort order: ' + v.dir + 'ending. Press to reverse.'); }
+    if (pagerEl) {
+      pagerEl.innerHTML = v.pageCount > 1
+        ? '<button class="btn ghost sm" data-action="OwnerApp.rosterPrev"' + (v.page <= 1 ? ' disabled' : '') + '>Previous</button> <span class="src">Page ' + v.page + ' of ' + v.pageCount + '</span> <button class="btn ghost sm" data-action="OwnerApp.rosterNext"' + (v.page >= v.pageCount ? ' disabled' : '') + '>Next</button>'
+        : '';
+    }
+    if (!v.rows.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="color:var(--paper-faint)">No clients match. <button class="lnk" data-action="OwnerApp.rosterClear">Clear the search and filters</button></td></tr>';
+      return;
+    }
+    tbody.innerHTML = v.rows.map(function (r) {
+      var c = r.c, ent = r.ent;
+      var flag = partnerRenewalFlag(r.days);
+      var avg = r.readiness;
       return '<tr>' +
         '<td class="id-t"><button class="lnk" data-action="OwnerApp.partnerOpenClientDrawer" data-id="' + esc(c._sp) + '" style="font-weight:700;font-size:var(--fs-2)">' + esc(c.name) + '</button>' +
         '<div class="src">' + esc(c.tenantId) + '</div></td>' +
@@ -1587,13 +1645,86 @@ function showModal(opts) {
         '</select></td>' +
         '<td>' + partnerModuleChips(clientModulesFor(c)) + (!(c.modules && c.modules.length) && clientModulesFor(c).length ? '<div class="src">licensed, not yet synced</div>' : '') + '</td>' +
         '<td style="color:' + flag.color + ';white-space:nowrap">' + (ent ? esc(fmtDateY(ent.expiry)) : 'No record') + (ent ? '<div class="src" style="color:' + flag.color + '">' + esc(flag.label) + '</div>' : '') + '</td>' +
-        '<td><i class="dot" style="background:' + HEALTH_COLOR_VAR[health.color] + ';margin-right:6px;vertical-align:middle" title="' + esc(health.reason) + '"></i>' + (c.lastSynced ? esc(fmtDate(c.lastSynced)) + (c.lastSyncedBy ? '<div class="src">by ' + esc(c.lastSyncedBy) + '</div>' : '') : 'Never synced') + setupLine(c) + '</td>' +
+        '<td>' + syncCell(r) + '</td>' +
         /* Details is the visible way into the client panel (Edit, welcome
            pack, consent link) — the name link alone was easy to miss. */
         '<td style="white-space:nowrap"><button class="btn ghost sm" data-action="OwnerApp.partnerOpenClientDrawer" data-id="' + esc(c._sp) + '">Details</button> <button class="btn sm" data-action="OwnerApp.partnerSyncClient" data-id="' + esc(c._sp) + '" id="partnerSync-' + esc(c._sp) + '">Sync</button> <button class="btn ghost sm" data-action="OwnerApp.partnerRemoveClient" data-id="' + esc(c._sp) + '">Remove</button></td>' +
         '</tr>';
     }).join('');
     revealRows(tbody);
+  }
+
+  /* ================= Needs attention (1.253.0) =================
+     One list of everything that wants a decision: overdue payments,
+     renewals, failing or old syncs, clients who have gone quiet and
+     unread error reports. The rules are CheckpointLib.
+     buildAttentionItems(); this only gathers the facts and draws the
+     list. In the MSP console there are no payments or Compliance365
+     error reports, so those two kinds are left out. */
+  var ATTN = { kind: '', shown: 50 };
+  function attentionResult() {
+    var L = window.CheckpointLib, today = todayStr();
+    var clients = ((PARTNER_DATA && PARTNER_DATA.clients) || []).filter(function (c) { return c.status !== 'Churned'; }).map(function (c) {
+      var ent = partnerLatestEntitlementFor(c.tenantId);
+      var rep = setupReportFor(c);
+      var pay = ent && ent.type === 'client' ? L.computePaymentStatus(ent, today) : null;
+      return {
+        id: c._sp, name: c.name, tenantId: c.tenantId, sync: L.syncStatusFor(c, today),
+        renewalDays: ent ? partnerDaysUntil(ent.expiry) : null, renewed: !!(ent && ent.manualStatus === 'Renewed'), entType: ent ? ent.type : '',
+        paymentOverdue: pay ? pay.overdue : false, paymentDays: pay ? pay.daysOverdue : 0, lastSeen: rep ? rep.reportedAt : ''
+      };
+    });
+    return L.buildAttentionItems({ today: today, clients: clients, errors: (PARTNER_DATA && PARTNER_DATA.errorReports) || [] }, { payments: !isMsp(), errors: !isMsp() });
+  }
+  function renderAttention() {
+    var wrap = document.getElementById('attentionWrap');
+    var badge = document.getElementById('attentionBadge');
+    if (!wrap) return;
+    if (!PARTNER_DATA) { wrap.innerHTML = '<p class="src">Loading…</p>'; return; }
+    var L = window.CheckpointLib, res = attentionResult();
+    if (badge) { badge.textContent = String(res.counts.total); badge.style.display = res.counts.total ? '' : 'none'; }
+    var kinds = L.ATTENTION_KINDS.filter(function (k) { return !isMsp() || (k !== 'payment' && k !== 'error'); });
+    if (ATTN.kind && kinds.indexOf(ATTN.kind) === -1) ATTN.kind = '';
+    var chips = '<button class="chip' + (!ATTN.kind ? ' on' : '') + '" data-action="OwnerApp.attentionFilter" data-id="" aria-pressed="' + (!ATTN.kind) + '">All <b>' + res.counts.total + '</b></button> ' +
+      kinds.map(function (k) {
+        return '<button class="chip' + (ATTN.kind === k ? ' on' : '') + '" data-action="OwnerApp.attentionFilter" data-id="' + k + '" aria-pressed="' + (ATTN.kind === k) + '">' + esc(L.ATTENTION_KIND_LABEL[k]) + ' <b>' + res.counts[k] + '</b></button>';
+      }).join(' ');
+    var list = res.items.filter(function (i) { return !ATTN.kind || i.kind === ATTN.kind; });
+    var body;
+    if (!list.length) {
+      body = '<p style="color:var(--paper-faint);font-size:12.5px">' + (res.counts.total ? 'Nothing in this group.' : 'Nothing needs your attention right now.') + '</p>';
+    } else {
+      var shown = list.slice(0, ATTN.shown);
+      body = '<div class="card" style="padding:0 10px"><table id="attentionTable"><thead><tr><th scope="col">Client</th><th scope="col">Type</th><th scope="col">What needs doing</th><th scope="col"></th></tr></thead><tbody>' +
+        shown.map(function (i) {
+          var open = i.kind === 'error' && !i.clientId
+            ? '<button class="btn ghost sm" data-action="OwnerApp.go" data-id="errors">View errors</button>'
+            : '<button class="btn ghost sm" data-action="OwnerApp.partnerOpenClientDrawer" data-id="' + esc(i.clientId) + '">Open</button>';
+          return '<tr><td class="id-t"><i class="dot" style="background:' + (i.level === 'red' ? 'var(--fail)' : 'var(--warn)') + ';margin-right:8px;vertical-align:middle" title="' + (i.level === 'red' ? 'Act now' : 'Keep an eye on it') + '"></i>' +
+            (i.clientId ? '<button class="lnk" data-action="OwnerApp.partnerOpenClientDrawer" data-id="' + esc(i.clientId) + '" style="font-weight:700">' + esc(i.name) + '</button>' : '<b>' + esc(i.name) + '</b>') + '</td>' +
+            '<td>' + esc(L.ATTENTION_KIND_LABEL[i.kind]) + '</td><td style="font-size:12.5px;color:var(--paper-dim)">' + esc(i.text) + '</td>' +
+            '<td style="white-space:nowrap">' + open + '</td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        (list.length > shown.length ? '<div style="margin-top:10px"><span class="src">Showing ' + shown.length + ' of ' + list.length + '. </span><button class="btn ghost sm" data-action="OwnerApp.attentionMore">Show more</button></div>' : '');
+    }
+    var s = res.settings;
+    wrap.innerHTML = '<div class="src" style="margin-bottom:12px">As at ' + esc(fmtAsAt()) + '.' + (DEMO ? ' <b>Sample data: every company here is fictional.</b>' : '') + ' ' + res.counts.clients + ' client' + (res.counts.clients === 1 ? '' : 's') + ' affected; ' + res.counts.red + ' to act on now.</div>' +
+      '<div class="attn-chips">' + chips + '</div>' + body +
+      '<p class="src" style="margin-top:14px">Renewals are listed from ' + s.renewalDays + ' days out, a client counts as gone quiet after ' + s.quietDays + ' days without opening Checkpoint, and figures are called out of date after ' + s.staleSyncDays + ' days without a successful sync. Clients marked Churned are left out.</p>';
+  }
+
+  /* A list that was cut short by the reader's cap says so, on every tab. */
+  function renderLoadNotice() {
+    var el = document.getElementById('loadNotice');
+    if (!el) return;
+    var keys = Object.keys(LOAD_NOTES);
+    if (!keys.length) { el.hidden = true; el.innerHTML = ''; return; }
+    var NAMES = { PartnerClients: 'client roster', PartnerEntitlements: 'entitlements', PartnerPrices: 'prices', ErrorReports: 'error reports', Health: 'setup health reports' };
+    el.hidden = false;
+    el.innerHTML = '<b>This view may be incomplete.</b> ' + keys.map(function (k) {
+      var n = LOAD_NOTES[k];
+      return 'The ' + esc(NAMES[k] || k) + ' list was cut short after ' + n.rows.toLocaleString('en-AU') + ' rows' + (n.reason === 'repeat' ? ' because SharePoint returned the same page twice' : '') + '.';
+    }).join(' ') + (LOAD_NOTES.ErrorReports ? ' Tidy old error reports on the Errors tab to bring it back under the limit.' : '');
   }
 
   /* The client's own Setup health report, under the sync date. */
@@ -1952,6 +2083,17 @@ function showModal(opts) {
     }
     if (!reports.length) { tbody.innerHTML = emptyState({ asRow: true, colspan: 5, text: 'No client-side errors reported yet — that\'s either good news or the reporting endpoint isn\'t configured (public/checkpoint/config.js errorReportUrl).' }); return; }
     var sorted = reports.slice().sort(function (a, b) { return (b.reportedAt || '').localeCompare(a.reportedAt || ''); });
+    var ERROR_ROWS_SHOWN = 100;
+    var noteEl = document.getElementById('errorReportNote');
+    if (noteEl) {
+      var plan = window.CheckpointLib.errorReportsToTrim(reports, todayStr());
+      noteEl.innerHTML = (sorted.length > ERROR_ROWS_SHOWN ? 'Showing the newest ' + ERROR_ROWS_SHOWN + ' of ' + sorted.length + ' reports. ' : '') +
+        plan.trim.length + ' acknowledged report' + (plan.trim.length === 1 ? '' : 's') + ' older than ' + plan.keepDays + ' days can be tidied away' +
+        (plan.unreadOld ? '; ' + plan.unreadOld + ' older unread one' + (plan.unreadOld === 1 ? ' is' : 's are') + ' left alone until acknowledged' : '') + '.';
+      var tb = document.getElementById('tidyErrorsBtn');
+      if (tb) tb.disabled = !plan.trim.length;
+    }
+    sorted = sorted.slice(0, ERROR_ROWS_SHOWN);
     tbody.innerHTML = sorted.map(function (r) {
       return '<tr style="' + (r.acknowledged ? 'opacity:.5' : '') + '">' +
         '<td style="white-space:nowrap;color:var(--paper-dim)">' + esc(fmtDateTime(r.reportedAt)) + '</td>' +
@@ -2296,8 +2438,10 @@ function showModal(opts) {
      nothing and never shows stale numbers when the practitioner
      switches to it). */
   function refreshInsightViews() {
+    renderLoadNotice();
     renderDashboard();
     renderDeliveryBoard();
+    renderAttention();
     renderPartnerClientRows();
     renderClientCosts();
     renderModuleMatrix();
@@ -2355,13 +2499,13 @@ function showModal(opts) {
     /* Demo: no tenant to sign in to. Says so rather than pretending. */
     if (DEMO) {
       await new Promise(function (r) { setTimeout(r, 120); });
-      c.lastSynced = new Date().toISOString(); c.lastSyncedBy = 'Demo user'; c.syncError = '';
+      c.lastSynced = c.lastAttempted = new Date().toISOString(); c.lastSyncedBy = 'Demo user'; c.syncError = '';
       return { ok: true, id: c._sp, name: c.name, demo: true };
     }
     try {
       var summary = await partnerFetchClientSummary(c.tenantId, c.sitePath, opts || {});
       c.name = summary.name || c.name;
-      c.modules = summary.modules; c.lastSynced = new Date().toISOString(); c.lastSyncedBy = summary.signedInAs;
+      c.modules = summary.modules; c.lastSynced = c.lastAttempted = new Date().toISOString(); c.lastSyncedBy = summary.signedInAs;
       c.onboarded = summary.onboarded; c.score = summary.score; c.lastScanDate = summary.scanDate || '';
       c.readinessByFw = summary.readinessByFw; c.appVersion = summary.appVersion; c.driftAlerts = summary.driftAlerts;
       if (summary.progress) {
@@ -2392,15 +2536,20 @@ function showModal(opts) {
       var blocked = code === 'popup_window_error' || code === 'empty_window_error';
       /* A blocked popup never reached the client's tenant, so nothing
          about the CLIENT has been learned and nothing should be
-         written to their row. Stamping lastSynced here (as every other
-         failure does, so the health dot shows a recent attempt) would
-         be worse than useless: it marks the one client we most want to
-         retry as freshly synced, which sends it to the back of the
+         written to their row, not even an attempt time: that would send
+         the one client we most want to retry to the back of the
          stalest-first queue on resume. */
       if (blocked) return { ok: false, id: c._sp, name: c.name, error: 'Browser blocked the sign-in window', popupBlocked: true };
+      var wasFailingBeforeAttemptTimes = !!c.syncError && !c.lastAttempted;
       c.syncError = code === 'user_cancelled' ? 'Sign-in cancelled'
         : String(e && e.message ? e.message : e); /* callers add their own "Sync failed" / "Sync error" label */
-      c.lastSynced = new Date().toISOString();
+      /* Only the ATTEMPT is stamped. "Last synced" stays at the last
+         time a sync actually worked, so a failing client reads as
+         stale, never as fresh. A row that was already failing under the
+         old behaviour holds a failed attempt in lastSynced; clear it
+         rather than keep passing it off as a success. */
+      if (wasFailingBeforeAttemptTimes) c.lastSynced = '';
+      c.lastAttempted = new Date().toISOString();
       try { await updatePartnerClient(c); } catch (e2) { warn(e2); }
       audit('Partner client sync failed', 'PartnerClient', c._sp, '', c.syncError);
       return { ok: false, id: c._sp, name: c.name, error: c.syncError, popupBlocked: blocked };
@@ -3734,7 +3883,61 @@ function showModal(opts) {
       audit('Error report acknowledged', 'ErrorReport', id, '', r.message.slice(0, 140));
       toast('Acknowledged');
       renderErrorReports();
+      renderAttention();
     },
+
+    /* Delete acknowledged error reports older than the keep period.
+       Unread ones are never touched. SharePoint keeps deleted items in
+       its recycle bin for a while, so a mistake can be undone there. */
+    tidyErrorReports: async function () {
+      var reports = (PARTNER_DATA && PARTNER_DATA.errorReports) || [];
+      var plan = window.CheckpointLib.errorReportsToTrim(reports, todayStr());
+      if (!plan.trim.length) { toast('Nothing to tidy: no acknowledged reports are older than ' + plan.keepDays + ' days.'); return; }
+      var yes = await showModal({
+        title: 'Delete ' + plan.trim.length + ' old error report' + (plan.trim.length === 1 ? '' : 's') + '?',
+        message: 'These have been acknowledged and are more than ' + plan.keepDays + ' days old. Unread reports are not touched. Deleted items stay in the SharePoint recycle bin for a while.',
+        confirmText: 'Delete'
+      });
+      if (!yes) return;
+      busy(true);
+      var gone = {}, failed = null, queue = plan.trim.slice();
+      async function worker() {
+        while (queue.length && !failed) {
+          var r = queue.shift();
+          try {
+            await Graph.g('/sites/' + siteId + '/lists/' + lists.ErrorReports + '/items/' + r._sp, { method: 'DELETE', scopes: CONFIG.scopesProvision });
+            gone[r._sp] = true;
+          } catch (e) { failed = e; }
+        }
+      }
+      await Promise.all([worker(), worker(), worker(), worker()]);
+      busy(false);
+      var n = Object.keys(gone).length;
+      PARTNER_DATA.errorReports = reports.filter(function (r) { return !gone[r._sp]; });
+      if (n) audit('Old error reports tidied', 'ErrorReports', '', '', n + ' acknowledged report(s) older than ' + plan.keepDays + ' days deleted');
+      if (failed) { warn(failed); toast('Deleted ' + n + ', then stopped: ' + esc(failed.message || failed)); }
+      else toast('Deleted ' + n + ' old error report' + (n === 1 ? '' : 's') + '.');
+      refreshInsightViews();
+    },
+
+    /* ---- roster search, filter, sort, paging ---- */
+    rosterSearch: function (v) { ROSTER_VIEW.query = String(v || '').trim(); ROSTER_VIEW.page = 1; renderPartnerClientRows(); },
+    rosterStatus: function (v) { ROSTER_VIEW.status = v || ''; ROSTER_VIEW.page = 1; renderPartnerClientRows(); },
+    rosterHealth: function (v) { ROSTER_VIEW.health = v || ''; ROSTER_VIEW.page = 1; renderPartnerClientRows(); },
+    rosterSort: function (v) { ROSTER_VIEW.sort = v || 'name'; ROSTER_VIEW.page = 1; renderPartnerClientRows(); },
+    rosterToggleDir: function () { ROSTER_VIEW.dir = ROSTER_VIEW.dir === 'asc' ? 'desc' : 'asc'; ROSTER_VIEW.page = 1; renderPartnerClientRows(); },
+    rosterPageSize: function (v) { ROSTER_VIEW.pageSize = parseInt(v, 10) || 25; ROSTER_VIEW.page = 1; renderPartnerClientRows(); },
+    rosterPrev: function () { ROSTER_VIEW.page = Math.max(1, ROSTER_VIEW.page - 1); renderPartnerClientRows(); },
+    rosterNext: function () { ROSTER_VIEW.page += 1; renderPartnerClientRows(); },
+    rosterClear: function () {
+      ROSTER_VIEW.query = ''; ROSTER_VIEW.status = ''; ROSTER_VIEW.health = ''; ROSTER_VIEW.page = 1;
+      ['rosterSearch', 'rosterStatus', 'rosterHealth'].forEach(function (id) { var el = document.getElementById(id); if (el) el.value = ''; });
+      renderPartnerClientRows();
+    },
+
+    /* ---- needs attention ---- */
+    attentionFilter: function (k) { ATTN.kind = k || ''; ATTN.shown = 50; renderAttention(); },
+    attentionMore: function () { ATTN.shown += 50; renderAttention(); },
 
     viewErrorReport: function (id) {
       var r = (PARTNER_DATA.errorReports || []).find(function (x) { return x._sp === id; });
