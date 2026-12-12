@@ -58,7 +58,7 @@ describe('what MSP mode hides', () => {
     for (const tab of ['newclient', 'revenue', 'costs', 'renewals', 'prices', 'errors']) {
       assert.match(ownerHtml, new RegExp('data-ov="' + tab + '" data-full-only'), tab);
     }
-    for (const tab of ['dashboard', 'delivery', 'roster', 'matrix', 'health']) {
+    for (const tab of ['dashboard', 'attention', 'delivery', 'roster', 'matrix', 'health']) {
       assert.doesNotMatch(ownerHtml, new RegExp('data-ov="' + tab + '" data-full-only'), tab);
     }
     assert.match(ownerHtml, /partnerPromptAddEntitlement" data-full-only/);
@@ -175,7 +175,7 @@ describe('the MSP demo in the browser', () => {
     assert.equal(await page.locator('#ownerProdLabel').textContent(), 'MSP Console');
     assert.match(await page.title(), /sample data/);
     const tabs = await page.$$eval('.owner-tab', (ts) => ts.filter((x) => x.offsetParent).map((x) => x.dataset.ov));
-    assert.deepEqual(tabs, ['dashboard', 'delivery', 'roster', 'matrix', 'health']);
+    assert.deepEqual(tabs, ['dashboard', 'attention', 'delivery', 'roster', 'matrix', 'health']);
     const dash = await page.locator('#ownerDashboardWrap').innerText();
     assert.match(dash, /Sample data: every company here is fictional/);
     assert.doesNotMatch(dash, /\$|revenue|Unpriced/i, 'no money on the MSP dashboard');
