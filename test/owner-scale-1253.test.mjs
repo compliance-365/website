@@ -5,9 +5,9 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
-import { join, extname, resolve } from 'node:path';
+import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Lib from '../public/checkpoint/lib.js';
 
@@ -313,15 +313,23 @@ let chromium = null, skipReason = null, server = null, browser = null, baseUrl =
 try { ({ chromium } = await import('playwright')); } catch (e) { skipReason = 'playwright is not installed'; }
 before(async () => {
   if (skipReason) return;
+  /* Serve only files that exist under public/, looked up from a list built
+     here, never a path built from the request. */
+  const known = new Map();
+  const walk = async (dir, urlPrefix) => {
+    for (const e of await readdir(dir, { withFileTypes: true })) {
+      if (e.isDirectory()) await walk(join(dir, e.name), urlPrefix + e.name + '/');
+      else known.set(urlPrefix + e.name, join(dir, e.name));
+    }
+  };
+  await walk(PUBLIC_DIR, '/');
   server = createServer(async (req, res) => {
-    const urlPath = decodeURIComponent(req.url.split('?')[0]);
-    let filePath = resolve(PUBLIC_DIR, '.' + urlPath);
-    if (filePath !== PUBLIC_DIR.replace(/\/$/, '') && !filePath.startsWith(PUBLIC_DIR)) { res.writeHead(403); res.end(); return; }
-    let st = await stat(filePath).catch(() => null);
-    if (st && st.isDirectory()) { filePath = join(filePath, 'index.html'); st = await stat(filePath).catch(() => null); }
-    if (!st) { res.writeHead(404); res.end(); return; }
-    res.writeHead(200, { 'Content-Type': MIME[extname(filePath)] || 'application/octet-stream' });
-    res.end(await readFile(filePath));
+    let urlPath = decodeURIComponent(req.url.split('?')[0]);
+    if (urlPath.endsWith('/')) urlPath += 'index.html';
+    const file = known.get(urlPath);
+    if (!file) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'Content-Type': MIME[extname(file)] || 'application/octet-stream' });
+    res.end(await readFile(file));
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   baseUrl = 'http://127.0.0.1:' + server.address().port;
