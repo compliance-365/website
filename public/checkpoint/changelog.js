@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.252.0',
+    date: '2026-12-12',
+    entries: [
+      'Fixed: the owner console showed the wrong day for a sync done in the Brisbane morning (a sync at 9:57am on the 12th showed \u201c11 Dec\u201d). Dates and times now show in your own time zone.'
+    ]
+  },
+  {
     version: '1.251.0',
     date: '2026-12-11',
     entries: [

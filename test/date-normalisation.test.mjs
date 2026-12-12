@@ -50,7 +50,8 @@ describe('normaliseDateInput()', () => {
     // 08:00 on the 17th in +10:00 is still the 16th in UTC. The row
     // should say the 17th, which is the date the string states.
     assert.equal(normaliseDateInput('2026-09-17T08:00:00+10:00'), '2026-09-17');
-    assert.equal(normaliseDateInput('2026-09-16T23:59:59.000Z'), '2026-09-16');
+    // 23:59 UTC on the 16th is already the 17th in Brisbane (1.252.0).
+    assert.equal(normaliseDateInput('2026-09-16T23:59:59.000Z'), '2026-09-17');
   });
 
   /* The branch below the fast path — parseable, but not starting with a
