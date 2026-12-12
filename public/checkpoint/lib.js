@@ -12270,6 +12270,15 @@
     // characters are exactly that date — take them verbatim rather than
     // round-tripping through Date(), which would shift the day for any
     // timestamp whose UTC and local dates differ.
+    /* A real moment in time (has a time and a Z or offset) is read back as
+       the local date, not the UTC one: a sync at 9:57am Brisbane on the
+       12th is 23:57 on the 11th in UTC and the owner console showed
+       "11 Dec" (1.252.0). Exactly-midnight values are date-only fields
+       that happen to carry a time, so they keep the date as written. */
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s) && /(Z|[+-]\d{2}:?\d{2})$/.test(s) && !/T00:00(:00(\.0+)?)?(Z|[+-]00:?00)$/.test(s)) {
+      var inst = new Date(s);
+      if (!isNaN(inst.getTime())) return todayStr(inst);
+    }
     if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
     var d = new Date(s);
     if (isNaN(d.getTime())) return '';
