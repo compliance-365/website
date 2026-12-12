@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
-import { join, extname } from 'node:path';
+import { join, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Lib from '../public/checkpoint/lib.js';
 
@@ -315,7 +315,8 @@ before(async () => {
   if (skipReason) return;
   server = createServer(async (req, res) => {
     const urlPath = decodeURIComponent(req.url.split('?')[0]);
-    let filePath = join(PUBLIC_DIR, urlPath);
+    let filePath = resolve(PUBLIC_DIR, '.' + urlPath);
+    if (filePath !== PUBLIC_DIR.replace(/\/$/, '') && !filePath.startsWith(PUBLIC_DIR)) { res.writeHead(403); res.end(); return; }
     let st = await stat(filePath).catch(() => null);
     if (st && st.isDirectory()) { filePath = join(filePath, 'index.html'); st = await stat(filePath).catch(() => null); }
     if (!st) { res.writeHead(404); res.end(); return; }
