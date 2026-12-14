@@ -133,4 +133,4 @@ The ISMS was designed to scale. As the team grew and the product expanded, the s
 
 This FinTech didn't need a heavy, consultant-led programme that consumed six months and disrupted the team. They needed a structured, defensible ISMS that satisfied ISO 27001 auditors, cleared enterprise procurement gates, and could be maintained by a lean team without ongoing external dependency.
 
-> 12 weeks. First-time pass. Inside the existing Microsoft 365 environment — with no new tools and no ongoing platform licence.
+> 12 weeks. First-time pass. Inside the existing Microsoft 365 environment — with no third-party platform holding their data. Checkpoint ran in their own tenant.

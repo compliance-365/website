@@ -74,11 +74,11 @@ The long timeline comes from three compounding problems:
 
 <div style="background:#f0fdf4;border-left:4px solid #16a34a;border-radius:0 8px 8px 0;padding:16px 20px;margin:24px 0;">
 <strong style="display:block;font-size:0.75rem;text-transform:uppercase;letter-spacing:1px;color:#15803d;margin-bottom:8px;">What a realistic timeline actually looks like</strong>
-For most Australian mid-market organisations on Microsoft 365: ISO 27001 certification in 8–14 weeks. Essential Eight ML2 across all eight controls in 10–14 weeks for SMB scope. These are not heroic timelines — they are what happens when you eliminate unnecessary scope and build inside the environment you already operate.
+For most Australian mid-market organisations on Microsoft 365: ISO 27001 certification in 10–14 weeks. Essential Eight ML2 across all eight controls in 10–14 weeks for SMB scope. These are not heroic timelines — they are what happens when you eliminate unnecessary scope and build inside the environment you already operate.
 </div>
 
 <div style="background:#A63A12;color:white;border-radius:8px;padding:20px 24px;margin:28px 0;text-align:center;">
-<div style="font-size:2.75rem;font-weight:800;line-height:1;">8–14 weeks</div>
+<div style="font-size:2.75rem;font-weight:800;line-height:1;">10–14 weeks</div>
 <div style="font-size:0.875rem;opacity:0.85;margin-top:8px;">Average time to ISO 27001 certification or Essential Eight ML2 — inside your existing Microsoft 365 environment. Every client we've taken to certification has passed first time.</div>
 </div>
 

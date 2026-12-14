@@ -12,7 +12,7 @@ Bridge ISO controls to the AICPA TSC, design evidence workflows and close gaps.
 - Design/operating effectiveness support
 - Auditor liaison
 
-**Typical timeframe:** 8–14 weeks
+**Typical timeframe:** 10–14 weeks
 
 ---
 
