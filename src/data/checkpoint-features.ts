@@ -21,7 +21,7 @@ export const features: Feature[] = [
   {
     slug: 'ticket-sync',
     name: 'Ticket sync',
-    title: 'Sync Checkpoint Actions with Planner, Jira and ServiceNow | Compliance365',
+    title: 'Sync Actions with Planner, Jira and ServiceNow | Compliance365',
     description: 'Work Checkpoint actions as tickets in Planner, Jira or ServiceNow. Finished tickets close the action, with the ticket as evidence. No new permissions, no backend.',
     lead: 'Your engineers work in their ticketing tool. Checkpoint keeps the compliance record. Ticket sync joins the two, so a finished ticket closes the action it came from, with the ticket as the evidence.',
     demoView: 'actions',
@@ -62,7 +62,7 @@ export const features: Feature[] = [
   {
     slug: 'excel-word-exports',
     name: 'Excel and Word exports',
-    title: 'Excel and Word Exports of Your SoA and Risk Register | Compliance365',
+    title: 'SoA and Risk Register Export to Excel and Word | Compliance365',
     description: 'Export Checkpoint registers to Excel with filterable headers, or the SoA, risk and asset registers to Word as controlled documents. Every export is audit-logged.',
     lead: 'Auditors, boards and customers still ask for files. Checkpoint exports its registers to Excel for analysis, and the Statement of Applicability, risk register and asset register to Word as controlled documents.',
     demoView: 'soa',
@@ -99,7 +99,7 @@ export const features: Feature[] = [
   {
     slug: 'approvals',
     name: 'Review and approval',
-    title: 'Document Review and Approval Workflow for ISO 27001 | Compliance365',
+    title: 'Document Approval Workflow for ISO 27001 | Compliance365',
     description: 'Drafts checked by a second person, approved by a third, and both names on the signed document. Risk acceptance recorded by the person accountable.',
     lead: 'In a larger organisation the person who writes a policy should not be the only one who checks it, and the person who accepts a risk should be the one accountable for it. Checkpoint records both, in your tenant.',
     demoView: 'documents',
