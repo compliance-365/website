@@ -42,8 +42,8 @@ export const comparisons: Comparison[] = [
   {
     slug: 'grc-platforms',
     name: 'GRC platforms',
-    title: 'Checkpoint vs GRC Platforms for Microsoft 365 in Australia | Checkpoint',
-    description: 'Checkpoint compared with third-party GRC and compliance automation platforms, for Australian organisations on Microsoft 365: where records live, pricing, frameworks and consulting.',
+    title: 'Checkpoint vs GRC Platforms for Microsoft 365 | Checkpoint',
+    description: 'Checkpoint compared with third-party GRC platforms for Australian Microsoft 365 organisations: where records live, pricing, frameworks and consulting.',
     h1: 'Checkpoint vs third-party GRC platforms',
     lead: 'Third-party GRC and compliance automation platforms run your compliance programme in the vendor’s own cloud, usually with a large catalogue of integrations. Checkpoint is built for organisations that run on Microsoft 365 and want their compliance records to stay in their own tenant. Here is how the approaches differ. Products vary, so check the details with any platform you are considering.',
     rows: [
@@ -108,7 +108,7 @@ export const comparisons: Comparison[] = [
     slug: 'spreadsheets',
     name: 'spreadsheets',
     title: 'ISO 27001 in Spreadsheets vs Compliance Software | Checkpoint',
-    description: 'Running ISO 27001 or Essential Eight in Excel works until the audit. What spreadsheets miss, and what Checkpoint adds while keeping records in your own Microsoft 365.',
+    description: 'Running ISO 27001 or Essential Eight in Excel works until the audit. What spreadsheets miss, and what Checkpoint adds in your own Microsoft 365.',
     h1: 'Checkpoint vs running it in spreadsheets',
     lead: 'Plenty of organisations get certified with Excel and SharePoint folders. It works, until evidence goes stale, a control owner leaves, or the auditor asks who approved what and when. Checkpoint keeps the same records in the same place, your Microsoft 365, and does the chasing.',
     rows: [
