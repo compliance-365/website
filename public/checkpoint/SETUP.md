@@ -82,7 +82,8 @@ The tables below group the permissions by what uses them.
 | `DeviceManagementConfiguration.Read.All` | Whether Intune compliance policies exist at all | Yes |
 | `RoleManagement.Read.Directory` | Whether privileged roles use PIM-eligible assignment | Yes |
 | `IdentityRiskyUser.Read.All` | Risky sign-ins / risky users (requires Entra ID P2) | Yes |
-| `SensitivityLabels.Read.All` | Read published Purview sensitivity labels (classification/labelling check; requires Purview Information Protection) | Yes |
+| `SensitivityLabels.Read.All` | Read which Purview sensitivity labels apply encryption (encryption check; requires Purview Information Protection) | Yes |
+| `InformationProtectionPolicy.Read` | List the sensitivity labels published to users (classification/labelling check). Microsoft offers this list on the Graph beta API only | Yes |
 | `AccessReview.Read.All` | Whether periodic Entra Access Reviews are configured (access-rights review check; requires Entra ID Governance) | Yes |
 | `SharePointTenantSettings.Read.All` | Tenant-wide external sharing setting (external-sharing check; the signed-in user must hold the SharePoint Administrator or Global Administrator role) | Yes |
 | `SecurityIncident.Read.All` | Read the Defender XDR incident queue (incident-triage check; requires a Defender XDR plan). Read-only by design — Checkpoint never assigns, classifies or resolves an incident | Yes |

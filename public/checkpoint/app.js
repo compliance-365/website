@@ -1025,7 +1025,7 @@ function showModal(opts) {
     'launchCampaign', 'remindCampaign', 'assignTraining', 'remindTraining', 'assignInductionTraining',
     'emailStatusUpdate', 'addAudit', 'completeAudit', 'raiseAuditFinding', 'acceptAuditSuggestion', 'acceptAuditConforms', 'requestAuditEvidence', 'sendAuditInvites', 'useRetestAsEffectiveness', 'checkAccounts', 'expectAccount', 'startAccessReview', 'decideAccess', 'acceptAccessSuggestions', 'confirmAccessAll', 'sendAccessReview', 'finishAccessReview', 'cancelAccessReview', 'recordRestoreTest', 'editRestoreSets', 'fileChangeSample', 'removeCopiedEvidence', 'phishFollowUp', 'chooseReviewGroups', 'planIntegratedAudit', 'auditInterviewRecap', 'useInterviewNote', 'dismissInterviewDraft', 'recordReview', 'mrSave', 'mrField', 'mrVerdict', 'mrAddAction', 'mrRemoveAction', 'mrToggleSignOff', 'mrSaveDraft', 'mrDiscard', 'signOffReview',
     'recordCertificate', 'recordCertAudit', 'raiseCertFinding', 'planInternalAudits',
-    'addManualObjective', 'editObjective', 'deleteObjective', 'addLibraryObjectives', 'logUnloggedChanges',
+    'addManualObjective', 'editObjective', 'deleteObjective', 'addLibraryObjectives', 'logUnloggedChanges', 'logSelfApprovalCorrections',
     /* Approving writes to the Answer library; AI drafting is gated for
        the same reason aiInterpretEvidence is. Matching evidence and
        exporting are read-only and open to a Viewer. */
@@ -6910,21 +6910,14 @@ function showModal(opts) {
   });
 
   /* ── Segregation of duties (ISO 27001 A.5.3) ──────────────────────
-     Who originated a record is not stored on the record itself; it is
-     in the audit log, which is exactly what makes it trustworthy —
-     hash-chained (see verifyAuditChain) and never rewritten. The
-     EARLIEST entry for a target is its creation, whatever the action
-     happened to be called at the time, so this survives new creation
-     paths being added later without needing to know their names. */
+     Who raised a record is not stored on the record itself; it is in
+     the audit log, which is exactly what makes it trustworthy —
+     hash-chained (see verifyAuditChain) and never rewritten. Raised by
+     is whoever made the current version or asked for its approval (the
+     latest such entry), not whoever created the record first; see
+     CheckpointLib.originatorOfRecord. */
   function originatorOf(targetType, targetId) {
-    var entries = (S.auditLog || []).filter(function (e) {
-      return e.targetType === targetType && String(e.targetId) === String(targetId);
-    });
-    if (!entries.length) return null;
-    var first = entries.reduce(function (a, b) {
-      return String(a.entryDateTime || '') <= String(b.entryDateTime || '') ? a : b;
-    });
-    return { id: first.actorId || '', name: first.actor || '' };
+    return window.CheckpointLib.originatorOfRecord(S.auditLog, targetType, targetId);
   }
 
   function currentActor() {
@@ -6968,7 +6961,7 @@ function showModal(opts) {
       await showModal({
         title: 'Separate approver required',
         message: 'Segregation of duties is switched on for this tenant, so ' + what + ' has to be authorised by someone other than the person who raised it.\n\n' +
-          finding.reason + '\n\nRaised by: ' + finding.author.name + '\nSigned in as: ' + finding.approver.name +
+          finding.reason + '\n\nRaised by: ' + finding.author.name + (finding.author.basis ? ' (' + finding.author.basis + ')' : '') + '\nSigned in as: ' + finding.approver.name +
           '\n\nAsk a colleague with Practitioner access to sign in and authorise it, or turn segregation of duties off in Settings if this tenant has only one practitioner.',
         confirmText: 'Close', cancelText: 'Cancel'
       });
@@ -6976,8 +6969,8 @@ function showModal(opts) {
     }
     var go = await showModal({
       title: 'You are authorising your own work',
-      message: what.charAt(0).toUpperCase() + what.slice(1) + ' was raised by the account you are signed in as. ISO 27001 A.5.3 expects conflicting duties to be separated, so this will be recorded on the audit log as a self-approval.\n\n' +
-        'Raised by: ' + finding.author.name + '\nSigned in as: ' + finding.approver.name +
+      message: what.charAt(0).toUpperCase() + what.slice(1) + ' was raised by the account you are signed in as (the person who made the current version or asked for the approval). ISO 27001 A.5.3 expects conflicting duties to be separated, so this will be recorded on the audit log as a self-approval.\n\n' +
+        'Raised by: ' + finding.author.name + (finding.author.basis ? ' (' + finding.author.basis + ')' : '') + '\nSigned in as: ' + finding.approver.name +
         '\n\nYou can continue — enable segregation of duties in Settings if you would rather Checkpoint refused this.',
       confirmText: 'Record anyway', cancelText: 'Cancel'
     });
@@ -10071,7 +10064,7 @@ function showModal(opts) {
     el.innerHTML = keys.map(function (k) {
       var c = CAP[k];
       if (!c) return '';
-      var label = c.available ? 'Available' : (c.status === 'noAccess' ? 'No access' : c.status === 'busy' ? 'Not checked (busy)' : 'Not licensed');
+      var label = c.available ? 'Available' : (c.status === 'noAccess' ? 'No access' : c.status === 'busy' ? 'Not checked (busy)' : c.status === 'error' ? 'Could not check' : 'Not licensed');
       return '<div class="wiz-cap-row"><div><div class="wiz-cap-label">' + esc(c.label) + ' <span class="src">(' + esc(c.licence) + ')</span></div>' +
         (c.note ? '<div class="wiz-cap-note">' + esc(c.note) + '</div>' : '') + '</div>' +
         '<span class="chip ' + (c.available ? 'st-Implemented' : 'st-Notstarted') + '">' + esc(label) + '</span></div>';
@@ -10337,6 +10330,7 @@ function showModal(opts) {
 
   var _proposalOpen = {};
   var _unlogged = null;
+  var _selfApprovalRows = null;
   function renderProposed() {
     var w = document.getElementById('proposedWrap');
     var groups = proposalGroups();
@@ -27137,6 +27131,46 @@ function showModal(opts) {
       card.innerHTML = h;
       audit('Audit log completeness checked', 'AuditLog', v.from + ' to ' + v.to, '', rows.length + ' change(s) with no audit entry; ' + (res.total - res.unreadable.length) + ' record(s) read');
     },
+    /* Past approvals logged as self-approvals that were not (1.254.0).
+       Raised by used to be whoever first created the record, so an
+       independent approver of a colleague's later version was logged as
+       approving their own work (MineGuard, Dec 2026). This lists those
+       approvals under the current rule (lib selfApprovalRecheck). Read-
+       only until a person chooses to record the correction, which adds
+       a new entry and never edits the original one. */
+    checkSelfApprovals: function () {
+      var card = document.getElementById('selfApprovalCard');
+      if (!card) return;
+      card.style.display = '';
+      var rows = window.CheckpointLib.selfApprovalRecheck(S.auditLog || []);
+      _selfApprovalRows = rows;
+      var fmtAt = function (iso) { var d = new Date(iso); return isNaN(d) ? esc(iso) : esc(d.toLocaleString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })); };
+      var h = '<h3 style="margin-top:0">Approvals recorded as self-approvals</h3>';
+      if (!rows.length) {
+        h += '<p style="margin:0">' + icon('check') + ' No approval on the audit log needs correcting. Every approval recorded as a self-approval was approved by the person who made that version or asked for the approval.</p>';
+      } else {
+        h += '<p style="margin:8px 0">' + rows.length + ' approval' + (rows.length === 1 ? ' was' : 's were') + ' recorded as a self-approval, but someone else made the version or asked for the approval. Checkpoint used to treat whoever first created a record as the person who raised it. Check each one, then record the correction. A new audit entry is added for each; the original entries are not changed.</p>' +
+          '<table class="unlogged-table"><thead><tr><th>Record</th><th>Approved</th><th>Approved by</th><th>Raised by</th></tr></thead><tbody>' +
+          rows.map(function (r) { return '<tr><td>' + esc(r.targetId) + '</td><td>' + fmtAt(r.at) + '</td><td>' + esc(r.approver) + '</td><td>' + esc(r.raisedBy) + ' <span class="src">(' + esc(r.basis) + ')</span></td></tr>'; }).join('') +
+          '</tbody></table>' +
+          (READONLY ? '' : '<div style="margin-top:10px"><button class="btn sm" data-action="App.logSelfApprovalCorrections">Record ' + rows.length + ' correction' + (rows.length === 1 ? '' : 's') + '</button></div>');
+      }
+      card.innerHTML = h;
+    },
+    logSelfApprovalCorrections: async function () {
+      var list = _selfApprovalRows || [];
+      if (!list.length) return;
+      var ok = await showModal({ title: 'Record ' + list.length + ' correction' + (list.length === 1 ? '' : 's') + '?', message: 'Each approval gets a new audit entry, "Self-approval flag corrected", naming who raised it and who approved it. The original approval entries are not changed.', confirmText: 'Record corrections', cancelText: 'Cancel' });
+      if (!ok) return;
+      var today = window.CheckpointLib.todayStr();
+      list.forEach(function (r) {
+        audit('Self-approval flag corrected', r.targetType, r.targetId, 'Approval of ' + r.at, 'Not a self-approval: raised by ' + r.raisedBy + ' (' + r.basis + '), approved by ' + r.approver + '. Re-checked on ' + today + ' under the 1.254.0 Raised by rule.');
+      });
+      toast('<b>' + list.length + '</b> correction' + (list.length === 1 ? '' : 's') + ' added to the audit log');
+      _selfApprovalRows = null;
+      var card = document.getElementById('selfApprovalCard');
+      if (card) card.innerHTML = '<p style="margin:0">' + icon('check') + ' ' + list.length + ' correction' + (list.length === 1 ? '' : 's') + ' added to the audit log.</p>';
+    },
     exportUnloggedChanges: function () {
       if (!_unlogged || !_unlogged.rows.length) return;
       var rows = [['Record', 'What changed', 'Before', 'After', 'Saved at (UTC)', 'Saved by']].concat(_unlogged.rows.map(function (r) { return [r.key, r.label, r.before, r.after, r.at, r.by]; }));
@@ -28492,8 +28526,8 @@ function showModal(opts) {
       if (!drafts.length) { toast('No generated drafts are waiting for approval.'); return; }
       var selfRaised = drafts.filter(function (x) { return x.sod; });
       var sodNote = !selfRaised.length ? '' : sodEnforced()
-        ? '\n\n' + selfRaised.length + ' of these were generated by the account you are signed in as. Segregation of duties is on, so they will be skipped — someone else must approve them.'
-        : '\n\n' + selfRaised.length + ' of these were generated by the account you are signed in as; approving them will be recorded on the audit log as self-approval (ISO 27001 A.5.3).';
+        ? '\n\n' + selfRaised.length + ' of these were raised by the account you are signed in as (it made the current version or asked for the approval). Segregation of duties is on, so they will be skipped — someone else must approve them.'
+        : '\n\n' + selfRaised.length + ' of these were raised by the account you are signed in as (it made the current version or asked for the approval); approving them will be recorded on the audit log as self-approval (ISO 27001 A.5.3).';
       var nextYear = reviewDateDefault();
       var vals = await showModal({
         title: 'Approve ' + drafts.length + ' draft' + (drafts.length > 1 ? 's' : ''),
@@ -36405,7 +36439,8 @@ function showModal(opts) {
     'DeviceManagementConfiguration.Read.All': 'Checks whether Intune compliance policies exist at all.',
     'RoleManagement.Read.Directory': 'Checks whether privileged directory roles use time-bound (PIM-eligible) assignment rather than standing access.',
     'IdentityRiskyUser.Read.All': "Checks for risky sign-ins and risky users — needs Microsoft Entra ID P2, skipped gracefully if you don't have it.",
-    'SensitivityLabels.Read.All': 'Checks whether Microsoft Purview sensitivity labels are published, for the labelling and classification check.',
+    'SensitivityLabels.Read.All': 'Checks which Microsoft Purview sensitivity labels apply encryption, for the encryption check.',
+    'InformationProtectionPolicy.Read': 'Lists the Microsoft Purview sensitivity labels published to users, for the labelling and classification check.',
     'AccessReview.Read.All': 'Checks whether periodic access reviews are set up in Microsoft Entra.',
     'SharePointTenantSettings.Read.All': 'Reads the SharePoint and OneDrive external-sharing setting.',
     'SecurityIncident.Read.All': 'Reads Microsoft Defender incidents so open ones show in your reports. It cannot assign, change or close them.',

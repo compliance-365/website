@@ -433,6 +433,8 @@ window.Graph = (function () {
      of live tenant state this app holds only in memory). Call with
      force:true to re-probe (e.g. a manual "recheck" action). */
   var capabilitiesCache = null;
+  /* For the few reads Microsoft publishes only on beta (sensitivity labels). */
+  var GRAPH_BETA = 'https://graph.microsoft.com/beta';
   var CAPABILITY_PROBES = [
     { key: 'conditionalAccess', label: 'Conditional Access', licence: 'Entra ID P1', path: '/identity/conditionalAccess/policies?$top=1',
       note: 'Conditional Access requires Entra ID P1 — MFA, legacy-authentication and privileged-role sign-in checks will show as Manual.' },
@@ -444,7 +446,7 @@ window.Graph = (function () {
       note: 'No accessible Intune device data — device compliance checks will show as Manual.' },
     { key: 'secureScore', label: 'Microsoft Secure Score', licence: 'Any Microsoft 365 plan with Secure Score', path: '/security/secureScores?$top=1',
       note: 'Secure Score is unavailable — patch, macro, logging, application-control, DLP, encryption and alerting checks will show as Manual.' },
-    { key: 'sensitivityLabels', label: 'Microsoft Purview sensitivity labels', licence: 'Microsoft Purview Information Protection (Microsoft 365 E5, or E3 + a compliance add-on)', path: '/me/security/informationProtection/sensitivityLabels?$top=1',
+    { key: 'sensitivityLabels', label: 'Microsoft Purview sensitivity labels', licence: 'Microsoft Purview Information Protection (Microsoft 365 E5, or E3 + a compliance add-on)', path: GRAPH_BETA + '/me/security/informationProtection/sensitivityLabels?$top=1',
       note: 'Sensitivity labels are unavailable — the classification/labelling check will show as Manual.' },
     { key: 'accessReviews', label: 'Microsoft Entra Access Reviews', licence: 'Microsoft Entra ID Governance (Entra ID P2, or the Governance add-on)', path: '/identityGovernance/accessReviews/definitions?$top=1',
       note: 'Access Reviews requires Entra ID Governance — the periodic access-rights-review check will show as Manual.' },
@@ -559,8 +561,8 @@ window.Graph = (function () {
     if (!capabilitiesInFlight) {
       capabilitiesInFlight = probeCapabilities().then(function (out) {
         capabilitiesFromStore = false;
-        /* A busy answer is not remembered: the next sign-in asks again. */
-        if (!Object.keys(out).some(function (k) { return out[k] && out[k].status === 'busy'; })) storeCapabilities(out);
+        /* A busy or failed answer is not remembered: the next sign-in asks again. */
+        if (!Object.keys(out).some(function (k) { return out[k] && (out[k].status === 'busy' || out[k].status === 'error'); })) storeCapabilities(out);
         return out;
       }).finally(function () { capabilitiesInFlight = null; });
     }
@@ -616,7 +618,11 @@ window.Graph = (function () {
            underlying SERVICE isn't licensed at all. Either way it's
            surfaced as "not available" — the distinction only changes
            the status label, never whether dependent checks get skipped. */
-        var status = (e.status === 401 || e.status === 403) ? 'noAccess' : 'notLicensed';
+        var status = window.CheckpointLib.capabilityProbeStatus(e.status);
+        if (status === 'error') {
+          out[p.key] = { key: p.key, label: p.label, licence: p.licence, available: false, status: 'error', note: 'Checkpoint could not check this: Microsoft 365 rejected the request (' + e.status + (e.code ? ' ' + e.code : '') + '). This is not a licensing answer. Run the scan again; if it repeats, send the message to Compliance365 support. ' + p.note, error: e.message };
+          return;
+        }
         /* Says which of the two it was, so a client can tell "my account
            lacks a role" from "we are not licensed" (1.246.0). */
         var why = status === 'noAccess'
@@ -1220,7 +1226,11 @@ window.Graph = (function () {
 
     /* --- Sensitivity labels (Microsoft Purview Information Protection) —
        classification & labelling evidence (ISO 27001 A.5.12/A.5.13).
-       /me/... (delegated, SensitivityLabels.Read.All) returns the labels
+       Listing labels is on Microsoft Graph BETA only: the v1.0 address
+       answers 400 "Unexpected segment", which the probe used to report
+       as "Not licensed" to a Business Premium tenant (MineGuard, Dec
+       2026). Delegated permission: InformationProtectionPolicy.Read.
+       /me/... returns the labels
        available to the signed-in admin, which for a tenant-wide
        label policy is the same set every user sees — the closest
        delegated-only equivalent to an org-wide label list Graph
@@ -1233,7 +1243,7 @@ window.Graph = (function () {
       set('labels', 'manual', capabilities.sensitivityLabels.note);
     } else {
       try {
-        var labels = await gAll('/me/security/informationProtection/sensitivityLabels?$select=id,name,isEnabled');
+        var labels = await gAll(GRAPH_BETA + '/me/security/informationProtection/sensitivityLabels?$select=id,name,isEnabled');
         raw['labels'] = { sensitivityLabels: labels };
         var activeLabels = labels.filter(function (l) { return l.isEnabled !== false; });
         if (!labels.length) {
@@ -1544,8 +1554,8 @@ window.Graph = (function () {
     fromSecureScore('dlp',        'Verify Data Loss Prevention policy coverage in Microsoft Purview');
     fromSecureScore('mail-forwarding', 'Check that automatic forwarding to external addresses is off in the Defender portal (Policies & rules > Threat policies > Anti-spam > outbound policy).');
     /* 'encryption' prefers a DIRECT read of which sensitivity labels
-       apply protection (hasProtection on the tenant-wide label list, GA
-       on v1.0) over a substring match on Secure Score control names.
+       apply protection (hasProtection on the tenant-wide label list,
+       which Microsoft publishes on the beta API only) over a substring match on Secure Score control names.
        Gated on the same 'sensitivityLabels' capability as the 'labels'
        check; if this particular endpoint is not readable under the
        tenant's consent, the call throws and the check falls back to
@@ -1553,7 +1563,7 @@ window.Graph = (function () {
     var encryptionScored = false;
     if (capabilities.sensitivityLabels && capabilities.sensitivityLabels.available) {
       try {
-        var tenantLabels = await gAll('/security/dataSecurityAndGovernance/sensitivityLabels?$select=id,name,displayName,hasProtection');
+        var tenantLabels = await gAll(GRAPH_BETA + '/security/dataSecurityAndGovernance/sensitivityLabels?$select=id,name,displayName,hasProtection');
         var lp = window.CheckpointLib.labelProtectionResult(tenantLabels);
         raw['encryption'] = { source: 'sensitivityLabels', summary: lp };
         set('encryption', lp.result, lp.protecting

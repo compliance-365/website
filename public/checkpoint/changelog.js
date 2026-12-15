@@ -12,6 +12,16 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.254.0',
+    date: '2026-12-16',
+    entries: [
+      'Fixed: \u201cRaised by\u201d (segregation of duties, ISO 27001 A.5.3) named whoever first created a policy or risk, not who wrote the version being approved. When one person generated the policy templates and a colleague later revised them and asked for approval, the independent approver was told \u201cYou are authorising your own work\u201d and the audit log recorded a self-approval. Raised by is now the person who made the current version or asked for the approval. The self-approval check itself is unchanged.',
+      'New on the Audit log: \u201cCheck past self-approvals\u201d lists approvals recorded as self-approvals where someone else actually raised the version, and lets you record a correction for each. Corrections are new audit entries; the original entries are never changed.',
+      'Fixed: the posture scan showed Microsoft Purview sensitivity labels as \u201cNot licensed\u201d even on plans that include them, such as Microsoft 365 Business Premium. Microsoft offers label listing on its beta Graph address only, and Checkpoint was using the standard one. The scan now uses the right address and asks for one more read-only permission, InformationProtectionPolicy.Read. The encryption check, which reads the same labels, is fixed too.',
+      'When Microsoft 365 rejects a licence check outright, Checkpoint now shows \u201cCould not check\u201d instead of \u201cNot licensed\u201d, because a rejected request says nothing about your licences.'
+    ]
+  },
+  {
     version: '1.253.0',
     date: '2026-12-12',
     entries: [

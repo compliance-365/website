@@ -160,7 +160,8 @@ describe('in the code', () => {
   test('a throttled licence probe is asked again and not remembered', () => {
     assert.match(graph, /e1\.status === 429 \|\| !e1\.status/);
     assert.match(graph, /status: 'busy'/);
-    assert.match(graph, /status === 'busy'; \}\)\) storeCapabilities\(out\)/);
+    // 1.254.0: a rejected ('error') probe is not remembered either.
+    assert.match(graph, /status === 'busy' \|\| out\[k\]\.status === 'error'\); \}\)\) storeCapabilities\(out\)/);
   });
 });
 

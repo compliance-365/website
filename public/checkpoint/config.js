@@ -48,6 +48,10 @@ window.CHECKPOINT_CONFIG = {
        other delegated scope here, never a breaking change to what's
        already granted. */
     'SensitivityLabels.Read.All',
+    /* Listing the sensitivity labels published to users (the labelling
+       check) is on Graph beta and needs this one, not the scope above
+       (1.254.0). One more incremental-consent prompt, read-only. */
+    'InformationProtectionPolicy.Read',
     'AccessReview.Read.All',
     /* Added for the external-sharing posture check — reads
        /admin/sharepoint/settings' sharingCapability (graph.js's
