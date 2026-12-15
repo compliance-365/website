@@ -1554,8 +1554,8 @@ window.Graph = (function () {
     fromSecureScore('dlp',        'Verify Data Loss Prevention policy coverage in Microsoft Purview');
     fromSecureScore('mail-forwarding', 'Check that automatic forwarding to external addresses is off in the Defender portal (Policies & rules > Threat policies > Anti-spam > outbound policy).');
     /* 'encryption' prefers a DIRECT read of which sensitivity labels
-       apply protection (hasProtection on the tenant-wide label list,
-       which Microsoft publishes on the beta API only) over a substring match on Secure Score control names.
+       apply protection (hasProtection on the tenant-wide label list, GA
+       on v1.0 and in Microsoft's published v1.0 metadata) over a substring match on Secure Score control names.
        Gated on the same 'sensitivityLabels' capability as the 'labels'
        check; if this particular endpoint is not readable under the
        tenant's consent, the call throws and the check falls back to
@@ -1563,7 +1563,7 @@ window.Graph = (function () {
     var encryptionScored = false;
     if (capabilities.sensitivityLabels && capabilities.sensitivityLabels.available) {
       try {
-        var tenantLabels = await gAll(GRAPH_BETA + '/security/dataSecurityAndGovernance/sensitivityLabels?$select=id,name,displayName,hasProtection');
+        var tenantLabels = await gAll('/security/dataSecurityAndGovernance/sensitivityLabels?$select=id,name,displayName,hasProtection');
         var lp = window.CheckpointLib.labelProtectionResult(tenantLabels);
         raw['encryption'] = { source: 'sensitivityLabels', summary: lp };
         set('encryption', lp.result, lp.protecting

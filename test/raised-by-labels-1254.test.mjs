@@ -147,13 +147,15 @@ describe('sensitivity labels use Graph beta and the right permission', () => {
   const graph = fs.readFileSync(new URL('../public/checkpoint/graph.js', import.meta.url), 'utf8');
   const config = fs.readFileSync(new URL('../public/checkpoint/config.js', import.meta.url), 'utf8');
   const app = fs.readFileSync(new URL('../public/checkpoint/app.js', import.meta.url), 'utf8');
-  test('every sensitivity label read goes to beta', () => {
-    const calls = graph.match(/'\/[^']*sensitivityLabels[^']*'/g) || [];
-    assert.ok(calls.length >= 3, 'probe, labels check and encryption check');
+  test('every /me sensitivity label read goes to beta (v1.0 has no such address)', () => {
+    const calls = graph.match(/'\/me\/security\/informationProtection\/sensitivityLabels[^']*'/g) || [];
+    assert.equal(calls.length, 2, 'probe and labels check');
     for (const c of calls) {
       const at = graph.indexOf(c);
       assert.match(graph.slice(at - 20, at), /GRAPH_BETA \+ $/, c + ' must be prefixed with GRAPH_BETA');
     }
+    // The tenant-wide list used by the encryption check IS on v1.0.
+    assert.match(graph, /gAll\('\/security\/dataSecurityAndGovernance\/sensitivityLabels/);
     assert.match(graph, /var GRAPH_BETA = 'https:\/\/graph\.microsoft\.com\/beta';/);
   });
   test('InformationProtectionPolicy.Read is requested at sign-in and explained in the wizard', () => {
