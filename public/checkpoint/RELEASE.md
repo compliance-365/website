@@ -10,6 +10,33 @@ read that one before a client asks "so what would you actually tell me?"
 
 ---
 
+## 0. Microsoft Graph checks before a release reaches clients (1.254.0)
+
+Checkpoint's tests use pretend Microsoft Graph answers, so they cannot
+show that an address or permission works in a real tenant. In Dec 2026 a
+v1.0 call to an address Microsoft only serves on beta reached a client
+as "Not licensed". Three checks now cover that gap:
+
+1. **Every PR** (`test.yml`, `scripts/check-graph-addresses.mjs`): every
+   Graph address in the app, the Azure monitor and the Azure functions is
+   looked up in Microsoft's published description of Graph (the
+   msgraph-metadata CSDL), for the version it is called on.
+2. **Every posture scan** (`app.js` `reportGraphProblems`): a call that
+   Microsoft rejects for its address, or for a permission Checkpoint never
+   asked for, is shown on screen and sent to Compliance365 as an error
+   report. Licence and role refusals are the tenant's answer and are not.
+3. **Every promote** (`promote-checkpoint.yml`): Matt runs a posture scan
+   on `/checkpoint-next/` and ticks the Microsoft check box; the workflow
+   then runs the Azure monitor's checks against the Microsoft 365 test
+   tenant (`scripts/real-tenant-scan.mjs`). It stops if the box is not
+   ticked, the `TEST_TENANT_*` secrets are missing, or a check breaks.
+
+A new permission must be added to `config.js` (delegated),
+`MONITOR_APP_PERMISSIONS` (monitor), `SETUP.md` and `onboarding.html`,
+and the scan on `/checkpoint-next/` is the test that it is enough.
+
+---
+
 ## 1. Content-hashed filenames + auto-regenerated SRI (automated)
 
 Checkpoint's own five source files (`config.js`, `graph.js`, `store.js`,

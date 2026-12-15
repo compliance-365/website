@@ -321,6 +321,19 @@ window.Graph = (function () {
     return res;
   }
 
+  /* Failed Graph calls since the last takeGraphFailures(), for the
+     check after each posture scan (app.js runScan): a wrong address or
+     a permission Checkpoint never asked for is reported to Compliance365
+     straight away instead of reaching a client as "Not licensed"
+     (1.254.0). Address, status and Microsoft's error only: no tenant
+     data, and capped. */
+  var graphFailures = [];
+  function recordGraphFailure(url, method, err) {
+    if (graphFailures.length >= 200) return;
+    graphFailures.push({ method: method, path: String(url).replace(/^https:\/\/graph\.microsoft\.com/, '').split('?')[0], status: err.status || 0, code: err.code || '', message: String(err.message || '').slice(0, 300) });
+  }
+  function takeGraphFailures() { var out = graphFailures; graphFailures = []; return out; }
+
   /* Minimal Graph fetch. path is relative to v1.0 unless it starts with
      http. opts.scopes overrides the default read-only token scope —
      pass CONFIG.scopesProvision for SharePoint calls, CONFIG.scopesMail
@@ -363,6 +376,7 @@ window.Graph = (function () {
          diagnose from on its own. */
       err.requestId = errInfo && errInfo.innerError && (errInfo.innerError['request-id'] || errInfo.innerError.requestId);
       if (!j) err.rawBody = text ? text.slice(0, 500) : '(empty response body)';
+      recordGraphFailure(url, opts.method || 'GET', err);
       throw err;
     }
     return j;
@@ -2687,7 +2701,7 @@ window.Graph = (function () {
   }
 
   return {
-    init: init, signIn: signIn, signOut: signOut, getAccount: getAccount,
+    init: init, signIn: signIn, signOut: signOut, getAccount: getAccount, takeGraphFailures: takeGraphFailures,
     rememberLogin: rememberLogin, redirectError: redirectError,
     freshCapabilities: freshCapabilities, capabilitiesRefreshing: capabilitiesRefreshing,
     g: g, gAll: gAll, runPostureChecks: runPostureChecks, connectAzure: connectAzure, monitorSetupGraphToken: monitorSetupGraphToken, azureTokenForSetup: azureTokenForSetup, armRequest: armRequest, graphWithToken: graphWithToken, tenantName: tenantName, tenantInfo: tenantInfo,

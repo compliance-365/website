@@ -45,3 +45,6 @@ npm-debug.log*
 # baked into it) and is regenerated from those sources, so it is not.
 design/*.html
 !design/*.dc.html
+
+# Microsoft Graph metadata downloaded by scripts/check-graph-addresses.mjs
+.graph-metadata/

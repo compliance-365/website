@@ -239,6 +239,22 @@ function showModal(opts) {
   var REPORT_ERROR_MAX = 20;
   var _errorReportsSeen = {};    /* source|message -> true; one report per distinct error per tab (lib.firstReportOf) */
   var _tabOpenedAt = Date.now(); /* how long this tab has been open goes with each report, so a tab left open across a release shows as such */
+  /* After a posture scan: any Microsoft address Checkpoint called that
+     Microsoft does not serve, or that needs a permission Checkpoint never
+     asked for, is sent to Compliance365 as an error report and shown on
+     screen, so it is fixed before a client reads a wrong "Not licensed"
+     (1.254.0). Before each release reaches clients, Matt runs a scan on
+     /checkpoint-next/ and the Promote workflow asks him to confirm this
+     showed nothing. */
+  function reportGraphProblems() {
+    var probs = window.CheckpointLib.graphCallProblems(Graph.takeGraphFailures ? Graph.takeGraphFailures() : []);
+    if (!probs.length) return probs;
+    var list = probs.map(function (p) { return p.kind + ': ' + p.method + ' ' + p.path + ' (' + p.status + ')'; });
+    reportError(new Error('Microsoft Graph ' + (probs.some(function (p) { return p.kind === 'address'; }) ? 'address' : 'permission') + ' problem in the posture scan: ' + list.join('; ')), 'graph-check', { problems: probs.slice(0, 20) });
+    toastError('<b>' + probs.length + ' Microsoft 365 check' + (probs.length === 1 ? '' : 's') + ' could not run.</b> Microsoft rejected how Checkpoint asked, which is not a licensing answer. Compliance365 has been sent the details.');
+    return probs;
+  }
+
   function reportError(err, source, extraContext) {
     try {
       if (!CONFIG.errorReportUrl) return;
@@ -22082,7 +22098,9 @@ function showModal(opts) {
       var aiProposedTpl = [];
       if (Store.kind === 'sharepoint') {
         try {
+          if (Graph.takeGraphFailures) Graph.takeGraphFailures();
           var out = await Graph.runPostureChecks(null, S.settings);
+          reportGraphProblems();
           S.lastResults = out.results;
           S.lastNotes = out.notes;
           S.lastFacts = out.facts || null;
