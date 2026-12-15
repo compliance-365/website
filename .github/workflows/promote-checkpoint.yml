@@ -12,7 +12,7 @@ name: Promote Checkpoint to all clients
 # Microsoft check box: you ran a posture scan on /checkpoint-next/ and
 # it did not show "Microsoft 365 checks could not run".
 #
-# Two Microsoft checks gate every promote (1.254.0):
+# Two Microsoft checks gate every promote (1.255.0):
 #  - the browser app's addresses and permissions, which only a signed-in
 #    person can test: the scan on /checkpoint-next/ reports any address
 #    or permission Microsoft rejects (app.js reportGraphProblems), and

@@ -4857,7 +4857,7 @@
   }
 
   /* Which failed Graph calls mean Checkpoint itself is wrong, not the
-     tenant (1.254.0). 'address': Microsoft does not serve that address
+     tenant (1.255.0). 'address': Microsoft does not serve that address
      on that version (a 400/404 naming a segment, as the v1.0 sensitivity
      labels call did). 'permission': the token lacks a permission the
      address needs ("Missing scope ... API requires one of"), meaning

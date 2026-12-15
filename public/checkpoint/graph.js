@@ -325,7 +325,7 @@ window.Graph = (function () {
      check after each posture scan (app.js runScan): a wrong address or
      a permission Checkpoint never asked for is reported to Compliance365
      straight away instead of reaching a client as "Not licensed"
-     (1.254.0). Address, status and Microsoft's error only: no tenant
+     (1.255.0). Address, status and Microsoft's error only: no tenant
      data, and capped. */
   var graphFailures = [];
   function recordGraphFailure(url, method, err) {

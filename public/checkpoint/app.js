@@ -243,7 +243,7 @@ function showModal(opts) {
      Microsoft does not serve, or that needs a permission Checkpoint never
      asked for, is sent to Compliance365 as an error report and shown on
      screen, so it is fixed before a client reads a wrong "Not licensed"
-     (1.254.0). Before each release reaches clients, Matt runs a scan on
+     (1.255.0). Before each release reaches clients, Matt runs a scan on
      /checkpoint-next/ and the Promote workflow asks him to confirm this
      showed nothing. */
   function reportGraphProblems() {

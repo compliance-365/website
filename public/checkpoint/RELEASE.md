@@ -10,7 +10,7 @@ read that one before a client asks "so what would you actually tell me?"
 
 ---
 
-## 0. Microsoft Graph checks before a release reaches clients (1.254.0)
+## 0. Microsoft Graph checks before a release reaches clients (1.255.0)
 
 Checkpoint's tests use pretend Microsoft Graph answers, so they cannot
 show that an address or permission works in a real tenant. In Dec 2026 a
