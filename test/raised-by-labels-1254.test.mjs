@@ -66,6 +66,17 @@ describe('originatorOfRecord()', () => {
     assert.equal(r.basis, 'asked for the approval');
   });
 
+  test('the approver confirming practices during approval is not authoring, unless they removed a statement (1.256.0)', () => {
+    const base = [
+      e(EKIN, 'Policy template generated', 'Document', DOC, '2026-09-30T01:00:00Z'),
+      e(CEM, 'Document approval requested', 'Document', DOC, '2026-12-02T01:00:00Z')
+    ];
+    const kept = [...base, e(EKIN, 'Policy practices confirmed', 'Document', DOC, '2026-12-03T01:00:00Z', '12 confirmed')];
+    assert.equal(originatorOfRecord(kept, 'Document', DOC).name, 'Cem Example');
+    const removed = [...base, e(EKIN, 'Policy practices confirmed', 'Document', DOC, '2026-12-03T01:00:00Z', '10 confirmed, 2 removed as not yet in place')];
+    assert.equal(originatorOfRecord(removed, 'Document', DOC).name, 'Ekin Eraydin');
+  });
+
   test('falls back to the first entry when no authoring entry exists, as before', () => {
     const log = [
       e(CEM, 'Some older action', 'Document', DOC, '2026-09-30T01:00:00Z'),
@@ -89,6 +100,8 @@ describe('selfApprovalRecheck()', () => {
     const log = [
       e(EKIN, 'Policy template generated', 'Document', DOC, '2026-09-30T01:00:00Z'),
       e(CEM, 'Document approval requested', 'Document', DOC, '2026-12-02T01:00:00Z'),
+      // What approving always logs first, just before the approval (Ekin's real case).
+      e(EKIN, 'Policy practices confirmed', 'Document', DOC, '2026-12-03T00:59:00Z', '12 confirmed'),
       approved(EKIN, '2026-12-03T01:00:00Z', true)
     ];
     const rows = selfApprovalRecheck(log);

@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.256.0',
+    date: '2026-12-16',
+    entries: [
+      'Fixed: \u201cCheck past self-approvals\u201d on the Audit log could miss approvals it should list. Approving a policy first asks the approver to confirm its practices, and that confirmation was counted as writing the policy. It now counts only when the approver removes a statement, so Raised by stays with the person who wrote the version or asked for the approval.'
+    ]
+  },
+  {
     version: '1.255.0',
     date: '2026-12-16',
     entries: [

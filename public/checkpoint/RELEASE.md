@@ -29,7 +29,8 @@ as "Not licensed". Three checks now cover that gap:
    on `/checkpoint-next/` and ticks the Microsoft check box; the workflow
    then runs the Azure monitor's checks against the Microsoft 365 test
    tenant (`scripts/real-tenant-scan.mjs`). It stops if the box is not
-   ticked, the `TEST_TENANT_*` secrets are missing, or a check breaks.
+   ticked or a check breaks. Until the `TEST_TENANT_*` secrets exist it
+   cannot run the monitor scan, and promotes with a warning instead.
 
 A new permission must be added to `config.js` (delegated),
 `MONITOR_APP_PERMISSIONS` (monitor), `SETUP.md` and `onboarding.html`,
