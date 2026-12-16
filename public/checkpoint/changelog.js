@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.257.0',
+    date: '2026-12-16',
+    entries: [
+      'Fixed: when a Checkpoint update asks for one new Microsoft permission, Setup health no longer shows a red \u201cfailing\u201d result and no longer sends a \u201csetup needs attention\u201d alert. Checkpoint keeps working; it now shows an amber warning, and only the check that uses the new permission shows Manual until a Global Administrator grants admin consent (Settings, Setup health, Grant admin consent). Losing sign-in or the SharePoint lists permission is still a failure.'
+    ]
+  },
+  {
     version: '1.256.0',
     date: '2026-12-16',
     entries: [

@@ -2426,7 +2426,7 @@ function showModal(opts) {
     else input.activation = ENTITLEMENT_STATE ? { status: ENTITLEMENT_STATE.status, expiry: ENTITLEMENT_STATE.expiry || '', graceUntil: ENTITLEMENT_STATE.graceUntil || '' } : { status: 'none' };
 
     var granted = demo ? required.concat(optional) : await Graph.grantedScopes();
-    input.permissions = { granted: granted, required: required, optional: optional };
+    input.permissions = { granted: granted, required: required, optional: optional, core: ['User.Read'].concat(CONFIG.scopesProvision || []) };
 
     if (demo) {
       input.lists = { total: (window.SpStore && window.SpStore.listCount) || 0, missing: [], columnsMissing: [] };
