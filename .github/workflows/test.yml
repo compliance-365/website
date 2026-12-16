@@ -128,6 +128,15 @@ jobs:
       - name: Run tests
         run: npm test
 
+      # Every Microsoft Graph address Checkpoint calls must be in
+      # Microsoft's own published description of Graph, for the version
+      # it is called on (scripts/check-graph-addresses.mjs). The unit
+      # tests use pretend Graph answers and cannot catch a wrong address:
+      # in Dec 2026 a v1.0 call to an address Microsoft serves only on
+      # beta reached a client as "Not licensed".
+      - name: Check Microsoft Graph addresses
+        run: node scripts/check-graph-addresses.mjs
+
       # The marketing site's own checks need the built pages: every
       # internal link and #fragment resolves, and no page goes over its
       # HTML or JavaScript budget (scripts/check-site.mjs). astro build

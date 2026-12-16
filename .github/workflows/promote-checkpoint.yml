@@ -8,7 +8,20 @@ name: Promote Checkpoint to all clients
 # every client.
 #
 # To run: Actions > "Promote Checkpoint to all clients" > Run workflow,
-# type the version you tested (for example 1.250.0).
+# type the version you tested (for example 1.250.0) and tick the
+# Microsoft check box: you ran a posture scan on /checkpoint-next/ and
+# it did not show "Microsoft 365 checks could not run".
+#
+# Two Microsoft checks gate every promote (1.255.0):
+#  - the browser app's addresses and permissions, which only a signed-in
+#    person can test: the scan on /checkpoint-next/ reports any address
+#    or permission Microsoft rejects (app.js reportGraphProblems), and
+#    the box below records that Matt checked it;
+#  - the Azure monitor's, tested here against the Microsoft 365 test
+#    tenant (scripts/real-tenant-scan.mjs, the TEST_TENANT_* secrets).
+#    Without those secrets the promote stops and says so.
+# Every PR also checks each Graph address against Microsoft's published
+# description (scripts/check-graph-addresses.mjs, in test.yml).
 #
 # To roll back: run it again with the older version and that version's
 # commit (Actions history or /checkpoint/build.json before the promote).
@@ -23,6 +36,11 @@ on:
         description: "Leave empty. Only to roll back: the full commit of an older version"
         required: false
         type: string
+      microsoft_check:
+        description: "I ran a posture scan on /checkpoint-next/ with this version and it did NOT show \"Microsoft 365 checks could not run\""
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -33,7 +51,48 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  microsoft-check:
+    runs-on: ubuntu-latest
+    env:
+      TENANT_ID: ${{ secrets.TEST_TENANT_ID }}
+      CLIENT_ID: ${{ secrets.TEST_TENANT_CLIENT_ID }}
+      CLIENT_SECRET: ${{ secrets.TEST_TENANT_CLIENT_SECRET }}
+      CONFIRMED: ${{ inputs.microsoft_check }}
+      ROLLBACK: ${{ inputs.commit }}
+    steps:
+      - name: The scan on /checkpoint-next/ was checked
+        run: |
+          if [ "$CONFIRMED" != "true" ] && [ -z "$ROLLBACK" ]; then
+            echo "::error::Run a posture scan on /checkpoint-next/ first and tick the Microsoft check box. Nothing promoted."; exit 1
+          fi
+      - name: The test tenant is set up
+        if: env.ROLLBACK == ''
+        run: |
+          if [ -z "$TENANT_ID" ] || [ -z "$CLIENT_ID" ] || [ -z "$CLIENT_SECRET" ]; then
+            echo "::error::TEST_TENANT_ID, TEST_TENANT_CLIENT_ID and TEST_TENANT_CLIENT_SECRET are not set, so the Azure monitor's Microsoft calls cannot be tested. Add them (public/checkpoint/azure/README.md lists the permissions), then run this again. Nothing promoted."; exit 1
+          fi
+      - name: Find the commit on /checkpoint-next/
+        id: next
+        if: env.ROLLBACK == ''
+        run: |
+          set -euo pipefail
+          c=$(curl -fsS --retry 3 "https://www.compliance365.com.au/checkpoint-next/build.json?t=$(date +%s)" | jq -r .commit)
+          printf '%s' "$c" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::Could not read the commit on /checkpoint-next/."; exit 1; }
+          echo "commit=$c" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: env.ROLLBACK == ''
+        with:
+          ref: ${{ steps.next.outputs.commit }}
+      - uses: actions/setup-node@v4
+        if: env.ROLLBACK == ''
+        with:
+          node-version: 22
+      - name: Scan the test tenant with the monitor's checks
+        if: env.ROLLBACK == ''
+        run: node scripts/real-tenant-scan.mjs
+
   promote:
+    needs: microsoft-check
     runs-on: ubuntu-latest
     steps:
       - name: Work out which commit to promote

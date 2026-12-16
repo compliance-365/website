@@ -4856,6 +4856,30 @@
     return 'notLicensed';
   }
 
+  /* Which failed Graph calls mean Checkpoint itself is wrong, not the
+     tenant (1.255.0). 'address': Microsoft does not serve that address
+     on that version (a 400/404 naming a segment, as the v1.0 sensitivity
+     labels call did). 'permission': the token lacks a permission the
+     address needs ("Missing scope ... API requires one of"), meaning
+     Checkpoint never asked for it. A licence or role refusal is the
+     tenant's answer and is not listed. One row per address. */
+  function graphCallProblems(failures) {
+    var seen = {}, out = [];
+    (failures || []).forEach(function (f) {
+      if (!f) return;
+      var msg = String(f.message || '');
+      var kind = null;
+      if ((f.status === 400 || f.status === 404) && /segment|No HTTP resource was found|Invalid version/i.test(msg)) kind = 'address';
+      else if (f.status === 403 && /missing scope|API requires one of|scopes on the request/i.test(msg)) kind = 'permission';
+      if (!kind) return;
+      var key = kind + ' ' + f.method + ' ' + f.path;
+      if (seen[key]) return;
+      seen[key] = true;
+      out.push({ kind: kind, method: f.method || 'GET', path: f.path || '', status: f.status, message: msg });
+    });
+    return out;
+  }
+
   /* Who "raised" this version, for the A.5.3 check.
 
      Raised by is the person who made the CURRENT version or who asked
@@ -18881,7 +18905,7 @@
     parseReviewInputs: parseReviewInputs, serializeReviewInputs: serializeReviewInputs,
     isDevBypassActive: isDevBypassActive,
     controlAssurance: controlAssurance, assuranceSummary: assuranceSummary,
-    evaluateSegregation: evaluateSegregation, originatorOfRecord: originatorOfRecord, capabilityProbeStatus: capabilityProbeStatus, selfApprovalRecheck: selfApprovalRecheck,
+    evaluateSegregation: evaluateSegregation, originatorOfRecord: originatorOfRecord, capabilityProbeStatus: capabilityProbeStatus, selfApprovalRecheck: selfApprovalRecheck, graphCallProblems: graphCallProblems,
     parseCsv: parseCsv, normaliseHeader: normaliseHeader, planCsvImport: planCsvImport,
     sha256Hex: sha256Hex, canonicalAuditEntry: canonicalAuditEntry, auditEntryHash: auditEntryHash, verifyAuditChain: verifyAuditChain,
     validTenantHint: validTenantHint,
