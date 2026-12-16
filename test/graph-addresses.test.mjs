@@ -119,11 +119,13 @@ describe('release gates', () => {
   test('every PR checks Graph addresses against Microsoft\'s description', () => {
     assert.match(testYml, /node scripts\/check-graph-addresses\.mjs/);
   });
-  test('promote needs the Microsoft check box and a passing test-tenant scan', () => {
+  test('promote needs the Microsoft check box and, once the secrets exist, a passing test-tenant scan', () => {
     assert.match(promote, /microsoft_check:[\s\S]*?type: boolean/);
     assert.match(promote, /needs: microsoft-check/);
     assert.match(promote, /node scripts\/real-tenant-scan\.mjs/);
-    assert.match(promote, /are not set, so the Azure monitor[^\n]*exit 1/);
+    // 1.256.0: without the TEST_TENANT_* secrets it warns rather than stops (Matt, 16 Dec 2026).
+    assert.match(promote, /::warning::TEST_TENANT_ID[^\n]*NOT tested/);
+    assert.match(promote, /Scan the test tenant[^\n]*\n\s*if: env\.ROLLBACK == '' && steps\.tenant\.outputs\.ready == 'true'/);
   });
   test('failed Graph calls are recorded and reported after each scan', () => {
     assert.match(graph, /recordGraphFailure\(url, opts\.method \|\| 'GET', err\);\n\s*throw err;/);

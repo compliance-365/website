@@ -4894,7 +4894,7 @@
      action name added later) it falls back to the first entry, which is
      what Checkpoint did before. Returns { id, name, basis } or null. */
   var AUTHORING_ACTIONS = {
-    Document: ['Policy template generated', 'Policy content edited', 'Policy content reverted', 'Policy practices confirmed', 'Own document uploaded', 'Document approval requested'],
+    Document: ['Policy template generated', 'Policy content edited', 'Policy content reverted', 'Own document uploaded', 'Document approval requested'],
     Risk: ['Risk added', 'Risk added manually', 'Risk raised from AI impact assessment', 'Business risk approved from findings', 'Findings added to business risk', 'Risk updated', 'Risk target set', 'Residual risk assessed', 'Risk acceptance requested']
   };
   function originatorOfRecord(auditLog, targetType, targetId) {
@@ -4904,7 +4904,16 @@
     if (!entries.length) return null;
     function when(e) { return String(e.entryDateTime || ''); }
     var names = AUTHORING_ACTIONS[targetType] || [];
-    var authoring = entries.filter(function (e) { return names.indexOf(e.action) !== -1; });
+    /* Approving a policy first asks the approver to confirm its
+       practices, logged under their name just before the approval. That
+       only changes the policy when a statement is removed, so a
+       confirmation counts as authoring only then (1.256.0: counting
+       every confirmation made each approver the author of what they
+       approved). */
+    var authoring = entries.filter(function (e) {
+      if (e.action === 'Policy practices confirmed') return /removed/i.test(String(e.after || ''));
+      return names.indexOf(e.action) !== -1;
+    });
     var pick, basis;
     if (authoring.length) {
       pick = authoring.reduce(function (a, b) { return when(a) > when(b) ? a : b; });

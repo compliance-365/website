@@ -19,7 +19,7 @@ name: Promote Checkpoint to all clients
 #    the box below records that Matt checked it;
 #  - the Azure monitor's, tested here against the Microsoft 365 test
 #    tenant (scripts/real-tenant-scan.mjs, the TEST_TENANT_* secrets).
-#    Without those secrets the promote stops and says so.
+#    Without those secrets the promote goes ahead with a warning.
 # Every PR also checks each Graph address against Microsoft's published
 # description (scripts/check-graph-addresses.mjs, in test.yml).
 #
@@ -65,30 +65,39 @@ jobs:
           if [ "$CONFIRMED" != "true" ] && [ -z "$ROLLBACK" ]; then
             echo "::error::Run a posture scan on /checkpoint-next/ first and tick the Microsoft check box. Nothing promoted."; exit 1
           fi
+      # Until the three TEST_TENANT_* secrets exist, the monitor's live
+      # scan cannot run: the promote goes ahead with a warning on the run
+      # (Matt's choice, 16 Dec 2026, while away). Once they are set, a
+      # broken check stops the promote.
       - name: The test tenant is set up
+        id: tenant
         if: env.ROLLBACK == ''
         run: |
           if [ -z "$TENANT_ID" ] || [ -z "$CLIENT_ID" ] || [ -z "$CLIENT_SECRET" ]; then
-            echo "::error::TEST_TENANT_ID, TEST_TENANT_CLIENT_ID and TEST_TENANT_CLIENT_SECRET are not set, so the Azure monitor's Microsoft calls cannot be tested. Add them (public/checkpoint/azure/README.md lists the permissions), then run this again. Nothing promoted."; exit 1
+            echo "::warning::TEST_TENANT_ID, TEST_TENANT_CLIENT_ID and TEST_TENANT_CLIENT_SECRET are not set, so the Azure monitor's Microsoft calls were NOT tested on a live tenant. Add them (public/checkpoint/azure/README.md lists the permissions)."
+            echo "### Monitor not tested on a live tenant: the TEST_TENANT_* secrets are not set." >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Find the commit on /checkpoint-next/
         id: next
-        if: env.ROLLBACK == ''
+        if: env.ROLLBACK == '' && steps.tenant.outputs.ready == 'true'
         run: |
           set -euo pipefail
           c=$(curl -fsS --retry 3 "https://www.compliance365.com.au/checkpoint-next/build.json?t=$(date +%s)" | jq -r .commit)
           printf '%s' "$c" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::Could not read the commit on /checkpoint-next/."; exit 1; }
           echo "commit=$c" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
-        if: env.ROLLBACK == ''
+        if: env.ROLLBACK == '' && steps.tenant.outputs.ready == 'true'
         with:
           ref: ${{ steps.next.outputs.commit }}
       - uses: actions/setup-node@v4
-        if: env.ROLLBACK == ''
+        if: env.ROLLBACK == '' && steps.tenant.outputs.ready == 'true'
         with:
           node-version: 22
       - name: Scan the test tenant with the monitor's checks
-        if: env.ROLLBACK == ''
+        if: env.ROLLBACK == '' && steps.tenant.outputs.ready == 'true'
         run: node scripts/real-tenant-scan.mjs
 
   promote:
