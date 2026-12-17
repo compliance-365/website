@@ -727,8 +727,15 @@ const latestPosts = (await getPosts())
   }
 
   /* The brand, the compact call button and the menu toggle need about
-     370px; below that the button waits in the menu. */
+     370px. Between 340 and 369px the brand and button tighten so the
+     call button still shows (on a 360px phone it was the only booking
+     button and it was missing); below 340px it waits in the menu. */
   @media (max-width: 369px) {
+    .brand { gap: 7px; }
+    .brand-name { font-size: .9rem; letter-spacing: .05em; }
+    .btn-cta-compact { padding: 7px 9px; font-size: .74rem; }
+  }
+  @media (max-width: 339px) {
     .btn-cta-compact { display: none; }
   }
 

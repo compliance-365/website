@@ -153,9 +153,9 @@ const faqLd = {
         <span class="hl"><span class="hl-i" style="--hl:4"><em class="hdk-accent">you rent.</em></span></span>
       </h1>
       <p class="hdk-sub hdk-rise" style="--rise:2">
-        We get your organisation audit-ready in weeks, not months, and set you up to stay that way.
+        <span class="hdk-sub-long">We get your organisation audit-ready in weeks, not months, and set you up to stay that way.
         It all runs inside the Microsoft 365 you already use, for a fixed price, with no extra
-        platform holding your data.{' '}<strong>Every client we've taken to certification has passed on the first attempt.</strong>
+        platform holding your data.{' '}</span><span class="hdk-sub-short">We get you audit-ready in weeks, not months, inside the Microsoft 365 you already use, for a fixed price.{' '}</span><strong>Every client we've taken to certification has passed on the first attempt.</strong>
       </p>
       <div class="hdk-ctas hdk-rise" style="--rise:3">
         <a href={ctaUrl} class="btn-hdk-primary" data-cta="hero-book">Book a free 30-minute call →</a>
@@ -733,6 +733,7 @@ const faqLd = {
     font-family: Manrope, system-ui, sans-serif;
   }
   .hdk-sub strong { color: #FAF7F1; font-weight: 700; }
+  .hdk-sub-short { display: none; }
   .hdk-ctas {
     margin-top: 36px;
     display: flex;
@@ -921,15 +922,31 @@ const faqLd = {
   @keyframes cue-pulse { 0%,100%{opacity:.35} 50%{opacity:1} }
   @media (prefers-reduced-motion: reduce) { .hdk-cue-line { animation: none; opacity: .7; } }
 
+  /* Short laptop screens (about 800px tall or less): tighten the copy
+     block so the "Prefer to run it yourself?" line sits above the Ask AI
+     bubble in the bottom-left corner. */
+  @media (min-width: 901px) and (max-height: 820px) {
+    .hero-dk-inner { padding-top: 8px; min-height: auto; }
+    .hdk-h1 { font-size: clamp(44px, 7.4vh, 60px) !important; }
+    .hdk-sub { margin-top: 16px; }
+    .hdk-ctas { margin-top: 22px; }
+    .hdk-self { margin-top: 12px; }
+  }
+
   /* Mobile hero */
   @media (max-width: 900px) {
+    /* Two sentences on a phone so both buttons show on the first screen. */
+    .hdk-sub-long { display: none; }
+    .hdk-sub-short { display: inline; }
+    .hdk-sub { margin-top: 18px; }
+    .hdk-ctas { margin-top: 20px; gap: 12px; }
     .hero-dk-inner {
       /* minmax(0, 1fr), not 1fr: a bare 1fr track never shrinks below its
          widest child's min-content, which held the column at 388px and
          pushed the copy past the right edge on 360-390px phones. */
       grid-template-columns: minmax(0, 1fr);
       min-height: auto;
-      padding-top: 40px;
+      padding-top: 24px;
     }
     .ring-stage {
       /* No `order: -1` here on purpose — that used to put the decorative
