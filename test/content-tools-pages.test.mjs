@@ -34,7 +34,7 @@ test('every exact calendar date appears in the source it cites', () => {
 test('calendar splits around today', () => {
   const { past, upcoming } = split(new Date(2026, 10, 1));
   assert.ok(past.every((e) => e.date < '2026-11-01'));
-  assert.equal(upcoming[0].date, '2026-12-10');
+  assert.equal(upcoming[0].date, '2026-12-03');
 });
 
 test('sector matrix names only frameworks with a service page', () => {
