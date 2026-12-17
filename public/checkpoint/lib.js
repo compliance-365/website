@@ -15836,7 +15836,19 @@
       var missing = (p.required || []).filter(function (s) { return !have[String(s).toLowerCase()]; });
       var missingOpt = (p.optional || []).filter(function (s) { return !have[String(s).toLowerCase()]; });
       var names = function (arr) { return arr.slice(0, 6).join(', ') + (arr.length > 6 ? ' and ' + (arr.length - 6) + ' more' : ''); };
-      if (missing.length) add('permissions', 'Microsoft Graph permissions', 'fail', plural(missing.length, 'permission') + ' not granted: ' + names(missing) + '. A Global Administrator needs to grant admin consent again.', 'openAdminConsent');
+      /* 1.257.0: a scope added by a later release feeds one posture check,
+         and that check shows Manual until it is consented. Only the
+         scopes Checkpoint cannot run without (p.core: sign-in and the
+         SharePoint lists) are a failure; the rest are a warning, so a
+         release that adds a scope no longer turns every client's setup
+         check red and emails the owner console. With no p.core, every
+         required scope counts as core (the earlier rule). */
+      var coreSet = null;
+      if (Array.isArray(p.core)) { coreSet = {}; p.core.forEach(function (s) { coreSet[String(s).toLowerCase()] = true; }); }
+      var missingCore = coreSet ? missing.filter(function (s) { return coreSet[String(s).toLowerCase()]; }) : missing;
+      var missingPosture = coreSet ? missing.filter(function (s) { return !coreSet[String(s).toLowerCase()]; }) : [];
+      if (missingCore.length) add('permissions', 'Microsoft Graph permissions', 'fail', plural(missingCore.length, 'permission') + ' not granted: ' + names(missingCore) + '. A Global Administrator needs to grant admin consent again.', 'openAdminConsent');
+      else if (missingPosture.length) add('permissions', 'Microsoft Graph permissions', 'warn', plural(missingPosture.length, 'permission') + ' not granted yet: ' + names(missingPosture) + '. Checkpoint still works. The posture checks that use ' + (missingPosture.length === 1 ? 'it show' : 'them show') + ' Manual until a Global Administrator grants admin consent again.', 'openAdminConsent');
       else if (missingOpt.length) add('permissions', 'Microsoft Graph permissions', 'warn', 'Not granted: ' + missingOpt.join(', ') + ' (needed only for sending email from Checkpoint).', 'openAdminConsent');
       else add('permissions', 'Microsoft Graph permissions', 'pass', 'All ' + ((p.required || []).length + (p.optional || []).length) + ' permissions granted.');
     }

@@ -53,6 +53,19 @@ describe('setupHealthChecks()', () => {
     assert.equal(byId(setupHealthChecks(j, TODAY)).permissions.status, 'warn', 'case-insensitive, and Mail.Send is optional');
   });
 
+  test('a scope added by a later release only warns; a missing core scope still fails (1.257.0, MineGuard 16 Dec)', () => {
+    const i = healthy();
+    i.permissions = { granted: ['User.Read', 'Sites.Manage.All'], required: ['User.Read', 'Sites.Manage.All', 'InformationProtectionPolicy.Read'], optional: [], core: ['User.Read', 'Sites.Manage.All'] };
+    const c = byId(setupHealthChecks(i, TODAY)).permissions;
+    assert.equal(c.status, 'warn');
+    assert.equal(c.fix, 'openAdminConsent');
+    assert.match(c.detail, /InformationProtectionPolicy\.Read/);
+    assert.match(c.detail, /Manual/);
+    assert.equal(setupHealthSummary(setupHealthChecks(i, TODAY)).status, 'warning', 'no failing report goes to the owner console');
+    i.permissions.granted = ['User.Read'];
+    assert.equal(byId(setupHealthChecks(i, TODAY)).permissions.status, 'fail', 'Sites.Manage.All is core');
+  });
+
   test('a long list of missing permissions is shortened', () => {
     const i = healthy();
     i.permissions = { granted: [], required: Array.from({ length: 10 }, (_, n) => 'P' + n + '.Read.All'), optional: [] };
