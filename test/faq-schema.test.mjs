@@ -15,7 +15,8 @@ test('faqLd builds FAQPage structured data from the list', () => {
   assert.ok(!JSON.stringify(ld).includes('<a '), 'structured data answers are plain text');
 });
 
-const decode = (s) => s.replace(/&#39;|&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+// Escape the way Astro does when it prints text, then look for the exact <summary>.
+const escape = (s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 
 for (const page of ['pricing', 'checkpoint-console', 'checkpoint-console/for-msps']) {
   const file = new URL(`../dist/${page}/index.html`, import.meta.url);
@@ -24,8 +25,7 @@ for (const page of ['pricing', 'checkpoint-console', 'checkpoint-console/for-msp
     const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
     const faq = blocks.flatMap((b) => (Array.isArray(b) ? b : [b])).flatMap((b) => b['@graph'] ?? [b]).find((b) => b['@type'] === 'FAQPage');
     assert.ok(faq, 'FAQPage schema present');
-    const visible = [...html.matchAll(/<summary[^>]*>([\s\S]*?)<\/summary>/g)].map((m) => decode(m[1].replace(/<[^>]+>/g, '').trim()));
     assert.ok(faq.mainEntity.length >= 3);
-    for (const e of faq.mainEntity) assert.ok(visible.includes(e.name), `visible question missing: ${e.name}`);
+    for (const e of faq.mainEntity) assert.ok(html.includes(`>${escape(e.name)}</summary>`), `visible question missing: ${e.name}`);
   });
 }
