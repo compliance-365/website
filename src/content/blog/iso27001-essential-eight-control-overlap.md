@@ -3,10 +3,15 @@ title: "ISO 27001 and Essential Eight: The Same Controls, Wearing Two Name Tags"
 seoTitle: "ISO 27001 vs Essential Eight: The Real Overlap"
 description: "Already certified to ISO 27001 or assessed against Essential Eight? The two frameworks share most of their technical control ground. Here's the actual overlap."
 date: 2026-08-22
+lastModified: 2026-12-18
 author: "Compliance365"
 tags: ["ISO 27001", "Essential Eight", "Risk Management", "Governance", "Australia"]
 image: "/assets/blog-iso27001-e8-overlap.svg"
 ---
+
+<div style="background:#f0fdf4;border:1px solid #16a34a;border-radius:12px;padding:16px 22px;margin:24px 0">
+  <p style="margin:0"><strong>Update, December 2026:</strong> ASD published the Essentials, the successor to the Essential Eight, on 15 October 2026. Existing Essential Eight work counts towards it. See <a href="/resources/asd-essentials-framework/">ASD has published the Essentials: what it means for your Essential Eight work</a>. This post describes the Essential Eight as it stood when it was written.</p>
+</div>
 
 <div style="background:#FAF7F1;border-radius:12px;padding:22px 26px;margin:24px 0;box-shadow:0 2px 8px rgba(0,0,0,0.04)">
   <p>If your organisation already holds ISO 27001 certification and a customer or government tender now asks for an Essential Eight maturity assessment — or the reverse — the instinct is often to treat it as a second, separate program. In most organisations it isn't. The two frameworks are looking at overlapping technical territory, described in different language, assessed by different mechanisms.</p>

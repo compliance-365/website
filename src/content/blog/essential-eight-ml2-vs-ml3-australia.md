@@ -3,10 +3,15 @@ title: "Essential Eight Maturity Level 2 vs ML3: What's Actually Different?"
 seoTitle: "Essential Eight ML2 vs ML3: What Changes"
 description: "Most Australian organisations target Essential Eight ML2. What genuinely changes at ML3, who should pursue it, and what it takes to get there."
 date: 2026-05-08
+lastModified: 2026-12-18
 author: "Compliance365"
 tags: ["Essential Eight", "ACSC", "Australia", "Maturity Level"]
 image: "/assets/blog-e8-ml2-vs-ml3.svg"
 ---
+
+<div style="background:#f0fdf4;border:1px solid #16a34a;border-radius:12px;padding:16px 22px;margin:24px 0">
+  <p style="margin:0"><strong>Update, December 2026:</strong> ASD published the Essentials, the successor to the Essential Eight, on 15 October 2026. Existing Essential Eight work counts towards it. See <a href="/resources/asd-essentials-framework/">ASD has published the Essentials: what it means for your Essential Eight work</a>. This post describes the Essential Eight as it stood when it was written.</p>
+</div>
 
 <div style="background:#FAF7F1;border-radius:12px;padding:22px 26px;margin:24px 0;box-shadow:0 2px 8px rgba(0,0,0,0.04)">
   <p>The Australian Cyber Security Centre's Essential Eight Maturity Model defines three maturity levels. In practice, most organisations target ML2 — either because it's what government procurement requires, or because ML3 feels abstract and expensive.</p>
