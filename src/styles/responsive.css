@@ -17,7 +17,7 @@ h1, .hero-title{
   font-size: clamp(1.8rem, 4.2vw, 2.6rem);
   line-height: 1.15;
 }
-h2{ font-size: clamp(1.4rem, 3.2vw, 1.9rem); }
+h2{ font-size: clamp(1.7rem, 3.3vw, 2.85rem); }
 p, .lead{ font-size: clamp(.98rem, 2.4vw, 1.05rem); }
 
 /* Buttons & tap targets (Apple HIG/Material ~44px) */
