@@ -59,6 +59,22 @@ const dossier      = fm.dossier ?? null;
 const metricsBand  = Array.isArray(fm.metricsBand) ? fm.metricsBand : [];
 const frameworks   = Array.isArray(fm.frameworks) ? fm.frameworks : [];
 
+
+// Big figures: prefer the richer `metrics` entries (<strong>figure</strong><small>label</small>),
+// fall back to metricsBand. Only text already in the front matter is used.
+const figures = (metrics.length ? metrics.map((m) => {
+  const big = (String(m).match(/<strong>(.*?)<\/strong>/) || [,''])[1];
+  const label = (String(m).match(/<small>(.*?)<\/small>/) || [,''])[1];
+  return { big, label };
+}) : metricsBand.map((m) => ({ big: m.value, label: m.label })))
+  .filter((f) => f.big)
+  .map((f) => {
+    const pm = f.big.match(/^(\d{1,3})%\s*→\s*(\d{1,3})%$/);
+    return pm ? { ...f, pair: [Number(pm[1]), Number(pm[2])] } : f;
+  });
+
+const showStrip = figures.length > 0 && !!dossier?.situation && !!dossier?.outcome;
+
 // Normalised image for JSON-LD
 const heroImg   = abs(hero?.image) || abs(seo?.image);
 
@@ -138,23 +154,6 @@ const ctaUrl   = fm.ctaUrl   ?? `${base}book/`;
           {services.map((s) => <span class="cs-pill">{s}</span>)}
         </div>
 
-        {metrics.length > 0 ? (
-          <div class="cs-metrics">
-            {metrics.map((m) => (
-              <div class="cs-card">
-                <div class="cs-kpi" set:html={m}></div>
-              </div>
-            ))}
-          </div>
-        ) : outcomes.length > 0 && (
-          <div class="cs-metrics">
-            {outcomes.map((o) => (
-              <div class="cs-card">
-                <div class="cs-kpi">{o}</div>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
       {hero?.image && (
@@ -165,6 +164,36 @@ const ctaUrl   = fm.ctaUrl   ?? `${base}book/`;
     </div>
   </section>
 
+  <!-- RESULTS: the big figures, taken from this page's own metrics -->
+  {figures.length > 0 && (
+    <section class="cs-results" aria-label="Results">
+      <div class="container">
+        <p class="cs-results-eyebrow">Results</p>
+        <div class="cs-figs">
+          {figures.map((f) => (
+            <div class="cs-fig">
+              <b class={f.pair ? 'is-pair' : ''}>{f.big}</b>
+              {f.pair && (
+                <span class="cs-pair" role="img" aria-label={`From ${f.pair[0]}% to ${f.pair[1]}%`}>
+                  <i class="from" style={`--w:${f.pair[0]}%`}></i>
+                  <i class="to" style={`--w:${f.pair[1]}%`}></i>
+                </span>
+              )}
+              <span>{f.label}</span>
+            </div>
+          ))}
+        </div>
+        {showStrip && (
+          <div class="cs-ba">
+            <div class="cs-ba-col cs-before"><em>Before</em><p>{dossier.situation}</p></div>
+            <div class="cs-ba-arrow" aria-hidden="true">→</div>
+            <div class="cs-ba-col cs-after"><em>After</em><p>{dossier.outcome}</p></div>
+          </div>
+        )}
+      </div>
+    </section>
+  )}
+
   <div class="container">
     <!-- Structured dossier: situation → constraint → delivery → outcome -->
     {dossier && (
@@ -173,19 +202,10 @@ const ctaUrl   = fm.ctaUrl   ?? `${base}book/`;
           <h3>The engagement</h3>
           {fm.timeline && <span>{fm.timeline}</span>}
         </div>
-        {dossier.situation && <div class="d-row"><div class="dk">Situation</div><div class="dv">{dossier.situation}</div></div>}
+        {!showStrip && dossier.situation && <div class="d-row"><div class="dk">Situation</div><div class="dv">{dossier.situation}</div></div>}
         {dossier.constraint && <div class="d-row"><div class="dk">Constraint</div><div class="dv">{dossier.constraint}</div></div>}
         {dossier.delivery && <div class="d-row"><div class="dk">Delivery</div><div class="dv">{dossier.delivery}</div></div>}
-        {dossier.outcome && <div class="d-row"><div class="dk">Outcome</div><div class="dv"><strong>{dossier.outcome}</strong></div></div>}
-      </div>
-    )}
-
-    <!-- Metrics band -->
-    {metricsBand.length > 0 && (
-      <div class="metrics-band">
-        {metricsBand.map((m) => (
-          <div class="mb-item"><b>{m.value}</b><span>{m.label}</span></div>
-        ))}
+        {!showStrip && dossier.outcome && <div class="d-row"><div class="dk">Outcome</div><div class="dv"><strong>{dossier.outcome}</strong></div></div>}
       </div>
     )}
 
