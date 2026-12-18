@@ -1,0 +1,74 @@
+---
+/*
+  PageIndex — a thin "jump to" bar for long pages. It reads the page's own
+  <h2> headings, so there is nothing to keep in step by hand. It appears
+  once the visitor has scrolled past the top of the page, sits under the
+  site header, scrolls sideways on a phone, and marks the section on screen.
+  Pages with fewer than five headings get nothing.
+*/
+---
+<script>
+  (function () {
+    const main = document.getElementById('main-content');
+    if (!main) return;
+    const heads = Array.from(main.querySelectorAll('h2')).filter((h) => (h.textContent || '').trim().length > 0 && !h.closest('.page-index'));
+    if (heads.length < 5) return;
+    const used = new Set<string>(Array.from(document.querySelectorAll('[id]')).map((e) => e.id));
+    const items = heads.map((h) => {
+      let id = h.id;
+      if (!id) {
+        const slug = (h.textContent || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'section';
+        id = slug; let n = 2;
+        while (used.has(id)) id = slug + '-' + n++;
+        h.id = id; used.add(id);
+      }
+      h.style.scrollMarginTop = '132px';
+      let label = (h.textContent || '').trim().replace(/\s+/g, ' ');
+      if (label.length > 34) label = label.slice(0, 32).replace(/\s+\S*$/, '') + '…';
+      return { id, label };
+    });
+    const nav = document.createElement('nav');
+    nav.className = 'page-index';
+    nav.setAttribute('aria-label', 'On this page');
+    nav.innerHTML = '<span class="pi-label">On this page</span><div class="pi-scroll">' +
+      items.map((it) => '<a href="#' + it.id + '" data-id="' + it.id + '">' + it.label.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</a>').join('') + '</div>';
+    document.body.appendChild(nav);
+    const header = document.querySelector('.site-header') as HTMLElement | null;
+    const place = () => { nav.style.top = ((header ? header.getBoundingClientRect().bottom : 66) + 'px'); };
+    place(); window.addEventListener('resize', place, { passive: true });
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return; ticking = true;
+      requestAnimationFrame(() => { ticking = false; place(); nav.classList.toggle('show', window.scrollY > 700); });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+    const links = new Map<string, HTMLAnchorElement>();
+    nav.querySelectorAll('a').forEach((a) => links.set((a as HTMLAnchorElement).dataset.id || '', a as HTMLAnchorElement));
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach((e) => {
+          if (!e.isIntersecting) return;
+          links.forEach((a) => a.classList.remove('on'));
+          const a = links.get((e.target as HTMLElement).id);
+          if (a) { a.classList.add('on'); const sc = nav.querySelector('.pi-scroll') as HTMLElement; sc.scrollTo({ left: Math.max(0, a.offsetLeft - 90), behavior: 'auto' }); }
+        });
+      }, { rootMargin: '-25% 0px -65% 0px' });
+      heads.forEach((h) => io.observe(h));
+    }
+  })();
+</script>
+
+<style is:global>
+  .page-index{position:fixed;left:0;right:0;z-index:40;display:flex;align-items:center;gap:14px;padding:0 max(14px,calc((100vw - 1120px)/2));height:44px;background:rgba(250,247,241,.94);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid rgba(11,11,12,.1);transform:translateY(-8px);opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease}
+  .page-index.show{opacity:1;transform:none;pointer-events:auto}
+  .pi-label{flex:none;font:700 11px Manrope,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#6B6860}
+  .pi-scroll{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0;-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent);mask-image:linear-gradient(90deg,#000 92%,transparent)}
+  .pi-scroll::-webkit-scrollbar{display:none}
+  .pi-scroll a{flex:none;font:600 13px Manrope,system-ui,sans-serif;color:#3B3935;text-decoration:none;padding:6px 12px;border-radius:999px;white-space:nowrap;transition:background .2s,color .2s}
+  .pi-scroll a:hover{background:rgba(11,11,12,.07)}
+  .pi-scroll a.on{background:#0B0B0C;color:#FAF7F1}
+  .pi-scroll a:focus-visible{outline:2px solid #A63A12;outline-offset:1px}
+  @media(max-width:700px){.pi-label{display:none}}
+  @media print{.page-index{display:none}}
+  @media (prefers-reduced-motion:reduce){.page-index{transition:none}}
+</style>
