@@ -7,12 +7,48 @@ import CheckpointClip from '../../components/CheckpointClip.astro';
 import { frameworkPages } from '../../data/checkpoint-frameworks';
 import { comparisons } from '../../data/checkpoint-comparisons';
 import { checkpointSoftwareSchema } from '../../data/checkpoint-schema';
-import { MODULES, fmtAud } from '../../data/pricing.js';
+import { MODULES, fmtAud, TRIAL_DAYS } from '../../data/pricing.js';
+import FaqList from '../../components/FaqList.astro';
+import { faqLd } from '../../lib/faq.js';
 
 const base = import.meta.env.BASE_URL || '/';
 const ctaUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled';
 const demoUrl = `${base}checkpoint/?demo=1`;
 const softwareSchema = checkpointSoftwareSchema();
+// Draft answers for Matt to review. Every statement comes from this page,
+// /pricing/ or /privacy/ section 11. One list drives the page and the schema.
+const fromPrice = fmtAud(Math.min(...MODULES.map((m) => m.prices.micro)));
+const faqItems = [
+  {
+    q: 'Where does Checkpoint keep my data?',
+    a: 'In your own Microsoft 365 tenant. Checkpoint has no database of your data. It is a static web app that signs you in with your own Microsoft account and stores every register (risks, actions, controls, evidence and audit trails) as SharePoint lists you already own, govern and back up. It does send us licence checks and error reports, and setup-health reports that you can turn off in Settings. None of these include your registers, scan results or evidence.',
+  },
+  {
+    q: 'What does Checkpoint read in my Microsoft 365?',
+    a: 'Sign-in requests read-only Microsoft Graph access. It measures things like MFA coverage, Conditional Access, PIM usage, guest accounts, device compliance, risky OAuth grants and Secure Score. Write access to your SharePoint is requested separately, the first time it is needed, and an admin consents to each step.',
+  },
+  {
+    q: 'What happens to my data if I stop using Checkpoint?',
+    a: 'Nothing needs to be exported or migrated. Your registers and evidence are SharePoint lists and files in your own tenant, so they stay with you. Your licence controls access to the Checkpoint app, not to your data.',
+  },
+  {
+    q: 'Does Checkpoint use AI, and can the AI change anything?',
+    a: 'Only if your organisation turns it on. The AI assistant drafts text such as policy language, evidence descriptions, risk treatment notes and questionnaire answers, grounded in your own registers. It has no tool or function calling, so it cannot take an action, and every draft is marked "AI-assisted draft: review before use." It runs on your organisation\'s own Azure OpenAI resource, and we do not receive what is sent to it.',
+  },
+  {
+    q: 'Which frameworks does Checkpoint cover?',
+    a: `${frameworkPages.map((f) => f.name).join(', ')}. Each framework has its own page showing what Checkpoint holds and measures for it, with its price.`,
+  },
+  {
+    q: 'How much does Checkpoint cost, and can I try it first?',
+    a: `Checkpoint is priced per framework per year, from ${fromPrice} ex GST, and the prices are published on our pricing page. There is a ${TRIAL_DAYS}-day free trial, and a payment card is needed to start it.`,
+  },
+  {
+    q: 'Do I need a consultant to use Checkpoint?',
+    a: 'No. Self-serve Checkpoint is built to be run by your own team. If you want expert help, such as an independent internal audit, you can book consulting days, or have us deliver the whole programme at a fixed price with Checkpoint included.',
+  },
+];
+const faqSchema = faqLd(faqItems);
 const breadcrumbs = [
   { name: 'Home', url: 'https://www.compliance365.com.au/' },
   { name: 'Checkpoint', url: 'https://www.compliance365.com.au/checkpoint-console/' },
@@ -218,7 +254,7 @@ const tourPhases = [
   title="Checkpoint — The In-Tenant Compliance Console | Compliance365"
   description="The compliance console that never leaves your tenant — posture scanning, risk register, living SoA and one-click audit reports, all in your own SharePoint."
   ogImage="https://www.compliance365.com.au/og/og-checkpoint.png"
-  schema={[softwareSchema]}
+  schema={[softwareSchema, faqSchema]}
   breadcrumbs={breadcrumbs}
 >
 
@@ -484,6 +520,8 @@ const tourPhases = [
     <p style="margin-top:1.5rem;">Comparing tools? {comparisons.map((c, i) => (<>{i > 0 && ' · '}<a href={`${base}checkpoint-console/compare/${c.slug}/`}>Checkpoint vs {c.slug === 'spreadsheets' ? 'spreadsheets' : c.name}</a></>))} · <a href={`${base}checkpoint-console/demo/`}>Try the free demo</a></p>
   </div>
 </section>
+
+<FaqList items={faqItems} heading="Checkpoint questions, answered" />
 
 <!-- CTA -->
 <section class="section">
