@@ -8,6 +8,7 @@ import {
   TRIAL_DAYS, fmtAud, SELF_SERVE, isSelfServeLive, CONSULTING_DAY_RATE,
   BUNDLE_MIN_MODULES, BUNDLE_RATE_PCT, computeQuote
 } from '../data/pricing.js';
+import { faqLd } from '../lib/faq.js';
 
 const base = import.meta.env.BASE_URL || '/';
 const ctaUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled';
@@ -15,6 +16,38 @@ const startUrl = `${base}start/`;
 const live = isSelfServeLive();
 // The three ISO management systems together, the most common bundle.
 const isoTrio = computeQuote(['iso27001', 'iso27701', 'iso42001'], [], 'growth');
+
+// Pricing FAQ: one list for the page and the FAQPage structured data.
+const link = (href, text) => `<a href="${href}" style="color:#A63A12;font-weight:600;">${text}</a>`;
+const pricingFaq = [
+  {
+    q: 'Is the price really per framework, per year?',
+    a: `Yes. Each framework is a separate annual licence. License ${BUNDLE_MIN_MODULES} or more together and the framework licences are ${BUNDLE_RATE_PCT}% off, every year you keep them together.`,
+  },
+  {
+    q: `What happens after the ${TRIAL_DAYS}-day trial?`,
+    a: `Your card is charged the annual price on day ${TRIAL_DAYS + 1} and your licence continues for the year. Cancel any time during the trial and you're never charged. Cancel after that and your licence runs to the end of the period you've paid for. We don't cut off access mid-term.`,
+  },
+  {
+    q: 'Where does my data live?',
+    a: 'In your own Microsoft 365 tenant, as SharePoint lists you own, in your own region. Checkpoint reads and writes there on your behalf. Nothing from your registers or evidence is copied to us.',
+  },
+  {
+    q: 'Do I need a consultant?',
+    a: `No. Self-serve Checkpoint is built to be run by your own team. If you want expert help for part of it, such as the internal audit, book consulting days at ${fmtAud(CONSULTING_DAY_RATE)} a day ex GST. For the whole programme, the same tool comes with a fixed-price consulting engagement. Book a call to talk it through, or estimate the cost.`,
+    html: `No. Self-serve Checkpoint is built to be run by your own team. If you want expert help for part of it, such as the internal audit, book consulting days at ${fmtAud(CONSULTING_DAY_RATE)} a day ex GST. For the whole programme, the same tool comes with a fixed-price consulting engagement. ${link(ctaUrl, 'Book a call')} to talk it through, or ${link(`${base}cost-estimator/`, 'estimate the cost')}.`,
+  },
+  {
+    q: 'How is GST handled?',
+    a: 'Prices shown are ex GST. GST is applied at checkout where applicable, and your tax invoice is issued automatically by our billing provider.',
+  },
+  {
+    q: "We're over 250 staff. How does pricing and billing work?",
+    a: `Enterprise pricing starts from ${fmtAud(ENTERPRISE.startingPrice)}/yr per framework (${fmtAud(ENTERPRISE.startingPriceSoc2)}/yr for SOC 2), billed annually and invoiced rather than charged automatically to a card. Because headcount and entity count vary so much above 250 staff, we confirm your exact annual fee in a written quote first. Nothing is invoiced or charged before you've agreed to that number.`,
+    html: `Enterprise pricing starts from ${fmtAud(ENTERPRISE.startingPrice)}/yr per framework (${fmtAud(ENTERPRISE.startingPriceSoc2)}/yr for SOC 2), billed annually and invoiced rather than charged automatically to a card. See the full ${link('#enterprise', 'Enterprise plan')} above for what's included. Because headcount and entity count vary so much above 250 staff, we confirm your exact annual fee in a written quote first. Nothing is invoiced or charged before you've agreed to that number.`,
+  },
+];
+const pricingFaqLd = faqLd(pricingFaq);
 
 // How much consulting a self-serve client typically books, by situation.
 // Day counts are our usual recommendation, not a minimum: every path
@@ -30,6 +63,7 @@ const consultingPaths = [
  
   title="Pricing — Checkpoint self-serve compliance | Compliance365"
   description={`Transparent per-framework pricing for Checkpoint — ISO 27001, SOC 2, ASD Essentials and more, inside your own tenant. From ${fmtAud(MODULES.find((m) => m.id === 'iso27001').prices.micro)}/year, ${TRIAL_DAYS}-day free trial.`}
+  schema={[pricingFaqLd]}
 >
 
 <Header />
@@ -330,30 +364,12 @@ const consultingPaths = [
     <p class="eyebrow" style="text-align:center;">Questions</p>
     <h2 style="text-align:center;margin-bottom:2.5rem;">Pricing FAQ</h2>
     <div class="faq">
-      <details>
-        <summary>Is the price really per framework, per year?</summary>
-        <p>Yes. Each framework is a separate annual licence. License {BUNDLE_MIN_MODULES} or more together and the framework licences are {BUNDLE_RATE_PCT}% off, every year you keep them together.</p>
-      </details>
-      <details>
-        <summary>What happens after the {TRIAL_DAYS}-day trial?</summary>
-        <p>Your card is charged the annual price on day {TRIAL_DAYS + 1} and your licence continues for the year. Cancel any time during the trial and you're never charged. Cancel after that and your licence runs to the end of the period you've paid for — we don't cut off access mid-term.</p>
-      </details>
-      <details>
-        <summary>Where does my data live?</summary>
-        <p>Entirely in your own Microsoft 365 tenant — SharePoint lists you own, in your own region. Checkpoint reads and writes there on your behalf; nothing is copied to us. That's the whole design.</p>
-      </details>
-      <details>
-        <summary>Do I need a consultant?</summary>
-        <p>No — self-serve Checkpoint is built to be run by your own team. If you want expert help for part of it, such as the internal audit, book consulting days at {fmtAud(CONSULTING_DAY_RATE)} a day ex GST. For the whole programme, the same tool comes with a fixed-price consulting engagement. <a href={ctaUrl} style="color:#A63A12;font-weight:600;">Book a call</a> to talk it through, or <a href={`${base}cost-estimator/`} style="color:#A63A12;font-weight:600;">estimate the cost</a>.</p>
-      </details>
-      <details>
-        <summary>How is GST handled?</summary>
-        <p>Prices shown are ex GST. GST is applied at checkout where applicable, and your tax invoice is issued automatically by our billing provider.</p>
-      </details>
-      <details>
-        <summary>We're over 250 staff — how does pricing and billing work?</summary>
-        <p>Enterprise pricing starts from {fmtAud(ENTERPRISE.startingPrice)}/yr per framework ({fmtAud(ENTERPRISE.startingPriceSoc2)}/yr for SOC 2), billed annually and invoiced rather than charged automatically to a card — see the full <a href="#enterprise" style="color:#A63A12;font-weight:600;">Enterprise plan</a> above for what's included. Because headcount and entity count vary so much above 250 staff, we confirm your exact annual fee in a written quote first; nothing is invoiced or charged before you've agreed to that number.</p>
-      </details>
+      {pricingFaq.map((f) => (
+        <details>
+          <summary>{f.q}</summary>
+          {f.html ? <p set:html={f.html} /> : <p>{f.a}</p>}
+        </details>
+      ))}
     </div>
   </div>
 </section>

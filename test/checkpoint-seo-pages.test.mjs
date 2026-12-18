@@ -74,7 +74,7 @@ test('no comparison names a specific GRC vendor', () => {
 test('the new pages are linked from the Checkpoint page, footer, guides and llms.txt', () => {
   const ckpt = read('pages/checkpoint-console/index.astro');
   assert.match(ckpt, /frameworkPages\.map/);
-  assert.match(ckpt, /schema=\{\[softwareSchema\]\}/);
+  assert.match(ckpt, /schema=\{\[softwareSchema, faqSchema\]\}/);
   const footer = read('components/Footer.astro');
   for (const p of ['checkpoint-console/demo/', 'checkpoint-console/compare/']) assert.ok(footer.includes(p), p);
   const llms = pub('llms.txt');

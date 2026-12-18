@@ -1,0 +1,28 @@
+---
+// A list of questions as <details>, for pages that also publish them as
+// FAQPage structured data (see src/lib/faq.js).
+const { items, heading = 'Frequently asked questions', eyebrow = 'Questions' } = Astro.props;
+---
+<section class="section ckpt-faq">
+  <div class="container" style="max-width:760px;">
+    <p class="eyebrow" style="text-align:center;">{eyebrow}</p>
+    <h2 style="text-align:center;margin-bottom:2.5rem;">{heading}</h2>
+    <div class="faq-list">
+      {items.map((f) => (
+        <details>
+          <summary>{f.q}</summary>
+          {f.html ? <p set:html={f.html} /> : <p>{f.a}</p>}
+        </details>
+      ))}
+    </div>
+  </div>
+</section>
+<style>
+  .faq-list details { border-bottom: 1px solid #E4DFD5; padding: 1rem 0; }
+  .faq-list summary { cursor: pointer; font-weight: 700; font-size: 1.05rem; color: #0B0B0C; list-style: none; }
+  .faq-list summary::-webkit-details-marker { display: none; }
+  .faq-list summary::before { content: '+'; color: #BE4A1E; font-weight: 800; margin-right: .6rem; }
+  .faq-list details[open] summary::before { content: '–'; }
+  .faq-list p { margin: .8rem 0 0; color: #555; line-height: 1.7; }
+  .faq-list a { color: #A63A12; font-weight: 600; }
+</style>
