@@ -29,20 +29,25 @@ const orgLd = {
   <main id="main-content" tabindex="-1">
 
   <!-- HERO -->
-  <section class="svc-hero" style="text-align:center;">
+  <section class="svc-hero">
     <CinematicBackground static />
     <div class="container svc-hero-copy" style="position:relative;z-index:1;">
-      <h1 style="max-width:20ch;margin-left:auto;margin-right:auto;">A specialist practice built around one idea: compliance should be simpler than it is</h1>
-      <p class="section-lead" style="max-width:800px;margin-left:auto;margin-right:auto;">
+      <p class="eyebrow">About</p>
+      <h1 style="max-width:20ch;">A specialist practice built around one idea: compliance should be simpler than it is</h1>
+      <p class="section-lead">
         Compliance365 is an Australian specialist practice delivering cyber, privacy, and AI governance for mid-market and enterprise organisations — senior-led, fixed-price, with audit-ready evidence at every milestone.
       </p>
-      <ul class="trust-signals" style="max-width:640px;margin-left:auto;margin-right:auto;">
+      <ul class="trust-signals">
         <li>Based in Brisbane</li>
         <li>Serving Australia nationally</li>
         <li>Senior-led delivery</li>
         <li>Fixed-price engagements</li>
         <li>100% first-time pass rate</li>
       </ul>
+      <div class="hero-ctas">
+        <a href={ctaUrl} target="_blank" rel="noopener noreferrer" class="btn-hdk-primary">Book a free 30-minute call</a>
+        <a href={`${base}pricing/`} class="btn-hdk-ghost">See pricing</a>
+      </div>
     </div>
   </section>
 
