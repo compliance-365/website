@@ -5114,6 +5114,18 @@
         { t: 'Decide when to assess against the ASD Essentials, and tell whoever relies on your Essential Eight maturity (board, customers, contracts)' },
         { t: 'Run the ASD Essentials assessment for enterprise IT, starting from your Essential Eight evidence' }
       ] },
+    { id: '2026-12-ism', date: '2026-12-03', when: 'Published 3 December 2026', source: 'ASD', title: 'ISM December 2026: fixed vulnerability deadlines, daily asset discovery, build pipelines, DNSSEC and AI contracts',
+      url: 'https://www.cyber.gov.au/ism/2026-12', frameworks: ['dispirap', 'rffr'],
+      summary: 'The December 2026 Information Security Manual adds 66 controls. Vulnerability response now has fixed deadlines that start when you could reasonably have known of the issue. For internet-facing and high-risk systems, temporary mitigation is within four hours and permanent remediation within 24 hours once a working exploit is known, and even non-critical vulnerabilities are remediated within seven days. Asset discovery is automated at least daily. There are also new controls for build pipelines and software artefacts, DNSSEC, and AI: service contracts should name the AI models used and give notice of changes, and AI applications should not consent to your data being used for training. RFFR templates follow DEWR and may stay on the June 2026 ISM until DEWR updates them.',
+      controls: { iso27001: ['A.8.8', 'A.8.20', 'A.8.25', 'A.8.28', 'A.5.20'] },
+      checks: ['patch'],
+      actions: [
+        { t: 'Compare your vulnerability response windows (Settings) with the new ISM deadlines for internet-facing and high-risk systems, and tighten the policy and your process where they are longer', control: 'A.8.8' },
+        { t: 'Make sure asset discovery runs automatically at least daily, from internal and external views, and keep the evidence', control: 'A.8.8' },
+        { t: 'If you build software, review your build pipeline against the new ISM controls on pipelines and software artefacts, and record what you will adopt', control: 'A.8.25' },
+        { t: 'Check whether your authoritative DNS zones are DNSSEC-signed and your resolvers validate DNSSEC', control: 'A.8.20' },
+        { t: 'Ask service providers that use AI to name the AI models and versions and agree a notice period for changes, and set AI applications not to allow your data to be used for training', control: 'A.5.20' }
+      ] },
     { id: '2026-09-ism', date: '2026-09-01', when: 'September 2026 release', source: 'ASD', title: 'ISM September 2026: app consent, AI agents and threat hunting',
       url: 'https://www.cyber.gov.au/sites/default/files/2026-08/ISM%20September%202026%20changes%20%28September%202026%29.pdf', frameworks: [],
       summary: 'The September 2026 Information Security Manual says staff should be prevented from consenting to third-party apps, with consents reviewed at least every six months; the OAuth device code flow disabled unless needed; each AI agent given its own identity and recorded in a register; and threat hunting at least every three months.',
