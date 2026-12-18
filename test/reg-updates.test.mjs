@@ -53,6 +53,15 @@ describe('regUpdatesFor', () => {
     assert.ok(ids(['iso27001', 'privacyact']).includes('2026-12-privacy-adm'));
     assert.ok(ids(['essential8']).includes('2026-10-asd-essentials'));
   });
+  test('the December 2026 ISM note reaches ISM-assessed clients only', () => {
+    const ids = (ent) => Lib.regUpdatesFor(Lib.REG_UPDATES, ent, {}, '2026-12-18').map((u) => u.id);
+    assert.ok(ids(['dispirap']).includes('2026-12-ism'));
+    assert.ok(ids(['rffr']).includes('2026-12-ism'));
+    assert.ok(!ids(['iso27001']).includes('2026-12-ism'));
+    const u = Lib.REG_UPDATES.find((x) => x.id === '2026-12-ism');
+    assert.equal(u.date, '2026-12-03');
+    assert.match(u.url, /cyber\.gov\.au\/ism\/2026-12/);
+  });
   test('an action for an unlicensed framework is left out', () => {
     const ism = (ent) => Lib.regUpdatesFor(Lib.REG_UPDATES, ent, {}, '2026-10-31').find((u) => u.id === '2026-09-ism');
     assert.equal(ism(['iso27001']).actions.length, 4);
