@@ -6,6 +6,12 @@ import CinematicBackground from '../../components/CinematicBackground.astro';
 const base = import.meta.env.BASE_URL || '/';
 const ctaUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled';
 
+const svcIcons = {
+  iso27001: 'lock', 'essential-eight': 'shield', is18: 'government', rffr: 'clipboard', soc2: 'check-seal',
+  iso27701: 'envelope', iso42001: 'ai-chip', 'disp-ism-irap': 'target', irap: 'target', cps234: 'chart',
+  'nist-csf': 'compass', 'already-certified': 'refresh', 'internal-audit': 'search', 'integrated-iso': 'books'
+};
+const iconFor = (url) => { const slug = url.split('/').filter(Boolean).pop(); return svcIcons[slug] || 'shield'; };
 const services = [
   {
     title: 'ISO 27001',
@@ -159,19 +165,24 @@ const serviceLd = {
   <main id="main-content" tabindex="-1">
 
   <!-- HERO -->
-  <section class="svc-hero" style="text-align:center;">
+  <section class="svc-hero">
     <CinematicBackground static />
     <div class="container svc-hero-copy" style="position:relative;z-index:1;">
+      <p class="eyebrow">Services</p>
       <h1>Compliance services for Australian organisations</h1>
-      <p class="section-lead" style="max-width:760px;margin-left:auto;margin-right:auto;">
+      <p class="section-lead">
         Every engagement is delivered by a senior practitioner, fixed-price, with audit-ready evidence at every milestone — inside your existing Microsoft 365 environment, on Checkpoint, our own console included in the engagement. No third-party platform, no junior staff, no surprises.
       </p>
-      <ul class="trust-signals" style="margin-left:auto;margin-right:auto;">
+      <ul class="trust-signals">
         <li>Fixed-price delivery</li>
         <li>Microsoft 365 native</li>
         <li>Senior-led</li>
         <li>All major frameworks</li>
       </ul>
+      <div class="hero-ctas">
+        <a href={ctaUrl} target="_blank" rel="noopener noreferrer" class="btn-hdk-primary">Book a free 30-minute call</a>
+        <a href={`${base}pricing/`} class="btn-hdk-ghost">See pricing</a>
+      </div>
     </div>
   </section>
 
@@ -334,7 +345,10 @@ const serviceLd = {
         {services.map(s => (
           <a href={s.url} class="card spot" style="text-decoration:none;display:flex;flex-direction:column;">
             <img src={s.image} alt="" width="720" height="470" style="width:100%;height:auto;aspect-ratio:720/470;border-radius:10px;margin-bottom:1.1rem;background:#F5F0E8;" loading="lazy" />
-            <div style="font-size:0.75rem;text-transform:uppercase;letter-spacing:1px;color:var(--accent-ink);font-weight:700;margin-bottom:0.4rem;">{s.subtitle}</div>
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:0.55rem;">
+              <span class="ic-badge" style="width:32px;height:32px;border-radius:8px;" aria-hidden="true"><svg viewBox="0 0 16 16" style="width:17px;height:17px;"><use href={`#ic-${iconFor(s.url)}`} /></svg></span>
+              <div style="font-size:0.75rem;text-transform:uppercase;letter-spacing:1px;color:var(--accent-ink);font-weight:700;">{s.subtitle}</div>
+            </div>
             <h3 style="margin:0 0 0.75rem;">{s.title}</h3>
             <p class="muted small" style="flex:1;" set:html={s.summary} />
             <div class="pill-row" style="margin:1rem 0 0.75rem;flex-wrap:wrap;gap:0.4rem;">
