@@ -79,6 +79,8 @@ const DEFAULT_SELECTED = ['iso27001', 'soc2'];
 
         <div class="foc-stats" id="foc-stats"></div>
 
+        <figure class="foc-map" id="foc-map" aria-live="polite"></figure>
+
         <div class="foc-grid-wrap">
           <table class="foc-table" id="foc-table">
             <thead id="foc-thead"></thead>
@@ -157,6 +159,21 @@ const DEFAULT_SELECTED = ['iso27001', 'soc2'];
     .foc-stat-value.accent { color: #BE4A1E; }
     .foc-stat-label { font-size: 12.5px; color: #6B6860; line-height: 1.4; }
 
+
+    .foc-map { margin: 0 0 32px; padding: 22px; background:#fff; border:1px solid #DDD8CF; border-radius:16px; }
+    .foc-map svg { display:block; width:100%; max-width:640px; height:auto; margin:0 auto; }
+    .foc-map figcaption { font-size:12px; color:#6B6860; margin-top:12px; text-align:center; }
+    .foc-c { stroke-width:2; transition: opacity .3s; }
+    .foc-c-a { fill: rgba(11,11,12,.07); stroke:#0B0B0C; }
+    .foc-c-b { fill: rgba(190,74,30,.14); stroke:#BE4A1E; }
+    .foc-t-n { font: 800 26px Manrope, system-ui, sans-serif; fill:#0B0B0C; }
+    .foc-t-l { font: 600 11.5px Manrope, system-ui, sans-serif; fill:#6B6860; }
+    .foc-t-s { fill:#A63A12; }
+    .foc-bar { display:grid; grid-template-columns:minmax(120px,190px) 1fr 40px; gap:12px; align-items:center; margin:10px 0; font-size:13.5px; }
+    .foc-bar-t { height:12px; background:#EFEBE3; border-radius:99px; overflow:hidden; }
+    .foc-bar-t i { display:block; height:100%; background:#BE4A1E; border-radius:99px; }
+    .foc-bar b { font-weight:800; text-align:right; }
+
     .foc-grid-wrap { overflow-x: auto; border: 1px solid #DDD8CF; border-radius: 12px; }
     .foc-table { width: 100%; border-collapse: collapse; font-size: 13.5px; background: #fff; }
     .foc-table th, .foc-table td { padding: 10px 14px; text-align: left; border-bottom: 1px solid #EFEBE3; white-space: nowrap; }
@@ -195,6 +212,7 @@ const DEFAULT_SELECTED = ['iso27001', 'soc2'];
       var statsEl = document.getElementById('foc-stats');
       var theadEl = document.getElementById('foc-thead');
       var tbodyEl = document.getElementById('foc-tbody');
+      var mapEl = document.getElementById('foc-map');
 
       function fwCountStandalone(slug) {
         return CONTROL_DOMAINS.filter(function (d) { return d.frameworks[slug]; }).length;
@@ -231,6 +249,38 @@ const DEFAULT_SELECTED = ['iso27001', 'soc2'];
           '<div class="foc-stat"><div class="foc-stat-value">' + uniqueUnion + '</div><div class="foc-stat-label">Unique control domains needed, combined</div></div>' +
           '<div class="foc-stat"><div class="foc-stat-value">' + shared.length + '</div><div class="foc-stat-label">Shared across two or more of your selected frameworks</div></div>' +
           '<div class="foc-stat"><div class="foc-stat-value accent">~' + savings + '</div><div class="foc-stat-label">Duplicated controls avoided vs. separate projects</div></div>';
+
+
+        // Overlap map (counts come straight from the control data above)
+        var mapHtml = '';
+        if (selArr.length === 2) {
+          var a = selArr[0], b = selArr[1];
+          var nA = fwCountStandalone(a), nB = fwCountStandalone(b), nS = shared.length;
+          var rA = 28 + Math.sqrt(nA) * 11, rB = 28 + Math.sqrt(nB) * 11;
+          var frac = Math.min(1, nS / Math.max(1, Math.min(nA, nB)));
+          var dist = Math.max(Math.abs(rA - rB) + 6, (rA + rB) * (1 - frac * 0.62));
+          var W = 640, H = Math.max(rA, rB) * 2 + 20, cy = H / 2;
+          var x0 = (W - (rA + dist + rB)) / 2 + rA, x1 = x0 + dist;
+          var mid = ((x1 - rB) + (x0 + rA)) / 2;
+          mapHtml = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + FRAMEWORKS[a].label + ' has ' + nA + ' control domains, ' + FRAMEWORKS[b].label + ' has ' + nB + ', and ' + nS + ' are shared.">' +
+            '<circle class="foc-c foc-c-a" cx="' + x0 + '" cy="' + cy + '" r="' + rA + '"/>' +
+            '<circle class="foc-c foc-c-b" cx="' + x1 + '" cy="' + cy + '" r="' + rB + '"/>' +
+            '<text class="foc-t-n" x="' + ((x0 - rA + (x1 - rB)) / 2 + 4) + '" y="' + cy + '" text-anchor="middle">' + (nA - nS) + '</text>' +
+            '<text class="foc-t-l" x="' + ((x0 - rA + (x1 - rB)) / 2 + 4) + '" y="' + (cy + 20) + '" text-anchor="middle">only ' + FRAMEWORKS[a].short + '</text>' +
+            '<text class="foc-t-n foc-t-s" x="' + mid + '" y="' + cy + '" text-anchor="middle">' + nS + '</text>' +
+            '<text class="foc-t-l foc-t-s" x="' + mid + '" y="' + (cy + 20) + '" text-anchor="middle">shared</text>' +
+            '<text class="foc-t-n" x="' + (((x0 + rA) + (x1 + rB)) / 2 - 4) + '" y="' + cy + '" text-anchor="middle">' + (nB - nS) + '</text>' +
+            '<text class="foc-t-l" x="' + (((x0 + rA) + (x1 + rB)) / 2 - 4) + '" y="' + (cy + 20) + '" text-anchor="middle">only ' + FRAMEWORKS[b].short + '</text>' +
+            '</svg><figcaption>Control domains in each framework, and where they overlap. Indicative.</figcaption>';
+        } else {
+          var maxK = selArr.length, rowsM = '';
+          for (var k = maxK; k >= 1; k--) {
+            var cnt = applicable.filter(function (d) { return selArr.filter(function (f) { return d.frameworks[f]; }).length === k; }).length;
+            rowsM += '<div class="foc-bar"><span class="foc-bar-l">' + (k === 1 ? 'In one framework only' : 'In ' + k + ' of ' + maxK + ' frameworks') + '</span><span class="foc-bar-t"><i style="width:' + Math.round(cnt / applicable.length * 100) + '%"></i></span><b>' + cnt + '</b></div>';
+          }
+          mapHtml = rowsM + '<figcaption>Control domains grouped by how many of your selected frameworks ask for them. Indicative.</figcaption>';
+        }
+        mapEl.innerHTML = mapHtml;
 
         // Header row
         var theadHtml = '<tr><th>Control domain</th>';

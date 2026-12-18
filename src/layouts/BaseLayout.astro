@@ -476,6 +476,10 @@ const ldJson = JSON.stringify({ "@context": "https://schema.org", "@graph": full
       .ic-badge svg { width: 21px; height: 21px; }
       .ic-badge.on-dark { background: rgba(240,169,127,.12); border: 1px solid rgba(240,169,127,.3); }
 
+      /* Smooth page-to-page fades (browsers without support just navigate normally) */
+      @view-transition{navigation:auto}
+      ::view-transition-old(root),::view-transition-new(root){animation-duration:.22s}
+      @media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
       /* Interior-page cinematic final CTA — same dark treatment as the hero */
       .svc-final-cta { background: #0B0B0C; color: #FAF7F1; text-align: center; padding: 7rem 0; position: relative; overflow: hidden; }
       .svc-final-cta .container { position: relative; z-index: 1; }
