@@ -9,17 +9,18 @@ const base = import.meta.env.BASE_URL || '/';
   aria-label="Cookie preferences"
   style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:9999;background:#fff;border-top:1px solid #DDD8CF;box-shadow:0 -4px 24px rgba(0,0,0,0.08);padding:1rem 1.5rem;font-family:Manrope,system-ui,-apple-system,sans-serif;"
 >
-  <div style="max-width:1100px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:1.25rem;flex-wrap:wrap;">
+  <div style="max-width:1100px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:.75rem 1.25rem;flex-wrap:wrap;">
     <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:260px;">
-      <div style="width:30px;height:30px;background:#BE4A1E;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+      <div class="cb-icon" style="width:30px;height:30px;background:#BE4A1E;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
       </div>
       <p style="margin:0;font-size:.84rem;color:#3A3632;line-height:1.5;">
-        We use Microsoft Clarity (session recordings and heatmaps) on every visit to understand how the site is used, and Apollo.io to see which organisations visit. Google Analytics cookies are only set if you accept. No advertising cookies.
+        <span class="cb-long">We use Microsoft Clarity (session recordings and heatmaps) on every visit to understand how the site is used, and Apollo.io to see which organisations visit. Google Analytics cookies are only set if you accept. No advertising cookies.</span>
+        <span class="cb-short">We use Microsoft Clarity (session recordings) and Apollo.io on every visit. Google Analytics only if you accept.</span>
         <a href={`${base}cookies/`} style="color:#A63A12;text-decoration:underline;white-space:nowrap;">Cookie policy</a>
       </p>
     </div>
-    <div style="display:flex;align-items:center;gap:.5rem;flex-shrink:0;">
+    <div class="cb-btns" style="display:flex;align-items:center;gap:.5rem;flex-shrink:0;">
       <button
         id="banner-reject"
         style="padding:8px 16px;border-radius:7px;border:1.5px solid #DDD8CF;background:#fff;color:#3A3632;font-size:.84rem;font-weight:600;cursor:pointer;white-space:nowrap;"
@@ -31,6 +32,22 @@ const base = import.meta.env.BASE_URL || '/';
     </div>
   </div>
 </div>
+
+<style is:global>
+  /* Phones: a short notice and one row of buttons, so the banner takes
+     about a fifth of the screen instead of a third and the hero buttons
+     stay visible. The full wording stays on desktop and on /cookies/. */
+  #cookie-banner .cb-short { display: none; }
+  @media (max-width: 600px) {
+    #cookie-banner { padding: .7rem 1rem !important; }
+    #cookie-banner .cb-long { display: none; }
+    #cookie-banner .cb-short { display: inline; }
+    #cookie-banner p { font-size: .8rem !important; line-height: 1.45 !important; }
+    #cookie-banner .cb-icon { display: none !important; }
+    #cookie-banner .cb-btns { width: 100%; }
+    #cookie-banner .cb-btns button { flex: 1; padding: 9px 12px !important; }
+  }
+</style>
 
 <script is:inline>
 (function () {

@@ -15,8 +15,10 @@ test('the compact menu keeps a Book a call button in the header', () => {
   assert.match(h, /\.btn-cta-compact \{ display: none; \}/);
   const compact = h.slice(h.indexOf('@media (max-width: 1180px)'));
   assert.match(compact, /\.btn-cta-compact \{\s*display: inline-flex;/);
-  // Too narrow for brand + button + toggle: the button waits in the menu.
-  assert.match(h, /@media \(max-width: 369px\) \{\s*\.btn-cta-compact \{ display: none; \}/);
+  // Between 340 and 369px the brand and button tighten so the button still shows;
+  // only below 340px (too narrow for brand + button + toggle) does it wait in the menu.
+  assert.match(h, /@media \(max-width: 339px\) \{\s*\.btn-cta-compact \{ display: none; \}/);
+  assert.match(h, /@media \(max-width: 369px\) \{[\s\S]*?padding: 7px 9px;/);
 });
 
 test('every "Try the live demo" on the Checkpoint page opens the demo directly', () => {
