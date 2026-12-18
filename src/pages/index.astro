@@ -5,6 +5,7 @@ import Footer from '../components/Footer.astro';
 import ScopingWidget from '../components/ScopingWidget.astro';
 import CinematicBackground from '../components/CinematicBackground.astro';
 import CheckpointShot from '../components/CheckpointShot.astro';
+import CheckpointClip from '../components/CheckpointClip.astro';
 import { MODULES, fmtAud } from '../data/pricing.js';
 
 const base = import.meta.env.BASE_URL || '/';
@@ -55,6 +56,18 @@ const needs = [
   { title: 'Meet government requirements', text: 'Selling to, or working in, government? We take you through what your contract or agency asks for.', standards: 'Essential Eight, DISP, IS18, RFFR', cta: 'See government work', href: `${base}government/` },
   { title: 'Protect personal and health information', text: 'Show customers, patients and regulators that you handle personal information properly.', standards: 'Privacy Act, ISO 27701', cta: 'Strengthen privacy', href: `${base}services/iso27701/` },
   { title: 'Use AI with confidence', text: 'Know which AI tools your people use, with what data, and who is accountable for them.', standards: 'ISO 42001', cta: 'Govern AI', href: `${base}services/iso42001/` },
+];
+
+// "How ready are you?" strip: three taps, then a straight answer. Prices come
+// from pricing.js so they can never drift from the Pricing page.
+const priceOf = (id) => { const m = MODULES.find((x) => x.id === id); return m ? { micro: m.prices.micro, growth: m.prices.growth } : null; };
+const readyFrameworks = [
+  { key: 'iso27001', name: 'ISO 27001', url: `${base}services/iso27001/`, price: priceOf('iso27001') },
+  { key: 'soc2', name: 'SOC 2', url: `${base}services/soc2/`, price: priceOf('soc2') },
+  { key: 'e8', name: 'Essential Eight', url: `${base}services/essential-eight/`, price: priceOf('asdessentials') },
+  { key: 'iso42001', name: 'ISO 42001', url: `${base}services/iso42001/`, price: priceOf('iso42001') },
+  { key: 'privacy', name: 'Privacy (ISO 27701)', url: `${base}services/iso27701/`, price: priceOf('iso27701') },
+  { key: 'gov', name: 'Government (DISP, IS18, RFFR)', url: `${base}government/`, price: null },
 ];
 
 const steps = [
@@ -252,7 +265,7 @@ const faqLd = {
      slides by exactly one copy, so the loop has no visible jump. It pauses
      on hover or keyboard focus, and stands still for anyone who has asked
      for reduced motion. */
-  .trust-marquee{flex:1 1 0;min-width:0;max-width:880px;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);}
+  .trust-marquee{flex:1 1 0;min-width:0;max-width:880px;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);}
   .trust-track{display:flex;width:max-content;animation:trust-scroll 32s linear infinite;}
   .trust-marquee:hover .trust-track,.trust-marquee:focus-within .trust-track{animation-play-state:paused;}
   @keyframes trust-scroll{to{transform:translateX(-50%);}}
@@ -272,6 +285,46 @@ const faqLd = {
   /* Mine Guard AI's wordmark is long and light, so it needs a little more height. */
   .trust-logo-wide img{height:27px;}
 </style>
+
+<!-- HOW READY ARE YOU? — three taps, one straight answer -->
+<section class="ready-strip band-light" id="ready" aria-labelledby="ready-h">
+  <div class="container">
+    <div class="ready-head">
+      <p class="home-eyebrow">Where do you stand?</p>
+      <h2 id="ready-h">Three taps. One straight answer.</h2>
+    </div>
+    <div class="ready-grid" id="readyGrid"
+      data-fw={JSON.stringify(readyFrameworks)} data-cta={ctaUrl} data-est={`${base}#estimate`} data-demo={`${base}checkpoint/?demo=1`}>
+      <fieldset class="ready-q">
+        <legend><span>1</span> What do you need?</legend>
+        <div class="ready-chips" data-q="fw">
+          {readyFrameworks.map((f) => <button type="button" class="ready-chip" data-v={f.key}>{f.name}</button>)}
+        </div>
+      </fieldset>
+      <fieldset class="ready-q">
+        <legend><span>2</span> How big are you?</legend>
+        <div class="ready-chips" data-q="size">
+          <button type="button" class="ready-chip" data-v="micro">Under 50 staff</button>
+          <button type="button" class="ready-chip" data-v="growth">50 to 250</button>
+          <button type="button" class="ready-chip" data-v="large">Over 250</button>
+        </div>
+      </fieldset>
+      <fieldset class="ready-q">
+        <legend><span>3</span> When do you need it?</legend>
+        <div class="ready-chips" data-q="when">
+          <button type="button" class="ready-chip" data-v="soon">Within 3 months</button>
+          <button type="button" class="ready-chip" data-v="mid">3 to 6 months</button>
+          <button type="button" class="ready-chip" data-v="later">Just exploring</button>
+        </div>
+      </fieldset>
+    </div>
+    <div class="ready-result" id="readyResult" aria-live="polite" hidden>
+      <p class="ready-answer" id="readyAnswer"></p>
+      <p class="ready-sub" id="readySub"></p>
+      <div class="ready-ctas" id="readyCtas"></div>
+    </div>
+  </div>
+</section>
 
 <!-- WHAT DO YOU NEED? — start from the goal, not the acronym -->
 <section class="section reveal-section band-light" id="needs">
@@ -303,9 +356,9 @@ const faqLd = {
     <h2 class="results-h">Three stalled deals, <em>closed within 60 days.</em></h2>
     <p class="results-meta">B2B SaaS platform, 120 staff, Melbourne · a recent engagement</p>
     <div class="stat-band">
-      <div class="stat"><b>10<small> weeks</small></b><span>to SOC 2 Type II readiness</span></div>
-      <div class="stat"><b>&lt;50<small>%</small></b><span>of the cost of the $165k, three-year platform-led quote</span></div>
-      <div class="stat"><b>60<small> days</small></b><span>from certification until all three deals closed</span></div>
+      <div class="stat"><b><span data-count="10">10</span><small> weeks</small></b><span>to SOC 2 Type II readiness</span></div>
+      <div class="stat"><b>&lt;<span data-count="50">50</span><small>%</small></b><span>of the cost of the $165k, three-year platform-led quote</span></div>
+      <div class="stat"><b><span data-count="60">60</span><small> days</small></b><span>from certification until all three deals closed</span></div>
     </div>
     <div class="results-split">
       <figure class="results-quote">
@@ -420,7 +473,7 @@ const faqLd = {
         </div>
       </div>
       <div class="ckpt-shot">
-        <CheckpointShot id="riskRegister" />
+        <CheckpointClip id="posture-scan" dark demoView="scan" label="Checkpoint running a Microsoft 365 posture scan: the score updates and failing checks appear" caption="The scan checks your Microsoft 365 settings and lists what to fix first." />
       </div>
     </div>
   </div>
@@ -445,8 +498,8 @@ const faqLd = {
   <div class="container">
     <p class="home-eyebrow">Why Compliance365</p>
     <h2 style="max-width:24ch;">Senior expertise, <em>without the big-firm bill.</em></h2>
-    <div class="cmp-visual">
-      <figure class="cmp-card">
+    <div class="bento">
+      <figure class="cmp-card bento-time">
         <figcaption>Time to audit-ready</figcaption>
         <div class="cmp-axis" aria-hidden="true"><span style="left:0%">0</span><span style="left:25%">6 mo</span><span style="left:50%">12 mo</span><span style="left:75%">18 mo</span></div>
         <div class="cmp-line">
@@ -460,7 +513,12 @@ const faqLd = {
           <span class="cmp-val cmp-us">10–14 weeks</span>
         </div>
       </figure>
-      <figure class="cmp-card">
+      <div class="bento-tile bento-tall">
+        <span class="bento-k">Who does the work</span>
+        <p class="bento-big">A senior practitioner, start to finish.</p>
+        <p class="bento-was">Instead of: often junior staff learning on your project</p>
+      </div>
+      <figure class="cmp-card bento-cost">
         <figcaption>Cost, against a Big 4 quote (60–80% less)</figcaption>
         <div class="cmp-axis" aria-hidden="true"><span style="left:0%">0</span><span style="left:50%">50%</span><span style="left:100%">100%</span></div>
         <div class="cmp-line">
@@ -474,17 +532,21 @@ const faqLd = {
           <span class="cmp-val cmp-us">20–40%, fixed</span>
         </div>
       </figure>
-    </div>
-    <div class="compare-table" style="margin-top:2.5rem;">
-      <div class="ct-row ct-head">
-        <div></div>
-        <div>Big firms and compliance platforms</div>
-        <div class="ct-us">Compliance365</div>
+      <div class="bento-tile">
+        <span class="bento-k">Your systems</span>
+        <p class="bento-big">Works inside the Microsoft 365 you already use.</p>
+        <p class="bento-was">Instead of: another platform to learn and pay for</p>
       </div>
-      <div class="ct-row"><div>Who does the work</div><div class="ct-neg">Often junior staff learning on your project</div><div class="ct-pos">A senior practitioner, start to finish</div></div>
-      <div class="ct-row"><div>Your systems</div><div class="ct-neg">Another platform to learn and pay for</div><div class="ct-pos">Works inside the Microsoft 365 you already use</div></div>
-      <div class="ct-row"><div>Evidence</div><div class="ct-neg">Scrambled together the week before the audit</div><div class="ct-pos">Collected as you go, ready any day</div></div>
-      <div class="ct-row"><div>Track record</div><div class="ct-neg">Rarely published</div><div class="ct-pos">100% first-time pass, documented</div></div>
+      <div class="bento-tile">
+        <span class="bento-k">Evidence</span>
+        <p class="bento-big">Collected as you go, ready any day.</p>
+        <p class="bento-was">Instead of: scrambled together the week before the audit</p>
+      </div>
+      <div class="bento-tile">
+        <span class="bento-k">Track record</span>
+        <p class="bento-big">100% first-time pass, documented.</p>
+        <p class="bento-was">Instead of: rarely published</p>
+      </div>
     </div>
     <!-- Testimonial from Callum (CBDM), named with his agreement. The site
          still names no one from Compliance365, so the quote says
@@ -1003,6 +1065,73 @@ const faqLd = {
   }
 
 
+  /* ─── Where do you stand? readiness strip ─── */
+  .ready-strip{padding:clamp(2.5rem,5vw,4rem) 0;border-bottom:1px solid rgba(11,11,12,.08)}
+  .ready-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 24px;margin-bottom:1.6rem}
+  .ready-head .home-eyebrow{margin:0}
+  .ready-head h2{margin:0;font-size:clamp(1.5rem,2.6vw,2.1rem)}
+  .ready-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,3vw,40px)}
+  .ready-q{border:0;margin:0;padding:0;min-width:0}
+  .ready-q legend{padding:0;margin-bottom:12px;font:700 13px Manrope,system-ui,sans-serif;letter-spacing:.02em;color:var(--bd-fg)}
+  .ready-q legend span{display:inline-grid;place-items:center;width:22px;height:22px;margin-right:8px;border-radius:50%;background:#0B0B0C;color:#FAF7F1;font-size:11px}
+  .ready-chips{display:flex;flex-wrap:wrap;gap:8px}
+  .ready-chip{font:600 14px Manrope,system-ui,sans-serif;color:var(--bd-fg);background:#fff;border:1px solid rgba(11,11,12,.18);border-radius:999px;padding:9px 16px;cursor:pointer;transition:background .2s,color .2s,border-color .2s,transform .2s}
+  .ready-chip:hover{border-color:#BE4A1E}
+  .ready-chip:focus-visible{outline:2px solid #A63A12;outline-offset:2px}
+  .ready-chip[aria-pressed="true"]{background:#0B0B0C;color:#FAF7F1;border-color:#0B0B0C}
+  .ready-result{margin-top:1.8rem;padding:24px 28px;border-radius:12px;background:#0B0B0C;color:#FAF7F1;display:grid;gap:8px}
+  .ready-result[hidden]{display:none}
+  .ready-answer{margin:0;font:500 clamp(1.15rem,2vw,1.5rem)/1.3 'Bricolage Grotesque','Helvetica Neue',Arial,sans-serif;letter-spacing:-.01em}
+  .ready-sub{margin:0;color:rgba(250,247,241,.72);font-size:15px;line-height:1.6;max-width:70ch}
+  .ready-ctas{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+  .ready-ctas a{display:inline-block;text-decoration:none;font:700 13px Manrope,system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;padding:12px 20px;border-radius:3px;border:1px solid rgba(250,247,241,.35);color:#FAF7F1;transition:background .2s,color .2s}
+  .ready-ctas a:first-child{background:#BE4A1E;border-color:#BE4A1E;color:#fff}
+  .ready-ctas a:hover{background:#FAF7F1;color:#0B0B0C;border-color:#FAF7F1}
+  @media(max-width:860px){.ready-grid{grid-template-columns:1fr}}
+
+  /* ─── Why Compliance365: bento ─── */
+  .bento{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;margin-top:2.5rem}
+  .bento>*{margin:0}
+  .bento-time{grid-column:span 7}
+  .bento-cost{grid-column:span 7}
+  .bento-tall{grid-column:span 5;grid-row:span 2;justify-content:space-between}
+  .bento-tile{grid-column:span 4;display:flex;flex-direction:column;gap:10px;padding:26px 26px 24px;border-radius:12px;border:1px solid var(--bd-card-bd,rgba(255,255,255,.14));background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.015));transition:transform .3s var(--ease),border-color .3s,box-shadow .3s}
+  .bento-tall{background:linear-gradient(160deg,#BE4A1E,#8E3111);border-color:transparent;padding:34px 32px}
+  .bento-k{font:700 11px Manrope,system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#F0A97F}
+  .bento-tall .bento-k{color:#FFE3D0}
+  .bento-big{margin:0;font:500 clamp(1.2rem,1.9vw,1.55rem)/1.25 'Bricolage Grotesque','Helvetica Neue',Arial,sans-serif;letter-spacing:-.015em;color:#FAF7F1;flex:1}
+  .bento-tall .bento-big{font-size:clamp(1.8rem,3.2vw,2.8rem);line-height:1.08;letter-spacing:-.03em;flex:0}
+  .bento-was{margin:0;font-size:13.5px;line-height:1.5;color:rgba(250,247,241,.58)}
+  .bento-tall .bento-was{color:rgba(255,255,255,.82)}
+  @media (hover:hover) and (prefers-reduced-motion:no-preference){
+    .bento-tile:hover,.bento .cmp-card:hover{transform:translateY(-4px);box-shadow:0 26px 50px -22px rgba(0,0,0,.7);border-color:rgba(240,169,127,.5)}
+    .bento .cmp-card{transition:transform .3s var(--ease),border-color .3s,box-shadow .3s}
+  }
+  @media(max-width:900px){
+    .bento-time,.bento-cost,.bento-tall{grid-column:1/-1;grid-row:auto}
+    .bento-tile{grid-column:span 6}
+  }
+  @media(max-width:560px){.bento-tile{grid-column:1/-1}}
+
+  /* ─── Dark bands: a slow orange glow that drifts as you scroll ─── */
+  .band-dark{position:relative;overflow:hidden}
+  .band-dark>.container{position:relative;z-index:1}
+  .band-dark:not(.hero-dk):not(.final-cta)::before{content:"";position:absolute;inset:-20% -10% auto auto;width:70%;height:140%;pointer-events:none;background:radial-gradient(closest-side,rgba(190,74,30,.16),transparent 70%);opacity:.9}
+  @supports (animation-timeline:view()){
+    @media (prefers-reduced-motion:no-preference){
+      .band-dark:not(.hero-dk):not(.final-cta)::before{animation:glowDrift linear both;animation-timeline:view();animation-range:entry 0% exit 100%}
+      @keyframes glowDrift{from{transform:translate3d(18%,-12%,0)}to{transform:translate3d(-22%,14%,0)}}
+    }
+  }
+
+  /* ─── Steps: a rail that fills as you move through them ─── */
+  .flow-steps{position:relative}
+  .flow-steps::before,.flow-steps::after{content:"";position:absolute;left:-16px;top:14px;bottom:14px;width:2px;border-radius:2px}
+  .flow-steps::before{background:rgba(11,11,12,.12)}
+  .flow-steps::after{background:#BE4A1E;transform-origin:top;transform:scaleY(var(--rail,.25));transition:transform .7s var(--ease)}
+  @media(max-width:900px){.flow-steps::before,.flow-steps::after{display:none}}
+  @media (prefers-reduced-motion:reduce){.flow-steps::after{transition:none}}
+
   /* ─── Results: figures first, then the quote and the story ─── */
   .results-h{max-width:20ch;margin-bottom:.9rem}
   .results-meta{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:rgba(250,247,241,.6);margin:0 0 3rem}
@@ -1011,7 +1140,7 @@ const faqLd = {
   .stat+.stat{padding-left:32px}.stat:last-child{border-right:0}
   .stat b{display:block;font:500 clamp(2.6rem,5.6vw,5rem)/1 'Bricolage Grotesque','Helvetica Neue',Arial,sans-serif;letter-spacing:-.04em;color:#FAF7F1;font-variant-numeric:tabular-nums}
   .stat b small{font-size:.38em;letter-spacing:-.01em;color:#F0A97F;font-weight:500}
-  .stat span{display:block;margin-top:14px;font-size:15px;line-height:1.5;color:rgba(250,247,241,.7);max-width:26ch}
+  .stat > span{display:block;margin-top:14px;font-size:15px;line-height:1.5;color:rgba(250,247,241,.7);max-width:26ch}
   .results-split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(32px,6vw,72px);margin-top:3.5rem}
   .results-quote{margin:0;padding-left:24px;border-left:2px solid #BE4A1E}
   .results-quote blockquote{margin:0}
@@ -1327,6 +1456,7 @@ const faqLd = {
       travel(STOPS[i]);
       marks.forEach(function (m, k) { m.classList.toggle('on', k <= i); });
       items.forEach(function (li, k) { li.classList.toggle('active', k === i); });
+      flow.style.setProperty('--rail', String((i + 1) / items.length));
       btns.forEach(function (b, k) { b.setAttribute('aria-expanded', k === i ? 'true' : 'false'); });
       coreNum.textContent = '0' + (i + 1);
       coreName.textContent = btns[i].querySelector('.fs-title').textContent;
@@ -1710,6 +1840,69 @@ const faqLd = {
       tick();
     } catch(e){ stage.classList.add('no3d'); }
   }
+})();
+</script>
+
+<script is:inline>
+(function () {
+  /* ── Results figures count up once, when they scroll into view ── */
+  var nums = document.querySelectorAll('[data-count]');
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (nums.length && !reduced && 'IntersectionObserver' in window) {
+    var band = document.querySelector('.stat-band');
+    var seen = false;
+    var io = new IntersectionObserver(function (entries) {
+      if (seen || !entries[0].isIntersecting) return;
+      seen = true; io.disconnect();
+      var t0 = performance.now(), dur = 1200;
+      function frame(now) {
+        var p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+        nums.forEach(function (n) { n.textContent = String(Math.round(Number(n.getAttribute('data-count')) * e)); });
+        if (p < 1) requestAnimationFrame(frame);
+      }
+      nums.forEach(function (n) { n.textContent = '0'; });
+      requestAnimationFrame(frame);
+    }, { threshold: 0.4 });
+    if (band) io.observe(band);
+  }
+
+  /* ── Where do you stand? Three taps, one straight answer ── */
+  var grid = document.getElementById('readyGrid');
+  if (!grid) return;
+  var fws = []; try { fws = JSON.parse(grid.getAttribute('data-fw') || '[]'); } catch (e) {}
+  var out = document.getElementById('readyResult'), ans = document.getElementById('readyAnswer'),
+      sub = document.getElementById('readySub'), ctas = document.getElementById('readyCtas');
+  var pick = { fw: null, size: null, when: null };
+  var SIZE = { micro: 'under 50 staff', growth: '50 to 250 staff', large: 'over 250 staff' };
+  function money(n) { return '$' + Number(n).toLocaleString('en-AU'); }
+  function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+  function render() {
+    if (!pick.fw || !pick.size || !pick.when) { out.hidden = true; return; }
+    var f = fws.filter(function (x) { return x.key === pick.fw; })[0]; if (!f) return;
+    var a, b;
+    if (f.price && pick.size !== 'large') {
+      a = f.name + ' for ' + SIZE[pick.size] + ': Checkpoint from ' + money(f.price[pick.size]) + ' a year, or we deliver it for a fixed price.';
+    } else if (f.price) {
+      a = f.name + ' for a larger organisation: we scope it to your size and confirm a fixed price in writing.';
+    } else {
+      a = f.name + ' is scoped to your contract or agency, so we start with a short call.';
+    }
+    if (pick.when === 'soon') b = 'Getting audit-ready usually takes 10 to 14 weeks for a small or medium organisation, so three months is tight. Book a call and we will tell you honestly whether it is achievable.';
+    else if (pick.when === 'mid') b = 'Three to six months suits a typical 10 to 14 week programme, if you start soon.';
+    else b = 'No rush. Try the live demo, or get a cost estimate in 30 seconds.';
+    ans.textContent = a; sub.textContent = b;
+    ctas.innerHTML = '<a href="' + esc(f.url) + '">See ' + esc(f.name.split(' (')[0]) + ' \u2192</a>' +
+      '<a href="' + esc(grid.getAttribute('data-cta')) + '" target="_blank" rel="noopener noreferrer">Book a free call</a>' +
+      '<a href="' + esc(grid.getAttribute('data-est')) + '">Get a cost estimate</a>';
+    out.hidden = false;
+    if (window.c365Track) { try { window.c365Track('ready_strip', { framework: f.name, size: pick.size, when: pick.when }); } catch (e) {} }
+  }
+  grid.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('.ready-chip'); if (!btn) return;
+    var grp = btn.parentElement, q = grp.getAttribute('data-q');
+    grp.querySelectorAll('.ready-chip').forEach(function (c) { c.setAttribute('aria-pressed', c === btn ? 'true' : 'false'); });
+    pick[q] = btn.getAttribute('data-v'); render();
+  });
 })();
 </script>
 
