@@ -308,21 +308,22 @@ const faqLd = {
 <section class="section reveal-section band-dark">
   <div class="container">
     <p class="home-eyebrow">Results</p>
-    <h2 style="max-width:24ch;margin-bottom:2rem;">Three stalled deals, <em>closed within 60 days.</em></h2>
-    <div class="dossier">
-      <div class="dossier-head">
-        <h3>B2B SaaS platform, 120 staff, Melbourne</h3>
-        <span>A recent engagement</span>
-      </div>
-      <div class="d-row"><div class="dk">The problem</div><div class="dv">Three enterprise deals were stuck in procurement, all waiting for <strong>SOC 2 Type II</strong>. Sales needed it in weeks, not months.</div></div>
-      <div class="d-row"><div class="dk">The alternative</div><div class="dv">A compliance platform licence plus consultants, quoted at <strong>$165k over three years</strong>.</div></div>
-      <div class="d-row"><div class="dk">What we did</div><div class="dv">Mapped the requirements to the Microsoft 365 controls they already had, and kept the evidence in their own SharePoint through Checkpoint. <strong>No new platform to buy.</strong></div></div>
-      <div class="d-row"><div class="dk">The result</div><div class="dv"><strong>Type II readiness in 10 weeks</strong>, at less than half the platform-led quote. All three deals closed within 60 days of certification.</div></div>
-      <div class="d-quote">
-        <div class="gold-rule-26"></div>
-        <p>"SOC 2 was a direct sales blocker. Compliance365 delivered Type II readiness in weeks, at a fraction of the usual cost. The reusable evidence pack has since closed multiple six-figure deals."</p>
-        <footer>VP Engineering — B2B SaaS Platform, Melbourne</footer>
-      </div>
+    <h2 class="results-h">Three stalled deals, <em>closed within 60 days.</em></h2>
+    <p class="results-meta">B2B SaaS platform, 120 staff, Melbourne · a recent engagement</p>
+    <div class="stat-band">
+      <div class="stat"><b>10<small> weeks</small></b><span>to SOC 2 Type II readiness</span></div>
+      <div class="stat"><b>&lt;50<small>%</small></b><span>of the cost of the $165k, three-year platform-led quote</span></div>
+      <div class="stat"><b>60<small> days</small></b><span>from certification until all three deals closed</span></div>
+    </div>
+    <div class="results-split">
+      <figure class="results-quote">
+        <blockquote><p>"SOC 2 was a direct sales blocker. Compliance365 delivered Type II readiness in weeks, at a fraction of the usual cost. The reusable evidence pack has since closed multiple six-figure deals."</p></blockquote>
+        <figcaption>VP Engineering — B2B SaaS Platform, Melbourne</figcaption>
+      </figure>
+      <dl class="results-notes">
+        <div><dt>The problem</dt><dd>Three enterprise deals were stuck in procurement, all waiting for <strong>SOC 2 Type II</strong>. Sales needed it in weeks, not months.</dd></div>
+        <div><dt>What we did</dt><dd>Mapped the requirements to the Microsoft 365 controls they already had, and kept the evidence in their own SharePoint through Checkpoint. <strong>No new platform to buy.</strong></dd></div>
+      </dl>
     </div>
     <p style="margin-top:2rem;"><a class="home-more" href={`${base}case-studies/`}>See all case studies →</a></p>
   </div>
@@ -990,6 +991,30 @@ const faqLd = {
   }
 
 
+  /* ─── Results: figures first, then the quote and the story ─── */
+  .results-h{max-width:20ch;margin-bottom:.9rem}
+  .results-meta{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:rgba(250,247,241,.6);margin:0 0 3rem}
+  .stat-band{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid rgba(255,255,255,.2);border-bottom:1px solid rgba(255,255,255,.2)}
+  .stat{text-align:left;padding:40px 28px 38px 0;border-right:1px solid rgba(255,255,255,.12)}
+  .stat+.stat{padding-left:32px}.stat:last-child{border-right:0}
+  .stat b{display:block;font:500 clamp(2.6rem,5.6vw,5rem)/1 'Bricolage Grotesque','Helvetica Neue',Arial,sans-serif;letter-spacing:-.04em;color:#FAF7F1;font-variant-numeric:tabular-nums}
+  .stat b small{font-size:.38em;letter-spacing:-.01em;color:#F0A97F;font-weight:500}
+  .stat span{display:block;margin-top:14px;font-size:15px;line-height:1.5;color:rgba(250,247,241,.7);max-width:26ch}
+  .results-split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(32px,6vw,72px);margin-top:3.5rem}
+  .results-quote{margin:0;padding-left:24px;border-left:2px solid #BE4A1E}
+  .results-quote blockquote{margin:0}
+  .results-quote p{font:500 clamp(1.2rem,2vw,1.7rem)/1.4 'Bricolage Grotesque','Helvetica Neue',Arial,sans-serif;letter-spacing:-.01em;color:#FAF7F1;margin:0 0 18px}
+  .results-quote figcaption{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#F0A97F}
+  .results-notes{margin:0;display:grid;gap:24px;align-content:start}
+  .results-notes dt{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#F0A97F;margin-bottom:4px}
+  .results-notes dd{margin:0;font-size:15px;line-height:1.65;color:rgba(250,247,241,.72)}
+  .results-notes dd strong{color:#FAF7F1}
+  @media(max-width:760px){
+    .stat-band{grid-template-columns:1fr}
+    .stat{padding:26px 0;border-right:0;border-bottom:1px solid rgba(255,255,255,.12)}.stat+.stat{padding-left:0}.stat:last-child{border-bottom:0}
+    .results-split{grid-template-columns:1fr}
+  }
+
   .dossier{background:#141416;border:1px solid rgba(255,255,255,.14);border-radius:8px;overflow:hidden;box-shadow:0 30px 60px rgba(0,0,0,.35);max-width:980px}
   .dossier-head{padding:26px 36px;border-bottom:1px solid rgba(255,255,255,.14);display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px}
   .dossier-head h3{font-family:'Bricolage Grotesque', 'Helvetica Neue', Arial, sans-serif;font-weight:500;font-size:20px;color:#FAF7F1;margin:0}
@@ -1068,13 +1093,34 @@ const faqLd = {
   .band-dark h2 em, .final-cta h2 em{color:var(--accent-display);font-style:normal;font-weight:700}
 
   /* ─── Where do you want to start? ─── */
-  .needs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;margin-top:2.5rem}
-  .need-card{display:flex;flex-direction:column;gap:10px;background:var(--bd-card);border:1px solid var(--bd-card-bd);border-radius:10px;padding:26px 24px;text-decoration:none;color:inherit;transition:border-color .2s var(--ease),transform .2s var(--ease),box-shadow .2s var(--ease)}
-  .need-card:hover,.need-card:focus-visible{border-color:#BE4A1E;transform:translateY(-2px);box-shadow:0 14px 30px rgba(20,16,12,.08)}
-  .need-card h3{font-family:'Bricolage Grotesque','Helvetica Neue',Arial,sans-serif;font-weight:600;font-size:20px;line-height:1.25;margin:0;color:var(--bd-fg)}
-  .need-card p{font-size:14.5px;line-height:1.65;color:var(--bd-soft);margin:0;flex:1}
-  .need-std{font-size:12px;font-weight:700;color:var(--bd-faint);letter-spacing:.02em}
-  .need-go{font-size:13px;font-weight:700;color:var(--bd-link)}
+  .needs-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:3.5rem;border-top:1px solid rgba(11,11,12,.2);counter-reset:need}
+  .need-card{position:relative;display:flex;flex-direction:column;gap:12px;background:transparent;border:0;border-right:1px solid rgba(11,11,12,.12);border-radius:0;padding:34px 28px 36px;text-decoration:none;color:inherit;counter-increment:need;transition:background .3s var(--ease),transform .3s var(--ease),box-shadow .3s var(--ease)}
+  .need-card:last-child{border-right:0}
+  .need-card::before{content:"0" counter(need);font:700 13px Manrope,system-ui;letter-spacing:.16em;color:#A63A12;margin-bottom:26px;transition:color .3s}
+  .need-card h3{font-family:'Bricolage Grotesque','Helvetica Neue',Arial,sans-serif;font-weight:500;font-size:clamp(21px,1.9vw,26px);line-height:1.15;letter-spacing:-.02em;margin:0;color:var(--bd-fg);transition:color .3s}
+  .need-card p{font-size:15.5px;line-height:1.65;color:var(--bd-soft);margin:0;flex:1;transition:color .3s}
+  .need-std{font-size:12px;font-weight:700;color:var(--bd-faint);letter-spacing:.02em;transition:color .3s}
+  .need-go{font-size:13px;font-weight:700;color:var(--bd-link);transition:color .3s,transform .3s var(--ease)}
+  .need-card:focus-visible{outline:2px solid #A63A12;outline-offset:-2px}
+  @media (hover:hover) and (prefers-reduced-motion:no-preference){
+    .need-card:hover{background:#0B0B0C;transform:translateY(-6px);box-shadow:0 28px 50px -20px rgba(11,11,12,.45)}
+    .need-card:hover h3,.need-card:hover p{color:#FAF7F1}
+    .need-card:hover .need-std{color:#B9B4AA}
+    .need-card:hover .need-go{color:#F0A97F;transform:translateX(4px)}
+    .need-card:hover::before{color:#F0A97F}
+  }
+  @media (hover:hover) and (prefers-reduced-motion:reduce){
+    .need-card:hover{background:#0B0B0C}.need-card:hover h3,.need-card:hover p{color:#FAF7F1}.need-card:hover .need-std{color:#B9B4AA}.need-card:hover .need-go,.need-card:hover::before{color:#F0A97F}
+  }
+  @media (max-width:1000px){
+    .needs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .need-card:nth-child(2){border-right:0}.need-card:nth-child(-n+2){border-bottom:1px solid rgba(11,11,12,.12)}
+  }
+  @media (max-width:640px){
+    .needs-grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;margin:2rem -22px 0;padding:0 22px 10px;border-top:0}
+    .need-card{flex:0 0 78%;scroll-snap-align:start;background:var(--bd-card);border:1px solid var(--bd-card-bd);border-radius:12px}
+    .need-card:nth-child(2){border-right:1px solid var(--bd-card-bd)}.need-card:last-child{border-right:1px solid var(--bd-card-bd)}.need-card:nth-child(-n+2){border-bottom:1px solid var(--bd-card-bd)}
+  }
   .needs-foot{margin-top:1.75rem;color:var(--bd-soft);font-size:15px;line-height:1.8}
   .needs-foot a{color:var(--bd-link);font-weight:600}
 

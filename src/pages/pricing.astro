@@ -418,6 +418,13 @@ const consultingPaths = [
     .price-card:hover { transform: translateY(-6px); box-shadow: 0 20px 44px rgba(11,11,12,.12); border-color: #F0A97F; }
     .price-card-premium:hover { box-shadow: 0 24px 52px rgba(190, 74, 30,.26); border-color: #BE4A1E; }
   }
+  /* One featured card carries the only filled button; the rest are outline. */
+  .price-card:not(.price-card-premium):not(.price-card-contact) .btn-hdk-primary{background:transparent;color:#0B0B0C;border:1px solid rgba(11,11,12,.3);box-shadow:none}
+  .price-card:not(.price-card-premium):not(.price-card-contact) .btn-hdk-primary::after{display:none}
+  .price-card:not(.price-card-premium):not(.price-card-contact) .btn-hdk-primary:hover{background:#0B0B0C;color:#FAF7F1;border-color:#0B0B0C}
+  .price-card-premium{background:#0B0B0C;border-color:#0B0B0C;color:#FAF7F1}
+  .price-card-premium h3,.price-card-premium .pt-amount{color:#FAF7F1}
+  .price-card-premium .price-tag-line,.price-card-premium .pt-label{color:#C9C4B9}
   .price-flag {
     position: absolute; top: -11px; left: 1.5rem;
     background: #BE4A1E; color: var(--on-accent); font-size: 10px; font-weight: 800;

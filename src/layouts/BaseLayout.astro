@@ -287,10 +287,10 @@ const ldJson = JSON.stringify({ "@context": "https://schema.org", "@graph": full
       a{color:var(--primary)}
       h1,h2,h3{line-height:1.12;margin:0 0 .7rem;letter-spacing:-.02em;color:#0B0B0C;font-family:'Bricolage Grotesque', 'Helvetica Neue', Arial, sans-serif}
       h1{font:500 clamp(2.4rem,4vw,3.4rem)/1.12 'Bricolage Grotesque', 'Helvetica Neue', Arial, sans-serif}
-      h2{font:500 clamp(1.8rem,2.6vw,2.2rem)/1.12 'Bricolage Grotesque', 'Helvetica Neue', Arial, sans-serif}
+      h2{font:500 clamp(1.9rem,3.3vw,2.85rem)/1.08 'Bricolage Grotesque', 'Helvetica Neue', Arial, sans-serif;letter-spacing:-.028em}
       h3{font:500 1.25rem/1.12 'Bricolage Grotesque', 'Helvetica Neue', Arial, sans-serif}
       .container{max-width:1120px;margin:0 auto;padding:0 22px}
-      .section{padding:5rem 0}
+      .section{padding:clamp(4rem,7vw,6.5rem) 0}
       .section-tight{padding:2.5rem 0}
       .muted{color:var(--muted)}
       .small{font-size:.875rem}
@@ -302,6 +302,12 @@ const ldJson = JSON.stringify({ "@context": "https://schema.org", "@graph": full
       .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:2rem}
       .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:2rem}
       .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm);padding:2rem}
+      /* Card depth: a lift with a soft shadow and warm edge on hover.
+         Only on devices that hover, and never with reduced motion. */
+      @media (hover:hover) and (prefers-reduced-motion:no-preference){
+        .svc-fit-card,.ind-card,.eng-card,.buy-card,.pride-card,.ckpt-ent-card,.hiw-power-card,.nc-card,.hp-card,.gov-card,.cs-card,.case-card,.rg-card,.ims-card,.cmp-card{transition:transform .28s cubic-bezier(.2,.7,.2,1),box-shadow .28s,border-color .28s}
+        .svc-fit-card:hover,.ind-card:hover,.eng-card:hover,.buy-card:hover,.pride-card:hover,.ckpt-ent-card:hover,.hiw-power-card:hover,.nc-card:hover,.hp-card:hover,.gov-card:hover,.cs-card:hover,.case-card:hover,.rg-card:hover,.ims-card:hover,.cmp-card:hover{transform:translateY(-4px);box-shadow:0 22px 44px -18px rgba(20,16,12,.28),0 2px 6px rgba(20,16,12,.06);border-color:rgba(190,74,30,.45)}
+      }
       /* Header */
       .site-header{position:sticky;top:0;z-index:100;background:#0B0B0C;border-bottom:1px solid rgba(255,255,255,0.08);box-shadow:0 1px 8px rgba(0,0,0,.2)}
       .nav-inner{max-width:1120px;margin:0 auto;padding:0 22px;height:64px;display:flex;align-items:center;justify-content:space-between;gap:1rem}
