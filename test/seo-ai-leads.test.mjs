@@ -50,7 +50,7 @@ test('time-sensitive regulatory notes cite sources and a review date', () => {
   const priv = read('src/pages/resources/privacy-act-2024-readiness.astro');
   assert.match(priv, /exposure draft of the Privacy Amendment \(Personal Data Protection\) Bill 2026/);
   assert.match(priv, /hsfkramer\.com/);
-  assert.match(read('src/pages/services/disp-ism-irap.astro'), /What changed in the ISM, September 2026[\s\S]*cyber\.gov\.au/);
+  assert.match(read('src/pages/services/disp-ism-irap.astro'), /What changed in the ISM, December 2026[\s\S]*cyber\.gov\.au/);
 });
 
 test('an enquiry from a Google ad carries the click ID for an offline conversion upload', () => {

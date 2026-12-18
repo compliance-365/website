@@ -21,6 +21,7 @@ export const EVENTS = [
   { date: '2026-09-30', fw: 'Privacy Act', title: 'OAIC publishes automated decision-making guidance', href: 'blog/privacy-policy-automated-decisions-10-december-2026/', src: 'src/content/blog/privacy-policy-automated-decisions-10-december-2026.md' },
   { date: '2026-09-30', fw: 'IS18', title: 'IS18 annual return due', detail: 'Signed by the accountable officer. Due every year on 30 September.', href: 'services/is18/', src: 'src/pages/services/is18.astro' },
   { date: '2026-10-15', fw: 'Essential Eight', title: 'ASD publishes the Essentials', detail: 'Chapters for enterprise IT, cloud and OT. Existing Essential Eight work counts.', href: 'resources/asd-essentials-framework/', src: 'src/pages/resources/asd-essentials-framework.astro' },
+  { date: '2026-12-03', fw: 'ISM', title: 'ISM December 2026 release', detail: 'Fixed deadlines for fixing vulnerabilities, daily asset discovery, new controls for build pipelines, DNSSEC and AI.', href: 'services/disp-ism-irap/', src: 'src/pages/services/disp-ism-irap.astro' },
   { date: '2026-12-10', fw: 'Privacy Act', title: 'Privacy policies must describe automated decisions', detail: 'APP 1.7 to 1.9 apply. Already law, from the 2024 amendments.', href: 'automated-decisions-checker/', src: 'src/content/blog/privacy-policy-automated-decisions-10-december-2026.md' },
   { date: '2027-09-30', fw: 'IS18', title: 'IS18 annual return due', detail: 'Signed by the accountable officer.', href: 'services/is18/', src: 'src/pages/services/is18.astro' },
 ];

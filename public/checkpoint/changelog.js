@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.258.0',
+    date: '2026-12-18',
+    entries: [
+      'New: the Regulatory updates card on the Dashboard now covers the December 2026 Information Security Manual (published 3 December). For DISP/IRAP and RFFR clients it explains the new fixed deadlines for fixing vulnerabilities, daily asset discovery, and the new controls for build pipelines, DNSSEC and AI, with actions you can raise. Nothing changes in your data or settings.'
+    ]
+  },
+  {
     version: '1.257.0',
     date: '2026-12-16',
     entries: [
