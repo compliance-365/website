@@ -578,6 +578,16 @@ import { LINKEDIN_PAGE, FACEBOOK_PAGE } from '../data/social.js';
     }
   }
 
+  /* Touch screens: bigger tap targets for the footer's many small links
+     (about 40px; the WCAG 2.2 minimum is 24px). */
+  @media (pointer: coarse) {
+    .link-list li { margin: 0; }
+    .link-list a, .legal-links a, .meta-link { min-height: 40px; display: inline-flex; align-items: center; }
+    .loc-list { row-gap: 0; }
+    .loc-list a { min-height: 40px; display: inline-flex; align-items: center; }
+    .social-btn { width: 44px; height: 44px; }
+  }
+
   @media (max-width: 580px) {
     .footer-cols { grid-template-columns: 1fr; }
     .footer-wave { margin-top: 40px; }

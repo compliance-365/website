@@ -3,10 +3,15 @@ title: "CPS 230 Is in Force. Essential Eight Is the Control Backbone APRA Expect
 seoTitle: "CPS 230 and Essential Eight: How They Fit"
 description: "APRA's CPS 230 came into force alongside CPS 234, and Essential Eight is the control set regulated entities use to evidence both. How they fit together."
 date: 2026-08-01
+lastModified: 2026-12-18
 author: "Compliance365"
 tags: ["APRA", "CPS 230", "CPS 234", "Essential Eight", "Financial Services", "Australia"]
 image: "/assets/blog-apra-cps230-e8.svg"
 ---
+
+<div style="background:#f0fdf4;border:1px solid #16a34a;border-radius:12px;padding:16px 22px;margin:24px 0">
+  <p style="margin:0"><strong>Update, December 2026:</strong> ASD published the Essentials, the successor to the Essential Eight, on 15 October 2026. Existing Essential Eight work counts towards it. See <a href="/resources/asd-essentials-framework/">ASD has published the Essentials: what it means for your Essential Eight work</a>. This post describes the Essential Eight as it stood when it was written.</p>
+</div>
 
 <div style="background:#FAF7F1;border-radius:12px;padding:22px 26px;margin:24px 0;box-shadow:0 2px 8px rgba(0,0,0,0.04)">
   <p>CPS 230 (Operational Risk Management) came into force on 1 July 2025, sitting alongside the existing CPS 234 (Information Security) standard. For APRA-regulated entities — and increasingly, for the third parties and material service providers that support them — the two standards are converging around the same practical question: can you evidence that your operational and information-security controls are actually working, not just documented?</p>

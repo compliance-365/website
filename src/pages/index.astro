@@ -180,7 +180,7 @@ const faqLd = {
       </p>
       <!-- Proof ledger — the one KPI row on this page -->
       <div class="proof-ledger hdk-rise" style="--rise:4">
-        <div class="pl-item"><b>100%</b><span>First-time pass</span></div>
+        <div class="pl-item"><b>From {fromPrice}</b><span>A year, price published</span></div>
         <div class="pl-item"><b>10–14</b><span>Weeks to audit-ready</span></div>
         <div class="pl-item"><b>Fixed</b><span>Price, agreed up front</span></div>
         <div class="pl-item"><b>60–80%</b><span>Below Big 4 fees</span></div>
@@ -1082,6 +1082,7 @@ const faqLd = {
   .ready-q legend span{display:inline-grid;place-items:center;width:22px;height:22px;margin-right:8px;border-radius:50%;background:#0B0B0C;color:#FAF7F1;font-size:11px}
   .ready-chips{display:flex;flex-wrap:wrap;gap:8px}
   .ready-chip{font:600 14px Manrope,system-ui,sans-serif;color:var(--bd-fg);background:#fff;border:1px solid rgba(11,11,12,.18);border-radius:999px;padding:9px 16px;cursor:pointer;transition:background .2s,color .2s,border-color .2s,transform .2s}
+  @media (pointer: coarse){.ready-chip{min-height:44px}}
   .ready-chip:hover{border-color:#BE4A1E}
   .ready-chip:focus-visible{outline:2px solid #A63A12;outline-offset:2px}
   .ready-chip[aria-pressed="true"]{background:#0B0B0C;color:#FAF7F1;border-color:#0B0B0C}

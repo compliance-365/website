@@ -783,6 +783,16 @@ const pageLd = {
     .rf-pill { min-height: 44px; }
     .rf-legend { min-width: 100%; padding-top: 0; }
   }
+
+  /* Phones: the guide and article lists ran to about 15 screens. Drop the
+     decorative cover pictures (the title says the same thing) and cap each
+     description at three lines, so the list is roughly half as long. */
+  @media (max-width: 640px) {
+    [data-rf-type="guide"] > img, [data-rf-type="insight"] > img { display: none; }
+    [data-rf-type="guide"] > p, [data-rf-type="insight"] > p {
+      display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+    }
+  }
 </style>
 
 <script is:inline>
