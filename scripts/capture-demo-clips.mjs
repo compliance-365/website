@@ -44,6 +44,37 @@ const CLIPS = {
     }
     await page.waitForTimeout(1500);
   }],
+  /* A slow scroll down the Dashboard: the road to certification, then the charts. */
+  'road-to-certification': [800, async (page, mark) => {
+    await page.evaluate(() => window.App.go('dash'));
+    await page.waitForTimeout(1800);
+    mark();
+    await page.waitForTimeout(1600);
+    for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 90); await page.waitForTimeout(260); }
+    await page.waitForTimeout(1800);
+  }],
+  /* The risk register, filtered by how serious each risk is. */
+  'risk-register': [800, async (page, mark) => {
+    await page.evaluate(() => window.App.go('risks'));
+    await page.waitForTimeout(1800);
+    mark();
+    await page.waitForTimeout(900);
+    for (const name of ['Critical', 'High', 'All']) {
+      await page.getByRole('button', { name, exact: true }).first().click();
+      await page.waitForTimeout(1200);
+    }
+    for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, 110); await page.waitForTimeout(260); }
+    await page.waitForTimeout(1400);
+  }],
+  /* The audit radar: what an auditor would raise if they looked today. */
+  'audit-radar': [800, async (page, mark) => {
+    await page.evaluate(() => window.App.go('audits'));
+    await page.waitForTimeout(1800);
+    mark();
+    await page.waitForTimeout(1600);
+    for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 100); await page.waitForTimeout(260); }
+    await page.waitForTimeout(1800);
+  }],
 };
 
 mkdirSync(OUT, { recursive: true });
