@@ -57,6 +57,10 @@ export const INTL_GUIDES = [
   { region: 'sg', page: 'iso-27001-pdpa-cyber-trust' },
   { region: 'nz', page: 'iso-27001-privacy-act-2020-nzism' },
   { region: 'uk', page: 'iso-27001-or-cyber-essentials' },
+  { region: 'sg', page: 'iso-27001-for-mas-supplier-reviews' },
+  { region: 'nz', page: 'privacy-act-ipp-3a-indirect-collection' },
+  { region: 'uk', page: 'iso-27701-uk-gdpr' },
+  { region: 'us', page: 'soc-2-vs-iso-27001' },
 ];
 export const INTL_PATHS = [...HUB_PATHS, ...INTL_GUIDES.map((g) => `/${g.region}/${g.page}/`)];
 export const isIntlPath = (path) => INTL_PATHS.includes(path);

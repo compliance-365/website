@@ -116,4 +116,145 @@ export const INTL_GUIDE_COPY = {
     ],
     reviewed: '11 December 2026',
   },
+
+  'sg/iso-27001-for-mas-supplier-reviews': {
+    region: 'sg',
+    regionName: 'Singapore',
+    title: 'ISO 27001 for MAS-Driven Supplier Security Reviews in Singapore',
+    description: 'Supplying a Singapore bank, insurer or payments firm? How ISO 27001 answers the security review their MAS technology risk duties lead them to send you.',
+    eyebrow: 'Singapore · Financial-sector suppliers · ISO/IEC 27001 · MAS TRM',
+    h1: 'Supplying a Singapore financial institution? ',
+    h1em: 'What the security review is really asking.',
+    lead: 'The MAS Technology Risk Management Guidelines apply to the financial institutions MAS regulates, not to their suppliers. But those institutions answer to MAS for the technology they rely on, so they send suppliers security questionnaires and ask for evidence. This guide explains what that review usually looks for and how an ISO 27001 management system answers most of it.',
+    sections: [
+      { h: 'Who the MAS guidelines apply to', body: [
+        'MAS published the current Technology Risk Management Guidelines on 18 January 2021. They apply to regulated entities in banking, insurance, capital markets and payments. A software or service supplier is not regulated by them directly.',
+        'The effect on you is indirect. A regulated customer must manage the risk of the technology and third parties it uses, so it asks its suppliers to show how they protect information and keep services running. MAS also has a separate focus area on third-party risk management, which your customer will be working to.' ] },
+      { h: 'What a supplier review usually asks for', body: [
+        'Reviews differ, but most ask for the same things: your information security policy, how you assess and treat risk, who has access to customer data and how that access is controlled, how you handle incidents, how you test and patch systems, and what happens if you have an outage or leave a contract.',
+        'An ISO 27001 management system produces most of those as ordinary records: a risk register, a Statement of Applicability that lists each control with its status and owner, an incident procedure, internal audit reports and management review minutes.' ] },
+      { h: 'What ISO 27001 does not cover for you', body: [
+        'A certificate is not a pass. Customers often add specific questions, such as resilience testing, exit plans, data location or subcontractors. Answer them from your own records, and do not claim a control you cannot show.',
+        'Check what the customer actually accepts. Some ask for the certificate, some for the Statement of Applicability and audit summary, and some want to run their own assessment.' ] },
+      { h: 'Keeping the evidence current', body: [
+        'The reviews that go badly are the ones answered from out-of-date screenshots. If you run on Microsoft 365, many technical controls (multi-factor authentication, conditional access, audit logging, device management, retention) can be read straight from your tenant, so the answers match what is configured today.' ] },
+    ],
+    faq: [
+      { q: 'Do the MAS guidelines apply to us as a supplier?', a: 'Not directly. They apply to the financial institutions MAS regulates. Your customer will pass its expectations to you through contract terms and security reviews.' },
+      { q: 'Is ISO 27001 enough to pass a bank’s review?', a: 'It answers most of the common questions with records you already keep, but reviews often add specific asks. Treat the certificate as a strong start, not a guarantee.' },
+      { q: 'Can you issue the certificate?', a: 'No. Certificates come from an independent certification body that you engage. We prepare you for the audit and do not certify our own work.' },
+    ],
+    related: [
+      { name: 'Compliance365 in Singapore', href: '/sg/' },
+      { name: 'ISO 27001, PDPA and Cyber Trust', href: '/sg/iso-27001-pdpa-cyber-trust/' },
+      { name: 'ISO 27001 service', href: 'services/iso27001/' },
+    ],
+    reviewed: '19 December 2026',
+  },
+
+  'nz/privacy-act-ipp-3a-indirect-collection': {
+    region: 'nz',
+    regionName: 'New Zealand',
+    title: 'Privacy Act IPP 3A: Telling People About Indirect Collection',
+    description: 'IPP 3A, in force since May 2026, means telling people when you collect their information from someone else. What it asks and how to keep the records.',
+    eyebrow: 'New Zealand · Privacy Act 2020 · IPP 3A · ISO/IEC 27701',
+    h1: 'IPP 3A: telling people when you collect their information ',
+    h1em: 'from someone else.',
+    lead: 'Information privacy principle 3A is new. It applies when your organisation collects personal information about a person from a source other than that person, such as a partner, a data broker or a client who shares their customers’ details. This guide sets out what the principle asks and the records that make it easy to show.',
+    sections: [
+      { h: 'What IPP 3A asks', body: [
+        'When you collect personal information indirectly, you must take reasonable steps to make sure the person knows that it has been collected, why, who it may go to, who is collecting and holding it, and their rights to see and correct it. If the collection is authorised or required by law, you also say which law.',
+        'The steps are due as soon as reasonably practicable after collection, unless you took them earlier. The Privacy Commissioner publishes guidance, so read it for your sector.' ] },
+      { h: 'When you do not have to', body: [
+        'The principle has exceptions. They include the person already knowing those points, the information being publicly available, telling them being not reasonably practicable, and the information not being used in identifiable form. Use an exception only after you have written down why it applies in that case.',
+        'Before relying on indirect collection at all, check that you have a proper basis for it under IPP 2.' ] },
+      { h: 'The records that make this manageable', body: [
+        'You cannot tell people about collection you have not mapped. A record of processing lists what personal information you collect, from whom, for what purpose and who receives it. It tells you which collections are indirect, and gives you the wording for the notice.',
+        'ISO 27701 builds exactly those records into a certifiable privacy management system on the same base as ISO 27001. It supports your accountability, but compliance is judged against the Privacy Act and not the certificate.' ] },
+      { h: 'Practical first steps', body: [
+        'List every place you receive information about people from a third party. Decide, for each, how and when the person will be told, or which exception applies and why. Update your privacy statement and any supplier or partner terms, and keep the decision records.' ] },
+    ],
+    faq: [
+      { q: 'When did IPP 3A start?', a: 'It came into force in May 2026. The Privacy Commissioner’s guidance gives the details for existing information, so check it for your case.' },
+      { q: 'Does IPP 3A mean we must notify people about every collection?', a: 'No. There are exceptions, such as the person already knowing, or the information not being used in identifiable form. Record the reason when you rely on one.' },
+      { q: 'Does ISO 27701 make us compliant?', a: 'No. It organises the privacy records and controls that help you show compliance. The law is the test, and legal advice is the place to resolve doubtful cases.' },
+    ],
+    related: [
+      { name: 'Compliance365 in New Zealand', href: '/nz/' },
+      { name: 'ISO 27001, the Privacy Act 2020 and NZISM', href: '/nz/iso-27001-privacy-act-2020-nzism/' },
+      { name: 'What a good record of processing looks like', href: 'resources/what-a-good-ropa-looks-like/' },
+      { name: 'ISO 27701 service', href: 'services/iso27701/' },
+    ],
+    reviewed: '19 December 2026',
+  },
+
+  'uk/iso-27701-uk-gdpr': {
+    region: 'uk',
+    regionName: 'United Kingdom',
+    title: 'ISO 27701 and UK GDPR: What the Certificate Does and Does Not Do',
+    description: 'ISO 27701 extends ISO 27001 with privacy controls. How it helps with UK GDPR accountability, what the ICO says about certification, and what it will not do.',
+    eyebrow: 'United Kingdom · ISO/IEC 27701 · UK GDPR · ICO',
+    h1: 'ISO 27701 and UK GDPR: ',
+    h1em: 'useful evidence, not a compliance certificate.',
+    lead: 'UK customers increasingly ask whether a supplier’s privacy practice is certified. ISO 27701 is the international privacy extension to ISO 27001. It is a good way to organise your privacy records, but it is not the same as complying with UK GDPR. This guide explains the difference in plain terms.',
+    sections: [
+      { h: 'What ISO 27701 is', body: [
+        'ISO 27701 adds privacy controls and requirements to an ISO 27001 information security management system. It covers things such as what personal data you hold and why, who it goes to, how you handle requests and breaches, and the roles you play as controller or processor. Because it sits on the same system, one internal audit and one management review cover both.' ] },
+      { h: 'What the ICO says about certification', body: [
+        'The ICO describes ISO 27001, ISO 27701 and BS 10012 as management systems that focus on policies and procedures. UK GDPR certification, by contrast, focuses on specific processing operations and is normally for a service rather than a whole organisation. The ICO has approved the criteria for its first UK GDPR certification scheme, and it publishes a register of schemes, so check there for current ones.',
+        'The practical result is that an ISO 27701 certificate is useful evidence of good governance, but you should not describe it as UK GDPR certification.' ] },
+      { h: 'What it helps you show', body: [
+        'UK GDPR expects you to be able to demonstrate accountability: records of processing, documented policies, breach handling, data subject request handling, and contracts with processors. ISO 27701 makes you keep each of those as a controlled record. A personal data breach that is likely to risk people’s rights must still be reported to the ICO within 72 hours of becoming aware of it, and the management system makes sure someone owns that decision.' ] },
+      { h: 'Who should consider it', body: [
+        'Consider it if customers or tenders ask for privacy assurance, if you act as a processor for other organisations, or if you already hold ISO 27001 and want the privacy records on the same system. If nobody is asking, spend first on your records of processing and your breach process, which you need anyway.' ] },
+    ],
+    faq: [
+      { q: 'Is ISO 27701 a UK GDPR certification?', a: 'No. It is an international management system standard. UK GDPR certification is a separate, ICO-approved type of scheme with its own criteria.' },
+      { q: 'Do we need ISO 27001 first?', a: 'ISO 27701 is built as an extension to ISO 27001, so you normally implement them together or add 27701 to an existing ISMS.' },
+      { q: 'Can you issue the certificate?', a: 'No. Certificates come from an accredited certification body that you engage. We prepare you for the audit and do not certify our own work.' },
+    ],
+    related: [
+      { name: 'Compliance365 in the UK', href: '/uk/' },
+      { name: 'ISO 27001 or Cyber Essentials?', href: '/uk/iso-27001-or-cyber-essentials/' },
+      { name: 'ISO 27001 vs ISO 27701: the difference', href: 'blog/iso-27001-vs-iso-27701-australia/' },
+      { name: 'ISO 27701 service', href: 'services/iso27701/' },
+    ],
+    reviewed: '19 December 2026',
+  },
+
+  'us/soc-2-vs-iso-27001': {
+    region: 'us',
+    regionName: 'United States',
+    title: 'SOC 2 vs ISO 27001: Which One Do US Buyers Want?',
+    description: 'How SOC 2 and ISO 27001 differ, what US enterprise buyers usually ask for, and how one set of controls and evidence can cover both. A plain guide.',
+    eyebrow: 'United States · SOC 2 · ISO/IEC 27001',
+    h1: 'SOC 2 or ISO 27001? ',
+    h1em: 'Ask the buyer, then build once.',
+    lead: 'US enterprise customers most often ask for a SOC 2 report. Customers outside the US, and some large ones inside it, ask for ISO 27001. They overlap heavily, so the sensible approach is to find out which your buyers name, then build one control set that serves both.',
+    sections: [
+      { h: 'The core difference', body: [
+        'SOC 2 is an attestation report. An independent CPA firm examines your controls against the AICPA Trust Services Criteria and issues a report that your customers read. A Type I report covers the design of controls at a point in time. A Type II report covers how they operated over an observation period.',
+        'ISO 27001 is a certification of a management system. An accredited certification body audits it and issues a certificate, which is renewed through annual surveillance audits and a recertification audit every three years.' ] },
+      { h: 'Which one buyers usually mean', body: [
+        'In the US, security questionnaires and procurement teams often name SOC 2, and many want a Type II. Buyers in Europe, Asia and the Middle East more often ask for ISO 27001. If you sell in both, the second request often arrives within a year of the first.',
+        'Read the contract or questionnaire for the exact one. Do not assume one satisfies the other.' ] },
+      { h: 'Where they overlap', body: [
+        'Both expect a risk assessment, access control, change management, logging, incident response, vendor management and evidence that you do what you say. A Statement of Applicability under ISO 27001 and the control descriptions in a SOC 2 report are different documents describing largely the same controls.',
+        'Where they differ is mostly in form. ISO 27001 requires the management system itself: scope, objectives, internal audit and management review. SOC 2 lets you choose which Trust Services Criteria to include beyond security, and it is written for your customers to read.' ] },
+      { h: 'A sensible order', body: [
+        'If a customer is waiting on a SOC 2 report, start there, and build the controls so the evidence also supports ISO 27001 later. If your market is mostly outside the US, start with ISO 27001. Either way, keep one evidence set and one risk register.' ] },
+    ],
+    faq: [
+      { q: 'Does ISO 27001 replace SOC 2?', a: 'No. Some US buyers require a SOC 2 report specifically. An ISO 27001 certificate helps, but it will not always satisfy them.' },
+      { q: 'Should we start with Type I or Type II?', a: 'A Type I report is quicker and shows the controls are designed. Many buyers want a Type II, which needs an observation period. Ask what your customers will accept.' },
+      { q: 'Can you issue the report or certificate?', a: 'No. A SOC 2 report comes from a licensed CPA firm and an ISO 27001 certificate from an accredited certification body. We get you ready and do not assess our own work.' },
+    ],
+    related: [
+      { name: 'Compliance365 in the US', href: '/us/' },
+      { name: 'SOC 2 readiness service', href: 'services/soc2/' },
+      { name: 'ISO 27001 service', href: 'services/iso27001/' },
+      { name: 'Inside a Statement of Applicability', href: 'resources/inside-statement-of-applicability/' },
+    ],
+    reviewed: '19 December 2026',
+  },
 };

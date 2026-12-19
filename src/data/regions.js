@@ -50,6 +50,7 @@ export const REGION_COPY = {
     ],
     guides: [
       { name: 'ISO 42001 on Microsoft 365 and Azure', href: '/us/iso-42001-microsoft/' },
+      { name: 'SOC 2 vs ISO 27001: which do US buyers want?', href: '/us/soc-2-vs-iso-27001/' },
       { name: 'Inside a Statement of Applicability', href: 'resources/inside-statement-of-applicability/' },
       { name: 'Automating compliance in Microsoft 365, Azure and AWS', href: 'resources/automating-compliance/' },
       { name: 'ISO 42001 vs NIST AI RMF vs the EU AI Act', href: 'resources/iso42001-vs-nist-ai-rmf-eu-ai-act/' },
@@ -76,6 +77,7 @@ export const REGION_COPY = {
     ],
     guides: [
       { name: 'ISO 27001 or Cyber Essentials? Which one buyers mean', href: '/uk/iso-27001-or-cyber-essentials/' },
+      { name: 'ISO 27701 and UK GDPR: what the certificate does', href: '/uk/iso-27701-uk-gdpr/' },
       { name: 'Cyber Essentials on Microsoft 365, control by control', href: '/uk/cyber-essentials-microsoft-365/' },
       { name: 'Free Cyber Essentials readiness checker', href: '/uk/cyber-essentials-checker/' },
       { name: 'ISO 27001 vs ISO 27701: the difference', href: 'blog/iso-27001-vs-iso-27701-australia/' },
@@ -123,6 +125,7 @@ export const REGION_COPY = {
     ],
     guides: [
       { name: 'ISO 27001, PDPA and Cyber Trust: what buyers ask', href: '/sg/iso-27001-pdpa-cyber-trust/' },
+      { name: 'ISO 27001 for MAS-driven supplier reviews', href: '/sg/iso-27001-for-mas-supplier-reviews/' },
       { name: 'Inside a Statement of Applicability', href: 'resources/inside-statement-of-applicability/' },
       { name: 'ISO 27001 vs ISO 27701: the difference', href: 'blog/iso-27001-vs-iso-27701-australia/' },
       { name: 'What a good AI inventory looks like', href: 'resources/what-a-good-ai-inventory-looks-like/' },
@@ -150,6 +153,7 @@ export const REGION_COPY = {
     ],
     guides: [
       { name: 'ISO 27001, the Privacy Act 2020 and NZISM', href: '/nz/iso-27001-privacy-act-2020-nzism/' },
+      { name: 'IPP 3A: telling people about indirect collection', href: '/nz/privacy-act-ipp-3a-indirect-collection/' },
       { name: 'Inside a Statement of Applicability', href: 'resources/inside-statement-of-applicability/' },
       { name: 'What a good record of processing (ROPA) looks like', href: 'resources/what-a-good-ropa-looks-like/' },
       { name: 'ISO 27001 vs ISO 27701: the difference', href: 'blog/iso-27001-vs-iso-27701-australia/' },

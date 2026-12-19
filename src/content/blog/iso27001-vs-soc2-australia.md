@@ -83,3 +83,5 @@ If the answer is "we'd like both eventually," that's the signal to consider comb
   <p><strong>If you're an Australian mid-market company with enterprise ambitions in both markets,</strong> the most efficient path is combined ISO 27001 + SOC 2 delivery. You build the control framework once, evidence it once, and emerge with both certifications — typically in 14–18 weeks at 30–40% less than running them sequentially.</p>
   <p style="margin-bottom:0">A 30-minute call with our team will tell you which path fits your specific deal pipeline and timeline.</p>
 </div>
+
+**Selling outside Australia?** Our international site covers the same question for [US buyers (SOC 2 vs ISO 27001)](https://www.compliance365.io/us/soc-2-vs-iso-27001/) and for [Singapore financial-sector suppliers](https://www.compliance365.io/sg/iso-27001-for-mas-supplier-reviews/).

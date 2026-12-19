@@ -136,6 +136,8 @@ Explore our <a href="/services/iso27001/">ISO 27001 services</a> and <a href="/s
 
 <hr style="margin:28px 0;border:0;border-top:1px solid #DDD8CF" />
 
+**Outside Australia?** See how ISO 27701 relates to [UK GDPR](https://www.compliance365.io/uk/iso-27701-uk-gdpr/) and to [New Zealand's IPP 3A](https://www.compliance365.io/nz/privacy-act-ipp-3a-indirect-collection/).
+
 <!--
 SEO Highlights
 Primary: ISO 27001 vs ISO 27701 Australia, ISMS PIMS difference, dual certification security privacy
