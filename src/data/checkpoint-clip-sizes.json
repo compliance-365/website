@@ -8,5 +8,20 @@
     "width": 1280,
     "height": 1180,
     "seconds": 7.1
+  },
+  "road-to-certification": {
+    "width": 1280,
+    "height": 800,
+    "seconds": 5
+  },
+  "risk-register": {
+    "width": 1280,
+    "height": 800,
+    "seconds": 7.2
+  },
+  "audit-radar": {
+    "width": 1280,
+    "height": 800,
+    "seconds": 5.1
   }
 }

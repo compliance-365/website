@@ -480,6 +480,16 @@ const ldJson = JSON.stringify({ "@context": "https://schema.org", "@graph": full
       @view-transition{navigation:auto}
       ::view-transition-old(root),::view-transition-new(root){animation-duration:.22s}
       @media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
+      /* Service illustrations: one shared frame and small hover motion (no markup change) */
+      img[src*="/assets/illus-"]{border-radius:20px;box-shadow:0 1px 0 rgba(11,11,12,.04),0 14px 32px -18px rgba(11,11,12,.28);transition:transform .45s cubic-bezier(.2,.7,.2,1),box-shadow .45s ease}
+      @media (hover:hover){
+        img[src*="/assets/illus-"]:hover,a:hover>img[src*="/assets/illus-"],.card:hover img[src*="/assets/illus-"]{transform:translateY(-4px) scale(1.015) rotate(-.4deg);box-shadow:0 2px 0 rgba(190,74,30,.25),0 26px 44px -20px rgba(11,11,12,.38)}
+      }
+      @supports (animation-timeline:view()){
+        img[src*="/assets/illus-"]{animation:illusIn linear both;animation-timeline:view();animation-range:entry 0% entry 55%}
+        @keyframes illusIn{from{opacity:.0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
+      }
+      @media (prefers-reduced-motion:reduce){img[src*="/assets/illus-"]{animation:none!important;transition:none}}
       /* Interior-page cinematic final CTA — same dark treatment as the hero */
       .svc-final-cta { background: #0B0B0C; color: #FAF7F1; text-align: center; padding: 7rem 0; position: relative; overflow: hidden; }
       .svc-final-cta .container { position: relative; z-index: 1; }
