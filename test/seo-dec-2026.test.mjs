@@ -61,3 +61,11 @@ test('new blog posts have their own cover image', () => {
     assert.ok(existsSync(new URL(`../public/assets/blog-${c}.svg`, import.meta.url)), c);
   }
 });
+
+test('19 Dec overseas guides: one per target country, linked from AU posts', () => {
+  for (const s of ['sg/iso-27001-for-mas-supplier-reviews', 'nz/privacy-act-ipp-3a-indirect-collection', 'uk/iso-27701-uk-gdpr', 'us/soc-2-vs-iso-27001']) {
+    assert.ok(INTL_GUIDE_COPY[s], s);
+    const found = ['iso27001-vs-soc2-australia', 'iso-27001-vs-iso-27701-australia'].some((f) => read(`src/content/blog/${f}.md`).includes(`compliance365.io/${s}/`));
+    assert.ok(found, `${s} linked from an AU post`);
+  }
+});
