@@ -3,8 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "prebuild": "node scripts/gen-dark-css.mjs",
     "build": "astro build",
     "postbuild": "node scripts/csp-inline-hashes.mjs dist && node scripts/minify-checkpoint-assets.mjs && node scripts/hash-checkpoint-assets.mjs && node scripts/build-content-packs.mjs && node scripts/build-llms-full.mjs dist",
+    "predev": "node scripts/gen-dark-css.mjs",
     "dev": "astro dev",
     "test": "TZ=Australia/Brisbane node --test 'test/**/*.test.mjs' && npm run test:robot",
     "test:robot": "TZ=Australia/Brisbane node --test --test-concurrency=1 'test/robot/*.robot.mjs'",

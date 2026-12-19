@@ -1,0 +1,67 @@
+/* =============================================================
+   Dark mode — follows the visitor's device setting.
+   =============================================================
+   Nothing here runs unless the device asks for dark. The site's light
+   pages use a few dozen hard-coded colours in inline styles, so this
+   file re-points the shared tokens first, then maps the common inline
+   colours with attribute selectors. Dark sections (.band-dark, the
+   hero, the footer) are already dark and are left as they are.
+
+   Ground steps:  #121110 page · #171513 raised band · #1E1C1A card
+   Text:          #FAF7F1 · #C9C4B9 secondary · #A8A398 muted
+   Accent as text: #F0A97F (the brand's pale step)                     */
+@media (prefers-color-scheme: dark) {
+  :root:root {
+    color-scheme: dark;
+    --light: #121110; --surface: #121110; --ink: #FAF7F1; --border: rgba(250,247,241,.14); --muted: #A8A398;
+    --accent-ink: #F0A97F; --text-muted: #A8A398; --text-subtle: #C9C4B9;
+    --ok-ink: #86EFAC; --warn-ink: #F0A97F; --danger-ink: #FCA5A5;
+    --shadow-sm: 0 4px 12px rgba(0,0,0,.4);
+  }
+  :root:root, :root:root body { background: #121110; color: #FAF7F1; }
+  :root:root .band-light { --accent-ink: #F0A97F; --text-muted: #A8A398; --text-subtle: #C9C4B9; }
+
+  :where(button, input, select, textarea, summary) { color: inherit; }
+
+  /* ── Inline backgrounds (written both with and without a space after the colon) ── */
+  [style*="background:#FAF7F1" i], [style*="background: #FAF7F1" i], [style*="background:#F7F4EE" i], [style*="background: #F7F4EE" i], [style*="background:#F9FAFB" i], [style*="background: #F9FAFB" i], [style*="background:#FAFAFA" i], [style*="background: #FAFAFA" i] { background: #121110 !important; }
+  [style*="background:#F5F0E8" i], [style*="background: #F5F0E8" i], [style*="background:#F2ECE2" i], [style*="background: #F2ECE2" i], [style*="background:#FAF2EC" i], [style*="background: #FAF2EC" i], [style*="background:#F6EEE8" i], [style*="background: #F6EEE8" i], [style*="background:#EFEBE3" i], [style*="background: #EFEBE3" i], [style*="background:#FBEAE2" i], [style*="background: #FBEAE2" i], [style*="background:#FDF1EA" i], [style*="background: #FDF1EA" i] { background: #171513 !important; }
+  [style*="background:#DDD8CF" i], [style*="background: #DDD8CF" i] { background: #2A2724 !important; }
+  [style*="background:#fff;" i], [style*="background: #fff;" i], [style*='background:#fff"' i], [style*='background: #fff"' i], [style*="background:#ffffff" i], [style*="background: #ffffff" i], [style*="background:white;" i], [style*="background: white;" i], [style*='background:white"' i], [style*='background: white"' i], [style*="background:#fff " i], [style*="background: #fff " i], [style*="background:#FFFFFF" i], [style*="background: #FFFFFF" i] { background: #1E1C1A !important; }
+  [style*="background:rgba(190,74,30,0.06)" i], [style*="background: rgba(190,74,30,0.06)" i], [style*="background:rgba(190, 74, 30,0.06)" i], [style*="background: rgba(190, 74, 30,0.06)" i], [style*="background:rgba(190,74,30,0.08)" i], [style*="background: rgba(190,74,30,0.08)" i], [style*="background:rgba(190,74,30,0.1)" i], [style*="background: rgba(190,74,30,0.1)" i] { background: rgba(240,169,127,.08) !important; }
+  [style*="background:#f0fdf4" i], [style*="background: #f0fdf4" i], [style*="background:#dcfce7" i], [style*="background: #dcfce7" i], [style*="background:#ecfdf5" i], [style*="background: #ecfdf5" i], [style*="background:#EAF4EF" i], [style*="background: #EAF4EF" i] { background: rgba(134,239,172,.10) !important; }
+  [style*="background:#fef3c7" i], [style*="background: #fef3c7" i], [style*="background:#FFFBEB" i], [style*="background: #FFFBEB" i] { background: rgba(251,191,36,.12) !important; }
+  [style*="background:#fee2e2" i], [style*="background: #fee2e2" i], [style*="background:#fef2f2" i], [style*="background: #fef2f2" i], [style*="background:#F9E9EA" i], [style*="background: #F9E9EA" i] { background: rgba(252,165,165,.12) !important; }
+  [style*="background:#f0f9ff" i], [style*="background: #f0f9ff" i], [style*="background:#EFF6FF" i], [style*="background: #EFF6FF" i] { background: rgba(125,211,252,.10) !important; }
+  [style*="background:#FAF5FF" i], [style*="background: #FAF5FF" i], [style*="background:#F3E8FF" i], [style*="background: #F3E8FF" i] { background: rgba(196,181,253,.12) !important; }
+
+  /* ── Inline text ── */
+  [style*="color:#0B0B0C" i], [style*="color: #0B0B0C" i], [style*="color:#0A1220" i], [style*="color: #0A1220" i] { color: #FAF7F1 !important; }
+  [style*="color:#6B6860" i], [style*="color: #6B6860" i], [style*="color:#8A8172" i], [style*="color: #8A8172" i], [style*="color:#9A968F" i], [style*="color: #9A968F" i], [style*="color:#6B7280" i], [style*="color: #6B7280" i] { color: #A8A398 !important; }
+  [style*="color:#57534B" i], [style*="color: #57534B" i], [style*="color:#3A3632" i], [style*="color: #3A3632" i], [style*="color:#4A463F" i], [style*="color: #4A463F" i], [style*="color:#5A564E" i], [style*="color: #5A564E" i], [style*="color:#2A2724" i], [style*="color: #2A2724" i] { color: #C9C4B9 !important; }
+  [style*="color:#A63A12" i], [style*="color: #A63A12" i], [style*="color:#BE4A1E" i], [style*="color: #BE4A1E" i] { color: #F0A97F !important; }
+  [style*="color:#166534" i], [style*="color: #166534" i], [style*="color:#15803d" i], [style*="color: #15803d" i], [style*="color:#10b981" i], [style*="color: #10b981" i], [style*="color:#046A4E" i], [style*="color: #046A4E" i], [style*="color:#065f46" i], [style*="color: #065f46" i] { color: #86EFAC !important; }
+  [style*="color:#b91c1c" i], [style*="color: #b91c1c" i], [style*="color:#9B1C2E" i], [style*="color: #9B1C2E" i], [style*="color:#991B1B" i], [style*="color: #991B1B" i], [style*="color:#B3261E" i], [style*="color: #B3261E" i] { color: #FCA5A5 !important; }
+  [style*="color:#92400E" i], [style*="color: #92400E" i] { color: #FCD34D !important; }
+  [style*="color:#7C3AED" i], [style*="color: #7C3AED" i] { color: #C4B5FD !important; }
+  [style*="color:var(--muted" i] { color: #A8A398 !important; }
+
+  /* ── Inline borders ── */
+  [style*="solid #DDD8CF" i], [style*="solid#DDD8CF" i], [style*="solid #E7E1D6" i], [style*="solid #EFEBE3" i], [style*="border-color:#DDD8CF" i] { border-color: rgba(250,247,241,.14) !important; }
+
+  /* Inline styles rewritten by scripts are serialised as rgb(); match those too */
+  [style*="background: rgb(250, 247, 241)" i], [style*="background: rgb(247, 244, 238)" i], [style*="background: rgb(249, 250, 251)" i], [style*="background: rgb(250, 250, 250)" i] { background: #121110 !important; }
+  [style*="background: rgb(245, 240, 232)" i], [style*="background: rgb(242, 236, 226)" i], [style*="background: rgb(250, 242, 236)" i], [style*="background: rgb(246, 238, 232)" i], [style*="background: rgb(239, 235, 227)" i] { background: #171513 !important; }
+  [style*="background: rgb(255, 255, 255)" i] { background: #1E1C1A !important; }
+  [style*="color: rgb(11, 11, 12)" i] { color: #FAF7F1 !important; }
+  [style*="color: rgb(107, 104, 96)" i] { color: #A8A398 !important; }
+  [style*="color: rgb(87, 83, 75)" i], [style*="color: rgb(58, 54, 50)" i], [style*="color: rgb(74, 70, 63)" i] { color: #C9C4B9 !important; }
+  [style*="color: rgb(166, 58, 18)" i], [style*="color: rgb(190, 74, 30)" i] { color: #F0A97F !important; }
+  [style*="color: rgb(22, 101, 52)" i], [style*="color: rgb(21, 128, 61)" i] { color: #86EFAC !important; }
+  [style*="color: rgb(185, 28, 28)" i], [style*="color: rgb(155, 28, 46)" i] { color: #FCA5A5 !important; }
+  [style*="solid rgb(221, 216, 207)" i] { border-color: rgba(250,247,241,.14) !important; }
+
+  /* Light-tinted artwork sits quieter on a dark page */
+  :root:root img[src*="/assets/illus-"], :root:root img[src*="/assets/blog-"], :root:root img[src*="/assets/case-study-"] { filter: brightness(.86) saturate(.95); }
+  :root:root img[src*="/assets/illus-"]:hover { filter: brightness(.95) saturate(1); }
+}
