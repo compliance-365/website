@@ -4,6 +4,7 @@ import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
 import CinematicBackground from '../../components/CinematicBackground.astro';
 import CheckpointClip from '../../components/CheckpointClip.astro';
+import ScrollStory from '../../components/ScrollStory.astro';
 import { frameworkPages } from '../../data/checkpoint-frameworks';
 import { comparisons } from '../../data/checkpoint-comparisons';
 import { checkpointSoftwareSchema } from '../../data/checkpoint-schema';
@@ -312,6 +313,8 @@ const tourPhases = [
     </div>
   </div>
 </section>
+
+<ScrollStory id="story" />
 
 <!-- WHY IT'S DIFFERENT -->
 <section class="section" style="background:#FAF7F1;">

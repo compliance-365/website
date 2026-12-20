@@ -306,6 +306,10 @@
 :root:not(#d) .c365-milestone span{color:#FAF7F1}
 :root:not(#d) .c365-scoper__note{color:#FAF7F1}
 :root:not(#d) .c365-scoper__disclaimer{color:#A8A398}
+:root:not(#d) .ss{background:#0B0B0C}
+:root:not(#d) .ss-n{background:#C8501A}
+@media (prefers-reduced-motion: no-preference){:root:not(#d) .ss-frame{background:#0E0D0C}}
+@media (prefers-reduced-motion: no-preference){@media (max-width: 900px){:root:not(#d) .ss-stage{background:#0B0B0C}}}
 :root:not(#d) .ck-ctl{border:1px solid rgba(250,247,241,.14);background:#1E1C1A}
 :root:not(#d) .ck-ctl legend{color:#FAF7F1}
 :root:not(#d) .ck-n{background:#171513;color:#F0A97F}
