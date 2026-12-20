@@ -4842,6 +4842,42 @@
     return { conflict: false, matchedOn: null, reason: '' };
   }
 
+  /* Security defaults (1.262.0). A tenant without Entra ID P1 cannot make
+     Conditional Access policies, so the policy list is empty and the
+     Conditional Access checks used to read Fail. For those tenants the
+     free control is Security defaults: MFA for all users and for
+     administrators, and legacy authentication blocked. It cannot be on
+     at the same time as any Conditional Access policy.
+       - no policies and Security defaults ON: MFA and legacy checks
+         pass (met by Security defaults); the checks that only exist
+         with policies (managed device, sign-in frequency, Terms of Use,
+         Defender session control) are Manual, "needs Entra ID P1";
+         privileged-role MFA is Review (MFA, but not phishing-resistant).
+       - no policies and Security defaults OFF: unchanged (Fail), with
+         the advice to turn Security defaults on, added to the MFA and
+         legacy notes.
+       - policies exist, or Security defaults could not be read (null):
+         unchanged.
+     Duplicated in azure/PostureMonitor/index.js (a test compares them). */
+  function securityDefaultsOverride(policyCount, sdEnabled) {
+    if (policyCount > 0 || sdEnabled !== true) return null;
+    var p1 = 'Needs Entra ID P1 (Conditional Access policies). This tenant has none and relies on Security defaults, which cannot be used together with them.';
+    return {
+      'mfa-all': { result: 'pass', note: 'Security defaults is on, which requires MFA for all users' },
+      'legacy': { result: 'pass', note: 'Security defaults is on, which blocks legacy authentication' },
+      'mfa-priv': { result: 'review', note: 'Security defaults requires MFA for administrators, but not a phishing-resistant method (that needs Entra ID P1)' },
+      'ca-device': { result: 'manual', note: p1 },
+      'ca-sif': { result: 'manual', note: p1 },
+      'ca-tou': { result: 'manual', note: p1 },
+      'ca-cas': { result: 'manual', note: p1 }
+    };
+  }
+  function securityDefaultsAdvice(policyCount, sdEnabled) {
+    return policyCount === 0 && sdEnabled === false
+      ? ' Security defaults is also off. Turn it on (Microsoft Entra, Properties, Manage security defaults) for free MFA for all users and legacy authentication blocked, or license Entra ID P1 and create policies.'
+      : '';
+  }
+
   /* What a failed capability probe means. 401/403: the signed-in
      account was refused (a role, or consent). 400: the request itself
      was rejected, which says nothing about licensing (the v1.0
@@ -18950,7 +18986,7 @@
     parseReviewInputs: parseReviewInputs, serializeReviewInputs: serializeReviewInputs,
     isDevBypassActive: isDevBypassActive,
     controlAssurance: controlAssurance, assuranceSummary: assuranceSummary,
-    evaluateSegregation: evaluateSegregation, originatorOfRecord: originatorOfRecord, capabilityProbeStatus: capabilityProbeStatus, selfApprovalRecheck: selfApprovalRecheck, graphCallProblems: graphCallProblems,
+    evaluateSegregation: evaluateSegregation, originatorOfRecord: originatorOfRecord, capabilityProbeStatus: capabilityProbeStatus, securityDefaultsOverride: securityDefaultsOverride, securityDefaultsAdvice: securityDefaultsAdvice, selfApprovalRecheck: selfApprovalRecheck, graphCallProblems: graphCallProblems,
     parseCsv: parseCsv, normaliseHeader: normaliseHeader, planCsvImport: planCsvImport,
     sha256Hex: sha256Hex, canonicalAuditEntry: canonicalAuditEntry, auditEntryHash: auditEntryHash, verifyAuditChain: verifyAuditChain,
     validTenantHint: validTenantHint,
