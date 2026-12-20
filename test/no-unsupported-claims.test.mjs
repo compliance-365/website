@@ -34,3 +34,9 @@ test('home page tour clip exists with a transcript', () => {
 test('demo clips do not download until they are played (page weight)', () => {
   assert.match(readFileSync('src/components/CheckpointClip.astro', 'utf8'), /preload="none"/);
 });
+
+test('phones get swipe rows and tighter sections (service pages were 25-30 screens)', () => {
+  const css = readFileSync('src/styles/responsive.css', 'utf8');
+  assert.match(css, /scroll-snap-type: x mandatory/);
+  assert.match(css, /main \.section\{ padding-block: 2\.75rem; \}/);
+});
