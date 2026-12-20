@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.262.0',
+    date: '2026-12-20',
+    entries: [
+      'Fixed: a Microsoft 365 tenant without Entra ID P1 cannot create Conditional Access policies, and Checkpoint used to show every Conditional Access check as a failure. Checkpoint now also reads Security defaults, which is Microsoft\u2019s free MFA for all users and block on legacy sign-in. When there are no policies and Security defaults is on, \u201cMFA enforced for all users\u201d and \u201cLegacy authentication blocked\u201d pass, and the checks that need policies (managed device, sign-in frequency, Terms of Use, Defender session control) show Manual with \u201cNeeds Entra ID P1\u201d. When there are no policies and Security defaults is off, the two failures now say how to fix it: turn Security defaults on, or license P1 and create policies. No new Microsoft permission is needed.'
+    ]
+  },
+  {
     version: '1.261.0',
     date: '2026-12-20',
     entries: [
