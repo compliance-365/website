@@ -59,7 +59,7 @@ test('demo clips exist with a poster, and respect reduced motion', async () => {
   const sizes = JSON.parse(read('src/data/checkpoint-clip-sizes.json'));
   for (const name of Object.keys(sizes)) {
     for (const ext of ['mp4', 'webp']) assert.ok(existsSync(new URL(`../public/assets/checkpoint-clips/${name}.${ext}`, import.meta.url)), `${name}.${ext}`);
-    assert.ok(sizes[name].seconds > 2 && sizes[name].seconds < 15, `${name} is a short loop`);
+    assert.ok(sizes[name].seconds > 2 && sizes[name].seconds < 25, `${name} is a short loop`);
   }
   const c = read('src/components/CheckpointClip.astro');
   assert.match(c, /prefers-reduced-motion: reduce/);

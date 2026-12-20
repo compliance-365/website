@@ -7,8 +7,8 @@
   Usage: <CheckpointClip id="posture-scan" caption="..." />
 */
 import sizes from '../data/checkpoint-clip-sizes.json';
-interface Props { id: keyof typeof sizes; label: string; caption?: string; dark?: boolean; demoView?: string }
-const { id, label, caption, dark, demoView } = Astro.props;
+interface Props { id: keyof typeof sizes; label: string; caption?: string; dark?: boolean; demoView?: string; transcript?: string }
+const { id, label, caption, dark, demoView, transcript } = Astro.props;
 const s = sizes[id];
 const base = import.meta.env.BASE_URL || '/';
 const src = `${base}assets/checkpoint-clips/${id}`;
@@ -24,6 +24,7 @@ const demo = `${base}checkpoint/?demo=1${demoView ? `&view=${demoView}` : ''}`;
     {caption && <span>{caption} </span>}
     <span class="cpc-src">Recorded in the Checkpoint demo, sample data. <a href={demo} target="_blank" rel="noopener">Try it yourself</a></span>
   </figcaption>
+  {transcript && <details class="cpc-tr"><summary>Read what the clip shows</summary><p>{transcript}</p></details>}
 </figure>
 
 <script>
@@ -48,6 +49,11 @@ const demo = `${base}checkpoint/?demo=1${demoView ? `&view=${demoView}` : ''}`;
   .cpc-video { display: block; width: 100%; height: auto; }
   .cpc figcaption { font-size: .85rem; color: #6B6860; margin-top: .7rem; line-height: 1.55; }
   .cpc figcaption span:first-child:not(.cpc-src) { color: #4A4740; }
+  .cpc-tr { font-size: .85rem; margin-top: .4rem; color: #4A4740; }
+  .cpc-tr summary { cursor: pointer; color: var(--accent-ink, #A63A12); }
+  .cpc-tr p { margin: .5rem 0 0; line-height: 1.55; }
+  .cpc-dark .cpc-tr, .cpc-dark .cpc-tr p { color: rgba(250,247,241,.78); }
+  .cpc-dark .cpc-tr summary { color: #F0A97F; }
   .cpc-src a { color: var(--accent-ink, #A63A12); }
   .cpc-dark .cpc-frame { border-color: rgba(250,247,241,.14); box-shadow: 0 30px 60px rgba(0,0,0,.5); }
   .cpc-dark figcaption, .cpc-dark figcaption span:first-child:not(.cpc-src) { color: rgba(250,247,241,.68); }

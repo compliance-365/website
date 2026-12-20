@@ -118,6 +118,8 @@
 :root:not(#d) .cpc-frame{background:#0E0D0C}
 :root:not(#d) .cpc figcaption{color:#A8A398}
 :root:not(#d) .cpc figcaption span:first-child:not(.cpc-src){color:#C9C4B9}
+:root:not(#d) .cpc-tr{color:#C9C4B9}
+:root:not(#d) .cpc-tr summary{color:var(--accent-ink, #F0A97F)}
 :root:not(#d) .cpc-src a{color:var(--accent-ink, #F0A97F)}
 :root:not(#d) .cps-label{color:var(--accent-ink, #F0A97F)}
 :root:not(#d) .cps-frame{background:#2A2724 linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .55) 50%, transparent 70%) 0 0 / 200% 100%}

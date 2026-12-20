@@ -23,5 +23,10 @@
     "width": 1280,
     "height": 800,
     "seconds": 5.1
+  },
+  "overview-tour": {
+    "width": 1280,
+    "height": 800,
+    "seconds": 20.2
   }
 }

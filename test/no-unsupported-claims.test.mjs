@@ -23,3 +23,10 @@ test('site copy has no unsupported pass-rate or Big 4 saving claims', () => {
   }
   assert.deepEqual(hits, []);
 });
+
+test('home page tour clip exists with a transcript', () => {
+  const home = readFileSync('src/pages/index.astro', 'utf8');
+  assert.match(home, /id="overview-tour"[^>]*transcript=/);
+  assert.ok(statSync('public/assets/checkpoint-clips/overview-tour.mp4').size > 10000);
+  assert.ok(statSync('public/assets/checkpoint-clips/overview-tour.webp').size > 1000);
+});
