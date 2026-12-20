@@ -167,6 +167,11 @@ const SCORED_CHECK_IDS = [
   'legacy-auth-observed', 'priv-role-changes',
   'device-encryption', 'device-jailbroken', 'dormant-accounts', 'mfa-registration'
 ];
+/* Checks the monitor works out from the client's Checkpoint registers in
+   SharePoint (runRegisterChecks and the training list), not from
+   Microsoft Graph alone. A run of runPostureChecks() by itself, such as
+   the real-tenant test, never produces these, so it must not expect them. */
+const REGISTER_CHECK_IDS = ['training', 'backup', 'bcp', 'supplier', 'policy', 'audit-review', 'incident-lessons'];
 const CHECK_LABELS = {
   'mfa-all': 'MFA enforced — all users',
   'mfa-priv': 'Phishing-resistant MFA — privileged roles',
@@ -695,8 +700,8 @@ async function runPostureChecks(g, gAll, settings) {
 
   try {
     const PIM_PASS = maxPermanentPrivileged, PIM_REVIEW = maxPermanentPrivileged + 3;
-    const permInstances = await gAll('/roleManagement/directory/roleAssignmentScheduleInstances?$select=id,assignmentType&$top=999');
-    const eligInstances = await gAll('/roleManagement/directory/roleEligibilityScheduleInstances?$select=id&$top=999');
+    const permInstances = await gAll('/roleManagement/directory/roleAssignmentScheduleInstances?$select=id,assignmentType');
+    const eligInstances = await gAll('/roleManagement/directory/roleEligibilityScheduleInstances?$select=id');
     const permanentCount = permInstances.filter(i => i.assignmentType === 'Assigned').length;
     const eligibleCount = eligInstances.length;
     const total = permanentCount + eligibleCount;
@@ -718,20 +723,21 @@ async function runPostureChecks(g, gAll, settings) {
     const allUsers = await gAll('/users?$select=id,displayName,userPrincipalName,accountEnabled,userType,assignedLicenses&$top=999');
     const privilegedIds = {};
     const roleMembersByUser = {};
+    let roleReadError = '';
     try {
       const roles = await gAll('/directoryRoles?$select=id,displayName');
       for (const role of roles) {
         try {
-          const mem = await gAll('/directoryRoles/' + role.id + '/members?$select=id,displayName,userPrincipalName&$top=999');
+          const mem = await gAll('/directoryRoles/' + role.id + '/members?$select=id,displayName,userPrincipalName');
           for (const m of mem) {
             if (!m.id) continue;
             privilegedIds[m.id] = true;
             const entry = roleMembersByUser[m.id] || (roleMembersByUser[m.id] = { name: m.displayName || m.userPrincipalName || m.id, roles: [] });
             entry.roles.push(role.displayName);
           }
-        } catch (e) { /* skip this one role — see comment above */ }
+        } catch (e) { roleReadError = roleReadError || e.message; /* skip this one role — see comment above */ }
       }
-    } catch (e) { /* no role data at all: the leaver check's licence half still stands, sod goes 'manual' below */ }
+    } catch (e) { roleReadError = e.message; /* no role data at all: the leaver check's licence half still stands, sod goes 'manual' below */ }
 
     const members = allUsers.filter(u => u && u.userType !== 'Guest');
     const disabled = members.filter(u => u.accountEnabled === false);
@@ -748,7 +754,7 @@ async function runPostureChecks(g, gAll, settings) {
     }
 
     if (!Object.keys(roleMembersByUser).length) {
-      set('sod', 'manual', 'Could not read directory role membership — see the leaver check above for the same underlying read.');
+      set('sod', 'manual', 'Could not read directory role membership — see the leaver check above for the same underlying read.' + (roleReadError ? ' First error: ' + roleReadError : ''));
     } else {
       const PRA = 'Privileged Role Administrator';
       const offenders = [];
@@ -779,7 +785,7 @@ async function runPostureChecks(g, gAll, settings) {
   } catch (e) { set('guests', 'review', 'Could not read guest users: ' + e.message); }
 
   try {
-    const risky = await gAll("/identityProtection/riskyUsers?$filter=riskState eq 'atRisk'&$select=id&$top=999");
+    const risky = await gAll("/identityProtection/riskyUsers?$filter=riskState eq 'atRisk'&$select=id");
     const rn = risky.length;
     set('riskyusers', rn === 0 ? 'pass' : rn <= riskyUsersReviewMax ? 'review' : 'fail', rn + ' risky user(s) currently flagged and unresolved (review threshold: ' + riskyUsersReviewMax + ')');
   } catch (e) { set('riskyusers', notAvailable(e) ? 'manual' : 'review', (notAvailable(e) ? 'Identity Protection is not available (needs Entra ID P2): ' : 'Could not read risky users: ') + e.message); }
@@ -870,17 +876,19 @@ async function runPostureChecks(g, gAll, settings) {
       }
     }
   } catch (e) {
-    set('device', 'review', 'Could not read Intune devices: ' + e.message);
-    set('device-checkin', 'review', 'Could not read Intune devices: ' + e.message);
-    set('device-encryption', 'review', 'Could not read Intune devices: ' + e.message);
-    set('device-jailbroken', 'review', 'Could not read Intune devices: ' + e.message);
+    const devState = notAvailable(e) ? 'manual' : 'review';
+    const devNote = (notAvailable(e) ? 'Intune is not available to this tenant: ' : 'Could not read Intune devices: ') + e.message;
+    set('device', devState, devNote);
+    set('device-checkin', devState, devNote);
+    set('device-encryption', devState, devNote);
+    set('device-jailbroken', devState, devNote);
   }
 
   try {
     const pols = await g('/deviceManagement/deviceCompliancePolicies?$select=id&$top=1');
     const n = (pols.value || []).length;
     set('compliance-policy', n > 0 ? 'pass' : 'fail', n > 0 ? n + ' compliance polic' + (n === 1 ? 'y' : 'ies') + ' configured (showing first page)' : 'No Intune device compliance policies found');
-  } catch (e) { set('compliance-policy', 'review', 'Could not read Intune compliance policies: ' + e.message); }
+  } catch (e) { set('compliance-policy', notAvailable(e) ? 'manual' : 'review', (notAvailable(e) ? 'Intune is not available to this tenant: ' : 'Could not read Intune compliance policies: ') + e.message); }
 
   try {
     /* device-config can pass or stay MANUAL, never fail on an empty
@@ -894,7 +902,7 @@ async function runPostureChecks(g, gAll, settings) {
       cfgCount > 0
         ? cfgCount + ' device configuration profile' + (cfgCount === 1 ? '' : 's') + ' deployed (showing first page)'
         : 'No classic device configuration profiles found. Graph v1.0 cannot read Settings Catalog policies, so this is "not visible" rather than "not configured" — record how devices are configured if it is done that way.');
-  } catch (e) { set('device-config', 'review', 'Could not read Intune device configuration profiles: ' + e.message); }
+  } catch (e) { set('device-config', notAvailable(e) ? 'manual' : 'review', (notAvailable(e) ? 'Intune is not available to this tenant: ' : 'Could not read Intune device configuration profiles: ') + e.message); }
 
   try {
     const grants = await gAll('/oauth2PermissionGrants?$select=scope,consentType&$top=999');
@@ -920,7 +928,7 @@ async function runPostureChecks(g, gAll, settings) {
   }
 
   try {
-    const reviews = await gAll('/identityGovernance/accessReviews/definitions?$select=id&$top=999');
+    const reviews = await gAll('/identityGovernance/accessReviews/definitions?$select=id&$top=100');
     set('access-review', reviews.length ? 'pass' : 'fail',
       reviews.length ? reviews.length + ' access review definition(s) configured — verify at least one has completed a full review cycle recently'
         : 'No Entra Access Reviews configured — access rights are not being reviewed at a planned interval');
@@ -974,7 +982,7 @@ async function runPostureChecks(g, gAll, settings) {
      above, not new. */
   try {
     const incidentTriageDays = numSetting(settings, 'incidentTriageDays', 5);
-    const incidents = await gAll("/security/incidents?$filter=status eq 'active'&$select=id,severity,status,createdDateTime,assignedTo,classification&$top=999");
+    const incidents = await gAll("/security/incidents?$filter=status eq 'active'&$select=id,severity,status,createdDateTime,assignedTo,classification&$top=50");
     const active = incidents.filter(i => i && i.status === 'active');
     const highOpen = active.filter(i => i.severity === 'high');
     const overdueMs = incidentTriageDays * 86400000;
@@ -990,7 +998,7 @@ async function runPostureChecks(g, gAll, settings) {
         : active.length + ' active incident(s), ' + highOpen.length + ' high severity' +
           (overdue.length ? '; ' + overdue.length + ' open beyond the ' + incidentTriageDays + '-day triage window' : '') +
           (unassigned.length ? '; ' + unassigned.length + ' high-severity unassigned' : ''));
-  } catch (e) { set('xdr-incidents', 'review', 'Defender XDR incidents not readable: ' + e.message); }
+  } catch (e) { set('xdr-incidents', notAvailable(e) ? 'manual' : 'review', (notAvailable(e) ? 'Defender XDR incidents are not available (needs a Defender XDR plan): ' : 'Defender XDR incidents not readable: ') + e.message); }
 
   /* --- Entra audit logs: legacy-auth-observed + priv-role-changes ----
      Both need the AuditLog.Read.All application permission, added
@@ -1220,10 +1228,10 @@ async function runPostureChecks(g, gAll, settings) {
      Priva carries a due date per request already. */
   try {
     const today = localToday();
-    const srrs = await gAll('/security/subjectRightsRequests?$select=id,status,dueDateTime,createdDateTime,type&$top=999');
+    const srrs = await gAll('/security/subjectRightsRequests?$select=id,status,internalDueDateTime,createdDateTime,type');
     const open = srrs.filter(r => r && r.status !== 'closed' && r.status !== 'Closed');
-    const overdue = open.filter(r => { const d = (r.dueDateTime || '').slice(0, 10); return d && d < today; });
-    const soon = open.filter(r => { const d = (r.dueDateTime || '').slice(0, 10); return d && d >= today && daysBetween(today, d) <= 7; });
+    const overdue = open.filter(r => { const d = (r.internalDueDateTime || r.dueDateTime || '').slice(0, 10); return d && d < today; });
+    const soon = open.filter(r => { const d = (r.internalDueDateTime || r.dueDateTime || '').slice(0, 10); return d && d >= today && daysBetween(today, d) <= 7; });
     set('privacy-srr', overdue.length ? 'fail' : (soon.length ? 'review' : 'pass'),
       open.length === 0
         ? 'No open subject rights requests'
@@ -2864,6 +2872,6 @@ module.exports.__test = {
   runPostureChecks, runRegisterChecks, readDocumentRegister,
   backupCheckResult, bcpCheckResult, supplierCheckResult, policyCheckResult, independentReviewResult, incidentLessonsResult,
   recurringActivityState, documentRegisterSummary, documentReviewState,
-  SCORED_CHECK_IDS, CHECK_LABELS, buildEvidenceLink, EVIDENCE_PAGE_URL, isDowngrade, keyChanges, gCapped, PRIV_ROLE_ACTIVITY_EXCLUDE,
+  SCORED_CHECK_IDS, REGISTER_CHECK_IDS, CHECK_LABELS, buildEvidenceLink, EVIDENCE_PAGE_URL, isDowngrade, keyChanges, gCapped, PRIV_ROLE_ACTIVITY_EXCLUDE,
   buildVendorLink, VENDOR_QUESTIONNAIRE_PAGE_URL, runWeeklyBackup, chaseAcknowledgements, supplierQuestionnaireEmail
 };

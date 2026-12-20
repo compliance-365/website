@@ -13,6 +13,46 @@ test('a missing result or an error note is broken; a licence gap is not', () => 
   assert.deepEqual(b.map((x) => x.id), ['c', 'd']);
 });
 
+test('licence gaps on the test tenant are not broken, but other refusals are', () => {
+  const lic = 'Graph 403 on /x: This feature requires a Microsoft Entra ID P2 (AAD_PREMIUM_P2) license.';
+  const b = brokenChecks(
+    { riskyusers: 'manual', device: 'manual', xdr: 'manual', access: 'manual', srr: 'manual', pim: 'manual', ok: 'manual' },
+    {
+      riskyusers: lic,
+      device: 'Graph 400 on /deviceManagement/managedDevices: Request not applicable to target tenant.',
+      xdr: 'Graph 403 on /security/incidents: Unauthorized request - Account is not provisioned.',
+      access: "Graph 400 on /identityGovernance/accessReviews/definitions?$top=999: The limit of '100' for Top query has been exceeded.",
+      srr: "Graph 400 on /security/subjectRightsRequests: Could not find a property named 'dueDateTime'",
+      pim: 'Graph 400 on /roleManagement/directory/roleAssignmentScheduleInstances: CultureNotFoundException',
+      ok: 'No Intune devices are enrolled, so this cannot be measured.'
+    },
+    ['riskyusers', 'device', 'xdr', 'access', 'srr', 'pim', 'ok']
+  );
+  assert.deepEqual(b.map((x) => x.id), ['access', 'srr', 'pim']);
+});
+
+test('register-derived checks are not expected from a Graph-only run', async () => {
+  const { createRequire } = await import('node:module');
+  const m = createRequire(import.meta.url)('../public/checkpoint/azure/PostureMonitor/index.js').__test;
+  assert.deepEqual(m.REGISTER_CHECK_IDS.slice().sort(), ['audit-review', 'backup', 'bcp', 'incident-lessons', 'policy', 'supplier', 'training']);
+  m.REGISTER_CHECK_IDS.forEach((id) => assert.ok(m.SCORED_CHECK_IDS.includes(id), id));
+});
+
+test('no Graph address asks for more rows than Graph allows', () => {
+  for (const f of ['public/checkpoint/graph.js', 'public/checkpoint/azure/PostureMonitor/index.js']) {
+    const src = readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /accessReviews\/definitions[^'"`]*\$top=999/, f + ' access reviews');
+    assert.doesNotMatch(src, /security\/incidents[^'"`]*\$top=999/, f + ' incidents');
+    assert.doesNotMatch(src, /roleAssignmentScheduleInstances[^'"`]*\$top=/, f + ' PIM');
+    assert.doesNotMatch(src, /subjectRightsRequests\?\$select=[^'"`]*\bdueDateTime\b/, f + ' srr dueDateTime');
+  }
+});
+
+test('the monitor asks Graph in a real language, not Accept-Language: *', () => {
+  const src = readFileSync(new URL('../public/checkpoint/azure/lib/graph.js', import.meta.url), 'utf8');
+  assert.match(src, /'Accept-Language': 'en-US'/);
+});
+
 test('the workflow is monthly, skips without secrets and opens one issue', () => {
   const wf = readFileSync(new URL('../.github/workflows/real-tenant-scan.yml', import.meta.url), 'utf8');
   assert.match(wf, /cron: "41 21 5 \* \*"/);
