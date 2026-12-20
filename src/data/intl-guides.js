@@ -257,4 +257,41 @@ export const INTL_GUIDE_COPY = {
     ],
     reviewed: '19 December 2026',
   },
+
+  'ae/iso-27001-uae-data-protection': {
+    region: 'ae',
+    regionName: 'United Arab Emirates',
+    title: 'ISO 27001 and UAE Data Protection: PDPL, DIFC and ADGM',
+    description: 'How ISO 27001 and ISO 27701 line up with the UAE federal PDPL, the DIFC and ADGM regimes and buyer security reviews, and what one programme can cover.',
+    eyebrow: 'United Arab Emirates · ISO/IEC 27001 · ISO/IEC 27701 · PDPL',
+    h1: 'ISO 27001 and UAE data protection: ',
+    h1em: 'know which rules apply, then build once.',
+    lead: 'The UAE has more than one data protection regime, and which one applies depends on where you are set up and who your customer is. Buyers rarely sort that out for you. They ask for ISO 27001 and for evidence of accountable handling of personal data. One management system can answer both.',
+    sections: [
+      { h: 'Three regimes, one question to ask first', body: [
+        'The federal Personal Data Protection Law (Federal Decree-Law 45 of 2021) applies across the UAE outside the financial free zones. The Dubai International Financial Centre has its own Data Protection Law (DIFC Law No. 5 of 2020), and Abu Dhabi Global Market has its own Data Protection Regulations 2021. The federal law excludes government data and data covered by separate rules, such as certain health and banking information.',
+        'So the first question is which regime covers you: your licence or registration, and where your customers and the data sit. If you are unsure, get legal advice. We do not give legal advice and do not certify against these laws.' ] },
+      { h: 'Where the federal law stands', body: [
+        'The PDPL has been in force since 2 January 2022. At our last check (December 2026), published commentary said its implementing regulations had not yet been issued and that the Emirates Data Office, which the law names as regulator, was not yet operating. Check the current position before you rely on this, because it may change.',
+        'In the meantime the law’s principles still apply: lawful and transparent handling, purpose limits, security, and accountability for what you hold. A documented programme is the practical way to show it.' ] },
+      { h: 'What buyers and tenders ask for', body: [
+        'ISO 27001 certification is a common requirement in UAE tenders and enterprise security reviews, and the most widely recognised way to show an information security programme. Government entities and their suppliers may also work to Dubai’s DESC Information Security Regulation or the UAE Information Assurance Standard. Much of what those ask for overlaps with an ISO 27001 management system, but they are separate requirements, so read which one your customer names.',
+        'There is no single federal cybersecurity law. Requirements arrive through sector rules, regulators and contracts, which is why the customer’s own document is the one to read.' ] },
+      { h: 'How ISO 27701 helps with personal data', body: [
+        'ISO 27701 adds privacy records to an ISO 27001 system: what personal data you hold, why, who receives it, how long you keep it, and how you handle breaches and requests. It is certifiable, and it gives you the documented, accountable handling that all three regimes expect. It does not make you compliant with any of them by itself.' ] },
+      { h: 'Where Microsoft 365 helps', body: [
+        'Most of the technical controls (multi-factor authentication, conditional access, audit logging, device management, retention) already live in your Microsoft 365 tenant. Reading those settings directly gives evidence that stays current, and your registers and evidence stay in your own tenant, which answers the buyer who asks where compliance data is held.' ] },
+    ],
+    faq: [
+      { q: 'Does ISO 27001 make us compliant with the PDPL?', a: 'No. ISO 27001 secures information, which supports the law’s security expectations. Data protection law also covers lawful basis, individual rights, retention and transfers. ISO 27701 helps you document those, and you should take legal advice on what applies to you.' },
+      { q: 'Do we need ISO 27001 or a local standard?', a: 'It depends on who is asking. Read the tender or security questionnaire. Government customers may name a local regulation, and many enterprise buyers ask for ISO 27001. Ask which they require before you spend.' },
+      { q: 'Can you issue the certificate?', a: 'No. Certificates come from an independent accredited certification body that you engage. We prepare you for the audit and do not certify our own work.' },
+    ],
+    related: [
+      { name: 'Compliance365 in the UAE', href: '/ae/' },
+      { name: 'ISO 27001 service', href: 'services/iso27001/' },
+      { name: 'ISO 27701 service', href: 'services/iso27701/' },
+    ],
+    reviewed: '20 December 2026',
+  },
 };
