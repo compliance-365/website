@@ -46,10 +46,29 @@
   function colFor(p) { return p == null ? C.muted : p >= 75 ? C.green : p >= 50 ? C.amber : C.accent; }
   function inkFor(p) { return p == null ? C.muted : p >= 75 ? C.green : p >= 50 ? C.amberInk : C.accentInk; }
 
+  /* jsPDF is served from this site (/assets/vendor/) and loaded only when
+     it is first needed: on the first answer, or when the report is asked
+     for. Nothing is fetched from a third party. */
+  var libP = null;
+  function loadLib() {
+    if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve();
+    if (libP) return libP;
+    libP = new Promise(function (res, rej) {
+      var el = document.createElement('script');
+      el.src = '/assets/vendor/jspdf.umd.min.js';
+      el.onload = function () { res(); };
+      el.onerror = function () { libP = null; rej(new Error('jspdf')); };
+      document.head.appendChild(el);
+    });
+    return libP;
+  }
+  document.addEventListener('click', function (e) {
+    if (e.target && e.target.closest && e.target.closest('.opt')) loadLib().catch(function () {});
+  }, { passive: true });
   window.c365ChecklistReport = function (data) {
-    var JS = window.jspdf && window.jspdf.jsPDF;
-    if (!JS) { alert('PDF library not loaded yet. Please wait a moment and try again.'); return Promise.resolve(); }
-    return fontsReady.then(function () { build(JS, data); });
+    return Promise.all([loadLib(), fontsReady]).then(function () { build(window.jspdf.jsPDF, data); }).catch(function () {
+      alert('We could not build the PDF just now. Please try again, or email info@compliance365.com.au and we will send your report.');
+    });
   };
 
   function build(JS, d) {
@@ -93,6 +112,9 @@
 
     var today = new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' });
     var org = d.org || 'Your organisation';
+    var rt = new Date(); rt.setDate(rt.getDate() + 90);
+    var retake = rt.toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' });
+    var pageUrl = (location.origin + location.pathname).replace(/^https?:\/\//, '');
     var aboutDone = false;
     var y;
     function newPage() { doc.addPage(); y = 22; }
@@ -113,7 +135,7 @@
 
     /* Details */
     y = 74;
-    var det = [['Organisation', org], ['Prepared for', d.contact || '—']].concat((d.details || []).filter(function (r) { return r[1]; }));
+    var det = [['Organisation', org]].concat(d.contact ? [['Prepared for', d.contact]] : []).concat((d.details || []).filter(function (r) { return r[1]; }));
     var colW = CW / 2;
     det.forEach(function (r, i) {
       var x = M + (i % 2) * colW, yy = y + Math.floor(i / 2) * 11;
@@ -200,7 +222,7 @@
 
     function aboutBlock() {
       font(BODY, 'normal', 7.6);
-      var ab = doc.splitTextToSize('This report is generated from the answers given in the Compliance365 ' + d.framework + ' readiness checklist on ' + today + '. It is a self-assessment to help you prioritise. It is not an audit, a certification or a formal assessment, and its results depend on the accuracy of the answers.', CW);
+      var ab = doc.splitTextToSize('This report is generated from the answers given in the Compliance365 ' + d.framework + ' readiness checklist on ' + today + '. It is a self-assessment of ' + d.total + ' questions, so it shows where to look first. It cannot show that you are ready for certification or assessment, and it is not an audit or a formal assessment. Its results depend on the accuracy of the answers.', CW);
       if (y + 6 + ab.length * 3.6 > H - 17) newPage();
       font(BODY, 'bold', 6.8, C.muted); spaced('ABOUT THIS REPORT', M, y, 0.6); y += 4.5;
       font(BODY, 'normal', 7.6, C.muted); doc.text(ab, M, y); y += ab.length * 3.6 + 4;
@@ -264,19 +286,49 @@
       });
     }
 
+    /* ---------- Gap tracker: somewhere to put owners and dates ---------- */
+    if (gaps.length) {
+      need(70); if (y > 40) y += 6;
+      font(BODY, 'bold', 7.5, C.accentInk); spaced('GAP TRACKER', M, y, 1); y += 7;
+      font(HEAD, 'bold', 17, C.ink); doc.text('Who will close each gap, and by when', M, y); y += 7;
+      font(BODY, 'normal', 9, C.sub);
+      var tin = doc.splitTextToSize('Fill this in with the person who owns each area. Write down the evidence that will show the gap is closed, not only the date.', CW);
+      doc.text(tin, M, y); y += tin.length * 4.4 + 4;
+      var cols = [[M, 'GAP', 80], [M + 80, 'OWNER', 28], [M + 108, 'DUE', 22], [M + 130, 'EVIDENCE OF DONE', CW - 130]];
+      function trackerHead() {
+        fill(C.ink); doc.rect(M, y, CW, 6.5, 'F');
+        font(BODY, 'bold', 6.8, C.white);
+        cols.forEach(function (c) { spaced(c[1], c[0] + 2, y + 4.4, 0.5); });
+        y += 6.5;
+      }
+      trackerHead();
+      gaps.slice().sort(function (a, b) { return a.value - b.value; }).forEach(function (q, i) {
+        font(BODY, 'normal', 8); var gl = doc.splitTextToSize(q.label, 76).slice(0, 3);
+        var rh = Math.max(12, gl.length * 3.7 + 5);
+        if (y + rh > H - 22) { newPage(); trackerHead(); }
+        if (i % 2 === 0) { fill(C.paper); doc.rect(M, y, CW, rh, 'F'); }
+        font(BODY, 'normal', 8, C.ink); doc.text(gl, M + 2, y + 4.6);
+        draw(C.rule); doc.setLineWidth(0.2); doc.line(M, y + rh, W - M, y + rh);
+        cols.slice(1).forEach(function (c) { doc.line(c[0], y, c[0], y + rh); });
+        y += rh;
+      });
+      y += 6;
+    }
+
     /* ---------- Next steps ---------- */
-    need(aboutDone ? 118 : 140);
+    need(46);
     if (y > 40) y += 4;
     font(BODY, 'bold', 7.5, C.accentInk); spaced('NEXT STEPS', M, y, 1); y += 7;
     font(HEAD, 'bold', 17, C.ink); doc.text('Turning this into a plan', M, y); y += 8;
     var steps = [
       ['Confirm the facts', 'Check each gap with the person who owns that area. A control that is in place but has no evidence is an evidence gap, usually much quicker to close than a missing control.'],
       ['Put owners and dates on the gaps', 'Start with the not-in-place items in your weakest area. Give each an owner, a realistic date and the evidence that will show it is done.'],
-      ['Check progress before it matters', 'Re-run this checklist, or have an independent review, before the audit, assessment or deadline that is driving this work.']
+      ['Check progress before it matters', 'Re-run this checklist around ' + retake + ', or have an independent review, before the audit, assessment or deadline that is driving this work. The checklist is at ' + pageUrl + '.']
     ];
     steps.forEach(function (s, i) {
       font(BODY, 'normal', 8.8); var sl = doc.splitTextToSize(s[1], CW - 16);
       var h = 8 + sl.length * 4.2;
+      need(h + 6);
       fill(C.ink); doc.circle(M + 3.6, y + 2.6, 3.6, 'F');
       font(BODY, 'bold', 9, C.white); var ns = String(i + 1); doc.text(ns, M + 3.6 - doc.getTextWidth(ns) / 2, y + 3.9);
       font(BODY, 'bold', 10, C.ink); doc.text(s[0], M + 11, y + 3.8);
@@ -285,6 +337,7 @@
     });
     y += 2;
     /* call to action */
+    need(46);
     fill(C.ink); doc.roundedRect(M, y, CW, 38, 3, 3, 'F');
     fill(C.accent); doc.rect(M, y + 4, 1.4, 30, 'F');
     font(BODY, 'bold', 7.5, C.peach); spaced('TALK IT THROUGH', M + 8, y + 9, 1);
@@ -298,6 +351,48 @@
     font(BODY, 'normal', 7.5, [201, 195, 184]);
     var ct = 'info@compliance365.com.au'; doc.text(ct, bx2 + 23 - doc.getTextWidth(ct) / 2, by2 + 17);
     y += 44;
+
+    /* ---------- Where to go next: links that belong to this framework ---------- */
+    var SVC = { 'ISO 27001': 'iso27001', 'ISO 27701': 'iso27701', 'ISO 42001': 'iso42001', 'SOC 2': 'soc2', 'Essential Eight': 'essential-eight', 'IS18': 'is18', 'DISP / ISM / IRAP': 'disp-ism-irap' };
+    var more = [];
+    if (SVC[d.framework]) more.push([d.framework + ': how we deliver it', 'https://www.compliance365.com.au/services/' + SVC[d.framework] + '/']);
+    more.push(['Try Checkpoint, our compliance platform, free with sample data', 'https://www.compliance365.com.au/checkpoint/?demo=1']);
+    if (d.framework === 'ISO 27001') more.push(['Free checklist: ISO 27001 in Microsoft 365 (PDF)', 'https://www.compliance365.com.au/resources/iso-27001-microsoft-365-checklist/']);
+    more.push(['All our free checklists and guides', 'https://www.compliance365.com.au/resources/']);
+    need(10 + more.length * 6);
+    font(BODY, 'bold', 7.5, C.accentInk); spaced('KEEP GOING', M, y, 1); y += 6;
+    more.forEach(function (m) {
+      fill(C.accent); doc.circle(M + 1.2, y - 1, 0.8, 'F');
+      font(BODY, 'normal', 9, C.accentInk);
+      doc.textWithLink(m[0], M + 5, y, { url: m[1] });
+      y += 6;
+    });
+    y += 4;
+
+    /* ---------- All answers, so the report stands on its own ---------- */
+    if (d.questions.length) {
+      need(30);
+      font(BODY, 'bold', 7.5, C.accentInk); spaced('YOUR ANSWERS', M, y, 1); y += 6;
+      font(HEAD, 'bold', 14, C.ink); doc.text('Every question, as you answered it', M, y); y += 7;
+      d.groups.forEach(function (g) {
+        var qs = d.questions.filter(function (q) { return q.group === g.key; });
+        if (!qs.length) return;
+        need(14);
+        font(BODY, 'bold', 7, C.muted); spaced(g.title.toUpperCase(), M, y, 0.6); y += 4.5;
+        qs.forEach(function (q) {
+          font(BODY, 'normal', 8); var ql = doc.splitTextToSize(q.label, CW - 28);
+          var rh = ql.length * 3.6 + 2.6;
+          need(rh + 1);
+          var v = q.value, tx = v === 2 ? 'In place' : v === 1 ? 'Partly' : v === 0 ? 'Not in place' : 'Not answered';
+          var col = v === 2 ? C.green : v === 1 ? C.amberInk : v === 0 ? C.accentInk : C.muted;
+          font(BODY, 'normal', 8, C.ink); doc.text(ql, M, y + 2.6);
+          font(BODY, 'bold', 7.6, col); doc.text(tx, W - M - doc.getTextWidth(tx), y + 2.6);
+          draw(C.rule); doc.setLineWidth(0.2); doc.line(M, y + rh, W - M, y + rh);
+          y += rh + 0.6;
+        });
+        y += 3;
+      });
+    }
     if (!aboutDone) aboutBlock();
 
     /* ---------- Running header and footer ---------- */

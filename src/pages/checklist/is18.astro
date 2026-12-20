@@ -490,7 +490,6 @@ const TOTAL_Q = QUESTIONS.length;
   <Footer />
   <ChecklistWizard />
 
-  <script is:inline src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
   <script is:inline src={`${base}assets/checklist-report.js`} defer></script>
   <script type="application/json" id="cl-guidance" set:html={JSON.stringify(Object.fromEntries(QUESTIONS.map((q) => [q.id, { hint: q.hint || "", examples: q.examples || [] }])))} />
 
@@ -657,8 +656,8 @@ const TOTAL_Q = QUESTIONS.length;
 
       function getBand(score, answered) {
         if (!answered) return { label: 'Not started', desc: 'Answer questions to score', color: '#6B6860' };
-        if (score >= 86) return { label: 'Ready', desc: 'Strong position: keep evidence current and prepare the return or compliance statement', color: '#046A4E' };
-        if (score >= 61) return { label: 'Nearly Ready', desc: 'Close remaining gaps and complete evidence packaging', color: '#BE4A1E' };
+        if (score >= 86) return { label: 'Strong foundations', desc: 'Strong answers across this checklist. Confirm each one with evidence, then arrange an independent review', color: '#046A4E' };
+        if (score >= 61) return { label: 'Good progress', desc: 'Most areas are in place. Close the remaining gaps and gather the evidence', color: '#BE4A1E' };
         if (score >= 31) return { label: 'Partially Ready', desc: 'Many controls in place — structured remediation needed', color: '#A63A12' };
         return { label: 'High Risk', desc: 'Significant gaps: a structured programme is needed before you can attest to IS18', color: '#9B1C2E' };
       }

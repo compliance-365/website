@@ -274,7 +274,6 @@ const TOTAL_Q = QUESTIONS.length;
   <ChecklistWizard />
 
   <!-- jsPDF -->
-  <script is:inline src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
   <script is:inline src={`${base}assets/checklist-report.js`} defer></script>
   <script type="application/json" id="cl-guidance" set:html={JSON.stringify(Object.fromEntries(QUESTIONS.map((q) => [q.id, { hint: q.hint || "", examples: q.examples || [] }])))} />
 
@@ -479,8 +478,8 @@ const TOTAL_Q = QUESTIONS.length;
 
       function getBand(score, answered) {
         if (!answered) return { key: 'na', label: 'Not started', desc: 'Answer questions to score', color: '#6B6860' };
-        if (score >= 86) return { key: 'cr', label: 'Certification-Ready', desc: 'Strong posture  -  focus on validation and audit packaging', color: '#046A4E' };
-        if (score >= 61) return { key: 'nar', label: 'Nearly Audit-Ready', desc: 'Close minor gaps and focus on evidence packaging', color: '#BE4A1E' };
+        if (score >= 86) return { key: 'cr', label: 'Strong foundations', desc: 'Strong answers across this checklist. Confirm each one with evidence, then arrange an independent review', color: '#046A4E' };
+        if (score >= 61) return { key: 'nar', label: 'Good progress', desc: 'Most areas are in place. Close the remaining gaps and gather the evidence', color: '#BE4A1E' };
         if (score >= 31) return { key: 'pr', label: 'Partially Ready', desc: 'Many core elements in place  -  focus and prioritisation needed', color: '#A63A12' };
         return { key: 'hr', label: 'High Risk', desc: 'Missing foundational controls  -  structured remediation required', color: '#9B1C2E' };
       }
