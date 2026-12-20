@@ -122,7 +122,7 @@ const {
         <label class="c365-scoper__label">Timeline pressure</label>
         <div class="c365-scoper__grid c365-scoper__grid--4">
           <button class="c365-opt" data-group="timing" data-value="exploring" type="button">Just exploring</button>
-          <button class="c365-opt" data-group="timing" data-value="planning" type="button">Planning for 2026</button>
+          <button class="c365-opt" data-group="timing" data-value="planning" type="button">Planning for 2027</button>
           <button class="c365-opt" data-group="timing" data-value="tender" type="button">In a live tender</button>
           <button class="c365-opt" data-group="timing" data-value="urgent" type="button">Already overdue</button>
         </div>
@@ -479,6 +479,14 @@ const {
     color: #6B6860;
     margin: 14px 0 0;
     line-height: 1.5;
+  }
+
+  /* Phones: the framework list was three screens of stacked cards. Two
+     columns, titles only. */
+  @media (max-width: 540px) {
+    .c365-scoper__grid--fw, .c365-scoper__grid--4 { grid-template-columns: 1fr 1fr; }
+    .c365-opt--fw { padding: 11px 12px; min-height: 44px; justify-content: center; }
+    .c365-opt--fw .c365-opt__desc { display: none; }
   }
 
   @media (max-width: 460px) {

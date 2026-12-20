@@ -16,7 +16,7 @@ const demo = `${base}checkpoint/?demo=1${demoView ? `&view=${demoView}` : ''}`;
 ---
 <figure class={`cpc${dark ? ' cpc-dark' : ''}`}>
   <div class="cpc-frame">
-    <video class="cpc-video" muted loop playsinline preload="metadata" poster={`${src}.webp`} width={s.width} height={s.height} aria-label={label} data-cpc>
+    <video class="cpc-video" muted loop playsinline preload="none" poster={`${src}.webp`} width={s.width} height={s.height} aria-label={label} data-cpc>
       <source src={`${src}.mp4`} type="video/mp4" />
     </video>
   </div>

@@ -30,3 +30,7 @@ test('home page tour clip exists with a transcript', () => {
   assert.ok(statSync('public/assets/checkpoint-clips/overview-tour.mp4').size > 10000);
   assert.ok(statSync('public/assets/checkpoint-clips/overview-tour.webp').size > 1000);
 });
+
+test('demo clips do not download until they are played (page weight)', () => {
+  assert.match(readFileSync('src/components/CheckpointClip.astro', 'utf8'), /preload="none"/);
+});
