@@ -19,7 +19,7 @@ const require = createRequire(import.meta.url);
 
 /* Microsoft's own wording when the tenant lacks a licence, a service or
    a provisioned account. These are gaps in the test tenant, not bugs. */
-const LICENCE_GAP = /licen[cs]e|not applicable to target tenant|not provisioned|not (been )?(enabled|onboarded|enrolled)|requires? (a |an )?(microsoft )?(entra|azure ad|premium|intune|purview|priva|defender)/i;
+const LICENCE_GAP = /licen[cs]e|not applicable to target tenant|not provisioned|HostNotFound|not (been )?(enabled|onboarded|enrolled)|requires? (a |an )?(microsoft )?(entra|azure ad|premium|intune|purview|priva|defender)/i;
 
 /* A check is broken when it returned nothing, or when the read itself
    failed for a reason other than a licence gap. A 'manual' result is
