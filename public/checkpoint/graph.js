@@ -788,6 +788,7 @@ window.Graph = (function () {
     /* --- Conditional Access driven checks --- */
     var policies = [];
     var caFetchFailed = false;
+    var securityDefaultsOn = null;
     if (!capabilities.conditionalAccess.available) {
       set('mfa-all', 'manual', capabilities.conditionalAccess.note);
       set('legacy', 'manual', capabilities.conditionalAccess.note);
@@ -799,15 +800,22 @@ window.Graph = (function () {
     } else {
       try {
         policies = (await g('/identity/conditionalAccess/policies')).value || [];
+        /* No policies at all: ask whether Security defaults is on (1.262.0).
+           Policy.Read.All already covers this. Unreadable stays null. */
+        if (!policies.length) {
+          try { securityDefaultsOn = (await g('/policies/identitySecurityDefaultsEnforcementPolicy')).isEnabled === true; } catch (eSd) { securityDefaultsOn = null; }
+        }
       } catch (e) {
         caFetchFailed = true;
         set('mfa-all', 'review', 'Could not read Conditional Access policies: ' + e.message);
       }
     }
+    var sdOver = window.CheckpointLib.securityDefaultsOverride(policies.length, securityDefaultsOn);
+    if (sdOver) Object.keys(sdOver).forEach(function (id) { set(id, sdOver[id].result, sdOver[id].note); });
     var enabled = policies.filter(function (p) { return p.state === 'enabled'; });
     raw['mfa-all'] = raw['mfa-priv'] = raw['legacy'] = { conditionalAccessPolicies: policies };
 
-    if (capabilities.conditionalAccess.available && (policies.length || results['mfa-all'] === undefined)) {
+    if (capabilities.conditionalAccess.available && !sdOver && (policies.length || results['mfa-all'] === undefined)) {
       var mfaPolicy = enabled.find(function (p) {
         var grants = (p.grantControls && p.grantControls.builtInControls) || [];
         var users = (p.conditions && p.conditions.users && p.conditions.users.includeUsers) || [];
@@ -878,6 +886,8 @@ window.Graph = (function () {
       raw['ca-cas'] = { conditionalAccessPolicies: policies };
       var caCas = window.CheckpointLib.caCloudAppSecurityResult(policies);
       set('ca-cas', caCas.result, caCas.note);
+      var sdAdvice = window.CheckpointLib.securityDefaultsAdvice(policies.length, securityDefaultsOn);
+      if (sdAdvice) { set('mfa-all', results['mfa-all'], notes['mfa-all'] + sdAdvice); set('legacy', results['legacy'], notes['legacy'] + sdAdvice); }
     }
 
     /* ca-risk reads the same policy array for Entra ID Protection's

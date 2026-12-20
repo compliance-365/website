@@ -54,6 +54,28 @@ function notAvailable(e) {
   return e.status === 500 && /HostNotFound/.test(String(e.message || ''));
 }
 
+/* Security defaults (1.262.0): mirrors lib.js securityDefaultsOverride() and
+   securityDefaultsAdvice() exactly (test/security-defaults-1262.test.mjs
+   compares them); change one, change the other. */
+function securityDefaultsOverride(policyCount, sdEnabled) {
+  if (policyCount > 0 || sdEnabled !== true) return null;
+  const p1 = 'Needs Entra ID P1 (Conditional Access policies). This tenant has none and relies on Security defaults, which cannot be used together with them.';
+  return {
+    'mfa-all': { result: 'pass', note: 'Security defaults is on, which requires MFA for all users' },
+    'legacy': { result: 'pass', note: 'Security defaults is on, which blocks legacy authentication' },
+    'mfa-priv': { result: 'review', note: 'Security defaults requires MFA for administrators, but not a phishing-resistant method (that needs Entra ID P1)' },
+    'ca-device': { result: 'manual', note: p1 },
+    'ca-sif': { result: 'manual', note: p1 },
+    'ca-tou': { result: 'manual', note: p1 },
+    'ca-cas': { result: 'manual', note: p1 }
+  };
+}
+function securityDefaultsAdvice(policyCount, sdEnabled) {
+  return policyCount === 0 && sdEnabled === false
+    ? ' Security defaults is also off. Turn it on (Microsoft Entra, Properties, Manage security defaults) for free MFA for all users and legacy authentication blocked, or license Entra ID P1 and create policies.'
+    : '';
+}
+
 /* Where the owner-driven evidence page lives — Compliance365's own
    public site (GitHub Pages, per RELEASE.md), the same domain the
    interactive app is hosted from, NOT this Function App. The page is
@@ -591,7 +613,15 @@ async function runPostureChecks(g, gAll, settings) {
   catch (e) { set('mfa-all', 'review', 'Could not read Conditional Access policies: ' + e.message); }
   const enabled = policies.filter(p => p.state === 'enabled');
 
-  if (policies.length || results['mfa-all'] === undefined) {
+  /* No policies at all: is Security defaults on? Unreadable stays null. */
+  let securityDefaultsOn = null;
+  if (!policies.length && results['mfa-all'] === undefined) {
+    try { securityDefaultsOn = (await g('/policies/identitySecurityDefaultsEnforcementPolicy')).isEnabled === true; } catch (eSd) { securityDefaultsOn = null; }
+  }
+  const sdOver = securityDefaultsOverride(policies.length, securityDefaultsOn);
+  if (sdOver) Object.keys(sdOver).forEach(id => set(id, sdOver[id].result, sdOver[id].note));
+
+  if (!sdOver && (policies.length || results['mfa-all'] === undefined)) {
     const mfaPolicy = enabled.find(p => {
       const grants = (p.grantControls && p.grantControls.builtInControls) || [];
       const users = (p.conditions && p.conditions.users && p.conditions.users.includeUsers) || [];
@@ -697,6 +727,8 @@ async function runPostureChecks(g, gAll, settings) {
     set('ca-cas', caCas ? 'pass' : 'review',
       caCas ? 'A Conditional Access policy applies Defender for Cloud Apps session control, governing cloud app usage'
         : 'No Conditional Access policy applies Defender for Cloud Apps session control — confirm cloud service adoption is governed another way (e.g. a supplier-review gate, or Defender for Cloud Apps discovery run separately)');
+    const sdAdvice = securityDefaultsAdvice(policies.length, securityDefaultsOn);
+    if (sdAdvice) { set('mfa-all', results['mfa-all'], notes['mfa-all'] + sdAdvice); set('legacy', results['legacy'], notes['legacy'] + sdAdvice); }
   }
 
   try {
@@ -2878,7 +2910,7 @@ module.exports.__test = {
   digestDue, buildDigestHtml, digestNextStep, esc, daysBetween, computeScore, DIGEST_FREQ_DAYS, htmlToTeamsText, runGovernanceSweep,
   configureTeams, buildTeamsCard, buildDigestTeamsCard, checkpointLink, notifyTeams, sendDigest, announceTeamsConnection, recordTeamsStatus, teamsUrlFingerprint,
   configureSlack, slackWebhookOk, slackText, buildSlackMessage, buildDigestSlackMessage, notifySlack, announceSlackConnection, recordSlackStatus,
-  runPostureChecks, runRegisterChecks, readDocumentRegister,
+  securityDefaultsOverride, securityDefaultsAdvice, runPostureChecks, runRegisterChecks, readDocumentRegister,
   backupCheckResult, bcpCheckResult, supplierCheckResult, policyCheckResult, independentReviewResult, incidentLessonsResult,
   recurringActivityState, documentRegisterSummary, documentReviewState,
   SCORED_CHECK_IDS, REGISTER_CHECK_IDS, CHECK_LABELS, buildEvidenceLink, EVIDENCE_PAGE_URL, isDowngrade, keyChanges, gCapped, PRIV_ROLE_ACTIVITY_EXCLUDE,
