@@ -1,0 +1,25 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+// Marketing claims we cannot back with published evidence must not come back.
+const BANNED = [/100% first-time pass/i, /60[–-]80% (less|below)/i, /Below Big 4 fees/i];
+
+function walk(dir, out = []) {
+  for (const n of readdirSync(dir)) {
+    const p = join(dir, n);
+    if (statSync(p).isDirectory()) walk(p, out);
+    else if (/\.(astro|js|mjs|md)$/.test(n)) out.push(p);
+  }
+  return out;
+}
+
+test('site copy has no unsupported pass-rate or Big 4 saving claims', () => {
+  const hits = [];
+  for (const f of walk('src')) {
+    const t = readFileSync(f, 'utf8');
+    for (const re of BANNED) if (re.test(t)) hits.push(`${f}: ${re}`);
+  }
+  assert.deepEqual(hits, []);
+});
