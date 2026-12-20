@@ -12,7 +12,7 @@
  */
 import { chromium } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -24,6 +24,30 @@ const W = 1280;
 /* name: the window height, then the steps. `mark` is where the clip
    starts; everything before it (loading, opening the view) is cut. */
 const CLIPS = {
+  /* A 25-second tour for the home page: one view after another, the way a
+     new practitioner would meet the product. */
+  'overview-tour': [800, async (page, mark) => {
+    await page.evaluate(() => window.App.go('dash'));
+    await page.waitForTimeout(1800);
+    mark();
+    await page.waitForTimeout(1800);
+    for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, 90); await page.waitForTimeout(260); }
+    await page.waitForTimeout(1200);
+    await page.evaluate(() => window.App.go('scan'));
+    await page.waitForTimeout(1000);
+    await page.getByRole('button', { name: /Run scan now/ }).first().click();
+    await page.waitForTimeout(3800);
+    await page.evaluate(() => window.App.go('risks'));
+    await page.waitForTimeout(1600);
+    for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, 110); await page.waitForTimeout(260); }
+    await page.waitForTimeout(1200);
+    await page.evaluate(() => window.App.go('soa'));
+    await page.waitForTimeout(2600);
+    await page.evaluate(() => window.App.go('documents'));
+    await page.waitForTimeout(2600);
+    await page.evaluate(() => window.App.go('board'));
+    await page.waitForTimeout(2600);
+  }],
   'posture-scan': [800, async (page, mark) => {
     await page.evaluate(() => window.App.go('scan'));
     await page.waitForTimeout(1500);
@@ -78,10 +102,12 @@ const CLIPS = {
 };
 
 mkdirSync(OUT, { recursive: true });
-const sizes = {};
+const sizes = JSON.parse(readFileSync(SIZES, 'utf8'));
+const only = process.env.CLIP_ONLY;
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || '/opt/pw-browsers/chromium' });
 
 for (const [name, [H, run]] of Object.entries(CLIPS)) {
+  if (only && only !== name) continue;
   const dir = mkdtempSync(join(tmpdir(), 'clip-'));
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, recordVideo: { dir, size: { width: W, height: H } } });
   const page = await ctx.newPage();
