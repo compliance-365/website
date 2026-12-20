@@ -1,0 +1,107 @@
+---
+/*
+  ScrollStory — a pinned Checkpoint screen that changes as the visitor
+  scrolls: scan, risks found, actions, audit-ready. CSS scroll-driven
+  animations only (no script, no library). Stills are recorded from the
+  public demo tenant by scripts/capture-story-stills.mjs.
+  Without animation-timeline support, or with reduced motion, every step
+  shows its own still in a plain stacked list.
+*/
+interface Props { id?: string; heading?: string; lead?: string }
+const { id = 'story', heading = 'From scan to audit-ready, one screen at a time', lead = 'Scroll to follow a real run of Checkpoint in the demo tenant. Sample data, nothing edited.' } = Astro.props;
+const base = import.meta.env.BASE_URL || '/';
+const a = `${base}assets/checkpoint-story`;
+const steps = [
+  { key: 'scan', n: '1', tag: 'Scan', h: 'Check Microsoft 365 without touching it', p: 'A read-only scan of your security settings. It shows what passes, what fails and how to fix it. Nothing changes in your tenant.', alt: 'Checkpoint posture scan: a score of 48 out of 100, with counts of checks needing attention, to review and clear' },
+  { key: 'risks', n: '2', tag: 'Risks found', h: 'Failures become business risks', p: 'Each failing check is proposed as a plain-English risk. You approve it, or you do not. Nothing reaches your register without your sign-off.', alt: 'Checkpoint risk register listing business risks with owners and ratings' },
+  { key: 'actions', n: '3', tag: 'Actions', h: 'Every risk gets an owner and a next step', p: 'Actions carry a person and a due date, so the work is not lost in a spreadsheet.', alt: 'Checkpoint actions register with owners and due dates' },
+  { key: 'audit-ready', n: '4', tag: 'Audit-ready', h: 'One guide for your auditor', p: 'The auditor guide lays out where each piece of evidence sits, in the order a Stage 1 and Stage 2 audit works through it.', alt: 'Checkpoint auditor guide listing Stage 1 and Stage 2 evidence' },
+];
+---
+<section class="ss band-dark" id={id} aria-labelledby={`${id}-h`}>
+  <div class="container">
+    <p class="ss-eyebrow">See it work</p>
+    <h2 id={`${id}-h`}>{heading}</h2>
+    <p class="ss-lead">{lead}</p>
+    <div class="ss-grid">
+      <div class="ss-stage" aria-hidden="true">
+        <div class="ss-frame">
+          {steps.map((s, i) => (
+            <img class={`ss-layer ss-l${i + 1}`} src={`${a}/${s.key}-1280.webp`} srcset={`${a}/${s.key}-640.webp 640w, ${a}/${s.key}-1280.webp 1280w`} sizes="(max-width: 900px) 92vw, 640px" width="1280" height="800" alt="" loading="lazy" decoding="async" />
+          ))}
+        </div>
+      </div>
+      <ol class="ss-steps">
+        {steps.map((s, i) => (
+          <li class={`ss-step ss-s${i + 1}`}>
+            <div class="ss-text">
+              <span class="ss-n">{s.n}</span><span class="ss-tag">{s.tag}</span>
+              <h3>{s.h}</h3>
+              <p>{s.p}</p>
+            </div>
+            <img class="ss-still" src={`${a}/${s.key}-640.webp`} srcset={`${a}/${s.key}-640.webp 640w, ${a}/${s.key}-1280.webp 1280w`} sizes="(max-width: 900px) 92vw, 720px" width="1280" height="800" alt={s.alt} loading="lazy" decoding="async" />
+          </li>
+        ))}
+      </ol>
+    </div>
+    <p class="ss-note">Recorded in the Checkpoint demo, sample data. <a href={`${base}checkpoint/?demo=1`} target="_blank" rel="noopener">Try it yourself</a></p>
+  </div>
+</section>
+
+<style>
+  .ss { background: #0B0B0C; color: #FAF7F1; padding: 4.5rem 0 3.5rem; }
+  .ss-eyebrow { color: #F0A97F; font-size: .78rem; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; margin: 0 0 .6rem; }
+  .ss h2 { color: #FAF7F1; margin: 0 0 .6rem; max-width: 22ch; }
+  .ss-lead { color: rgba(250,247,241,.72); margin: 0 0 2rem; max-width: 58ch; line-height: 1.6; }
+  .ss-steps { list-style: none; margin: 0; padding: 0; }
+  .ss-step { display: block; margin: 0 0 2.4rem; }
+  .ss-text { max-width: 44ch; }
+  .ss-n { display: inline-grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: #C8501A; color: #fff; font-weight: 700; font-size: .85rem; margin-right: .6rem; }
+  .ss-tag { color: #F0A97F; font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; }
+  .ss h3 { color: #FAF7F1; font-size: clamp(1.35rem, 2.6vw, 1.9rem); line-height: 1.2; margin: .6rem 0 .5rem; }
+  .ss-step p { color: rgba(250,247,241,.78); line-height: 1.65; margin: 0; }
+  .ss-still, .ss-layer { display: block; width: 100%; height: auto; border-radius: 12px; }
+  .ss-still { max-width: 720px; margin-top: 1rem; border: 1px solid rgba(250,247,241,.14); box-shadow: 0 20px 44px rgba(0,0,0,.45); }
+  .ss-stage { display: none; }
+  .ss-note { font-size: .85rem; color: rgba(250,247,241,.62); margin: 1rem 0 0; }
+  .ss-note a { color: #F0A97F; }
+
+  /* Pinned version: only where scroll-driven animation exists and the
+     visitor has not asked for reduced motion. */
+  @supports (animation-timeline: view()) and (timeline-scope: --a) {
+    @media (prefers-reduced-motion: no-preference) {
+      .ss { timeline-scope: --s1, --s2, --s3, --s4; }
+      /* clip, not hidden: the dark band's glow rule sets overflow hidden, which would stop the screen sticking */
+      .ss.ss { overflow: clip; }
+      .ss-stage { display: block; }
+      .ss-still { display: none; }
+      .ss-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 2.5rem; align-items: start; }
+      .ss-stage { position: sticky; top: 14vh; }
+      .ss-frame { position: relative; aspect-ratio: 1280 / 800; border-radius: 12px; overflow: hidden; border: 1px solid rgba(250,247,241,.14); box-shadow: 0 30px 60px rgba(0,0,0,.5); background: #0E0D0C; }
+      .ss-layer { position: absolute; inset: 0; border-radius: 0; opacity: 0; animation: ss-fade linear both; }
+      .ss-step { min-height: 82vh; margin: 0; display: flex; align-items: center; }
+      .ss-s1 { view-timeline: --s1 block; } .ss-s2 { view-timeline: --s2 block; }
+      .ss-s3 { view-timeline: --s3 block; } .ss-s4 { view-timeline: --s4 block; }
+      .ss-l1 { animation-name: ss-first; animation-timeline: --s1; }
+      .ss-l2 { animation-name: ss-fade; animation-timeline: --s2; }
+      .ss-l3 { animation-name: ss-fade; animation-timeline: --s3; }
+      .ss-l4 { animation-name: ss-last; animation-timeline: --s4; }
+      .ss-layer { animation-range: cover 0% cover 100%; }
+      .ss-text { animation: ss-text linear both; animation-range: cover 10% cover 42%; }
+      .ss-s1 .ss-text { animation-timeline: --s1; } .ss-s2 .ss-text { animation-timeline: --s2; }
+      .ss-s3 .ss-text { animation-timeline: --s3; } .ss-s4 .ss-text { animation-timeline: --s4; }
+      .ss-s4 { min-height: 70vh; }
+      @keyframes ss-fade { 0%, 20% { opacity: 0; } 38%, 62% { opacity: 1; } 80%, 100% { opacity: 0; } }
+      @keyframes ss-first { 0%, 62% { opacity: 1; } 80%, 100% { opacity: 0; } }
+      @keyframes ss-last { 0%, 20% { opacity: 0; } 38%, 100% { opacity: 1; } }
+      @keyframes ss-text { from { opacity: .18; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+      /* Phones: the screen pins to the top and the words scroll under it. */
+      @media (max-width: 900px) {
+        .ss-grid { grid-template-columns: 1fr; gap: 0; }
+        .ss-stage { top: 64px; z-index: 2; padding: .6rem 0; background: #0B0B0C; }
+        .ss-step { min-height: 52vh; align-items: flex-start; padding-top: 1.2rem; }
+        .ss-s4 { min-height: 44vh; }
+      }
+    }
+  }
+</style>
