@@ -24,3 +24,15 @@ test('home page includes the overlap tool and the frameworks it offers exist', (
   for (const s of c.match(/const slugs = \[(.*?)\]/)[1].split(',').map((x) => x.trim().replace(/'/g, ''))) assert.ok(FRAMEWORKS[s], s);
   assert.match(c, /Indicative/);
 });
+
+import { INTL_GUIDE_COPY } from '../src/data/intl-guides.js';
+import { INTL_GUIDES } from '../src/data/site.js';
+
+test('every overseas guide is routed, and the UAE guide exists and is linked from its country page', () => {
+  for (const key of Object.keys(INTL_GUIDE_COPY)) {
+    const [region, page] = key.split('/');
+    assert.ok(INTL_GUIDES.some((g) => g.region === region && g.page === page), `${key} is routed in site.js`);
+  }
+  assert.ok(INTL_GUIDE_COPY['ae/iso-27001-uae-data-protection']);
+  assert.match(readFileSync('src/data/regions.js', 'utf8'), /\/ae\/iso-27001-uae-data-protection\//);
+});

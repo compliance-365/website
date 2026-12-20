@@ -103,6 +103,11 @@ export const REGION_COPY = {
       { name: 'ISO 42001', href: 'services/iso42001/', p: 'AI management system: inventory, impact assessments and oversight.' },
       { name: 'Integrated ISO 27001 + 27701 + 42001', href: 'services/integrated-iso/', p: 'All three as one management system, with one internal audit.' },
     ],
+    guides: [
+      { name: 'ISO 27001 and UAE data protection: PDPL, DIFC and ADGM', href: '/ae/iso-27001-uae-data-protection/' },
+      { name: 'Inside a Statement of Applicability', href: 'resources/inside-statement-of-applicability/' },
+      { name: 'ISO 27001 vs ISO 27701: the difference', href: 'blog/iso-27001-vs-iso-27701-australia/' },
+    ],
   },
   sg: {
     title: 'ISO 27001, PDPA & Cyber Trust in Singapore | Compliance365',
