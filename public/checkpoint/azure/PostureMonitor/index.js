@@ -43,7 +43,16 @@ const ACK = require('../lib/acknowledgements');
    Before 1.248.0 these were 'review', so a check flipped between
    'review' (scheduled scan) and 'manual' (browser scan) on a tenant
    without Entra ID P2 or Purview (MineGuard, 8 Dec 2026). */
-function notAvailable(e) { return !!(e && [400, 401, 403, 404, 501].indexOf(e.status) > -1); }
+function notAvailable(e) {
+  if (!e) return false;
+  if ([400, 401, 403, 404, 501].indexOf(e.status) > -1) return true;
+  /* A service the tenant was never provisioned for can answer 500 with
+     "HostNotFound" (Priva's subject rights requests on a tenant without
+     Priva: "Target 'privacy.trafficmanager.net' is not found", 20 Dec
+     2026). That is the tenant's answer, not a fault. Mirrors
+     lib.js capabilityProbeStatus(), where any 5xx is "not licensed". */
+  return e.status === 500 && /HostNotFound/.test(String(e.message || ''));
+}
 
 /* Where the owner-driven evidence page lives — Compliance365's own
    public site (GitHub Pages, per RELEASE.md), the same domain the

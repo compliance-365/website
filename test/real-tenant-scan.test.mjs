@@ -31,6 +31,17 @@ test('licence gaps on the test tenant are not broken, but other refusals are', (
   assert.deepEqual(b.map((x) => x.id), ['access', 'srr', 'pim']);
 });
 
+test('a service the tenant was never provisioned for (HostNotFound) is a licence gap', async () => {
+  const msg = 'Graph 500 on /security/subjectRightsRequests: {"error":{"code":"HostNotFound","message":"Target \'privacy.trafficmanager.net\' is not found."}}';
+  assert.deepEqual(brokenChecks({ 'privacy-srr': 'manual' }, { 'privacy-srr': msg }, ['privacy-srr']), []);
+  const { createRequire } = await import('node:module');
+  const m = createRequire(import.meta.url)('../public/checkpoint/azure/PostureMonitor/index.js').__test;
+  let results = {};
+  const g = async () => { const e = new Error(msg); e.status = 500; throw e; };
+  const r = await m.runPostureChecks(g, g, {});
+  assert.equal(r.results['privacy-srr'], 'manual');
+});
+
 test('register-derived checks are not expected from a Graph-only run', async () => {
   const { createRequire } = await import('node:module');
   const m = createRequire(import.meta.url)('../public/checkpoint/azure/PostureMonitor/index.js').__test;

@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.261.0',
+    date: '2026-12-20',
+    entries: [
+      'Fixed: on a Microsoft 365 tenant that has never had Microsoft Priva, the scheduled monitor showed the subject rights requests check as a failure to read (Microsoft answers \u201chost not found\u201d). It now shows Manual, the same as the browser scan, and the pre-release Microsoft test treats it as a licence gap.'
+    ]
+  },
+  {
     version: '1.260.0',
     date: '2026-12-20',
     entries: [
