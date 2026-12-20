@@ -1,29 +1,34 @@
 ---
 title: "The Privacy Act Changed. Here's What Actually Applies to You Now."
 seoTitle: "The Privacy Act Changed — What Applies Now"
-description: "The reforms tightened breach notification, added automated decision-making duties and raised penalties. What changed, and what to check first."
+description: "The Privacy Act reforms added a right to sue, new OAIC powers and, from 10 December 2026, automated decision disclosure. What changed and what to check first."
 date: 2026-07-30
 author: "Compliance365"
 tags: ["Privacy Act", "Data Breach", "Automated Decision-Making", "Australia", "Privacy"]
 image: "/assets/guide-ropa.svg"
+lastModified: 2026-12-20
 ---
 
 <div style="background:#FAF7F1;border-radius:12px;padding:22px 26px;margin:24px 0;box-shadow:0 2px 8px rgba(0,0,0,0.04)">
-  <p>If the last time you looked closely at your privacy obligations was before the Privacy Act reforms, your processes are almost certainly out of date. Mandatory breach notification has tightened, there's a new governance requirement over automated decision-making, and the penalties for getting it wrong have gone up sharply.</p>
-  <p>None of this requires ISO 27701 certification to fix. It requires knowing what changed, and checking a handful of specific things this month rather than finding out during a regulator inquiry.</p>
+  <p>The Privacy and Other Legislation Amendment Act 2024 is now largely in force. The last big piece started on <strong>10 December 2026</strong>: privacy policies must say when software makes, or substantially helps make, decisions that significantly affect people. Earlier pieces gave the OAIC new enforcement powers and created a right to sue for serious invasions of privacy.</p>
+  <p>None of this requires ISO 27701 certification. It requires knowing what changed, and checking a handful of specific things rather than finding out during a regulator inquiry. We last checked the details against official sources on 20 December 2026.</p>
 </div>
 
 <hr style="margin:36px 0;border:0;border-top:1px solid #DDD8CF" />
 
 ## What actually changed
 
-Three changes matter most for a mid-market Australian business right now:
+Four changes matter most for a mid-market Australian business:
 
-**Breach notification is tighter.** The window and threshold for notifying the OAIC and affected individuals after an eligible data breach has narrowed, and the bar for what counts as "eligible" is lower than most businesses assume. If your incident response plan still says "assess, then decide if it's notifiable" with no defined clock, that's the first gap to close.
+**Automated decisions must be disclosed (from 10 December 2026).** If a computer program makes, or does something substantially and directly related to making, a decision that could reasonably be expected to significantly affect someone's rights or interests, and it uses their personal information, your privacy policy must say so. It must describe the kinds of personal information used, the kinds of decisions made solely by the program, and the kinds where the program does something substantially and directly related to the decision. This covers simple rule-based systems as well as AI. See our post on [the automated decisions deadline](/blog/privacy-policy-automated-decisions-10-december-2026/).
 
-**Automated decision-making now needs governance, not just a privacy policy line.** If your business uses automated or AI-assisted systems to make decisions that materially affect individuals — credit, employment screening, pricing, eligibility — there are now specific transparency and accountability expectations attached to that. A privacy policy that mentions "we may use automated processing" in one sentence no longer reflects what's actually expected.
+**The OAIC has stronger tools.** Since December 2024 the Commissioner can issue compliance notices and infringement notices, and "reasonable steps" to protect personal information (APP 11) is clarified to include technical and organisational measures. In practice, undocumented security and privacy practices are harder to defend.
 
-**Penalties are materially higher.** The regulator's tolerance for "we didn't have a formal process" has dropped. Enforcement activity is trending toward treating undocumented or informal privacy practices as an aggravating factor, not a neutral one.
+**There is a right to sue for serious invasions of privacy.** A statutory tort commenced in June 2025. It is aimed at serious cases, but it means privacy failures can end up in court as well as before the regulator.
+
+**Penalties are higher.** Separately, the 2022 reforms raised the maximum penalties for serious or repeated interferences with privacy. Combined with the new OAIC powers, "we didn't have a formal process" is a weaker position than it used to be.
+
+**Breach notification.** The notifiable data breaches scheme was not rewritten by these amendments. You must still assess a suspected breach promptly (within 30 days), and notify the OAIC and affected people as soon as practicable if it is eligible. The risk is rarely the rule itself. It is having no defined clock and no named decision-maker.
 
 <hr style="margin:36px 0;border:0;border-top:1px solid #DDD8CF" />
 

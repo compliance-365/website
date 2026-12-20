@@ -36,7 +36,7 @@ test('the October 2026 articles cite sources and a review date, and give no unan
     const md = read(`src/content/blog/${p}.md`);
     assert.match(md, /\*\*Sources\*\*/, p);
     assert.ok((md.match(/\]\(https:\/\//g) || []).length >= 3, `${p} links at least three sources`);
-    assert.match(md, /Last reviewed 10 October 2026/, p);
+    assert.match(md, /Last reviewed (10 October|20 December) 2026/, p);
     assert.ok(!/\]\([^)]*\([^)]*\)[^)]*\)/.test(md.replace(/%28|%29/g, '')), `${p}: no raw parentheses inside a link URL`);
   }
   assert.match(read('src/content/blog/privacy-act-tranche-2-draft-bill.md'), /<strong>It is not law\.<\/strong>/);
