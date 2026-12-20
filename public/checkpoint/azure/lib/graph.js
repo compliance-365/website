@@ -73,7 +73,10 @@ function graphClient(token) {
     for (;;) {
       res = await fetch(url, {
         method: opts.method || 'GET',
-        headers: Object.assign({ Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, opts.headers || {}),
+        /* Node's fetch sends "Accept-Language: *" by default, and the PIM
+           endpoints answer that with a 400 CultureNotFoundException
+           (found on a real tenant, 20 Dec 2026). Say a real language. */
+        headers: Object.assign({ Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', 'Accept-Language': 'en-US' }, opts.headers || {}),
         body: opts.body ? JSON.stringify(opts.body) : undefined
       });
       if (!isRetryableGraphStatus(res.status) || attempt >= GRAPH_MAX_RETRIES) break;

@@ -17,12 +17,25 @@ import { appendFileSync } from 'node:fs';
 
 const require = createRequire(import.meta.url);
 
-/* A note that says the read itself broke, as opposed to "not licensed". */
+/* Microsoft's own wording when the tenant lacks a licence, a service or
+   a provisioned account. These are gaps in the test tenant, not bugs. */
+const LICENCE_GAP = /licen[cs]e|not applicable to target tenant|not provisioned|not (been )?(enabled|onboarded|enrolled)|requires? (a |an )?(microsoft )?(entra|azure ad|premium|intune|purview|priva|defender)/i;
+
+/* A check is broken when it returned nothing, or when the read itself
+   failed for a reason other than a licence gap. A 'manual' result is
+   expected on a tenant without the licence; but a 'manual' whose note
+   shows Graph refusing the request for some other reason (a bad query,
+   a missing permission) is a bug that 'manual' would otherwise hide. */
 export function brokenChecks(results, notes, ids) {
   const out = [];
   for (const id of ids) {
     if (results[id] === undefined) { out.push({ id, why: 'no result' }); continue; }
-    if (/could not (be )?read|failed|error|unexpected/i.test(notes[id] || '')) out.push({ id, why: notes[id] });
+    const note = notes[id] || '';
+    if (results[id] === 'manual') {
+      if (/Graph (4\d\d|5\d\d) on /.test(note) && !LICENCE_GAP.test(note)) out.push({ id, why: note });
+      continue;
+    }
+    if (/could not (be )?read|not readable|failed|error|unexpected/i.test(note)) out.push({ id, why: note });
   }
   return out;
 }
@@ -32,7 +45,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const monitor = require('../public/checkpoint/azure/PostureMonitor/index.js').__test;
   const { g, gAll } = graphClient(await getAppToken());
   const { results, notes } = await monitor.runPostureChecks(g, gAll, {});
-  const broken = brokenChecks(results, notes, monitor.SCORED_CHECK_IDS);
+  const ids = monitor.SCORED_CHECK_IDS.filter((id) => !monitor.REGISTER_CHECK_IDS.includes(id));
+  const broken = brokenChecks(results, notes, ids);
   const counts = {};
   Object.values(results).forEach((r) => { counts[r] = (counts[r] || 0) + 1; });
   const lines = ['## Real-tenant posture scan', '', 'Results: ' + Object.entries(counts).map(([k, v]) => v + ' ' + k).join(', '), ''];

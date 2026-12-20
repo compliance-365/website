@@ -1531,8 +1531,8 @@
      a statutory clock rather than a policy one.
 
      Australian Privacy Act APP 12 gives 30 days to respond to an access
-     request; GDPR Article 12 gives one month. Priva carries a
-     dueDateTime per request, so this scores against the tenant's OWN
+     request; GDPR Article 12 gives one month. Priva carries an
+     internalDueDateTime per request, so this scores against the tenant's OWN
      recorded deadline rather than assuming a jurisdiction — a request
      past its due date is a live compliance breach, not a housekeeping
      item, and is the only thing here that can fail.
@@ -1549,11 +1549,11 @@
     });
     if (!list.length) return { open: 0, overdue: 0, dueSoon: 0, result: 'pass' };
     var overdue = list.filter(function (r) {
-      var d = (r.dueDateTime || '').slice(0, 10);
+      var d = (r.internalDueDateTime || r.dueDateTime || '').slice(0, 10);
       return d && d < today;
     });
     var soon = list.filter(function (r) {
-      var d = (r.dueDateTime || '').slice(0, 10);
+      var d = (r.internalDueDateTime || r.dueDateTime || '').slice(0, 10);
       return d && d >= today && daysBetweenDateStr(today, d) <= 7;
     });
     return {

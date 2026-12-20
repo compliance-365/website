@@ -12,6 +12,16 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.259.0',
+    date: '2026-12-20',
+    entries: [
+      'Fixed: four Microsoft checks were asking Microsoft for the wrong thing, found by testing against a real Microsoft 365 tenant. Access reviews asked for more rows than Microsoft allows, subject rights requests asked for a field that does not exist (the due date is now the internal due date Microsoft records), and Defender incidents asked for more rows than Microsoft allows. Each would have shown as \u201cnot readable\u201d on a tenant that has the licence.',
+      'Fixed: the scheduled monitor could not read privileged role assignments (PIM) because of the language header it sent to Microsoft. It now sends a normal one. If the segregation-of-duties check cannot read role membership, it now says why.',
+      'Fixed: on a tenant without Intune, Defender XDR or similar, the scheduled monitor now marks those checks Manual (as the browser scan already did) instead of Review.',
+      'Changed: the monthly real-tenant test now ignores checks that need the client\u2019s own registers, treats licence gaps as expected, and flags any other Microsoft refusal as a fault.'
+    ]
+  },
+  {
     version: '1.258.0',
     date: '2026-12-18',
     entries: [

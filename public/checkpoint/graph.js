@@ -948,8 +948,8 @@ window.Graph = (function () {
     } else {
       try {
         var PIM_PASS_THRESHOLD = maxPermanentPrivileged, PIM_REVIEW_THRESHOLD = maxPermanentPrivileged + 3;
-        var permInstances = await gAll('/roleManagement/directory/roleAssignmentScheduleInstances?$select=id,assignmentType&$top=999');
-        var eligInstances = await gAll('/roleManagement/directory/roleEligibilityScheduleInstances?$select=id&$top=999');
+        var permInstances = await gAll('/roleManagement/directory/roleAssignmentScheduleInstances?$select=id,assignmentType');
+        var eligInstances = await gAll('/roleManagement/directory/roleEligibilityScheduleInstances?$select=id');
         raw['pim'] = { permanentAssignments: permInstances, eligibleAssignments: eligInstances };
         var permanentCount = permInstances.filter(function (i) { return i.assignmentType === 'Assigned'; }).length;
         var eligibleCount = eligInstances.length;
@@ -997,6 +997,7 @@ window.Graph = (function () {
        give it) — same directory-role/members calls either way, so this
        computes it once rather than twice. */
     var roleMembersByUser = {};
+    var roleReadError = '';
     try {
       var allUsers = await gAll('/users?$select=id,displayName,userPrincipalName,accountEnabled,userType,assignedLicenses&$top=999');
       var privilegedIds = {};
@@ -1004,16 +1005,16 @@ window.Graph = (function () {
         var roles = await gAll('/directoryRoles?$select=id,displayName');
         for (var ri = 0; ri < roles.length; ri++) {
           try {
-            var mem = await gAll('/directoryRoles/' + roles[ri].id + '/members?$select=id,displayName,userPrincipalName&$top=999');
+            var mem = await gAll('/directoryRoles/' + roles[ri].id + '/members?$select=id,displayName,userPrincipalName');
             for (var mi = 0; mi < mem.length; mi++) {
               if (!mem[mi].id) continue;
               privilegedIds[mem[mi].id] = true;
               var entry = roleMembersByUser[mem[mi].id] || (roleMembersByUser[mem[mi].id] = { name: mem[mi].displayName || mem[mi].userPrincipalName || mem[mi].id, roles: [] });
               entry.roles.push(roles[ri].displayName);
             }
-          } catch (e) { /* skip this role — see note above on under-reporting */ }
+          } catch (e) { roleReadError = roleReadError || e.message; /* skip this role — see note above on under-reporting */ }
         }
-      } catch (e) { /* no role data at all: the licence half of the check still stands */ }
+      } catch (e) { roleReadError = e.message; /* no role data at all: the licence half of the check still stands */ }
 
       var lh = window.CheckpointLib.leaverHygieneResult(allUsers, privilegedIds);
       raw['leaver'] = { disabled: lh.disabled, licensed: lh.licensed, privileged: lh.privileged };
@@ -1034,7 +1035,7 @@ window.Graph = (function () {
        guessed pass if that gathering came back empty (no role data
        readable at all, not "checked and found clean"). */
     if (!Object.keys(roleMembersByUser).length) {
-      set('sod', 'manual', 'Could not read directory role membership — see the leaver check above for the same underlying read.');
+      set('sod', 'manual', 'Could not read directory role membership — see the leaver check above for the same underlying read.' + (roleReadError ? ' First error: ' + roleReadError : ''));
     } else {
       var sod = window.CheckpointLib.segregationOfDutiesResult(roleMembersByUser);
       raw['sod'] = { offenders: sod.offenders };
@@ -1046,7 +1047,7 @@ window.Graph = (function () {
       set('riskyusers', 'manual', capabilities.identityProtection.note);
     } else {
       try {
-        var risky = await gAll("/identityProtection/riskyUsers?$filter=riskState eq 'atRisk'&$select=id,userDisplayName,riskLevel,riskState,riskLastUpdatedDateTime&$top=999");
+        var risky = await gAll("/identityProtection/riskyUsers?$filter=riskState eq 'atRisk'&$select=id,userDisplayName,riskLevel,riskState,riskLastUpdatedDateTime");
         raw['riskyusers'] = { riskyUsers: risky };
         var rn = risky.length;
         set('riskyusers', rn === 0 ? 'pass' : rn <= riskyUsersReviewMax ? 'review' : 'fail',
@@ -1609,7 +1610,7 @@ window.Graph = (function () {
       set('xdr-incidents', 'manual', capabilities.defenderXdr.note);
     } else {
       try {
-        var incidents = await gAll("/security/incidents?$filter=status eq 'active'&$select=id,severity,status,createdDateTime,assignedTo,classification&$top=999");
+        var incidents = await gAll("/security/incidents?$filter=status eq 'active'&$select=id,severity,status,createdDateTime,assignedTo,classification&$top=50");
         /* Scoring lives in lib.js's incidentTriageResult() so it is unit
            testable without a Graph call; this function keeps the query
            and the human-readable note.
@@ -1885,7 +1886,7 @@ window.Graph = (function () {
       set('privacy-srr', 'manual', capabilities.priva.note);
     } else {
       try {
-        var srrs = await gAll('/security/subjectRightsRequests?$select=id,status,dueDateTime,createdDateTime,type&$top=999');
+        var srrs = await gAll('/security/subjectRightsRequests?$select=id,status,internalDueDateTime,createdDateTime,type');
         var sr = window.CheckpointLib.subjectRightsResult(srrs, window.CheckpointLib.todayStr());
         raw['privacy-srr'] = sr;
         set('privacy-srr', sr.result, sr.open === 0
