@@ -124,3 +124,10 @@ describe('in the browser', { skip: skipReason || false }, () => {
     await page.close();
   });
 });
+
+test('the ISO 27001 in Microsoft 365 checklist is a lead magnet with its own lead_source', () => {
+  const page = read('src/pages/resources/iso-27001-microsoft-365-checklist.astro');
+  assert.match(page, /c365SendLead\(\{[^\n]*leadType: 'm365_checklist'/);
+  assert.match(page, /c365Track\('m365_checklist_download'/);
+  assert.match(read('src/layouts/BaseLayout.astro'), /m365_checklist\); register/);
+});
