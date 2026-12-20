@@ -4848,11 +4848,23 @@
      sensitivity labels address answered 400 "Unexpected segment" and
      was shown as "Not licensed"), so it is "could not check". 429 or no
      answer: busy. Anything else (404, 501 and the like) is how Graph
-     usually answers for a service the tenant does not have. */
-  function capabilityProbeStatus(httpStatus) {
+     usually answers for a service the tenant does not have.
+
+     Exception (1.260.0): some services answer a tenant that lacks the
+     licence with a 400 too. Microsoft names the reason in the error
+     code or message ("AadPremiumLicenseRequired" for PIM, "Request not
+     applicable to target tenant" for Intune), and that IS a licensing
+     answer. A probe may also be marked as one where a bare 400 is
+     known to mean "not in this tenant" (licenceOn400). Any other 400
+     stays "could not check". */
+  function capabilityProbeStatus(httpStatus, code, message, licenceOn400) {
     if (httpStatus === 429 || !httpStatus) return 'busy';
     if (httpStatus === 401 || httpStatus === 403) return 'noAccess';
-    if (httpStatus === 400) return 'error';
+    if (httpStatus === 400) {
+      if (licenceOn400) return 'notLicensed';
+      if (/licen[cs]e/i.test(String(code || '')) || /licen[cs]e|not applicable to target tenant|not (been )?(enabled|provisioned|onboarded)/i.test(String(message || ''))) return 'notLicensed';
+      return 'error';
+    }
     return 'notLicensed';
   }
 

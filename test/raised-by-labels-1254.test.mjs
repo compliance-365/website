@@ -152,6 +152,11 @@ describe('capabilityProbeStatus()', () => {
     assert.equal(capabilityProbeStatus(429), 'busy');
     assert.equal(capabilityProbeStatus(undefined), 'busy');
     assert.equal(capabilityProbeStatus(404), 'notLicensed');
+    /* 1.260.0: a 400 that names a licence is a licensing answer */
+    assert.equal(capabilityProbeStatus(400, 'AadPremiumLicenseRequired', 'Neither tenant is B2C or tenant doesn\'t have premium license'), 'notLicensed');
+    assert.equal(capabilityProbeStatus(400, 'BadRequest', 'Request not applicable to target tenant.'), 'notLicensed');
+    assert.equal(capabilityProbeStatus(400, '', 'x', true), 'notLicensed');
+    assert.equal(capabilityProbeStatus(400, 'BadRequest', 'Unexpected segment'), 'error');
     assert.equal(capabilityProbeStatus(501), 'notLicensed');
   });
 });
