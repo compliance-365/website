@@ -49,7 +49,7 @@
   /* jsPDF is served from this site (/assets/vendor/) and loaded only when
      it is first needed: on the first answer, or when the report is asked
      for. Nothing is fetched from a third party. */
-  var libP = null;
+  var libP = null, shots = null;
   function loadLib() {
     if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve();
     if (libP) return libP;
@@ -65,8 +65,18 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.closest && e.target.closest('.opt')) loadLib().catch(function () {});
   }, { passive: true });
+  /* Three sample screens from the Checkpoint demo, for the "what a managed
+     register looks like" page. If they cannot be fetched the page is left out. */
+  var SHOTS = [['scan', 'Scan'], ['risks', 'Risks'], ['actions', 'Actions']];
+  function loadShots() {
+    return Promise.all(SHOTS.map(function (sh) {
+      return fetch('/assets/checkpoint-story/' + sh[0] + '-pdf.jpg').then(function (r) { if (!r.ok) throw new Error(sh[0]); return r.blob(); }).then(function (b) {
+        return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = rej; fr.readAsDataURL(b); });
+      });
+    })).catch(function () { return null; });
+  }
   window.c365ChecklistReport = function (data) {
-    return Promise.all([loadLib(), fontsReady]).then(function () { build(window.jspdf.jsPDF, data); }).catch(function () {
+    return Promise.all([loadLib(), fontsReady, loadShots()]).then(function (r) { shots = r[2]; build(window.jspdf.jsPDF, data); }).catch(function () {
       alert('We could not build the PDF just now. Please try again, or email info@compliance365.com.au and we will send your report.');
     });
   };
@@ -238,8 +248,115 @@
       return { L: L, Hn: Hn, Ex: Ex, h: 9 + L.length * 4.3 + (Hn.length ? 5 + Hn.length * 3.8 : 0) + (Ex.length ? 5.5 + exLines * 3.8 : 0) + 1 };
     }
     function cardH(q) { return cardParts(q).h; }
-    if (gaps.length) {
+
+    /* ---------- Gap register and the road ahead ---------- */
+    var EFF = { quick: ['Quick win', C.greenTint, C.green], some: ['Some work', C.amberTint, C.amberInk], programme: ['Programme', C.ink, C.white] };
+    function clip2(txt, w, n) {   // up to n lines, with an ellipsis when cut
+      var L = doc.splitTextToSize(txt, w);
+      if (L.length <= n) return L;
+      L = L.slice(0, n); L[n - 1] = L[n - 1].replace(/[\s,;:\-]+$/, '');
+      while (doc.getTextWidth(L[n - 1] + '\u2026') > w && L[n - 1].length > 3) L[n - 1] = L[n - 1].slice(0, -1).replace(/\s+$/, '');
+      L[n - 1] += '\u2026'; return L;
+    }
+    function short(t) { return String(t).split(' \u2014 ')[0].split(' - ')[0]; }
+    var ordered = [];
+    [0, 1].forEach(function (val) { d.groups.forEach(function (g) { gaps.filter(function (q) { return q.value === val && q.group === g.key; }).forEach(function (q) { ordered.push(q); }); }); });
+    ordered.forEach(function (q, i) { q.n = i + 1; q.eff = (guide[q.id] || {}).eff || 'some'; q.own = (guide[q.id] || {}).own || ''; });
+    if (ordered.length) {
       newPage();
+      font(BODY, 'bold', 7.5, C.accentInk); spaced('GAP REGISTER', M, y, 1); y += 7;
+      font(HEAD, 'bold', 17, C.ink); doc.text('Your gaps at a glance', M, y); y += 7;
+      font(BODY, 'normal', 8.6, C.sub);
+      var rl = doc.splitTextToSize('Numbers match the detail pages that follow. Effort is our typical estimate for a small or mid-size organisation, so treat it as a guide: a quick win is days of writing and approving, some work is a few weeks, and a programme takes months.', CW);
+      doc.text(rl, M, y); y += rl.length * 4 + 3;
+      function regHead() {
+        fill(C.ink); doc.rect(M, y, CW, 6.5, 'F'); font(BODY, 'bold', 6.8, C.white);
+        [[M + 2, 'GAP'], [M + 96, 'STATUS'], [M + 122, 'EFFORT'], [M + 146, 'OWNER']].forEach(function (c) { spaced(c[1], c[0], y + 4.4, 0.5); });
+        y += 6.5;
+      }
+      regHead();
+      ordered.forEach(function (q, i) {
+        font(BODY, 'bold', 8.2); var ql = clip2(short(q.label), 82, 2);
+        font(BODY, 'normal', 7.2); var ow = doc.splitTextToSize(q.own, 27).slice(0, 2);
+        var rh = Math.max(10.5, Math.max(ql.length, ow.length) * 3.7 + 5);
+        if (y + rh > H - 22) { newPage(); regHead(); }
+        if (i % 2 === 0) { fill(C.paper); doc.rect(M, y, CW, rh, 'F'); }
+        var ci = q.value === 0 ? C.accent : C.amber;
+        fill(ci); doc.circle(M + 4.2, y + rh / 2, 2.9, 'F');
+        font(BODY, 'bold', 7.6, C.white); var nn = String(q.n); doc.text(nn, M + 4.2 - doc.getTextWidth(nn) / 2, y + rh / 2 + 1);
+        font(BODY, 'bold', 8.2, C.ink); doc.text(ql, M + 9.5, y + rh / 2 - (ql.length - 1) * 1.85 + 1);
+        pill(q.value === 0 ? 'Not in place' : 'Partly', M + 96, y + rh / 2 + 1.1, q.value === 0 ? C.tint : C.amberTint, q.value === 0 ? C.accentInk : C.amberInk);
+        var e = EFF[q.eff] || EFF.some; pill(e[0], M + 122, y + rh / 2 + 1.1, e[1], e[2]);
+        font(BODY, 'normal', 7.2, C.sub); doc.text(ow, M + 146, y + rh / 2 - (ow.length - 1) * 1.7 + 1);
+        draw(C.rule); doc.setLineWidth(0.2); doc.line(M, y + rh, W - M, y + rh);
+        y += rh;
+      });
+      y += 8;
+
+      /* The road ahead: three stops, quickest first. A suggested order, not a schedule. */
+      need(100);
+      font(BODY, 'bold', 7.5, C.accentInk); spaced('THE ROAD AHEAD', M, y, 1); y += 7;
+      font(HEAD, 'bold', 17, C.ink); doc.text('A suggested route', M, y); y += 6;
+      var y0 = y + 2, cy = y0 + 17, amp = 9;
+      function ry(x) { return cy - amp * Math.sin((x - M) / CW * 2 * Math.PI * 1.0 + 0.5); }
+      var pts = [], steps = 120;
+      for (var k = 0; k <= steps; k++) { var px = M + 8 + (CW - 16) * k / steps; pts.push([px, ry(px)]); }
+      function strokePath(width, col, dash) {
+        draw(col); doc.setLineWidth(width); doc.setLineCap('round'); doc.setLineJoin('round');
+        if (dash) doc.setLineDashPattern(dash, 0);
+        var rel = []; for (var j = 1; j < pts.length; j++) rel.push([pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]]);
+        doc.lines(rel, pts[0][0], pts[0][1], [1, 1], 'S');
+        if (dash) doc.setLineDashPattern([], 0);
+      }
+      strokePath(12.5, [60, 56, 51]);              // kerb
+      strokePath(11, [34, 32, 30]);                // tarmac
+      strokePath(0.55, C.paper, [2.6, 2.6]);       // centre line
+      doc.setLineCap('butt');
+      /* start and finish */
+      var sx = pts[0][0], sy = pts[0][1];
+      fill(C.accent); doc.circle(sx - 0.5, sy, 2.2, 'F');
+      font(BODY, 'bold', 6.8, C.muted); spaced('YOU ARE HERE', M, sy - 14, 0.5);
+      font(BODY, 'bold', 9, C.ink); doc.text((d.answered ? d.score : 0) + '%', M, sy - 9.2);
+      var fx = pts[pts.length - 1][0], fy = pts[pts.length - 1][1];
+      draw(C.ink); doc.setLineWidth(0.5); doc.line(fx + 1, fy + 5, fx + 1, fy - 9);
+      for (var fr = 0; fr < 3; fr++) for (var fc = 0; fc < 4; fc++) { fill((fr + fc) % 2 ? C.white : C.ink); doc.rect(fx + 1 + fc * 1.8, fy - 9 + fr * 1.8, 1.8, 1.8, 'F'); }
+      draw(C.ink); doc.setLineWidth(0.2); doc.rect(fx + 1, fy - 9, 7.2, 5.4, 'S');
+      font(BODY, 'bold', 6.8, C.muted); var ft = 'INDEPENDENT REVIEW'; doc.text(ft, W - M - doc.getTextWidth(ft), fy - 11.5);
+      /* three stops */
+      var STOPS = [['Start now', 'Quick wins: mostly writing and approving', 'quick', C.green], ['Next', 'Some work: a few weeks each', 'some', C.amber], ['Then', 'Programmes: months, so start planning early', 'programme', C.ink]];
+      var cwid = (CW - 8) / 3, cy2 = cy + amp + 9, maxH = 0;
+      var cols3 = STOPS.map(function (st) {
+        var its = ordered.filter(function (q) { return q.eff === st[2]; });
+        font(BODY, 'normal', 7.4);
+        var shown = its.slice(0, 5).map(function (q) { return { n: q.n, l: clip2(short(q.label), cwid - 14, 2) }; });
+        var h = 21 + (shown.length ? shown.reduce(function (a, b) { return a + b.l.length * 3.4 + 2; }, 0) : 6) + (its.length > 5 ? 5 : 0);
+        maxH = Math.max(maxH, h);
+        return { st: st, its: its, shown: shown };
+      });
+      cols3.forEach(function (c, i) {
+        var x = M + i * (cwid + 4), mx = x + cwid / 2, my = ry(mx);
+        fill(c.st[3]); doc.circle(mx, my, 4.2, 'F'); draw(C.white); doc.setLineWidth(0.8); doc.circle(mx, my, 4.2, 'S');
+        font(BODY, 'bold', 9, C.white); var si = String(i + 1); doc.text(si, mx - doc.getTextWidth(si) / 2, my + 1.4);
+        draw(c.st[3]); doc.setLineWidth(0.5); doc.line(mx, my + 4.2, mx, cy2);
+        fill(C.white); draw(C.rule); doc.setLineWidth(0.25); doc.roundedRect(x, cy2, cwid, maxH, 2.5, 2.5, 'FD');
+        fill(c.st[3]); doc.roundedRect(x, cy2, cwid, 11, 2.5, 2.5, 'F'); doc.rect(x, cy2 + 5, cwid, 6, 'F');
+        font(HEAD, 'bold', 10, C.white); doc.text(c.st[0] + '  \u00b7  ' + c.its.length + (c.its.length === 1 ? ' gap' : ' gaps'), x + 4, cy2 + 5.4);
+        font(BODY, 'normal', 6.4, [235, 230, 222]); doc.text(doc.splitTextToSize(c.st[1], cwid - 8)[0], x + 4, cy2 + 9.2);
+        var iy = cy2 + 17;
+        if (!c.shown.length) { font(BODY, 'normal', 7.4, C.muted); doc.text('Nothing in this stop for you.', x + 4, iy); }
+        c.shown.forEach(function (it) {
+          fill(C.tint); doc.circle(x + 6, iy - 0.9, 2.3, 'F'); font(BODY, 'bold', 6.8, C.accentInk); var ns2 = String(it.n); doc.text(ns2, x + 6 - doc.getTextWidth(ns2) / 2, iy - 0.1);
+          font(BODY, 'normal', 7.4, C.ink); doc.text(it.l, x + 10.5, iy); iy += it.l.length * 3.4 + 2;
+        });
+        if (c.its.length > 5) { font(BODY, 'normal', 6.8, C.muted); doc.text('+ ' + (c.its.length - 5) + ' more in the register above', x + 4, iy + 0.5); }
+      });
+      y = cy2 + maxH + 5;
+      font(BODY, 'normal', 7.4, C.muted);
+      var rn = doc.splitTextToSize('A suggested order, not a schedule. Put real dates in the gap tracker. Programmes take longest, so begin planning them early, alongside the quick wins.', CW);
+      doc.text(rn, M, y); y += rn.length * 3.6 + 2;
+    }
+    if (gaps.length) {
+      if (ordered.length) { need(70); y += 6; } else newPage();
       font(BODY, 'bold', 7.5, C.accentInk); spaced('PRIORITY GAPS', M, y, 1); y += 7;
       font(HEAD, 'bold', 17, C.ink); doc.text('What to close first', M, y); y += 6;
       font(BODY, 'normal', 9, C.sub);
@@ -286,35 +403,32 @@
       });
     }
 
-    /* ---------- Gap tracker: somewhere to put owners and dates ---------- */
-    if (gaps.length) {
-      need(70); if (y > 40) y += 6;
-      font(BODY, 'bold', 7.5, C.accentInk); spaced('GAP TRACKER', M, y, 1); y += 7;
-      font(HEAD, 'bold', 17, C.ink); doc.text('Who will close each gap, and by when', M, y); y += 7;
+    /* ---------- What a managed register looks like (Checkpoint demo, sample data) ---------- */
+    if (shots) {
+      newPage();
+      font(BODY, 'bold', 7.5, C.accentInk); spaced('WHAT COMES NEXT', M, y, 1); y += 7;
+      font(HEAD, 'bold', 17, C.ink); doc.text('From a list to a live register', M, y); y += 7;
       font(BODY, 'normal', 9, C.sub);
-      var tin = doc.splitTextToSize('Fill this in with the person who owns each area. Write down the evidence that will show the gap is closed, not only the date.', CW);
-      doc.text(tin, M, y); y += tin.length * 4.4 + 4;
-      var cols = [[M, 'GAP', 80], [M + 80, 'OWNER', 28], [M + 108, 'DUE', 22], [M + 130, 'EVIDENCE OF DONE', CW - 130]];
-      function trackerHead() {
-        fill(C.ink); doc.rect(M, y, CW, 6.5, 'F');
-        font(BODY, 'bold', 6.8, C.white);
-        cols.forEach(function (c) { spaced(c[1], c[0] + 2, y + 4.4, 0.5); });
-        y += 6.5;
-      }
-      trackerHead();
-      gaps.slice().sort(function (a, b) { return a.value - b.value; }).forEach(function (q, i) {
-        font(BODY, 'normal', 8); var gl = doc.splitTextToSize(q.label, 76).slice(0, 3);
-        var rh = Math.max(12, gl.length * 3.7 + 5);
-        if (y + rh > H - 22) { newPage(); trackerHead(); }
-        if (i % 2 === 0) { fill(C.paper); doc.rect(M, y, CW, rh, 'F'); }
-        font(BODY, 'normal', 8, C.ink); doc.text(gl, M + 2, y + 4.6);
-        draw(C.rule); doc.setLineWidth(0.2); doc.line(M, y + rh, W - M, y + rh);
-        cols.slice(1).forEach(function (c) { doc.line(c[0], y, c[0], y + rh); });
-        y += rh;
+      var ci0 = doc.splitTextToSize('A checklist shows where to look. Day to day, the gaps live in a register that someone owns. This is how that looks in Checkpoint, our compliance platform.', CW);
+      doc.text(ci0, M, y); y += ci0.length * 4.4 + 6;
+      var CAP = [
+        ['Scan', 'A read-only scan of your Microsoft 365 settings turns failing checks into proposed risks. Nothing is added until you approve it.'],
+        ['Risks', 'Each risk is written in plain English, with an owner, a rating and a treatment, so the register can be read by the people who sign it off.'],
+        ['Actions', 'Every action has an owner and a due date, and the register shows what is overdue.']
+      ];
+      shots.forEach(function (img, i) {
+        var iw = 100, ih = iw * 688 / 1100;
+        fill(C.white); draw(C.rule); doc.setLineWidth(0.3); doc.roundedRect(M - 0.6, y - 0.6, iw + 1.2, ih + 1.2, 1.6, 1.6, 'FD');
+        doc.addImage(img, 'JPEG', M, y, iw, ih);
+        var tx = M + iw + 8;
+        font(BODY, 'bold', 7.2, C.accentInk); spaced(String(i + 1) + '  \u00b7  ' + CAP[i][0].toUpperCase(), tx, y + 8, 0.8);
+        font(BODY, 'normal', 9, C.ink); doc.text(doc.splitTextToSize(CAP[i][1], CW - iw - 8), tx, y + 15);
+        y += ih + 9;
       });
-      y += 6;
+      font(BODY, 'normal', 7.6, C.muted);
+      doc.text('Screens recorded in the Checkpoint demo, using sample data.', M, y); y += 5;
+      font(BODY, 'bold', 9, C.accentInk); doc.textWithLink('Try the demo yourself, free and with no sign-up', M, y, { url: 'https://www.compliance365.com.au/checkpoint/?demo=1' }); y += 8;
     }
-
     /* ---------- Next steps ---------- */
     need(46);
     if (y > 40) y += 4;
@@ -322,7 +436,7 @@
     font(HEAD, 'bold', 17, C.ink); doc.text('Turning this into a plan', M, y); y += 8;
     var steps = [
       ['Confirm the facts', 'Check each gap with the person who owns that area. A control that is in place but has no evidence is an evidence gap, usually much quicker to close than a missing control.'],
-      ['Put owners and dates on the gaps', 'Start with the not-in-place items in your weakest area. Give each an owner, a realistic date and the evidence that will show it is done.'],
+      ['Put owners and dates on the gaps', 'Use the gap tracker below. Start with the not-in-place items in your weakest area. Give each an owner, a realistic date and the evidence that will show it is done.'],
       ['Check progress before it matters', 'Re-run this checklist around ' + retake + ', or have an independent review, before the audit, assessment or deadline that is driving this work. The checklist is at ' + pageUrl + '.']
     ];
     steps.forEach(function (s, i) {
@@ -368,6 +482,36 @@
       y += 6;
     });
     y += 4;
+
+    /* ---------- Gap tracker: somewhere to put owners and dates ---------- */
+    if (gaps.length) {
+      need(70); if (y > 40) y += 6;
+      font(BODY, 'bold', 7.5, C.accentInk); spaced('GAP TRACKER', M, y, 1); y += 7;
+      font(HEAD, 'bold', 17, C.ink); doc.text('Who will close each gap, and by when', M, y); y += 7;
+      font(BODY, 'normal', 9, C.sub);
+      var tin = doc.splitTextToSize('Fill this in with the person who owns each area. Write down the evidence that will show the gap is closed, not only the date.', CW);
+      doc.text(tin, M, y); y += tin.length * 4.4 + 4;
+      var cols = [[M, 'GAP', 80], [M + 80, 'OWNER', 28], [M + 108, 'DUE', 22], [M + 130, 'EVIDENCE OF DONE', CW - 130]];
+      function trackerHead() {
+        fill(C.ink); doc.rect(M, y, CW, 6.5, 'F');
+        font(BODY, 'bold', 6.8, C.white);
+        cols.forEach(function (c) { spaced(c[1], c[0] + 2, y + 4.4, 0.5); });
+        y += 6.5;
+      }
+      trackerHead();
+      gaps.slice().sort(function (a, b) { return a.value - b.value; }).forEach(function (q, i) {
+        font(BODY, 'normal', 8); var gl = doc.splitTextToSize(q.label, 76).slice(0, 3);
+        var rh = Math.max(12, gl.length * 3.7 + 5);
+        if (y + rh > H - 22) { newPage(); trackerHead(); }
+        if (i % 2 === 0) { fill(C.paper); doc.rect(M, y, CW, rh, 'F'); }
+        font(BODY, 'normal', 8, C.ink); doc.text(gl, M + 2, y + 4.6);
+        draw(C.rule); doc.setLineWidth(0.2); doc.line(M, y + rh, W - M, y + rh);
+        cols.slice(1).forEach(function (c) { doc.line(c[0], y, c[0], y + rh); });
+        y += rh;
+      });
+      y += 6;
+    }
+
 
     /* ---------- All answers, so the report stands on its own ---------- */
     if (d.questions.length) {

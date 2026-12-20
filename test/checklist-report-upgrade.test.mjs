@@ -40,3 +40,36 @@ test('every checklist framework has a service page to link to', () => {
     assert.ok(statSync(`src/pages/services/${slug}.astro`).isFile(), slug);
   }
 });
+
+test('every checklist question carries an effort and an owner for the gap register', () => {
+  let total = 0;
+  for (const f of pages) {
+    const full = readFileSync(`src/pages/checklist/${f}`, 'utf8');
+    const fm = full.slice(0, full.indexOf('\n---', 10));
+    const q = fm.slice(fm.indexOf('const QUESTIONS'));
+    const qs = [...q.matchAll(/id:\s*'([a-z0-9-]+)',\s*group:\s*'[a-z]+',\s*(?:eff:[^\n]*?own:\s*'[^']*',\s*)?label:/g)];
+    const withEff = [...q.matchAll(/eff:\s*'(quick|some|programme)',\s*own:\s*'([^']{3,60})'/g)];
+    assert.ok(qs.length >= 14, `${f} has ${qs.length} questions`);
+    assert.equal(withEff.length, qs.length, `${f}: every question has effort and owner`);
+    assert.match(readFileSync(`src/pages/checklist/${f}`, 'utf8'), /eff: q\.eff \|\| "", own: q\.own \|\| ""/, f);
+    total += qs.length;
+  }
+  assert.ok(total >= 120, `${total} questions`);
+});
+
+test('the report has a gap register, a road-shaped roadmap and a Checkpoint sample page', () => {
+  assert.match(report, /GAP REGISTER/);
+  assert.match(report, /Your gaps at a glance/);
+  assert.match(report, /THE ROAD AHEAD/);
+  assert.match(report, /A suggested order, not a schedule/);       // honest: not a timeline to certification
+  assert.match(report, /centre line/);
+  assert.match(report, /INDEPENDENT REVIEW/);                       // the end of the road is a review, not "certified"
+  assert.doesNotMatch(report, /weeks to certif|certified by/i);
+  assert.match(report, /From a list to a live register/);
+  assert.match(report, /sample data/);
+  for (const k of ['scan', 'risks', 'actions']) {
+    const s = statSync(`public/assets/checkpoint-story/${k}-pdf.jpg`).size;
+    assert.ok(s > 20000 && s < 150000, `${k}-pdf.jpg is ${s}`);
+    assert.match(report, new RegExp(`\\['${k}', `));
+  }
+});
