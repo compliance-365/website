@@ -3,15 +3,20 @@ import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 
 const comp = readFileSync('src/components/ScrollStory.astro', 'utf8');
-const pages = { home: readFileSync('dist/index.html', 'utf8'), checkpoint: readFileSync('dist/checkpoint-console/index.html', 'utf8') };
+// Source pages, not dist: CI runs the tests without a build.
+const pages = { home: readFileSync('src/pages/index.astro', 'utf8'), checkpoint: readFileSync('src/pages/checkpoint-console/index.astro', 'utf8') };
 
 test('the pinned scroll story is on the home and Checkpoint pages', () => {
   for (const [name, html] of Object.entries(pages)) {
-    assert.match(html, /id="story"/, name);
-    assert.equal((html.match(/class="[^"]*ss-step /g) || []).length, 4, `${name}: four steps`);
-    assert.match(html, /checkpoint-story\/scan-1280\.webp/, name);
-    assert.match(html, /checkpoint-story\/audit-ready-640\.webp/, name);
+    assert.match(html, /<ScrollStory id="story" \/>/, name);
+    assert.match(html, /import ScrollStory from/, name);
   }
+});
+
+test('the component renders four steps, each with a still', () => {
+  assert.match(comp, /key: 'scan'/); assert.match(comp, /key: 'risks'/);
+  assert.match(comp, /key: 'actions'/); assert.match(comp, /key: 'audit-ready'/);
+  assert.match(comp, /-1280\.webp/); assert.match(comp, /-640\.webp/);
 });
 
 test('the story uses CSS scroll-driven animation only, with a static fallback', () => {
