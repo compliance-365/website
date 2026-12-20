@@ -6,6 +6,7 @@ import ScopingWidget from '../components/ScopingWidget.astro';
 import CinematicBackground from '../components/CinematicBackground.astro';
 import CheckpointShot from '../components/CheckpointShot.astro';
 import CheckpointClip from '../components/CheckpointClip.astro';
+import HomeOverlap from '../components/HomeOverlap.astro';
 import { MODULES, fmtAud } from '../data/pricing.js';
 
 const base = import.meta.env.BASE_URL || '/';
@@ -480,6 +481,8 @@ const faqLd = {
     </div>
   </div>
 </section>
+
+<HomeOverlap />
 
 <!-- ESTIMATOR -->
 <section class="section reveal-section band-light" id="estimate" style="padding:4rem 0;">

@@ -1,0 +1,110 @@
+---
+/*
+  HomeOverlap — a small "do the frameworks overlap?" tool for the home page.
+  Same data and same rule as /framework-overlap-calculator/: control areas
+  that appear in at least one chosen framework, against the sum of each
+  framework's own count. Indicative, control-area level, and says so.
+*/
+import { FRAMEWORKS, CONTROL_DOMAINS } from '../data/framework-overlap-controls.js';
+
+const base = import.meta.env.BASE_URL || '/';
+const slugs = ['iso27001', 'soc2', 'essential8', 'iso42001', 'nistcsf'];
+const data = Object.fromEntries(slugs.map((s) => [s, CONTROL_DOMAINS.map((d, i) => (d.frameworks[s] ? i : -1)).filter((i) => i >= 0)]));
+const labels = Object.fromEntries(slugs.map((s) => [s, FRAMEWORKS[s].label]));
+---
+<section class="hov band-light" id="overlap" aria-labelledby="hov-h">
+  <div class="container hov-inner">
+    <div class="hov-copy">
+      <p class="hov-eyebrow">One programme, not three</p>
+      <h2 id="hov-h">How much of your next certification is already done?</h2>
+      <p class="hov-lead">Tap the frameworks you are weighing up. We show how many control areas they share, so you only do that work once.</p>
+    </div>
+    <div class="hov-card" data-hov={JSON.stringify(data)} data-labels={JSON.stringify(labels)}>
+      <div class="hov-chips" role="group" aria-label="Frameworks to compare">
+        {slugs.map((s, i) => <button type="button" class={`hov-chip${i < 2 ? ' is-on' : ''}`} data-s={s} aria-pressed={i < 2 ? 'true' : 'false'}>{labels[s]}</button>)}
+      </div>
+      <p class="hov-answer" aria-live="polite"></p>
+      <div class="hov-bar" aria-hidden="true"><span class="hov-bar-a"></span><span class="hov-bar-b"></span></div>
+      <p class="hov-key" aria-hidden="true"><span class="k-a"></span> Done once <span class="k-b"></span> Repeated if done separately</p>
+      <div class="hov-ctas">
+        <a class="hov-btn" href={`${base}framework-overlap-calculator/`} data-hov-link="calculator">See the full map</a>
+        <a class="hov-link" href={`${base}book/`} data-hov-link="book">Book a free scoping call</a>
+      </div>
+      <p class="hov-note">Indicative, at control-area level. We confirm the exact shared set on a call.</p>
+    </div>
+  </div>
+</section>
+
+<script>
+  const card = document.querySelector('.hov-card') as HTMLElement | null;
+  if (card) {
+    const data = JSON.parse(card.dataset.hov || '{}') as Record<string, number[]>;
+    const labels = JSON.parse(card.dataset.labels || '{}') as Record<string, string>;
+    const chips = Array.from(card.querySelectorAll<HTMLButtonElement>('.hov-chip'));
+    const answer = card.querySelector('.hov-answer') as HTMLElement;
+    const barA = card.querySelector('.hov-bar-a') as HTMLElement;
+    const barB = card.querySelector('.hov-bar-b') as HTMLElement;
+    const join = (a: string[]) => a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+    const render = () => {
+      const on = chips.filter((c) => c.classList.contains('is-on')).map((c) => c.dataset.s as string);
+      if (on.length < 2) {
+        answer.textContent = 'Pick at least two frameworks to see how much they share.';
+        barA.style.width = '0%'; barB.style.width = '0%';
+        return;
+      }
+      const union = new Set<number>();
+      let separate = 0;
+      on.forEach((s) => { separate += data[s].length; data[s].forEach((i) => union.add(i)); });
+      const saved = separate - union.size;
+      answer.innerHTML = '';
+      const strong = (t: string) => { const e = document.createElement('strong'); e.textContent = t; return e; };
+      answer.append(join(on.map((s) => labels[s])) + ' together need ', strong(union.size + ' control areas'), ' instead of ' + separate + ' done separately. That is ', strong(saved + ' fewer'), ' to build and evidence.');
+      barA.style.width = Math.round((union.size / separate) * 100) + '%';
+      barB.style.width = Math.round((saved / separate) * 100) + '%';
+    };
+    chips.forEach((c) => c.addEventListener('click', () => {
+      const next = !c.classList.contains('is-on');
+      c.classList.toggle('is-on', next);
+      c.setAttribute('aria-pressed', next ? 'true' : 'false');
+      render();
+      const w = window as unknown as { c365Track?: (n: string, p?: object) => void };
+      if (w.c365Track) { try { w.c365Track('home_overlap_pick', { framework: c.dataset.s }); } catch (e) { /* tracking never blocks */ } }
+    }));
+    card.querySelectorAll<HTMLAnchorElement>('[data-hov-link]').forEach((a) => a.addEventListener('click', () => {
+      const w = window as unknown as { c365Track?: (n: string, p?: object) => void };
+      if (w.c365Track) { try { w.c365Track('home_overlap_cta', { target: a.dataset.hovLink }); } catch (e) { /* ignore */ } }
+    }));
+    render();
+  }
+</script>
+
+<style>
+  .hov { padding: clamp(3rem, 6vw, 5rem) 0; background: #FAF7F1; }
+  .hov-inner { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(1.5rem, 4vw, 3.5rem); align-items: center; }
+  .hov-eyebrow { font-size: .75rem; letter-spacing: .18em; text-transform: uppercase; font-weight: 700; color: #A63A12; margin: 0; }
+  .hov-copy h2 { max-width: 20ch; margin: .4rem 0 1rem; }
+  .hov-lead { color: #4A4740; max-width: 46ch; line-height: 1.6; }
+  .hov-card { background: #fff; border: 1px solid #E6E0D4; border-radius: 16px; padding: clamp(1.1rem, 2.5vw, 1.8rem); box-shadow: 0 18px 40px rgba(20, 16, 12, .07); }
+  .hov-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hov-chip { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid #CFC8B8; background: #fff; color: #1D1B18; font: inherit; font-weight: 600; cursor: pointer; transition: background .2s, border-color .2s, color .2s; }
+  .hov-chip:hover { border-color: #BE4A1E; }
+  .hov-chip.is-on { background: #BE4A1E; border-color: #BE4A1E; color: #fff; }
+  .hov-chip:focus-visible, .hov-btn:focus-visible, .hov-link:focus-visible { outline: 3px solid #A63A12; outline-offset: 2px; }
+  .hov-answer { margin: 1.2rem 0 .9rem; font-size: 1.05rem; line-height: 1.55; color: #1D1B18; min-height: 3.2em; }
+  .hov-answer :global(strong) { color: #A63A12; }
+  .hov-bar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: #EFE9DC; }
+  .hov-bar span { display: block; height: 100%; transition: width .5s cubic-bezier(.2, .7, .2, 1); }
+  .hov-bar-a { background: #BE4A1E; }
+  .hov-bar-b { background: repeating-linear-gradient(45deg, #D9CDB6 0 6px, #E8DFCB 6px 12px); }
+  .hov-key { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: .6rem 0 0; font-size: .8rem; color: #6B6860; }
+  .hov-key .k-a, .hov-key .k-b { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .hov-key .k-a { background: #BE4A1E; }
+  .hov-key .k-b { background: #D9CDB6; margin-left: 10px; }
+  .hov-ctas { display: flex; align-items: center; gap: 1.2rem; flex-wrap: wrap; margin-top: 1.3rem; }
+  .hov-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 10px; background: #0B0B0C; color: #fff; font-weight: 700; text-decoration: none; transition: transform .2s, box-shadow .2s; }
+  .hov-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 22px rgba(11, 11, 12, .25); }
+  .hov-link { color: #A63A12; font-weight: 700; min-height: 44px; display: inline-flex; align-items: center; }
+  .hov-note { margin: 1rem 0 0; font-size: .78rem; color: #6B6860; }
+  @media (max-width: 860px) { .hov-inner { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { .hov-bar span, .hov-btn, .hov-chip { transition: none; } }
+</style>

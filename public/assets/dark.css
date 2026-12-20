@@ -240,6 +240,23 @@
 @media (max-width: 1180px){:root:not(#d) .btn-cta-compact:hover{background:#A63A12}}
 @media (max-width: 1180px){:root:not(#d) .nav{background:#0B0B0C}}
 @media (max-width: 1180px){:root:not(#d) .nav-dd-menu{background:#1B1B1D}}
+:root:not(#d) .hov{background:#1E1C1A}
+:root:not(#d) .hov-eyebrow{color:#F0A97F}
+:root:not(#d) .hov-lead{color:#C9C4B9}
+:root:not(#d) .hov-card{background:#1E1C1A;border:1px solid rgba(250,247,241,.14)}
+:root:not(#d) .hov-chip{border:1.5px solid rgba(250,247,241,.14);background:#1E1C1A;color:#FAF7F1}
+:root:not(#d) .hov-chip.is-on{background:#BE4A1E}
+:root:not(#d) .hov-answer{color:#FAF7F1}
+:root:not(#d) .hov-answer strong{color:#F0A97F}
+:root:not(#d) .hov-bar{background:#171513}
+:root:not(#d) .hov-bar-a{background:#BE4A1E}
+:root:not(#d) .hov-bar-b{background:repeating-linear-gradient(45deg, #2A2724 0 6px, #2A2724 6px 12px)}
+:root:not(#d) .hov-key{color:#A8A398}
+:root:not(#d) .hov-key .k-a{background:#BE4A1E}
+:root:not(#d) .hov-key .k-b{background:#2A2724}
+:root:not(#d) .hov-btn{background:#0B0B0C}
+:root:not(#d) .hov-link{color:#F0A97F}
+:root:not(#d) .hov-note{color:#A8A398}
 :root:not(#d) .lif-light a{color:#93C5FD}
 :root:not(#d) .lif-light .lif-fb{color:#93C5FD}
 :root:not(#d) .page-index{background:#1E1C1A}
