@@ -40,6 +40,22 @@ const data = {
   ]
 };
 
+describe('removed and churned clients', () => {
+  test('leave every section of the email', () => {
+    const g = T('f'), h = T('9');
+    const w = buildWeekly({
+      clients: [...data.clients, { TenantId: h, ClientName: 'Gone Churned', Status: 'Churned' }],
+      entitlements: [...data.entitlements, { TenantId: g, Type: 'client', IssuedAt: d(-100), Expiry: d(200) }, { TenantId: h, Type: 'client', IssuedAt: d(-100), Expiry: d(200) }],
+      health: [...data.health, { TenantId: g, ClientName: 'Hecticks', Status: 'failing', Headline: 'x' }, { TenantId: h, Status: 'failing' }],
+      errors: [...data.errors, { TenantId: g, Message: 'boom', ReportedAt: d(-1) + 'T01:00:00Z' }]
+    }, NOW);
+    const names = JSON.stringify([w.quiet, w.setup, w.errorsByClient, w.newSignups, w.renewals]);
+    assert.ok(!/Hecticks|Gone Churned/.test(names));
+    assert.equal(w.errorCount, 2);
+    assert.equal(w.active, 3);
+  });
+});
+
 describe('the weekly summary', () => {
   const w = buildWeekly(data, NOW);
   test('trials ending, lapsed trials and renewals due, ignoring blocked clients and old licences', () => {
@@ -58,7 +74,7 @@ describe('the weekly summary', () => {
   test('new this week, and the count of things that need you', () => {
     assert.deepEqual(w.newSignups.map((x) => [x.name, x.trial]), [['MineGuard', true]], 'blocked clients are left out');
     assert.equal(w.needs, 5); // 1 ending + 1 lapsed + 1 renewal + 1 failing setup + 1 quiet
-    assert.equal(w.active, 4);
+    assert.equal(w.active, 3);
   });
   test('the email: headline, sections, contact links, escaping, owner console button', () => {
     const m = weeklyEmail(w, [{ id: 'site', name: 'Website', means: 'x', ok: true, detail: 'OK' }], NOW, 'Australia/Brisbane');
