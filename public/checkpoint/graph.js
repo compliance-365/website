@@ -482,6 +482,9 @@ window.Graph = (function () {
     { key: 'priva', label: 'Microsoft Priva subject rights requests', licence: 'Microsoft Priva (Subject Rights Requests)', path: '/security/subjectRightsRequests?$top=1',
       note: 'No readable subject rights request queue — the privacy-request check will show as Manual. If data subject requests are tracked in another system, record that on the check itself.' },
     { key: 'recordsManagement', label: 'Microsoft Purview retention labels', licence: 'Microsoft Purview records management (Microsoft 365 E5, or E3 + a compliance add-on)', path: '/security/labels/retentionLabels?$top=1',
+      /* Microsoft answers a tenant without Purview records management
+         with a bare 400 (Matt's own tenant, 20 Dec 2026). */
+      licenceOn400: true,
       note: 'No readable retention labels — the retention/disposal check will show as Manual. Delegated access only: this endpoint has no application-permission equivalent, so an unattended scan cannot answer it either.' },
     /* Entra ID Governance's Lifecycle Workflows — GA on v1.0. Reading
        this also needs the signed-in user to hold Global Reader,
@@ -632,7 +635,7 @@ window.Graph = (function () {
            underlying SERVICE isn't licensed at all. Either way it's
            surfaced as "not available" — the distinction only changes
            the status label, never whether dependent checks get skipped. */
-        var status = window.CheckpointLib.capabilityProbeStatus(e.status);
+        var status = window.CheckpointLib.capabilityProbeStatus(e.status, e.code, e.message, p.licenceOn400);
         if (status === 'error') {
           out[p.key] = { key: p.key, label: p.label, licence: p.licence, available: false, status: 'error', note: 'Checkpoint could not check this: Microsoft 365 rejected the request (' + e.status + (e.code ? ' ' + e.code : '') + '). This is not a licensing answer. Run the scan again; if it repeats, send the message to Compliance365 support. ' + p.note, error: e.message };
           return;

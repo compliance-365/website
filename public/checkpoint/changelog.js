@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.260.0',
+    date: '2026-12-20',
+    entries: [
+      'Fixed: on the Posture scan Coverage card, Privileged Identity Management, Intune and Purview retention labels were shown as \u201cCould not check\u201d with advice to contact Compliance365 support, when Microsoft was really saying the tenant does not have the licence. They now show as Not licensed, and the related checks are Manual, like the other licence gaps. A request Microsoft rejects for any other reason still shows as \u201cCould not check\u201d.'
+    ]
+  },
+  {
     version: '1.259.0',
     date: '2026-12-20',
     entries: [
