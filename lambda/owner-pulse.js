@@ -105,14 +105,17 @@ export function buildWeekly({ clients = [], entitlements = [], health = [], erro
   const contactOf = new Map(clients.map((c) => [lc(c.TenantId), c]));
   const healthOf = new Map(health.map((h) => [lc(h.TenantId), h]));
   const who = (t) => nameOf.get(t) || t;
-  const latest = latestLicence(entitlements);
+  /* A client Matt has removed from the owner console, marked Churned or
+     blocked is out of the email. Removing deletes the client row but leaves
+     the old licence, health and error rows behind, so no row means removed. */
+  const listed = (t) => { const c = contactOf.get(t); return !!c && c.Blocked !== true && lc(c.Status) !== 'churned'; };
+  const latest = new Map([...latestLicence(entitlements)].filter(([t]) => listed(t)));
   const daysTo = (v) => Math.ceil(((day(v) || 0) - now) / DAY);
 
   const trialsEnding = [], trialsLapsed = [], renewals = [], quiet = [], newSignups = [];
   for (const [t, e] of latest) {
-    const blocked = (contactOf.get(t) || {}).Blocked === true;
     const exp = day(e.Expiry);
-    if (blocked || exp == null) continue;
+    if (exp == null) continue;
     const d = daysTo(e.Expiry);
     if (lc(e.Type) === 'demo') {
       if (d >= 0 && d <= 7) trialsEnding.push({ tenantId: t, name: who(t), days: d, expiry: e.Expiry });
@@ -128,7 +131,7 @@ export function buildWeekly({ clients = [], entitlements = [], health = [], erro
   }
   for (const e of entitlements) {
     const issued = day(e.IssuedAt);
-    if ((contactOf.get(lc(e.TenantId)) || {}).Blocked === true) continue;
+    if (!listed(lc(e.TenantId))) continue;
     if (issued != null && now - issued <= 7 * DAY && now >= issued) newSignups.push({ tenantId: lc(e.TenantId), name: who(lc(e.TenantId)), trial: lc(e.Type) === 'demo' });
   }
 
@@ -136,7 +139,7 @@ export function buildWeekly({ clients = [], entitlements = [], health = [], erro
     .map((h) => ({ tenantId: lc(h.TenantId), name: who(lc(h.TenantId)), status: lc(h.Status), headline: h.Headline || '' }))
     .sort((a, b) => (a.status === 'failing' ? 0 : 1) - (b.status === 'failing' ? 0 : 1));
 
-  const recent = errors.filter((r) => { const t = day(r.ReportedAt); return t != null && now - t <= 7 * DAY && /^[0-9a-f-]{36}$/i.test(String(r.TenantId || '')); });
+  const recent = errors.filter((r) => { const t = day(r.ReportedAt); return t != null && now - t <= 7 * DAY && /^[0-9a-f-]{36}$/i.test(String(r.TenantId || '')) && listed(lc(r.TenantId)); });
   const errBy = new Map();
   for (const r of recent) {
     const t = lc(r.TenantId);
