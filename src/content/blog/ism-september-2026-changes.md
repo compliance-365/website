@@ -6,6 +6,7 @@ date: 2026-10-10
 author: "Compliance365"
 tags: ["ISM", "DISP", "IRAP", "AI Governance", "Microsoft 365", "Australia"]
 image: "/assets/blog-ism-september-2026.svg"
+lastModified: 2026-12-20
 ---
 
 <div style="background:#FAF7F1;border-radius:12px;padding:22px 26px;margin:24px 0;box-shadow:0 2px 8px rgba(0,0,0,0.04)">
@@ -77,4 +78,4 @@ If you are preparing for an IRAP assessment or DISP membership and want a second
 - Sorami, [ISM AI agent controls: September 2026](https://www.sorami.com.au/guides/asd-ism-september-2026-ai-agent-controls/) (agent identity, register contents, least privilege)
 - TERESEC, [ISM September 2026: what changed](https://teresec.com.au/blog/2026-09-17-ism-september-2026-update)
 
-*Last reviewed 10 October 2026.*
+*Update, 20 December 2026: ASD has since published the December 2026 release, with fixed vulnerability deadlines and daily asset discovery. See [ISM December 2026: what changed](/blog/ism-december-2026-changes/). Last reviewed 20 December 2026.*
