@@ -154,3 +154,29 @@ footer .grid-3, footer .grid-2{
 
 /* Nav hover gaps don’t shift layout on mobile */
 .nav a{ padding: 10px 8px; }
+
+/* Phones: a row of three or more cards is one swipe row instead of a tall
+   stack (service pages were 25–30 screens long). The next card peeks in so
+   it reads as swipeable; text goes left-aligned, which reads better in a
+   narrow card. Opt out with class "no-swipe". */
+@media (max-width: 680px){
+  /* Tighter gaps between sections (was 4rem top and bottom). */
+  main .section{ padding-block: 2.75rem; }
+  main :is(.grid-3, .grid-2):not(.no-swipe):has(> .card:nth-child(3)){
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    margin-inline: -16px;
+    padding: 4px 16px 14px;
+    scroll-padding-inline: 16px;
+    scrollbar-width: thin;
+  }
+  main :is(.grid-3, .grid-2):not(.no-swipe):has(> .card:nth-child(3)) > .card{
+    flex: 0 0 82%;
+    scroll-snap-align: start;
+    text-align: left;
+  }
+  main :is(.grid-3, .grid-2):not(.no-swipe):has(> .card:nth-child(3)) > .card :is(h3, p, li){ text-align: left; }
+}
