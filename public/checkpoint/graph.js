@@ -820,6 +820,7 @@ window.Graph = (function () {
       set('ca-tou', 'manual', capabilities.conditionalAccess.note);
       set('ca-cas', 'manual', capabilities.conditionalAccess.note);
       set('ca-insider', 'manual', capabilities.conditionalAccess.note);
+      set('ca-location', 'manual', capabilities.conditionalAccess.note);
     } else {
       try {
         policies = (await g('/identity/conditionalAccess/policies')).value || [];
@@ -916,6 +917,9 @@ window.Graph = (function () {
       raw['ca-insider'] = { conditionalAccessPolicies: policies };
       var caInsider = window.CheckpointLib.caInsiderRiskResult(policies, window.CheckpointLib.hasLicencePlan(licencePlanSet, ['INSIDER_RISK_MANAGEMENT', 'INSIDER_RISK']));
       set('ca-insider', caInsider.result, caInsider.note);
+      raw['ca-location'] = { conditionalAccessPolicies: policies };
+      var caLoc = window.CheckpointLib.caLocationResult(policies);
+      set('ca-location', caLoc.result, caLoc.note);
       var sdAdvice = window.CheckpointLib.securityDefaultsAdvice(policies.filter(function (p) { return p.state === 'enabled'; }).length, securityDefaultsOn);
       if (sdAdvice) { set('mfa-all', results['mfa-all'], notes['mfa-all'] + sdAdvice); set('legacy', results['legacy'], notes['legacy'] + sdAdvice); }
     }
@@ -953,6 +957,26 @@ window.Graph = (function () {
         n + ' Global Administrator' + (n === 1 ? '' : 's') + ' (target ≤' + maxGlobalAdmins + ' — Microsoft recommends 2–4 emergency-access/Global Admin accounts)');
     } catch (e) {
       set('admins', 'review', 'Could not read directory roles: ' + e.message);
+    }
+
+    /* --- 1.265.0 batch A: tenant sign-in and guest settings. Both reads
+       use Policy.Read.All, already requested. A failed read is Manual. */
+    try {
+      var amPol = await g('/policies/authenticationMethodsPolicy');
+      raw['auth-methods'] = { authenticationMethodsPolicy: amPol };
+      var am = window.CheckpointLib.authMethodsResult(amPol);
+      set('auth-methods', am.result, am.note);
+    } catch (eAm) { set('auth-methods', 'manual', 'Could not read the sign-in methods policy: ' + (eAm && eAm.message || eAm)); }
+    try {
+      var authz = await g('/policies/authorizationPolicy');
+      raw['user-consent'] = { authorizationPolicy: authz };
+      var uc = window.CheckpointLib.userConsentResult(authz);
+      set('user-consent', uc.result, uc.note);
+      var ec = window.CheckpointLib.externalCollabResult(authz);
+      set('external-collab', ec.result, ec.note);
+    } catch (eAz) {
+      set('user-consent', 'manual', 'Could not read the tenant authorization policy: ' + (eAz && eAz.message || eAz));
+      set('external-collab', 'manual', 'Could not read the tenant authorization policy: ' + (eAz && eAz.message || eAz));
     }
 
     /* --- Emergency access (break-glass) accounts (1.205.0): the Global

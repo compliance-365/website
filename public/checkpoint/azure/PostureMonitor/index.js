@@ -97,8 +97,55 @@ function securityDefaultsOverride(policyCount, sdEnabled, hasP1) {
     'ca-tou': { result: 'manual', note: p1 },
     'ca-cas': { result: 'manual', note: p1 },
     'ca-insider': { result: 'manual', note: p1 },
+    'ca-location': { result: 'manual', note: p1 },
     'ca-risk': { result: 'manual', note: hasP1 === true ? p1 : 'Risk-based Conditional Access needs Entra ID P1 (Conditional Access policies) and Entra ID P2 (Identity Protection). This tenant has no policies and relies on Security defaults.' }
   };
+}
+
+/* 1.265.0 batch A: four Entra settings read with Policy.Read.All, no new
+   permission. Duplicated exactly in azure/PostureMonitor/index.js
+   (test/entra-settings-1265.test.mjs compares them). */
+function authMethodsResult(policy) {
+  var cfgs = policy && policy.authenticationMethodConfigurations;
+  if (!Array.isArray(cfgs)) return { result: 'manual', note: 'The sign-in methods policy could not be read. Check Entra ID, Protection, Authentication methods.' };
+  var on = function (id) { return cfgs.some(function (c) { return c && String(c.id).toLowerCase() === id.toLowerCase() && c.state === 'enabled'; }); };
+  var strong = ['Fido2', 'MicrosoftAuthenticator', 'X509Certificate'].filter(on);
+  var weak = ['Sms', 'Voice'].filter(on);
+  if (!strong.length) return { result: 'review', note: 'No phishing-resistant or app-based sign-in method is enabled (passkeys, Microsoft Authenticator or certificates). Turn on at least one in Entra ID, Protection, Authentication methods' };
+  if (weak.length) return { result: 'review', note: 'Strong sign-in methods are enabled (' + strong.join(', ') + '), but ' + weak.join(' and ') + ' is still allowed. Text and voice codes can be intercepted. Turn them off once staff are registered for the app' };
+  return { result: 'pass', note: 'Strong sign-in methods are enabled (' + strong.join(', ') + ') and text and voice codes are off' };
+}
+function userConsentResult(authz) {
+  if (!authz || typeof authz !== 'object') return { result: 'manual', note: 'The user consent settings could not be read. Check Entra ID, Enterprise applications, Consent and permissions.' };
+  var assigned = (authz.defaultUserRolePermissions && authz.defaultUserRolePermissions.permissionGrantPoliciesAssigned) || [];
+  var legacy = assigned.some(function (p) { return /microsoft-user-default-legacy/i.test(p); });
+  if (legacy || authz.allowUserConsentForRiskyApps === true) {
+    return { result: 'fail', note: legacy ? 'Any user can approve any app to read company data without an administrator. Change user consent to verified publishers with low-risk permissions, or turn it off, in Entra ID, Enterprise applications, Consent and permissions' : 'Users can approve apps Microsoft rates as risky. Turn this off in Entra ID, Enterprise applications, Consent and permissions' };
+  }
+  if (!assigned.length) return { result: 'pass', note: 'Users cannot approve apps themselves. An administrator reviews every request' };
+  return { result: 'pass', note: 'Users can only approve apps from verified publishers with low-risk permissions' };
+}
+function externalCollabResult(authz) {
+  if (!authz || typeof authz !== 'object') return { result: 'manual', note: 'The guest access settings could not be read. Check Entra ID, External Identities, External collaboration settings.' };
+  var MEMBER = 'a0b1b346-4d3e-4e8b-98f8-753987be4970';
+  if (String(authz.guestUserRoleId || '').toLowerCase() === MEMBER) {
+    return { result: 'fail', note: 'Guests have the same directory access as staff and can list all users and groups. Set guest access to limited or restricted in Entra ID, External Identities, External collaboration settings' };
+  }
+  if (authz.allowInvitesFrom === 'everyone') {
+    return { result: 'review', note: 'Anyone, including guests, can invite more guests. Limit invitations to admins and the Guest Inviter role in Entra ID, External Identities, External collaboration settings' };
+  }
+  return { result: 'pass', note: 'Guest access is limited and guest invitations are restricted' };
+}
+function caLocationResult(policies) {
+  var enabled = (policies || []).filter(function (p) { return p && p.state === 'enabled'; });
+  var uses = enabled.filter(function (p) {
+    var l = p.conditions && p.conditions.locations;
+    if (!l) return false;
+    var inc = l.includeLocations || [], exc = l.excludeLocations || [];
+    return inc.some(function (x) { return x !== 'All'; }) || (inc.indexOf('All') > -1 && exc.length > 0);
+  });
+  if (uses.length) return { result: 'pass', note: 'A Conditional Access policy uses named or trusted locations' };
+  return { result: 'review', note: 'No Conditional Access policy uses named or trusted locations. If you restrict sign-ins by country or office network, add a location condition. If not, record why it is not needed' };
 }
 
 /* Insider risk (1.264.0): mirrors lib.js caInsiderRiskResult() exactly
@@ -248,7 +295,7 @@ const SCORED_CHECK_IDS = [
   'mfa-all', 'mfa-priv', 'legacy', 'admins', 'pim', 'guests', 'riskyusers', 'access-review',
   'device', 'compliance-policy', 'patch', 'wdac', 'macro', 'riskyapps', 'dlp', 'encryption',
   'logging', 'alerts', 'training',
-  'ca-device', 'ca-risk', 'ca-sif', 'ca-tou', 'ca-cas', 'ca-insider', 'oauth-consent', 'leaver', 'sod',
+  'ca-device', 'ca-risk', 'ca-sif', 'ca-tou', 'ca-cas', 'ca-insider', 'ca-location', 'auth-methods', 'user-consent', 'external-collab', 'oauth-consent', 'leaver', 'sod',
   'device-checkin', 'device-config',
   'backup', 'bcp', 'supplier', 'policy', 'audit-review', 'incident-lessons',
   'xdr-incidents', 'privacy-srr', 'lifecycle-workflows',
@@ -286,6 +333,10 @@ const CHECK_LABELS = {
   'ca-tou': 'Terms of Use required at sign-in',
   'ca-cas': 'Cloud app usage governed by Defender for Cloud Apps session control',
   'ca-insider': 'Insider risk acted on by Conditional Access (Adaptive Protection)',
+  'ca-location': 'Conditional Access uses named or trusted locations',
+  'auth-methods': 'Strong sign-in methods on, text and voice codes off',
+  'user-consent': 'Users cannot approve risky apps themselves',
+  'external-collab': 'Guest access limited and invitations restricted',
   'oauth-consent': 'No high-privilege app grant consented by an end user',
   'leaver': 'Departed accounts fully offboarded',
   'sod': 'No Privileged Role Administrator holds another directory role',
@@ -791,8 +842,22 @@ async function runPostureChecks(g, gAll, settings) {
         : 'No Conditional Access policy applies Defender for Cloud Apps session control — confirm cloud service adoption is governed another way (e.g. a supplier-review gate, or Defender for Cloud Apps discovery run separately)');
     const caInsider = caInsiderRiskResult(policies, hasLicencePlan(licencePlans, ['INSIDER_RISK_MANAGEMENT', 'INSIDER_RISK']));
     set('ca-insider', caInsider.result, caInsider.note);
+    const caLoc = caLocationResult(policies);
+    set('ca-location', caLoc.result, caLoc.note);
     const sdAdvice = securityDefaultsAdvice(enabled.length, securityDefaultsOn);
     if (sdAdvice) { set('mfa-all', results['mfa-all'], notes['mfa-all'] + sdAdvice); set('legacy', results['legacy'], notes['legacy'] + sdAdvice); }
+  }
+
+  /* 1.265.0 batch A: tenant sign-in and guest settings (Policy.Read.All). */
+  try { const am = authMethodsResult(await g('/policies/authenticationMethodsPolicy')); set('auth-methods', am.result, am.note); }
+  catch (e) { set('auth-methods', 'manual', 'Could not read the sign-in methods policy: ' + e.message); }
+  try {
+    const authz = await g('/policies/authorizationPolicy');
+    const uc = userConsentResult(authz); set('user-consent', uc.result, uc.note);
+    const ec = externalCollabResult(authz); set('external-collab', ec.result, ec.note);
+  } catch (e) {
+    set('user-consent', 'manual', 'Could not read the tenant authorization policy: ' + e.message);
+    set('external-collab', 'manual', 'Could not read the tenant authorization policy: ' + e.message);
   }
 
   try {
@@ -2974,7 +3039,7 @@ module.exports.__test = {
   digestDue, buildDigestHtml, digestNextStep, esc, daysBetween, computeScore, DIGEST_FREQ_DAYS, htmlToTeamsText, runGovernanceSweep,
   configureTeams, buildTeamsCard, buildDigestTeamsCard, checkpointLink, notifyTeams, sendDigest, announceTeamsConnection, recordTeamsStatus, teamsUrlFingerprint,
   configureSlack, slackWebhookOk, slackText, buildSlackMessage, buildDigestSlackMessage, notifySlack, announceSlackConnection, recordSlackStatus,
-  securityDefaultsOverride, securityDefaultsAdvice, caInsiderRiskResult, licencePlanSet, hasLicencePlan, runPostureChecks, runRegisterChecks, readDocumentRegister,
+  securityDefaultsOverride, securityDefaultsAdvice, caInsiderRiskResult, authMethodsResult, userConsentResult, externalCollabResult, caLocationResult, licencePlanSet, hasLicencePlan, runPostureChecks, runRegisterChecks, readDocumentRegister,
   backupCheckResult, bcpCheckResult, supplierCheckResult, policyCheckResult, independentReviewResult, incidentLessonsResult,
   recurringActivityState, documentRegisterSummary, documentReviewState,
   SCORED_CHECK_IDS, REGISTER_CHECK_IDS, CHECK_LABELS, buildEvidenceLink, EVIDENCE_PAGE_URL, isDowngrade, keyChanges, gCapped, PRIV_ROLE_ACTIVITY_EXCLUDE,

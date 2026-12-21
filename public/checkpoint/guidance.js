@@ -179,7 +179,7 @@ window.GUIDANCE = {
     evidence: "The exported Conditional Access policy set, the tenant's user-consent settings, an access-review record, and Checkpoint's own MFA/legacy-authentication/ca-device/ca-risk/oauth-consent scan results.",
     link: "https://entra.microsoft.com",
     path: "Identity → Protection → Conditional Access → Policies",
-    checks: ["mfa-all", "legacy", "ca-device", "ca-risk", "oauth-consent", "priv-role-changes", "aws-user-mfa"]
+    checks: ["mfa-all", "legacy", "ca-device", "ca-risk", "oauth-consent", "priv-role-changes", "aws-user-mfa", "user-consent", "external-collab"]
   },
   'A.5.16': {
     how: "Use Entra ID as the single identity source for every system that supports it — no local or shadow accounts — with one identity per person, deactivated promptly on departure. Keep guest accounts to a genuine business need and review them periodically, and where Entra ID Governance is licensed, automate joiner/leaver processing with Lifecycle Workflows rather than relying on someone remembering; Checkpoint's guest-count check flags guest drift and its lifecycle-workflows check confirms that automation is actually configured and enabled. Where the automation was never there or did not fire, dormant-accounts is the backstop: it reads per-account sign-in activity and lists ENABLED accounts nobody has used in your review window — the offboarding that was never started, rather than the one that was left half-finished. Break-glass accounts legitimately appear in that list, so record which of yours are deliberate.",
@@ -192,7 +192,7 @@ window.GUIDANCE = {
     how: "Enforce a real authentication policy through Entra — a sensible password policy or, better, passwordless/FIDO2 where feasible, banned-password lists, and MFA as the actual control rather than password complexity alone. Never share credentials for any account; use PIM or a password vault where an account genuinely must be shared. Where AWS is in scope, IAM access keys are the equivalent long-lived credential — Checkpoint checks they're rotated within policy. Checkpoint's mfa-registration check reads the authentication methods registration report directly and reports who is actually MFA-CAPABLE — distinct from the mfa-all check, which reads what Conditional Access requires. A tenant where the two disagree has users covered by a policy they cannot satisfy, and what usually follows is an exclusion group that quietly undoes it. App registrations hold credentials too: Checkpoint's app-credentials check lists secrets and certificates about to expire, and client secrets valid for more than two years.",
     evidence: "The Entra authentication methods policy configuration, and Checkpoint's mfa-registration result as the MFA registration/coverage report itself.",
     link: "https://entra.microsoft.com",
-    checks: ["aws-key-age", "mfa-registration", "gh-secret-scanning", "gh-secret-alerts", "app-credentials", "password-expiry", "sspr"]
+    checks: ["aws-key-age", "mfa-registration", "gh-secret-scanning", "gh-secret-alerts", "app-credentials", "password-expiry", "sspr", "auth-methods"]
   },
   'A.5.18': {
     how: "Grant access through group-based role assignment rather than one-off individual grants, require approval for privileged role activation through Entra PIM, and run a periodic access review to catch rights that should have been revoked but weren't. Checkpoint's PIM check verifies privileged roles are held as eligible assignments, not standing access; its access-review check confirms at least one Entra Access Review is actually configured to run that periodic check, though not that a cycle has recently completed. Between reviews, priv-role-changes reads the Entra directory audit log and reports every privileged role change in your window — who granted what, to whom, and when — so a role added the day after a review completed does not sit unnoticed until the next one. Self-service PIM activations are excluded from that list, since a user elevating into a role they are already eligible for is the control working rather than a change to who holds what. dormant-accounts closes the review from the other end: access rights that should have been removed and were not show up as enabled accounts nobody has signed into, which is what a periodic review is looking for between cycles.",
@@ -204,7 +204,7 @@ window.GUIDANCE = {
     how: "Keep a supplier risk register recording what data each supplier can access and their own security posture — Checkpoint's Supplier register is built for exactly this — and require a security review before onboarding any supplier that touches your data. Set a minimum security bar in the supplier contract itself, not just in your own process.",
     evidence: "The supplier risk register with data-access classification recorded, and a pre-onboarding security review for a sample supplier.",
     link: "https://purview.microsoft.com",
-    checks: ["supplier"]
+    checks: ["supplier", "external-collab"]
   },
   'A.5.20': {
     how: "Include specific security clauses in supplier agreements — data handling, breach notification timeframes, right-to-audit, subcontractor disclosure — rather than a generic confidentiality clause. Use a standard security schedule template so this doesn't get negotiated away deal by deal.",
@@ -467,7 +467,7 @@ window.GUIDANCE = {
     evidence: "The Entra PIM configuration, current Global Administrator membership, the Conditional Access policy enforcing sign-in frequency for privileged roles, and Checkpoint's admins/PIM/ca-sif/access-review scan results.",
     link: "https://entra.microsoft.com",
     path: "Identity → Roles & admins → Roles & admins (Global Administrator)",
-    checks: ["mfa-priv", "admins", "pim", "ca-sif", "access-review", "aws-root-mfa", "break-glass"]
+    checks: ["mfa-priv", "admins", "pim", "ca-sif", "access-review", "aws-root-mfa", "break-glass", "user-consent"]
   },
   'A.8.3': {
     how: "Restrict access to information based on the access-control policy actually enforced through Entra and application-level permissions (SharePoint site permissions, Teams membership) — not a written rule that isn't backed by a technical control. Review third-party app access regularly since an over-permissioned OAuth grant is a common way this control quietly fails, restrict end-user consent so a high-privilege scope requires admin approval rather than a user's own click-through, and keep the tenant's default SharePoint/OneDrive external sharing setting no more permissive than intended — an anyone-with-a-link default silently overrides careful per-site permissions.",
@@ -486,7 +486,7 @@ window.GUIDANCE = {
     evidence: "The Conditional Access policy set enforcing MFA, blocking legacy auth, acting on sign-in/user risk and bounding privileged session lifetime, Checkpoint's mfa-all/mfa-priv/legacy/ca-risk/ca-sif scan results, and the legacy-auth-observed result showing the sign-in log agrees with the policy.",
     link: "https://entra.microsoft.com",
     path: "Identity → Protection → Conditional Access → Policies",
-    checks: ["mfa-all", "mfa-priv", "mfa-registration", "legacy", "legacy-auth-observed", "ca-risk", "ca-sif", "aws-root-mfa", "aws-user-mfa", "gh-org-2fa"]
+    checks: ["mfa-all", "mfa-priv", "mfa-registration", "legacy", "legacy-auth-observed", "ca-risk", "ca-sif", "aws-root-mfa", "aws-user-mfa", "gh-org-2fa", "auth-methods"]
   },
   'A.8.6': {
     how: "Monitor capacity for systems you're directly responsible for (on-premises servers, Azure resources) with alerting before thresholds are hit, and plan ahead for growth. For fully cloud-hosted Microsoft 365 services, capacity management is largely Microsoft's responsibility — document that scoping decision.",
@@ -580,7 +580,7 @@ window.GUIDANCE = {
     how: "Protect network boundaries and internal segments appropriate to your architecture — for a Microsoft 365-centric SME this is largely Conditional Access acting as the real network boundary (identity as the new perimeter), supplemented by Azure Network Security Groups for any Azure-hosted infrastructure. Where AWS is in scope, a security group exposing an administrative port (SSH, RDP, a database port) to the whole internet is exactly this control failing — Checkpoint's aws-sg-open check reads this directly.",
     evidence: "The Conditional Access policy set and, where applicable, Azure NSG configuration, plus Checkpoint's aws-sg-open scan result where AWS is in scope.",
     link: "https://entra.microsoft.com",
-    checks: ["aws-sg-open", "email-spf", "email-dmarc"]
+    checks: ["aws-sg-open", "email-spf", "email-dmarc", "ca-location"]
   },
   'A.8.21': {
     how: "Secure network services with appropriate authentication and encryption (no anonymous or unencrypted service access), and review exposed network services periodically for anything that shouldn't still be reachable. An AWS security group open to the internet on a database or remote-administration port is the same finding as an unsecured network service — Checkpoint's aws-sg-open check covers both A.8.20 and this control together.",

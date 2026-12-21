@@ -1304,6 +1304,53 @@
     return { result: 'manual', note: 'No Conditional Access policy responds to insider risk levels. Microsoft Purview Insider Risk Management with Adaptive Protection needs Microsoft 365 E5 or E5 Compliance; set it up there, then add a Conditional Access policy for elevated insider risk' };
   }
 
+
+  /* 1.265.0 batch A: four Entra settings read with Policy.Read.All, no new
+     permission. Duplicated exactly in azure/PostureMonitor/index.js
+     (test/entra-settings-1265.test.mjs compares them). */
+  function authMethodsResult(policy) {
+    var cfgs = policy && policy.authenticationMethodConfigurations;
+    if (!Array.isArray(cfgs)) return { result: 'manual', note: 'The sign-in methods policy could not be read. Check Entra ID, Protection, Authentication methods.' };
+    var on = function (id) { return cfgs.some(function (c) { return c && String(c.id).toLowerCase() === id.toLowerCase() && c.state === 'enabled'; }); };
+    var strong = ['Fido2', 'MicrosoftAuthenticator', 'X509Certificate'].filter(on);
+    var weak = ['Sms', 'Voice'].filter(on);
+    if (!strong.length) return { result: 'review', note: 'No phishing-resistant or app-based sign-in method is enabled (passkeys, Microsoft Authenticator or certificates). Turn on at least one in Entra ID, Protection, Authentication methods' };
+    if (weak.length) return { result: 'review', note: 'Strong sign-in methods are enabled (' + strong.join(', ') + '), but ' + weak.join(' and ') + ' is still allowed. Text and voice codes can be intercepted. Turn them off once staff are registered for the app' };
+    return { result: 'pass', note: 'Strong sign-in methods are enabled (' + strong.join(', ') + ') and text and voice codes are off' };
+  }
+  function userConsentResult(authz) {
+    if (!authz || typeof authz !== 'object') return { result: 'manual', note: 'The user consent settings could not be read. Check Entra ID, Enterprise applications, Consent and permissions.' };
+    var assigned = (authz.defaultUserRolePermissions && authz.defaultUserRolePermissions.permissionGrantPoliciesAssigned) || [];
+    var legacy = assigned.some(function (p) { return /microsoft-user-default-legacy/i.test(p); });
+    if (legacy || authz.allowUserConsentForRiskyApps === true) {
+      return { result: 'fail', note: legacy ? 'Any user can approve any app to read company data without an administrator. Change user consent to verified publishers with low-risk permissions, or turn it off, in Entra ID, Enterprise applications, Consent and permissions' : 'Users can approve apps Microsoft rates as risky. Turn this off in Entra ID, Enterprise applications, Consent and permissions' };
+    }
+    if (!assigned.length) return { result: 'pass', note: 'Users cannot approve apps themselves. An administrator reviews every request' };
+    return { result: 'pass', note: 'Users can only approve apps from verified publishers with low-risk permissions' };
+  }
+  function externalCollabResult(authz) {
+    if (!authz || typeof authz !== 'object') return { result: 'manual', note: 'The guest access settings could not be read. Check Entra ID, External Identities, External collaboration settings.' };
+    var MEMBER = 'a0b1b346-4d3e-4e8b-98f8-753987be4970';
+    if (String(authz.guestUserRoleId || '').toLowerCase() === MEMBER) {
+      return { result: 'fail', note: 'Guests have the same directory access as staff and can list all users and groups. Set guest access to limited or restricted in Entra ID, External Identities, External collaboration settings' };
+    }
+    if (authz.allowInvitesFrom === 'everyone') {
+      return { result: 'review', note: 'Anyone, including guests, can invite more guests. Limit invitations to admins and the Guest Inviter role in Entra ID, External Identities, External collaboration settings' };
+    }
+    return { result: 'pass', note: 'Guest access is limited and guest invitations are restricted' };
+  }
+  function caLocationResult(policies) {
+    var enabled = (policies || []).filter(function (p) { return p && p.state === 'enabled'; });
+    var uses = enabled.filter(function (p) {
+      var l = p.conditions && p.conditions.locations;
+      if (!l) return false;
+      var inc = l.includeLocations || [], exc = l.excludeLocations || [];
+      return inc.some(function (x) { return x !== 'All'; }) || (inc.indexOf('All') > -1 && exc.length > 0);
+    });
+    if (uses.length) return { result: 'pass', note: 'A Conditional Access policy uses named or trusted locations' };
+    return { result: 'review', note: 'No Conditional Access policy uses named or trusted locations. If you restrict sign-ins by country or office network, add a location condition. If not, record why it is not needed' };
+  }
+
   /* oauthConsentRiskResult() mines a field the 'riskyapps' check already
      fetches and selects — oauth2PermissionGrants' consentType — but has
      never scored on. riskyapps treats every high-privilege grant the
@@ -4920,6 +4967,7 @@
       'ca-tou': { result: 'manual', note: p1 },
       'ca-cas': { result: 'manual', note: p1 },
       'ca-insider': { result: 'manual', note: p1 },
+      'ca-location': { result: 'manual', note: p1 },
       'ca-risk': { result: 'manual', note: hasP1 === true ? p1 : 'Risk-based Conditional Access needs Entra ID P1 (Conditional Access policies) and Entra ID P2 (Identity Protection). This tenant has no policies and relies on Security defaults.' }
     };
   }
@@ -18997,6 +19045,7 @@
     themeModeOf: themeModeOf, themeModeIsLight: themeModeIsLight, menuLayoutOf: menuLayoutOf, areaTabs: areaTabs,
     ringArcs: ringArcs, readinessParts: readinessParts, scoreSparkline: scoreSparkline, riskGrid: riskGrid, upcomingTimeline: upcomingTimeline, clientHealthBars: clientHealthBars,
     ownerConsoleMode: ownerConsoleMode, ismsTransferQuestionStale: ismsTransferQuestionStale, buildMspDemoPortfolio: buildMspDemoPortfolio, MSP_DEMO_CLIENTS: MSP_DEMO_CLIENTS,
+    authMethodsResult: authMethodsResult, userConsentResult: userConsentResult, externalCollabResult: externalCollabResult, caLocationResult: caLocationResult,
     band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, newRiskPlan: newRiskPlan, NEW_RISK_ACTION_NEEDED: NEW_RISK_ACTION_NEEDED, riskLibrary: riskLibrary, libraryRiskDraft: libraryRiskDraft, registerSizeNote: registerSizeNote, riskPlanGaps: riskPlanGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, caInsiderRiskResult: caInsiderRiskResult, oauthConsentRiskResult: oauthConsentRiskResult, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, SOA_NOTE_HELP: SOA_NOTE_HELP, tidySoaNote: tidySoaNote, checkSignalSource: checkSignalSource, dispositionHeadline: dispositionHeadline, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
     suggestVendorCriticality: suggestVendorCriticality, parseMapTokens: parseMapTokens,
     sharedEvidenceClosure: sharedEvidenceClosure, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,

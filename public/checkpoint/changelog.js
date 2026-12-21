@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.266.0',
+    date: '2026-12-21',
+    entries: [
+      'Four new Microsoft checks, with no new permission: strong sign-in methods (passkeys, Authenticator or certificates on, text and voice codes off), whether users can approve apps themselves, whether guest access and guest invitations are limited, and whether Conditional Access uses named or trusted locations. Each one says exactly where to change it in Entra ID. If the scan cannot read a setting, the check is Manual, never a failure.'
+    ]
+  },
+  {
     version: '1.265.0',
     date: '2026-12-21',
     entries: [
