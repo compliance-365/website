@@ -21,7 +21,7 @@ test('no policies and Security defaults on: MFA and legacy pass, P1-only checks 
   assert.equal(o['legacy'].result, 'pass');
   assert.equal(o['mfa-priv'].result, 'review');
   assert.equal(o['ca-risk'].result, 'manual');
-  for (const id of ['ca-device', 'ca-sif', 'ca-tou', 'ca-cas']) {
+  for (const id of ['ca-device', 'ca-sif', 'ca-tou', 'ca-cas', 'ca-insider']) {
     assert.equal(o[id].result, 'manual');
     assert.match(o[id].note, /Entra ID P1/);
   }

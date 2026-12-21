@@ -797,6 +797,7 @@ window.Graph = (function () {
       set('ca-sif', 'manual', capabilities.conditionalAccess.note);
       set('ca-tou', 'manual', capabilities.conditionalAccess.note);
       set('ca-cas', 'manual', capabilities.conditionalAccess.note);
+      set('ca-insider', 'manual', capabilities.conditionalAccess.note);
     } else {
       try {
         policies = (await g('/identity/conditionalAccess/policies')).value || [];
@@ -886,6 +887,12 @@ window.Graph = (function () {
       raw['ca-cas'] = { conditionalAccessPolicies: policies };
       var caCas = window.CheckpointLib.caCloudAppSecurityResult(policies);
       set('ca-cas', caCas.result, caCas.note);
+
+      /* ca-insider (A.8.16) reads insiderRiskLevels off the same policy
+         array. No new call, no new scope. */
+      raw['ca-insider'] = { conditionalAccessPolicies: policies };
+      var caInsider = window.CheckpointLib.caInsiderRiskResult(policies);
+      set('ca-insider', caInsider.result, caInsider.note);
       var sdAdvice = window.CheckpointLib.securityDefaultsAdvice(policies.length, securityDefaultsOn);
       if (sdAdvice) { set('mfa-all', results['mfa-all'], notes['mfa-all'] + sdAdvice); set('legacy', results['legacy'], notes['legacy'] + sdAdvice); }
     }

@@ -737,6 +737,7 @@ window.CHECK_DEFS = [
   { id: 'ca-sif',     area: 'Identity', label: 'Sign-in frequency enforced for privileged roles', tpl: 'ca-sif', scored: true, requiresCapability: 'conditionalAccess' },
   { id: 'ca-tou',     area: 'Identity', label: 'Terms of Use required at sign-in',             tpl: 'ca-tou',    scored: true, requiresCapability: 'conditionalAccess' },
   { id: 'ca-cas',     area: 'Identity', label: 'Cloud app usage governed by Defender for Cloud Apps session control', tpl: 'ca-cas', scored: true, requiresCapability: 'conditionalAccess' },
+  { id: 'ca-insider', area: 'Identity', label: 'Insider risk acted on by Conditional Access (Adaptive Protection)', tpl: 'ca-insider', scored: true, requiresCapability: 'conditionalAccess' },
   { id: 'admins',     area: 'Identity', label: 'Global admin count within threshold',          tpl: 'admins',    scored: true },
   { id: 'pim',        area: 'Identity', label: 'Privileged roles use eligible (PIM) assignment', tpl: 'pim',     scored: true, requiresCapability: 'pim' },
   { id: 'guests',     area: 'Identity', label: 'External guest user count within threshold',   tpl: null,        scored: true },
@@ -1405,6 +1406,7 @@ window.CHECK_CONTROLS = {
   'ca-sif': ['A.8.2', 'A.8.5'],
   'ca-tou': ['A.5.10'],
   'ca-cas': ['A.5.23'],
+  'ca-insider': ['A.8.16', 'A.8.12'],
   /* Email authentication is information transfer (A.5.14), not network
      security: A.8.20 was mapped here until 1.246.0, so two passing email
      checks suggested A.8.20 Implemented (MineGuard, 6 Dec 2026). */
@@ -1764,7 +1766,7 @@ window.DemoStore = (function () {
      real regressions rather than mixed in with them. */
   function demoResults() {
     var now = {
-        'mfa-all': 'pass', 'mfa-priv': 'review', 'legacy': 'fail', 'legacy-auth-observed': 'fail', 'priv-role-changes': 'review', 'dormant-accounts': 'fail', 'mfa-registration': 'review', 'ca-device': 'review', 'ca-risk': 'fail', 'ca-sif': 'fail', 'ca-tou': 'review', 'ca-cas': 'review', 'admins': 'review', 'pim': 'fail', 'guests': 'pass', 'riskyusers': 'review', 'access-review': 'fail', 'leaver': 'fail', 'lifecycle-workflows': 'review',
+        'mfa-all': 'pass', 'mfa-priv': 'review', 'legacy': 'fail', 'legacy-auth-observed': 'fail', 'priv-role-changes': 'review', 'dormant-accounts': 'fail', 'mfa-registration': 'review', 'ca-device': 'review', 'ca-risk': 'fail', 'ca-sif': 'fail', 'ca-tou': 'review', 'ca-cas': 'review', 'ca-insider': 'pass', 'admins': 'review', 'pim': 'fail', 'guests': 'pass', 'riskyusers': 'review', 'access-review': 'fail', 'leaver': 'fail', 'lifecycle-workflows': 'review',
         'device': 'pass', 'compliance-policy': 'pass', 'device-checkin': 'review', 'device-config': 'pass', 'patch': 'review', 'patch-apps': 'review', 'patch-os': 'review', 'asr': 'review', 'device-encryption': 'review', 'device-jailbroken': 'fail',
         'wdac': 'fail', 'macro': 'pass', 'riskyapps': 'review', 'oauth-consent': 'review', 'labels': 'review', 'dlp': 'review', 'encryption': 'manual', 'sharing': 'fail',
         'logging': 'pass', 'alerts': 'review', 'xdr-incidents': 'fail', 'edr-coverage': 'review', 'phish-sim': 'pass',

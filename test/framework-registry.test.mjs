@@ -693,12 +693,15 @@ describe('CHECK_DEFS — posture-check definitions', () => {
     // connects Azure in Integrations (requiresCapability 'azure', like
     // the AWS and GitHub collectors), so the 60 every tenant runs is
     // unchanged.
-    assert.equal(CHECK_DEFS.length, 81);
+    // 81 -> 82 with 'ca-insider' (1.264.0, A.8.16): reads the
+    // insiderRiskLevels condition off the same Conditional Access policy
+    // array. No new call, no new scope.
+    assert.equal(CHECK_DEFS.length, 82);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'azure').length, 1);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'aws').length, 10);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'github').length, 8);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresModule === 'iso42001').length, 2);
-    assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability !== 'aws' && c.requiresCapability !== 'github' && c.requiresCapability !== 'azure' && !c.requiresModule).length, 60);
+    assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability !== 'aws' && c.requiresCapability !== 'github' && c.requiresCapability !== 'azure' && !c.requiresModule).length, 61);
   });
 
   test('every AWS check id is namespaced, so it can never collide with a Microsoft check', () => {

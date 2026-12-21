@@ -559,6 +559,10 @@ function showModal(opts) {
       risk: { title: 'Cloud service adoption is not technically governed at sign-in', cat: 'Data', cia: ['C'], L: 2, I: 3, controls: ['A.5.23'] },
       actions: [{ t: 'Confirm how cloud service adoption is governed, or add a Conditional Access policy applying Defender for Cloud Apps session control', pr: 'Medium', days: 45, control: 'A.5.23' }]
     },
+    'ca-insider': {
+      risk: { title: 'Staff showing risky insider behaviour are not automatically restricted', cat: 'People', cia: ['C', 'I'], L: 2, I: 4, controls: ['A.8.16', 'A.8.12'] },
+      actions: [{ t: 'Confirm how insider risk is monitored, or turn on Microsoft Purview Insider Risk Management with Adaptive Protection and a Conditional Access policy for elevated insider risk', pr: 'Medium', days: 45, control: 'A.8.16' }]
+    },
     'email-spf': {
       risk: { title: 'Anyone can send email that appears to come from our domain', cat: 'Data', cia: ['I'], L: 3, I: 4, controls: ['A.5.14', 'A.8.20'] },
       actions: [{ t: 'Publish one SPF record per domain listing every service that sends our mail, ending in -all (or ~all while testing)', pr: 'High', days: 14, control: 'A.5.14' }]

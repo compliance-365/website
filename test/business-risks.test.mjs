@@ -47,8 +47,9 @@ describe('the business risk catalogue', () => {
     assert.equal(Lib.businessRiskKeyFor('ai-risk-abc123'), 'biz-ai');
     assert.equal(Lib.businessRiskKeyFor('something-new'), null);
   });
-  test('a full demo scan\'s findings become 12 business risks, not 40', () => {
-    assert.equal(Lib.groupProposals(Object.keys(TPL), TPL, []).length, 12);
+  // 12 -> 13 in 1.264.0: 'ca-insider' maps to the insider-threat business risk.
+  test('a full demo scan\'s findings become 13 business risks, not 40', () => {
+    assert.equal(Lib.groupProposals(Object.keys(TPL), TPL, []).length, 13);
   });
 });
 
