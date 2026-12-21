@@ -14,3 +14,20 @@ test('WebSite structured data names the site "Compliance365" with alternate name
 test('og:site_name is Compliance365', () => {
   assert.match(src, /og:site_name" content="Compliance365"/);
 });
+
+// Only a certification body certifies. Titles must say we consult or help
+// you get certified, not that the page is "X Certification | Brand".
+import { readdirSync, statSync } from 'node:fs';
+function walk(d) { return readdirSync(d).flatMap(f => { const p = d + '/' + f; return statSync(p).isDirectory() ? walk(p) : [p]; }); }
+test('no bare "X Certification" page titles on service and location pages', () => {
+  const files = [...walk('src/pages/services'), ...walk('src/pages/locations')].filter(f => f.endsWith('.astro'));
+  for (const f of files) {
+    const s = readFileSync(f, 'utf8');
+    const t = (s.match(/const pageTitle = '([^']+)'/) || s.match(/\btitle="([^"]+)"/) || [])[1];
+    if (!t) continue;
+    assert.doesNotMatch(t, /Certification (Australia|Brisbane|Sydney|Melbourne|Perth|Adelaide|Canberra)\b(?! Consulting)/, `${f}: ${t}`);
+    assert.doesNotMatch(t, /: Certification\b/, `${f}: ${t}`);
+    assert.doesNotMatch(t, /Certification \|/, `${f}: ${t}`);
+    assert.ok(t.length <= 65, `${f}: ${t.length}`);
+  }
+});
