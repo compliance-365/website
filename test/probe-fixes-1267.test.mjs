@@ -36,3 +36,9 @@ test('the sensitivity label reads send no query options (1.269.0: the gateway an
   const g = readFileSync(new URL('../public/checkpoint/graph.js', import.meta.url), 'utf8');
   assert.doesNotMatch(g, /informationProtection\/sensitivityLabels\?/);
 });
+
+test('a held plan whose probe was refused (401/403) tells the admin to consent the permission (1.272.0)', () => {
+  const g = readFileSync(new URL('../public/checkpoint/graph.js', import.meta.url), 'utf8');
+  assert.match(g, /wasRefused/);
+  assert.match(g, /has not been consented yet/);
+});
