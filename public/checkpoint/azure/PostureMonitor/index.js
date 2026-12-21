@@ -162,6 +162,22 @@ function mdiHealthResult(sensors, issues) {
 
 /* 1.271.0: Intune app protection and risky service principals. Duplicated exactly in
    azure/PostureMonitor/index.js (test/e5-batch-c-1271.test.mjs compares them). */
+/* 1.274.0: Secure Score maximum from the control profile (duplicated exactly from lib.js; see test). */
+function secureScoreMaxByName(profiles) {
+  var out = {};
+  (profiles || []).forEach(function (p) { if (p && p.id && typeof p.maxScore === 'number' && p.maxScore > 0) out[String(p.id).toLowerCase()] = p.maxScore; });
+  return out;
+}
+function secureScoreHitsPct(hits, maxByName) {
+  var known = 0, sum = 0;
+  (hits || []).forEach(function (c) {
+    var max = c.controlMaximumScore || c.maxScore || (maxByName || {})[String(c.controlName || '').toLowerCase()] || 0;
+    if (!max) return;
+    known++;
+    sum += Math.min(1, (typeof c.score === 'number' ? c.score : 0) / max);
+  });
+  return known ? sum / known * 100 : null;
+}
 function appProtectionResult(ios, android) {
   if (!Array.isArray(ios) || !Array.isArray(android)) return { result: 'manual', note: 'App protection policies could not be read. Check Intune, Apps, App protection policies.' };
   /* 1.274.0: a policy with isAssigned false is assigned to nobody and protects nothing. */
@@ -1154,7 +1170,8 @@ async function runPostureChecks(g, gAll, settings) {
   } catch (e) { set('access-review', notAvailable(e) ? 'manual' : 'review', (notAvailable(e) ? 'Access Reviews are not available (needs Entra ID P2 or Governance): ' : 'Could not read Access Reviews: ') + e.message); }
 
   let ss = null;
-  try { const scores = await g('/security/secureScores?$top=1'); ss = (scores.value || [])[0] || null; } catch (e) { /* handled below */ }
+  let ssMax = {};
+  try { const scores = await g('/security/secureScores?$top=1'); ss = (scores.value || [])[0] || null; try { ssMax = secureScoreMaxByName(await gAll('/security/secureScoreControlProfiles')); } catch (eP) { ssMax = {}; } } catch (e) { /* handled below */ }
   const ssMap = {
     patch: { exact: ['SecurityUpdates'], contains: ['TVM'] },
     macro: { exact: ['OfficeMacros', 'BlockMacros'], contains: ['macro'] },
@@ -1175,7 +1192,8 @@ async function runPostureChecks(g, gAll, settings) {
       return m.contains.some(k => name.toLowerCase().indexOf(k.toLowerCase()) > -1);
     });
     if (!hits.length) { set(id, 'manual', manualNote); return; }
-    const pct = hits.reduce((s, c) => { const max = c.controlMaximumScore || c.maxScore || 0; const cur = typeof c.score === 'number' ? c.score : 0; return s + (max ? cur / max : 0); }, 0) / hits.length * 100;
+    const pct = secureScoreHitsPct(hits, ssMax);
+    if (pct === null) { set(id, 'manual', manualNote + ' (Microsoft did not give the maximum points for the matching Secure Score control)'); return; }
     const matchKind = exactHits.length ? 'exact controlName' : 'best-effort substring';
     set(id, pct >= 85 ? 'pass' : pct >= 45 ? 'review' : 'fail', Math.round(pct) + '% on ' + hits.length + ' related Secure Score control' + (hits.length > 1 ? 's' : '') + ' (' + matchKind + ' match — verify in portal)');
   }
@@ -3116,7 +3134,7 @@ module.exports.__test = {
   digestDue, buildDigestHtml, digestNextStep, esc, daysBetween, computeScore, DIGEST_FREQ_DAYS, htmlToTeamsText, runGovernanceSweep,
   configureTeams, buildTeamsCard, buildDigestTeamsCard, checkpointLink, notifyTeams, sendDigest, announceTeamsConnection, recordTeamsStatus, teamsUrlFingerprint,
   configureSlack, slackWebhookOk, slackText, buildSlackMessage, buildDigestSlackMessage, notifySlack, announceSlackConnection, recordSlackStatus,
-  securityDefaultsOverride, securityDefaultsAdvice, caInsiderRiskResult, ediscoveryResult, appProtectionResult, riskyServicePrincipalResult, mdiHealthResult, authMethodsResult, userConsentResult, externalCollabResult, caLocationResult, licencePlanSet, hasLicencePlan, runPostureChecks, runRegisterChecks, readDocumentRegister,
+  securityDefaultsOverride, securityDefaultsAdvice, caInsiderRiskResult, ediscoveryResult, appProtectionResult, secureScoreMaxByName, secureScoreHitsPct, riskyServicePrincipalResult, mdiHealthResult, authMethodsResult, userConsentResult, externalCollabResult, caLocationResult, licencePlanSet, hasLicencePlan, runPostureChecks, runRegisterChecks, readDocumentRegister,
   backupCheckResult, bcpCheckResult, supplierCheckResult, policyCheckResult, independentReviewResult, incidentLessonsResult,
   recurringActivityState, documentRegisterSummary, documentReviewState,
   SCORED_CHECK_IDS, REGISTER_CHECK_IDS, CHECK_LABELS, buildEvidenceLink, EVIDENCE_PAGE_URL, isDowngrade, keyChanges, gCapped, PRIV_ROLE_ACTIVITY_EXCLUDE,

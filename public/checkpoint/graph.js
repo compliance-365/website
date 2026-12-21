@@ -1448,11 +1448,15 @@ window.Graph = (function () {
     }
 
     /* --- Secure Score driven checks --- */
-    var ss = null;
+    var ss = null, ssMax = {};
     if (capabilities.secureScore.available) {
       try {
         var scores = await g('/security/secureScores?$top=1');
         ss = (scores.value || [])[0] || null;
+        /* 1.274.0: a controlScore carries only the points earned, never the maximum. The
+           maximum is on the control profile (id = controlName). Without it every control
+           looked like 0%, so a passing control showed as Fail. */
+        try { ssMax = window.CheckpointLib.secureScoreMaxByName(await gAll('/security/secureScoreControlProfiles')); } catch (eP) { ssMax = {}; }
       } catch (e) { /* handled below — fromSecureScore() already degrades a null ss to a clean 'manual' with its own specific note per check */ }
     }
     raw['mail-forwarding'] = raw['patch'] = raw['macro'] = raw['logging'] = raw['wdac'] = raw['alerts'] = raw['dlp'] = raw['encryption'] = { secureScore: ss };
@@ -1500,11 +1504,8 @@ window.Graph = (function () {
       });
       /* no confident match at all — say so, don't guess a pass/fail */
       if (!hits.length) { set(id, 'manual', manualNote); return; }
-      var pct = hits.reduce(function (s, c) {
-        var max = c.controlMaximumScore || c.maxScore || 0;
-        var cur = typeof c.score === 'number' ? c.score : 0;
-        return s + (max ? cur / max : 0);
-      }, 0) / hits.length * 100;
+      var pct = window.CheckpointLib.secureScoreHitsPct(hits, ssMax);
+      if (pct === null) { set(id, 'manual', manualNote + ' (Microsoft did not give the maximum points for the matching Secure Score control, so a percentage cannot be worked out)'); return; }
       var matchKind = exactHits.length ? 'exact controlName' : 'best-effort substring';
       set(id, pct >= 85 ? 'pass' : pct >= 45 ? 'review' : 'fail',
         Math.round(pct) + '% on ' + hits.length + ' related Secure Score control' + (hits.length > 1 ? 's' : '') +
@@ -1549,6 +1550,18 @@ window.Graph = (function () {
         var cveRows = Object.keys(byCve).map(function (k) { return byCve[k]; });
         var tvm = window.CheckpointLib.tvmExposureResult(cveRows, patchExploitWindowDays, Date.now());
         raw['patch'] = { source: 'defenderTvm', windowDays: patchExploitWindowDays, summary: tvm, rows: cveRows };
+        /* 1.274.0: no exploitable CVEs is only a Pass if Defender is actually watching devices.
+           With none onboarded the empty result means nothing was measured. */
+        var tvmDevices = null;
+        if (tvm.exploitable === 0) {
+          try {
+            var tvmDev = await hunt('DeviceInfo | where Timestamp > ago(7d) | summarize arg_max(Timestamp, OnboardingStatus) by DeviceId | where OnboardingStatus == "Onboarded" | summarize Devices = count()');
+            tvmDevices = Number((tvmDev[0] || {}).Devices) || 0;
+          } catch (eDev) { tvmDevices = null; }
+        }
+        if (tvm.exploitable === 0 && tvmDevices === 0) {
+          set('patch', 'manual', 'Defender has no onboarded devices to assess, so patch currency was not measured. Verify patching in Intune or onboard devices to Defender');
+        } else
         set('patch', tvm.result, tvm.exploitable === 0
           ? 'No critical or high vulnerabilities with a known exploit on any onboarded device (Defender Vulnerability Management)'
           : tvm.exploitable + ' exploitable critical/high CVE(s) present; ' + tvm.criticalOverdue + ' critical and ' + tvm.highOverdue +

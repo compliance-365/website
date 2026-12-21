@@ -22242,6 +22242,13 @@ function showModal(opts) {
            product the client has not bought is noise. Other manual
            checks (no access, no data yet) still propose as before. */
         if (c.requiresCapability && CAP && CAP[c.requiresCapability] && CAP[c.requiresCapability].status === 'notLicensed') return;
+        /* 1.274.0: a Microsoft check that came back Manual (could not be read, no
+           devices, needs a licence or role) was not measured, so it is not evidence of a
+           gap. It used to propose a risk anyway, rated from a fixed template, which is how
+           a tenant with no devices got Critical laptop risks. Register checks (training,
+           backup, supplier and so on) are Manual because no records exist in Checkpoint,
+           which is a real gap, so they still propose. */
+        if (r === 'manual' && ['training', 'backup', 'bcp', 'supplier', 'policy', 'audit-review', 'incident-lessons', 'phish-sim'].indexOf(c.id) === -1) return;
         if (S.handledTpl.indexOf(c.tpl) > -1) return;
         if (S.proposed.indexOf(c.tpl) > -1) return;
         S.proposed.push(c.tpl);
