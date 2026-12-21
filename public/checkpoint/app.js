@@ -9910,7 +9910,7 @@ function showModal(opts) {
     if (cov) {
       var keys = CAP ? CAPABILITY_KEYS.filter(function (k) { return CAP[k]; }) : [];
       var avail = keys.filter(function (k) { return CAP[k].available; }).length;
-      cov.innerHTML = keys.length ? '<button class="lnk" data-action="App.toggleCoverage" data-id="open">' + avail + ' of ' + keys.length + ' data sources available</button>' + (avail < keys.length ? ' <span style="color:var(--warn)">· ' + (keys.length - avail) + ' missing</span>' : '') : '';
+      cov.innerHTML = keys.length ? '<button class="lnk" data-action="App.toggleCoverage" data-id="open">' + avail + ' of ' + keys.length + ' data sources available</button>' + (avail < keys.length ? ' <span style="color:var(--warn)">· ' + capabilityGapText(keys) + '</span>' : '') : '';
     }
     renderScanFixFirst();
     renderAttackPaths();
@@ -10037,6 +10037,20 @@ function showModal(opts) {
     }).join('') + '</div>';
   }
 
+  /* 1.267.0: says which unavailable data sources are missing a licence or access
+     and which are licensed but not answering yet, instead of one lump. */
+  function capabilityGapText(keys) {
+    var notReady = 0, other = 0;
+    keys.forEach(function (k) {
+      var c = CAP && CAP[k];
+      if (!c || c.available) return;
+      if (c.status === 'notReady') notReady++; else other++;
+    });
+    var parts = [];
+    if (other) parts.push(other + ' need a licence or access');
+    if (notReady) parts.push(notReady + ' licensed, not ready');
+    return parts.join(' · ');
+  }
   function renderScanFixFirst() {
     var el = document.getElementById('scanFixFirst');
     if (!el) return;
@@ -10086,7 +10100,7 @@ function showModal(opts) {
     var have = keys.filter(function (k) { return CAP[k]; });
     var avail = have.filter(function (k) { return CAP[k].available; }).length;
     var sum = document.getElementById('coverageSummary');
-    if (sum) sum.innerHTML = avail + ' of ' + have.length + ' data sources available' + (avail < have.length ? ' · <span style="color:var(--warn)">' + (have.length - avail) + ' need a licence or access</span>' : '');
+    if (sum) sum.innerHTML = avail + ' of ' + have.length + ' data sources available' + (avail < have.length ? ' · <span style="color:var(--warn)">' + capabilityGapText(have) + '</span>' : '');
     el.innerHTML = keys.map(function (k) {
       var c = CAP[k];
       if (!c) return '';

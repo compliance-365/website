@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.267.0',
+    date: '2026-12-21',
+    entries: [
+      'Fixed: the retention labels check sent a query Microsoft does not allow on that address, so it always failed and was blamed on licence timing. The query is fixed, and a rejected query is now reported as a Checkpoint problem, never as a licence answer.',
+      'Fixed: a tenant with sensitivity labels licensed but none published to the signed-in account was shown as "Licensed, not ready". It now reads as available and reports that no labels are published.',
+      'The scan coverage line now separates data sources that need a licence or access from those that are licensed but not answering yet.'
+    ]
+  },
+  {
     version: '1.266.0',
     date: '2026-12-21',
     entries: [
