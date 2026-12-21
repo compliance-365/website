@@ -26,7 +26,7 @@ const QUESTIONS = [
   {
     id: 'isms-scope',
     group: 'isms',
-    label: 'The scope of our information security management system (ISMS) is defined and documented, covering the systems and services that hold Queensland Government information.',
+    eff:'quick', own:'ISMS owner', label: 'The scope of our information security management system (ISMS) is defined and documented, covering the systems and services that hold Queensland Government information.',
     hint: 'IS18 requires an ISMS aligned to ISO 27001. A clear scope is the first thing an agency or assessor will ask for.',
     examples: [
       'Documented ISMS scope with systems, locations and services in and out of scope.',
@@ -37,7 +37,7 @@ const QUESTIONS = [
   {
     id: 'isms-policy',
     group: 'isms',
-    label: 'An information security policy and supporting policies are approved by senior management, communicated to staff and reviewed at least annually.',
+    eff:'quick', own:'ISMS owner', label: 'An information security policy and supporting policies are approved by senior management, communicated to staff and reviewed at least annually.',
     hint: 'Approved, current policies are the backbone of the ISMS and the first evidence requested.',
     examples: [
       'Signed or approved information security policy.',
@@ -48,7 +48,7 @@ const QUESTIONS = [
   {
     id: 'isms-risk',
     group: 'isms',
-    label: 'We use a documented information security risk assessment method and keep a current risk register with owners and treatments.',
+    eff:'some', own:'ISMS owner', label: 'We use a documented information security risk assessment method and keep a current risk register with owners and treatments.',
     hint: 'Risk management drives which controls you apply and is central to an ISO 27001-aligned ISMS.',
     examples: [
       'Documented risk assessment methodology.',
@@ -59,7 +59,7 @@ const QUESTIONS = [
   {
     id: 'isms-soa',
     group: 'isms',
-    label: 'A Statement of Applicability records which controls apply, why, and how each is implemented.',
+    eff:'some', own:'ISMS owner', label: 'A Statement of Applicability records which controls apply, why, and how each is implemented.',
     hint: 'The Statement of Applicability shows an assessor or agency exactly how each control is handled.',
     examples: [
       'Statement of Applicability against ISO 27001 Annex A.',
@@ -70,7 +70,7 @@ const QUESTIONS = [
   {
     id: 'isms-review',
     group: 'isms',
-    label: 'Management reviews the ISMS at least once a year, and an internal audit has been carried out in the last 12 months.',
+    eff:'some', own:'Internal auditor and sponsor', label: 'Management reviews the ISMS at least once a year, and an internal audit has been carried out in the last 12 months.',
     hint: 'Management review and internal audit prove the ISMS is operating, not just documented.',
     examples: [
       'Minutes of the most recent management review.',
@@ -136,7 +136,7 @@ const QUESTIONS = [
   {
     id: 'class-scheme',
     group: 'class',
-    label: 'We have adopted the Queensland Government Information Security Classification Framework (QGISCF), and know which information we hold at OFFICIAL, SENSITIVE or PROTECTED.',
+    eff:'some', own:'ISMS owner', label: 'We have adopted the Queensland Government Information Security Classification Framework (QGISCF), and know which information we hold at OFFICIAL, SENSITIVE or PROTECTED.',
     hint: 'Classification determines the handling controls IS18 expects, so it needs to be settled early.',
     examples: [
       'Information asset register with classifications.',
@@ -147,7 +147,7 @@ const QUESTIONS = [
   {
     id: 'class-label',
     group: 'class',
-    label: 'Documents and emails are labelled with their classification, and staff know how to apply labels.',
+    eff:'some', own:'IT lead', label: 'Documents and emails are labelled with their classification, and staff know how to apply labels.',
     hint: 'Labels make classification visible and enforceable, for example through Microsoft Purview sensitivity labels.',
     examples: [
       'Sensitivity labels published to staff.',
@@ -158,7 +158,7 @@ const QUESTIONS = [
   {
     id: 'class-handle',
     group: 'class',
-    label: 'Handling rules are enforced for SENSITIVE and PROTECTED information, including sharing, storage and transfer controls.',
+    eff:'some', own:'IT lead', label: 'Handling rules are enforced for SENSITIVE and PROTECTED information, including sharing, storage and transfer controls.',
     hint: 'Handling controls such as data loss prevention and external sharing limits are what stop classified information leaking.',
     examples: [
       'External sharing restrictions for labelled content.',
@@ -169,7 +169,7 @@ const QUESTIONS = [
   {
     id: 'inc-plan',
     group: 'inc',
-    label: 'An incident response plan defines roles, escalation and when to report to the Queensland Government Cyber Security Unit.',
+    eff:'some', own:'Security lead', label: 'An incident response plan defines roles, escalation and when to report to the Queensland Government Cyber Security Unit.',
     hint: 'IS18 requires significant incidents to be reported. The plan must say who reports, when and how.',
     examples: [
       'Incident response plan with reporting triggers.',
@@ -180,7 +180,7 @@ const QUESTIONS = [
   {
     id: 'inc-breach',
     group: 'inc',
-    label: 'Data breaches involving personal information are assessed and notified in line with the Information Privacy Act 2009 (Qld) mandatory notification requirements.',
+    eff:'some', own:'Privacy officer', label: 'Data breaches involving personal information are assessed and notified in line with the Information Privacy Act 2009 (Qld) mandatory notification requirements.',
     hint: 'Queensland\'s mandatory data breach notification scheme sets assessment and notification obligations.',
     examples: [
       'Breach assessment procedure.',
@@ -191,7 +191,7 @@ const QUESTIONS = [
   {
     id: 'inc-test',
     group: 'inc',
-    label: 'The incident response plan has been tested in the last 12 months, for example with a tabletop exercise.',
+    eff:'quick', own:'Security lead', label: 'The incident response plan has been tested in the last 12 months, for example with a tabletop exercise.',
     hint: 'An untested plan is a common gap in IS18 and ISO 27001 assessments.',
     examples: [
       'Exercise scenario and attendance record.',
@@ -202,7 +202,7 @@ const QUESTIONS = [
   {
     id: 'ret-officer',
     group: 'ret',
-    label: 'An accountable officer is identified for information security and receives regular reporting on our posture.',
+    eff:'quick', own:'Executive sponsor', label: 'An accountable officer is identified for information security and receives regular reporting on our posture.',
     hint: 'IS18 makes a named accountable officer responsible for the annual attestation.',
     examples: [
       'Named accountable officer.',
@@ -213,7 +213,7 @@ const QUESTIONS = [
   {
     id: 'ret-return',
     group: 'ret',
-    label: 'We could produce our annual information security return, or an IS18 compliance statement for an agency, within two weeks, with evidence for each claim.',
+    eff:'some', own:'ISMS owner', label: 'We could produce our annual information security return, or an IS18 compliance statement for an agency, within two weeks, with evidence for each claim.',
     hint: 'Agencies submit an annual return by 30 September. Suppliers are increasingly asked for a compliance statement with evidence.',
     examples: [
       'Draft or previous annual return or compliance statement.',
@@ -224,7 +224,7 @@ const QUESTIONS = [
   {
     id: 'ret-evidence',
     group: 'ret',
-    label: 'Evidence for our controls is kept in one place and kept current, not gathered at the last minute.',
+    eff:'some', own:'ISMS owner', label: 'Evidence for our controls is kept in one place and kept current, not gathered at the last minute.',
     hint: 'Continuous evidence is what turns an annual scramble into a routine report.',
     examples: [
       'Central evidence library or register.',
@@ -235,7 +235,7 @@ const QUESTIONS = [
   {
     id: 'sup-contracts',
     group: 'sup',
-    label: 'We know which of our contracts, panels or deeds pass IS18 obligations to us, or which suppliers we pass them to.',
+    eff:'some', own:'Procurement', label: 'We know which of our contracts, panels or deeds pass IS18 obligations to us, or which suppliers we pass them to.',
     hint: 'IS18 reaches suppliers through contract schedules and panel arrangements.',
     examples: [
       'List of contracts with IS18 or security schedules.',
@@ -246,7 +246,7 @@ const QUESTIONS = [
   {
     id: 'sup-assess',
     group: 'sup',
-    label: 'Suppliers and cloud services that handle Queensland Government information are assessed for security before use and reviewed regularly.',
+    eff:'some', own:'Procurement and security', label: 'Suppliers and cloud services that handle Queensland Government information are assessed for security before use and reviewed regularly.',
     hint: 'Supplier assessment is one of the most common gaps in IS18 assessments.',
     examples: [
       'Supplier register with criticality ratings.',
@@ -257,7 +257,7 @@ const QUESTIONS = [
   {
     id: 'sup-location',
     group: 'sup',
-    label: 'We know where Queensland Government information is stored and processed, including offshore locations and sub-processors.',
+    eff:'quick', own:'IT lead', label: 'We know where Queensland Government information is stored and processed, including offshore locations and sub-processors.',
     hint: 'Agencies will ask where their information lives, especially for SENSITIVE and PROTECTED information.',
     examples: [
       'Data location register.',
@@ -490,9 +490,8 @@ const TOTAL_Q = QUESTIONS.length;
   <Footer />
   <ChecklistWizard />
 
-  <script is:inline src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
   <script is:inline src={`${base}assets/checklist-report.js`} defer></script>
-  <script type="application/json" id="cl-guidance" set:html={JSON.stringify(Object.fromEntries(QUESTIONS.map((q) => [q.id, { hint: q.hint || "", examples: q.examples || [] }])))} />
+  <script type="application/json" id="cl-guidance" set:html={JSON.stringify(Object.fromEntries(QUESTIONS.map((q) => [q.id, { hint: q.hint || "", examples: q.examples || [], eff: q.eff || "", own: q.own || "" }])))} />
 
   <script is:inline>
     (() => {
@@ -657,8 +656,8 @@ const TOTAL_Q = QUESTIONS.length;
 
       function getBand(score, answered) {
         if (!answered) return { label: 'Not started', desc: 'Answer questions to score', color: '#6B6860' };
-        if (score >= 86) return { label: 'Ready', desc: 'Strong position: keep evidence current and prepare the return or compliance statement', color: '#046A4E' };
-        if (score >= 61) return { label: 'Nearly Ready', desc: 'Close remaining gaps and complete evidence packaging', color: '#BE4A1E' };
+        if (score >= 86) return { label: 'Strong foundations', desc: 'Strong answers across this checklist. Confirm each one with evidence, then arrange an independent review', color: '#046A4E' };
+        if (score >= 61) return { label: 'Good progress', desc: 'Most areas are in place. Close the remaining gaps and gather the evidence', color: '#BE4A1E' };
         if (score >= 31) return { label: 'Partially Ready', desc: 'Many controls in place — structured remediation needed', color: '#A63A12' };
         return { label: 'High Risk', desc: 'Significant gaps: a structured programme is needed before you can attest to IS18', color: '#9B1C2E' };
       }

@@ -27,7 +27,7 @@ const QUESTIONS = [
   {
     id: 'disp-scope',
     group: 'gov',
-    label: 'We have confirmed which DISP membership categories and levels we are targeting and have documented the rationale.',
+    eff:'quick', own:'Security officer', label: 'We have confirmed which DISP membership categories and levels we are targeting and have documented the rationale.',
     hint: 'DISP expectations vary significantly by category and level — being explicit avoids scope surprises later.',
     examples: [
       'Documented decision on DISP membership categories and target levels.',
@@ -38,7 +38,7 @@ const QUESTIONS = [
   {
     id: 'security-off',
     group: 'gov',
-    label: 'A Security Officer or equivalent role is formally appointed and reports Defence-related risks to the executive or board.',
+    eff:'quick', own:'Executive sponsor', label: 'A Security Officer or equivalent role is formally appointed and reports Defence-related risks to the executive or board.',
     hint: 'Defence expects clear, named accountability for protective security matters.',
     examples: [
       'Formal appointment letter or position description for the Security Officer role.',
@@ -49,7 +49,7 @@ const QUESTIONS = [
   {
     id: 'pspf',
     group: 'gov',
-    label: 'Policies and procedures have been reviewed against the Protective Security Policy Framework (PSPF) and gaps are tracked with remediation actions.',
+    eff:'some', own:'Security officer', label: 'Policies and procedures have been reviewed against the Protective Security Policy Framework (PSPF) and gaps are tracked with remediation actions.',
     hint: 'PSPF alignment underpins DISP membership and is a signal of organisational security maturity to Defence.',
     examples: [
       'PSPF gap assessment or control mapping document.',
@@ -62,7 +62,7 @@ const QUESTIONS = [
   {
     id: 'clearance',
     group: 'pers',
-    label: 'Staff who handle sensitive or Defence-related information are appropriately screened and hold the required security clearances.',
+    eff:'programme', own:'Security officer and HR', label: 'Staff who handle sensitive or Defence-related information are appropriately screened and hold the required security clearances.',
     hint: 'Personnel security must match the sensitivity of the information staff access — DISP auditors check this.',
     examples: [
       'Baseline pre-employment screening for all staff and contractors.',
@@ -73,7 +73,7 @@ const QUESTIONS = [
   {
     id: 'onboarding-offboarding',
     group: 'pers',
-    label: 'A clear process manages the onboarding, movement and offboarding of staff and contractors — including access revocation and clearance updates.',
+    eff:'some', own:'HR and IT', label: 'A clear process manages the onboarding, movement and offboarding of staff and contractors — including access revocation and clearance updates.',
     hint: 'Personnel changes are a key risk area for Defence engagements — leavers with residual access are a common finding.',
     examples: [
       'Documented joiner/mover/leaver (JML) process with Defence-specific steps.',
@@ -84,7 +84,7 @@ const QUESTIONS = [
   {
     id: 'training',
     group: 'pers',
-    label: 'Staff receive regular security awareness training that covers DISP obligations, classification handling and Defence-specific requirements.',
+    eff:'some', own:'Security officer', label: 'Staff receive regular security awareness training that covers DISP obligations, classification handling and Defence-specific requirements.',
     hint: 'Training must be relevant to Defence obligations — generic cyber awareness alone is insufficient.',
     examples: [
       'Annual security awareness training with DISP and classification-specific content.',
@@ -95,7 +95,7 @@ const QUESTIONS = [
   {
     id: 'facility',
     group: 'pers',
-    label: 'Offices and facilities have been assessed for physical security — including zones, visitor controls, alarms and secure storage — aligned to DISP expectations.',
+    eff:'some', own:'Facilities and security officer', label: 'Offices and facilities have been assessed for physical security — including zones, visitor controls, alarms and secure storage — aligned to DISP expectations.',
     hint: 'Physical security controls must match the sensitivity of work performed at each location.',
     examples: [
       'Physical security assessment completed and aligned to DISP and PSPF requirements.',
@@ -108,7 +108,7 @@ const QUESTIONS = [
   {
     id: 'classification-ctrl',
     group: 'tech',
-    label: 'The expected classification and handling level of Defence information our systems will store or process is confirmed and documented.',
+    eff:'quick', own:'Security officer', label: 'The expected classification and handling level of Defence information our systems will store or process is confirmed and documented.',
     hint: 'Classification, together with what the system actually does, determines which ISM controls apply and the IRAP assessment scope — confirming it early avoids costly rework.',
     examples: [
       'Confirmed classification level (e.g. OFFICIAL, OFFICIAL: Sensitive, PROTECTED).',
@@ -119,7 +119,7 @@ const QUESTIONS = [
   {
     id: 'ism-baseline',
     group: 'tech',
-    label: 'An ISM control baseline has been selected for our system and any justified deviations are documented with risk acceptance.',
+    eff:'some', own:'IT and security lead', label: 'An ISM control baseline has been selected for our system and any justified deviations are documented with risk acceptance.',
     hint: 'ISM compliance is risk-based — but deviations must be explicit and approved, not just assumed.',
     examples: [
       'Selected ISM baseline documented and tailored to system classification.',
@@ -130,7 +130,7 @@ const QUESTIONS = [
   {
     id: 'iat',
     group: 'tech',
-    label: 'Standards for system hardening, patching, malware protection and configuration baselines are defined and applied consistently.',
+    eff:'programme', own:'IT lead', label: 'Standards for system hardening, patching, malware protection and configuration baselines are defined and applied consistently.',
     hint: 'Defence expects consistent, measurable cyber hygiene — inconsistent application is a common IRAP finding.',
     examples: [
       'System hardening standards aligned to ASD ISM and Essential Eight.',
@@ -141,7 +141,7 @@ const QUESTIONS = [
   {
     id: 'logging',
     group: 'tech',
-    label: 'Security logs are centrally collected, monitored and retained in line with ISM requirements and our incident response processes.',
+    eff:'programme', own:'IT and security lead', label: 'Security logs are centrally collected, monitored and retained in line with ISM requirements and our incident response processes.',
     hint: 'Centralised logging supports both detection during operations and evidence during IRAP assessment.',
     examples: [
       'Central log collection in a SIEM or equivalent platform.',
@@ -152,7 +152,7 @@ const QUESTIONS = [
   {
     id: 'vuln-mgmt',
     group: 'tech',
-    label: 'Regular vulnerability scanning and targeted penetration testing are performed — findings are prioritised and high-risk issues are remediated.',
+    eff:'some', own:'IT and security lead', label: 'Regular vulnerability scanning and targeted penetration testing are performed — findings are prioritised and high-risk issues are remediated.',
     hint: 'Proactive vulnerability management is expected by IRAP assessors and demonstrates ongoing risk reduction.',
     examples: [
       'Scheduled vulnerability scans with defined frequency and scope.',
@@ -163,7 +163,7 @@ const QUESTIONS = [
   {
     id: 'incident',
     group: 'tech',
-    label: 'An incident response process covers Defence notification requirements, evidence retention and post-incident reviews.',
+    eff:'some', own:'Security officer', label: 'An incident response process covers Defence notification requirements, evidence retention and post-incident reviews.',
     hint: 'Defence has specific notification obligations — generic IR plans often miss these.',
     examples: [
       'Incident response plan referencing ACSC and Defence notification pathways and timeframes.',
@@ -176,7 +176,7 @@ const QUESTIONS = [
   {
     id: 'system-desc',
     group: 'risk',
-    label: 'A current system description and architecture diagrams exist showing components, data flows, dependencies and boundaries.',
+    eff:'some', own:'IT architect', label: 'A current system description and architecture diagrams exist showing components, data flows, dependencies and boundaries.',
     hint: 'IRAP assessors rely heavily on accurate, up-to-date system documentation — gaps here slow assessments significantly.',
     examples: [
       'System description document covering purpose, users and data handled.',
@@ -187,7 +187,7 @@ const QUESTIONS = [
   {
     id: 'ssp',
     group: 'risk',
-    label: 'A System Security Plan (SSP) documents how ISM controls are implemented and who is responsible for each control.',
+    eff:'programme', own:'IT and security lead', label: 'A System Security Plan (SSP) documents how ISM controls are implemented and who is responsible for each control.',
     hint: 'The SSP is the core artefact for both ISM compliance and IRAP assessment — it must be current.',
     examples: [
       'Current SSP covering the ISM controls that apply to the system and its classification.',
@@ -198,7 +198,7 @@ const QUESTIONS = [
   {
     id: 'srmp',
     group: 'risk',
-    label: 'A Security Risk Management Plan (SRMP) identifies system threats and risks with agreed treatments and residual risk acceptance.',
+    eff:'some', own:'Security and risk lead', label: 'A Security Risk Management Plan (SRMP) identifies system threats and risks with agreed treatments and residual risk acceptance.',
     hint: 'Risk decisions must be explicit and documented — verbal risk acceptance is not sufficient for Defence.',
     examples: [
       'SRMP covering identified threats, risks and likelihood/impact ratings.',
@@ -209,7 +209,7 @@ const QUESTIONS = [
   {
     id: 'backup-dr',
     group: 'risk',
-    label: 'Backup, business continuity and disaster recovery arrangements are tested regularly and appropriate for our system classification.',
+    eff:'some', own:'IT lead', label: 'Backup, business continuity and disaster recovery arrangements are tested regularly and appropriate for our system classification.',
     hint: 'Resilience requirements increase with classification — untested backups are a common finding.',
     examples: [
       'Defined RTO and RPO aligned to classification and contract requirements.',
@@ -220,7 +220,7 @@ const QUESTIONS = [
   {
     id: 'ato',
     group: 'risk',
-    label: 'The authorisation pathway is clear — we know who will grant the Authority to Operate (ATO) and how they will be kept informed of risk.',
+    eff:'some', own:'Security officer', label: 'The authorisation pathway is clear — we know who will grant the Authority to Operate (ATO) and how they will be kept informed of risk.',
     hint: 'Clear ATO pathways reduce IRAP friction and avoid late-stage delays.',
     examples: [
       'Identified Authorising Authority (AA) aligned to system classification.',
@@ -233,7 +233,7 @@ const QUESTIONS = [
   {
     id: 'scoping',
     group: 'irap',
-    label: 'An IRAP scope and assessment type have been agreed or are in progress — including systems, environments and assessment approach.',
+    eff:'quick', own:'Security officer', label: 'An IRAP scope and assessment type have been agreed or are in progress — including systems, environments and assessment approach.',
     hint: 'Clear scoping prevents assessment delays, rework and cost overruns.',
     examples: [
       'Defined systems, environments and physical locations in scope.',
@@ -244,7 +244,7 @@ const QUESTIONS = [
   {
     id: 'previous-irap',
     group: 'irap',
-    label: 'If a previous IRAP was conducted, all recommendations and open findings are tracked and their current status is known.',
+    eff:'quick', own:'Security officer', label: 'If a previous IRAP was conducted, all recommendations and open findings are tracked and their current status is known.',
     hint: 'Outstanding findings from prior IRAPs must be addressed — assessors will review the previous report.',
     examples: [
       'Previous IRAP report retained and accessible.',
@@ -255,7 +255,7 @@ const QUESTIONS = [
   {
     id: 'evidence',
     group: 'irap',
-    label: 'A central evidence workspace exists for organising and sharing assessment material with the IRAP assessor.',
+    eff:'some', own:'Security officer', label: 'A central evidence workspace exists for organising and sharing assessment material with the IRAP assessor.',
     hint: 'Well-organised evidence significantly accelerates IRAP assessments and reduces assessor time.',
     examples: [
       'Central SharePoint or equivalent evidence library mapped to ISM controls.',
@@ -266,7 +266,7 @@ const QUESTIONS = [
   {
     id: 'poam',
     group: 'irap',
-    label: 'A Plan of Action and Milestones (POA&M) or equivalent register tracks all findings to verified closure.',
+    eff:'some', own:'Security officer', label: 'A Plan of Action and Milestones (POA&M) or equivalent register tracks all findings to verified closure.',
     hint: 'Defence expects transparent, accountable remediation tracking — informal lists are not sufficient.',
     examples: [
       'POA&M with finding descriptions, owners, due dates and current status.',
@@ -279,7 +279,7 @@ const QUESTIONS = [
   {
     id: 'hosting',
     group: 'cont',
-    label: 'Hosting locations are documented and assessed against Defence sovereign hosting requirements for the relevant classification.',
+    eff:'some', own:'IT lead and procurement', label: 'Hosting locations are documented and assessed against Defence sovereign hosting requirements for the relevant classification.',
     hint: 'Data sovereignty is a critical Defence consideration — offshore hosting of PROTECTED data is generally not acceptable.',
     examples: [
       'Documented hosting locations (region, data centre) for all in-scope systems.',
@@ -290,7 +290,7 @@ const QUESTIONS = [
   {
     id: 'contracts',
     group: 'cont',
-    label: 'Contracts and subcontracts include security, confidentiality, incident notification and relevant DISP obligations.',
+    eff:'some', own:'Procurement and legal', label: 'Contracts and subcontracts include security, confidentiality, incident notification and relevant DISP obligations.',
     hint: 'Defence security obligations must flow down through the supply chain — gaps in contracts are a liability.',
     examples: [
       'Security and confidentiality clauses tailored to classification and DISP requirements.',
@@ -301,7 +301,7 @@ const QUESTIONS = [
   {
     id: 'suppliers',
     group: 'cont',
-    label: 'Key suppliers and subcontractors are identified, their ISM and IRAP responsibilities are defined, and assurance evidence is obtained.',
+    eff:'some', own:'Procurement and security officer', label: 'Key suppliers and subcontractors are identified, their ISM and IRAP responsibilities are defined, and assurance evidence is obtained.',
     hint: 'Third-party suppliers can introduce significant Defence risk — understanding shared responsibility is essential.',
     examples: [
       'Supplier inventory with criticality ratings and data access levels.',
@@ -534,9 +534,8 @@ const TOTAL_Q = QUESTIONS.length;
   <Footer />
   <ChecklistWizard />
 
-  <script is:inline src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
   <script is:inline src={`${base}assets/checklist-report.js`} defer></script>
-  <script type="application/json" id="cl-guidance" set:html={JSON.stringify(Object.fromEntries(QUESTIONS.map((q) => [q.id, { hint: q.hint || "", examples: q.examples || [] }])))} />
+  <script type="application/json" id="cl-guidance" set:html={JSON.stringify(Object.fromEntries(QUESTIONS.map((q) => [q.id, { hint: q.hint || "", examples: q.examples || [], eff: q.eff || "", own: q.own || "" }])))} />
 
   <script is:inline>
     (() => {
@@ -704,8 +703,8 @@ const TOTAL_Q = QUESTIONS.length;
 
       function getBand(score, answered) {
         if (!answered) return { label: 'Not started', desc: 'Answer questions to score', color: '#6B6860' };
-        if (score >= 86) return { label: 'IRAP-Ready', desc: 'Strong posture — focus on evidence packaging and assessor briefing', color: '#046A4E' };
-        if (score >= 61) return { label: 'Nearly Ready', desc: 'Close remaining gaps and complete evidence packaging', color: '#BE4A1E' };
+        if (score >= 86) return { label: 'Strong foundations', desc: 'Strong answers across this checklist. Confirm each one with evidence, then arrange an independent review', color: '#046A4E' };
+        if (score >= 61) return { label: 'Good progress', desc: 'Most areas are in place. Close the remaining gaps and gather the evidence', color: '#BE4A1E' };
         if (score >= 31) return { label: 'Partially Ready', desc: 'Many controls in place — structured remediation needed', color: '#A63A12' };
         return { label: 'High Risk', desc: 'Significant gaps — structured remediation required before IRAP', color: '#9B1C2E' };
       }

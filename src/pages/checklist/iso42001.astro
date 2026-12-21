@@ -27,7 +27,7 @@ const QUESTIONS = [
   {
     id: 'aims-scope',
     group: 'gov',
-    label: 'We have clearly defined which AI systems, use cases and business functions are in scope for our AI governance program.',
+    eff:'quick', own:'AI governance lead', label: 'We have clearly defined which AI systems, use cases and business functions are in scope for our AI governance program.',
     hint: 'Scope defines what is covered by governance and what is explicitly out of scope.',
     examples: [
       'A documented scope statement listing AI use cases (e.g. clinical decision support, chatbots, analytics models).',
@@ -38,7 +38,7 @@ const QUESTIONS = [
   {
     id: 'roles-oversight',
     group: 'gov',
-    label: 'AI governance roles and accountability are defined — including who owns each AI system and how decisions are escalated.',
+    eff:'quick', own:'Executive sponsor', label: 'AI governance roles and accountability are defined — including who owns each AI system and how decisions are escalated.',
     hint: 'Clear accountability for AI decisions, oversight and escalation must be documented.',
     examples: [
       'Named AIMS owner, AI risk owner, and individual model or use-case owners.',
@@ -49,7 +49,7 @@ const QUESTIONS = [
   {
     id: 'policies',
     group: 'gov',
-    label: 'We have an approved AI policy set covering acceptable use, risk tolerance, data sourcing, transparency and disclosure.',
+    eff:'some', own:'AI governance lead', label: 'We have an approved AI policy set covering acceptable use, risk tolerance, data sourcing, transparency and disclosure.',
     hint: 'Policies guide safe, ethical and compliant AI use across the organisation.',
     examples: [
       'AI Acceptable Use Policy covering staff and contractor use of AI tools.',
@@ -60,7 +60,7 @@ const QUESTIONS = [
   {
     id: 'objectives',
     group: 'gov',
-    label: 'We track AI performance objectives and KPIs — such as accuracy, safety incidents or bias indicators — and review them with leadership.',
+    eff:'quick', own:'AI governance lead', label: 'We track AI performance objectives and KPIs — such as accuracy, safety incidents or bias indicators — and review them with leadership.',
     hint: 'Leadership should see whether AI is delivering value safely and within defined risk tolerance.',
     examples: [
       'Defined KPIs such as model accuracy, false positives, bias indicators or incident rates.',
@@ -73,7 +73,7 @@ const QUESTIONS = [
   {
     id: 'inventory',
     group: 'risk',
-    label: 'We maintain an up-to-date inventory of all AI use cases and models — including purpose, owner, associated data and risk classification.',
+    eff:'some', own:'AI governance lead and IT', label: 'We maintain an up-to-date inventory of all AI use cases and models — including purpose, owner, associated data and risk classification.',
     hint: 'A single source of truth for all AI systems enables consistent risk management.',
     examples: [
       'An AI inventory or register with each use case, business owner and technical owner.',
@@ -84,7 +84,7 @@ const QUESTIONS = [
   {
     id: 'risk-method',
     group: 'risk',
-    label: 'We use a defined methodology to assess AI risks and impacts before deployment and when significant changes occur.',
+    eff:'some', own:'AI governance lead', label: 'We use a defined methodology to assess AI risks and impacts before deployment and when significant changes occur.',
     hint: 'A consistent method for AI Impact and Risk Assessment (AIRA) ensures material risks are identified and treated.',
     examples: [
       'A documented AIRA or AI Impact Assessment template applied to each AI use case.',
@@ -95,7 +95,7 @@ const QUESTIONS = [
   {
     id: 'data-ethics',
     group: 'risk',
-    label: 'Training and input data is assessed for bias, representativeness, provenance and lawful basis before use.',
+    eff:'programme', own:'Data or ML lead', label: 'Training and input data is assessed for bias, representativeness, provenance and lawful basis before use.',
     hint: 'Data quality and ethics are foundational to responsible AI.',
     examples: [
       'Bias and representativeness assessments for training datasets.',
@@ -108,7 +108,7 @@ const QUESTIONS = [
   {
     id: 'design-controls',
     group: 'ctrl',
-    label: 'Preventative controls are built into AI systems — such as output filters, PII minimisation and security hardening.',
+    eff:'programme', own:'Engineering lead', label: 'Preventative controls are built into AI systems — such as output filters, PII minimisation and security hardening.',
     hint: 'Design-level controls reduce harm and misuse before problems occur.',
     examples: [
       'Prompt filtering, output moderation or content safety controls for generative AI.',
@@ -119,7 +119,7 @@ const QUESTIONS = [
   {
     id: 'human-loop',
     group: 'ctrl',
-    label: 'Human oversight is defined for high-risk AI decisions — including review thresholds, escalation paths and the ability to override or disable AI.',
+    eff:'some', own:'AI product owner', label: 'Human oversight is defined for high-risk AI decisions — including review thresholds, escalation paths and the ability to override or disable AI.',
     hint: 'Humans must remain accountable for impactful AI outcomes.',
     examples: [
       'Defined thresholds requiring human review before an AI-driven action is taken.',
@@ -130,7 +130,7 @@ const QUESTIONS = [
   {
     id: 'eval',
     group: 'ctrl',
-    label: 'AI systems are evaluated for fairness, robustness and potential misuse before release and after significant changes.',
+    eff:'programme', own:'ML or engineering lead', label: 'AI systems are evaluated for fairness, robustness and potential misuse before release and after significant changes.',
     hint: 'Testing AI before and after release ensures it behaves as expected.',
     examples: [
       'Pre-deployment testing for accuracy, bias and robustness documented.',
@@ -143,7 +143,7 @@ const QUESTIONS = [
   {
     id: 'monitor',
     group: 'ops',
-    label: 'AI systems are monitored in production for quality degradation, drift, misuse and policy violations — with alerts and logs retained.',
+    eff:'programme', own:'ML or engineering lead', label: 'AI systems are monitored in production for quality degradation, drift, misuse and policy violations — with alerts and logs retained.',
     hint: 'Monitoring AI behaviour in production detects degradation and misuse early.',
     examples: [
       'Monitoring for model drift, performance drops or abnormal output patterns.',
@@ -154,7 +154,7 @@ const QUESTIONS = [
   {
     id: 'incident',
     group: 'ops',
-    label: 'AI-related incidents — including bias harms, hallucinations and misuse — are formally managed with post-incident reviews and corrective actions.',
+    eff:'some', own:'AI governance lead', label: 'AI-related incidents — including bias harms, hallucinations and misuse — are formally managed with post-incident reviews and corrective actions.',
     hint: 'AI issues are treated as formal incidents with documented learning outcomes.',
     examples: [
       'AI incident categories included in the organisation\'s incident response plan.',
@@ -165,7 +165,7 @@ const QUESTIONS = [
   {
     id: 'records',
     group: 'ops',
-    label: 'AI documentation is maintained — including dataset versions, model configurations, approval decisions and change history.',
+    eff:'some', own:'ML or engineering lead', label: 'AI documentation is maintained — including dataset versions, model configurations, approval decisions and change history.',
     hint: 'Traceability for how AI systems were designed and operated is essential for audits.',
     examples: [
       'Version history of models, prompts, configurations and datasets.',
@@ -178,7 +178,7 @@ const QUESTIONS = [
   {
     id: 'thirdparty',
     group: 'sup',
-    label: 'Third-party AI providers are assessed for risk — including review of model cards, data handling and contractual controls.',
+    eff:'some', own:'Procurement and AI lead', label: 'Third-party AI providers are assessed for risk — including review of model cards, data handling and contractual controls.',
     hint: 'External AI providers introduce risk that must be managed through due diligence and contracts.',
     examples: [
       'Vendor due diligence covering security, privacy, bias and explainability.',
@@ -189,7 +189,7 @@ const QUESTIONS = [
   {
     id: 'transparency',
     group: 'sup',
-    label: 'Users and stakeholders are informed when AI is used to make or support decisions, and can access a human review or opt out where applicable.',
+    eff:'some', own:'Product owner', label: 'Users and stakeholders are informed when AI is used to make or support decisions, and can access a human review or opt out where applicable.',
     hint: 'Transparency builds trust and meets regulatory expectations in many jurisdictions.',
     examples: [
       'User-facing disclosures explaining AI purpose, data used and limitations.',
@@ -202,7 +202,7 @@ const QUESTIONS = [
   {
     id: 'evidence',
     group: 'ev',
-    label: 'AIMS evidence — policies, assessments, logs, test results — is centralised, version-controlled and retrievable for audit.',
+    eff:'some', own:'AIMS owner', label: 'AIMS evidence — policies, assessments, logs, test results — is centralised, version-controlled and retrievable for audit.',
     hint: 'Audit-ready evidence must be organised, retained and accessible.',
     examples: [
       'An AIMS evidence library in SharePoint or equivalent with version control.',
@@ -213,7 +213,7 @@ const QUESTIONS = [
   {
     id: 'audits',
     group: 'ev',
-    label: 'Internal AI governance audits or assurance reviews are performed, with findings tracked through to verified closure.',
+    eff:'some', own:'Independent internal auditor', label: 'Internal AI governance audits or assurance reviews are performed, with findings tracked through to verified closure.',
     hint: 'Regular assurance confirms that AI governance controls are operating as intended.',
     examples: [
       'Internal AI governance or AIMS audits aligned to ISO 42001 requirements.',
@@ -224,7 +224,7 @@ const QUESTIONS = [
   {
     id: 'mgmt-review',
     group: 'ev',
-    label: 'Leadership conducts regular reviews of AIMS performance — covering AI risks, incidents, KPIs and improvement opportunities.',
+    eff:'quick', own:'Executive sponsor', label: 'Leadership conducts regular reviews of AIMS performance — covering AI risks, incidents, KPIs and improvement opportunities.',
     hint: 'Management reviews ensure ongoing accountability and strategic direction for AI governance.',
     examples: [
       'Management review minutes covering AI risks, incidents and performance KPIs.',
@@ -463,9 +463,8 @@ const TOTAL_Q = QUESTIONS.length;
   <ChecklistWizard />
 
   <!-- jsPDF -->
-  <script is:inline src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
   <script is:inline src={`${base}assets/checklist-report.js`} defer></script>
-  <script type="application/json" id="cl-guidance" set:html={JSON.stringify(Object.fromEntries(QUESTIONS.map((q) => [q.id, { hint: q.hint || "", examples: q.examples || [] }])))} />
+  <script type="application/json" id="cl-guidance" set:html={JSON.stringify(Object.fromEntries(QUESTIONS.map((q) => [q.id, { hint: q.hint || "", examples: q.examples || [], eff: q.eff || "", own: q.own || "" }])))} />
 
   <script is:inline>
     (() => {
@@ -658,8 +657,8 @@ const TOTAL_Q = QUESTIONS.length;
 
       function getBand(score, answered) {
         if (!answered) return { key: 'na', label: 'Not started', desc: 'Answer questions to score', color: '#6B6860' };
-        if (score >= 86) return { key: 'cr', label: 'Certification-Ready', desc: 'Strong AI governance posture — focus on evidence packaging and audit preparation', color: '#046A4E' };
-        if (score >= 61) return { key: 'nar', label: 'Nearly Audit-Ready', desc: 'Close minor gaps and tighten evidence packaging', color: '#BE4A1E' };
+        if (score >= 86) return { key: 'cr', label: 'Strong foundations', desc: 'Strong answers across this checklist. Confirm each one with evidence, then arrange an independent review', color: '#046A4E' };
+        if (score >= 61) return { key: 'nar', label: 'Good progress', desc: 'Most areas are in place. Close the remaining gaps and gather the evidence', color: '#BE4A1E' };
         if (score >= 31) return { key: 'pr', label: 'Partially Ready', desc: 'Many core elements in place — focus and prioritisation needed', color: '#A63A12' };
         return { key: 'hr', label: 'High Risk', desc: 'Missing foundational AI governance controls — structured remediation required', color: '#9B1C2E' };
       }

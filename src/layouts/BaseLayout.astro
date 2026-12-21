@@ -951,7 +951,7 @@ const ldJson = JSON.stringify({ "@context": "https://schema.org", "@graph": full
   /* One lead = one GA4 generate_lead, whatever form it came from, so
      GA4 and Google Ads count every enquiry the same way. lead_source
      says which (contact_form, quick_message, checklist, posture_scan,
-     ad_landing, free_roadmap, checkpoint_trial); register it in GA4 as
+     ad_landing, free_roadmap, checkpoint_trial, m365_checklist); register it in GA4 as
      an event-scoped custom dimension to break the count down. Fired at
      most once per source per page, so a double click or a retry is not
      two leads. done() runs once the event is sent (or after 600ms), for

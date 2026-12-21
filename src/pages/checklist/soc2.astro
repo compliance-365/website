@@ -27,7 +27,7 @@ const QUESTIONS = [
   {
     id: 'scope',
     group: 'gov',
-    label: 'Our system boundary and in-scope services are clearly defined and documented for the SOC 2 system description.',
+    eff:'quick', own:'Compliance lead', label: 'Our system boundary and in-scope services are clearly defined and documented for the SOC 2 system description.',
     hint: 'The system description is the foundation of a SOC 2 report — auditors will check it closely.',
     examples: [
       'A system description defining in-scope products, services, infrastructure and data flows.',
@@ -38,7 +38,7 @@ const QUESTIONS = [
   {
     id: 'governance',
     group: 'gov',
-    label: 'Board or management actively oversees security and compliance — evidenced by charters and meeting minutes.',
+    eff:'quick', own:'Executive sponsor', label: 'Board or management actively oversees security and compliance — evidenced by charters and meeting minutes.',
     hint: 'Active leadership oversight is a foundational SOC 2 common criteria requirement.',
     examples: [
       'A security or risk committee charter approved by the board or executive team.',
@@ -49,7 +49,7 @@ const QUESTIONS = [
   {
     id: 'policies',
     group: 'gov',
-    label: 'Security policies and standards are approved, communicated to staff and reviewed at least annually.',
+    eff:'some', own:'Compliance lead', label: 'Security policies and standards are approved, communicated to staff and reviewed at least annually.',
     hint: 'Policies must be current, approved and demonstrably communicated — not just written.',
     examples: [
       'Approved security, access control, incident response and change management policies.',
@@ -62,7 +62,7 @@ const QUESTIONS = [
   {
     id: 'tsc-map',
     group: 'tsc',
-    label: 'Controls are mapped to the applicable Trust Services Criteria (CC1–CC9 plus any selected attribute criteria) with clear rationale.',
+    eff:'quick', own:'Compliance lead', label: 'Controls are mapped to the applicable Trust Services Criteria (CC1–CC9 plus any selected attribute criteria) with clear rationale.',
     hint: 'Auditors expect traceability from each control to the applicable Trust Services Criteria.',
     examples: [
       'A control matrix mapping controls to CC1–CC9 and any selected Availability, Confidentiality, Processing Integrity or Privacy criteria.',
@@ -73,7 +73,7 @@ const QUESTIONS = [
   {
     id: 'risk',
     group: 'tsc',
-    label: 'A risk assessment has been performed and risks are linked to specific controls and monitoring activities.',
+    eff:'some', own:'Risk owner', label: 'A risk assessment has been performed and risks are linked to specific controls and monitoring activities.',
     hint: 'Risk assessment should drive control selection and monitoring focus for SOC 2.',
     examples: [
       'Documented risk assessment covering security, availability and processing risks.',
@@ -86,7 +86,7 @@ const QUESTIONS = [
   {
     id: 'change',
     group: 'ops',
-    label: 'Change management includes approvals, testing, rollback procedures and separation of duties where feasible.',
+    eff:'some', own:'Engineering lead', label: 'Change management includes approvals, testing, rollback procedures and separation of duties where feasible.',
     hint: 'SOC 2 auditors sample change records — they need to show authorisation, testing and recoverability.',
     examples: [
       'Change tickets with approvals, test evidence and rollback plans.',
@@ -97,7 +97,7 @@ const QUESTIONS = [
   {
     id: 'access',
     group: 'ops',
-    label: 'Access is provisioned on least privilege, reviewed periodically and recertified — with a joiners/movers/leavers process.',
+    eff:'some', own:'IT lead', label: 'Access is provisioned on least privilege, reviewed periodically and recertified — with a joiners/movers/leavers process.',
     hint: 'Access controls are heavily sampled in SOC 2 Type 2 — expect auditors to pull JML records.',
     examples: [
       'Joiner/mover/leaver process with documented approvals for each event.',
@@ -108,7 +108,7 @@ const QUESTIONS = [
   {
     id: 'proc-int',
     group: 'ops',
-    label: 'Processing integrity is ensured through SDLC gates, peer review and automated testing.',
+    eff:'programme', own:'Engineering lead', label: 'Processing integrity is ensured through SDLC gates, peer review and automated testing.',
     hint: 'Systems must process data accurately, completely and as authorised.',
     examples: [
       'SDLC stages with mandatory peer review and testing requirements.',
@@ -119,7 +119,7 @@ const QUESTIONS = [
   {
     id: 'vendor',
     group: 'ops',
-    label: 'Third-party and subprocessor risks are assessed at onboarding and monitored on an ongoing basis with contractual controls in place.',
+    eff:'some', own:'Procurement and security', label: 'Third-party and subprocessor risks are assessed at onboarding and monitored on an ongoing basis with contractual controls in place.',
     hint: 'SOC 2 requires you to manage risk introduced by vendors who access or process your systems.',
     examples: [
       'Vendor risk assessments based on criticality and data access before onboarding.',
@@ -132,7 +132,7 @@ const QUESTIONS = [
   {
     id: 'logging',
     group: 'mon',
-    label: 'Key security events are centrally logged and monitored, with alerts linked to tickets and reviewed at a defined cadence.',
+    eff:'programme', own:'Security lead', label: 'Key security events are centrally logged and monitored, with alerts linked to tickets and reviewed at a defined cadence.',
     hint: 'Monitoring must demonstrate timely detection and response to security events.',
     examples: [
       'Centralised logging for identity, infrastructure and application events.',
@@ -143,7 +143,7 @@ const QUESTIONS = [
   {
     id: 'incident',
     group: 'mon',
-    label: 'An incident response plan exists, has been tested through exercises, and post-incident reviews drive corrective actions.',
+    eff:'some', own:'Security lead', label: 'An incident response plan exists, has been tested through exercises, and post-incident reviews drive corrective actions.',
     hint: 'Preparedness and learning from incidents is a key SOC 2 common criteria expectation.',
     examples: [
       'Incident response plan with defined roles, severity levels and escalation paths.',
@@ -154,7 +154,7 @@ const QUESTIONS = [
   {
     id: 'evidence',
     group: 'mon',
-    label: 'Evidence is catalogued in a central library with a defined sampling cadence and retention policy.',
+    eff:'some', own:'Compliance lead', label: 'Evidence is catalogued in a central library with a defined sampling cadence and retention policy.',
     hint: 'Type 2 auditors sample evidence across the audit period — it must be organised and retrievable.',
     examples: [
       'An evidence library in SharePoint with folder structure aligned to controls.',
@@ -167,7 +167,7 @@ const QUESTIONS = [
   {
     id: 'availability',
     group: 'attr',
-    label: 'Availability controls are in place — including capacity monitoring, redundancy and tested disaster recovery with RTO/RPO evidence.',
+    eff:'some', own:'Engineering or IT lead', label: 'Availability controls are in place — including capacity monitoring, redundancy and tested disaster recovery with RTO/RPO evidence.',
     hint: 'If Availability is in scope, auditors will look for both architecture and tested recovery evidence.',
     examples: [
       'Capacity and performance monitoring reports covering production systems.',
@@ -178,7 +178,7 @@ const QUESTIONS = [
   {
     id: 'confidential',
     group: 'attr',
-    label: 'Confidentiality controls cover encryption at rest and in transit, with documented key management procedures.',
+    eff:'some', own:'Engineering lead', label: 'Confidentiality controls cover encryption at rest and in transit, with documented key management procedures.',
     hint: 'Sensitive data must be protected throughout its lifecycle — encryption configuration is sampled.',
     examples: [
       'Documented encryption standards for data at rest and in transit.',
@@ -189,7 +189,7 @@ const QUESTIONS = [
   {
     id: 'privacy',
     group: 'attr',
-    label: 'If Privacy criteria are in scope, we have a privacy notice, a process for handling data subject requests and defined retention and disposal procedures.',
+    eff:'some', own:'Privacy lead', label: 'If Privacy criteria are in scope, we have a privacy notice, a process for handling data subject requests and defined retention and disposal procedures.',
     hint: 'Privacy criteria require evidence of notice, consent handling and individual rights management.',
     examples: [
       'Published privacy notice describing data use, rights and contact details.',
@@ -202,7 +202,7 @@ const QUESTIONS = [
   {
     id: 'type',
     group: 'audit',
-    label: 'The audit type (Type 1 or Type 2), reporting period, population and sampling windows have been agreed with the auditor.',
+    eff:'quick', own:'Compliance lead', label: 'The audit type (Type 1 or Type 2), reporting period, population and sampling windows have been agreed with the auditor.',
     hint: 'Clear planning aligned with your auditor reduces delays and scope disputes.',
     examples: [
       'Defined audit type (Type 1 or Type 2) and agreed reporting period.',
@@ -436,9 +436,8 @@ const TOTAL_Q = QUESTIONS.length;
   <Footer />
   <ChecklistWizard />
 
-  <script is:inline src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
   <script is:inline src={`${base}assets/checklist-report.js`} defer></script>
-  <script type="application/json" id="cl-guidance" set:html={JSON.stringify(Object.fromEntries(QUESTIONS.map((q) => [q.id, { hint: q.hint || "", examples: q.examples || [] }])))} />
+  <script type="application/json" id="cl-guidance" set:html={JSON.stringify(Object.fromEntries(QUESTIONS.map((q) => [q.id, { hint: q.hint || "", examples: q.examples || [], eff: q.eff || "", own: q.own || "" }])))} />
 
   <script is:inline>
     (() => {
@@ -615,8 +614,8 @@ const TOTAL_Q = QUESTIONS.length;
 
       function getBand(score, answered) {
         if (!answered) return { label: 'Not started', desc: 'Answer questions to score', color: '#6B6860' };
-        if (score >= 86) return { label: 'Audit-Ready', desc: 'Strong posture — focus on evidence packaging and audit scheduling', color: '#046A4E' };
-        if (score >= 61) return { label: 'Nearly Ready', desc: 'Close minor gaps and tighten evidence packaging', color: '#BE4A1E' };
+        if (score >= 86) return { label: 'Strong foundations', desc: 'Strong answers across this checklist. Confirm each one with evidence, then arrange an independent review', color: '#046A4E' };
+        if (score >= 61) return { label: 'Good progress', desc: 'Most areas are in place. Close the remaining gaps and gather the evidence', color: '#BE4A1E' };
         if (score >= 31) return { label: 'Partially Ready', desc: 'Many core controls in place — focus and prioritisation needed', color: '#A63A12' };
         return { label: 'High Risk', desc: 'Missing foundational controls — structured remediation required', color: '#9B1C2E' };
       }

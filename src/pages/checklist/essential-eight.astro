@@ -27,7 +27,7 @@ const QUESTIONS = [
   {
     id: 'ac-scope',
     group: 'appctl',
-    label: 'Application allow-listing is enforced on workstations and servers for executables, DLLs, scripts and installers.',
+    eff:'programme', own:'IT lead', label: 'Application allow-listing is enforced on workstations and servers for executables, DLLs, scripts and installers.',
     hint: 'Only approved applications and code should run — this prevents malware and unauthorised software execution.',
     examples: [
       'Microsoft Defender Application Control (WDAC) or AppLocker policies enforcing allow-listing.',
@@ -38,7 +38,7 @@ const QUESTIONS = [
   {
     id: 'ac-source',
     group: 'appctl',
-    label: 'Trusted publisher and signed code policies are defined with a formal change approval workflow for new applications.',
+    eff:'some', own:'IT lead', label: 'Trusted publisher and signed code policies are defined with a formal change approval workflow for new applications.',
     hint: 'New software should be approved through a controlled, auditable process rather than broad exceptions.',
     examples: [
       'Rules allowing signed code from approved publishers only.',
@@ -49,7 +49,7 @@ const QUESTIONS = [
   {
     id: 'ac-logs',
     group: 'appctl',
-    label: 'Application control block and log events are centralised in a SIEM or equivalent and reviewed on a defined cadence.',
+    eff:'some', own:'IT and security', label: 'Application control block and log events are centralised in a SIEM or equivalent and reviewed on a defined cadence.',
     hint: 'Blocked executions should be logged, reviewed and used to tune allow-lists — not ignored.',
     examples: [
       'Centralised collection of AppLocker or WDAC events in Sentinel or equivalent SIEM.',
@@ -62,7 +62,7 @@ const QUESTIONS = [
   {
     id: 'pa-internet',
     group: 'patchapps',
-    label: 'Internet-facing applications — browsers, PDF readers, email clients — are patched within defined SLAs.',
+    eff:'some', own:'IT lead', label: 'Internet-facing applications — browsers, PDF readers, email clients — are patched within defined SLAs.',
     hint: 'High-risk applications must be patched quickly to reduce exposure to known exploits.',
     examples: [
       'Defined patch SLAs aligned to ACSC guidance (e.g. critical within 48 hours).',
@@ -73,7 +73,7 @@ const QUESTIONS = [
   {
     id: 'pa-inv',
     group: 'patchapps',
-    label: 'An application inventory with risk classification and assigned owners is maintained and kept current.',
+    eff:'some', own:'IT lead', label: 'An application inventory with risk classification and assigned owners is maintained and kept current.',
     hint: 'You must know what applications exist and which ones present the highest risk before you can patch them consistently.',
     examples: [
       'Application inventory including version, owner and business criticality.',
@@ -84,7 +84,7 @@ const QUESTIONS = [
   {
     id: 'pa-evidence',
     group: 'patchapps',
-    label: 'Patch compliance reports are automatically captured and stored monthly as audit-ready evidence.',
+    eff:'quick', own:'IT lead', label: 'Patch compliance reports are automatically captured and stored monthly as audit-ready evidence.',
     hint: 'Patch compliance evidence must be repeatable, consistent and easy to produce for auditors.',
     examples: [
       'Monthly exported patch compliance reports stored in SharePoint.',
@@ -97,7 +97,7 @@ const QUESTIONS = [
   {
     id: 'ma-block',
     group: 'macros',
-    label: 'Macros from the Internet are blocked by default, with only signed macros or trusted locations permitted.',
+    eff:'quick', own:'IT lead', label: 'Macros from the Internet are blocked by default, with only signed macros or trusted locations permitted.',
     hint: 'Macros are a common attack vector — blocking Internet-sourced macros by default is a baseline control.',
     examples: [
       'Office policy blocking macros from files downloaded from the Internet.',
@@ -108,7 +108,7 @@ const QUESTIONS = [
   {
     id: 'ma-config',
     group: 'macros',
-    label: 'Macro controls are deployed and tested consistently across all managed devices via Group Policy or Intune.',
+    eff:'some', own:'IT lead', label: 'Macro controls are deployed and tested consistently across all managed devices via Group Policy or Intune.',
     hint: 'Controls that are not consistently deployed provide no protection for unmanaged or unpatched devices.',
     examples: [
       'Intune or GPO policies enforcing macro settings across all device groups.',
@@ -119,7 +119,7 @@ const QUESTIONS = [
   {
     id: 'ma-except',
     group: 'macros',
-    label: 'A formal exception process exists for business-critical macros — exceptions are time-bound, approved and logged.',
+    eff:'quick', own:'Security lead', label: 'A formal exception process exists for business-critical macros — exceptions are time-bound, approved and logged.',
     hint: 'Exceptions to macro controls should be rare, formally approved and periodically reviewed.',
     examples: [
       'A documented exception request and approval workflow.',
@@ -132,7 +132,7 @@ const QUESTIONS = [
   {
     id: 'uh-features',
     group: 'hardening',
-    label: 'Risky browser features — including legacy plugins, ad injectors and web trackers — are disabled or restricted.',
+    eff:'some', own:'IT lead', label: 'Risky browser features — including legacy plugins, ad injectors and web trackers — are disabled or restricted.',
     hint: 'Reducing the browser attack surface limits options for drive-by and watering-hole attacks.',
     examples: [
       'Policies disabling Flash, legacy ActiveX and Java browser plugins.',
@@ -143,7 +143,7 @@ const QUESTIONS = [
   {
     id: 'uh-downloads',
     group: 'hardening',
-    label: 'Standard users are prevented from downloading and running executable files from the web.',
+    eff:'some', own:'IT lead', label: 'Standard users are prevented from downloading and running executable files from the web.',
     hint: 'Blocking executable downloads for standard users removes a common malware delivery path.',
     examples: [
       'Browser or OS controls blocking executable file downloads for standard user accounts.',
@@ -154,7 +154,7 @@ const QUESTIONS = [
   {
     id: 'uh-verify',
     group: 'hardening',
-    label: 'Periodic verification checks confirm hardening controls remain in place — evidence is stored with policy references.',
+    eff:'some', own:'IT lead', label: 'Periodic verification checks confirm hardening controls remain in place — evidence is stored with policy references.',
     hint: 'Hardening controls can drift — periodic verification ensures they remain effective.',
     examples: [
       'Screenshots or exported reports showing active hardening settings.',
@@ -167,7 +167,7 @@ const QUESTIONS = [
   {
     id: 'ad-jit',
     group: 'admin',
-    label: 'Privileged access uses just-in-time (JIT) or just-enough-access (JEA) patterns — standing admin rights are minimised.',
+    eff:'programme', own:'IT lead', label: 'Privileged access uses just-in-time (JIT) or just-enough-access (JEA) patterns — standing admin rights are minimised.',
     hint: 'Limiting standing administrative access reduces the blast radius of credential compromise.',
     examples: [
       'Azure AD Privileged Identity Management (PIM) or equivalent for just-in-time admin access.',
@@ -178,7 +178,7 @@ const QUESTIONS = [
   {
     id: 'ad-review',
     group: 'admin',
-    label: 'Privileged group memberships are reviewed and recertified at least quarterly.',
+    eff:'quick', own:'IT lead', label: 'Privileged group memberships are reviewed and recertified at least quarterly.',
     hint: 'Regular access reviews ensure only authorised users retain administrative access over time.',
     examples: [
       'Quarterly access review records for all privileged or admin groups.',
@@ -189,7 +189,7 @@ const QUESTIONS = [
   {
     id: 'ad-seg',
     group: 'admin',
-    label: 'Admin accounts are segmented from standard user activity — no email or browsing — with dedicated admin workstations where practical.',
+    eff:'some', own:'IT lead', label: 'Admin accounts are segmented from standard user activity — no email or browsing — with dedicated admin workstations where practical.',
     hint: 'Separating admin from day-to-day activity reduces risk of credential theft through phishing or malware.',
     examples: [
       'Dedicated admin accounts with email and web browsing disabled or not configured.',
@@ -202,7 +202,7 @@ const QUESTIONS = [
   {
     id: 'po-sla',
     group: 'patchos',
-    label: 'OS patch SLAs are defined and met — exceptions are tracked and formally approved.',
+    eff:'quick', own:'IT lead', label: 'OS patch SLAs are defined and met — exceptions are tracked and formally approved.',
     hint: 'Operating systems must be patched within defined timeframes to reduce exploit risk from known vulnerabilities.',
     examples: [
       'Documented OS patch SLAs aligned to ACSC guidance (e.g. critical within 48 hours).',
@@ -213,7 +213,7 @@ const QUESTIONS = [
   {
     id: 'po-rings',
     group: 'patchos',
-    label: 'OS updates are deployed via staged rings or pilot groups with rollback procedures defined and exercised.',
+    eff:'some', own:'IT lead', label: 'OS updates are deployed via staged rings or pilot groups with rollback procedures defined and exercised.',
     hint: 'Controlled rollout reduces operational risk from faulty patches affecting the entire fleet simultaneously.',
     examples: [
       'Defined pilot, broad and critical update rings for OS patch deployment.',
@@ -224,7 +224,7 @@ const QUESTIONS = [
   {
     id: 'po-report',
     group: 'patchos',
-    label: 'OS patch compliance dashboards and exportable evidence are captured regularly and stored for audit.',
+    eff:'some', own:'IT lead', label: 'OS patch compliance dashboards and exportable evidence are captured regularly and stored for audit.',
     hint: 'Audit-ready OS patching evidence should be easy to produce on demand.',
     examples: [
       'Dashboards showing OS patch compliance by device group and operating system.',
@@ -237,7 +237,7 @@ const QUESTIONS = [
   {
     id: 'mfa-scope',
     group: 'mfa',
-    label: 'MFA is enforced for remote access, privileged roles and all sensitive applications.',
+    eff:'some', own:'IT lead', label: 'MFA is enforced for remote access, privileged roles and all sensitive applications.',
     hint: 'MFA is mandatory for high-risk access paths — the ACSC considers this non-negotiable.',
     examples: [
       'MFA enforced for VPN, remote desktop, cloud admin roles and sensitive business apps.',
@@ -248,7 +248,7 @@ const QUESTIONS = [
   {
     id: 'mfa-method',
     group: 'mfa',
-    label: 'Phishing-resistant MFA methods — FIDO2, passkeys or number matching — are preferred over SMS.',
+    eff:'some', own:'IT lead', label: 'Phishing-resistant MFA methods — FIDO2, passkeys or number matching — are preferred over SMS.',
     hint: 'Stronger MFA methods significantly reduce the risk of credential phishing and MFA fatigue attacks.',
     examples: [
       'FIDO2 security keys or device-bound passkeys deployed for privileged roles.',
@@ -259,7 +259,7 @@ const QUESTIONS = [
   {
     id: 'mfa-gaps',
     group: 'mfa',
-    label: 'Break-glass or emergency access controls are documented, tested and monitored for use.',
+    eff:'quick', own:'IT lead', label: 'Break-glass or emergency access controls are documented, tested and monitored for use.',
     hint: 'Emergency access must exist for resilience but be tightly controlled and alerted on.',
     examples: [
       'Documented break-glass accounts with strong, securely stored passwords.',
@@ -272,7 +272,7 @@ const QUESTIONS = [
   {
     id: 'bk-scope',
     group: 'backups',
-    label: 'Critical systems and SaaS services — including Microsoft 365 — are in backup scope with defined RTO and RPO.',
+    eff:'some', own:'IT lead', label: 'Critical systems and SaaS services — including Microsoft 365 — are in backup scope with defined RTO and RPO.',
     hint: 'Backups must cover critical services comprehensively to support timely recovery.',
     examples: [
       'A documented list of critical systems and SaaS services included in backup scope.',
@@ -283,7 +283,7 @@ const QUESTIONS = [
   {
     id: 'bk-immut',
     group: 'backups',
-    label: 'Backups include immutable or tamper-evident copies — air-gapped or object-locked — with separation of duties.',
+    eff:'some', own:'IT lead', label: 'Backups include immutable or tamper-evident copies — air-gapped or object-locked — with separation of duties.',
     hint: 'Immutable backups protect against ransomware and insider threats modifying or deleting backup data.',
     examples: [
       'Immutable or object-locked backup copies configured in cloud or tape storage.',
@@ -294,7 +294,7 @@ const QUESTIONS = [
   {
     id: 'bk-restore',
     group: 'backups',
-    label: 'Restoration tests are performed periodically with documented evidence — findings are actioned.',
+    eff:'some', own:'IT lead', label: 'Restoration tests are performed periodically with documented evidence — findings are actioned.',
     hint: 'Backups that have never been tested cannot be relied upon for actual recovery.',
     examples: [
       'Scheduled restore tests for all critical systems at least annually.',
@@ -530,9 +530,8 @@ const TOTAL_Q = QUESTIONS.length;
   <Footer />
   <ChecklistWizard />
 
-  <script is:inline src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
   <script is:inline src={`${base}assets/checklist-report.js`} defer></script>
-  <script type="application/json" id="cl-guidance" set:html={JSON.stringify(Object.fromEntries(QUESTIONS.map((q) => [q.id, { hint: q.hint || "", examples: q.examples || [] }])))} />
+  <script type="application/json" id="cl-guidance" set:html={JSON.stringify(Object.fromEntries(QUESTIONS.map((q) => [q.id, { hint: q.hint || "", examples: q.examples || [], eff: q.eff || "", own: q.own || "" }])))} />
 
   <script is:inline>
     (() => {
@@ -719,8 +718,8 @@ const TOTAL_Q = QUESTIONS.length;
 
       function getBand(score, answered) {
         if (!answered) return { label: 'Not started', desc: 'Answer questions to score', color: '#6B6860' };
-        if (score >= 86) return { label: 'ML3-Ready', desc: 'Strong posture — focus on evidence packaging and formal assessment', color: '#046A4E' };
-        if (score >= 61) return { label: 'Nearly ML2-Ready', desc: 'Close remaining gaps and tighten evidence packaging', color: '#BE4A1E' };
+        if (score >= 86) return { label: 'Strong foundations', desc: 'Strong answers across this checklist. Confirm each one with evidence, then arrange an independent review', color: '#046A4E' };
+        if (score >= 61) return { label: 'Good progress', desc: 'Most areas are in place. Close the remaining gaps and gather the evidence', color: '#BE4A1E' };
         if (score >= 31) return { label: 'Partially Ready', desc: 'Many controls in place — focus and prioritisation needed', color: '#A63A12' };
         return { label: 'High Risk', desc: 'Missing foundational controls — structured remediation required', color: '#9B1C2E' };
       }
