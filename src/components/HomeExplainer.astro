@@ -1,0 +1,82 @@
+---
+// Click-to-play explainer for the home page. Nothing is loaded until the
+// visitor presses play: no iframe, no script from the explainer page, no
+// media. The captions are also written out below as a transcript.
+const base = import.meta.env.BASE_URL || '/';
+const TRANSCRIPT = [
+  'The cost of slow compliance: lost enterprise deals.',
+  'The fix: compliance built into the tools you already own.',
+  'Delivered natively inside Microsoft 365. No platform tax.',
+  'One control set mapped across every framework you need.',
+  'The ComplianceReady system: evidence at every milestone.',
+  'The proof: fast, fixed-price, price published.',
+  'Audit-ready in weeks. Book a free 30-minute scope.',
+];
+---
+<section class="hx band-dark" id="homeExplainer" data-base={base} aria-labelledby="hx-h">
+  <div class="container">
+    <p class="hx-eyebrow">Watch</p>
+    <h2 id="hx-h" class="center">Compliance365 in 90 seconds</h2>
+    <p class="hx-sub">How we get you audit-ready inside the Microsoft 365 you already own, with no third-party platform to rent.</p>
+    <div class="hx-frame hx-h">
+      <button type="button" class="hx-poster" data-src="brand-explainer.html" data-title="Compliance365 explainer" aria-label="Play the 90-second explainer">
+        <span class="hx-play" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="#0B0B0C"><path d="M8 5v14l11-7z"/></svg></span>
+        <span class="hx-label">Play the explainer · captions on</span>
+      </button>
+      <noscript><a class="hx-nojs" href={`${base}brand-explainer.html`}>Watch the explainer</a></noscript>
+    </div>
+    <div class="hx-frame hx-v">
+      <button type="button" class="hx-poster" data-src="brand-explainer-vertical.html" data-title="Compliance365 explainer (vertical)" aria-label="Play the explainer">
+        <span class="hx-play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="#0B0B0C"><path d="M8 5v14l11-7z"/></svg></span>
+        <span class="hx-label">Play the explainer · captions on</span>
+      </button>
+      <noscript><a class="hx-nojs" href={`${base}brand-explainer-vertical.html`}>Watch the explainer</a></noscript>
+    </div>
+    <details class="hx-tr">
+      <summary>Read the transcript</summary>
+      <ol>{TRANSCRIPT.map((t) => <li>{t}</li>)}</ol>
+    </details>
+  </div>
+</section>
+
+<style>
+  .hx { background:#0B0B0C; padding:3.5rem 0; }
+  .hx-eyebrow { font-family:Manrope,system-ui,sans-serif; font-size:11px; font-weight:700; letter-spacing:.2em; text-transform:uppercase; color:var(--accent-ink); text-align:center; margin:0 0 .75rem; }
+  .hx h2 { color:#fff; }
+  .hx-sub { max-width:640px; margin:1rem auto 2rem; text-align:center; color:rgba(250,247,241,.72); }
+  .hx-frame { position:relative; margin:0 auto; border-radius:18px; overflow:hidden; box-shadow:0 40px 90px -40px rgba(0,0,0,.85); }
+  .hx-h { max-width:1040px; aspect-ratio:16/9; }
+  .hx-v { display:none; max-width:400px; aspect-ratio:9/16; }
+  @media (max-width: 768px) { .hx-h { display:none; } .hx-v { display:block; } }
+  /* :global: the iframe is made by the click handler, so it has no scope attribute. */
+  .hx-frame :global(iframe) { width:100%; height:100%; border:0; display:block; }
+  .hx-poster { position:absolute; inset:0; width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:0; cursor:pointer;
+    background: radial-gradient(ellipse at center, rgba(190,74,30,.16) 0%, transparent 65%), linear-gradient(160deg,#141416,#0B0B0C);
+    border:1px solid rgba(255,255,255,.08); }
+  .hx-play { width:64px; height:64px; border-radius:50%; background:#BE4A1E; display:flex; align-items:center; justify-content:center; box-shadow:0 12px 30px rgba(190,74,30,.4); transition:transform .25s, background .25s; }
+  .hx-play svg { margin-left:3px; }
+  .hx-poster:hover .hx-play, .hx-poster:focus-visible .hx-play { transform:scale(1.08); background:#F0A97F; }
+  .hx-label { font-family:Manrope,system-ui,sans-serif; font-size:12px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:rgba(250,247,241,.7); }
+  .hx-nojs { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:#141416; color:#F0A97F; font-weight:700; text-decoration:underline; }
+  .hx-tr { max-width:760px; margin:1.5rem auto 0; color:rgba(250,247,241,.78); }
+  .hx-tr summary { cursor:pointer; font-weight:700; color:#F0A97F; text-align:center; }
+  .hx-tr ol { margin:1rem 0 0; padding-left:1.4rem; line-height:1.8; }
+</style>
+
+<script is:inline>
+(function () {
+  var s = document.getElementById('homeExplainer');
+  if (!s) return;
+  var BASE = s.dataset.base || '/';
+  s.querySelectorAll('.hx-poster').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var f = document.createElement('iframe');
+      f.src = BASE + btn.dataset.src;
+      f.title = btn.dataset.title;
+      f.allow = 'autoplay';
+      if (window.c365Track) { try { window.c365Track('explainer_play', { page: 'home' }); } catch (e) {} }
+      btn.replaceWith(f);
+    });
+  });
+})();
+</script>

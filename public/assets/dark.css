@@ -240,6 +240,11 @@
 @media (max-width: 1180px){:root:not(#d) .btn-cta-compact:hover{background:#A63A12}}
 @media (max-width: 1180px){:root:not(#d) .nav{background:#0B0B0C}}
 @media (max-width: 1180px){:root:not(#d) .nav-dd-menu{background:#1B1B1D}}
+:root:not(#d) .hx{background:#0B0B0C}
+:root:not(#d) .hx-poster{background:radial-gradient(ellipse at center, rgba(190,74,30,.16) 0%, transparent 65%), linear-gradient(160deg,#141416,#0B0B0C)}
+:root:not(#d) .hx-play{background:#BE4A1E}
+:root:not(#d) .hx-poster:hover .hx-play,:root:not(#d) .hx-poster:focus-visible .hx-play{background:#F0A97F}
+:root:not(#d) .hx-nojs{background:#141416}
 :root:not(#d) .hov{background:#1E1C1A}
 :root:not(#d) .hov-eyebrow{color:#F0A97F}
 :root:not(#d) .hov-lead{color:#C9C4B9}

@@ -8,6 +8,7 @@ import CheckpointShot from '../components/CheckpointShot.astro';
 import CheckpointClip from '../components/CheckpointClip.astro';
 import ScrollStory from '../components/ScrollStory.astro';
 import HomeOverlap from '../components/HomeOverlap.astro';
+import HomeExplainer from '../components/HomeExplainer.astro';
 import { MODULES, fmtAud } from '../data/pricing.js';
 
 const base = import.meta.env.BASE_URL || '/';
@@ -328,6 +329,8 @@ const faqLd = {
     </div>
   </div>
 </section>
+
+<HomeExplainer />
 
 <!-- WHAT DO YOU NEED? — start from the goal, not the acronym -->
 <section class="section reveal-section band-light" id="needs">
