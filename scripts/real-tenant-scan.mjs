@@ -52,9 +52,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const lines = ['## Real-tenant posture scan', '', 'Results: ' + Object.entries(counts).map(([k, v]) => v + ' ' + k).join(', '), ''];
   if (broken.length) lines.push('### Checks that broke', '', ...broken.map((b) => '- `' + b.id + '`: ' + String(b.why).replace(/\n/g, ' ')));
   else lines.push('Every check returned a result without an error.');
+  /* Every check with its result and a short note, so a live run shows what
+     each one said. Emails and ids are masked: the repository's logs may be
+     public. Shown in the log and step summary only, never in the issue. */
+  const mask = (t) => String(t || '').replace(/[\w.+-]+@[\w.-]+/g, '[email]').replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, '[id]').replace(/\s+/g, ' ').slice(0, 140);
+  const detail = ['', '### Every check', '', '| Check | Result | Note |', '|---|---|---|', ...ids.map((id) => '| `' + id + '` | ' + (results[id] === undefined ? 'none' : results[id]) + ' | ' + mask(notes[id]).replace(/\|/g, '/') + ' |')].join('\n') + '\n';
   const md = lines.join('\n') + '\n';
-  console.log(md);
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
+  console.log(md + detail);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + detail);
   if (process.env.SUMMARY_FILE) appendFileSync(process.env.SUMMARY_FILE, md);
   if (broken.length) process.exitCode = 1;
 }
