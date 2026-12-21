@@ -559,10 +559,6 @@ function showModal(opts) {
       risk: { title: 'Cloud service adoption is not technically governed at sign-in', cat: 'Data', cia: ['C'], L: 2, I: 3, controls: ['A.5.23'] },
       actions: [{ t: 'Confirm how cloud service adoption is governed, or add a Conditional Access policy applying Defender for Cloud Apps session control', pr: 'Medium', days: 45, control: 'A.5.23' }]
     },
-    'ca-insider': {
-      risk: { title: 'Staff showing risky insider behaviour are not automatically restricted', cat: 'People', cia: ['C', 'I'], L: 2, I: 4, controls: ['A.8.16', 'A.8.12'] },
-      actions: [{ t: 'Confirm how insider risk is monitored, or turn on Microsoft Purview Insider Risk Management with Adaptive Protection and a Conditional Access policy for elevated insider risk', pr: 'Medium', days: 45, control: 'A.8.16' }]
-    },
     'email-spf': {
       risk: { title: 'Anyone can send email that appears to come from our domain', cat: 'Data', cia: ['I'], L: 3, I: 4, controls: ['A.5.14', 'A.8.20'] },
       actions: [{ t: 'Publish one SPF record per domain listing every service that sends our mail, ending in -all (or ~all while testing)', pr: 'High', days: 14, control: 'A.5.14' }]
@@ -9728,9 +9724,19 @@ function showModal(opts) {
         ' went backwards</div>' + rows(drift.regressed, 'is-bad', 'var(--fail)') + '</div>';
     }
     if (drift.wentManual.length) {
-      parts += '<div class="drift-group"><div class="drift-head">' + drift.wentManual.length +
-        ' stopped answering</div><p class="drift-note">No longer readable in this tenant — usually a licence or a role the scan account lost, not a control that changed.</p>' +
-        rows(drift.wentManual, 'is-quiet', 'var(--paper-dim)') + '</div>';
+      /* 1.265.0: checks that moved because Security defaults is on are not a lost licence or role. */
+      var sdMoved = drift.wentManual.filter(function (d) { return /Security defaults/i.test((S.lastNotes && S.lastNotes[d.id]) || ''); });
+      var otherMoved = drift.wentManual.filter(function (d) { return sdMoved.indexOf(d) === -1; });
+      if (otherMoved.length) {
+        parts += '<div class="drift-group"><div class="drift-head">' + otherMoved.length +
+          ' stopped answering</div><p class="drift-note">No longer readable in this tenant — usually a licence or a role the scan account lost, not a control that changed.</p>' +
+          rows(otherMoved, 'is-quiet', 'var(--paper-dim)') + '</div>';
+      }
+      if (sdMoved.length) {
+        parts += '<div class="drift-group"><div class="drift-head">' + sdMoved.length +
+          ' not checked while Security defaults is on</div><p class="drift-note">Security defaults cannot be used with Conditional Access, so these are not measured. Nothing was lost.</p>' +
+          rows(sdMoved, 'is-quiet', 'var(--paper-dim)') + '</div>';
+      }
     }
     if (drift.improved.length) {
       parts += '<div class="drift-group"><div class="drift-head drift-head-good">' + drift.improved.length +
@@ -10084,7 +10090,7 @@ function showModal(opts) {
     el.innerHTML = keys.map(function (k) {
       var c = CAP[k];
       if (!c) return '';
-      var label = c.available ? 'Available' : (c.status === 'noAccess' ? 'No access' : c.status === 'busy' ? 'Not checked (busy)' : c.status === 'error' ? 'Could not check' : 'Not licensed');
+      var label = c.available ? 'Available' : (c.status === 'noAccess' ? 'No access' : c.status === 'busy' ? 'Not checked (busy)' : c.status === 'error' ? 'Could not check' : c.status === 'notReady' ? 'Licensed, not ready' : 'Not licensed');
       return '<div class="wiz-cap-row"><div><div class="wiz-cap-label">' + esc(c.label) + ' <span class="src">(' + esc(c.licence) + ')</span></div>' +
         (c.note ? '<div class="wiz-cap-note">' + esc(c.note) + '</div>' : '') + '</div>' +
         '<span class="chip ' + (c.available ? 'st-Implemented' : 'st-Notstarted') + '">' + esc(label) + '</span></div>';
@@ -22184,6 +22190,11 @@ function showModal(opts) {
            risk on every scan is exactly the nagging this whole
            mechanism exists to stop. */
         if (dispositionFor(c.id)) return;
+        /* 1.265.0: a check the tenant is not licensed for is a manual
+           item, not a risk. Proposing "no automatic control" for a
+           product the client has not bought is noise. Other manual
+           checks (no access, no data yet) still propose as before. */
+        if (c.requiresCapability && CAP && CAP[c.requiresCapability] && CAP[c.requiresCapability].status === 'notLicensed') return;
         if (S.handledTpl.indexOf(c.tpl) > -1) return;
         if (S.proposed.indexOf(c.tpl) > -1) return;
         S.proposed.push(c.tpl);

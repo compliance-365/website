@@ -447,22 +447,24 @@ window.Graph = (function () {
      of live tenant state this app holds only in memory). Call with
      force:true to re-probe (e.g. a manual "recheck" action). */
   var capabilitiesCache = null;
+  /* Which service plans the tenant holds (1.265.0), or null when unreadable. */
+  var lastLicencePlans = null;
   /* For the few reads Microsoft publishes only on beta (sensitivity labels). */
   var GRAPH_BETA = 'https://graph.microsoft.com/beta';
   var CAPABILITY_PROBES = [
-    { key: 'conditionalAccess', label: 'Conditional Access', licence: 'Entra ID P1', path: '/identity/conditionalAccess/policies?$top=1',
+    { key: 'conditionalAccess', plans: ['AAD_PREMIUM', 'AAD_PREMIUM_P2'], plansExact: true, label: 'Conditional Access', licence: 'Entra ID P1', path: '/identity/conditionalAccess/policies?$top=1',
       note: 'Conditional Access requires Entra ID P1 — MFA, legacy-authentication and privileged-role sign-in checks will show as Manual.' },
-    { key: 'identityProtection', label: 'Identity Protection', licence: 'Entra ID P2', path: '/identityProtection/riskyUsers?$top=1',
+    { key: 'identityProtection', plans: ['AAD_PREMIUM_P2'], plansExact: true, label: 'Identity Protection', licence: 'Entra ID P2', path: '/identityProtection/riskyUsers?$top=1',
       note: 'Identity Protection requires Entra ID P2 — the risky-user check will show as Manual.' },
-    { key: 'pim', label: 'Privileged Identity Management', licence: 'Entra ID P2 or Microsoft 365 E5', path: '/roleManagement/directory/roleEligibilityScheduleInstances?$top=1',
+    { key: 'pim', plans: ['AAD_PREMIUM_P2'], plansExact: true, label: 'Privileged Identity Management', licence: 'Entra ID P2 or Microsoft 365 E5', path: '/roleManagement/directory/roleEligibilityScheduleInstances?$top=1',
       note: 'PIM requires Entra ID P2 (or Microsoft 365 E5) — the privileged-role-assignment check will show as Manual.' },
-    { key: 'intune', label: 'Intune device management', licence: 'Intune / Microsoft 365 Business Premium+', path: '/deviceManagement/managedDevices?$top=1',
+    { key: 'intune', plans: ['INTUNE_A'], plansExact: true, label: 'Intune device management', licence: 'Intune / Microsoft 365 Business Premium+', path: '/deviceManagement/managedDevices?$top=1',
       note: 'No accessible Intune device data — device compliance checks will show as Manual.' },
     { key: 'secureScore', label: 'Microsoft Secure Score', licence: 'Any Microsoft 365 plan with Secure Score', path: '/security/secureScores?$top=1',
       note: 'Secure Score is unavailable — patch, macro, logging, application-control, DLP, encryption and alerting checks will show as Manual.' },
-    { key: 'sensitivityLabels', label: 'Microsoft Purview sensitivity labels', licence: 'Microsoft Purview Information Protection (Microsoft 365 E5, or E3 + a compliance add-on)', path: GRAPH_BETA + '/me/security/informationProtection/sensitivityLabels?$top=1',
+    { key: 'sensitivityLabels', plans: ['MIP_S_CLP1', 'MIP_S_CLP2'], plansExact: false, label: 'Microsoft Purview sensitivity labels', licence: 'Microsoft Purview Information Protection (Microsoft 365 E5, or E3 + a compliance add-on)', path: GRAPH_BETA + '/me/security/informationProtection/sensitivityLabels?$top=1',
       note: 'Sensitivity labels are unavailable — the classification/labelling check will show as Manual.' },
-    { key: 'accessReviews', label: 'Microsoft Entra Access Reviews', licence: 'Microsoft Entra ID Governance (Entra ID P2, or the Governance add-on)', path: '/identityGovernance/accessReviews/definitions?$top=1',
+    { key: 'accessReviews', plans: ['AAD_PREMIUM_P2'], plansExact: false, label: 'Microsoft Entra Access Reviews', licence: 'Microsoft Entra ID Governance (Entra ID P2, or the Governance add-on)', path: '/identityGovernance/accessReviews/definitions?$top=1',
       note: 'Access Reviews requires Entra ID Governance — the periodic access-rights-review check will show as Manual.' },
     { key: 'sharePointSettings', label: 'SharePoint tenant sharing settings', licence: 'The signed-in user must hold the SharePoint Administrator (or Global Administrator) role', path: '/admin/sharepoint/settings?$select=sharingCapability',
       note: 'Reading tenant-wide SharePoint sharing settings needs the SharePoint Administrator role specifically — the external-sharing check will show as Manual for a Security Reader-level scan account.' },
@@ -472,7 +474,7 @@ window.Graph = (function () {
        read at all, so this probe distinguishes "no Defender" from
        "Defender, and genuinely nothing open" — which are the same empty
        array on the wire but opposite compliance answers. */
-    { key: 'defenderXdr', label: 'Microsoft Defender XDR incidents', licence: 'A Microsoft Defender XDR plan (Defender for Office/Endpoint/Identity, or Microsoft 365 E5)', path: '/security/incidents?$top=1',
+    { key: 'defenderXdr', plans: ['MTP', 'WINDEFATP', 'ATA', 'ATP_ENTERPRISE', 'THREAT_INTELLIGENCE'], plansExact: true, label: 'Microsoft Defender XDR incidents', licence: 'A Microsoft Defender XDR plan (Defender for Office/Endpoint/Identity, or Microsoft 365 E5)', path: '/security/incidents?$top=1',
       note: 'No readable Defender XDR incident queue — the incident-triage check will show as Manual. If incidents are handled in another product, record that on the check itself rather than leaving it unanswered.' },
     /* Priva subject rights requests. NOTE the /security path: the older
        /privacy/subjectRightsRequests node is deprecated and stopped
@@ -481,7 +483,7 @@ window.Graph = (function () {
        exactly like "no requests" and quietly score a pass. */
     { key: 'priva', label: 'Microsoft Priva subject rights requests', licence: 'Microsoft Priva (Subject Rights Requests)', path: '/security/subjectRightsRequests?$top=1',
       note: 'No readable subject rights request queue — the privacy-request check will show as Manual. If data subject requests are tracked in another system, record that on the check itself.' },
-    { key: 'recordsManagement', label: 'Microsoft Purview retention labels', licence: 'Microsoft Purview records management (Microsoft 365 E5, or E3 + a compliance add-on)', path: '/security/labels/retentionLabels?$top=1',
+    { key: 'recordsManagement', plans: ['RECORDS_MANAGEMENT', 'INFO_GOVERNANCE'], plansExact: false, label: 'Microsoft Purview retention labels', licence: 'Microsoft Purview records management (Microsoft 365 E5, or E3 + a compliance add-on)', path: '/security/labels/retentionLabels?$top=1',
       /* Microsoft answers a tenant without Purview records management
          with a bare 400 (Matt's own tenant, 20 Dec 2026). */
       licenceOn400: true,
@@ -648,6 +650,25 @@ window.Graph = (function () {
         out[p.key] = { key: p.key, label: p.label, licence: p.licence, available: false, status: status, note: p.note + why, error: e.message };
       }
     }));
+    /* 1.265.0: correct each failed probe with what the tenant is licensed for.
+       "Not licensed" only when the plan is truly absent; a held plan that
+       still fails is "not ready" (still provisioning, a role, or consent).
+       Reading the licences is one call covered by Directory.Read.All; when it
+       fails every probe keeps the answer it already had. */
+    lastLicencePlans = null;
+    try { lastLicencePlans = window.CheckpointLib.licencePlanSet((await g('/subscribedSkus', { retries: 0 })).value); } catch (eLic) { lastLicencePlans = null; }
+    CAPABILITY_PROBES.forEach(function (p) {
+      var c = out[p.key];
+      if (!c || c.available) return;
+      var adj = window.CheckpointLib.capabilityLicenceStatus(c.status, lastLicencePlans, p);
+      if (adj === c.status) return;
+      c.status = adj;
+      if (adj === 'notReady') {
+        c.note = 'This tenant is licensed for it, but Microsoft 365 did not return data' + (c.error ? ' (' + String(c.error).slice(0, 140) + ')' : '') + '. A new licence can take up to a day to start working; after that, check the signed-in account\'s role and that the permission was consented. The dependent checks show as Manual until it answers.';
+      } else if (adj === 'notLicensed') {
+        c.note = 'Not licensed: needs ' + p.licence + '. The dependent checks show as Manual and are left out of the score.';
+      }
+    });
     var ordered = {};
     CAPABILITY_PROBES.forEach(function (p) { ordered[p.key] = out[p.key]; });
     out = ordered;
@@ -784,6 +805,7 @@ window.Graph = (function () {
        (admins, guests, riskyapps — all basic Directory.Read.All reads)
        are unaffected and keep trying/catching exactly as before. */
     var capabilities = await freshCapabilities();
+    var licencePlanSet = lastLicencePlans;
 
     /* --- Conditional Access driven checks --- */
     var policies = [];
@@ -812,7 +834,7 @@ window.Graph = (function () {
         set('mfa-all', 'review', 'Could not read Conditional Access policies: ' + e.message);
       }
     }
-    var sdOver = window.CheckpointLib.securityDefaultsOverride(policies.filter(function (p) { return p.state === 'enabled'; }).length, securityDefaultsOn);
+    var sdOver = window.CheckpointLib.securityDefaultsOverride(policies.filter(function (p) { return p.state === 'enabled'; }).length, securityDefaultsOn, window.CheckpointLib.hasLicencePlan(licencePlanSet, ['AAD_PREMIUM', 'AAD_PREMIUM_P2']));
     if (sdOver) Object.keys(sdOver).forEach(function (id) { set(id, sdOver[id].result, sdOver[id].note); });
     var enabled = policies.filter(function (p) { return p.state === 'enabled'; });
     raw['mfa-all'] = raw['mfa-priv'] = raw['legacy'] = { conditionalAccessPolicies: policies };
@@ -892,7 +914,7 @@ window.Graph = (function () {
       /* ca-insider (A.8.16) reads insiderRiskLevels off the same policy
          array. No new call, no new scope. */
       raw['ca-insider'] = { conditionalAccessPolicies: policies };
-      var caInsider = window.CheckpointLib.caInsiderRiskResult(policies);
+      var caInsider = window.CheckpointLib.caInsiderRiskResult(policies, window.CheckpointLib.hasLicencePlan(licencePlanSet, ['INSIDER_RISK_MANAGEMENT', 'INSIDER_RISK']));
       set('ca-insider', caInsider.result, caInsider.note);
       var sdAdvice = window.CheckpointLib.securityDefaultsAdvice(policies.filter(function (p) { return p.state === 'enabled'; }).length, securityDefaultsOn);
       if (sdAdvice) { set('mfa-all', results['mfa-all'], notes['mfa-all'] + sdAdvice); set('legacy', results['legacy'], notes['legacy'] + sdAdvice); }
@@ -952,7 +974,7 @@ window.Graph = (function () {
       await Promise.all(Object.keys(exGroups).slice(0, 10).map(async function (gid) {
         try { exGroups[gid] = (await gAll('/groups/' + gid + '/transitiveMembers?$select=id')).map(function (m) { return m.id; }); } catch (e) { /* unreadable group: its members are not counted as excluded */ }
       }));
-      var bg = window.CheckpointLib.breakGlassResult(gaMembers, mfaAllPolicies, exGroups);
+      var bg = window.CheckpointLib.breakGlassResult(gaMembers, mfaAllPolicies, exGroups, securityDefaultsOn);
       raw['break-glass'] = { accounts: bg.accounts };
       set('break-glass', bg.result, bg.note);
     }

@@ -54,12 +54,40 @@ function notAvailable(e) {
   return e.status === 500 && /HostNotFound/.test(String(e.message || ''));
 }
 
+/* Licences (1.265.0): mirrors lib.js licencePlanSet() and hasLicencePlan() exactly
+   (test/licence-layer-1265.test.mjs compares them). */
+function licencePlanSet(skus) {
+  if (!Array.isArray(skus)) return null;
+  var out = {};
+  skus.forEach(function (k) {
+    var units = k && k.prepaidUnits && k.prepaidUnits.enabled;
+    if (!k || !(units > 0)) return;
+    (k.servicePlans || []).forEach(function (sp) {
+      if (sp && sp.servicePlanName && sp.provisioningStatus === 'Success') out[sp.servicePlanName] = true;
+    });
+  });
+  return out;
+}
+/* true / false, or null when the licences are unknown. */
+function hasLicencePlan(planSet, names) {
+  if (!planSet) return null;
+  return (names || []).some(function (n) { return planSet[n] === true; });
+}
+
 /* Security defaults (1.262.0): mirrors lib.js securityDefaultsOverride() and
    securityDefaultsAdvice() exactly (test/security-defaults-1262.test.mjs
    compares them); change one, change the other. */
-function securityDefaultsOverride(policyCount, sdEnabled) {
+function securityDefaultsOverride(policyCount, sdEnabled, hasP1) {
   if (policyCount > 0 || sdEnabled !== true) return null;
-  const p1 = 'Needs Entra ID P1 (Conditional Access policies). This tenant has none and relies on Security defaults, which cannot be used together with them.';
+  /* 1.265.0: say why. With Entra ID P1 the tenant could use Conditional
+     Access but has chosen Security defaults, which cannot run alongside it;
+     without P1 the feature is not licensed. Unknown licence keeps the old
+     wording. */
+  var p1 = hasP1 === true
+    ? 'Not checked: Security defaults is on, and it cannot be used together with Conditional Access. This tenant is licensed for Conditional Access (Entra ID P1); turn Security defaults off to use it.'
+    : hasP1 === false
+      ? 'Not licensed: Conditional Access needs Entra ID P1. This tenant relies on Security defaults.'
+      : 'Needs Entra ID P1 (Conditional Access policies). This tenant has none and relies on Security defaults, which cannot be used together with them.';
   return {
     'mfa-all': { result: 'pass', note: 'Security defaults is on, which requires MFA for all users' },
     'legacy': { result: 'pass', note: 'Security defaults is on, which blocks legacy authentication' },
@@ -69,12 +97,13 @@ function securityDefaultsOverride(policyCount, sdEnabled) {
     'ca-tou': { result: 'manual', note: p1 },
     'ca-cas': { result: 'manual', note: p1 },
     'ca-insider': { result: 'manual', note: p1 },
-    'ca-risk': { result: 'manual', note: 'Risk-based Conditional Access needs Entra ID P1 (Conditional Access policies) and Entra ID P2 (Identity Protection). This tenant has no policies and relies on Security defaults.' }
+    'ca-risk': { result: 'manual', note: hasP1 === true ? p1 : 'Risk-based Conditional Access needs Entra ID P1 (Conditional Access policies) and Entra ID P2 (Identity Protection). This tenant has no policies and relies on Security defaults.' }
   };
 }
+
 /* Insider risk (1.264.0): mirrors lib.js caInsiderRiskResult() exactly
    (test/ca-insider-1264.test.mjs compares them); change one, change the other. */
-function caInsiderRiskResult(policies) {
+function caInsiderRiskResult(policies, hasPlan) {
   var levelsOf = function (p) {
     var v = p && p.conditions && p.conditions.insiderRiskLevels;
     if (Array.isArray(v)) return v.filter(Boolean);
@@ -91,7 +120,12 @@ function caInsiderRiskResult(policies) {
   if (list.some(function (p) { return p.state === 'enabledForReportingButNotEnforced'; })) {
     return { result: 'review', note: 'A Conditional Access policy for insider risk levels exists but is report-only, so it is not enforcing yet. Turn it On once the report shows it behaves as intended' };
   }
-  return { result: 'manual', note: 'No Conditional Access policy responds to insider risk levels. Confirm how insider risk is monitored (Microsoft Purview Insider Risk Management with Adaptive Protection needs Microsoft 365 E5 or E5 Compliance), or record the other control used' };
+  /* 1.265.0: a tenant without the licence is told so, and is not asked to
+     record anything. Unknown licence keeps the neutral wording. */
+  if (hasPlan === false) {
+    return { result: 'manual', note: 'Not licensed: Microsoft Purview Insider Risk Management (with Adaptive Protection) needs Microsoft 365 E5 or E5 Compliance. Nothing to do unless you add it.' };
+  }
+  return { result: 'manual', note: 'No Conditional Access policy responds to insider risk levels. Microsoft Purview Insider Risk Management with Adaptive Protection needs Microsoft 365 E5 or E5 Compliance; set it up there, then add a Conditional Access policy for elevated insider risk' };
 }
 function securityDefaultsAdvice(policyCount, sdEnabled) {
   return policyCount === 0 && sdEnabled === false
@@ -643,7 +677,10 @@ async function runPostureChecks(g, gAll, settings) {
   if (!enabled.length && results['mfa-all'] === undefined) {
     try { securityDefaultsOn = (await g('/policies/identitySecurityDefaultsEnforcementPolicy')).isEnabled === true; } catch (eSd) { securityDefaultsOn = null; }
   }
-  const sdOver = securityDefaultsOverride(enabled.length, securityDefaultsOn);
+  /* Licences (1.265.0): which service plans the tenant holds. Unreadable stays null. */
+  let licencePlans = null;
+  try { licencePlans = licencePlanSet((await g('/subscribedSkus')).value); } catch (eLic) { licencePlans = null; }
+  const sdOver = securityDefaultsOverride(enabled.length, securityDefaultsOn, hasLicencePlan(licencePlans, ['AAD_PREMIUM', 'AAD_PREMIUM_P2']));
   if (sdOver) Object.keys(sdOver).forEach(id => set(id, sdOver[id].result, sdOver[id].note));
 
   if (!sdOver && (policies.length || results['mfa-all'] === undefined)) {
@@ -752,7 +789,7 @@ async function runPostureChecks(g, gAll, settings) {
     set('ca-cas', caCas ? 'pass' : 'review',
       caCas ? 'A Conditional Access policy applies Defender for Cloud Apps session control, governing cloud app usage'
         : 'No Conditional Access policy applies Defender for Cloud Apps session control — confirm cloud service adoption is governed another way (e.g. a supplier-review gate, or Defender for Cloud Apps discovery run separately)');
-    const caInsider = caInsiderRiskResult(policies);
+    const caInsider = caInsiderRiskResult(policies, hasLicencePlan(licencePlans, ['INSIDER_RISK_MANAGEMENT', 'INSIDER_RISK']));
     set('ca-insider', caInsider.result, caInsider.note);
     const sdAdvice = securityDefaultsAdvice(enabled.length, securityDefaultsOn);
     if (sdAdvice) { set('mfa-all', results['mfa-all'], notes['mfa-all'] + sdAdvice); set('legacy', results['legacy'], notes['legacy'] + sdAdvice); }
@@ -2937,7 +2974,7 @@ module.exports.__test = {
   digestDue, buildDigestHtml, digestNextStep, esc, daysBetween, computeScore, DIGEST_FREQ_DAYS, htmlToTeamsText, runGovernanceSweep,
   configureTeams, buildTeamsCard, buildDigestTeamsCard, checkpointLink, notifyTeams, sendDigest, announceTeamsConnection, recordTeamsStatus, teamsUrlFingerprint,
   configureSlack, slackWebhookOk, slackText, buildSlackMessage, buildDigestSlackMessage, notifySlack, announceSlackConnection, recordSlackStatus,
-  securityDefaultsOverride, securityDefaultsAdvice, caInsiderRiskResult, runPostureChecks, runRegisterChecks, readDocumentRegister,
+  securityDefaultsOverride, securityDefaultsAdvice, caInsiderRiskResult, licencePlanSet, hasLicencePlan, runPostureChecks, runRegisterChecks, readDocumentRegister,
   backupCheckResult, bcpCheckResult, supplierCheckResult, policyCheckResult, independentReviewResult, incidentLessonsResult,
   recurringActivityState, documentRegisterSummary, documentReviewState,
   SCORED_CHECK_IDS, REGISTER_CHECK_IDS, CHECK_LABELS, buildEvidenceLink, EVIDENCE_PAGE_URL, isDowngrade, keyChanges, gCapped, PRIV_ROLE_ACTIVITY_EXCLUDE,
