@@ -611,7 +611,9 @@ describe('content packs — checks no pack maps', { skip: SKIP }, () => {
     // 9 -> 12: the four batch-two checks join, and RFFR maps email-spf
     // to ISM-0574 (SPF specifies the authorised email servers).
     // 12 -> 13 with 'az-defender'.
-    assert.equal(unmapped.length, 13, 'unmapped checks:\n  ' + unmapped.join('\n  '));
+    // 13 -> 14 with 'ca-insider' (1.264.0): maps to ISO 27001 A.8.16 and
+    // A.8.12 through CHECK_CONTROLS; no premium pack maps it yet.
+    assert.equal(unmapped.length, 14, 'unmapped checks:\n  ' + unmapped.join('\n  '));
   });
 });
 
