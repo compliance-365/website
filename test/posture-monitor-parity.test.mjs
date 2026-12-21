@@ -593,7 +593,8 @@ describe('SCORED_CHECK_IDS / CHECK_LABELS', () => {
     // Conditional Access policy array already read. No new scope.
     // 45 -> 49 in 1.266.0 (four Entra settings checks).
     // 49 -> 50 in 1.270.0 (mdi-health).
-    assert.equal(monitor.SCORED_CHECK_IDS.length, 50);
+    // 50 -> 52 in 1.271.0 (app-protection, risky-sp).
+    assert.equal(monitor.SCORED_CHECK_IDS.length, 52);
     assert.ok(monitor.SCORED_CHECK_IDS.indexOf('retention') === -1, 'retention can never be scored unattended');
   });
 

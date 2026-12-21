@@ -179,7 +179,7 @@ window.GUIDANCE = {
     evidence: "The exported Conditional Access policy set, the tenant's user-consent settings, an access-review record, and Checkpoint's own MFA/legacy-authentication/ca-device/ca-risk/oauth-consent scan results.",
     link: "https://entra.microsoft.com",
     path: "Identity → Protection → Conditional Access → Policies",
-    checks: ["mfa-all", "legacy", "ca-device", "ca-risk", "oauth-consent", "priv-role-changes", "aws-user-mfa", "user-consent", "external-collab"]
+    checks: ["mfa-all", "legacy", "ca-device", "ca-risk", "oauth-consent", "priv-role-changes", "aws-user-mfa", "risky-sp", "user-consent", "external-collab"]
   },
   'A.5.16': {
     how: "Use Entra ID as the single identity source for every system that supports it — no local or shadow accounts — with one identity per person, deactivated promptly on departure. Keep guest accounts to a genuine business need and review them periodically, and where Entra ID Governance is licensed, automate joiner/leaver processing with Lifecycle Workflows rather than relying on someone remembering; Checkpoint's guest-count check flags guest drift and its lifecycle-workflows check confirms that automation is actually configured and enabled. Where the automation was never there or did not fire, dormant-accounts is the backstop: it reads per-account sign-in activity and lists ENABLED accounts nobody has used in your review window — the offboarding that was never started, rather than the one that was left half-finished. Break-glass accounts legitimately appear in that list, so record which of yours are deliberate.",
@@ -357,7 +357,7 @@ window.GUIDANCE = {
     how: "Set explicit expectations for remote working — secure home network practices, device requirements, use of a company VPN or Conditional Access-based Zero Trust access instead — and enforce device compliance through Intune so a remote device meets the same bar as an office one before it can reach sensitive data.",
     evidence: "The remote-working policy and an Intune device compliance policy applied to remote-eligible devices.",
     link: "https://intune.microsoft.com",
-    checks: []
+    checks: ["app-protection"]
   },
   'A.6.8': {
     how: "Give staff a clear, low-friction way to report a suspected security event — a dedicated mailbox or Teams channel monitored during business hours is usually enough for an SME — and make sure the reporting path is communicated at induction and reinforced periodically.",
@@ -460,7 +460,7 @@ window.GUIDANCE = {
     evidence: "The Intune compliance policy configuration, device compliance reporting, the Conditional Access policy gating cloud app access on device compliance, and Checkpoint's device/compliance-policy/device-encryption/device-jailbroken/ca-device scan results.",
     link: "https://intune.microsoft.com",
     path: "Devices → Compliance → Policies",
-    checks: ["device", "compliance-policy", "device-checkin", "device-encryption", "device-jailbroken", "ca-device"]
+    checks: ["device", "compliance-policy", "device-checkin", "device-encryption", "device-jailbroken", "ca-device", "app-protection"]
   },
   'A.8.2': {
     how: "Restrict privileged access to what's needed and time-bound it through Entra PIM rather than standing permanent role assignments. Keep the number of permanent Global Administrators to the minimum practical (Microsoft's own guidance is 2-4 for emergency access), and bound how long an authenticated privileged session stays valid with a Conditional Access sign-in frequency control — Checkpoint's admin-count, PIM and ca-sif checks all watch this directly, and its access-review check confirms privileged role membership is also reviewed periodically, not just gated by PIM at assignment time.",
@@ -556,7 +556,7 @@ window.GUIDANCE = {
     how: "Actively monitor security alerts rather than just collecting logs — Microsoft 365 Defender's alert and incident queue needs an assigned owner checking it regularly, with a documented triage process. Checkpoint's alerts check looks at whether threat-protection monitoring is genuinely in place via Secure Score. Where AWS is in scope, GuardDuty is the equivalent managed threat detection.",
     evidence: "Defender alert triage records showing regular review, and Checkpoint's alerts scan result.",
     link: "https://security.microsoft.com",
-    checks: ["alerts", "aws-guardduty", "edr-coverage", "ca-insider", "mdi-health"]
+    checks: ["alerts", "aws-guardduty", "edr-coverage", "ca-insider", "mdi-health", "risky-sp"]
   },
   'A.8.17': {
     how: "Confirm systems use a consistent, accurate time source (NTP) so that logs from different systems can be correlated during an investigation — this is on by default for Microsoft 365 and Azure-hosted infrastructure and mainly needs verifying for any on-premises systems you still operate.",

@@ -834,6 +834,8 @@ window.CHECK_DEFS = [
      timestamps, rather than a score about a product. */
   { id: 'xdr-incidents', area: 'Monitoring', label: 'Security incidents triaged within cadence', tpl: 'xdr-incidents', scored: true, requiresCapability: 'defenderXdr' },
   { id: 'mdi-health', area: 'Monitoring', label: 'Defender for Identity sensors healthy', tpl: null, scored: true, requiresCapability: 'defenderIdentity' },
+  { id: 'app-protection', area: 'Devices', label: 'Mobile app protection policies cover iOS and Android', tpl: null, scored: true, requiresCapability: 'intune' },
+  { id: 'risky-sp', area: 'Identity', label: 'No risky apps or service principals flagged', tpl: null, scored: true, requiresCapability: 'identityProtection' },
   /* Privacy (2). The first automated signal Checkpoint has ever had for
      ISO 27701 / Privacy Act obligations — everything privacy-related was
      previously self-reported. Both are separately licensed, so most
@@ -1413,6 +1415,8 @@ window.CHECK_CONTROLS = {
   'ca-cas': ['A.5.23'],
   'ca-insider': ['A.8.16', 'A.8.12'],
   'mdi-health': ['A.8.16'],
+  'app-protection': ['A.8.1', 'A.6.7'],
+  'risky-sp': ['A.8.16', 'A.5.15'],
   'ca-location': ['A.8.20'],
   'auth-methods': ['A.5.17', 'A.8.5'],
   'user-consent': ['A.5.15', 'A.8.2'],
@@ -1779,7 +1783,7 @@ window.DemoStore = (function () {
         'mfa-all': 'pass', 'mfa-priv': 'review', 'legacy': 'fail', 'legacy-auth-observed': 'fail', 'priv-role-changes': 'review', 'dormant-accounts': 'fail', 'mfa-registration': 'review', 'ca-device': 'review', 'ca-risk': 'fail', 'ca-sif': 'fail', 'ca-tou': 'review', 'ca-cas': 'review', 'ca-insider': 'pass', 'ca-location': 'review', 'auth-methods': 'review', 'user-consent': 'pass', 'external-collab': 'pass', 'admins': 'review', 'pim': 'fail', 'guests': 'pass', 'riskyusers': 'review', 'access-review': 'fail', 'leaver': 'fail', 'lifecycle-workflows': 'review',
         'device': 'pass', 'compliance-policy': 'pass', 'device-checkin': 'review', 'device-config': 'pass', 'patch': 'review', 'patch-apps': 'review', 'patch-os': 'review', 'asr': 'review', 'device-encryption': 'review', 'device-jailbroken': 'fail',
         'wdac': 'fail', 'macro': 'pass', 'riskyapps': 'review', 'oauth-consent': 'review', 'labels': 'review', 'dlp': 'review', 'encryption': 'manual', 'sharing': 'fail',
-        'logging': 'pass', 'alerts': 'review', 'xdr-incidents': 'fail', 'mdi-health': 'pass', 'edr-coverage': 'review', 'phish-sim': 'pass',
+        'logging': 'pass', 'alerts': 'review', 'xdr-incidents': 'fail', 'mdi-health': 'pass', 'app-protection': 'review', 'risky-sp': 'pass', 'edr-coverage': 'review', 'phish-sim': 'pass',
         'privacy-srr': 'fail', 'retention': 'review',
         'ai-inventory': 'review',
         'email-spf': 'pass', 'email-dmarc': 'review', 'email-dkim': 'pass', 'app-credentials': 'fail',

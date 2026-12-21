@@ -616,7 +616,8 @@ describe('content packs — checks no pack maps', { skip: SKIP }, () => {
     // 14 -> 18 in 1.266.0: auth-methods, user-consent, external-collab and
     // ca-location map through CHECK_CONTROLS; no premium pack maps them yet.
     // 18 -> 19 in 1.270.0 (mdi-health).
-    assert.equal(unmapped.length, 19, 'unmapped checks:\n  ' + unmapped.join('\n  '));
+    // 19 -> 21 in 1.271.0 (app-protection, risky-sp).
+    assert.equal(unmapped.length, 21, 'unmapped checks:\n  ' + unmapped.join('\n  '));
   });
 });
 
@@ -703,12 +704,13 @@ describe('CHECK_DEFS — posture-check definitions', () => {
     // array. No new call, no new scope.
     // 82 -> 86 in 1.266.0 (four Entra settings checks).
     // 86 -> 87 in 1.270.0 (mdi-health).
-    assert.equal(CHECK_DEFS.length, 87);
+    // 87 -> 89 in 1.271.0 (app-protection, risky-sp).
+    assert.equal(CHECK_DEFS.length, 89);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'azure').length, 1);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'aws').length, 10);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'github').length, 8);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresModule === 'iso42001').length, 2);
-    assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability !== 'aws' && c.requiresCapability !== 'github' && c.requiresCapability !== 'azure' && !c.requiresModule).length, 66);
+    assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability !== 'aws' && c.requiresCapability !== 'github' && c.requiresCapability !== 'azure' && !c.requiresModule).length, 68);
   });
 
   test('every AWS check id is namespaced, so it can never collide with a Microsoft check', () => {

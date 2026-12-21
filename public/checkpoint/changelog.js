@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.271.0',
+    date: '2026-12-21',
+    entries: [
+      'Two new checks. Mobile app protection: whether Intune has app protection policies for both iOS and Android, so company data in mobile apps is protected on unmanaged phones. Risky apps: whether Entra ID Protection (Entra ID P2, included in Microsoft 365 E5) flags any app or service principal as risky, with confirmed compromised or high risk shown as Fail. Both are Manual without the licence or permission. The monitor app needs two new read-only permissions, DeviceManagementApps.Read.All and IdentityRiskyServicePrincipal.Read.All.'
+    ]
+  },
+  {
     version: '1.270.0',
     date: '2026-12-21',
     entries: [

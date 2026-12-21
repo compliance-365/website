@@ -82,6 +82,9 @@ window.CHECKPOINT_CONFIG = {
     'SecurityAlert.Read.All',
     /* 1.270.0: Defender for Identity sensor health (mdi-health), read-only. */
     'SecurityIdentitiesHealth.Read.All',
+    /* 1.271.0: Intune app protection policies and Entra ID Protection risky workload identities, read-only. */
+    'DeviceManagementApps.Read.All',
+    'IdentityRiskyServicePrincipal.Read.All',
     /* Privacy. Both are read-only and both are separately licensed, so
        most tenants will see their checks degrade to Manual rather than
        fail — which is the correct answer for a capability they do not
