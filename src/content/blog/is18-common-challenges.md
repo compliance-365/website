@@ -95,3 +95,5 @@ It takes a few weeks. It also means nothing in the final report surprises anyone
 An IS18 assessment is not a pass or fail. It's the baseline your roadmap and your next return are built on. Done well, it shows your executive what is already working, what has to change before the return, and what that will cost.
 
 If your agency is preparing for an IS18 assessment or its next annual return, see our [IS18 assessment service](/services/is18/) or read [the complete IS18 guide](/resources/is18-guide/).
+
+To see what an assessment and roadmap involve step by step, read [What an IS18 Audit and Roadmap Involves](/blog/is18-audit-and-roadmap/).
