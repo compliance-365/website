@@ -95,8 +95,10 @@ describe('retentionLabelResult() — A.5.33 / A.8.10 / APP 11.2', () => {
     // elsewhere": Purview records management IS where this is done in a
     // Microsoft tenant, and the capability probe already confirmed they
     // have it.
-    assert.equal(retentionLabelResult([]).result, 'fail');
-    assert.equal(retentionLabelResult(null).result, 'fail');
+    // 1.272.0 (Matt, 21 Dec 2026): no labels is Review, not Fail. Records can be
+    // kept and disposed of by other means, and sensitivity labels read Review too.
+    assert.equal(retentionLabelResult([]).result, 'review');
+    assert.equal(retentionLabelResult(null).result, 'review');
   });
 
   test('published labels with an end-of-retention action pass', () => {

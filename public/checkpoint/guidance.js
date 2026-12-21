@@ -258,7 +258,7 @@ window.GUIDANCE = {
     how: "Define how evidence gets preserved during an incident — Purview's audit log and eDiscovery hold capabilities can freeze relevant data before it's altered — and document the chain of custody for anything that might support a legal or disciplinary process. Checkpoint's incident register write-up (root cause and lessons learned) is a lighter-weight version of the same evidence trail, and is what the automated signal here actually checks — it doesn't verify chain of custody for a real legal hold.",
     evidence: "A documented evidence-collection procedure and, for a real incident, the preserved evidence with a chain-of-custody record.",
     link: "https://purview.microsoft.com",
-    checks: ["incident-lessons"]
+    checks: ["incident-lessons", "ediscovery"]
   },
   'A.5.29': {
     how: "Define which security controls must keep operating during a disruption (access control and logging shouldn't lapse just because a disaster recovery plan is in effect) and build that into your business continuity plan explicitly, rather than assuming security is someone else's problem during an outage.",
@@ -288,7 +288,7 @@ window.GUIDANCE = {
     how: "Define retention periods for the records you're legally or contractually required to keep, and implement them with Purview retention labels and policies so records aren't deleted early or kept indefinitely by default. Review the retention schedule when a new regulatory obligation applies.",
     evidence: "The retention schedule and the corresponding Purview retention labels/policies configured to match it.",
     link: "https://purview.microsoft.com",
-    checks: ["retention"]
+    checks: ["retention", "ediscovery"]
   },
   'A.5.34': {
     how: "Assess privacy impact before processing new categories of personal information — Purview's Privacy Risk Management can help identify overshared personal data in the tenant — and align your approach with the Privacy Act 1988's Australian Privacy Principles where personal information of Australian individuals is involved.",
@@ -532,7 +532,7 @@ window.GUIDANCE = {
     how: "Configure Purview Data Loss Prevention policies to detect and block sensitive information (credit card numbers, health records, custom sensitive-info types relevant to your business) leaving the tenant through email, Teams or endpoint copy actions. Checkpoint has no direct Graph API for reading DLP policy configuration (Microsoft doesn't currently expose one) — its DLP check is a best-effort correlation against Secure Score's DLP-related control scores, weaker evidence than the exact-match checks elsewhere in this app and always worth confirming in the Purview portal directly.",
     evidence: "The DLP policy configuration, incident reports showing the policy actually triggering on real activity, and Checkpoint's DLP scan result (treat as a hint, not a substitute for checking the portal).",
     link: "https://purview.microsoft.com",
-    checks: ["dlp", "mail-forwarding", "ca-insider"]
+    checks: ["dlp", "dlp-policies", "mail-forwarding", "ca-insider"]
   },
   'A.8.13': {
     how: "Back up business-critical data — Exchange, SharePoint and Teams content isn't fully covered by Microsoft's own retention by default, so a dedicated backup solution (Microsoft 365 Backup or a third party) is usually needed — and actually test a restore periodically rather than trusting the backup job succeeded.",

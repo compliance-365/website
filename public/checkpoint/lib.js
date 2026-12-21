@@ -1381,6 +1381,27 @@
     return { result: bad.length ? 'fail' : 'review', note: live.length + ' app(s) or service principal(s) flagged as risky' + (bad.length ? ', ' + bad.length + ' confirmed compromised or high risk' : '') + '. Review them in Entra ID, Protection, Risky workload identities' };
   }
 
+
+  /* 1.272.0: Purview DLP policies (signed-in user, beta) and eDiscovery cases. eDiscovery is
+     duplicated exactly in azure/PostureMonitor/index.js (test/e5-batch-d-1272.test.mjs compares them);
+     the DLP read is user-scoped so only the browser scan runs it. */
+  function dlpPoliciesResult(rows) {
+    if (!Array.isArray(rows)) return { result: 'manual', note: 'Microsoft Purview DLP policies could not be read. Check Microsoft Purview, Data loss prevention, Policies.' };
+    if (!rows.length) return { result: 'review', note: 'No Microsoft Purview DLP policy applies to the signed-in account. Create DLP policies for sensitive information (Microsoft Purview, Data loss prevention) and check they cover all users' };
+    return { result: 'pass', note: rows.length + ' Microsoft Purview DLP policy(ies) apply to the signed-in account' };
+  }
+  function ediscoveryResult(cases, nowMs) {
+    if (!Array.isArray(cases)) return { result: 'manual', note: 'eDiscovery cases could not be read. Check Microsoft Purview, eDiscovery.' };
+    if (!cases.length) return { result: 'manual', note: 'eDiscovery is available and no cases exist yet. Confirm someone knows how to place a legal hold and preserve evidence (ISO 27001 A.5.28) when needed' };
+    var stale = cases.filter(function (c) {
+      if (!c || String(c.status || '').toLowerCase() !== 'active') return false;
+      var t = Date.parse(c.createdDateTime || '');
+      return !isNaN(t) && (nowMs - t) > 365 * 86400000;
+    });
+    if (stale.length) return { result: 'review', note: stale.length + ' eDiscovery case(s) have been open for over a year. An old case can keep data on hold longer than needed. Close any that are finished' };
+    return { result: 'pass', note: cases.length + ' eDiscovery case(s) recorded, none open for more than a year' };
+  }
+
   /* oauthConsentRiskResult() mines a field the 'riskyapps' check already
      fetches and selects — oauth2PermissionGrants' consentType — but has
      never scored on. riskyapps treats every high-privilege grant the
@@ -1699,7 +1720,9 @@
   function retentionLabelResult(labels) {
     var list = (labels || []).filter(function (l) { return l; });
     if (!list.length) {
-      return { total: 0, published: 0, withDisposition: 0, result: 'fail' };
+      /* 1.272.0: no retention labels is Review, not Fail: records can be kept and
+         disposed of by other means, and sensitivity labels already read Review. */
+      return { total: 0, published: 0, withDisposition: 0, result: 'review' };
     }
     /* A label that exists but was never published applies to nothing.
        Graph exposes this inconsistently across tenants, so treat an
@@ -8177,7 +8200,9 @@
     /* 1.270.0: Defender for Identity sensor health. */
     'SecurityIdentitiesHealth.Read.All',
     /* 1.271.0: Intune app protection policies, and risky service principals. */
-    'DeviceManagementApps.Read.All', 'IdentityRiskyServicePrincipal.Read.All'
+    'DeviceManagementApps.Read.All', 'IdentityRiskyServicePrincipal.Read.All',
+    /* 1.272.0: eDiscovery cases. */
+    'eDiscovery.Read.All'
   ];
 
   /* The exact HTTP request (README.md §3) a tenant admin runs once, from
@@ -19081,7 +19106,7 @@
     themeModeOf: themeModeOf, themeModeIsLight: themeModeIsLight, menuLayoutOf: menuLayoutOf, areaTabs: areaTabs,
     ringArcs: ringArcs, readinessParts: readinessParts, scoreSparkline: scoreSparkline, riskGrid: riskGrid, upcomingTimeline: upcomingTimeline, clientHealthBars: clientHealthBars,
     ownerConsoleMode: ownerConsoleMode, ismsTransferQuestionStale: ismsTransferQuestionStale, buildMspDemoPortfolio: buildMspDemoPortfolio, MSP_DEMO_CLIENTS: MSP_DEMO_CLIENTS,
-    appProtectionResult: appProtectionResult, riskyServicePrincipalResult: riskyServicePrincipalResult, mdiHealthResult: mdiHealthResult, authMethodsResult: authMethodsResult, userConsentResult: userConsentResult, externalCollabResult: externalCollabResult, caLocationResult: caLocationResult,
+    dlpPoliciesResult: dlpPoliciesResult, ediscoveryResult: ediscoveryResult, appProtectionResult: appProtectionResult, riskyServicePrincipalResult: riskyServicePrincipalResult, mdiHealthResult: mdiHealthResult, authMethodsResult: authMethodsResult, userConsentResult: userConsentResult, externalCollabResult: externalCollabResult, caLocationResult: caLocationResult,
     band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, newRiskPlan: newRiskPlan, NEW_RISK_ACTION_NEEDED: NEW_RISK_ACTION_NEEDED, riskLibrary: riskLibrary, libraryRiskDraft: libraryRiskDraft, registerSizeNote: registerSizeNote, riskPlanGaps: riskPlanGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, caInsiderRiskResult: caInsiderRiskResult, oauthConsentRiskResult: oauthConsentRiskResult, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, SOA_NOTE_HELP: SOA_NOTE_HELP, tidySoaNote: tidySoaNote, checkSignalSource: checkSignalSource, dispositionHeadline: dispositionHeadline, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
     suggestVendorCriticality: suggestVendorCriticality, parseMapTokens: parseMapTokens,
     sharedEvidenceClosure: sharedEvidenceClosure, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,

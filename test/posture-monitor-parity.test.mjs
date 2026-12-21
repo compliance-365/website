@@ -594,7 +594,8 @@ describe('SCORED_CHECK_IDS / CHECK_LABELS', () => {
     // 45 -> 49 in 1.266.0 (four Entra settings checks).
     // 49 -> 50 in 1.270.0 (mdi-health).
     // 50 -> 52 in 1.271.0 (app-protection, risky-sp).
-    assert.equal(monitor.SCORED_CHECK_IDS.length, 52);
+    // 52 -> 53 in 1.272.0 (ediscovery; the DLP read is user-scoped so only the browser scan runs it).
+    assert.equal(monitor.SCORED_CHECK_IDS.length, 53);
     assert.ok(monitor.SCORED_CHECK_IDS.indexOf('retention') === -1, 'retention can never be scored unattended');
   });
 

@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.272.0',
+    date: '2026-12-21',
+    entries: [
+      'Two new checks. Purview DLP policies: whether any Microsoft Purview data loss prevention policy applies to the signed-in account, read directly instead of guessed from Secure Score (Microsoft 365 E3 or E5). eDiscovery: whether eDiscovery cases are tracked and none has been left open for over a year, which can keep data on hold longer than needed (A.5.28, A.5.33). Both are Manual without the licence or permission. The monitor app needs one new read-only permission, eDiscovery.Read.All.',
+      'Changed: a tenant with no retention labels now shows Review instead of Fail, the same as sensitivity labels. Records can be kept and deleted by other means, so having no labels does not on its own mean the control is unmet.'
+    ]
+  },
+  {
     version: '1.271.0',
     date: '2026-12-21',
     entries: [

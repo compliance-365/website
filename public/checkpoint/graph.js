@@ -492,6 +492,10 @@ window.Graph = (function () {
        exactly like "no requests" and quietly score a pass. */
     { key: 'defenderIdentity', plans: ['ATA'], plansExact: false, label: 'Microsoft Defender for Identity', licence: 'Microsoft Defender for Identity (included in Microsoft 365 E5)', path: '/security/identities/sensors',
       note: 'Defender for Identity sensor health is unavailable, so the identity-sensor check will show as Manual.' },
+    { key: 'dlpPolicies', plans: ['MICROSOFTENDPOINTDLP', 'COMMUNICATIONS_DLP', 'EXCHANGE_S_ENTERPRISE', 'M365_ADVANCED_AUDITING'], plansExact: false, label: 'Microsoft Purview DLP policies', licence: 'Microsoft Purview Data Loss Prevention (Microsoft 365 E3 or E5)', path: GRAPH_BETA + '/me/informationProtection/dataLossPreventionPolicies',
+      note: 'Purview DLP policies are unavailable to read, so the DLP policy check falls back to Secure Score.' },
+    { key: 'ediscovery', plans: ['DATA_INVESTIGATIONS', 'EQUIVIO_ANALYTICS', 'LOCKBOX_ENTERPRISE'], plansExact: false, label: 'Microsoft Purview eDiscovery', licence: 'Microsoft Purview eDiscovery (Microsoft 365 E3 or E5)', path: '/security/cases/ediscoveryCases',
+      note: 'eDiscovery cases are unavailable, so the eDiscovery check will show as Manual.' },
     { key: 'priva', label: 'Microsoft Priva subject rights requests', licence: 'Microsoft Priva (Subject Rights Requests)', path: '/security/subjectRightsRequests?$top=1',
       note: 'No readable subject rights request queue — the privacy-request check will show as Manual. If data subject requests are tracked in another system, record that on the check itself.' },
     { key: 'recordsManagement', plans: ['RECORDS_MANAGEMENT', 'INFO_GOVERNANCE'], plansExact: false, label: 'Microsoft Purview retention labels', licence: 'Microsoft Purview records management (Microsoft 365 E5, or E3 + a compliance add-on)', path: '/security/labels/retentionLabels',
@@ -1728,6 +1732,28 @@ window.Graph = (function () {
       } catch (eRsp) { set('risky-sp', 'manual', 'Risky service principals not readable: ' + eRsp.message); }
     }
 
+    /* --- Purview DLP policies (signed-in user, beta) and eDiscovery cases (1.272.0). Plain requests. */
+    if (capabilities.dlpPolicies && capabilities.dlpPolicies.available) {
+      try {
+        var dlpRows = await gAll(GRAPH_BETA + '/me/informationProtection/dataLossPreventionPolicies');
+        raw['dlp-policies'] = { policies: dlpRows.length };
+        var dlpr = window.CheckpointLib.dlpPoliciesResult(dlpRows);
+        set('dlp-policies', dlpr.result, dlpr.note);
+      } catch (eDlp) { set('dlp-policies', 'manual', 'Purview DLP policies not readable: ' + eDlp.message); }
+    } else {
+      set('dlp-policies', 'manual', (capabilities.dlpPolicies && capabilities.dlpPolicies.note) || 'Purview DLP policies could not be checked.');
+    }
+    if (capabilities.ediscovery && capabilities.ediscovery.available) {
+      try {
+        var edCases = await gAll('/security/cases/ediscoveryCases');
+        raw['ediscovery'] = { cases: edCases.length };
+        var edr = window.CheckpointLib.ediscoveryResult(edCases, Date.now());
+        set('ediscovery', edr.result, edr.note);
+      } catch (eEd) { set('ediscovery', 'manual', 'eDiscovery cases not readable: ' + eEd.message); }
+    } else {
+      set('ediscovery', 'manual', (capabilities.ediscovery && capabilities.ediscovery.note) || 'eDiscovery could not be checked.');
+    }
+
     /* --- Defender XDR incident triage ---
 
        The first check in Checkpoint that reads real incident records
@@ -2047,7 +2073,7 @@ window.Graph = (function () {
         var rl = window.CheckpointLib.retentionLabelResult(labels);
         raw['retention'] = rl;
         set('retention', rl.result, rl.total === 0
-          ? 'No retention labels configured — content is retained and deleted by nothing but habit'
+          ? 'No retention labels are configured in Microsoft Purview. If records are kept and deleted by other means, record that; otherwise create retention labels for the records you must keep'
           : rl.published + ' of ' + rl.total + ' retention label(s) published' +
             (rl.withDisposition ? ', ' + rl.withDisposition + ' with an end-of-retention action' : ', none with an end-of-retention action — retained content is never disposed of'));
       } catch (e) {

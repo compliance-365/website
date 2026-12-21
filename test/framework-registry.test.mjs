@@ -79,7 +79,7 @@ const MERGED_NIST_SUBCATEGORIES = CONTENT_AVAILABLE ? PACKS.nistcsf.extra.subcat
    would make that check permanently show as "review" via a real failed
    Graph call instead of ever gracefully degrading to "manual". */
 // Capabilities probed against Microsoft Graph (graph.js CAPABILITY_PROBES).
-const KNOWN_CAPABILITY_KEYS = ['conditionalAccess', 'identityProtection', 'pim', 'intune', 'secureScore', 'sensitivityLabels', 'accessReviews', 'sharePointSettings', 'defenderXdr', 'defenderIdentity', 'priva', 'recordsManagement', 'lifecycleWorkflows', 'signInLogs', 'directoryAudits', 'signInActivity', 'mfaRegistrationReport', 'threatHunting', 'attackSimulation'];
+const KNOWN_CAPABILITY_KEYS = ['conditionalAccess', 'identityProtection', 'pim', 'intune', 'secureScore', 'sensitivityLabels', 'accessReviews', 'sharePointSettings', 'defenderXdr', 'defenderIdentity', 'dlpPolicies', 'ediscovery', 'priva', 'recordsManagement', 'lifecycleWorkflows', 'signInLogs', 'directoryAudits', 'signInActivity', 'mfaRegistrationReport', 'threatHunting', 'attackSimulation'];
 // Capabilities that are DERIVED rather than probed, because nothing in
 // Microsoft 365 knows the answer. 'aws' is set by app.js from whether the
 // optional AWS collector has ever written an aws-* result for this tenant.
@@ -617,7 +617,8 @@ describe('content packs — checks no pack maps', { skip: SKIP }, () => {
     // ca-location map through CHECK_CONTROLS; no premium pack maps them yet.
     // 18 -> 19 in 1.270.0 (mdi-health).
     // 19 -> 21 in 1.271.0 (app-protection, risky-sp).
-    assert.equal(unmapped.length, 21, 'unmapped checks:\n  ' + unmapped.join('\n  '));
+    // 21 -> 23 in 1.272.0 (dlp-policies, ediscovery).
+    assert.equal(unmapped.length, 23, 'unmapped checks:\n  ' + unmapped.join('\n  '));
   });
 });
 
@@ -705,12 +706,13 @@ describe('CHECK_DEFS — posture-check definitions', () => {
     // 82 -> 86 in 1.266.0 (four Entra settings checks).
     // 86 -> 87 in 1.270.0 (mdi-health).
     // 87 -> 89 in 1.271.0 (app-protection, risky-sp).
-    assert.equal(CHECK_DEFS.length, 89);
+    // 89 -> 91 in 1.272.0 (dlp-policies, ediscovery).
+    assert.equal(CHECK_DEFS.length, 91);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'azure').length, 1);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'aws').length, 10);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'github').length, 8);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresModule === 'iso42001').length, 2);
-    assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability !== 'aws' && c.requiresCapability !== 'github' && c.requiresCapability !== 'azure' && !c.requiresModule).length, 68);
+    assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability !== 'aws' && c.requiresCapability !== 'github' && c.requiresCapability !== 'azure' && !c.requiresModule).length, 70);
   });
 
   test('every AWS check id is namespaced, so it can never collide with a Microsoft check', () => {
