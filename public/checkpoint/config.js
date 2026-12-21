@@ -80,6 +80,8 @@ window.CHECKPOINT_CONFIG = {
        Read-only for the same reason: Checkpoint reports on the alert
        queue and never triages, assigns or closes anything in it. */
     'SecurityAlert.Read.All',
+    /* 1.270.0: Defender for Identity sensor health (mdi-health), read-only. */
+    'SecurityIdentitiesHealth.Read.All',
     /* Privacy. Both are read-only and both are separately licensed, so
        most tenants will see their checks degrade to Manual rather than
        fail — which is the correct answer for a capability they do not

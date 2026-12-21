@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.270.0',
+    date: '2026-12-21',
+    entries: [
+      'New check: Defender for Identity sensor health (Microsoft 365 E5). Checkpoint reads the sensors on your domain controllers and any open health issues. An unhealthy sensor can stop detecting attacks, so open issues show as Review, and high-severity ones as Fail. A tenant with no sensors, no licence or no permission shows Manual. The monitor app needs one new read-only permission, SecurityIdentitiesHealth.Read.All.'
+    ]
+  },
+  {
     version: '1.269.0',
     date: '2026-12-21',
     entries: [

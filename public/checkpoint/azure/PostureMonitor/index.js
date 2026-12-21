@@ -148,6 +148,18 @@ function caLocationResult(policies) {
   return { result: 'review', note: 'No Conditional Access policy uses named or trusted locations. If you restrict sign-ins by country or office network, add a location condition. If not, record why it is not needed' };
 }
 
+/* 1.270.0: Microsoft Defender for Identity sensor health. Duplicated exactly in
+   azure/PostureMonitor/index.js (test/mdi-health-1270.test.mjs compares them). */
+function mdiHealthResult(sensors, issues) {
+  if (!Array.isArray(sensors) || !Array.isArray(issues)) return { result: 'manual', note: 'Defender for Identity sensor health could not be read. Check security.microsoft.com, Settings, Identities, Health issues.' };
+  if (!sensors.length) return { result: 'manual', note: 'No Defender for Identity sensors are deployed. If you run Active Directory on premises, install sensors on the domain controllers; a cloud-only tenant has nothing to deploy.' };
+  var open = issues.filter(function (i) { return i && String(i.status || '').toLowerCase() === 'open'; });
+  var high = open.filter(function (i) { return String(i.severity || '').toLowerCase() === 'high'; });
+  if (!open.length) return { result: 'pass', note: sensors.length + ' Defender for Identity sensor(s) deployed with no open health issues' };
+  var note = sensors.length + ' sensor(s) deployed; ' + open.length + ' open health issue(s)' + (high.length ? ', ' + high.length + ' high severity' : '') + '. A sensor with a health issue may not be detecting attacks on your domain controllers';
+  return { result: high.length ? 'fail' : 'review', note: note };
+}
+
 /* Insider risk (1.264.0): mirrors lib.js caInsiderRiskResult() exactly
    (test/ca-insider-1264.test.mjs compares them); change one, change the other. */
 function caInsiderRiskResult(policies, hasPlan) {
@@ -298,7 +310,7 @@ const SCORED_CHECK_IDS = [
   'ca-device', 'ca-risk', 'ca-sif', 'ca-tou', 'ca-cas', 'ca-insider', 'ca-location', 'auth-methods', 'user-consent', 'external-collab', 'oauth-consent', 'leaver', 'sod',
   'device-checkin', 'device-config',
   'backup', 'bcp', 'supplier', 'policy', 'audit-review', 'incident-lessons',
-  'xdr-incidents', 'privacy-srr', 'lifecycle-workflows',
+  'xdr-incidents', 'mdi-health', 'privacy-srr', 'lifecycle-workflows',
   'legacy-auth-observed', 'priv-role-changes',
   'device-encryption', 'device-jailbroken', 'dormant-accounts', 'mfa-registration'
 ];
@@ -349,6 +361,7 @@ const CHECK_LABELS = {
   'audit-review': 'Independent internal review completed within cadence',
   'incident-lessons': 'Closed incidents have a recorded root cause and lessons learned',
   'xdr-incidents': 'Security incidents triaged within cadence',
+  'mdi-health': 'Defender for Identity sensors healthy',
   'privacy-srr': 'Subject rights requests answered within statutory deadline',
   'lifecycle-workflows': 'Joiner/leaver processing technically automated',
   'legacy-auth-observed': 'No legacy authentication observed in sign-in logs',
@@ -1169,6 +1182,15 @@ async function runPostureChecks(g, gAll, settings) {
           (overdue.length ? '; ' + overdue.length + ' open beyond the ' + incidentTriageDays + '-day triage window' : '') +
           (unassigned.length ? '; ' + unassigned.length + ' high-severity unassigned' : ''));
   } catch (e) { set('xdr-incidents', notAvailable(e) ? 'manual' : 'review', (notAvailable(e) ? 'Defender XDR incidents are not available (needs a Defender XDR plan): ' : 'Defender XDR incidents not readable: ') + e.message); }
+
+  /* --- mdi-health (1.270.0): Defender for Identity sensors and their open health
+     issues. Needs SecurityIdentitiesHealth.Read.All. Plain requests: no query options. */
+  try {
+    const sensors = await gAll('/security/identities/sensors');
+    const issues = sensors.length ? await gAll('/security/identities/healthIssues') : [];
+    const mh = mdiHealthResult(sensors, issues);
+    set('mdi-health', mh.result, mh.note);
+  } catch (e) { set('mdi-health', 'manual', (notAvailable(e) ? 'Defender for Identity is not available (needs a Defender for Identity plan and the SecurityIdentitiesHealth.Read.All permission): ' : 'Defender for Identity health not readable: ') + e.message); }
 
   /* --- Entra audit logs: legacy-auth-observed + priv-role-changes ----
      Both need the AuditLog.Read.All application permission, added
@@ -3039,7 +3061,7 @@ module.exports.__test = {
   digestDue, buildDigestHtml, digestNextStep, esc, daysBetween, computeScore, DIGEST_FREQ_DAYS, htmlToTeamsText, runGovernanceSweep,
   configureTeams, buildTeamsCard, buildDigestTeamsCard, checkpointLink, notifyTeams, sendDigest, announceTeamsConnection, recordTeamsStatus, teamsUrlFingerprint,
   configureSlack, slackWebhookOk, slackText, buildSlackMessage, buildDigestSlackMessage, notifySlack, announceSlackConnection, recordSlackStatus,
-  securityDefaultsOverride, securityDefaultsAdvice, caInsiderRiskResult, authMethodsResult, userConsentResult, externalCollabResult, caLocationResult, licencePlanSet, hasLicencePlan, runPostureChecks, runRegisterChecks, readDocumentRegister,
+  securityDefaultsOverride, securityDefaultsAdvice, caInsiderRiskResult, mdiHealthResult, authMethodsResult, userConsentResult, externalCollabResult, caLocationResult, licencePlanSet, hasLicencePlan, runPostureChecks, runRegisterChecks, readDocumentRegister,
   backupCheckResult, bcpCheckResult, supplierCheckResult, policyCheckResult, independentReviewResult, incidentLessonsResult,
   recurringActivityState, documentRegisterSummary, documentReviewState,
   SCORED_CHECK_IDS, REGISTER_CHECK_IDS, CHECK_LABELS, buildEvidenceLink, EVIDENCE_PAGE_URL, isDowngrade, keyChanges, gCapped, PRIV_ROLE_ACTIVITY_EXCLUDE,

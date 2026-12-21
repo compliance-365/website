@@ -79,7 +79,7 @@ const MERGED_NIST_SUBCATEGORIES = CONTENT_AVAILABLE ? PACKS.nistcsf.extra.subcat
    would make that check permanently show as "review" via a real failed
    Graph call instead of ever gracefully degrading to "manual". */
 // Capabilities probed against Microsoft Graph (graph.js CAPABILITY_PROBES).
-const KNOWN_CAPABILITY_KEYS = ['conditionalAccess', 'identityProtection', 'pim', 'intune', 'secureScore', 'sensitivityLabels', 'accessReviews', 'sharePointSettings', 'defenderXdr', 'priva', 'recordsManagement', 'lifecycleWorkflows', 'signInLogs', 'directoryAudits', 'signInActivity', 'mfaRegistrationReport', 'threatHunting', 'attackSimulation'];
+const KNOWN_CAPABILITY_KEYS = ['conditionalAccess', 'identityProtection', 'pim', 'intune', 'secureScore', 'sensitivityLabels', 'accessReviews', 'sharePointSettings', 'defenderXdr', 'defenderIdentity', 'priva', 'recordsManagement', 'lifecycleWorkflows', 'signInLogs', 'directoryAudits', 'signInActivity', 'mfaRegistrationReport', 'threatHunting', 'attackSimulation'];
 // Capabilities that are DERIVED rather than probed, because nothing in
 // Microsoft 365 knows the answer. 'aws' is set by app.js from whether the
 // optional AWS collector has ever written an aws-* result for this tenant.
@@ -615,7 +615,8 @@ describe('content packs — checks no pack maps', { skip: SKIP }, () => {
     // A.8.12 through CHECK_CONTROLS; no premium pack maps it yet.
     // 14 -> 18 in 1.266.0: auth-methods, user-consent, external-collab and
     // ca-location map through CHECK_CONTROLS; no premium pack maps them yet.
-    assert.equal(unmapped.length, 18, 'unmapped checks:\n  ' + unmapped.join('\n  '));
+    // 18 -> 19 in 1.270.0 (mdi-health).
+    assert.equal(unmapped.length, 19, 'unmapped checks:\n  ' + unmapped.join('\n  '));
   });
 });
 
@@ -701,12 +702,13 @@ describe('CHECK_DEFS — posture-check definitions', () => {
     // insiderRiskLevels condition off the same Conditional Access policy
     // array. No new call, no new scope.
     // 82 -> 86 in 1.266.0 (four Entra settings checks).
-    assert.equal(CHECK_DEFS.length, 86);
+    // 86 -> 87 in 1.270.0 (mdi-health).
+    assert.equal(CHECK_DEFS.length, 87);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'azure').length, 1);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'aws').length, 10);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'github').length, 8);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresModule === 'iso42001').length, 2);
-    assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability !== 'aws' && c.requiresCapability !== 'github' && c.requiresCapability !== 'azure' && !c.requiresModule).length, 65);
+    assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability !== 'aws' && c.requiresCapability !== 'github' && c.requiresCapability !== 'azure' && !c.requiresModule).length, 66);
   });
 
   test('every AWS check id is namespaced, so it can never collide with a Microsoft check', () => {

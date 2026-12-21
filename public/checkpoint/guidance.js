@@ -556,7 +556,7 @@ window.GUIDANCE = {
     how: "Actively monitor security alerts rather than just collecting logs — Microsoft 365 Defender's alert and incident queue needs an assigned owner checking it regularly, with a documented triage process. Checkpoint's alerts check looks at whether threat-protection monitoring is genuinely in place via Secure Score. Where AWS is in scope, GuardDuty is the equivalent managed threat detection.",
     evidence: "Defender alert triage records showing regular review, and Checkpoint's alerts scan result.",
     link: "https://security.microsoft.com",
-    checks: ["alerts", "aws-guardduty", "edr-coverage", "ca-insider"]
+    checks: ["alerts", "aws-guardduty", "edr-coverage", "ca-insider", "mdi-health"]
   },
   'A.8.17': {
     how: "Confirm systems use a consistent, accurate time source (NTP) so that logs from different systems can be correlated during an investigation — this is on by default for Microsoft 365 and Azure-hosted infrastructure and mainly needs verifying for any on-premises systems you still operate.",
