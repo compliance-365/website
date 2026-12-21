@@ -1279,7 +1279,7 @@
      report-only one is 'review' and named in the note so the practitioner
      can see why.
      Duplicated in azure/PostureMonitor/index.js (a test compares them). */
-  function caInsiderRiskResult(policies) {
+  function caInsiderRiskResult(policies, hasPlan) {
     var levelsOf = function (p) {
       var v = p && p.conditions && p.conditions.insiderRiskLevels;
       if (Array.isArray(v)) return v.filter(Boolean);
@@ -1296,7 +1296,12 @@
     if (list.some(function (p) { return p.state === 'enabledForReportingButNotEnforced'; })) {
       return { result: 'review', note: 'A Conditional Access policy for insider risk levels exists but is report-only, so it is not enforcing yet. Turn it On once the report shows it behaves as intended' };
     }
-    return { result: 'manual', note: 'No Conditional Access policy responds to insider risk levels. Confirm how insider risk is monitored (Microsoft Purview Insider Risk Management with Adaptive Protection needs Microsoft 365 E5 or E5 Compliance), or record the other control used' };
+    /* 1.265.0: a tenant without the licence is told so, and is not asked to
+       record anything. Unknown licence keeps the neutral wording. */
+    if (hasPlan === false) {
+      return { result: 'manual', note: 'Not licensed: Microsoft Purview Insider Risk Management (with Adaptive Protection) needs Microsoft 365 E5 or E5 Compliance. Nothing to do unless you add it.' };
+    }
+    return { result: 'manual', note: 'No Conditional Access policy responds to insider risk levels. Microsoft Purview Insider Risk Management with Adaptive Protection needs Microsoft 365 E5 or E5 Compliance; set it up there, then add a Conditional Access policy for elevated insider risk' };
   }
 
   /* oauthConsentRiskResult() mines a field the 'riskyapps' check already
@@ -4895,9 +4900,17 @@
        - policies exist, or Security defaults could not be read (null):
          unchanged.
      Duplicated in azure/PostureMonitor/index.js (a test compares them). */
-  function securityDefaultsOverride(policyCount, sdEnabled) {
+  function securityDefaultsOverride(policyCount, sdEnabled, hasP1) {
     if (policyCount > 0 || sdEnabled !== true) return null;
-    var p1 = 'Needs Entra ID P1 (Conditional Access policies). This tenant has none and relies on Security defaults, which cannot be used together with them.';
+    /* 1.265.0: say why. With Entra ID P1 the tenant could use Conditional
+       Access but has chosen Security defaults, which cannot run alongside it;
+       without P1 the feature is not licensed. Unknown licence keeps the old
+       wording. */
+    var p1 = hasP1 === true
+      ? 'Not checked: Security defaults is on, and it cannot be used together with Conditional Access. This tenant is licensed for Conditional Access (Entra ID P1); turn Security defaults off to use it.'
+      : hasP1 === false
+        ? 'Not licensed: Conditional Access needs Entra ID P1. This tenant relies on Security defaults.'
+        : 'Needs Entra ID P1 (Conditional Access policies). This tenant has none and relies on Security defaults, which cannot be used together with them.';
     return {
       'mfa-all': { result: 'pass', note: 'Security defaults is on, which requires MFA for all users' },
       'legacy': { result: 'pass', note: 'Security defaults is on, which blocks legacy authentication' },
@@ -4907,7 +4920,7 @@
       'ca-tou': { result: 'manual', note: p1 },
       'ca-cas': { result: 'manual', note: p1 },
       'ca-insider': { result: 'manual', note: p1 },
-      'ca-risk': { result: 'manual', note: 'Risk-based Conditional Access needs Entra ID P1 (Conditional Access policies) and Entra ID P2 (Identity Protection). This tenant has no policies and relies on Security defaults.' }
+      'ca-risk': { result: 'manual', note: hasP1 === true ? p1 : 'Risk-based Conditional Access needs Entra ID P1 (Conditional Access policies) and Entra ID P2 (Identity Protection). This tenant has no policies and relies on Security defaults.' }
     };
   }
   function securityDefaultsAdvice(policyCount, sdEnabled) {
@@ -4940,6 +4953,44 @@
       return 'error';
     }
     return 'notLicensed';
+  }
+
+  /* Which Microsoft 365 service plans the tenant holds (1.265.0), read from
+     /subscribedSkus (covered by Directory.Read.All, no new permission).
+     Plan names are Microsoft's own and the same whatever product they
+     arrive in (E5, E3 plus an add-on, a standalone licence), so checking
+     the plan is the reliable test for "is this tenant licensed for it".
+     Returns { PLAN_NAME: true } or null when the licences could not be
+     read, which callers treat as "unknown": never as "not licensed". */
+  function licencePlanSet(skus) {
+    if (!Array.isArray(skus)) return null;
+    var out = {};
+    skus.forEach(function (k) {
+      var units = k && k.prepaidUnits && k.prepaidUnits.enabled;
+      if (!k || !(units > 0)) return;
+      (k.servicePlans || []).forEach(function (sp) {
+        if (sp && sp.servicePlanName && sp.provisioningStatus === 'Success') out[sp.servicePlanName] = true;
+      });
+    });
+    return out;
+  }
+  /* true / false, or null when the licences are unknown. */
+  function hasLicencePlan(planSet, names) {
+    if (!planSet) return null;
+    return (names || []).some(function (n) { return planSet[n] === true; });
+  }
+  /* Corrects a failed capability probe with what the tenant is licensed for.
+       - plan held, probe failed: the licence is fine, so it is "not ready"
+         (still provisioning, a role, or consent), never "not licensed".
+       - plan absent and the plan list is complete for this feature
+         (probe.plansExact): "not licensed".
+     A probe that passed, or a tenant whose licences could not be read, is
+     left exactly as it was. */
+  function capabilityLicenceStatus(status, planSet, probe) {
+    if (status === 'available' || status === 'busy' || !planSet || !probe || !probe.plans) return status;
+    var held = hasLicencePlan(planSet, probe.plans);
+    if (held) return 'notReady';
+    return probe.plansExact ? 'notLicensed' : status;
   }
 
   /* Which failed Graph calls mean Checkpoint itself is wrong, not the
@@ -8495,7 +8546,7 @@
     'ctx-release-testing': 'biz-insecure-product', 'ctx-outsourced-dev': 'biz-insecure-product', 'ctx-cloud-misconfig': 'biz-insecure-product',
     'backup': 'biz-recovery', 'bcp': 'biz-recovery', 'ctx-backup': 'biz-recovery', 'ctx-key-person': 'biz-recovery',
     'privacy-srr': 'biz-privacy', 'ctx-privacy-breach': 'biz-privacy',
-    'phish-sim': 'biz-people', 'ca-tou': 'biz-people', 'ca-insider': 'biz-insider',
+    'phish-sim': 'biz-people', 'ca-tou': 'biz-people',
     'ctx-ai-tools': 'biz-ai', 'ctx-ai-product': 'biz-ai',
     'policy': 'biz-isms', 'audit-review': 'biz-isms', 'incident-lessons': 'biz-isms', 'ctx-rapid-change': 'biz-isms',
     'ctx-contract-obligations': 'biz-contract'
@@ -18520,7 +18571,11 @@
        gaMembers: [{ id, userPrincipalName }]
        mfaPolicies: enabled CA policies requiring MFA for all users
        groupMembers: { groupId: [userId] } for groups those policies exclude */
-  function breakGlassResult(gaMembers, mfaPolicies, groupMembers) {
+  function breakGlassResult(gaMembers, mfaPolicies, groupMembers, securityDefaultsOn) {
+    /* 1.265.0: Security defaults requires MFA for everyone and cannot exclude
+       an emergency account, so the honest answer is a review, not "nothing
+       to check". */
+    if ((!mfaPolicies || !mfaPolicies.length) && securityDefaultsOn === true) return { result: 'review', accounts: [], note: 'Security defaults is on. It requires MFA for every account and cannot exclude an emergency access account, so confirm yours are protected with a passkey (FIDO2) or certificate, or move to Conditional Access (Entra ID P1) so they can be excluded.' };
     if (!mfaPolicies || !mfaPolicies.length) return { result: 'manual', accounts: [], note: 'No enabled Conditional Access policy requires MFA for all users, so there is nothing for an emergency access account to be excluded from. Record your emergency access accounts and how they are protected.' };
     var gm = groupMembers || {};
     function excluded(p, id) {
@@ -19024,7 +19079,7 @@
     parseReviewInputs: parseReviewInputs, serializeReviewInputs: serializeReviewInputs,
     isDevBypassActive: isDevBypassActive,
     controlAssurance: controlAssurance, assuranceSummary: assuranceSummary,
-    evaluateSegregation: evaluateSegregation, originatorOfRecord: originatorOfRecord, capabilityProbeStatus: capabilityProbeStatus, securityDefaultsOverride: securityDefaultsOverride, securityDefaultsAdvice: securityDefaultsAdvice, selfApprovalRecheck: selfApprovalRecheck, graphCallProblems: graphCallProblems,
+    evaluateSegregation: evaluateSegregation, originatorOfRecord: originatorOfRecord, capabilityProbeStatus: capabilityProbeStatus, licencePlanSet: licencePlanSet, hasLicencePlan: hasLicencePlan, capabilityLicenceStatus: capabilityLicenceStatus, securityDefaultsOverride: securityDefaultsOverride, securityDefaultsAdvice: securityDefaultsAdvice, selfApprovalRecheck: selfApprovalRecheck, graphCallProblems: graphCallProblems,
     parseCsv: parseCsv, normaliseHeader: normaliseHeader, planCsvImport: planCsvImport,
     sha256Hex: sha256Hex, canonicalAuditEntry: canonicalAuditEntry, auditEntryHash: auditEntryHash, verifyAuditChain: verifyAuditChain,
     validTenantHint: validTenantHint,

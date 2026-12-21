@@ -737,7 +737,7 @@ window.CHECK_DEFS = [
   { id: 'ca-sif',     area: 'Identity', label: 'Sign-in frequency enforced for privileged roles', tpl: 'ca-sif', scored: true, requiresCapability: 'conditionalAccess' },
   { id: 'ca-tou',     area: 'Identity', label: 'Terms of Use required at sign-in',             tpl: 'ca-tou',    scored: true, requiresCapability: 'conditionalAccess' },
   { id: 'ca-cas',     area: 'Identity', label: 'Cloud app usage governed by Defender for Cloud Apps session control', tpl: 'ca-cas', scored: true, requiresCapability: 'conditionalAccess' },
-  { id: 'ca-insider', area: 'Identity', label: 'Insider risk acted on by Conditional Access (Adaptive Protection)', tpl: 'ca-insider', scored: true, requiresCapability: 'conditionalAccess' },
+  { id: 'ca-insider', area: 'Identity', label: 'Insider risk acted on by Conditional Access (Adaptive Protection)', tpl: null, scored: true, requiresCapability: 'conditionalAccess' },
   { id: 'admins',     area: 'Identity', label: 'Global admin count within threshold',          tpl: 'admins',    scored: true },
   { id: 'pim',        area: 'Identity', label: 'Privileged roles use eligible (PIM) assignment', tpl: 'pim',     scored: true, requiresCapability: 'pim' },
   { id: 'guests',     area: 'Identity', label: 'External guest user count within threshold',   tpl: null,        scored: true },

@@ -9,8 +9,8 @@ const require = createRequire(import.meta.url);
 const monitor = require('../public/checkpoint/azure/PostureMonitor/index.js').__test;
 
 test('the app and the monitor give the same answer', () => {
-  for (const [n, sd] of [[0, true], [0, false], [0, null], [3, true], [3, false]]) {
-    assert.deepEqual(monitor.securityDefaultsOverride(n, sd), lib.securityDefaultsOverride(n, sd), n + ' ' + sd);
+  for (const [n, sd] of [[0, true], [0, false], [0, null], [3, true], [3, false]]) for (const p1 of [true, false, null]) {
+    assert.deepEqual(monitor.securityDefaultsOverride(n, sd, p1), lib.securityDefaultsOverride(n, sd, p1), n + ' ' + sd + ' ' + p1);
     assert.equal(monitor.securityDefaultsAdvice(n, sd), lib.securityDefaultsAdvice(n, sd), n + ' ' + sd);
   }
 });

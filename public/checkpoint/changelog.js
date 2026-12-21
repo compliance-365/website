@@ -12,6 +12,17 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.265.0',
+    date: '2026-12-21',
+    entries: [
+      'Checkpoint now reads which Microsoft 365 licences the tenant holds, so it can say the right thing. A tenant with Microsoft 365 E5 is no longer told it "needs Entra ID P1", and a feature the tenant does hold is no longer shown as "Not licensed" when Microsoft simply has not returned data yet (a new licence can take up to a day). That case now shows "Licensed, not ready".',
+      'A feature the tenant is not licensed for now says so plainly ("Not licensed: needs Microsoft 365 E5 ..."), is marked Manual, and no longer proposes a risk for a product the client has not bought.',
+      'The break-glass account check no longer fails when Security defaults is on. It explains that Security defaults covers the accounts and cannot be used with Conditional Access.',
+      'The insider risk check no longer proposes a risk of its own. It reports Not licensed, Manual, Review or Pass only.',
+      'The "stopped answering" note on the Dashboard no longer blames a lost licence when checks only moved because Security defaults is on.'
+    ]
+  },
+  {
     version: '1.264.0',
     date: '2026-12-21',
     entries: [
