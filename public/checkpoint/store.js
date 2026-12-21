@@ -739,9 +739,9 @@ window.CHECK_DEFS = [
   { id: 'ca-cas',     area: 'Identity', label: 'Cloud app usage governed by Defender for Cloud Apps session control', tpl: 'ca-cas', scored: true, requiresCapability: 'conditionalAccess' },
   { id: 'ca-insider', area: 'Identity', label: 'Insider risk acted on by Conditional Access (Adaptive Protection)', tpl: null, scored: true, requiresCapability: 'conditionalAccess' },
   { id: 'ca-location', area: 'Identity', label: 'Conditional Access uses named or trusted locations', tpl: null, scored: true, requiresCapability: 'conditionalAccess' },
-  { id: 'auth-methods', area: 'Identity', label: 'Strong sign-in methods on, text and voice codes off', tpl: null, scored: true },
-  { id: 'user-consent', area: 'Identity', label: 'Users cannot approve risky apps themselves', tpl: null, scored: true },
-  { id: 'external-collab', area: 'Identity', label: 'Guest access limited and invitations restricted', tpl: null, scored: true },
+  { id: 'auth-methods', area: 'Identity', label: 'Strong sign-in methods on, text and voice codes off', tpl: 'auth-methods', scored: true },
+  { id: 'user-consent', area: 'Identity', label: 'Users cannot approve risky apps themselves', tpl: 'user-consent', scored: true },
+  { id: 'external-collab', area: 'Identity', label: 'Guest access limited and invitations restricted', tpl: 'external-collab', scored: true },
   { id: 'admins',     area: 'Identity', label: 'Global admin count within threshold',          tpl: 'admins',    scored: true },
   { id: 'pim',        area: 'Identity', label: 'Privileged roles use eligible (PIM) assignment', tpl: 'pim',     scored: true, requiresCapability: 'pim' },
   { id: 'guests',     area: 'Identity', label: 'External guest user count within threshold',   tpl: null,        scored: true },
@@ -836,8 +836,8 @@ window.CHECK_DEFS = [
      timestamps, rather than a score about a product. */
   { id: 'xdr-incidents', area: 'Monitoring', label: 'Security incidents triaged within cadence', tpl: 'xdr-incidents', scored: true, requiresCapability: 'defenderXdr' },
   { id: 'mdi-health', area: 'Monitoring', label: 'Defender for Identity sensors healthy', tpl: null, scored: true, requiresCapability: 'defenderIdentity' },
-  { id: 'app-protection', area: 'Devices', label: 'Mobile app protection policies cover iOS and Android', tpl: null, scored: true, requiresCapability: 'intune' },
-  { id: 'risky-sp', area: 'Identity', label: 'No risky apps or service principals flagged', tpl: null, scored: true, requiresCapability: 'identityProtection' },
+  { id: 'app-protection', area: 'Devices', label: 'Mobile app protection policies cover iOS and Android', tpl: 'app-protection', scored: true, requiresCapability: 'intune' },
+  { id: 'risky-sp', area: 'Identity', label: 'No risky apps or service principals flagged', tpl: 'risky-sp', scored: true, requiresCapability: 'identityProtection' },
   /* Privacy (2). The first automated signal Checkpoint has ever had for
      ISO 27701 / Privacy Act obligations — everything privacy-related was
      previously self-reported. Both are separately licensed, so most

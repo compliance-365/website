@@ -748,6 +748,34 @@ function showModal(opts) {
         { t: 'Restrict user consent to Microsoft-verified publishers / require admin consent for high-privilege scopes', pr: 'High', days: 14, control: 'A.5.15' }
       ]
     },
+    /* 1.273.0: risk and action wording for the checks added since 1.264.0
+       that name something a person can fix. Left out on purpose: mdi-health
+       (Manual on a cloud-only tenant is not a defect), ediscovery,
+       dlp-policies and ca-location (they report what is or is not set up
+       for the signed-in account, which is not proof of a gap). */
+    'auth-methods': {
+      risk: { title: 'Weak sign-in methods such as text or voice codes are still allowed, so MFA can be bypassed by phishing or SIM swap', cat: 'Access', cia: ['C', 'I'], L: 3, I: 4, controls: ['A.5.17', 'A.8.5'] },
+      actions: [{ t: 'In Entra ID, Authentication methods, turn off text and voice codes and enable Microsoft Authenticator (or passkeys) for all users', pr: 'High', days: 21, control: 'A.5.17' }]
+    },
+    'user-consent': {
+      risk: { title: 'Staff can approve third-party apps themselves, which lets a phishing app read mail and files without admin review', cat: 'Access', cia: ['C', 'I'], L: 4, I: 4, controls: ['A.5.15', 'A.8.2'] },
+      actions: [
+        { t: 'In Entra ID, Enterprise applications, Consent and permissions, limit user consent to verified publishers with low-risk permissions (or require admin consent)', pr: 'High', days: 14, control: 'A.5.15' },
+        { t: 'Turn on the admin consent workflow so staff can request an app instead of approving it', pr: 'Medium', days: 30, control: 'A.8.2' }
+      ]
+    },
+    'external-collab': {
+      risk: { title: 'Guest access is wide open, so anyone, including guests, can invite more outsiders into the organisation', cat: 'Supplier', cia: ['C'], L: 3, I: 3, controls: ['A.5.19', 'A.5.15'] },
+      actions: [{ t: 'In Entra ID, External Identities, External collaboration settings, limit who can invite guests and what guests can see', pr: 'Medium', days: 30, control: 'A.5.19' }]
+    },
+    'app-protection': {
+      risk: { title: 'Company data on staff phones and tablets is not protected by app protection policies if a device is lost or shared', cat: 'Data', cia: ['C'], L: 3, I: 3, controls: ['A.8.1', 'A.6.7'] },
+      actions: [{ t: 'In Intune, create app protection policies for iOS and Android (PIN, encryption, block copy to personal apps) and assign them to all users', pr: 'Medium', days: 30, control: 'A.8.1' }]
+    },
+    'risky-sp': {
+      risk: { title: 'An app or service principal is flagged as risky by Entra ID Protection and may be compromised', cat: 'Supplier', cia: ['C', 'I'], L: 3, I: 4, controls: ['A.8.16', 'A.5.15'] },
+      actions: [{ t: 'Investigate each flagged app in Entra ID Protection, Risky workload identities, then rotate its secrets, remove unused permissions or disable it', pr: 'High', days: 7, control: 'A.8.16' }]
+    },
     'labels': {
       risk: { title: 'Information is not classified or labelled, undermining handling rules and DLP controls that depend on it', cat: 'Data', cia: ['C'], L: 3, I: 3, controls: ['A.5.12', 'A.5.13'] },
       actions: [{ t: 'Publish a sensitivity label taxonomy in Microsoft Purview and roll it out tenant-wide', pr: 'Medium', days: 30, control: 'A.5.12' }]

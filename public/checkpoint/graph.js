@@ -682,12 +682,13 @@ window.Graph = (function () {
     CAPABILITY_PROBES.forEach(function (p) {
       var c = out[p.key];
       if (!c || c.available) return;
-      var wasRefused = c.status === 'noAccess';
+      var wasRefused = c.status === 'noAccess' && !/not provisioned/i.test(String(c.error || ''));
+      var notSetUp = /not provisioned|^Graph error 401/i.test(String(c.error || ''));
       var adj = window.CheckpointLib.capabilityLicenceStatus(c.status, lastLicencePlans, p);
       if (adj === c.status) return;
       c.status = adj;
       if (adj === 'notReady') {
-        c.note = 'This tenant is licensed for it, but Microsoft 365 did not return data' + (c.error ? ' (' + String(c.error).slice(0, 140) + ')' : '') + '. A new licence can take up to a day to start working; after that, check the signed-in account\'s role and that the permission was consented. The dependent checks show as Manual until it answers.' + (wasRefused ? ' Microsoft refused the request, which usually means the permission has not been consented yet: sign out and back in and approve the prompt (tick "consent on behalf of your organisation" as an administrator), or ask an administrator to grant it in Entra ID, App registrations.' : '');
+        c.note = 'This tenant is licensed for it, but Microsoft 365 did not return data' + (c.error ? ' (' + String(c.error).slice(0, 140) + ')' : '') + '. A new licence can take up to a day to start working; after that, check the signed-in account\'s role and that the permission was consented. The dependent checks show as Manual until it answers.' + (wasRefused ? ' Microsoft refused the request, which usually means the permission has not been consented yet: sign out and back in and approve the prompt (tick "consent on behalf of your organisation" as an administrator), or ask an administrator to grant it in Entra ID, App registrations.' : '') + (notSetUp ? ' If the permission is already consented, the Defender service may simply not be set up for this tenant yet: open security.microsoft.com once as a Global Administrator and let it finish provisioning.' : '');
       } else if (adj === 'notLicensed') {
         c.note = 'Not licensed: needs ' + p.licence + '. The dependent checks show as Manual and are left out of the score.';
       }

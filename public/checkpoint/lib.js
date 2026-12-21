@@ -8650,6 +8650,7 @@
     'email-spf': 'biz-account-takeover', 'email-dmarc': 'biz-account-takeover', 'email-dkim': 'biz-account-takeover', 'app-credentials': 'biz-third-party',
     'az-defender': 'biz-insecure-product', 'mail-forwarding': 'biz-data-exposure', 'password-expiry': 'biz-account-takeover', 'sspr': 'biz-account-takeover', 'break-glass': 'biz-privileged-access',
     'sharing': 'biz-data-exposure', 'labels': 'biz-data-exposure', 'retention': 'biz-data-exposure', 'ca-cas': 'biz-data-exposure',
+    'auth-methods': 'biz-account-takeover', 'user-consent': 'biz-third-party', 'external-collab': 'biz-third-party', 'app-protection': 'biz-device', 'risky-sp': 'biz-third-party',
     'riskyapps': 'biz-third-party', 'oauth-consent': 'biz-third-party', 'supplier': 'biz-third-party', 'ctx-saas-supplier': 'biz-third-party',
     'gh-branch-review': 'biz-insecure-product', 'gh-change-sample': 'biz-insecure-product', 'gh-dependabot': 'biz-insecure-product', 'ctx-source-code': 'biz-insecure-product',
     'ctx-release-testing': 'biz-insecure-product', 'ctx-outsourced-dev': 'biz-insecure-product', 'ctx-cloud-misconfig': 'biz-insecure-product',

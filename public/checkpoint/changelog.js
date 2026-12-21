@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.273.0',
+    date: '2026-12-21',
+    entries: [
+      'Five of the newer Microsoft checks now propose a risk and actions when they find a problem, in plain words: weak sign-in methods still allowed, staff able to approve apps themselves, wide-open guest invitations, no mobile app protection policies, and apps flagged as risky by Entra ID Protection. They join the existing business risks (staff accounts taken over, third-party apps, lost or insecure devices), so the register does not grow by five.',
+      'Left as notes on purpose, with no proposed risk: Defender for Identity health, eDiscovery, DLP policies and Conditional Access locations. They show what is or is not set up for the signed-in account, which is not proof of a gap.',
+      'Coverage notes no longer tell you to consent a permission when Microsoft says the Defender account is not provisioned yet. They say to open security.microsoft.com once as a Global Administrator.'
+    ]
+  },
+  {
     version: '1.272.0',
     date: '2026-12-21',
     entries: [
