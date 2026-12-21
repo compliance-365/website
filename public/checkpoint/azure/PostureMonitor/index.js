@@ -164,9 +164,14 @@ function mdiHealthResult(sensors, issues) {
    azure/PostureMonitor/index.js (test/e5-batch-c-1271.test.mjs compares them). */
 function appProtectionResult(ios, android) {
   if (!Array.isArray(ios) || !Array.isArray(android)) return { result: 'manual', note: 'App protection policies could not be read. Check Intune, Apps, App protection policies.' };
-  if (ios.length && android.length) return { result: 'pass', note: ios.length + ' iOS and ' + android.length + ' Android app protection policy(ies) protect company data inside mobile apps' };
+  /* 1.274.0: a policy with isAssigned false is assigned to nobody and protects nothing. */
+  var live = function (p) { return p && p.isAssigned !== false; };
+  var iosA = ios.filter(live), andA = android.filter(live);
+  var unassigned = (ios.length - iosA.length) + (android.length - andA.length);
   if (!ios.length && !android.length) return { result: 'review', note: 'No Intune app protection policies. If staff open company email or files on personal or unmanaged phones, add policies (Intune, Apps, App protection policies). If nobody does, record that' };
-  return { result: 'review', note: 'App protection exists for ' + (ios.length ? 'iOS' : 'Android') + ' but not ' + (ios.length ? 'Android' : 'iOS') + '. Add a policy for the other platform if staff use it' };
+  if (!iosA.length && !andA.length) return { result: 'review', note: (ios.length + android.length) + ' Intune app protection policy(ies) exist but none is assigned to any users or groups, so they protect nothing. Assign them in Intune, Apps, App protection policies' };
+  if (iosA.length && andA.length) return { result: 'pass', note: iosA.length + ' iOS and ' + andA.length + ' Android app protection policy(ies) are assigned and protect company data inside mobile apps' + (unassigned ? ' (' + unassigned + ' more not assigned to anyone)' : '') };
+  return { result: 'review', note: 'An assigned app protection policy exists for ' + (iosA.length ? 'iOS' : 'Android') + ' but not ' + (iosA.length ? 'Android' : 'iOS') + '. Add or assign a policy for the other platform if staff use it' };
 }
 function riskyServicePrincipalResult(rows) {
   if (!Array.isArray(rows)) return { result: 'manual', note: 'Risky service principals could not be read. Check Entra ID, Protection, Risky workload identities.' };

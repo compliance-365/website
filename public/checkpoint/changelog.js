@@ -12,6 +12,16 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.274.0',
+    date: '2026-12-21',
+    entries: [
+      'Fixed: the mobile app protection check passed when a policy existed but was assigned to nobody. It now counts only policies assigned to users or groups, and says so when none are.',
+      'Fixed: checks Checkpoint could not answer (Manual) no longer count as Clear. The scan page now shows a separate Not checked count in the tiles, the filter and each area heading, so "Privacy: 2 clear" can no longer hide an unanswered check.',
+      'Fixed: attack surface reduction rules show Manual, not Review, when Defender\'s configuration data could not be read. Endpoint protection shows Review, not Fail, when Defender has seen no devices at all (a new tenant, or another endpoint product in use), with wording that says what to do.',
+      'Fixed: the retention labels note no longer says labels are "published". Microsoft does not tell us that, so it says how many labels were found and where to confirm publication. A label with no end-of-retention action still shows Review, with wording that says keeping records forever is fine if it is deliberate and recorded.'
+    ]
+  },
+  {
     version: '1.273.0',
     date: '2026-12-21',
     entries: [

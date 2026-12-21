@@ -71,9 +71,9 @@ describe('edrCoverageResult() — Defender for Endpoint sensor coverage', () => 
     assert.equal(r.coveragePct, 80);
     assert.equal(r.result, 'fail');
   });
-  test('licensed but nothing onboarded fails — nothing measured is not a pass', () => {
+  test('licensed but nothing onboarded is Review — nothing measured is not a pass, and not proof of a gap (1.274.0, was fail)', () => {
     const r = edrCoverageResult({ Onboarded: 0, CanBeOnboarded: 0, Inactive: 0 }, 90);
-    assert.equal(r.result, 'fail');
+    assert.equal(r.result, 'review');
     assert.equal(r.coveragePct, null);
   });
   test('no row at all is manual', () => {

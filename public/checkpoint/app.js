@@ -9656,7 +9656,9 @@ function showModal(opts) {
     var r = checkResult(c);
     var cls = r === 'pass' ? 'st-Implemented' : r === 'review' ? 'st-Intreatment' : r === 'fail' ? 'st-Open' : r === 'manual' ? 'st-Proposed' : 'st-Notstarted';
     var lbl = r === 'pass' ? 'Pass' : r === 'review' ? 'Review' : r === 'fail' ? 'Fail' : r === 'manual' ? 'Manual — verify' : 'Not scanned';
-    var rag = r === 'fail' ? 'red' : r === 'review' ? 'amber' : 'green';
+    /* 1.274.0: a check Checkpoint could not answer (Manual, or not scanned) is 'grey',
+       Not checked. It used to count as Clear, which overstated the position. */
+    var rag = r === 'fail' ? 'red' : r === 'review' ? 'amber' : (r === 'pass' ? 'green' : 'grey');
     var disp = dispositionFor(c.id);
     if (disp) {
       cls = disp.disposition === 'alternative' ? 'st-Implemented' : 'st-Proposed';
@@ -9804,14 +9806,15 @@ function showModal(opts) {
        is the single most reassuring thing this view can say, and hiding
        it would make a clean tenant look like a tenant whose filter is
        missing. */
-    var ragTotals = { red: 0, amber: 0, green: 0 };
+    var ragTotals = { red: 0, amber: 0, green: 0, grey: 0 };
     relevantCheckDefs().forEach(function (c) { ragTotals[checkDisplay(c).rag]++; });
-    var totalChecks = ragTotals.red + ragTotals.amber + ragTotals.green;
+    var totalChecks = ragTotals.red + ragTotals.amber + ragTotals.green + ragTotals.grey;
     var statusPills = [
       { k: 'all', label: 'All', n: totalChecks },
       { k: 'red', label: 'Need attention', n: ragTotals.red },
       { k: 'amber', label: 'To review', n: ragTotals.amber },
-      { k: 'green', label: 'Clear', n: ragTotals.green }
+      { k: 'green', label: 'Clear', n: ragTotals.green },
+      { k: 'grey', label: 'Not checked', n: ragTotals.grey }
     ].map(function (f) {
       var on = _scanStatusF === f.k;
       return '<button class="f-pill' + (on ? ' on' : '') + '" type="button" aria-pressed="' + (on ? 'true' : 'false') + '"' +
@@ -9826,7 +9829,7 @@ function showModal(opts) {
       '</div>';
     var areaHtml = areas.map(function (area) {
       var checks = byArea[area];
-      var counts = { red: 0, amber: 0, green: 0 };
+      var counts = { red: 0, amber: 0, green: 0, grey: 0 };
       /* Counted over the category's FULL check list, before the status
          filter is applied — the summary line on a category header
          describes the category, not the current filter. Under
@@ -9842,9 +9845,9 @@ function showModal(opts) {
          to discover it is empty, once per category, every time. */
       if (!visible.length) return '';
       var rows = visible.map(function (c) { return checkRowHtml(c, instant, aiOn); }).join('');
-      var catRag = counts.red ? 'red' : counts.amber ? 'amber' : 'green';
+      var catRag = counts.red ? 'red' : counts.amber ? 'amber' : counts.green || !counts.grey ? 'green' : 'grey';
       var open = _scanCatOpen[area];
-      if (open === undefined) open = catRag !== 'green';
+      if (open === undefined) open = catRag === 'red' || catRag === 'amber';
       /* An active filter force-opens whatever survived it. Asking for
          "Need attention" and being shown a row of collapsed headers is
          the filter refusing to answer the question it was given — and
@@ -9855,7 +9858,9 @@ function showModal(opts) {
       var summaryParts = [];
       if (counts.red) summaryParts.push(counts.red + ' need attention');
       if (counts.amber) summaryParts.push(counts.amber + ' to review');
-      if (!counts.red && !counts.amber) summaryParts.push(checks.length + ' check' + (checks.length === 1 ? '' : 's') + ' clear');
+      if (counts.green && (!counts.red && !counts.amber || counts.grey)) summaryParts.push(counts.green + ' clear');
+      if (counts.grey) summaryParts.push(counts.grey + ' not checked');
+      if (!summaryParts.length) summaryParts.push(checks.length + ' check' + (checks.length === 1 ? '' : 's') + ' clear');
       return '<div class="check-area-group">' +
         '<button class="check-area-toggle" data-action="App.toggleScanCategory" data-id="' + esc(area) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
         '<span class="rag-dot rag-' + catRag + '" aria-hidden="true"></span>' +
@@ -9872,7 +9877,7 @@ function showModal(opts) {
     setTimeout(renderScanSummary, 0);
     el.innerHTML = toolbar + (areaHtml ||
       '<p class="scan-empty">No checks in this tenant are ' +
-      (_scanStatusF === 'red' ? 'failing' : _scanStatusF === 'amber' ? 'awaiting review' : 'clear') +
+      (_scanStatusF === 'red' ? 'failing' : _scanStatusF === 'amber' ? 'awaiting review' : _scanStatusF === 'grey' ? 'unchecked' : 'clear') +
       ' right now. <button class="btn quiet sm" data-action="App.setScanStatusFilter" data-id="all">Show all checks</button></p>');
   }
 
@@ -9916,13 +9921,13 @@ function showModal(opts) {
   function renderScanSummary() {
     var tiles = document.getElementById('scanTiles');
     if (!tiles) return;
-    var tot = { red: 0, amber: 0, green: 0 };
+    var tot = { red: 0, amber: 0, green: 0, grey: 0 };
     relevantCheckDefs().forEach(function (c) { tot[checkDisplay(c).rag]++; });
     var nProp = proposalGroups().length;
     var tile = function (k, n, label, tone) {
       return '<button class="scan-tile' + (_scanStatusF === k ? ' on' : '') + '" data-action="App.setScanStatusFilter" data-id="' + k + '"' + (n ? '' : ' disabled') + '><b style="color:' + tone + '">' + n + '</b><span>' + label + '</span></button>';
     };
-    tiles.innerHTML = tile('red', tot.red, 'Need attention', 'var(--fail)') + tile('amber', tot.amber, 'To review', 'var(--warn)') + tile('green', tot.green, 'Clear', 'var(--pass)') +
+    tiles.innerHTML = tile('red', tot.red, 'Need attention', 'var(--fail)') + tile('amber', tot.amber, 'To review', 'var(--warn)') + tile('green', tot.green, 'Clear', 'var(--pass)') + tile('grey', tot.grey, 'Not checked', 'var(--paper-dim)') +
       '<button class="scan-tile" data-action="App.showProposal" data-id=""' + (nProp ? '' : ' disabled') + '><b style="color:var(--gold-light)">' + nProp + '</b><span>Risks to approve</span></button>';
     var scores = (S.scans || []).map(function (x) { return x.score; }).filter(function (x) { return typeof x === 'number'; }).slice(-8);
     var tr = document.getElementById('scanTrend');
@@ -23840,7 +23845,7 @@ function showModal(opts) {
     toggleScanCategory: function (area) {
       var checks = relevantCheckDefs().filter(function (c) { return c.area === area; });
       var wasOpen = _scanCatOpen[area];
-      if (wasOpen === undefined) wasOpen = checks.some(function (c) { return checkDisplay(c).rag !== 'green'; });
+      if (wasOpen === undefined) wasOpen = checks.some(function (c) { var g = checkDisplay(c).rag; return g !== 'green' && g !== 'grey'; });
       _scanCatOpen[area] = !wasOpen;
       renderScanChecks(true);
     },

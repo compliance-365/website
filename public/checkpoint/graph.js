@@ -1636,7 +1636,7 @@ window.Graph = (function () {
     else fromSecureScore('macro', 'Verify Office macro hardening policy');
     var asrCfg = cfgRows ? window.CheckpointLib.secureConfigResult(cfgRows, 'asr') : null;
     if (!huntOk) set('asr', 'manual', capabilities.threatHunting ? capabilities.threatHunting.note : 'Defender advanced hunting not probed');
-    else if (!cfgRows) set('asr', 'review', 'Defender secure configuration assessment not readable');
+    else if (!cfgRows) set('asr', 'manual', 'Defender secure configuration assessment could not be read, so this rule set is not checked. Verify the attack surface reduction rules in Intune.');
     else if (!asrCfg) set('asr', 'manual', 'Defender reported no Office or PDF reader attack surface reduction assessment for any device. Verify the rules in Intune.');
     else { raw['asr'] = { source: 'defenderTvmConfig', configs: asrCfg.configs }; set('asr', asrCfg.result, cfgNote(asrCfg)); }
     fromSecureScore('logging',    'Verify unified audit logging in Purview');
@@ -1817,7 +1817,7 @@ window.Graph = (function () {
         var edr = window.CheckpointLib.edrCoverageResult(edrRows[0] || { Onboarded: 0, CanBeOnboarded: 0, Inactive: 0 }, edrCoverageReviewPct);
         raw['edr-coverage'] = edr;
         set('edr-coverage', edr.result, edr.coveragePct === null
-          ? 'No devices onboarded to Defender for Endpoint in the last 7 days — the licence is present but no sensor is deployed'
+          ? 'Defender for Endpoint has seen no onboarded or discoverable devices in the last 7 days. If staff use laptops, onboard them (Defender, Settings, Endpoints, Onboarding); if another endpoint protection product covers them, record that on this check'
           : edr.coveragePct + '% of known devices have a healthy Defender sensor (' + edr.onboarded + ' onboarded, ' + edr.inactive + ' inactive, ' +
             edr.unprotected + ' discovered without a sensor). Unprotected devices only appear when Defender device discovery is enabled.');
       } catch (e) {
@@ -2076,8 +2076,8 @@ window.Graph = (function () {
         raw['retention'] = rl;
         set('retention', rl.result, rl.total === 0
           ? 'No retention labels are configured in Microsoft Purview. If records are kept and deleted by other means, record that; otherwise create retention labels for the records you must keep'
-          : rl.published + ' of ' + rl.total + ' retention label(s) published' +
-            (rl.withDisposition ? ', ' + rl.withDisposition + ' with an end-of-retention action' : ', none with an end-of-retention action — retained content is never disposed of'));
+          : rl.total + ' retention label(s) found in Microsoft Purview. Microsoft does not say here whether they are published to users, so confirm under Records management, Label policies' +
+            (rl.withDisposition ? '. ' + rl.withDisposition + ' with an end-of-retention action' : '. None has an end-of-retention action, so nothing is deleted or sent for review automatically. If keeping records indefinitely is deliberate, record that'));
       } catch (e) {
         set('retention', 'review', 'Retention labels not readable: ' + e.message);
       }
