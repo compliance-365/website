@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.269.0',
+    date: '2026-12-21',
+    entries: [
+      'Fixed: the retention labels and sensitivity labels checks asked Microsoft to return only some properties. Microsoft refuses any query options on both of those addresses (tested directly against your tenant), so both now use a plain request. A tenant where no label policy is published to the signed-in account shows Review with a plain note, not an error.',
+      'When Microsoft answers with a web page instead of data (for example a 403), Checkpoint now says plainly that a permission or administrator consent is missing, instead of showing the page text.'
+    ]
+  },
+  {
     version: '1.268.0',
     date: '2026-12-21',
     entries: [
