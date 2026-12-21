@@ -592,7 +592,8 @@ describe('SCORED_CHECK_IDS / CHECK_LABELS', () => {
     // 44 -> 45 with 'ca-insider' (1.264.0): insiderRiskLevels off the
     // Conditional Access policy array already read. No new scope.
     // 45 -> 49 in 1.266.0 (four Entra settings checks).
-    assert.equal(monitor.SCORED_CHECK_IDS.length, 49);
+    // 49 -> 50 in 1.270.0 (mdi-health).
+    assert.equal(monitor.SCORED_CHECK_IDS.length, 50);
     assert.ok(monitor.SCORED_CHECK_IDS.indexOf('retention') === -1, 'retention can never be scored unattended');
   });
 

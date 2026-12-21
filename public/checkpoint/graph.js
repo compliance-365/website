@@ -490,6 +490,8 @@ window.Graph = (function () {
        returning data in March 2025, so anything still pointing there
        reads as an empty tenant rather than erroring — which would look
        exactly like "no requests" and quietly score a pass. */
+    { key: 'defenderIdentity', plans: ['ATA'], plansExact: false, label: 'Microsoft Defender for Identity', licence: 'Microsoft Defender for Identity (included in Microsoft 365 E5)', path: '/security/identities/sensors',
+      note: 'Defender for Identity sensor health is unavailable, so the identity-sensor check will show as Manual.' },
     { key: 'priva', label: 'Microsoft Priva subject rights requests', licence: 'Microsoft Priva (Subject Rights Requests)', path: '/security/subjectRightsRequests?$top=1',
       note: 'No readable subject rights request queue — the privacy-request check will show as Manual. If data subject requests are tracked in another system, record that on the check itself.' },
     { key: 'recordsManagement', plans: ['RECORDS_MANAGEMENT', 'INFO_GOVERNANCE'], plansExact: false, label: 'Microsoft Purview retention labels', licence: 'Microsoft Purview records management (Microsoft 365 E5, or E3 + a compliance add-on)', path: '/security/labels/retentionLabels',
@@ -1687,6 +1689,20 @@ window.Graph = (function () {
       } catch (e) { /* fall through to the Secure Score proxy */ }
     }
     if (!encryptionScored) fromSecureScore('encryption', 'Verify encryption of sensitive content (Purview Message Encryption / sensitivity-label encryption)');
+
+    /* --- Defender for Identity sensor health (1.270.0). Plain requests: no query
+       options, because several security endpoints refuse them. */
+    if (!capabilities.defenderIdentity || !capabilities.defenderIdentity.available) {
+      set('mdi-health', 'manual', (capabilities.defenderIdentity && capabilities.defenderIdentity.note) || 'Defender for Identity could not be checked.');
+    } else {
+      try {
+        var mdiSensors = await gAll('/security/identities/sensors');
+        var mdiIssues = mdiSensors.length ? await gAll('/security/identities/healthIssues') : [];
+        raw['mdi-health'] = { sensors: mdiSensors.length, issues: mdiIssues.length };
+        var mdi = window.CheckpointLib.mdiHealthResult(mdiSensors, mdiIssues);
+        set('mdi-health', mdi.result, mdi.note);
+      } catch (eMdi) { set('mdi-health', 'manual', 'Defender for Identity health not readable: ' + eMdi.message); }
+    }
 
     /* --- Defender XDR incident triage ---
 

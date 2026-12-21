@@ -412,12 +412,14 @@
           </tr>
           <tr>
             <th scope="row">Read your security activity</th>
-            <td>Whether Microsoft Defender incidents and alerts are being worked, whether any sign-in
+            <td>Whether Microsoft Defender incidents and alerts are being worked, whether the Defender for Identity
+              sensors on your domain controllers are healthy, whether any sign-in
               actually used legacy authentication, and who changed a privileged role. Configuration
               says what should happen; these logs show what did. Checkpoint reports on them and never
               assigns, closes or deletes anything.</td>
             <td><span class="mono">SecurityIncident.Read.All</span>
               <span class="mono">SecurityAlert.Read.All</span>
+              <span class="mono">SecurityIdentitiesHealth.Read.All</span>
               <span class="mono">AuditLog.Read.All</span></td>
           </tr>
           <tr>
@@ -479,7 +481,7 @@
           screen will say so. Delegated means Checkpoint can only ever act as the person signed in —
           it has no standing access of its own and cannot run when nobody is using it.</li>
       </ul>
-      <p>You should see twenty-three Microsoft Graph permissions and nothing else. If the list does not
+      <p>You should see twenty-four Microsoft Graph permissions and nothing else. If the list does not
         match the third column above, stop and contact us before approving.</p>
       <p>Microsoft also lists three standard items that are part of every Microsoft sign-in, whatever
         the application: <span class="mono">openid</span> (sign you in), <span class="mono">profile</span>

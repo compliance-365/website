@@ -766,7 +766,7 @@ function showModal(opts) {
      site that lists capability areas (the Coverage card, the wizard's
      capability-check step, the report Methodology appendix) reads this
      one array rather than each keeping its own copy in sync by hand. */
-  var CAPABILITY_KEYS = ['conditionalAccess', 'identityProtection', 'pim', 'intune', 'secureScore', 'sensitivityLabels', 'accessReviews', 'sharePointSettings', 'defenderXdr', 'priva', 'recordsManagement'];
+  var CAPABILITY_KEYS = ['conditionalAccess', 'identityProtection', 'pim', 'intune', 'secureScore', 'sensitivityLabels', 'accessReviews', 'sharePointSettings', 'defenderXdr', 'defenderIdentity', 'priva', 'recordsManagement'];
 
   /* ================= helpers ================= */
   function daysFrom(n) { var d = new Date(); d.setDate(d.getDate() + n); return window.CheckpointLib.todayStr(d); }
@@ -34866,6 +34866,7 @@ function showModal(opts) {
         accessReviews: { key: 'accessReviews', label: 'Microsoft Entra Access Reviews', licence: 'Microsoft Entra ID Governance (Entra ID P2, or the Governance add-on)', available: true, status: 'available', note: '' },
         sharePointSettings: { key: 'sharePointSettings', label: 'SharePoint tenant sharing settings', licence: 'The signed-in user must hold the SharePoint Administrator (or Global Administrator) role', available: true, status: 'available', note: '' },
         defenderXdr: { key: 'defenderXdr', label: 'Microsoft Defender XDR incidents', licence: 'A Microsoft Defender XDR plan (Defender for Office/Endpoint/Identity, or Microsoft 365 E5)', available: true, status: 'available', note: '' },
+        defenderIdentity: { key: 'defenderIdentity', label: 'Microsoft Defender for Identity', licence: 'Microsoft Defender for Identity (included in Microsoft 365 E5)', available: true, status: 'available', note: '' },
         priva: { key: 'priva', label: 'Microsoft Priva subject rights requests', licence: 'Microsoft Priva (Subject Rights Requests)', available: true, status: 'available', note: '' },
         recordsManagement: { key: 'recordsManagement', label: 'Microsoft Purview retention labels', licence: 'Microsoft Purview records management (Microsoft 365 E5, or E3 + a compliance add-on)', available: true, status: 'available', note: '' },
         lifecycleWorkflows: { key: 'lifecycleWorkflows', label: 'Entra ID Governance Lifecycle Workflows', licence: 'Microsoft Entra ID Governance (Entra ID P2 + the Governance add-on, or Microsoft Entra Suite)', available: true, status: 'available', note: '' },
@@ -36492,6 +36493,7 @@ function showModal(opts) {
     'SharePointTenantSettings.Read.All': 'Reads the SharePoint and OneDrive external-sharing setting.',
     'SecurityIncident.Read.All': 'Reads Microsoft Defender incidents so open ones show in your reports. It cannot assign, change or close them.',
     'SecurityAlert.Read.All': 'Reads Microsoft Defender alerts alongside the incidents. It cannot triage or close them.',
+    'SecurityIdentitiesHealth.Read.All': 'Reads whether the Microsoft Defender for Identity sensors on your domain controllers are healthy. It cannot change them.',
     'SubjectRightsRequest.Read.All': 'Reads Microsoft Priva privacy requests, to check they are answered on time.',
     'RecordsManagement.Read.All': 'Checks whether Microsoft Purview retention labels are published.',
     'LifecycleWorkflows.Read.All': 'Checks whether joiner, mover and leaver automation is set up in Microsoft Entra.',
