@@ -5,7 +5,10 @@
  * the one thing the page cannot: it opens a TLS connection to the website the
  * visitor typed in and reports what it sees (certificate trusted or not, expiry,
  * protocol, key size), whether http:// redirects to https://, and whether the
- * site sends an HSTS header. The page turns those facts into plain-English
+ * site sends an HSTS header. Certificate verification stays ON: if the site's
+ * certificate is not trusted, the connection fails and the error code tells us why
+ * (expired, self-signed, wrong name, incomplete chain), so we never exchange
+ * anything with a site we could not verify. The page turns those facts into plain-English
  * findings (public/domain-check.js, checkWebsite). SPF, DMARC and DKIM are
  * looked up in the browser and never come here.
  *
@@ -171,19 +174,21 @@ async function resolvePublic(host) {
   return { addresses: found };
 }
 
+export function isCertError(code) {
+  return /^(CERT_|ERR_TLS_CERT|DEPTH_ZERO|SELF_SIGNED|UNABLE_TO_(GET|VERIFY)|HOSTNAME_MISMATCH|ERR_SSL_.*CERT)/.test(String(code || ''));
+}
+
 function tlsProbe(ip, host) {
   return new Promise((resolve) => {
     const facts = { reachable: false };
     let settled = false, buf = '';
     const done = (extra) => { if (settled) return; settled = true; try { sock.destroy(); } catch {} resolve({ ...facts, ...extra }); };
-    const sock = tls.connect({ host: ip, port: 443, servername: host, rejectUnauthorized: false, minVersion: 'TLSv1.2', timeout: CONNECT_TIMEOUT_MS }, () => {
+    const sock = tls.connect({ host: ip, port: 443, servername: host, rejectUnauthorized: true, minVersion: 'TLSv1.2', timeout: CONNECT_TIMEOUT_MS }, () => {
       facts.reachable = true;
-      facts.authorized = sock.authorized;
-      facts.authError = sock.authorized ? '' : String(sock.authorizationError || '');
+      facts.authorized = true; // verification is on, so a connection that opens is a trusted one
       facts.protocol = sock.getProtocol() || '';
       const cert = sock.getPeerCertificate(false);
       Object.assign(facts, certFacts(cert));
-      // A self-signed certificate is its own issuer.
       sock.write(`HEAD / HTTP/1.1\r\nHost: ${host}\r\nUser-Agent: Compliance365-domain-check\r\nAccept: */*\r\nConnection: close\r\n\r\n`);
     });
     sock.setTimeout(READ_TIMEOUT_MS, () => done({ ...(facts.reachable ? {} : { error: 'timeout' }) }));
@@ -194,7 +199,14 @@ function tlsProbe(ip, host) {
         done({ status, hsts: parseHsts(headers['strict-transport-security']) });
       }
     });
-    sock.on('error', (e) => done({ ...(facts.reachable ? {} : { error: String(e && e.code || 'connect-failed').slice(0, 40) }) }));
+    sock.on('error', (e) => {
+      if (!facts.reachable && isCertError(e && e.code)) {
+        // The server answered but its certificate is not trusted. Verification stays on, so
+        // we never talk to a site we cannot verify; the error code is all we report.
+        return done({ reachable: true, authorized: false, authError: String(e.code).slice(0, 60) });
+      }
+      done({ ...(facts.reachable ? {} : { error: String(e && e.code || 'connect-failed').slice(0, 40) }) });
+    });
     sock.on('close', () => done({}));
   });
 }

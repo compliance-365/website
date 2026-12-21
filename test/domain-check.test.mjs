@@ -4,7 +4,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { isPublicIp, validHostname, parseHeaders, parseHsts, redirectsToHttps, rateLimited, handler } from '../lambda/domain-check.js';
+import { isCertError, isPublicIp, validHostname, parseHeaders, parseHsts, redirectsToHttps, rateLimited, handler } from '../lambda/domain-check.js';
 
 const require = createRequire(import.meta.url);
 const C = require('../public/domain-check.js');
@@ -197,6 +197,21 @@ describe('lambda: never connects to internal addresses', () => {
     for (let i = 0; i < 9; i++) hit = rateLimited('1.2.3.4', 1000 + i, store);
     assert.equal(hit, true);
     assert.equal(rateLimited('1.2.3.4', 1000 + 61000, store), false, 'window slides');
+  });
+});
+
+describe('lambda: certificate errors', () => {
+  test('verification stays on, and trust failures are recognised by code', () => {
+    assert.doesNotMatch(read('lambda/domain-check.js'), /rejectUnauthorized:\s*false/);
+    for (const c of ['CERT_HAS_EXPIRED', 'DEPTH_ZERO_SELF_SIGNED_CERT', 'SELF_SIGNED_CERT_IN_CHAIN', 'ERR_TLS_CERT_ALTNAME_INVALID', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE']) assert.equal(isCertError(c), true, c);
+    for (const c of ['ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', undefined]) assert.equal(isCertError(c), false, String(c));
+  });
+  test('the page turns each code into a plain reason', () => {
+    const w = (code) => C.checkWebsite({ host: 'a.com', https: { reachable: true, authorized: false, authError: code }, httpRedirect: {} })[0].headline;
+    assert.match(w('CERT_HAS_EXPIRED'), /expired/);
+    assert.match(w('DEPTH_ZERO_SELF_SIGNED_CERT'), /self-signed/);
+    assert.match(w('ERR_TLS_CERT_ALTNAME_INVALID'), /different name/);
+    assert.match(w('UNABLE_TO_VERIFY_LEAF_SIGNATURE'), /incomplete|trust/);
   });
 });
 
