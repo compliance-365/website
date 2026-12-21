@@ -20,6 +20,7 @@ test('no policies and Security defaults on: MFA and legacy pass, P1-only checks 
   assert.equal(o['mfa-all'].result, 'pass');
   assert.equal(o['legacy'].result, 'pass');
   assert.equal(o['mfa-priv'].result, 'review');
+  assert.equal(o['ca-risk'].result, 'manual');
   for (const id of ['ca-device', 'ca-sif', 'ca-tou', 'ca-cas']) {
     assert.equal(o[id].result, 'manual');
     assert.match(o[id].note, /Entra ID P1/);
@@ -47,10 +48,15 @@ test('the monitor reads Security defaults only when there are no policies, and s
   assert.equal(r.results['mfa-all'], 'pass');
   assert.equal(r.results['legacy'], 'pass');
   assert.equal(r.results['ca-device'], 'manual');
+  /* 1.262.0 left ca-risk with no result on this path, which failed the
+     Microsoft check before promote: every Graph check must answer. */
+  const missing = monitor.SCORED_CHECK_IDS.filter((id) => !monitor.REGISTER_CHECK_IDS.includes(id) && r.results[id] === undefined);
+  assert.deepEqual(missing, []);
   assert.ok(calls.some((c) => c.startsWith('/policies/identitySecurityDefaultsEnforcementPolicy')));
 
   const off = async (p) => (p.startsWith('/identity/conditionalAccess/policies') ? { value: [] } : p.startsWith('/policies/identity') ? { isEnabled: false } : (() => { const e = new Error('x'); e.status = 403; throw e; })());
   const r2 = await monitor.runPostureChecks(off, async () => [], {});
+  assert.deepEqual(monitor.SCORED_CHECK_IDS.filter((id) => !monitor.REGISTER_CHECK_IDS.includes(id) && r2.results[id] === undefined), []);
   assert.equal(r2.results['mfa-all'], 'fail');
   assert.match(r2.notes['mfa-all'], /Turn it on/);
   assert.match(r2.notes['legacy'], /Turn it on/);
