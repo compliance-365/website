@@ -367,7 +367,16 @@ window.Graph = (function () {
     try { j = text ? JSON.parse(text) : null; } catch (e) { /* handled below via the res.ok branch */ }
     if (!res.ok) {
       var errInfo = j && j.error;
-      var err = new Error((errInfo && errInfo.message) || ('Graph error ' + res.status + ' ' + res.statusText));
+      var errMsg = (errInfo && errInfo.message) || ('Graph error ' + res.status + ' ' + res.statusText);
+      /* 1.269.0: a gateway in front of Graph can answer with an HTML page, even
+         inside the JSON message. Never show markup; say what the status means. */
+      var htmlBody = /^\s*<(!doctype|html|head|body)/i.test(String(errMsg)) || (!j && /^\s*<(!doctype|html|head|body)/i.test(text || ''));
+      if (htmlBody) {
+        errMsg = (res.status === 401 || res.status === 403)
+          ? 'Microsoft refused the request (' + res.status + '). The signed-in account is missing a permission, or an administrator has not consented to it. Check the permissions listed in Integrations, then sign in again and rescan.'
+          : 'Microsoft answered with an error page (' + res.status + ') instead of data. Run the scan again; if it repeats, send the error report.';
+      }
+      var err = new Error(errMsg);
       err.code = errInfo && errInfo.code;
       err.status = res.status;
       /* innerError commonly carries a request-id/date Microsoft support
@@ -462,7 +471,7 @@ window.Graph = (function () {
       note: 'No accessible Intune device data — device compliance checks will show as Manual.' },
     { key: 'secureScore', label: 'Microsoft Secure Score', licence: 'Any Microsoft 365 plan with Secure Score', path: '/security/secureScores?$top=1',
       note: 'Secure Score is unavailable — patch, macro, logging, application-control, DLP, encryption and alerting checks will show as Manual.' },
-    { key: 'sensitivityLabels', plans: ['MIP_S_CLP1', 'MIP_S_CLP2'], plansExact: false, label: 'Microsoft Purview sensitivity labels', licence: 'Microsoft Purview Information Protection (Microsoft 365 E5, or E3 + a compliance add-on)', notFoundMeansEmpty: true, path: GRAPH_BETA + '/me/security/informationProtection/sensitivityLabels?$top=1',
+    { key: 'sensitivityLabels', plans: ['MIP_S_CLP1', 'MIP_S_CLP2'], plansExact: false, label: 'Microsoft Purview sensitivity labels', licence: 'Microsoft Purview Information Protection (Microsoft 365 E5, or E3 + a compliance add-on)', notFoundMeansEmpty: true, path: GRAPH_BETA + '/me/security/informationProtection/sensitivityLabels',
       note: 'Sensitivity labels are unavailable — the classification/labelling check will show as Manual.' },
     { key: 'accessReviews', plans: ['AAD_PREMIUM_P2'], plansExact: false, label: 'Microsoft Entra Access Reviews', licence: 'Microsoft Entra ID Governance (Entra ID P2, or the Governance add-on)', path: '/identityGovernance/accessReviews/definitions?$top=1',
       note: 'Access Reviews requires Entra ID Governance — the periodic access-rights-review check will show as Manual.' },
@@ -1335,11 +1344,18 @@ window.Graph = (function () {
     } else {
       try {
         var labels = [];
-        try { labels = await gAll(GRAPH_BETA + '/me/security/informationProtection/sensitivityLabels?$select=id,name,isActive'); }
-        catch (eNone) { if (!(eNone && eNone.status === 404)) throw eNone; labels = []; }
+        /* No query options: on Matt's tenant (21 Dec 2026) the bare call answered and any $select
+           was refused by the gateway in front of Graph with an HTML 403. A 404 itemNotFound
+           "User not found to have labels, policy is empty" means no label policy is published
+           to the signed-in account: an answer, not an error. */
+        var noLabelPolicy = false;
+        try { labels = await gAll(GRAPH_BETA + '/me/security/informationProtection/sensitivityLabels'); }
+        catch (eNone) { if (!(eNone && eNone.status === 404)) throw eNone; labels = []; noLabelPolicy = true; }
         raw['labels'] = { sensitivityLabels: labels };
         var activeLabels = labels.filter(function (l) { return l.isActive !== false && l.isEnabled !== false; });
-        if (!labels.length) {
+        if (noLabelPolicy) {
+          set('labels', 'review', 'No sensitivity label policy is published to the signed-in account, so no labels were readable. Publish a label policy in Microsoft Purview, or check it is published to this account');
+        } else if (!labels.length) {
           set('labels', 'fail', 'No sensitivity labels published — information is not being classified or labelled');
         } else if (!activeLabels.length) {
           set('labels', 'review', labels.length + ' sensitivity label(s) exist but none are enabled/published');
@@ -1987,7 +2003,7 @@ window.Graph = (function () {
       set('retention', 'manual', capabilities.recordsManagement.note);
     } else {
       try {
-        var labels = await gAll('/security/labels/retentionLabels?$select=id,displayName,retentionDuration,actionAfterRetentionPeriod,isInUse');
+        var labels = await gAll('/security/labels/retentionLabels');
         var rl = window.CheckpointLib.retentionLabelResult(labels);
         raw['retention'] = rl;
         set('retention', rl.result, rl.total === 0

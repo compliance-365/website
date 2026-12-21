@@ -20,3 +20,19 @@ test('the retention label calls send no $top', () => {
   const g = readFileSync(new URL('../public/checkpoint/graph.js', import.meta.url), 'utf8');
   assert.doesNotMatch(g, /retentionLabels[^'"]*\$top/);
 });
+
+test('the retention label read sends no query options (1.269.0: Microsoft rejected the $select on Matt\'s tenant, plain GET returned 200)', () => {
+  const g = readFileSync(new URL('../public/checkpoint/graph.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(g, /retentionLabels\?/);
+});
+
+test('an HTML error page from Microsoft never reaches the screen as markup', () => {
+  const g = readFileSync(new URL('../public/checkpoint/graph.js', import.meta.url), 'utf8');
+  assert.match(g, /htmlBody/);
+  assert.match(g, /missing a permission, or an administrator has not consented/);
+});
+
+test('the sensitivity label reads send no query options (1.269.0: the gateway answered an HTML 403 to a $select)', () => {
+  const g = readFileSync(new URL('../public/checkpoint/graph.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(g, /informationProtection\/sensitivityLabels\?/);
+});
