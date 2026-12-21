@@ -589,7 +589,9 @@ describe('SCORED_CHECK_IDS / CHECK_LABELS', () => {
     // dormant-accounts/mfa-registration spend the AuditLog.Read.All
     // permission the audit-log pair already added — four more scored
     // checks for no new consent decision at all.
-    assert.equal(monitor.SCORED_CHECK_IDS.length, 44);
+    // 44 -> 45 with 'ca-insider' (1.264.0): insiderRiskLevels off the
+    // Conditional Access policy array already read. No new scope.
+    assert.equal(monitor.SCORED_CHECK_IDS.length, 45);
     assert.ok(monitor.SCORED_CHECK_IDS.indexOf('retention') === -1, 'retention can never be scored unattended');
   });
 

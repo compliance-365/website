@@ -68,8 +68,30 @@ function securityDefaultsOverride(policyCount, sdEnabled) {
     'ca-sif': { result: 'manual', note: p1 },
     'ca-tou': { result: 'manual', note: p1 },
     'ca-cas': { result: 'manual', note: p1 },
+    'ca-insider': { result: 'manual', note: p1 },
     'ca-risk': { result: 'manual', note: 'Risk-based Conditional Access needs Entra ID P1 (Conditional Access policies) and Entra ID P2 (Identity Protection). This tenant has no policies and relies on Security defaults.' }
   };
+}
+/* Insider risk (1.264.0): mirrors lib.js caInsiderRiskResult() exactly
+   (test/ca-insider-1264.test.mjs compares them); change one, change the other. */
+function caInsiderRiskResult(policies) {
+  var levelsOf = function (p) {
+    var v = p && p.conditions && p.conditions.insiderRiskLevels;
+    if (Array.isArray(v)) return v.filter(Boolean);
+    return String(v || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+  };
+  var acts = function (p) {
+    var g = (p && p.grantControls) || {};
+    return (g.builtInControls || []).length > 0 || !!g.authenticationStrength || (g.termsOfUse || []).length > 0 || !!(p && p.sessionControls);
+  };
+  var list = (policies || []).filter(function (p) { return p && levelsOf(p).length > 0 && acts(p); });
+  if (list.some(function (p) { return p.state === 'enabled'; })) {
+    return { result: 'pass', note: 'A Conditional Access policy responds to insider risk levels from Microsoft Purview (Adaptive Protection)' };
+  }
+  if (list.some(function (p) { return p.state === 'enabledForReportingButNotEnforced'; })) {
+    return { result: 'review', note: 'A Conditional Access policy for insider risk levels exists but is report-only, so it is not enforcing yet. Turn it On once the report shows it behaves as intended' };
+  }
+  return { result: 'manual', note: 'No Conditional Access policy responds to insider risk levels. Confirm how insider risk is monitored (Microsoft Purview Insider Risk Management with Adaptive Protection needs Microsoft 365 E5 or E5 Compliance), or record the other control used' };
 }
 function securityDefaultsAdvice(policyCount, sdEnabled) {
   return policyCount === 0 && sdEnabled === false
@@ -192,7 +214,7 @@ const SCORED_CHECK_IDS = [
   'mfa-all', 'mfa-priv', 'legacy', 'admins', 'pim', 'guests', 'riskyusers', 'access-review',
   'device', 'compliance-policy', 'patch', 'wdac', 'macro', 'riskyapps', 'dlp', 'encryption',
   'logging', 'alerts', 'training',
-  'ca-device', 'ca-risk', 'ca-sif', 'ca-tou', 'ca-cas', 'oauth-consent', 'leaver', 'sod',
+  'ca-device', 'ca-risk', 'ca-sif', 'ca-tou', 'ca-cas', 'ca-insider', 'oauth-consent', 'leaver', 'sod',
   'device-checkin', 'device-config',
   'backup', 'bcp', 'supplier', 'policy', 'audit-review', 'incident-lessons',
   'xdr-incidents', 'privacy-srr', 'lifecycle-workflows',
@@ -229,6 +251,7 @@ const CHECK_LABELS = {
   'ca-sif': 'Sign-in frequency enforced for privileged roles',
   'ca-tou': 'Terms of Use required at sign-in',
   'ca-cas': 'Cloud app usage governed by Defender for Cloud Apps session control',
+  'ca-insider': 'Insider risk acted on by Conditional Access (Adaptive Protection)',
   'oauth-consent': 'No high-privilege app grant consented by an end user',
   'leaver': 'Departed accounts fully offboarded',
   'sod': 'No Privileged Role Administrator holds another directory role',
@@ -614,12 +637,13 @@ async function runPostureChecks(g, gAll, settings) {
   catch (e) { set('mfa-all', 'review', 'Could not read Conditional Access policies: ' + e.message); }
   const enabled = policies.filter(p => p.state === 'enabled');
 
-  /* No policies at all: is Security defaults on? Unreadable stays null. */
+  /* No ENFORCED policy (none at all, or only report-only or disabled ones,
+     1.264.0): is Security defaults on? Unreadable stays null. */
   let securityDefaultsOn = null;
-  if (!policies.length && results['mfa-all'] === undefined) {
+  if (!enabled.length && results['mfa-all'] === undefined) {
     try { securityDefaultsOn = (await g('/policies/identitySecurityDefaultsEnforcementPolicy')).isEnabled === true; } catch (eSd) { securityDefaultsOn = null; }
   }
-  const sdOver = securityDefaultsOverride(policies.length, securityDefaultsOn);
+  const sdOver = securityDefaultsOverride(enabled.length, securityDefaultsOn);
   if (sdOver) Object.keys(sdOver).forEach(id => set(id, sdOver[id].result, sdOver[id].note));
 
   if (!sdOver && (policies.length || results['mfa-all'] === undefined)) {
@@ -728,7 +752,9 @@ async function runPostureChecks(g, gAll, settings) {
     set('ca-cas', caCas ? 'pass' : 'review',
       caCas ? 'A Conditional Access policy applies Defender for Cloud Apps session control, governing cloud app usage'
         : 'No Conditional Access policy applies Defender for Cloud Apps session control — confirm cloud service adoption is governed another way (e.g. a supplier-review gate, or Defender for Cloud Apps discovery run separately)');
-    const sdAdvice = securityDefaultsAdvice(policies.length, securityDefaultsOn);
+    const caInsider = caInsiderRiskResult(policies);
+    set('ca-insider', caInsider.result, caInsider.note);
+    const sdAdvice = securityDefaultsAdvice(enabled.length, securityDefaultsOn);
     if (sdAdvice) { set('mfa-all', results['mfa-all'], notes['mfa-all'] + sdAdvice); set('legacy', results['legacy'], notes['legacy'] + sdAdvice); }
   }
 
@@ -2911,7 +2937,7 @@ module.exports.__test = {
   digestDue, buildDigestHtml, digestNextStep, esc, daysBetween, computeScore, DIGEST_FREQ_DAYS, htmlToTeamsText, runGovernanceSweep,
   configureTeams, buildTeamsCard, buildDigestTeamsCard, checkpointLink, notifyTeams, sendDigest, announceTeamsConnection, recordTeamsStatus, teamsUrlFingerprint,
   configureSlack, slackWebhookOk, slackText, buildSlackMessage, buildDigestSlackMessage, notifySlack, announceSlackConnection, recordSlackStatus,
-  securityDefaultsOverride, securityDefaultsAdvice, runPostureChecks, runRegisterChecks, readDocumentRegister,
+  securityDefaultsOverride, securityDefaultsAdvice, caInsiderRiskResult, runPostureChecks, runRegisterChecks, readDocumentRegister,
   backupCheckResult, bcpCheckResult, supplierCheckResult, policyCheckResult, independentReviewResult, incidentLessonsResult,
   recurringActivityState, documentRegisterSummary, documentReviewState,
   SCORED_CHECK_IDS, REGISTER_CHECK_IDS, CHECK_LABELS, buildEvidenceLink, EVIDENCE_PAGE_URL, isDowngrade, keyChanges, gCapped, PRIV_ROLE_ACTIVITY_EXCLUDE,

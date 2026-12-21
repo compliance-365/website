@@ -52,9 +52,21 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const lines = ['## Real-tenant posture scan', '', 'Results: ' + Object.entries(counts).map(([k, v]) => v + ' ' + k).join(', '), ''];
   if (broken.length) lines.push('### Checks that broke', '', ...broken.map((b) => '- `' + b.id + '`: ' + String(b.why).replace(/\n/g, ' ')));
   else lines.push('Every check returned a result without an error.');
+  /* Every check with its result and a short note, so a live run shows what
+     each one said. Emails and ids are masked: the repository's logs may be
+     public. Shown in the log and step summary only, never in the issue. */
+  const mask = (t) => String(t || '').replace(/[\w.+-]+@[\w.-]+/g, '[email]').replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, '[id]').replace(/\s+/g, ' ').slice(0, 140);
+  const detail = ['', '### Every check', '', '| Check | Result | Note |', '|---|---|---|', ...ids.map((id) => '| `' + id + '` | ' + (results[id] === undefined ? 'none' : results[id]) + ' | ' + mask(notes[id]).replace(/\|/g, '/') + ' |')].join('\n') + '\n';
+  /* Which licences and service plans the tenant holds, so each licence-dependent
+     check can say "Not licensed" for a tenant without it. Log only. */
+  let plans = '';
+  try {
+    const skus = (await g('/subscribedSkus')).value || [];
+    plans = ['', '### Licences (service plans by product)', '', ...skus.map((k) => '- `' + k.skuPartNumber + '` (' + (k.prepaidUnits && k.prepaidUnits.enabled) + ' enabled): ' + (k.servicePlans || []).map((sp) => sp.servicePlanName + (sp.provisioningStatus === 'Success' ? '' : ' [' + sp.provisioningStatus + ']')).join(', '))].join('\n') + '\n';
+  } catch (e) { plans = '\n### Licences\n\nCould not read /subscribedSkus: ' + String(e.message || e).slice(0, 200) + '\n'; }
   const md = lines.join('\n') + '\n';
-  console.log(md);
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
+  console.log(md + detail + plans);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + detail + plans);
   if (process.env.SUMMARY_FILE) appendFileSync(process.env.SUMMARY_FILE, md);
   if (broken.length) process.exitCode = 1;
 }

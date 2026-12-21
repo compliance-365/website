@@ -532,7 +532,7 @@ window.GUIDANCE = {
     how: "Configure Purview Data Loss Prevention policies to detect and block sensitive information (credit card numbers, health records, custom sensitive-info types relevant to your business) leaving the tenant through email, Teams or endpoint copy actions. Checkpoint has no direct Graph API for reading DLP policy configuration (Microsoft doesn't currently expose one) — its DLP check is a best-effort correlation against Secure Score's DLP-related control scores, weaker evidence than the exact-match checks elsewhere in this app and always worth confirming in the Purview portal directly.",
     evidence: "The DLP policy configuration, incident reports showing the policy actually triggering on real activity, and Checkpoint's DLP scan result (treat as a hint, not a substitute for checking the portal).",
     link: "https://purview.microsoft.com",
-    checks: ["dlp", "mail-forwarding"]
+    checks: ["dlp", "mail-forwarding", "ca-insider"]
   },
   'A.8.13': {
     how: "Back up business-critical data — Exchange, SharePoint and Teams content isn't fully covered by Microsoft's own retention by default, so a dedicated backup solution (Microsoft 365 Backup or a third party) is usually needed — and actually test a restore periodically rather than trusting the backup job succeeded.",
@@ -556,7 +556,7 @@ window.GUIDANCE = {
     how: "Actively monitor security alerts rather than just collecting logs — Microsoft 365 Defender's alert and incident queue needs an assigned owner checking it regularly, with a documented triage process. Checkpoint's alerts check looks at whether threat-protection monitoring is genuinely in place via Secure Score. Where AWS is in scope, GuardDuty is the equivalent managed threat detection.",
     evidence: "Defender alert triage records showing regular review, and Checkpoint's alerts scan result.",
     link: "https://security.microsoft.com",
-    checks: ["alerts", "aws-guardduty", "edr-coverage"]
+    checks: ["alerts", "aws-guardduty", "edr-coverage", "ca-insider"]
   },
   'A.8.17': {
     how: "Confirm systems use a consistent, accurate time source (NTP) so that logs from different systems can be correlated during an investigation — this is on by default for Microsoft 365 and Azure-hosted infrastructure and mainly needs verifying for any on-premises systems you still operate.",

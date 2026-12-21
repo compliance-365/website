@@ -100,7 +100,7 @@ narrowest Graph permission that satisfies the specific check(s) it backs
 
 | Permission | Read/Write | Backs these checks | Why this one, not something broader |
 |---|---|---|---|
-| `Policy.Read.All` | Read | `mfa-all`, `mfa-priv`, `legacy`, `ca-device`, `ca-risk`, `ca-sif`, `ca-tou`, `ca-cas` | Reads Conditional Access policies only. No narrower Graph permission exists for CA policies. The five checks added later all mine fields off the same policy array `mfa-all`/`legacy`/`mfa-priv` already fetch — no second call, no broader grant. |
+| `Policy.Read.All` | Read | `mfa-all`, `mfa-priv`, `legacy`, `ca-device`, `ca-risk`, `ca-sif`, `ca-tou`, `ca-insider`, `ca-cas` | Reads Conditional Access policies only. No narrower Graph permission exists for CA policies. The five checks added later all mine fields off the same policy array `mfa-all`/`legacy`/`mfa-priv` already fetch — no second call, no broader grant. |
 | `RoleManagement.Read.Directory` | Read | `admins`, `pim`, `leaver`, `sod` | Reads directory role membership and PIM eligibility/assignment schedule instances. Doesn't grant any ability to *change* role assignments — that would be `RoleManagement.ReadWrite.Directory`, not requested. `leaver`/`sod` reuse the same `/directoryRoles` + per-role `/members` reads this permission already authorized for `admins`. |
 | `User.Read.All` | Read | `guests`, `leaver` | Lists guest ( `userType eq 'Guest'` ) accounts, and (for `leaver`) every user's `accountEnabled`/`assignedLicenses`. Directory-wide by necessity (guests aren't scoped to a single group), but read-only — no profile or password write capability. |
 | `Directory.Read.All` | Read | `riskyapps`, `oauth-consent` | The only Graph permission that authorizes application-level enumeration of `oauth2PermissionGrants` (existing OAuth consent grants). It's a superset of `User.Read.All` above — listed as its own row for clarity, but the two together don't add any write capability beyond either alone. `oauth-consent` reads the SAME grants array as `riskyapps`, just scoring a field (`consentType`) nothing previously read. |
@@ -120,8 +120,8 @@ policy, role assignment, device compliance policy, or user account —
 only to read those signals and to write to the two SharePoint lists this
 same monitor owns.
 
-Sixteen of the checks above (`ca-device`, `ca-risk`, `ca-sif`, `ca-tou`,
-`ca-cas`, `oauth-consent`, `leaver`, `sod`, `device-checkin`,
+Seventeen of the checks above (`ca-device`, `ca-risk`, `ca-sif`, `ca-tou`,
+`ca-cas`, `ca-insider`, `oauth-consent`, `leaver`, `sod`, `device-checkin`,
 `device-config`, `backup`, `bcp`, `supplier`, `policy`, `audit-review`,
 `incident-lessons`) were added without touching the original permission
 list at all — each either mines a field off a Graph response this
