@@ -410,6 +410,10 @@
 :root:not(#d) .rg-how span{background:#171513;color:#F0A97F}
 :root:not(#d) .rg-how p{color:#C9C4B9}
 :root:not(#d) .rg-ckpt{background:#0B0B0C}
+:root:not(#d) .rg-fx{background:#1E1C1A;border:1px solid rgba(250,247,241,.14)}
+:root:not(#d) .rg-fx th,:root:not(#d) .rg-fx td{border-bottom:1px solid rgba(250,247,241,.14)}
+:root:not(#d) .rg-fx th{color:#A8A398}
+:root:not(#d) .rg-fxnote{color:#A8A398}
 :root:not(#d) .rg-note{color:#A8A398}
 :root:not(#d) .ind-card{background:#141416}
 :root:not(#d) .pride-card{background:#1E1C1A;border:1px solid rgba(250,247,241,.14)}
