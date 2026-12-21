@@ -1317,6 +1317,7 @@ button.hs-tile:hover{border-color:var(--paper-faint)}
 .rag-dot.rag-red{background:var(--fail)}
 .rag-dot.rag-amber{background:var(--warn)}
 .rag-dot.rag-green{background:var(--pass)}
+.rag-dot.rag-grey{background:var(--paper-dim)}
 .check-area-name{font-size:var(--fs-eyebrow);letter-spacing:.18em;color:var(--accent-ink);text-transform:uppercase;font-weight:700}
 .check-area-summary{flex:1;color:var(--paper-faint);font-size:var(--fs-2);text-align:right}
 .check-area-chevron{color:var(--paper-faint);flex:none;transition:transform .2s var(--ease)}
@@ -1353,7 +1354,7 @@ button.hs-tile:hover{border-color:var(--paper-faint)}
 .scan-summary .gauge svg{width:92px}
 .scan-cap{font-size:var(--fs-1);letter-spacing:.14em;text-transform:uppercase;color:var(--paper-faint);margin-top:6px}
 #scanTrend{display:flex;align-items:center;gap:8px;margin-top:6px}
-.scan-tiles{display:grid;grid-template-columns:repeat(4,minmax(96px,1fr));gap:10px;flex:1 1 420px}
+.scan-tiles{display:grid;grid-template-columns:repeat(5,minmax(96px,1fr));gap:10px;flex:1 1 420px}
 .scan-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-sm,6px);background:none;color:var(--paper-dim);font:inherit;cursor:pointer;text-align:left}
 .scan-tile b{font-size:var(--fs-4,24px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
 .scan-tile span{font-size:var(--fs-1);letter-spacing:.04em}

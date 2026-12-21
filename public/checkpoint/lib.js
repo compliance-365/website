@@ -1367,11 +1367,35 @@
 
   /* 1.271.0: Intune app protection and risky service principals. Duplicated exactly in
      azure/PostureMonitor/index.js (test/e5-batch-c-1271.test.mjs compares them). */
+  /* 1.274.0: Secure Score control percentage. Graph's controlScore has `score` only; the
+     maximum is secureScoreControlProfile.maxScore (profile id = controlName). Returns null
+     when no matched control has a known maximum, so the check is Manual instead of a false
+     0% Fail. Duplicated exactly in azure/PostureMonitor/index.js (test compares them). */
+  function secureScoreMaxByName(profiles) {
+    var out = {};
+    (profiles || []).forEach(function (p) { if (p && p.id && typeof p.maxScore === 'number' && p.maxScore > 0) out[String(p.id).toLowerCase()] = p.maxScore; });
+    return out;
+  }
+  function secureScoreHitsPct(hits, maxByName) {
+    var known = 0, sum = 0;
+    (hits || []).forEach(function (c) {
+      var max = c.controlMaximumScore || c.maxScore || (maxByName || {})[String(c.controlName || '').toLowerCase()] || 0;
+      if (!max) return;
+      known++;
+      sum += Math.min(1, (typeof c.score === 'number' ? c.score : 0) / max);
+    });
+    return known ? sum / known * 100 : null;
+  }
   function appProtectionResult(ios, android) {
     if (!Array.isArray(ios) || !Array.isArray(android)) return { result: 'manual', note: 'App protection policies could not be read. Check Intune, Apps, App protection policies.' };
-    if (ios.length && android.length) return { result: 'pass', note: ios.length + ' iOS and ' + android.length + ' Android app protection policy(ies) protect company data inside mobile apps' };
+    /* 1.274.0: a policy with isAssigned false is assigned to nobody and protects nothing. */
+    var live = function (p) { return p && p.isAssigned !== false; };
+    var iosA = ios.filter(live), andA = android.filter(live);
+    var unassigned = (ios.length - iosA.length) + (android.length - andA.length);
     if (!ios.length && !android.length) return { result: 'review', note: 'No Intune app protection policies. If staff open company email or files on personal or unmanaged phones, add policies (Intune, Apps, App protection policies). If nobody does, record that' };
-    return { result: 'review', note: 'App protection exists for ' + (ios.length ? 'iOS' : 'Android') + ' but not ' + (ios.length ? 'Android' : 'iOS') + '. Add a policy for the other platform if staff use it' };
+    if (!iosA.length && !andA.length) return { result: 'review', note: (ios.length + android.length) + ' Intune app protection policy(ies) exist but none is assigned to any users or groups, so they protect nothing. Assign them in Intune, Apps, App protection policies' };
+    if (iosA.length && andA.length) return { result: 'pass', note: iosA.length + ' iOS and ' + andA.length + ' Android app protection policy(ies) are assigned and protect company data inside mobile apps' + (unassigned ? ' (' + unassigned + ' more not assigned to anyone)' : '') };
+    return { result: 'review', note: 'An assigned app protection policy exists for ' + (iosA.length ? 'iOS' : 'Android') + ' but not ' + (iosA.length ? 'Android' : 'iOS') + '. Add or assign a policy for the other platform if staff use it' };
   }
   function riskyServicePrincipalResult(rows) {
     if (!Array.isArray(rows)) return { result: 'manual', note: 'Risky service principals could not be read. Check Entra ID, Protection, Risky workload identities.' };
@@ -1810,8 +1834,9 @@
     var inactive = Number(row.Inactive) || 0;
     var denom = onboarded + unprotected;
     /* No onboarded device and nothing discovered: Defender for Endpoint
-       is licensed but not deployed. Nothing measured is not a pass. */
-    if (!denom) return { onboarded: 0, unprotected: 0, inactive: 0, coveragePct: null, result: 'fail' };
+       is licensed but nothing is measured. Not a pass, and not proof of a gap either (the
+       tenant may have no devices, or use another product), so Review rather than Fail (1.274.0). */
+    if (!denom) return { onboarded: 0, unprotected: 0, inactive: 0, coveragePct: null, result: 'review' };
     var healthy = Math.max(0, onboarded - inactive);
     var pct = Math.floor(healthy / denom * 1000) / 10;
     var floor = typeof reviewPct === 'number' ? reviewPct : 90;
@@ -19107,7 +19132,7 @@
     themeModeOf: themeModeOf, themeModeIsLight: themeModeIsLight, menuLayoutOf: menuLayoutOf, areaTabs: areaTabs,
     ringArcs: ringArcs, readinessParts: readinessParts, scoreSparkline: scoreSparkline, riskGrid: riskGrid, upcomingTimeline: upcomingTimeline, clientHealthBars: clientHealthBars,
     ownerConsoleMode: ownerConsoleMode, ismsTransferQuestionStale: ismsTransferQuestionStale, buildMspDemoPortfolio: buildMspDemoPortfolio, MSP_DEMO_CLIENTS: MSP_DEMO_CLIENTS,
-    dlpPoliciesResult: dlpPoliciesResult, ediscoveryResult: ediscoveryResult, appProtectionResult: appProtectionResult, riskyServicePrincipalResult: riskyServicePrincipalResult, mdiHealthResult: mdiHealthResult, authMethodsResult: authMethodsResult, userConsentResult: userConsentResult, externalCollabResult: externalCollabResult, caLocationResult: caLocationResult,
+    dlpPoliciesResult: dlpPoliciesResult, ediscoveryResult: ediscoveryResult, appProtectionResult: appProtectionResult, secureScoreMaxByName: secureScoreMaxByName, secureScoreHitsPct: secureScoreHitsPct, riskyServicePrincipalResult: riskyServicePrincipalResult, mdiHealthResult: mdiHealthResult, authMethodsResult: authMethodsResult, userConsentResult: userConsentResult, externalCollabResult: externalCollabResult, caLocationResult: caLocationResult,
     band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, newRiskPlan: newRiskPlan, NEW_RISK_ACTION_NEEDED: NEW_RISK_ACTION_NEEDED, riskLibrary: riskLibrary, libraryRiskDraft: libraryRiskDraft, registerSizeNote: registerSizeNote, riskPlanGaps: riskPlanGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, caInsiderRiskResult: caInsiderRiskResult, oauthConsentRiskResult: oauthConsentRiskResult, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, SOA_NOTE_HELP: SOA_NOTE_HELP, tidySoaNote: tidySoaNote, checkSignalSource: checkSignalSource, dispositionHeadline: dispositionHeadline, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
     suggestVendorCriticality: suggestVendorCriticality, parseMapTokens: parseMapTokens,
     sharedEvidenceClosure: sharedEvidenceClosure, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
