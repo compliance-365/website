@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.263.0',
+    date: '2026-12-21',
+    entries: [
+      'Fixed: on a tenant with no Conditional Access policies and Security defaults on, the scheduled monitor left \u201cRisk-based Conditional Access enforced\u201d with no answer at all. It now shows Manual, saying it needs Entra ID P1 and P2.'
+    ]
+  },
+  {
     version: '1.262.0',
     date: '2026-12-20',
     entries: [

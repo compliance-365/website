@@ -67,7 +67,8 @@ function securityDefaultsOverride(policyCount, sdEnabled) {
     'ca-device': { result: 'manual', note: p1 },
     'ca-sif': { result: 'manual', note: p1 },
     'ca-tou': { result: 'manual', note: p1 },
-    'ca-cas': { result: 'manual', note: p1 }
+    'ca-cas': { result: 'manual', note: p1 },
+    'ca-risk': { result: 'manual', note: 'Risk-based Conditional Access needs Entra ID P1 (Conditional Access policies) and Entra ID P2 (Identity Protection). This tenant has no policies and relies on Security defaults.' }
   };
 }
 function securityDefaultsAdvice(policyCount, sdEnabled) {

@@ -895,7 +895,9 @@ window.Graph = (function () {
        Entra ID P2 feature, so it's gated on identityProtection the same
        way 'riskyusers' already is: a tenant without the licence gets
        'manual', never an invented failure. */
-    if (!capabilities.identityProtection.available) {
+    if (sdOver) {
+      /* already set from the Security defaults answer above */
+    } else if (!capabilities.identityProtection.available) {
       set('ca-risk', 'manual', capabilities.identityProtection.note);
     } else if (!capabilities.conditionalAccess.available) {
       set('ca-risk', 'manual', capabilities.conditionalAccess.note);
