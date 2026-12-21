@@ -99,13 +99,18 @@ export function parseCsdl(xml) {
     while ((t = typeRe.exec(sc.body))) {
       const baseM = /BaseType="([^"]+)"/.exec(t[3]);
       const nav = new Map();
+      const props = new Set();
+      const allPropRe = /<Property Name="([^"]+)"/g;
+      let ap;
+      while ((ap = allPropRe.exec(t[5] || ''))) props.add(ap[1]);
       const navRe = /<NavigationProperty Name="([^"]+)" Type="([^"]+)"/g;
       let n;
       while ((n = navRe.exec(t[5] || ''))) nav.set(n[1], full(n[2]));
       /* Complex-typed properties can be addressed too (e.g. /me/mailboxSettings). */
       const propRe = /<Property Name="([^"]+)" Type="([^"]+)"/g;
       while ((n = propRe.exec(t[5] || ''))) if (!/^(Collection\()?Edm\./.test(n[2]) && !nav.has(n[1])) nav.set(n[1], full(n[2]));
-      types.set(sc.ns + '.' + t[2], { base: baseM ? full(baseM[1]).type : null, nav });
+      const navNames = new Set(); { const nn = /<NavigationProperty Name="([^"]+)"/g; let q; while ((q = nn.exec(t[5] || ''))) navNames.add(q[1]); }
+      types.set(sc.ns + '.' + t[2], { base: baseM ? full(baseM[1]).type : null, nav, props, navNames });
     }
     const opRe = /<(Action|Function) Name="([^"]+)" IsBound="true"[^>]*>\s*<Parameter Name="[^"]+" Type="([^"]+)"/g;
     let o;
@@ -168,6 +173,49 @@ export function addressExists(model, path) {
   return true;
 }
 
+
+/* The type an address ends on, or null when it ends on an action, a count
+   or something that cannot be worked out (those are not checked). */
+export function resolveType(model, path) {
+  const segs = path.replace(/^\//, '').split('/').filter(Boolean);
+  let cur = model.roots.get(segs[0]);
+  if (!cur) return null;
+  for (let i = 1; i < segs.length; i++) {
+    const seg = segs[i].replace(/\(.*\)$/, '');
+    if (seg === '$count' || seg === '$value' || seg === '$ref') return null;
+    const cast = seg.includes('.') ? castTo(model, seg) : null;
+    if (cast) { cur = { type: cast, many: cur.many }; continue; }
+    if (hasOp(model, cur.type, cur.many, seg.slice(seg.lastIndexOf('.') + 1))) return null;
+    if (cur.many) { cur = { type: cur.type, many: false }; continue; }
+    const nav = navOf(model, cur.type, seg);
+    if (!nav) return null;
+    cur = nav;
+  }
+  return cur;
+}
+/* Is `name` a property or navigation property of the type (or a base)? */
+export function hasMember(model, type, name) {
+  if (name === 'id') return true;
+  for (const t of chain(model, type)) {
+    const x = model.types.get(t);
+    if (x && (x.props.has(name) || x.navNames.has(name) || x.nav.has(name))) return true;
+  }
+  return false;
+}
+/* Properties named in $select (and $expand) that Microsoft's description
+   does not have on the type the address returns: Microsoft rejects the
+   whole call with "Parsing OData Select and Expand failed" (1.267.0). */
+export function badSelects(model, raw) {
+  const q = raw.split('?')[1];
+  if (!q || /\$\{/.test(q.split('$select=')[1] ? q.split('$select=')[1].split('&')[0] : '')) return [];
+  const cur = resolveType(model, normalise(raw));
+  if (!cur) return [];
+  const out = [];
+  const sel = /\$select=([^&]*)/.exec(q);
+  if (sel) sel[1].split(',').map((x) => x.trim()).filter((x) => /^\w+$/.test(x)).forEach((n) => { if (!hasMember(model, cur.type, n)) out.push(n); });
+  return out;
+}
+
 export function isPublished(path, model) {
   return !!KNOWN_GOOD[path] || addressExists(model, path);
 }
@@ -183,6 +231,9 @@ export function checkAll(files, v1, beta) {
       if (!isPublished(path, c.beta ? beta : v1)) {
         const elsewhere = !c.beta && isPublished(path, beta) ? 'beta only' : c.beta && isPublished(path, v1) ? 'v1.0 (beta not needed)' : '';
         problems.push({ file, line: c.line, path, version: c.beta ? 'beta' : 'v1.0', elsewhere });
+      } else {
+        const bad = badSelects(c.beta ? beta : v1, c.raw);
+        if (bad.length) problems.push({ file, line: c.line, path, version: c.beta ? 'beta' : 'v1.0', elsewhere: '', badSelect: bad });
       }
     }
   }
@@ -223,7 +274,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const lines = ['## Microsoft Graph address check', '', count + ' addresses checked against Microsoft\'s published v1.0 and beta lists.', ''];
   if (problems.length) {
     lines.push('### Not in Microsoft\'s list', '');
-    problems.forEach((p) => lines.push('- `' + p.path + '` on ' + p.version + ' (' + p.file + ':' + p.line + ')' + (p.elsewhere ? ': published on ' + p.elsewhere : '')));
+    problems.forEach((p) => lines.push('- `' + p.path + '` on ' + p.version + ' (' + p.file + ':' + p.line + ')' + (p.badSelect ? ': $select names properties Microsoft does not list on this type: ' + p.badSelect.join(', ') : '') + (p.elsewhere ? ': published on ' + p.elsewhere : '')));
   } else lines.push('Every address is published by Microsoft for the version Checkpoint calls it on.');
   if (skipped.length) lines.push('', 'Not checked (' + skipped.length + '): ' + skipped.map((s) => s.file + ':' + s.line).join(', '));
   const md = lines.join('\n') + '\n';
