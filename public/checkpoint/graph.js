@@ -462,7 +462,7 @@ window.Graph = (function () {
       note: 'No accessible Intune device data — device compliance checks will show as Manual.' },
     { key: 'secureScore', label: 'Microsoft Secure Score', licence: 'Any Microsoft 365 plan with Secure Score', path: '/security/secureScores?$top=1',
       note: 'Secure Score is unavailable — patch, macro, logging, application-control, DLP, encryption and alerting checks will show as Manual.' },
-    { key: 'sensitivityLabels', plans: ['MIP_S_CLP1', 'MIP_S_CLP2'], plansExact: false, label: 'Microsoft Purview sensitivity labels', licence: 'Microsoft Purview Information Protection (Microsoft 365 E5, or E3 + a compliance add-on)', path: GRAPH_BETA + '/me/security/informationProtection/sensitivityLabels?$top=1',
+    { key: 'sensitivityLabels', plans: ['MIP_S_CLP1', 'MIP_S_CLP2'], plansExact: false, label: 'Microsoft Purview sensitivity labels', licence: 'Microsoft Purview Information Protection (Microsoft 365 E5, or E3 + a compliance add-on)', notFoundMeansEmpty: true, path: GRAPH_BETA + '/me/security/informationProtection/sensitivityLabels?$top=1',
       note: 'Sensitivity labels are unavailable — the classification/labelling check will show as Manual.' },
     { key: 'accessReviews', plans: ['AAD_PREMIUM_P2'], plansExact: false, label: 'Microsoft Entra Access Reviews', licence: 'Microsoft Entra ID Governance (Entra ID P2, or the Governance add-on)', path: '/identityGovernance/accessReviews/definitions?$top=1',
       note: 'Access Reviews requires Entra ID Governance — the periodic access-rights-review check will show as Manual.' },
@@ -483,7 +483,7 @@ window.Graph = (function () {
        exactly like "no requests" and quietly score a pass. */
     { key: 'priva', label: 'Microsoft Priva subject rights requests', licence: 'Microsoft Priva (Subject Rights Requests)', path: '/security/subjectRightsRequests?$top=1',
       note: 'No readable subject rights request queue — the privacy-request check will show as Manual. If data subject requests are tracked in another system, record that on the check itself.' },
-    { key: 'recordsManagement', plans: ['RECORDS_MANAGEMENT', 'INFO_GOVERNANCE'], plansExact: false, label: 'Microsoft Purview retention labels', licence: 'Microsoft Purview records management (Microsoft 365 E5, or E3 + a compliance add-on)', path: '/security/labels/retentionLabels?$top=1',
+    { key: 'recordsManagement', plans: ['RECORDS_MANAGEMENT', 'INFO_GOVERNANCE'], plansExact: false, label: 'Microsoft Purview retention labels', licence: 'Microsoft Purview records management (Microsoft 365 E5, or E3 + a compliance add-on)', path: '/security/labels/retentionLabels',
       /* Microsoft answers a tenant without Purview records management
          with a bare 400 (Matt's own tenant, 20 Dec 2026). */
       licenceOn400: true,
@@ -637,6 +637,13 @@ window.Graph = (function () {
            underlying SERVICE isn't licensed at all. Either way it's
            surfaced as "not available" — the distinction only changes
            the status label, never whether dependent checks get skipped. */
+        /* 1.267.0: a 404 "resource could not be found" on the signed-in user's
+           own label list means no label policy is published to that account.
+           The service answered, so the data source is available and empty. */
+        if (p.notFoundMeansEmpty && e.status === 404) {
+          out[p.key] = { key: p.key, label: p.label, licence: p.licence, available: true, status: 'available', note: '' };
+          return;
+        }
         var status = window.CheckpointLib.capabilityProbeStatus(e.status, e.code, e.message, p.licenceOn400);
         if (status === 'error') {
           out[p.key] = { key: p.key, label: p.label, licence: p.licence, available: false, status: 'error', note: 'Checkpoint could not check this: Microsoft 365 rejected the request (' + e.status + (e.code ? ' ' + e.code : '') + '). This is not a licensing answer. Run the scan again; if it repeats, send the message to Compliance365 support. ' + p.note, error: e.message };
@@ -1327,7 +1334,9 @@ window.Graph = (function () {
       set('labels', 'manual', capabilities.sensitivityLabels.note);
     } else {
       try {
-        var labels = await gAll(GRAPH_BETA + '/me/security/informationProtection/sensitivityLabels?$select=id,name,isEnabled');
+        var labels = [];
+        try { labels = await gAll(GRAPH_BETA + '/me/security/informationProtection/sensitivityLabels?$select=id,name,isEnabled'); }
+        catch (eNone) { if (!(eNone && eNone.status === 404)) throw eNone; labels = []; }
         raw['labels'] = { sensitivityLabels: labels };
         var activeLabels = labels.filter(function (l) { return l.isEnabled !== false; });
         if (!labels.length) {
@@ -1973,7 +1982,7 @@ window.Graph = (function () {
       set('retention', 'manual', capabilities.recordsManagement.note);
     } else {
       try {
-        var labels = await gAll('/security/labels/retentionLabels?$select=id,displayName,labelStatus,retentionDuration,actionAfterRetentionPeriod&$top=999');
+        var labels = await gAll('/security/labels/retentionLabels?$select=id,displayName,labelStatus,retentionDuration,actionAfterRetentionPeriod');
         var rl = window.CheckpointLib.retentionLabelResult(labels);
         raw['retention'] = rl;
         set('retention', rl.result, rl.total === 0

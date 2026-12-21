@@ -4996,6 +4996,8 @@
     if (httpStatus === 429 || !httpStatus) return 'busy';
     if (httpStatus === 401 || httpStatus === 403) return 'noAccess';
     if (httpStatus === 400) {
+      /* 1.267.0: a rejected QUERY is Checkpoint's mistake, never a licence answer. */
+      if (/query option|query specified|not allowed|not valid|invalid/i.test(String(message || '')) && !/licen[cs]e/i.test(String(message || ''))) return 'error';
       if (licenceOn400) return 'notLicensed';
       if (/licen[cs]e/i.test(String(code || '')) || /licen[cs]e|not applicable to target tenant|not (been )?(enabled|provisioned|onboarded)/i.test(String(message || ''))) return 'notLicensed';
       return 'error';
@@ -5037,7 +5039,7 @@
   function capabilityLicenceStatus(status, planSet, probe) {
     if (status === 'available' || status === 'busy' || !planSet || !probe || !probe.plans) return status;
     var held = hasLicencePlan(planSet, probe.plans);
-    if (held) return 'notReady';
+    if (held) return status === 'error' ? 'error' : 'notReady';
     return probe.plansExact ? 'notLicensed' : status;
   }
 
