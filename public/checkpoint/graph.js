@@ -801,9 +801,10 @@ window.Graph = (function () {
     } else {
       try {
         policies = (await g('/identity/conditionalAccess/policies')).value || [];
-        /* No policies at all: ask whether Security defaults is on (1.262.0).
+        /* No ENFORCED policy (none at all, or only report-only or disabled ones,
+           1.264.0): ask whether Security defaults is on (1.262.0).
            Policy.Read.All already covers this. Unreadable stays null. */
-        if (!policies.length) {
+        if (!policies.some(function (p) { return p.state === 'enabled'; })) {
           try { securityDefaultsOn = (await g('/policies/identitySecurityDefaultsEnforcementPolicy')).isEnabled === true; } catch (eSd) { securityDefaultsOn = null; }
         }
       } catch (e) {
@@ -811,7 +812,7 @@ window.Graph = (function () {
         set('mfa-all', 'review', 'Could not read Conditional Access policies: ' + e.message);
       }
     }
-    var sdOver = window.CheckpointLib.securityDefaultsOverride(policies.length, securityDefaultsOn);
+    var sdOver = window.CheckpointLib.securityDefaultsOverride(policies.filter(function (p) { return p.state === 'enabled'; }).length, securityDefaultsOn);
     if (sdOver) Object.keys(sdOver).forEach(function (id) { set(id, sdOver[id].result, sdOver[id].note); });
     var enabled = policies.filter(function (p) { return p.state === 'enabled'; });
     raw['mfa-all'] = raw['mfa-priv'] = raw['legacy'] = { conditionalAccessPolicies: policies };
@@ -893,7 +894,7 @@ window.Graph = (function () {
       raw['ca-insider'] = { conditionalAccessPolicies: policies };
       var caInsider = window.CheckpointLib.caInsiderRiskResult(policies);
       set('ca-insider', caInsider.result, caInsider.note);
-      var sdAdvice = window.CheckpointLib.securityDefaultsAdvice(policies.length, securityDefaultsOn);
+      var sdAdvice = window.CheckpointLib.securityDefaultsAdvice(policies.filter(function (p) { return p.state === 'enabled'; }).length, securityDefaultsOn);
       if (sdAdvice) { set('mfa-all', results['mfa-all'], notes['mfa-all'] + sdAdvice); set('legacy', results['legacy'], notes['legacy'] + sdAdvice); }
     }
 

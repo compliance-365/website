@@ -637,12 +637,13 @@ async function runPostureChecks(g, gAll, settings) {
   catch (e) { set('mfa-all', 'review', 'Could not read Conditional Access policies: ' + e.message); }
   const enabled = policies.filter(p => p.state === 'enabled');
 
-  /* No policies at all: is Security defaults on? Unreadable stays null. */
+  /* No ENFORCED policy (none at all, or only report-only or disabled ones,
+     1.264.0): is Security defaults on? Unreadable stays null. */
   let securityDefaultsOn = null;
-  if (!policies.length && results['mfa-all'] === undefined) {
+  if (!enabled.length && results['mfa-all'] === undefined) {
     try { securityDefaultsOn = (await g('/policies/identitySecurityDefaultsEnforcementPolicy')).isEnabled === true; } catch (eSd) { securityDefaultsOn = null; }
   }
-  const sdOver = securityDefaultsOverride(policies.length, securityDefaultsOn);
+  const sdOver = securityDefaultsOverride(enabled.length, securityDefaultsOn);
   if (sdOver) Object.keys(sdOver).forEach(id => set(id, sdOver[id].result, sdOver[id].note));
 
   if (!sdOver && (policies.length || results['mfa-all'] === undefined)) {
@@ -753,7 +754,7 @@ async function runPostureChecks(g, gAll, settings) {
         : 'No Conditional Access policy applies Defender for Cloud Apps session control — confirm cloud service adoption is governed another way (e.g. a supplier-review gate, or Defender for Cloud Apps discovery run separately)');
     const caInsider = caInsiderRiskResult(policies);
     set('ca-insider', caInsider.result, caInsider.note);
-    const sdAdvice = securityDefaultsAdvice(policies.length, securityDefaultsOn);
+    const sdAdvice = securityDefaultsAdvice(enabled.length, securityDefaultsOn);
     if (sdAdvice) { set('mfa-all', results['mfa-all'], notes['mfa-all'] + sdAdvice); set('legacy', results['legacy'], notes['legacy'] + sdAdvice); }
   }
 

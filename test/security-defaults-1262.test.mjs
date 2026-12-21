@@ -61,3 +61,26 @@ test('the monitor reads Security defaults only when there are no policies, and s
   assert.match(r2.notes['mfa-all'], /Turn it on/);
   assert.match(r2.notes['legacy'], /Turn it on/);
 });
+
+test('1.264.0: Security defaults still counts when the only policies are report-only or disabled', async () => {
+  const reportOnly = { id: 'p1', displayName: 'MFA (test)', state: 'enabledForReportingButNotEnforced', conditions: { users: { includeUsers: ['All'] } }, grantControls: { builtInControls: ['mfa'] } };
+  const off = { id: 'p2', displayName: 'Block legacy', state: 'disabled', conditions: { users: { includeUsers: ['All'] }, clientAppTypes: ['other'] }, grantControls: { builtInControls: ['block'] } };
+  const calls = [];
+  const g = async (p) => {
+    calls.push(p);
+    if (p.startsWith('/identity/conditionalAccess/policies')) return { value: [reportOnly, off] };
+    if (p.startsWith('/policies/identitySecurityDefaultsEnforcementPolicy')) return { isEnabled: true };
+    const e = new Error('x'); e.status = 403; throw e;
+  };
+  const r = await monitor.runPostureChecks(g, async () => [], {});
+  assert.equal(r.results['mfa-all'], 'pass');
+  assert.equal(r.results['legacy'], 'pass');
+  assert.equal(r.results['ca-device'], 'manual');
+  assert.ok(calls.some((c) => c.startsWith('/policies/identitySecurityDefaultsEnforcementPolicy')));
+  // an On policy still wins: Security defaults is not read
+  calls.length = 0;
+  const on = { ...reportOnly, state: 'enabled' };
+  const g2 = async (p) => { calls.push(p); if (p.startsWith('/identity/conditionalAccess/policies')) return { value: [on] }; const e = new Error('x'); e.status = 403; throw e; };
+  await monitor.runPostureChecks(g2, async () => [], {});
+  assert.ok(!calls.some((c) => c.startsWith('/policies/identitySecurityDefaultsEnforcementPolicy')));
+});

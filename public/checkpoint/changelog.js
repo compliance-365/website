@@ -15,6 +15,7 @@ window.CHECKPOINT_CHANGELOG = [
     version: '1.264.0',
     date: '2026-12-21',
     entries: [
+      'Fixed: a tenant that uses Security defaults but still has Conditional Access policies that are report-only or switched off (for example after trying them out) was shown as failing MFA and legacy authentication. Checkpoint now looks at which policies are actually On, so Security defaults is counted when nothing is enforcing.',
       'New check: insider risk. If you use Microsoft Purview Insider Risk Management with Adaptive Protection (Microsoft 365 E5 or E5 Compliance), Checkpoint now checks that a Conditional Access policy actually acts on insider risk levels. It counts only policies that are On, and tells you when the policy exists but is still report-only. It reads the Conditional Access policies Checkpoint already reads, so there is no new permission. It supports ISO 27001 Annex A 8.16 (monitoring activities) and 8.12 (data leakage prevention). Without a policy like that it shows Manual and is left out of your score, so it never counts against you; a policy that is still report-only shows as Review.'
     ]
   },
