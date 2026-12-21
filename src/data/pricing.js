@@ -229,3 +229,30 @@ export function computeQuote(selectedModuleIds, selectedAddonIds, tierId) {
 export function fmtAud(n) {
   return '$' + Number(n || 0).toLocaleString('en-AU');
 }
+
+// Indicative prices for the international (.io) country pages. The
+// Australian prices above stay the source of truth; these are converted
+// from them at the rates below and rounded to the nearest 100, so a figure
+// moves only when the AUD price or the rate is updated here. Invoices are
+// issued in AUD, so the local figure is a guide, not a second price list.
+// Rates: x-rates.com, 21 December 2026 (units of local currency per 1 AUD).
+export const FX_RATE_DATE = '21 December 2026';
+export const FX = {
+  USD: { rate: 0.647314, symbol: 'US$', label: 'US dollars' },
+  GBP: { rate: 0.506281, symbol: '£', label: 'pounds sterling' },
+  NZD: { rate: 1.206362, symbol: 'NZ$', label: 'New Zealand dollars' },
+  SGD: { rate: 0.842784, symbol: 'S$', label: 'Singapore dollars' }
+};
+
+/** AUD amount converted to a local currency, to the nearest 100. */
+export function localAmount(aud, code) {
+  const fx = FX[code];
+  if (!fx) return null;
+  return Math.round((Number(aud) * fx.rate) / 100) * 100;
+}
+
+/** e.g. localPrice(7000, 'USD') -> 'US$4,500' */
+export function localPrice(aud, code) {
+  const n = localAmount(aud, code);
+  return n == null ? null : FX[code].symbol + n.toLocaleString('en-AU');
+}

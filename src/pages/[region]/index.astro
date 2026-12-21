@@ -12,7 +12,7 @@ import Footer from '../../components/Footer.astro';
 import CinematicBackground from '../../components/CinematicBackground.astro';
 import { VARIANT, AU_ORIGIN, INTL_ORIGIN, REGIONS } from '../../data/site.js';
 import { REGION_COPY, HOW } from '../../data/regions.js';
-import { MODULES, fmtAud } from '../../data/pricing.js';
+import { MODULES, fmtAud, FX, FX_RATE_DATE, localPrice } from '../../data/pricing.js';
 
 export function getStaticPaths() {
   if (VARIANT !== 'intl') return [];
@@ -25,7 +25,13 @@ const copy = isWorld ? null : REGION_COPY[region];
 const info = isWorld ? null : REGIONS[region];
 const au = (p) => `${AU_ORIGIN}/${p}`;
 const ctaUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled';
-const fromPrice = `A${fmtAud(MODULES.find((m) => m.id === 'iso27001').prices.micro)}`;
+const isoMicro = MODULES.find((m) => m.id === 'iso27001').prices.micro;
+const cur = info?.currency;
+const fromPrice = cur ? localPrice(isoMicro, cur) : `A${fmtAud(isoMicro)}`;
+const priceRows = cur ? [
+  { name: 'ISO 27001, ISO 27701, ISO 42001, NIST CSF', ...(() => { const m = MODULES.find((x) => x.id === 'iso27001'); return { micro: m.prices.micro, growth: m.prices.growth }; })() },
+  { name: 'SOC 2', ...(() => { const m = MODULES.find((x) => x.id === 'soc2'); return { micro: m.prices.micro, growth: m.prices.growth }; })() },
+] : [];
 
 const title = isWorld ? 'Compliance365 | ISO 27001, SOC 2 & AI Governance' : copy.title;
 const description = isWorld
@@ -152,7 +158,22 @@ const serviceLd = isWorld ? null : {
             </div>
           </div>
 
-          <p class="rg-note">Compliance365 is based in Brisbane, Australia, and works with clients remotely. Prices on our site are in Australian dollars; your fixed price is agreed before any work starts.</p>
+          {cur && (
+            <div class="rg-fx">
+              <h3>Checkpoint on its own, in {FX[cur].label}</h3>
+              <table>
+                <thead><tr><th>Framework, per year</th><th>Under 50 staff</th><th>50–250 staff</th></tr></thead>
+                <tbody>
+                  {priceRows.map((r) => (
+                    <tr><td>{r.name}</td><td>from {localPrice(r.micro, cur)}</td><td>from {localPrice(r.growth, cur)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+              <p class="rg-fxnote">Converted from our Australian prices at the rate on {FX_RATE_DATE} and rounded to the nearest 100. No GST is added for clients outside Australia. Invoices are issued in Australian dollars, so the amount in your currency moves a little with the exchange rate. Over 250 staff, we quote.</p>
+            </div>
+          )}
+
+          <p class="rg-note">Compliance365 is based in Brisbane, Australia, and works with clients remotely. Our main site lists prices in Australian dollars{cur ? `; the figures above are a guide in ${FX[cur].label}` : ''}. Your fixed price is agreed before any work starts.</p>
         </div>
       </section>
 
@@ -198,6 +219,13 @@ const serviceLd = isWorld ? null : {
     .rg-how p { margin: 0; font-size: .9rem; line-height: 1.6; color: #4A4740; }
     .rg-ckpt { margin-top: 2.5rem; display: grid; grid-template-columns: 1fr auto; gap: 1.5rem; align-items: center; background: #0B0B0C; color: #FAF7F1; border-radius: 16px; padding: 1.5rem 1.75rem; }
     .rg-ckpt h3 { margin: .2rem 0 .35rem; color: #FAF7F1; }
+    .rg-fx { margin-top: 1.25rem; background: #fff; border: 1px solid #EDE6DA; border-radius: 16px; padding: 1.25rem 1.5rem; }
+    .rg-fx h3 { margin: 0 0 .75rem; }
+    .rg-fx table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+    .rg-fx th, .rg-fx td { text-align: left; padding: .55rem .5rem; border-bottom: 1px solid #EDE6DA; }
+    .rg-fx th { font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: #6B6860; }
+    .rg-fxnote { margin: .85rem 0 0; font-size: .82rem; line-height: 1.55; color: #6B6860; }
+    @media (max-width: 640px) { .rg-fx { padding: 1rem; } .rg-fx table { font-size: .85rem; } }
     .rg-ckpt p { margin: 0; color: rgba(250,247,241,.75); font-size: .92rem; line-height: 1.6; }
     .rg-k { font-size: .72rem !important; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: #F0A97F !important; }
     .rg-ckpt-actions { display: flex; flex-direction: column; align-items: center; gap: .5rem; }
