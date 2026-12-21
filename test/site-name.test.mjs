@@ -31,3 +31,12 @@ test('no bare "X Certification" page titles on service and location pages', () =
     assert.ok(t.length <= 65, `${f}: ${t.length}`);
   }
 });
+
+// The animated explainer pages must not carry the claims removed from the site.
+test('brand explainer pages carry no unsupported claims', () => {
+  for (const f of ['public/brand-explainer.html', 'public/brand-explainer-vertical.html']) {
+    const s = readFileSync(f, 'utf8');
+    assert.doesNotMatch(s, /first-time pass|FIRST-TIME|one hundred percent|60.80%|Big 4|Big Four|eighty percent/i, f);
+    assert.match(s, /10–14/, f);
+  }
+});
