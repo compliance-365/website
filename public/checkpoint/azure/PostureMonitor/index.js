@@ -160,6 +160,22 @@ function mdiHealthResult(sensors, issues) {
   return { result: high.length ? 'fail' : 'review', note: note };
 }
 
+/* 1.271.0: Intune app protection and risky service principals. Duplicated exactly in
+   azure/PostureMonitor/index.js (test/e5-batch-c-1271.test.mjs compares them). */
+function appProtectionResult(ios, android) {
+  if (!Array.isArray(ios) || !Array.isArray(android)) return { result: 'manual', note: 'App protection policies could not be read. Check Intune, Apps, App protection policies.' };
+  if (ios.length && android.length) return { result: 'pass', note: ios.length + ' iOS and ' + android.length + ' Android app protection policy(ies) protect company data inside mobile apps' };
+  if (!ios.length && !android.length) return { result: 'review', note: 'No Intune app protection policies. If staff open company email or files on personal or unmanaged phones, add policies (Intune, Apps, App protection policies). If nobody does, record that' };
+  return { result: 'review', note: 'App protection exists for ' + (ios.length ? 'iOS' : 'Android') + ' but not ' + (ios.length ? 'Android' : 'iOS') + '. Add a policy for the other platform if staff use it' };
+}
+function riskyServicePrincipalResult(rows) {
+  if (!Array.isArray(rows)) return { result: 'manual', note: 'Risky service principals could not be read. Check Entra ID, Protection, Risky workload identities.' };
+  var live = rows.filter(function (r) { return r && (r.riskState === 'atRisk' || r.riskState === 'confirmedCompromised'); });
+  var bad = live.filter(function (r) { return r.riskState === 'confirmedCompromised' || String(r.riskLevel || '').toLowerCase() === 'high'; });
+  if (!live.length) return { result: 'pass', note: 'No apps or service principals are flagged as risky by Entra ID Protection' };
+  return { result: bad.length ? 'fail' : 'review', note: live.length + ' app(s) or service principal(s) flagged as risky' + (bad.length ? ', ' + bad.length + ' confirmed compromised or high risk' : '') + '. Review them in Entra ID, Protection, Risky workload identities' };
+}
+
 /* Insider risk (1.264.0): mirrors lib.js caInsiderRiskResult() exactly
    (test/ca-insider-1264.test.mjs compares them); change one, change the other. */
 function caInsiderRiskResult(policies, hasPlan) {
@@ -310,7 +326,7 @@ const SCORED_CHECK_IDS = [
   'ca-device', 'ca-risk', 'ca-sif', 'ca-tou', 'ca-cas', 'ca-insider', 'ca-location', 'auth-methods', 'user-consent', 'external-collab', 'oauth-consent', 'leaver', 'sod',
   'device-checkin', 'device-config',
   'backup', 'bcp', 'supplier', 'policy', 'audit-review', 'incident-lessons',
-  'xdr-incidents', 'mdi-health', 'privacy-srr', 'lifecycle-workflows',
+  'xdr-incidents', 'mdi-health', 'app-protection', 'risky-sp', 'privacy-srr', 'lifecycle-workflows',
   'legacy-auth-observed', 'priv-role-changes',
   'device-encryption', 'device-jailbroken', 'dormant-accounts', 'mfa-registration'
 ];
@@ -362,6 +378,8 @@ const CHECK_LABELS = {
   'incident-lessons': 'Closed incidents have a recorded root cause and lessons learned',
   'xdr-incidents': 'Security incidents triaged within cadence',
   'mdi-health': 'Defender for Identity sensors healthy',
+  'app-protection': 'Mobile app protection policies cover iOS and Android',
+  'risky-sp': 'No risky apps or service principals flagged',
   'privacy-srr': 'Subject rights requests answered within statutory deadline',
   'lifecycle-workflows': 'Joiner/leaver processing technically automated',
   'legacy-auth-observed': 'No legacy authentication observed in sign-in logs',
@@ -1191,6 +1209,19 @@ async function runPostureChecks(g, gAll, settings) {
     const mh = mdiHealthResult(sensors, issues);
     set('mdi-health', mh.result, mh.note);
   } catch (e) { set('mdi-health', 'manual', (notAvailable(e) ? 'Defender for Identity is not available (needs a Defender for Identity plan and the SecurityIdentitiesHealth.Read.All permission): ' : 'Defender for Identity health not readable: ') + e.message); }
+
+  /* --- app-protection and risky-sp (1.271.0). Plain requests: no query options.
+     Needs DeviceManagementApps.Read.All and IdentityRiskyServicePrincipal.Read.All. */
+  try {
+    const ios = await gAll('/deviceAppManagement/iosManagedAppProtections');
+    const android = await gAll('/deviceAppManagement/androidManagedAppProtections');
+    const ap = appProtectionResult(ios, android);
+    set('app-protection', ap.result, ap.note);
+  } catch (e) { set('app-protection', 'manual', (notAvailable(e) ? 'App protection policies are not available (needs Intune and the DeviceManagementApps.Read.All permission): ' : 'App protection policies not readable: ') + e.message); }
+  try {
+    const rsp = riskyServicePrincipalResult(await gAll('/identityProtection/riskyServicePrincipals'));
+    set('risky-sp', rsp.result, rsp.note);
+  } catch (e) { set('risky-sp', 'manual', (notAvailable(e) ? 'Risky service principals are not available (needs Entra ID P2 and the IdentityRiskyServicePrincipal.Read.All permission): ' : 'Risky service principals not readable: ') + e.message); }
 
   /* --- Entra audit logs: legacy-auth-observed + priv-role-changes ----
      Both need the AuditLog.Read.All application permission, added
@@ -3061,7 +3092,7 @@ module.exports.__test = {
   digestDue, buildDigestHtml, digestNextStep, esc, daysBetween, computeScore, DIGEST_FREQ_DAYS, htmlToTeamsText, runGovernanceSweep,
   configureTeams, buildTeamsCard, buildDigestTeamsCard, checkpointLink, notifyTeams, sendDigest, announceTeamsConnection, recordTeamsStatus, teamsUrlFingerprint,
   configureSlack, slackWebhookOk, slackText, buildSlackMessage, buildDigestSlackMessage, notifySlack, announceSlackConnection, recordSlackStatus,
-  securityDefaultsOverride, securityDefaultsAdvice, caInsiderRiskResult, mdiHealthResult, authMethodsResult, userConsentResult, externalCollabResult, caLocationResult, licencePlanSet, hasLicencePlan, runPostureChecks, runRegisterChecks, readDocumentRegister,
+  securityDefaultsOverride, securityDefaultsAdvice, caInsiderRiskResult, appProtectionResult, riskyServicePrincipalResult, mdiHealthResult, authMethodsResult, userConsentResult, externalCollabResult, caLocationResult, licencePlanSet, hasLicencePlan, runPostureChecks, runRegisterChecks, readDocumentRegister,
   backupCheckResult, bcpCheckResult, supplierCheckResult, policyCheckResult, independentReviewResult, incidentLessonsResult,
   recurringActivityState, documentRegisterSummary, documentReviewState,
   SCORED_CHECK_IDS, REGISTER_CHECK_IDS, CHECK_LABELS, buildEvidenceLink, EVIDENCE_PAGE_URL, isDowngrade, keyChanges, gCapped, PRIV_ROLE_ACTIVITY_EXCLUDE,

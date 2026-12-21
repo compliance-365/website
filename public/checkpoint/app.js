@@ -36493,6 +36493,8 @@ function showModal(opts) {
     'SharePointTenantSettings.Read.All': 'Reads the SharePoint and OneDrive external-sharing setting.',
     'SecurityIncident.Read.All': 'Reads Microsoft Defender incidents so open ones show in your reports. It cannot assign, change or close them.',
     'SecurityAlert.Read.All': 'Reads Microsoft Defender alerts alongside the incidents. It cannot triage or close them.',
+    'DeviceManagementApps.Read.All': 'Reads whether Intune app protection policies exist for iOS and Android. It cannot change them.',
+    'IdentityRiskyServicePrincipal.Read.All': 'Reads which apps Entra ID Protection flags as risky. It cannot dismiss or change them.',
     'SecurityIdentitiesHealth.Read.All': 'Reads whether the Microsoft Defender for Identity sensors on your domain controllers are healthy. It cannot change them.',
     'SubjectRightsRequest.Read.All': 'Reads Microsoft Priva privacy requests, to check they are answered on time.',
     'RecordsManagement.Read.All': 'Checks whether Microsoft Purview retention labels are published.',

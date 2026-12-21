@@ -1704,6 +1704,30 @@ window.Graph = (function () {
       } catch (eMdi) { set('mdi-health', 'manual', 'Defender for Identity health not readable: ' + eMdi.message); }
     }
 
+    /* --- Intune app protection and risky service principals (1.271.0). Plain
+       requests: no query options. Gated on the Intune and Identity Protection probes. */
+    if (!capabilities.intune.available) {
+      set('app-protection', 'manual', capabilities.intune.note);
+    } else {
+      try {
+        var apIos = await gAll('/deviceAppManagement/iosManagedAppProtections');
+        var apAndroid = await gAll('/deviceAppManagement/androidManagedAppProtections');
+        raw['app-protection'] = { ios: apIos.length, android: apAndroid.length };
+        var apr = window.CheckpointLib.appProtectionResult(apIos, apAndroid);
+        set('app-protection', apr.result, apr.note);
+      } catch (eAp) { set('app-protection', 'manual', 'App protection policies not readable: ' + eAp.message); }
+    }
+    if (!capabilities.identityProtection.available) {
+      set('risky-sp', 'manual', capabilities.identityProtection.note);
+    } else {
+      try {
+        var rspRows = await gAll('/identityProtection/riskyServicePrincipals');
+        raw['risky-sp'] = { flagged: rspRows.length };
+        var rsr = window.CheckpointLib.riskyServicePrincipalResult(rspRows);
+        set('risky-sp', rsr.result, rsr.note);
+      } catch (eRsp) { set('risky-sp', 'manual', 'Risky service principals not readable: ' + eRsp.message); }
+    }
+
     /* --- Defender XDR incident triage ---
 
        The first check in Checkpoint that reads real incident records
