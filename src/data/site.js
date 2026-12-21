@@ -36,11 +36,11 @@ export const SITE_ORIGIN = VARIANT === 'intl' ? INTL_ORIGIN : AU_ORIGIN;
    three use British spelling). `in` is how copy names the country after
    "in" ("in the UK", "in Singapore"). */
 export const REGIONS = {
-  us: { name: 'United States', short: 'US', in: 'the US', hreflang: 'en-US', ogLocale: 'en_US' },
-  uk: { name: 'United Kingdom', short: 'UK', in: 'the UK', hreflang: 'en-GB', ogLocale: 'en_GB' },
+  us: { name: 'United States', short: 'US', in: 'the US', hreflang: 'en-US', ogLocale: 'en_US', currency: 'USD' },
+  uk: { name: 'United Kingdom', short: 'UK', in: 'the UK', hreflang: 'en-GB', ogLocale: 'en_GB', currency: 'GBP' },
   ae: { name: 'United Arab Emirates', short: 'UAE', in: 'the UAE', hreflang: 'en-AE', ogLocale: 'en_GB' },
-  sg: { name: 'Singapore', short: 'SG', in: 'Singapore', hreflang: 'en-SG', ogLocale: 'en_GB' },
-  nz: { name: 'New Zealand', short: 'NZ', in: 'New Zealand', hreflang: 'en-NZ', ogLocale: 'en_GB' },
+  sg: { name: 'Singapore', short: 'SG', in: 'Singapore', hreflang: 'en-SG', ogLocale: 'en_GB', currency: 'SGD' },
+  nz: { name: 'New Zealand', short: 'NZ', in: 'New Zealand', hreflang: 'en-NZ', ogLocale: 'en_GB', currency: 'NZD' },
 };
 
 /* Paths that are real pages on .io. The "choose your region" page is
