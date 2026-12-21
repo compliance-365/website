@@ -12,6 +12,16 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.268.0',
+    date: '2026-12-21',
+    entries: [
+      'Fixed: the sensitivity labels and retention labels checks asked Microsoft for properties that do not exist on those records (isEnabled and labelStatus), so Microsoft rejected the whole request. They now ask for the right ones (isActive and isInUse), so both checks can read your labels.',
+      'Fixed: the app registration publisher list asked for a property Microsoft does not list on that record. It now uses the verified publisher only.',
+      'A tenant with no sensitivity labels published now shows the encryption check as Manual, with a note to publish labels or confirm encryption another way. It no longer counts against you.',
+      'New release gate: the Microsoft address check now also checks every property named in a query against Microsoft\'s own list, so a wrong property name fails before release.'
+    ]
+  },
+  {
     version: '1.267.0',
     date: '2026-12-21',
     entries: [

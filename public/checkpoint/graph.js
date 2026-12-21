@@ -1328,17 +1328,17 @@ window.Graph = (function () {
        currently exposes (the app-permission-only /security/
        informationProtection/sensitivityLabels needs client-credentials
        auth this app never uses — see SETUP.md, delegated-only by
-       design). isEnabled distinguishes a published label from one
+       design). isActive (Microsoft's property name; isEnabled does not exist there and made the call fail, 1.268.0) distinguishes a published label from one
        still in draft. */
     if (!capabilities.sensitivityLabels.available) {
       set('labels', 'manual', capabilities.sensitivityLabels.note);
     } else {
       try {
         var labels = [];
-        try { labels = await gAll(GRAPH_BETA + '/me/security/informationProtection/sensitivityLabels?$select=id,name,isEnabled'); }
+        try { labels = await gAll(GRAPH_BETA + '/me/security/informationProtection/sensitivityLabels?$select=id,name,isActive'); }
         catch (eNone) { if (!(eNone && eNone.status === 404)) throw eNone; labels = []; }
         raw['labels'] = { sensitivityLabels: labels };
-        var activeLabels = labels.filter(function (l) { return l.isEnabled !== false; });
+        var activeLabels = labels.filter(function (l) { return l.isActive !== false && l.isEnabled !== false; });
         if (!labels.length) {
           set('labels', 'fail', 'No sensitivity labels published — information is not being classified or labelled');
         } else if (!activeLabels.length) {
@@ -1659,6 +1659,11 @@ window.Graph = (function () {
         var tenantLabels = await gAll('/security/dataSecurityAndGovernance/sensitivityLabels?$select=id,name,displayName,hasProtection');
         var lp = window.CheckpointLib.labelProtectionResult(tenantLabels);
         raw['encryption'] = { source: 'sensitivityLabels', summary: lp };
+        if (!lp.total) {
+          /* No labels published: nothing to encrypt with, which says nothing about whether
+             content is encrypted another way, so it is Manual and not scored (1.268.0). */
+          set('encryption', 'manual', 'No sensitivity labels are published, so label encryption is not in use. Confirm sensitive content is encrypted another way (e.g. Purview Message Encryption rules), or publish labels that apply encryption');
+        } else
         set('encryption', lp.result, lp.protecting
           ? lp.protecting + ' of ' + lp.total + ' sensitivity label(s) apply encryption (' + lp.names.join(', ') + ') — encryption is available to users; Graph cannot report how much content carries it'
           : 'None of ' + lp.total + ' sensitivity label(s) apply encryption — confirm sensitive content is encrypted another way (e.g. Purview Message Encryption rules)');
@@ -1982,7 +1987,7 @@ window.Graph = (function () {
       set('retention', 'manual', capabilities.recordsManagement.note);
     } else {
       try {
-        var labels = await gAll('/security/labels/retentionLabels?$select=id,displayName,labelStatus,retentionDuration,actionAfterRetentionPeriod');
+        var labels = await gAll('/security/labels/retentionLabels?$select=id,displayName,retentionDuration,actionAfterRetentionPeriod,isInUse');
         var rl = window.CheckpointLib.retentionLabelResult(labels);
         raw['retention'] = rl;
         set('retention', rl.result, rl.total === 0
@@ -2743,9 +2748,9 @@ window.Graph = (function () {
   async function discoverVendorApps() {
     var sps;
     try {
-      sps = await gAll("/servicePrincipals?$filter=tags/any(t:t eq 'WindowsAzureActiveDirectoryIntegratedApp')&$select=id,displayName,appOwnerOrganizationId,servicePrincipalType,publisherName,verifiedPublisher&$top=999");
+      sps = await gAll("/servicePrincipals?$filter=tags/any(t:t eq 'WindowsAzureActiveDirectoryIntegratedApp')&$select=id,displayName,appOwnerOrganizationId,servicePrincipalType,verifiedPublisher&$top=999");
     } catch (e) {
-      sps = (await gCapped('/servicePrincipals?$select=id,displayName,appOwnerOrganizationId,servicePrincipalType,publisherName,verifiedPublisher,tags&$top=999', 5000)).rows
+      sps = (await gCapped('/servicePrincipals?$select=id,displayName,appOwnerOrganizationId,servicePrincipalType,verifiedPublisher,tags&$top=999', 5000)).rows
         .filter(function (x) { return (x.tags || []).indexOf('WindowsAzureActiveDirectoryIntegratedApp') !== -1; });
     }
     return sps.filter(function (x) { return x.servicePrincipalType === 'Application' && MICROSOFT_TENANT_IDS.indexOf(x.appOwnerOrganizationId) === -1; })
