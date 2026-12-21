@@ -980,6 +980,7 @@ const ldJson = JSON.stringify({ "@context": "https://schema.org", "@graph": full
     if (/^contact form/i.test(f)) return 'contact_form';
     if (/^quick message/i.test(f)) return 'quick_message';
     if (/^posture scan/i.test(f)) return 'posture_scan';
+    if (/domain check/i.test(f)) return 'domain_check';
     if (/^ad landing/i.test(f)) return 'ad_landing';
     if (/checklist|readiness check/i.test(f)) return 'checklist';
     return 'other';

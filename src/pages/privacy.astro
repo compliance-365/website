@@ -133,6 +133,9 @@ const base = import.meta.env.BASE_URL || '/';
           If you ask us for a remediation plan, we receive your name, email, organisation name and your scan results.
         </p>
         <p>
+          Our free domain check looks up your domain's public DNS records from your browser, through Cloudflare's public DNS service (United States), and asks a small function we run on Amazon Web Services in Sydney to open a secure connection to your website and report its certificate and HTTPS settings. The domain you type is used to do that and is not stored by us. If you then give us your email address so we can reply, we keep your email, organisation (if you give it) and the domain you checked in our CRM (HubSpot) with the rest of your enquiry.
+        </p>
+        <p>
           Our calculators and other self-assessment tools work in your browser and do not send us your answers.
         </p>
 
@@ -185,6 +188,7 @@ const base = import.meta.env.BASE_URL || '/';
           <li><strong>Microsoft Clarity:</strong> website behavioural analytics (session recordings, heatmaps);</li>
           <li><strong>Apollo.io:</strong> website visitor identification, business contact data, and sending and tracking our sales emails;</li>
           <li><strong>HubSpot:</strong> our customer relationship manager. When you send an enquiry, complete a readiness checklist or sign up for updates, we keep your name, email, organisation, what you asked about and how you found us (as described above) so we can follow up and know which updates you asked for;</li>
+          <li><strong>Cloudflare:</strong> public DNS lookups. The email address checks on our forms and our free domain check ask Cloudflare's public DNS service about a domain's public records (the domain, not the rest of your address, and not your name) (United States);</li>
           <li><strong>Google Fonts:</strong> web font delivery (IP address disclosed to Google on page load);</li>
           <li><strong>Auditors, professional advisers, or regulators</strong> where required by law or professional obligation.</li>
         </ul>
@@ -206,7 +210,7 @@ const base = import.meta.env.BASE_URL || '/';
 
         <h2>15. Cross-Border Disclosure</h2>
         <p>
-          Some of our service providers store or process data outside Australia, mainly in the United States, and also in the United Kingdom (Paddle) and the European Economic Area. These providers include Anthropic, Apollo.io, Google, HubSpot, Microsoft, Paddle and AWS.
+          Some of our service providers store or process data outside Australia, mainly in the United States, and also in the United Kingdom (Paddle) and the European Economic Area. These providers include Anthropic, Apollo.io, Cloudflare, Google, HubSpot, Microsoft, Paddle and AWS.
           Before disclosing personal information to an overseas recipient, we take reasonable steps to ensure that recipient does not breach the APPs in relation to that information.
         </p>
 
