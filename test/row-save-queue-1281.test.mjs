@@ -31,7 +31,7 @@ test('queue runs saves in order, one at a time, and survives a failure', async (
   assert.ok(order.indexOf('o') < order.indexOf('e1'), 'a different row is not held up');
 });
 
-// 1.282.0: 1.281.0 put a failed status change back on screen, so the
+// 1.281.1: 1.281.0 put a failed status change back on screen, so the
 // unsaved-changes banner's retry then had nothing to send and cleared
 // itself with the change lost. Checked in the real app on a fake tenant.
 let chromium = null, skipReason = false;
