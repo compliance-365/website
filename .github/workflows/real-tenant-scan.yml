@@ -35,6 +35,7 @@ jobs:
         if: env.TENANT_ID != ''
         env:
           SUMMARY_FILE: scan-summary.md
+          OAUTH_DIAGNOSTIC: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
         run: node scripts/real-tenant-scan.mjs
       - name: Open an issue when a check broke
         if: failure() && env.TENANT_ID != ''
