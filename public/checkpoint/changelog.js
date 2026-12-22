@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.285.0',
+    date: '2026-12-23',
+    entries: [
+      'ISO 42001: the Stage 1 and Stage 2 booking checklist now asks for the things an AI management system auditor asks for first. An approved AI Policy, AI systems in the register, and a current impact assessment for each one. It counts only AI risks as the AI risk assessment, so risks from your ISO 27001 register no longer count for ISO 42001. The wording says AIMS instead of ISMS. ISO 27001 is unchanged.'
+    ]
+  },
+  {
     version: '1.284.0',
     date: '2026-12-23',
     entries: [
