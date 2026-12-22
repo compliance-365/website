@@ -11,7 +11,7 @@ per check, so the limits in step 5 matter.
 
 ## 1. Deploy
 
-1. New Lambda function, Node.js 20.x, region `ap-southeast-2`.
+1. New Lambda function, Node.js 22.x, region `ap-southeast-2`.
 2. Paste `domain-check.js` as `index.mjs`. Handler `index.handler`.
 3. No environment variables. No IAM permissions beyond basic logging.
 4. Configuration, General configuration: Timeout **15 sec**, memory 256 MB.
