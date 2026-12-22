@@ -1411,13 +1411,15 @@
      (test/e5-device-1278.test.mjs compares the copies). With no devices enrolled these show Manual:
      there is nothing to assess, so no risk is proposed. */
   function updateRingsResult(configs, featureProfiles, deviceCount) {
-    if (!Array.isArray(configs) || !Array.isArray(featureProfiles)) return { result: 'manual', note: 'Windows update settings could not be read. Check Intune, Devices, Windows updates.' };
+    if (!Array.isArray(configs)) return { result: 'manual', note: 'Windows update settings could not be read. Check Intune, Devices, Windows updates.' };
+    /* Feature update profiles are beta-only in Graph. featureProfiles is null when that read failed. */
+    var feat = Array.isArray(featureProfiles) ? featureProfiles : [];
     var rings = configs.filter(function (c) { return c && /windowsUpdateForBusinessConfiguration/i.test(String(c['@odata.type'] || '')); });
-    if (rings.length || featureProfiles.length) {
-      return { result: 'pass', note: rings.length + ' Windows update ring(s) and ' + featureProfiles.length + ' feature update profile(s) are configured in Intune, so Windows devices have a managed update schedule' };
+    if (rings.length || feat.length) {
+      return { result: 'pass', note: rings.length + ' Windows update ring(s) and ' + (Array.isArray(featureProfiles) ? feat.length + ' feature update profile(s)' : 'feature update profiles not readable') + ' are configured in Intune, so Windows devices have a managed update schedule' };
     }
     if (!deviceCount) return { result: 'manual', note: 'Not assessed: no Windows update rings exist, and no devices are enrolled in Intune for them to apply to. Add update rings (Intune, Devices, Windows updates) before the first device is enrolled.' };
-    return { result: 'review', note: 'No Windows update ring or feature update profile exists in Intune, so Windows devices are updating on Microsoft defaults only. Add an update ring (Intune, Devices, Windows updates), or record how Windows updates are managed.' };
+    return { result: 'review', note: 'No Windows update ring' + (Array.isArray(featureProfiles) ? ' or feature update profile' : ' exists (feature update profiles could not be read)') + ' exists in Intune, so Windows devices are updating on Microsoft defaults only. Add an update ring (Intune, Devices, Windows updates), or record how Windows updates are managed.' };
   }
   function enrolmentResult(enrolConfigs, autopilotProfiles, deviceCount) {
     if (!Array.isArray(enrolConfigs) || !Array.isArray(autopilotProfiles)) return { result: 'manual', note: 'Enrolment restrictions could not be read. Check Intune, Devices, Enrollment.' };

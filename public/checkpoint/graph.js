@@ -1300,7 +1300,7 @@ window.Graph = (function () {
         set('device-config', (cfgCount + (catCount || 0)) > 0 ? 'pass' : 'manual',
           (cfgCount + (catCount || 0)) > 0
             ? cfgCount + ' classic device configuration profile(s)' + (catCount === null ? '' : ' and ' + catCount + ' Settings Catalog polic' + (catCount === 1 ? 'y' : 'ies')) + ' deployed (showing first page)'
-            : 'No classic device configuration profiles found. Graph v1.0 cannot read Settings Catalog policies, so this is "not visible" rather than "not configured" — record how devices are configured if it is done that way.');
+            : 'No classic device configuration profiles' + (catCount === 0 ? ' and no Settings Catalog policies were found' : ' found, and Settings Catalog policies could not be read') + '. This is "not visible" rather than "not configured" — record how devices are configured if it is done that way.');
       } catch (e) {
         set('device-config', 'review', 'Could not read Intune device configuration profiles: ' + e.message);
       }
@@ -1812,9 +1812,11 @@ window.Graph = (function () {
       set('enrol-restrict', 'manual', capabilities.intune.note);
     } else {
       try {
-        var fuProfiles = await gAll('/deviceManagement/windowsFeatureUpdateProfiles?$select=id,displayName');
+        /* Feature update profiles are beta-only; a failed read leaves rings to decide. */
+        var fuProfiles = null;
+        try { fuProfiles = await gAll(GRAPH_BETA + '/deviceManagement/windowsFeatureUpdateProfiles?$select=id,displayName'); } catch (eFu) { fuProfiles = null; }
         var urr = window.CheckpointLib.updateRingsResult(cfgsForUpdates, fuProfiles, fleetEmpty ? 0 : 1);
-        raw['update-rings'] = { featureProfiles: fuProfiles.length };
+        raw['update-rings'] = { featureProfiles: fuProfiles ? fuProfiles.length : null };
         set('update-rings', urr.result, urr.note);
       } catch (eUr) { set('update-rings', 'manual', 'Windows update settings not readable: ' + eUr.message); }
       try {

@@ -10,6 +10,9 @@ const other = { '@odata.type': '#microsoft.graph.windows10GeneralConfiguration',
 for (const [name, impl] of [['lib', lib], ['monitor', monitor]]) {
   test(`update rings: ${name}`, () => {
     assert.equal(impl.updateRingsResult(null, [], 3).result, 'manual');
+    // Feature update profiles are beta-only: a failed read (null) must not break the check.
+    assert.equal(impl.updateRingsResult([ring], null, 3).result, 'pass');
+    assert.equal(impl.updateRingsResult([other], null, 3).result, 'review');
     assert.equal(impl.updateRingsResult([ring], [], 3).result, 'pass');
     assert.equal(impl.updateRingsResult([other], [{ id: 'f1' }], 3).result, 'pass');
     assert.equal(impl.updateRingsResult([other], [], 3).result, 'review');
