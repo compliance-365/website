@@ -83,6 +83,20 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       oauthDiag = ['', '### High-privilege grants: app owner tenants', '', '| App | App ID | Owner tenant | Verified publisher | Consent |', '|---|---|---|---|---|', ...rows].join('\n') + '\n';
     } catch (e) { oauthDiag = '\n### High-privilege grants\n\nCould not read: ' + String(e.message || e).slice(0, 200) + '\n'; }
   }
+  /* Manual runs only: what the role-change audit rows look like (activity names and the type and
+     name of each target; people are shown as "(person)"), to see why some rows read "User". */
+  if (process.env.OAUTH_DIAGNOSTIC) {
+    try {
+      const since = new Date(Date.now() - 30 * 86400000).toISOString();
+      const rows = await gAll('/auditLogs/directoryAudits?$filter=' + encodeURIComponent("activityDateTime ge " + since + " and category eq 'RoleManagement'") + '&$top=100');
+      const cnt = {};
+      for (const r of rows) {
+        const key = (r.activityDisplayName || '?') + ' :: ' + (r.targetResources || []).map((t) => t.type + '=' + (t.type === 'User' ? '(person)' : String(t.displayName || t.id || '').slice(0, 40))).join(', ');
+        cnt[key] = (cnt[key] || 0) + 1;
+      }
+      oauthDiag += ['', '### Role-change audit rows (30 days)', '', ...Object.entries(cnt).map(([k, v]) => '- ' + v + ' x ' + k)].join('\n') + '\n';
+    } catch (e) { oauthDiag += '\n### Role-change audit rows\n\nCould not read: ' + String(e.message || e).slice(0, 200) + '\n'; }
+  }
   const md = lines.join('\n') + '\n';
   console.log(md + detail + plans + oauthDiag);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + detail + plans + oauthDiag);
