@@ -43,7 +43,14 @@ export function brokenChecks(results, notes, ids) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const { getAppToken, graphClient } = require('../public/checkpoint/azure/lib/graph');
   const monitor = require('../public/checkpoint/azure/PostureMonitor/index.js').__test;
-  const { g, gAll } = graphClient(await getAppToken());
+  const appToken = await getAppToken();
+  /* Which app this is and which application permissions its token actually carries, so a 403
+     can be traced to the right fix. App ID and permission names only; the token is never printed. */
+  try {
+    const claims = JSON.parse(Buffer.from(String(appToken).split('.')[1], 'base64url').toString('utf8'));
+    console.log('Test app ID: ' + claims.appid + '\nApplication permissions in its token: ' + ((claims.roles || []).slice().sort().join(', ') || 'none') + '\n');
+  } catch (e) { console.log('Could not read the permissions from the token.'); }
+  const { g, gAll } = graphClient(appToken);
   const { results, notes } = await monitor.runPostureChecks(g, gAll, {});
   const ids = monitor.SCORED_CHECK_IDS.filter((id) => !monitor.REGISTER_CHECK_IDS.includes(id));
   const broken = brokenChecks(results, notes, ids);
