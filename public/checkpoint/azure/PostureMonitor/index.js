@@ -1211,7 +1211,7 @@ async function runPostureChecks(g, gAll, settings) {
     const highPriv = ['Directory.ReadWrite.All', 'Mail.ReadWrite', 'Mail.Send', 'Files.ReadWrite.All', 'Sites.FullControl.All', 'User.ReadWrite.All'];
     const isHighPriv = g2 => (g2.scope || '').split(' ').some(s => highPriv.indexOf(s) > -1);
     /* 1.276.0: apps owned by Microsoft itself are not third-party risk (mirrors graph.js). */
-    const MS_TENANTS = ['f8cdef31-a31e-4b4a-93e4-5f571e91255a', '72f988bf-86f1-41af-91ab-2d7cd011db47'];
+    const MS_TENANTS = ['f8cdef31-a31e-4b4a-93e4-5f571e91255a', '72f988bf-86f1-41af-91ab-2d7cd011db47', 'cdc5aeea-15c5-4db6-b079-fcadd2505dc2'];
     const msClientIds = {};
     /* 1.278.0: the Checkpoint sign-in app's own ID, set by CHECKPOINT_APP_CLIENT_ID. Without it nothing is set aside. */
     const ownAppId = String(process.env.CHECKPOINT_APP_CLIENT_ID || '').toLowerCase();

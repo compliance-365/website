@@ -9,6 +9,8 @@ test('both Microsoft tenant IDs mark an app as Microsoft-owned, in the scan and 
     const s = read(f);
     assert.ok(s.includes("'f8cdef31-a31e-4b4a-93e4-5f571e91255a'"), f);
     assert.ok(s.includes("'72f988bf-86f1-41af-91ab-2d7cd011db47'"), f);
+    // Seen live on 22 Dec 2026: Graph Explorer (verified publisher Microsoft Corporation) is owned by this tenant.
+    assert.ok(s.includes("'cdc5aeea-15c5-4db6-b079-fcadd2505dc2'"), f);
     assert.ok(/MS_TENANTS\.indexOf\(/.test(s), f + ' matches by tenant ID only');
   }
 });

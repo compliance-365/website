@@ -1344,7 +1344,7 @@ window.Graph = (function () {
       /* 1.276.0: apps owned by Microsoft itself (Graph Explorer, SharePoint Online Web Client
          Extensibility and so on) are not third-party risk. They are left out of the Fail count
          and mentioned separately. */
-      var MS_TENANTS = ['f8cdef31-a31e-4b4a-93e4-5f571e91255a', '72f988bf-86f1-41af-91ab-2d7cd011db47'];
+      var MS_TENANTS = ['f8cdef31-a31e-4b4a-93e4-5f571e91255a', '72f988bf-86f1-41af-91ab-2d7cd011db47', 'cdc5aeea-15c5-4db6-b079-fcadd2505dc2'];
       var msClientIds = {};
       Object.keys(appOwners).forEach(function (cid) { if (MS_TENANTS.indexOf(String(appOwners[cid]).toLowerCase()) !== -1) msClientIds[cid] = true; });
       var msGrantCount = riskyGrants.filter(function (g2) { return msClientIds[g2.clientId]; }).length;
@@ -2832,7 +2832,7 @@ window.Graph = (function () {
      failed return no rows, and mergeDiscoveredAssets() only marks an
      asset missing when its OWN source was read successfully.
      All reads, no writes; nothing here needs a new permission. */
-  var MICROSOFT_TENANT_IDS = ['f8cdef31-a31e-4b4a-93e4-5f571e91255a', '72f988bf-86f1-41af-91ab-2d7cd011db47'];
+  var MICROSOFT_TENANT_IDS = ['f8cdef31-a31e-4b4a-93e4-5f571e91255a', '72f988bf-86f1-41af-91ab-2d7cd011db47', 'cdc5aeea-15c5-4db6-b079-fcadd2505dc2'];
   async function discoverAssets() {
     var items = [], errors = {};
     try {
