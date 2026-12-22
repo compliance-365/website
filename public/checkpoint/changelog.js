@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.282.0',
+    date: '2026-12-23',
+    entries: [
+      'ISO 42001: the "Latest scan signal" on an AI control now shows only scan results that speak to it. Before, the information security policy, business continuity, supplier and general training checks appeared under AI controls such as the AI policy, which could read as evidence the AI policy was in place.',
+      'ISO 42001: three ISO 27001 controls now point to the right AI controls. Event reporting (A.6.8) points to AI.3.3 and AI.8.3, security testing (A.8.29) to AI.6.2.4, and secure development (A.8.25) to AI.6.1.3.',
+      'ISO 42001: the AI policy review guidance (AI.2.4) no longer says "annually at minimum". It says to review at the interval your organisation has set.'
+    ]
+  },
+  {
     version: '1.281.1',
     date: '2026-12-23',
     entries: [
