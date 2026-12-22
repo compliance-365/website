@@ -48,7 +48,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
      can be traced to the right fix. App ID and permission names only; the token is never printed. */
   try {
     const claims = JSON.parse(Buffer.from(String(appToken).split('.')[1], 'base64url').toString('utf8'));
-    console.log('Test app ID: ' + claims.appid + '\nApplication permissions in its token: ' + ((claims.roles || []).slice().sort().join(', ') || 'none') + '\n');
+    console.log('Test app name: ' + claims.app_displayname + '\nApp ID: ' + claims.appid + '\nApplication permissions in its token: ' + ((claims.roles || []).slice().sort().join(', ') || 'none') + '\n');
   } catch (e) { console.log('Could not read the permissions from the token.'); }
   const { g, gAll } = graphClient(appToken);
   const { results, notes } = await monitor.runPostureChecks(g, gAll, {});
