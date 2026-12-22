@@ -49,3 +49,27 @@ test('a risk group built only from Review findings is rated one likelihood step 
   assert.equal(fail.score, 20);
   assert.equal(rev.score, 15);
 });
+
+// 1.276.0
+test('Microsoft-owned apps are left out of the OAuth user-consent count (1.276.0)', () => {
+  const grants = [
+    { clientId: 'ms1', scope: 'Mail.Send', consentType: 'Principal' },
+    { clientId: 'ms2', scope: 'Files.ReadWrite.All', consentType: 'Principal' },
+    { clientId: 'x1', scope: 'Mail.Send', consentType: 'Principal' }
+  ];
+  assert.equal(lib.oauthConsentRiskResult(grants).userConsented, 3);
+  const r = lib.oauthConsentRiskResult(grants, { ms1: true, ms2: true });
+  assert.equal(r.userConsented, 1);
+  assert.equal(r.result, 'review');
+});
+
+test('a Secure Score name match never Fails, the monitor leaves Defender checks to the browser, and guest/consent gaps are Manual (1.276.0)', () => {
+  const g = readFileSync(new URL('../public/checkpoint/graph.js', import.meta.url), 'utf8');
+  assert.match(g, /\(pct >= 45 \|\| !exactHits\.length\) \? 'review' : 'fail'/);
+  const m = readFileSync(new URL('../public/checkpoint/azure/PostureMonitor/index.js', import.meta.url), 'utf8');
+  assert.match(m, /browserOnly\('patch'/);
+  assert.equal(lib.externalCollabResult({}).result, 'manual');
+  assert.equal(lib.externalCollabResult({ guestUserRoleId: '10dae51f-b6af-4016-8d66-8c2a99b929b3', allowInvitesFrom: 'adminsGuestInvitersAndAllMembers' }).result, 'review');
+  assert.equal(lib.userConsentResult({ defaultUserRolePermissions: { permissionGrantPoliciesAssigned: ['managePermissionGrantsForSelf.my-custom'] } }).result, 'review');
+  assert.equal(lib.userConsentResult({ defaultUserRolePermissions: { permissionGrantPoliciesAssigned: ['managePermissionGrantsForSelf.microsoft-user-default-low'] } }).result, 'pass');
+});

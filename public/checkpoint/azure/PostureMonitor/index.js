@@ -1192,20 +1192,24 @@ async function runPostureChecks(g, gAll, settings) {
   } catch (e) { set('device-config', notAvailable(e) ? 'manual' : 'review', (notAvailable(e) ? 'Intune is not available to this tenant: ' : 'Could not read Intune device configuration profiles: ') + e.message); }
 
   try {
-    const grants = await gAll('/oauth2PermissionGrants?$select=scope,consentType&$top=999');
+    const grants = await gAll('/oauth2PermissionGrants?$select=clientId,resourceId,scope,consentType&$top=999');
     const highPriv = ['Directory.ReadWrite.All', 'Mail.ReadWrite', 'Mail.Send', 'Files.ReadWrite.All', 'Sites.FullControl.All', 'User.ReadWrite.All'];
     const isHighPriv = g2 => (g2.scope || '').split(' ').some(s => highPriv.indexOf(s) > -1);
-    const riskyCount = grants.filter(isHighPriv).length;
-    set('riskyapps', riskyCount === 0 ? 'pass' : riskyCount <= 3 ? 'review' : 'fail', riskyCount + ' app grant(s) with a high-privilege scope (of ' + grants.length + ' total grants)');
+    /* 1.276.0: apps owned by Microsoft itself are not third-party risk (mirrors graph.js). */
+    const MS_TENANT = 'f8cdef31-a31e-4b4a-93e4-5f571e91255a';
+    const msClientIds = {};
+    const riskyClientIds = grants.filter(isHighPriv).map(g2 => g2.clientId).filter((id, i, arr) => id && arr.indexOf(id) === i);
+    for (const cid of riskyClientIds) {
+      try { const sp = await g('/servicePrincipals/' + cid + '?$select=id,appOwnerOrganizationId'); if (String(sp && sp.appOwnerOrganizationId).toLowerCase() === MS_TENANT) msClientIds[cid] = true; } catch (eSp) { /* unresolved: counted, never guessed */ }
+    }
+    const thirdParty = grants.filter(g2 => !msClientIds[g2.clientId]);
+    const msCount = grants.filter(g2 => isHighPriv(g2) && msClientIds[g2.clientId]).length;
+    const riskyCount = thirdParty.filter(isHighPriv).length;
+    set('riskyapps', riskyCount === 0 ? 'pass' : riskyCount <= 3 ? 'review' : 'fail', riskyCount + ' app grant(s) with a high-privilege scope (of ' + grants.length + ' total grants)' + (msCount ? ' (' + msCount + ' more high-privilege grant(s) belong to Microsoft\'s own apps and are not counted)' : ''));
 
-    /* oauth-consent mines the SAME grants array for consentType, a field
-       riskyapps' own $select already fetches above but never scored on.
-       'Principal' means a single end user clicked "Accept" themselves,
-       no admin in the loop — for a high-privilege scope, the shape of an
-       illicit-consent-grant attack, and invisible inside riskyapps'
-       combined count. Mirrors lib.js's oauthConsentRiskResult() exactly. */
-    const userConsented = grants.filter(g2 => isHighPriv(g2) && g2.consentType === 'Principal').length;
-    const adminConsented = grants.filter(g2 => isHighPriv(g2) && g2.consentType === 'AllPrincipals').length;
+    /* oauth-consent mines the SAME grants array for consentType. Mirrors lib.js's oauthConsentRiskResult(). */
+    const userConsented = thirdParty.filter(g2 => isHighPriv(g2) && g2.consentType === 'Principal').length;
+    const adminConsented = thirdParty.filter(g2 => isHighPriv(g2) && g2.consentType === 'AllPrincipals').length;
     set('oauth-consent', userConsented === 0 ? 'pass' : userConsented === 1 ? 'review' : 'fail',
       userConsented + ' high-privilege OAuth grant(s) consented to directly by an end user, with no admin review' +
         (adminConsented ? ' (' + adminConsented + ' other high-privilege grant(s) were admin-consented)' : ''));
@@ -1247,15 +1251,21 @@ async function runPostureChecks(g, gAll, settings) {
     const pct = secureScoreHitsPct(hits, ssMax);
     if (pct === null) { set(id, 'manual', manualNote + ' (Microsoft did not give the maximum points for the matching Secure Score control)'); return; }
     const matchKind = exactHits.length ? 'exact controlName' : 'best-effort substring';
-    set(id, pct >= 85 ? 'pass' : pct >= 45 ? 'review' : 'fail', Math.round(pct) + '% on ' + hits.length + ' related Secure Score control' + (hits.length > 1 ? 's' : '') + ' (' + matchKind + ' match — verify in portal)');
+    set(id, pct >= 85 ? 'pass' : (pct >= 45 || !exactHits.length) ? 'review' : 'fail', Math.round(pct) + '% on ' + hits.length + ' related Secure Score control' + (hits.length > 1 ? 's' : '') + ' (' + matchKind + ' match — verify in portal)');
   }
-  fromSecureScore('patch', 'Verify patch currency in Intune / Defender TVM');
-  fromSecureScore('macro', 'Verify Office macro hardening policy');
+  /* 1.276.0: the browser scan answers these from Defender data. The monitor used to guess from
+     Secure Score instead, so the same tenant got two different answers and a false drift alert.
+     Leave them unmeasured here. */
+  function browserOnly(id, manualNote) {
+    set(id, 'manual', manualNote + '. The signed-in scan checks this from Defender data; the scheduled monitor does not read it.');
+  }
+  browserOnly('patch', 'Verify patch currency in Intune / Defender TVM');
+  browserOnly('macro', 'Verify Office macro hardening policy');
   fromSecureScore('logging', 'Verify unified audit logging in Purview');
-  fromSecureScore('wdac', 'Verify application control (WDAC / App Control for Business)');
-  fromSecureScore('alerts', 'Verify Defender/Purview threat protection policies and alert triage cadence');
+  browserOnly('wdac', 'Verify application control (WDAC / App Control for Business)');
+  browserOnly('alerts', 'Verify Defender/Purview threat protection policies and alert triage cadence');
   fromSecureScore('dlp', 'Verify Data Loss Prevention policy coverage in Microsoft Purview');
-  fromSecureScore('encryption', 'Verify encryption of sensitive content (Purview Message Encryption / sensitivity-label encryption)');
+  browserOnly('encryption', 'Verify encryption of sensitive content (Purview Message Encryption / sensitivity-label encryption)');
 
   /* --- xdr-incidents (Defender XDR incident triage) — needs the
      SecurityIncident.Read.All application permission, added specifically

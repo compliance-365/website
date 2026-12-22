@@ -1316,7 +1316,6 @@ window.Graph = (function () {
         var scopes = (g2.scope || '').split(' ');
         return scopes.some(function (s) { return highPriv.indexOf(s) > -1; });
       });
-      var riskyGrantCount = riskyGrants.length;
 
       /* Resolve the app NAME behind each risky grant — otherwise a
          finding names nothing but a clientId GUID, which is useless to
@@ -1328,16 +1327,27 @@ window.Graph = (function () {
          batch $filter query (and its ConsistencyLevel header
          requirements) to get wrong. A failed lookup is skipped, never
          invented: an unresolved app shows its id, not a guessed name. */
-      var appNames = {};
+      var appNames = {}, appOwners = {};
       var riskyClientIds = riskyGrants.map(function (g2) { return g2.clientId; })
         .filter(function (id, i, arr) { return id && arr.indexOf(id) === i; });
       for (var ci = 0; ci < riskyClientIds.length; ci++) {
         try {
-          var sp = await g('/servicePrincipals/' + riskyClientIds[ci] + '?$select=id,displayName,verifiedPublisher');
+          var sp = await g('/servicePrincipals/' + riskyClientIds[ci] + '?$select=id,displayName,verifiedPublisher,appOwnerOrganizationId');
+          appOwners[riskyClientIds[ci]] = sp && sp.appOwnerOrganizationId;
           var desc = window.CheckpointLib.describeServicePrincipal(sp);
           if (desc) appNames[riskyClientIds[ci]] = desc;
         } catch (e) { /* skip this app — under-report, never invent */ }
       }
+      /* 1.276.0: apps owned by Microsoft itself (Graph Explorer, SharePoint Online Web Client
+         Extensibility and so on) are not third-party risk. They are left out of the Fail count
+         and mentioned separately. */
+      var MS_TENANT = 'f8cdef31-a31e-4b4a-93e4-5f571e91255a';
+      var msClientIds = {};
+      Object.keys(appOwners).forEach(function (cid) { if (String(appOwners[cid]).toLowerCase() === MS_TENANT) msClientIds[cid] = true; });
+      var msGrantCount = riskyGrants.filter(function (g2) { return msClientIds[g2.clientId]; }).length;
+      riskyGrants = riskyGrants.filter(function (g2) { return !msClientIds[g2.clientId]; });
+      var riskyGrantCount = riskyGrants.length;
+      var msNote = msGrantCount ? ' (' + msGrantCount + ' more high-privilege grant(s) belong to Microsoft\'s own apps and are not counted)' : '';
       var namesFor = function (list) {
         return list.map(function (g2) { return appNames[g2.clientId]; }).filter(Boolean)
           .filter(function (n, i, arr) { return arr.indexOf(n) === i; });
@@ -1347,14 +1357,14 @@ window.Graph = (function () {
       var riskyNames = namesFor(riskyGrants);
       set('riskyapps', riskyGrantCount === 0 ? 'pass' : riskyGrantCount <= 3 ? 'review' : 'fail',
         riskyGrantCount + ' app grant(s) with a high-privilege scope (of ' + grants.length + ' total grants)' +
-        (riskyNames.length ? ': ' + riskyNames.join(', ') : ''));
+        (riskyNames.length ? ': ' + riskyNames.join(', ') : '') + msNote);
 
       /* oauth-consent mines consentType from the SAME grants array above
          — already selected, never scored. See lib.js for why a
          user-consented high-privilege grant is a distinct, worse
          signal than an admin-consented one. */
       raw['oauth-consent'] = { oauthGrants: grants, appNames: appNames };
-      var consentRisk = window.CheckpointLib.oauthConsentRiskResult(grants);
+      var consentRisk = window.CheckpointLib.oauthConsentRiskResult(grants, msClientIds);
       var userConsentedNames = namesFor(riskyGrants.filter(function (g2) { return g2.consentType === 'Principal'; }));
       set('oauth-consent', consentRisk.result,
         consentRisk.userConsented === 0
@@ -1541,7 +1551,9 @@ window.Graph = (function () {
       var pct = window.CheckpointLib.secureScoreHitsPct(hits, ssMax);
       if (pct === null) { set(id, 'manual', manualNote + ' (Microsoft did not give the maximum points for the matching Secure Score control, so a percentage cannot be worked out)'); return; }
       var matchKind = exactHits.length ? 'exact controlName' : 'best-effort substring';
-      set(id, pct >= 85 ? 'pass' : pct >= 45 ? 'review' : 'fail',
+      /* 1.276.0: a name match on Secure Score controls is a weak signal, so a substring match
+         can say Review at worst, never Fail. An exact controlName match can still Fail. */
+      set(id, pct >= 85 ? 'pass' : (pct >= 45 || !exactHits.length) ? 'review' : 'fail',
         Math.round(pct) + '% on ' + hits.length + ' related Secure Score control' + (hits.length > 1 ? 's' : '') +
         ' (' + matchKind + ' match on Secure Score control names — verify in portal)' +
         (id === 'dlp' ? '. Secure Score scores specific recommended DLP policies, so this can differ from the Purview policy check, which reads which policies exist' : ''));

@@ -1450,13 +1450,14 @@
      illicit-consent-grant attack, and it is invisible inside riskyapps'
      combined count. No new Graph call, no new scope: consentType was
      already on the wire. */
-  function oauthConsentRiskResult(grants) {
+  function oauthConsentRiskResult(grants, ignoreClientIds) {
     var HIGH_PRIV = ['Directory.ReadWrite.All', 'Mail.ReadWrite', 'Mail.Send', 'Files.ReadWrite.All', 'Sites.FullControl.All', 'User.ReadWrite.All'];
     var isHighPriv = function (g) {
       var scopes = (g.scope || '').split(' ');
       return scopes.some(function (s) { return HIGH_PRIV.indexOf(s) > -1; });
     };
-    var list = (grants || []).filter(function (g) { return g; });
+    /* 1.276.0: ignoreClientIds = apps Microsoft owns, not third-party risk. */
+    var list = (grants || []).filter(function (g) { return g && !(ignoreClientIds && ignoreClientIds[g.clientId]); });
     var userConsented = list.filter(function (g) { return isHighPriv(g) && g.consentType === 'Principal'; });
     var adminConsented = list.filter(function (g) { return isHighPriv(g) && g.consentType === 'AllPrincipals'; });
     return {
