@@ -9863,7 +9863,7 @@ function showModal(opts) {
       var summaryParts = [];
       if (counts.red) summaryParts.push(counts.red + ' need attention');
       if (counts.amber) summaryParts.push(counts.amber + ' to review');
-      if (counts.green && (!counts.red && !counts.amber || counts.grey)) summaryParts.push(counts.green + ' clear');
+      if (counts.green) summaryParts.push(counts.green + ' clear');
       if (counts.grey) summaryParts.push(counts.grey + ' not checked');
       if (!summaryParts.length) summaryParts.push(checks.length + ' check' + (checks.length === 1 ? '' : 's') + ' clear');
       return '<div class="check-area-group">' +

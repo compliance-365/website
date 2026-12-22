@@ -1078,7 +1078,7 @@
     var members = (users || []).filter(function (u) { return u && u.userType !== 'Guest'; });
     var disabled = members.filter(function (u) { return u.accountEnabled === false; });
     if (!disabled.length) {
-      return { disabled: 0, licensed: 0, privileged: 0, result: 'pass' };
+      return { disabled: 0, licensed: 0, privileged: 0, result: 'review' };
     }
     var priv = privilegedUserIds || {};
     var stillPrivileged = disabled.filter(function (u) { return u.id && priv[u.id]; });
@@ -3325,7 +3325,7 @@
        not just any one approved document. */
     var hasTop = (docs || []).some(function (d) { return d && d.tplId === 'infosec-policy' && d.status === 'Approved'; });
     if (!hasTop) return { result: 'review', note: summary.approved + ' approved document(s) are in date, but none is the information security policy itself. Generate or upload it here, or record where it is held.' };
-    return { result: 'pass', note: 'All ' + summary.approved + ' approved document(s) versioned, owned and within review cadence.' };
+    return { result: 'pass', note: 'The information security policy is approved' + (summary.approved > 1 ? ', with ' + (summary.approved - 1) + ' other approved document(s),' : '') + ' and every approved document is versioned, owned and within review cadence.' };
   }
 
   /* A.5.35 — independent review of the ISMS. Scored from Checkpoint's own
