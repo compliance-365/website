@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.282.0',
+    date: '2026-12-23',
+    entries: [
+      'A control or clause status change that SharePoint does not accept straight away now stays on screen and in the "not saved" banner until it saves. In 1.281.0 a control status went back to the old one, and the banner then cleared without saving the change.',
+      'A status change you make by hand is written to the audit log when it saves, not before.'
+    ]
+  },
+  {
     version: '1.281.0',
     date: '2026-12-22',
     entries: [
