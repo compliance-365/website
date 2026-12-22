@@ -95,6 +95,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         cnt[key] = (cnt[key] || 0) + 1;
       }
       const defs = await gAll('/roleManagement/directory/roleDefinitions?$select=id,displayName,isPrivileged');
+      try {
+        const bd = await gAll('https://graph.microsoft.com/beta/roleManagement/directory/roleDefinitions?$select=id,displayName,isPrivileged');
+        cnt['(beta role definitions: ' + bd.length + ' total, ' + bd.filter((d) => d.isPrivileged === true).length + ' privileged)'] = 1;
+      } catch (e) { cnt['(beta role definitions failed: ' + String(e.message || e).slice(0, 80) + ')'] = 1; }
       const userDefs = defs.filter((d) => /^user$/i.test(d.displayName || '')).map((d) => d.displayName + ' priv=' + d.isPrivileged + ' id=' + d.id.slice(0, 8));
       cnt['(role definitions: ' + defs.length + ' total, ' + defs.filter((d) => d.isPrivileged === true).length + ' privileged; named User: ' + (userDefs.join(', ') || 'none') + ')'] = 1;
       oauthDiag += ['', '### Role-change audit rows (30 days)', '', ...Object.entries(cnt).map(([k, v]) => '- ' + v + ' x ' + k)].join('\n') + '\n';

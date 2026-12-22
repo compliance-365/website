@@ -20,7 +20,7 @@ window.CHECKPOINT_CHANGELOG = [
       'Self-service password reset is clear only when it is turned on for everyone. Turned on for some staff shows Review and says how many.',
       'Break-glass accounts under Security defaults show Not checked, because there are no Conditional Access policies to read.',
       'A Secure Score result found by name only now says so at the start of the note and explains why it cannot clear the check.',
-      'Privileged role changes no longer count role template bookkeeping ("Add role from template", "Update role") as someone being given a role.'
+      'Privileged role counting is fixed: Microsoft only says which roles are privileged on its preview (beta) service, so changes to ordinary roles (including the default User role) were counted. The role changes and PIM checks now read it there.'
     ]
   },
   {

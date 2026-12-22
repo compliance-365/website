@@ -1119,7 +1119,7 @@ async function runPostureChecks(g, gAll, settings) {
     let eligInstances = await gAll('/roleManagement/directory/roleEligibilityScheduleInstances?$select=id,roleDefinitionId');
     try {
       const privRoleIds = {};
-      (await gAll('/roleManagement/directory/roleDefinitions?$select=id,isPrivileged')).forEach(d => { if (d && d.isPrivileged === true) privRoleIds[d.id] = true; });
+      (await gAll('https://graph.microsoft.com/beta/roleManagement/directory/roleDefinitions?$select=id,isPrivileged')).forEach(d => { if (d && d.isPrivileged === true) privRoleIds[d.id] = true; });
       if (Object.keys(privRoleIds).length) {
         permInstances = permInstances.filter(i => privRoleIds[i.roleDefinitionId]);
         eligInstances = eligInstances.filter(i => privRoleIds[i.roleDefinitionId]);
@@ -1598,7 +1598,7 @@ async function runPostureChecks(g, gAll, settings) {
     /* 1.279.0: only changes to roles Microsoft marks isPrivileged; mirrors lib.js's privRoleChangeResult(). */
     let privSet = null;
     try {
-      const rdefs = await gAll('/roleManagement/directory/roleDefinitions?$select=id,displayName,isPrivileged');
+      const rdefs = await gAll('https://graph.microsoft.com/beta/roleManagement/directory/roleDefinitions?$select=id,displayName,isPrivileged');
       privSet = { ids: {}, names: {} };
       rdefs.forEach(d => { if (d && d.isPrivileged === true) { privSet.ids[d.id] = true; if (d.displayName) privSet.names[String(d.displayName).toLowerCase()] = true; } });
     } catch (ePrivDefs) { privSet = null; }

@@ -1091,7 +1091,7 @@ window.Graph = (function () {
            Readers and so on) used to count. If the role list cannot be read, keep the old count. */
         try {
           var privRoleIds = {};
-          (await gAll('/roleManagement/directory/roleDefinitions?$select=id,isPrivileged')).forEach(function (d) { if (d && d.isPrivileged === true) privRoleIds[d.id] = true; });
+          (await gAll(GRAPH_BETA + '/roleManagement/directory/roleDefinitions?$select=id,isPrivileged')).forEach(function (d) { if (d && d.isPrivileged === true) privRoleIds[d.id] = true; });
           if (Object.keys(privRoleIds).length) {
             permInstances = permInstances.filter(function (i) { return privRoleIds[i.roleDefinitionId]; });
             eligInstances = eligInstances.filter(function (i) { return privRoleIds[i.roleDefinitionId]; });
@@ -2109,7 +2109,7 @@ window.Graph = (function () {
         /* 1.279.0: only changes to roles Microsoft marks isPrivileged. If the list cannot be read, every change counts. */
         var privSet = null;
         try {
-          var rdefs = await gAll('/roleManagement/directory/roleDefinitions?$select=id,displayName,isPrivileged');
+          var rdefs = await gAll(GRAPH_BETA + '/roleManagement/directory/roleDefinitions?$select=id,displayName,isPrivileged');
           privSet = { ids: {}, names: {} };
           rdefs.forEach(function (d) { if (d && d.isPrivileged === true) { privSet.ids[d.id] = true; if (d.displayName) privSet.names[String(d.displayName).toLowerCase()] = true; } });
         } catch (ePrivDefs) { privSet = null; }
