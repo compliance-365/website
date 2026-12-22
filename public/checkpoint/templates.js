@@ -2697,6 +2697,12 @@ window.POLICY_TEMPLATES = [
         label: 'Review',
         rule: 'Context and interested parties are a standing input to management review, and this document is updated whenever a material change in either is identified.',
         because: 'Context changes — a new regulator, a major customer, an acquisition — are exactly the changes that make last year’s scope and risk assessment wrong.'
+      },
+      {
+        requiresFw: 'iso42001',
+        label: 'Context for AI',
+        rule: 'Context and interested parties are also determined for the AI management system, including the organisation’s role in relation to AI systems, the people affected by those systems, and the legal, regulatory and contractual requirements that apply to AI.',
+        because: 'ISO/IEC 42001 Clauses 4.1 and 4.2 ask for context specific to AI, which differs from the context of information security.'
       }
     ],
     roles: [
@@ -2755,6 +2761,12 @@ window.POLICY_TEMPLATES = [
         label: 'Review after the change',
         rule: 'Once implemented, the change is reviewed to confirm it achieved its purpose without weakening information security.',
         because: 'A change is not complete when it is made; it is complete when it is known to have worked.'
+      },
+      {
+        requiresFw: 'iso42001',
+        label: 'Changes to the AI management system',
+        rule: 'Changes to the AI management system, including new AI systems, new AI suppliers and changes to the AI policy or objectives, are planned, assigned and recorded in the same way as changes to the ISMS.',
+        because: 'ISO/IEC 42001 Clause 6.3 requires changes to the AI management system to be carried out in a planned manner.'
       }
     ],
     roles: [
@@ -2817,6 +2829,12 @@ window.POLICY_TEMPLATES = [
         label: 'Confirming operation',
         rule: 'Process owners confirm their processes are operating to their criteria, and exceptions are raised in the Actions register and handled under the Nonconformity & Corrective Action Procedure.',
         because: 'Control means knowing when a process is not operating as planned, and acting on it.'
+      },
+      {
+        requiresFw: 'iso42001',
+        label: 'Operational control of AI',
+        rule: 'Operational controls for AI systems, including the life cycle controls chosen through AI risk treatment and AI systems and services provided by suppliers, are planned, implemented, controlled and monitored under this document, and unintended changes are reviewed.',
+        because: 'ISO/IEC 42001 Clause 8.1 requires the controls determined in risk treatment to be operated and externally provided AI to be controlled.'
       }
     ],
     roles: [
@@ -2882,6 +2900,12 @@ window.POLICY_TEMPLATES = [
         label: 'Programme review',
         rule: 'The training and awareness programme is reviewed at each management review and after significant incidents, and updated to reflect new threats and changes in policy.',
         because: 'Incidents caused by human error are the clearest signal of where the programme is not working.'
+      },
+      {
+        requiresFw: 'iso42001',
+        label: 'Competence and awareness for AI',
+        rule: 'Competence is determined for people whose work affects the organisation’s AI performance, including those who approve, operate or oversee AI systems, and awareness covers the AI policy, each person’s contribution to the AI management system, and the consequences of not conforming with it.',
+        because: 'ISO/IEC 42001 Clauses 7.2 and 7.3 apply to the AI management system as well, and awareness of the AI policy is checked by interviewing staff.'
       }
     ],
     roles: [
@@ -2944,6 +2968,12 @@ window.POLICY_TEMPLATES = [
         label: 'Records',
         rule: 'Communication records are retained for significant communications, such as policy publication and regulator or customer notifications.',
         because: 'When asked whether staff were told about a policy, or when a regulator was notified, a record is the only answer that holds up.'
+      },
+      {
+        requiresFw: 'iso42001',
+        label: 'Communication about AI',
+        rule: 'Communications relevant to the AI management system are included in this plan, including what is disclosed to customers and users about AI use, how concerns about AI systems are raised, and external reporting of AI incidents, with what, when, with whom and how for each.',
+        because: 'ISO/IEC 42001 Clause 7.4 asks for the same four elements for the AI management system, and Annex A adds disclosure and incident communication.'
       }
     ],
     roles: [
@@ -3022,6 +3052,12 @@ window.POLICY_TEMPLATES = [
         label: 'Distribution and storage',
         rule: 'Distribution, access, retrieval and use are controlled; documented information is stored and preserved, including its legibility, for as long as it is retained; and changes are controlled through version history.',
         because: 'Clause 7.5.3 lists distribution, access, retrieval, use, storage, preservation, legibility and change control as activities to address.'
+      },
+      {
+        requiresFw: 'iso42001',
+        label: 'AI management system documents',
+        rule: 'Documents of the AI management system, including the AI policy, AI system impact assessments and the AI systems register, are identified, approved, version-controlled and protected under this procedure in the same way as other management system documents.',
+        because: 'ISO/IEC 42001 Clauses 7.5.2 and 7.5.3 apply to every document the AI management system relies on.'
       }
     ],
     roles: [
@@ -3100,6 +3136,12 @@ window.POLICY_TEMPLATES = [
         label: 'Privacy management system',
         rule: 'The audit programme also covers the privacy information management system: its management-system requirements, the ISO/IEC 27701 Annex A controls in its Statement of Applicability, and the privacy law that applies. Auditors for that work are competent in ISO/IEC 27701 and privacy law as well.',
         because: 'ISO/IEC 27701:2025 Clause 9.2 requires internal audit of the privacy management system against its own requirements. An audit programme that names only ISO/IEC 27001 leaves it unaudited.'
+      },
+      {
+        requiresFw: 'iso42001',
+        label: 'The AI management system is audited too',
+        rule: 'The audit programme also covers the AI management system: its management-system requirements, the controls in its Statement of Applicability, and the AI policy and objectives. Auditors for that work are competent in ISO/IEC 42001 and understand the organisation’s AI systems. Audits of the two management systems may be combined into one programme where each is covered fully and reported separately.',
+        because: 'ISO/IEC 42001 Clause 9.2 requires internal audit of the AI management system against its own requirements. A programme that names only the ISMS leaves it unaudited, and a certification body will ask to see it covered.'
       }
     ],
     roles: [
@@ -3173,6 +3215,12 @@ window.POLICY_TEMPLATES = [
         label: 'Privacy',
         rule: 'The review considers privacy as well as information security under each input, such as privacy incidents and data breaches, requests and complaints from the people the information is about, changes in privacy law, and progress on privacy objectives.',
         because: 'ISO/IEC 27701:2025 Clause 9.3 requires top management to review the privacy information management system. Recording privacy under each input is the evidence that it did.'
+      },
+      {
+        requiresFw: 'iso42001',
+        label: 'The AI management system is reviewed too',
+        rule: 'Management review also covers the AI management system: the AI policy and objectives, the results of AI risk assessments and impact assessments, AI incidents and concerns raised, audit results, and changes in AI use, suppliers or regulation. The review may be held together with the ISMS review where both are covered and the decisions for each are recorded.',
+        because: 'ISO/IEC 42001 Clause 9.3 requires top management to review the AI management system. Without it in the agenda, the minutes show only one management system was reviewed.'
       }
     ],
     roles: [
@@ -3246,6 +3294,12 @@ window.POLICY_TEMPLATES = [
         label: 'Continual improvement',
         rule: 'The organisation continually improves the suitability, adequacy and effectiveness of the ISMS, using corrective actions, audit and monitoring results, and management review decisions as the drivers.',
         because: 'Clause 10.1 requires continual improvement of the ISMS itself, not only the correction of individual nonconformities.'
+      },
+      {
+        requiresFw: 'iso42001',
+        label: 'AI management system nonconformities',
+        rule: 'Nonconformities in the AI management system, including AI incidents or concerns that reveal a gap in a control, are handled by this procedure in the same way as ISMS nonconformities: reacted to, investigated for cause, corrected, checked for effectiveness and recorded.',
+        because: 'ISO/IEC 42001 Clause 10.2 asks for the same handling as the ISMS, and one procedure applied to both is simpler than two.'
       }
     ],
     roles: [
@@ -3459,7 +3513,7 @@ window.POLICY_TEMPLATES = [
     policyStatements: [
       {
         label: 'Identifying AI risks',
-        rule: 'AI risks are identified across the AI life cycle and — unlike ordinary information security risk — expressly include potential harm to individuals, groups, society and the environment, not just to the organisation.',
+        rule: 'AI risks are identified across the AI life cycle and — unlike ordinary information security risk — expressly include potential harm to individuals, groups, society and the environment, not just to the organisation. The objectives and risk sources listed in Annex C of ISO/IEC 42001 (for example fairness, safety, transparency, level of automation and system complexity) are used as prompts, not as a checklist.',
         because: 'This is the defining difference between AI risk and security risk, and a framework that omits it simply reproduces the security register.'
       },
       {
@@ -3499,7 +3553,7 @@ window.POLICY_TEMPLATES = [
       },
       {
         label: 'Annex A and the Statement of Applicability',
-        rule: 'For the treatment options chosen, the controls needed are determined and compared with the controls in Annex A of ISO/IEC 42001 so that none is omitted, additional controls are identified where Annex A is not enough, and a Statement of Applicability records each control, whether it is included, and the justification for inclusion or exclusion.',
+        rule: 'For the treatment options chosen, the controls needed are determined and compared with the controls in Annex A of ISO/IEC 42001 so that none is omitted, additional controls are identified where Annex A is not enough, and a Statement of Applicability records each control, whether it is included, and the justification for inclusion or exclusion. The implementation guidance in Annex B is considered when the chosen controls are put into practice.',
         because: 'The Statement of Applicability is how an auditor sees that the controls follow from the risks rather than from a checklist.'
       },
       {
@@ -3985,7 +4039,7 @@ window.POLICY_TEMPLATES = [
     policyStatements: [
       {
         label: 'Setting objectives',
-        rule: 'Objectives for the responsible development and use of AI are set that are measurable, consistent with the AI Policy, and aligned to the organisation’s highest AI risks.',
+        rule: 'Objectives for the responsible development and use of AI are set that are measurable where practicable, consistent with the AI Policy, take account of applicable requirements, and are aligned to the organisation’s highest AI risks. The examples of AI objectives in Annex C of ISO/IEC 42001 are considered when setting them.',
         because: 'An unmeasurable AI objective cannot be shown to have been met, which is what Clause 6.2 asks for.'
       },
       {

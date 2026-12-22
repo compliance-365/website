@@ -15,6 +15,7 @@ window.CHECKPOINT_CHANGELOG = [
     version: '1.285.0',
     date: '2026-12-23',
     entries: [
+      'ISO 42001: the internal audit, management review, corrective action, competence, communication, document control, context, operational planning and change planning documents now include a paragraph on the AI management system when the ISO 42001 module is licensed. Without it they read as before. The risk framework and AI objectives now point to Annex B and Annex C of the standard.',
       'ISO 42001: the Stage 1 and Stage 2 booking checklist now asks for the things an AI management system auditor asks for first. An approved AI Policy, AI systems in the register, and a current impact assessment for each one. It counts only AI risks as the AI risk assessment, so risks from your ISO 27001 register no longer count for ISO 42001. The wording says AIMS instead of ISMS. ISO 27001 is unchanged.'
     ]
   },
@@ -25,7 +26,7 @@ window.CHECKPOINT_CHANGELOG = [
       'ISO 42001: the AI Policy now covers everything Clause 5.2 asks for. It adds the framework for AI objectives, the commitment to meet applicable requirements, the commitment to continual improvement, and how the policy is communicated and made available to interested parties.',
       'ISO 42001: the AI Risk Management Framework now says the controls are compared with Annex A, a Statement of Applicability records each control with its justification, the treatment plan and residual risk are approved by management, and assessments are repeated at planned intervals and when something significant changes.',
       'ISO 42001: the impact assessment process now considers foreseeable misuse, the technical and societal setting and the jurisdictions that apply, and says when results are shared with interested parties. AI objectives now record the resources they need.',
-      'Documents you have already generated for these four will show as out of date. Regenerate them and have them approved again.'
+      'Documents you have already generated do not change by themselves. Regenerate these four to pick up the new wording, and approve them again.'
     ]
   },
   {
