@@ -3314,7 +3314,27 @@ window.POLICY_TEMPLATES = [
       {
         label: 'Policy review',
         rule: 'This policy is reviewed by management {{cadence:document-review}}, and sooner in response to significant changes in the organisation’s AI use, the regulatory landscape, or AI technology itself.',
-        because: 'Both the technology and the law around it are moving faster than an annual cycle assumes.'
+        because: 'Both the technology and the law around it are moving faster than a routine review cycle assumes.'
+      },
+      {
+        label: 'Framework for objectives',
+        rule: 'This policy is the framework for setting the organisation’s AI objectives: objectives are set consistently with it, are measurable where practicable, and are monitored and updated as set out in the AI Objectives & Metrics document.',
+        because: 'The AI policy is the standing statement of direction, and objectives are how that direction is turned into things that can be checked.'
+      },
+      {
+        label: 'Applicable requirements',
+        rule: 'The organisation is committed to identifying and meeting the legal, regulatory, contractual and other requirements that apply to its AI systems, and to keeping that list current.',
+        because: 'AI-specific obligations are changing quickly, and a commitment with no list behind it cannot be shown to be met.'
+      },
+      {
+        label: 'Continual improvement',
+        rule: 'The organisation is committed to continually improving the suitability, adequacy and effectiveness of its AI management system, using audit results, management review, incidents and concerns raised.',
+        because: 'An AI management system that is not improved falls behind the systems and risks it is meant to govern.'
+      },
+      {
+        label: 'Communication and availability',
+        rule: 'This policy is documented, approved by management, communicated to everyone within its scope, and made available to interested parties where appropriate, for example customers, regulators and suppliers on request.',
+        because: 'A policy people have not been told about does not change what they do, and those affected by the organisation’s AI are entitled to see how it is governed.'
       }
     ],
     roles: [
@@ -3466,6 +3486,31 @@ window.POLICY_TEMPLATES = [
         label: 'Review',
         rule: 'Residual AI risk is reviewed {{cadence:risk-review}} and after any material change to a system, its data, its use or its operating context.',
         because: 'Model behaviour drifts with changing inputs, so an AI risk assessment decays even when nobody changes the system.'
+      },
+      {
+        label: 'Aligned with policy and objectives',
+        rule: 'The AI risk assessment process is informed by and aligned with the AI policy and the AI objectives, and is designed so that repeated assessments give consistent, valid and comparable results.',
+        because: 'Risks are only meaningful measured against what the organisation is trying to achieve, and results that cannot be compared cannot show whether risk is rising or falling.'
+      },
+      {
+        label: 'Planned assessments',
+        rule: 'AI risk assessments are carried out at planned intervals and whenever significant changes are proposed or occur, and the results of every assessment are retained.',
+        because: 'A single assessment at launch describes a system that no longer exists once it has changed.'
+      },
+      {
+        label: 'Annex A and the Statement of Applicability',
+        rule: 'For the treatment options chosen, the controls needed are determined and compared with the controls in Annex A of ISO/IEC 42001 so that none is omitted, additional controls are identified where Annex A is not enough, and a Statement of Applicability records each control, whether it is included, and the justification for inclusion or exclusion.',
+        because: 'The Statement of Applicability is how an auditor sees that the controls follow from the risks rather than from a checklist.'
+      },
+      {
+        label: 'Treatment plan and residual risk',
+        rule: 'An AI risk treatment plan is formulated and approved by the designated management, who also accept the residual AI risk, and the necessary controls are communicated within the organisation and made available to interested parties where appropriate.',
+        because: 'Residual risk belongs to the people with authority to accept it, and an unapproved plan is an intention.'
+      },
+      {
+        label: 'Verifying treatment',
+        rule: 'The treatment plan is implemented and its effectiveness verified; where a treatment is not effective it is reviewed and revalidated, the plan is updated, and new risks that need treatment go through the same process.',
+        because: 'A control that was chosen but never shown to work is an untested assumption.'
       }
     ],
     roles: [
@@ -3513,7 +3558,7 @@ window.POLICY_TEMPLATES = [
       },
       {
         label: 'What it considers',
-        rule: 'The assessment considers the system’s intended purpose, the individuals and groups it affects, and the ways it could cause harm — including unfair bias, inaccurate or unsafe outputs, loss of privacy, and lack of transparency or recourse.',
+        rule: 'The assessment considers the system’s intended purpose and its foreseeable misuse, the individuals and groups it affects, the technical and societal context in which it is deployed, the jurisdictions that apply, and the ways it could cause harm — including unfair bias, inaccurate or unsafe outputs, loss of privacy, and lack of transparency or recourse.',
         because: 'Naming the harm categories explicitly prevents an assessment quietly narrowing to the ones the team already thought about.'
       },
       {
@@ -3525,6 +3570,11 @@ window.POLICY_TEMPLATES = [
         label: 'Societal and environmental impact',
         rule: 'Broader societal and environmental impacts — including effects on vulnerable groups and the resource cost of the system — are considered proportionate to the system’s scale and use.',
         because: 'ISO 42001 requires consideration beyond the organisation\'s own interests, and average performance routinely conceals poor performance for specific groups.'
+      },
+      {
+        label: 'Sharing results',
+        rule: 'Where appropriate, the results of an impact assessment are made available to the interested parties the organisation has identified, for example the people the system affects or a customer relying on it.',
+        because: 'People affected by an AI system are better placed than its owner to say whether the assessment missed something.'
       },
       {
         label: 'Decision and records',
@@ -3940,8 +3990,8 @@ window.POLICY_TEMPLATES = [
       },
       {
         label: 'What each objective records',
-        rule: 'Each objective records what will be achieved, who is responsible, when it is due, and how the result will be evaluated.',
-        because: 'An objective without an owner and an evaluation method is a statement of intent.'
+        rule: 'Each objective records what will be achieved, what resources it needs, who is responsible, when it is due, and how the result will be evaluated.',
+        because: 'An objective without resources, an owner and an evaluation method is a statement of intent.'
       },
       {
         label: 'Metrics',

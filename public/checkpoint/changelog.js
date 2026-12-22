@@ -12,6 +12,16 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.284.0',
+    date: '2026-12-23',
+    entries: [
+      'ISO 42001: the AI Policy now covers everything Clause 5.2 asks for. It adds the framework for AI objectives, the commitment to meet applicable requirements, the commitment to continual improvement, and how the policy is communicated and made available to interested parties.',
+      'ISO 42001: the AI Risk Management Framework now says the controls are compared with Annex A, a Statement of Applicability records each control with its justification, the treatment plan and residual risk are approved by management, and assessments are repeated at planned intervals and when something significant changes.',
+      'ISO 42001: the impact assessment process now considers foreseeable misuse, the technical and societal setting and the jurisdictions that apply, and says when results are shared with interested parties. AI objectives now record the resources they need.',
+      'Documents you have already generated for these four will show as out of date. Regenerate them and have them approved again.'
+    ]
+  },
+  {
     version: '1.283.0',
     date: '2026-12-23',
     entries: [
