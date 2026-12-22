@@ -1145,7 +1145,7 @@ window.Graph = (function () {
       raw['leaver'] = { disabled: lh.disabled, licensed: lh.licensed, privileged: lh.privileged };
       set('leaver', lh.result,
         lh.disabled === 0
-          ? 'No disabled member accounts in the directory. That shows nothing about how leavers are handled, so confirm your leaver process (and that departed staff accounts were disabled) yourself.'
+          ? 'Not assessed: there are no disabled member accounts to inspect, so this shows nothing about how leavers are handled. Confirm your leaver process (and that departed staff accounts were disabled) yourself.'
           : lh.disabled + ' disabled account(s)' +
             (lh.privileged ? '; ' + lh.privileged + ' STILL HOLD a privileged directory role' : '') +
             (lh.licensed ? '; ' + lh.licensed + ' still hold a paid licence — confirm each is a deliberate retention rather than an unfinished offboarding' : '') +
@@ -1329,13 +1329,14 @@ window.Graph = (function () {
          batch $filter query (and its ConsistencyLevel header
          requirements) to get wrong. A failed lookup is skipped, never
          invented: an unresolved app shows its id, not a guessed name. */
-      var appNames = {}, appOwners = {};
+      var appNames = {}, appOwners = {}, ownClientIds = {};
       var riskyClientIds = riskyGrants.map(function (g2) { return g2.clientId; })
         .filter(function (id, i, arr) { return id && arr.indexOf(id) === i; });
       for (var ci = 0; ci < riskyClientIds.length; ci++) {
         try {
-          var sp = await g('/servicePrincipals/' + riskyClientIds[ci] + '?$select=id,displayName,verifiedPublisher,appOwnerOrganizationId');
+          var sp = await g('/servicePrincipals/' + riskyClientIds[ci] + '?$select=id,appId,displayName,verifiedPublisher,appOwnerOrganizationId');
           appOwners[riskyClientIds[ci]] = sp && sp.appOwnerOrganizationId;
+          if (sp && sp.appId && CONFIG.clientId && String(sp.appId).toLowerCase() === String(CONFIG.clientId).toLowerCase()) ownClientIds[riskyClientIds[ci]] = true;
           var desc = window.CheckpointLib.describeServicePrincipal(sp);
           if (desc) appNames[riskyClientIds[ci]] = desc;
         } catch (e) { /* skip this app — under-report, never invent */ }
@@ -1348,7 +1349,17 @@ window.Graph = (function () {
       Object.keys(appOwners).forEach(function (cid) { if (MS_TENANTS.indexOf(String(appOwners[cid]).toLowerCase()) !== -1) msClientIds[cid] = true; });
       var msGrantCount = riskyGrants.filter(function (g2) { return msClientIds[g2.clientId]; }).length;
       riskyGrants = riskyGrants.filter(function (g2) { return !msClientIds[g2.clientId]; });
+      /* 1.278.0: Checkpoint's own admin-consented grants are listed separately (scopes and write
+         access stated), not counted as third-party risk. A user-consented one stays counted. */
+      var ownSummary = window.CheckpointLib.ownAppGrantSummary(riskyGrants, ownClientIds);
+      riskyGrants = riskyGrants.filter(function (g2) { return ownSummary.admin.indexOf(g2) === -1; });
       var riskyGrantCount = riskyGrants.length;
+      var unmatchedMsPublisher = [];
+      Object.keys(appNames).forEach(function (cid) {
+        if (!msClientIds[cid] && !ownClientIds[cid] && /verified: Microsoft Corporation\)/.test(appNames[cid]) && appOwners[cid]) {
+          unmatchedMsPublisher.push(appNames[cid].replace(/ \(verified.*$/, '') + ' is verified as Microsoft Corporation but its owner tenant is ' + appOwners[cid]);
+        }
+      });
       var msNote = msGrantCount ? ' (' + msGrantCount + ' more high-privilege grant(s) belong to Microsoft\'s own apps and are not counted)' : '';
       var namesFor = function (list) {
         return list.map(function (g2) { return appNames[g2.clientId]; }).filter(Boolean)
@@ -1359,7 +1370,7 @@ window.Graph = (function () {
       var riskyNames = namesFor(riskyGrants);
       set('riskyapps', riskyGrantCount === 0 ? 'pass' : riskyGrantCount <= 3 ? 'review' : 'fail',
         riskyGrantCount + ' app grant(s) with a high-privilege scope (of ' + grants.length + ' total grants)' +
-        (riskyNames.length ? ': ' + riskyNames.join(', ') : '') + msNote);
+        (riskyNames.length ? ': ' + riskyNames.join(', ') : '') + msNote + ownSummary.note + (unmatchedMsPublisher.length ? ' [' + unmatchedMsPublisher.join('; ') + ']' : ''));
 
       /* oauth-consent mines consentType from the SAME grants array above
          — already selected, never scored. See lib.js for why a
@@ -1851,11 +1862,11 @@ window.Graph = (function () {
         raw['xdr-incidents'] = { active: tri.active, highOpen: tri.highOpen, overdue: tri.overdue, unassigned: tri.unassigned, triageDays: incidentTriageDays };
         var quietNoDevices = tri.active === 0 && fleetEmpty;
         var incidentNote = tri.active === 0
-          ? 'No active incidents in the Defender XDR queue' + (quietNoDevices ? ', but no devices are enrolled in Intune for Defender to watch, so an empty queue proves little. Confirm Defender is switched on and covering your devices.' : '')
+          ? 'No active incidents in the Defender XDR queue' + (quietNoDevices ? ', so nothing can be assessed: no devices are enrolled in Intune for Defender to watch, and an empty queue proves little. Confirm Defender is switched on and covering your devices.' : '')
           : tri.active + ' active incident(s), ' + tri.highOpen + ' high severity' +
             (tri.overdue ? '; ' + tri.overdue + ' open beyond the ' + incidentTriageDays + '-day triage window' : '') +
             (tri.unassigned ? '; ' + tri.unassigned + ' high-severity unassigned' : '');
-        set('xdr-incidents', quietNoDevices && tri.result === 'pass' ? 'review' : tri.result, incidentNote);
+        set('xdr-incidents', quietNoDevices && tri.result === 'pass' ? 'manual' : tri.result, incidentNote);
       } catch (e) {
         set('xdr-incidents', 'review', 'Defender XDR incidents not readable: ' + e.message);
       }

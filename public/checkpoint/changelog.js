@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.278.0',
+    date: '2026-12-22',
+    entries: [
+      'The high-privilege app grants check now names Checkpoint itself separately. It is matched by the app ID the scan runs as, never by name. Its admin-consented grants are listed with their scopes and a plain statement that they are write access, and are not counted as third-party risk. A grant that one user consented to is still counted.'
+    ]
+  },
+  {
     version: '1.277.0',
     date: '2026-12-22',
     entries: [

@@ -436,10 +436,10 @@ describe('runPostureChecks() — xdr-incidents, privacy-srr, lifecycle-workflows
     assert.equal(results['xdr-incidents'], 'pass');
   });
 
-  test('no active incidents and no enrolled devices is Review, since an empty queue proves little (1.277.0)', async () => {
+  test('no active incidents and no enrolled devices is Manual, since nothing can be assessed (1.278.0)', async () => {
     const { g, gAll } = graphWith({ incidents: [] });
     const { results } = await monitor.runPostureChecks(g, gAll, NO_OP_SETTINGS);
-    assert.equal(results['xdr-incidents'], 'review');
+    assert.equal(results['xdr-incidents'], 'manual');
   });
 
   test('a high-severity incident overdue its triage window fails xdr-incidents', async () => {

@@ -803,6 +803,19 @@ function numSetting(settings, key, def) {
 /* Mirrors graph.js's runPostureChecks() — see that file for the
    line-by-line rationale behind each check; comments here are kept
    short since the full reasoning lives there. */
+/* Mirrors lib.js's ownAppGrantSummary() exactly (1.278.0). */
+function ownAppGrantSummary(grants, ownClientIds) {
+    var HIGH_PRIV = ['Directory.ReadWrite.All', 'Mail.ReadWrite', 'Mail.Send', 'Files.ReadWrite.All', 'Sites.FullControl.All', 'User.ReadWrite.All'];
+    var admin = (grants || []).filter(function (g) {
+      return g && ownClientIds && ownClientIds[g.clientId] && g.consentType === 'AllPrincipals' &&
+        (g.scope || '').split(' ').some(function (s) { return HIGH_PRIV.indexOf(s) > -1; });
+    });
+    var scopes = [];
+    admin.forEach(function (g) { (g.scope || '').split(' ').forEach(function (s) { if (HIGH_PRIV.indexOf(s) > -1 && scopes.indexOf(s) === -1) scopes.push(s); }); });
+    return { admin: admin, scopes: scopes,
+      note: admin.length ? ' Checkpoint itself (this compliance tool) holds ' + admin.length + ' admin-consented high-privilege grant(s), shown here and not counted above: ' + scopes.join(', ') + '. All of these are write access, so confirm you accept them.' : '' };
+  }
+
 async function runPostureChecks(g, gAll, settings) {
   const results = {}, notes = {};
   /* Facts kept with the scan so the next run can spot key changes that
@@ -1028,7 +1041,7 @@ async function runPostureChecks(g, gAll, settings) {
     const members = allUsers.filter(u => u && u.userType !== 'Guest');
     const disabled = members.filter(u => u.accountEnabled === false);
     if (!disabled.length) {
-      set('leaver', 'review', 'No disabled member accounts in the directory. That shows nothing about how leavers are handled, so confirm your leaver process (and that departed staff accounts were disabled) yourself.');
+      set('leaver', 'manual', 'Not assessed: there are no disabled member accounts to inspect, so this shows nothing about how leavers are handled. Confirm your leaver process (and that departed staff accounts were disabled) yourself.');
     } else {
       const stillPrivileged = disabled.filter(u => u.id && privilegedIds[u.id]);
       const stillLicensed = disabled.filter(u => Array.isArray(u.assignedLicenses) && u.assignedLicenses.length > 0);
@@ -1200,14 +1213,22 @@ async function runPostureChecks(g, gAll, settings) {
     /* 1.276.0: apps owned by Microsoft itself are not third-party risk (mirrors graph.js). */
     const MS_TENANTS = ['f8cdef31-a31e-4b4a-93e4-5f571e91255a', '72f988bf-86f1-41af-91ab-2d7cd011db47'];
     const msClientIds = {};
+    /* 1.278.0: the Checkpoint sign-in app's own ID, set by CHECKPOINT_APP_CLIENT_ID. Without it nothing is set aside. */
+    const ownAppId = String(process.env.CHECKPOINT_APP_CLIENT_ID || '').toLowerCase();
+    const ownClientIds = {};
     const riskyClientIds = grants.filter(isHighPriv).map(g2 => g2.clientId).filter((id, i, arr) => id && arr.indexOf(id) === i);
     for (const cid of riskyClientIds) {
-      try { const sp = await g('/servicePrincipals/' + cid + '?$select=id,appOwnerOrganizationId'); if (MS_TENANTS.indexOf(String(sp && sp.appOwnerOrganizationId).toLowerCase()) !== -1) msClientIds[cid] = true; } catch (eSp) { /* unresolved: counted, never guessed */ }
+      try {
+        const sp = await g('/servicePrincipals/' + cid + '?$select=id,appId,appOwnerOrganizationId');
+        if (MS_TENANTS.indexOf(String(sp && sp.appOwnerOrganizationId).toLowerCase()) !== -1) msClientIds[cid] = true;
+        if (sp && sp.appId && ownAppId && String(sp.appId).toLowerCase() === ownAppId) ownClientIds[cid] = true;
+      } catch (eSp) { /* unresolved: counted, never guessed */ }
     }
-    const thirdParty = grants.filter(g2 => !msClientIds[g2.clientId]);
+    const ownSummary = ownAppGrantSummary(grants.filter(isHighPriv), ownClientIds);
+    const thirdParty = grants.filter(g2 => !msClientIds[g2.clientId] && ownSummary.admin.indexOf(g2) === -1);
     const msCount = grants.filter(g2 => isHighPriv(g2) && msClientIds[g2.clientId]).length;
     const riskyCount = thirdParty.filter(isHighPriv).length;
-    set('riskyapps', riskyCount === 0 ? 'pass' : riskyCount <= 3 ? 'review' : 'fail', riskyCount + ' app grant(s) with a high-privilege scope (of ' + grants.length + ' total grants)' + (msCount ? ' (' + msCount + ' more high-privilege grant(s) belong to Microsoft\'s own apps and are not counted)' : ''));
+    set('riskyapps', riskyCount === 0 ? 'pass' : riskyCount <= 3 ? 'review' : 'fail', riskyCount + ' app grant(s) with a high-privilege scope (of ' + grants.length + ' total grants)' + (msCount ? ' (' + msCount + ' more high-privilege grant(s) belong to Microsoft\'s own apps and are not counted)' : '') + ownSummary.note);
 
     /* oauth-consent mines the SAME grants array for consentType. Mirrors lib.js's oauthConsentRiskResult(). */
     const userConsented = thirdParty.filter(g2 => isHighPriv(g2) && g2.consentType === 'Principal').length;
@@ -1294,9 +1315,9 @@ async function runPostureChecks(g, gAll, settings) {
     });
     const unassigned = highOpen.filter(i => !i.assignedTo);
     const quietNoDevices = active.length === 0 && fleetEmpty;
-    set('xdr-incidents', overdue.length ? 'fail' : (unassigned.length || quietNoDevices ? 'review' : 'pass'),
+    set('xdr-incidents', quietNoDevices && !overdue.length ? 'manual' : overdue.length ? 'fail' : (unassigned.length ? 'review' : 'pass'),
       active.length === 0
-        ? 'No active incidents in the Defender XDR queue' + (quietNoDevices ? ', but no devices are enrolled in Intune for Defender to watch, so an empty queue proves little. Confirm Defender is switched on and covering your devices.' : '')
+        ? 'No active incidents in the Defender XDR queue' + (quietNoDevices ? ', so nothing can be assessed: no devices are enrolled in Intune for Defender to watch, and an empty queue proves little. Confirm Defender is switched on and covering your devices.' : '')
         : active.length + ' active incident(s), ' + highOpen.length + ' high severity' +
           (overdue.length ? '; ' + overdue.length + ' open beyond the ' + incidentTriageDays + '-day triage window' : '') +
           (unassigned.length ? '; ' + unassigned.length + ' high-severity unassigned' : ''));
@@ -3201,7 +3222,7 @@ module.exports.__test = {
   digestDue, buildDigestHtml, digestNextStep, esc, daysBetween, computeScore, DIGEST_FREQ_DAYS, htmlToTeamsText, runGovernanceSweep,
   configureTeams, buildTeamsCard, buildDigestTeamsCard, checkpointLink, notifyTeams, sendDigest, announceTeamsConnection, recordTeamsStatus, teamsUrlFingerprint,
   configureSlack, slackWebhookOk, slackText, buildSlackMessage, buildDigestSlackMessage, notifySlack, announceSlackConnection, recordSlackStatus,
-  securityDefaultsOverride, securityDefaultsAdvice, caInsiderRiskResult, ediscoveryResult, appProtectionResult, caPolicyNarrowing, secureScoreMaxByName, secureScoreHitsPct, riskyServicePrincipalResult, mdiHealthResult, authMethodsResult, userConsentResult, externalCollabResult, caLocationResult, licencePlanSet, hasLicencePlan, runPostureChecks, runRegisterChecks, readDocumentRegister,
+  securityDefaultsOverride, securityDefaultsAdvice, caInsiderRiskResult, ediscoveryResult, appProtectionResult, caPolicyNarrowing, ownAppGrantSummary, secureScoreMaxByName, secureScoreHitsPct, riskyServicePrincipalResult, mdiHealthResult, authMethodsResult, userConsentResult, externalCollabResult, caLocationResult, licencePlanSet, hasLicencePlan, runPostureChecks, runRegisterChecks, readDocumentRegister,
   backupCheckResult, bcpCheckResult, supplierCheckResult, policyCheckResult, independentReviewResult, incidentLessonsResult,
   recurringActivityState, documentRegisterSummary, documentReviewState,
   SCORED_CHECK_IDS, REGISTER_CHECK_IDS, CHECK_LABELS, buildEvidenceLink, EVIDENCE_PAGE_URL, isDowngrade, keyChanges, gCapped, PRIV_ROLE_ACTIVITY_EXCLUDE,
