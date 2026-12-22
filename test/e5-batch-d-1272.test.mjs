@@ -11,7 +11,9 @@ const NOW = Date.parse('2026-12-21T00:00:00Z');
 const dayAgo = (d) => new Date(NOW - d * 86400000).toISOString();
 
 test('DLP policies', () => {
-  assert.equal(lib.dlpPoliciesResult([{ name: 'a' }]).result, 'pass');
+  // 1.275.0: Microsoft returns the name only, not whether a policy is enforced or in simulation, so a found policy is Review, not Pass.
+  assert.equal(lib.dlpPoliciesResult([{ name: 'a' }]).result, 'review');
+  assert.match(lib.dlpPoliciesResult([{ name: 'a' }]).note, /enforced or only in simulation/);
   assert.equal(lib.dlpPoliciesResult([]).result, 'review');
   assert.equal(lib.dlpPoliciesResult(null).result, 'manual');
 });

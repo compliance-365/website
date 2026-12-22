@@ -31,6 +31,6 @@ test('silent when the previous scan recorded nothing to compare', () => {
 
 test('the facts are saved with monitor and browser scans alike', () => {
   assert.match(read('public/checkpoint/azure/PostureMonitor/index.js'), /Detail: JSON\.stringify\(\{ results, notes, facts, source: 'automated' \}\)/);
-  assert.match(read('public/checkpoint/app.js'), /var detail = JSON\.stringify\(\{ results: S\.lastResults, notes: S\.lastNotes, facts: /);
+  assert.match(read('public/checkpoint/app.js'), /var detail = JSON\.stringify\(\{ (v: [^,]+, )?results: S\.lastResults, notes: S\.lastNotes, facts: /);
   assert.match(read('public/checkpoint/graph.js'), /facts\.mfaCapablePct = raw\['mfa-registration'\]\.pct;/);
 });

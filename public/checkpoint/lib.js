@@ -1412,7 +1412,8 @@
   function dlpPoliciesResult(rows) {
     if (!Array.isArray(rows)) return { result: 'manual', note: 'Microsoft Purview DLP policies could not be read. Check Microsoft Purview, Data loss prevention, Policies.' };
     if (!rows.length) return { result: 'review', note: 'No Microsoft Purview DLP policy applies to the signed-in account. Create DLP policies for sensitive information (Microsoft Purview, Data loss prevention) and check they cover all users' };
-    return { result: 'pass', note: rows.length + ' Microsoft Purview DLP policy(ies) apply to the signed-in account' };
+    /* 1.275.0: Microsoft returns the policy name only, not whether it is enforced or only simulating. */
+    return { result: 'review', note: rows.length + ' Microsoft Purview DLP policy(ies) apply to the signed-in account. Microsoft does not say whether they are enforced or only in simulation, so confirm in Purview, Data loss prevention, Policies that each is turned on' };
   }
   function ediscoveryResult(cases, nowMs) {
     if (!Array.isArray(cases)) return { result: 'manual', note: 'eDiscovery cases could not be read. Check Microsoft Purview, eDiscovery.' };
@@ -1616,6 +1617,29 @@
      genuinely may be deliberate, but a directory with dozens of
      untouched enabled accounts is not a tenant with many break-glass
      accounts, it is an unmanaged directory. */
+  function caPolicyNarrowing(p) {
+    var c = (p && p.conditions) || {}, gc = (p && p.grantControls) || {}, why = [];
+    var apps = (c.applications && c.applications.includeApplications) || [];
+    if (apps.length && apps.indexOf('All') === -1) why.push('only some apps');
+    var builtIn = gc.builtInControls || [];
+    if (String(gc.operator || '').toUpperCase() === 'OR' && (builtIn.length + (gc.customAuthenticationFactors || []).length + (gc.termsOfUse || []).length) > 1) why.push('another control can be used instead of this one');
+    var plats = c.platforms && c.platforms.includePlatforms;
+    if (plats && plats.length && plats.map(String).map(function (x) { return x.toLowerCase(); }).indexOf('all') === -1) why.push('only some device platforms');
+    var locs = c.locations;
+    if (locs && (locs.includeLocations || []).length && locs.includeLocations.indexOf('All') === -1) why.push('only some locations');
+    if (locs && (locs.excludeLocations || []).length) why.push('some locations are excluded');
+    if (c.devices && c.devices.deviceFilter) why.push('only some devices');
+    if ((c.userRiskLevels || []).length || (c.signInRiskLevels || []).length) why.push('only risky sign-ins');
+    return why;
+  }
+  function newestSignInOf(act) {
+    var best = null, bt = -Infinity;
+    [act && act.lastSignInDateTime, act && act.lastNonInteractiveSignInDateTime, act && act.lastSuccessfulSignInDateTime].forEach(function (v) {
+      var t = v ? Date.parse(v) : NaN;
+      if (!isNaN(t) && t > bt) { bt = t; best = v; }
+    });
+    return best;
+  }
   function dormantAccountResult(users, dormantDays, reviewMax, nowMs) {
     var enabled = (users || []).filter(function (u) { return u && u.accountEnabled === true; });
     var limit = (typeof dormantDays === 'number' && dormantDays > 0 ? dormantDays : 90) * 86400000;
@@ -1623,8 +1647,12 @@
     var dormant = [], never = 0, guests = 0;
     enabled.forEach(function (u) {
       var act = u.signInActivity || {};
-      var last = act.lastSignInDateTime || act.lastNonInteractiveSignInDateTime || null;
+      /* 1.274.0 follow-up: use the newest of the three sign-in times, so an old interactive
+         sign-in does not hide a recent mobile or token sign-in, and give a new account time
+         to sign in before calling it dormant. */
+      var last = newestSignInOf(act);
       var t = last ? Date.parse(last) : NaN;
+      if (!last && u.createdDateTime && (nowMs - Date.parse(u.createdDateTime)) <= limit) return;
       /* An unparseable timestamp is treated as "no data", i.e. the same
          as never — not as a recent sign-in. Reading it as recent would
          hide exactly the accounts this check exists to surface. */
@@ -8857,7 +8885,10 @@
      findings added rather than a second copy). An unmapped template
      stays on its own. Returns groups, most severe first:
      { key, biz, tpls, target, L, I, score, controls, cia, actions }. */
-  function groupProposals(proposed, templates, risks) {
+  /* 1.275.0: resultOf(tpl) is optional. A finding that is only a Review is one likelihood step
+     lower than the template (written for a Fail), so a group built from reviews alone is not
+     rated Critical on a template's fixed numbers. */
+  function groupProposals(proposed, templates, risks, resultOf) {
     var groups = {}, order = [];
     (proposed || []).forEach(function (tpl) {
       var t = (templates || {})[tpl];
@@ -8870,7 +8901,11 @@
     return order.map(function (key) {
       var g = groups[key];
       var worst = null;
-      g.tpls.forEach(function (tpl) { var r = templates[tpl].risk; if (!worst || r.L * r.I > worst.L * worst.I) worst = r; });
+      g.tpls.forEach(function (tpl) {
+        var t0 = templates[tpl].risk;
+        var r = (resultOf && resultOf(tpl) === 'review') ? Object.assign({}, t0, { L: Math.max(1, t0.L - 1) }) : t0;
+        if (!worst || r.L * r.I > worst.L * worst.I) worst = r;
+      });
       var seenAct = {};
       var actions = [];
       g.tpls.forEach(function (tpl) {
@@ -18685,7 +18720,7 @@
      the help desk, the route attackers impersonate staff to use. */
   function ssprRegistrationResult(rows, reviewPct) {
     var users = (rows || []).filter(function (r) { return r.userType !== 'guest'; });
-    if (!users.length) return { result: 'manual', note: 'The authentication methods registration report returned no users.' };
+    if (!users.length) return { result: 'manual', note: 'The Microsoft authentication methods registration report is empty, so MFA registration cannot be measured yet. This is normal on a new tenant or just after a licence change, and the report can take a day or more to fill in. Rescan later; verify in Entra ID, Authentication methods, User registration details.' };
     var enabled = users.filter(function (r) { return r.isSsprEnabled; });
     if (!enabled.length) return { result: 'review', enabled: 0, note: 'Self-service password reset is not turned on for anyone, so every reset goes through the help desk. Make sure the help desk verifies identity before resetting a password or MFA method, or turn SSPR on.' };
     var ready = enabled.filter(function (r) { return r.isSsprCapable || r.isSsprRegistered; }).length;
@@ -19132,7 +19167,7 @@
     themeModeOf: themeModeOf, themeModeIsLight: themeModeIsLight, menuLayoutOf: menuLayoutOf, areaTabs: areaTabs,
     ringArcs: ringArcs, readinessParts: readinessParts, scoreSparkline: scoreSparkline, riskGrid: riskGrid, upcomingTimeline: upcomingTimeline, clientHealthBars: clientHealthBars,
     ownerConsoleMode: ownerConsoleMode, ismsTransferQuestionStale: ismsTransferQuestionStale, buildMspDemoPortfolio: buildMspDemoPortfolio, MSP_DEMO_CLIENTS: MSP_DEMO_CLIENTS,
-    dlpPoliciesResult: dlpPoliciesResult, ediscoveryResult: ediscoveryResult, appProtectionResult: appProtectionResult, secureScoreMaxByName: secureScoreMaxByName, secureScoreHitsPct: secureScoreHitsPct, riskyServicePrincipalResult: riskyServicePrincipalResult, mdiHealthResult: mdiHealthResult, authMethodsResult: authMethodsResult, userConsentResult: userConsentResult, externalCollabResult: externalCollabResult, caLocationResult: caLocationResult,
+    dlpPoliciesResult: dlpPoliciesResult, ediscoveryResult: ediscoveryResult, appProtectionResult: appProtectionResult, caPolicyNarrowing: caPolicyNarrowing, secureScoreMaxByName: secureScoreMaxByName, secureScoreHitsPct: secureScoreHitsPct, riskyServicePrincipalResult: riskyServicePrincipalResult, mdiHealthResult: mdiHealthResult, authMethodsResult: authMethodsResult, userConsentResult: userConsentResult, externalCollabResult: externalCollabResult, caLocationResult: caLocationResult,
     band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, newRiskPlan: newRiskPlan, NEW_RISK_ACTION_NEEDED: NEW_RISK_ACTION_NEEDED, riskLibrary: riskLibrary, libraryRiskDraft: libraryRiskDraft, registerSizeNote: registerSizeNote, riskPlanGaps: riskPlanGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, caInsiderRiskResult: caInsiderRiskResult, oauthConsentRiskResult: oauthConsentRiskResult, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, SOA_NOTE_HELP: SOA_NOTE_HELP, tidySoaNote: tidySoaNote, checkSignalSource: checkSignalSource, dispositionHeadline: dispositionHeadline, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
     suggestVendorCriticality: suggestVendorCriticality, parseMapTokens: parseMapTokens,
     sharedEvidenceClosure: sharedEvidenceClosure, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
