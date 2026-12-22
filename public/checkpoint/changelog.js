@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.281.0',
+    date: '2026-12-22',
+    entries: [
+      'Fixed a "Sync issue" error that appeared when two changes to the same Statement of Applicability control or management system clause were saved at the same moment (for example an approved document and the automatic clause check, or a status change during a scan). Saves to one row now go one after another, and if SharePoint still says the row changed in that instant, Checkpoint checks it against your change and tries once more. Nothing is overwritten: if someone else changed the same field, you are told, as before.',
+      'A control status change that fails to save is no longer written to the audit log, and the screen goes back to the saved status.'
+    ]
+  },
+  {
     version: '1.280.0',
     date: '2026-12-22',
     entries: [
