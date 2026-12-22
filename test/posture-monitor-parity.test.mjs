@@ -602,7 +602,7 @@ describe('SCORED_CHECK_IDS / CHECK_LABELS', () => {
     // 50 -> 52 in 1.271.0 (app-protection, risky-sp).
     // 52 -> 53 in 1.272.0 (ediscovery; the DLP read is user-scoped so only the browser scan runs it).
     // 53 -> 55 in 1.278.0 (update-rings, enrol-restrict).
-    assert.equal(monitor.SCORED_CHECK_IDS.length, 56);
+    assert.equal(monitor.SCORED_CHECK_IDS.length, 57);
     assert.ok(monitor.SCORED_CHECK_IDS.indexOf('retention') === -1, 'retention can never be scored unattended');
   });
 

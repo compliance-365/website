@@ -1014,6 +1014,12 @@ window.Graph = (function () {
       set('auth-methods', am.result, am.note);
     } catch (eAm) { set('auth-methods', 'manual', 'Could not read the sign-in methods policy: ' + (eAm && eAm.message || eAm)); }
     try {
+      var xtPol = await g('/policies/crossTenantAccessPolicy/default');
+      raw['xtenant-policy'] = { crossTenantAccessPolicyDefault: xtPol };
+      var xt = window.CheckpointLib.crossTenantPolicyResult(xtPol);
+      set('xtenant-policy', xt.result, xt.note);
+    } catch (eXt) { set('xtenant-policy', 'manual', 'Could not read the cross-tenant access policy: ' + (eXt && eXt.message || eXt)); }
+    try {
       var authz = await g('/policies/authorizationPolicy');
       raw['user-consent'] = { authorizationPolicy: authz };
       var uc = window.CheckpointLib.userConsentResult(authz);

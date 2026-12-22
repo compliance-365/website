@@ -388,7 +388,7 @@ const SCORED_CHECK_IDS = [
   'mfa-all', 'mfa-priv', 'legacy', 'admins', 'pim', 'guests', 'riskyusers', 'access-review',
   'device', 'compliance-policy', 'patch', 'wdac', 'macro', 'riskyapps', 'dlp', 'encryption',
   'logging', 'alerts', 'training',
-  'ca-device', 'ca-risk', 'ca-sif', 'ca-tou', 'ca-cas', 'ca-insider', 'ca-location', 'auth-methods', 'user-consent', 'external-collab', 'oauth-consent', 'leaver', 'sod',
+  'ca-device', 'ca-risk', 'ca-sif', 'ca-tou', 'ca-cas', 'ca-insider', 'ca-location', 'xtenant-policy', 'auth-methods', 'user-consent', 'external-collab', 'oauth-consent', 'leaver', 'sod',
   'device-checkin', 'device-config',
   'backup', 'bcp', 'supplier', 'policy', 'audit-review', 'incident-lessons',
   'xdr-incidents', 'mdi-health', 'app-protection', 'update-rings', 'enrol-restrict', 'pim-policy', 'risky-sp', 'ediscovery', 'privacy-srr', 'lifecycle-workflows',
@@ -427,6 +427,7 @@ const CHECK_LABELS = {
   'ca-cas': 'Cloud app usage governed by Defender for Cloud Apps session control',
   'ca-insider': 'Insider risk acted on by Conditional Access (Adaptive Protection)',
   'ca-location': 'Conditional Access uses named or trusted locations',
+  'xtenant-policy': 'Cross-tenant access settings reviewed',
   'auth-methods': 'Strong sign-in methods on, text and voice codes off',
   'user-consent': 'Users cannot approve risky apps themselves',
   'external-collab': 'Guest access limited and invitations restricted',
@@ -819,6 +820,27 @@ function ownAppGrantSummary(grants, ownClientIds) {
       note: admin.length ? ' Checkpoint itself (this compliance tool) holds ' + admin.length + ' admin-consented high-privilege grant(s), shown here and not counted above: ' + scopes.join(', ') + '. All of these are write access, so confirm you accept them.' : '' };
   }
 
+/* Mirrors lib.js exactly (1.279.0). */
+function crossTenantPolicyResult(policy) {
+  if (!policy || typeof policy !== 'object') return { result: 'manual', note: 'The cross-tenant access policy could not be read. Check Entra ID, External Identities, Cross-tenant access settings.' };
+  var BLOCKED = function (cfg) { return !!cfg && String(cfg.accessType || '').toLowerCase() === 'blocked'; };
+  var NARROW = function (cfg) {
+    if (!cfg || !Array.isArray(cfg.targets) || !cfg.targets.length) return false;
+    return !cfg.targets.some(function (t) { return t && (t.target === 'AllUsers' || t.target === 'AllApplications'); });
+  };
+  var restricts = false;
+  ['b2bCollaborationInbound', 'b2bCollaborationOutbound', 'b2bDirectConnectInbound', 'b2bDirectConnectOutbound'].forEach(function (k) {
+    var s = policy[k];
+    if (!s) return;
+    [s.usersAndGroups, s.applications].forEach(function (c) { if (BLOCKED(c) || NARROW(c)) restricts = true; });
+  });
+  if (policy.isServiceDefault === true) {
+    return { result: 'review', note: 'Cross-tenant access is still on Microsoft\'s defaults, so people in any other Microsoft organisation can be invited in and your staff can be invited into any other. Decide which organisations you trust, then set that in Entra ID, External Identities, Cross-tenant access settings (or record that the defaults are intended).' };
+  }
+  if (restricts) return { result: 'pass', note: 'Cross-tenant access has been changed from the Microsoft defaults and restricts some access. Confirm the settings match the organisations you work with.' };
+  return { result: 'review', note: 'Cross-tenant access settings have been changed, but the defaults still allow all users and applications in both directions. Confirm that is intended.' };
+}
+
 /* Mirrors lib.js exactly (1.278.0). */
 function pimPolicyResult(assignments) {
   var PRIV = {
@@ -1025,6 +1047,10 @@ async function runPostureChecks(g, gAll, settings) {
     const sdAdvice = securityDefaultsAdvice(enabled.length, securityDefaultsOn);
     if (sdAdvice) { set('mfa-all', results['mfa-all'], notes['mfa-all'] + sdAdvice); set('legacy', results['legacy'], notes['legacy'] + sdAdvice); }
   }
+
+  /* 1.279.0: cross-tenant access policy (Policy.Read.All). */
+  try { const xt = crossTenantPolicyResult(await g('/policies/crossTenantAccessPolicy/default')); set('xtenant-policy', xt.result, xt.note); }
+  catch (e) { set('xtenant-policy', 'manual', 'Could not read the cross-tenant access policy: ' + e.message); }
 
   /* 1.265.0 batch A: tenant sign-in and guest settings (Policy.Read.All). */
   try { const am = authMethodsResult(await g('/policies/authenticationMethodsPolicy')); set('auth-methods', am.result, am.note); }
@@ -3325,7 +3351,7 @@ module.exports.__test = {
   digestDue, buildDigestHtml, digestNextStep, esc, daysBetween, computeScore, DIGEST_FREQ_DAYS, htmlToTeamsText, runGovernanceSweep,
   configureTeams, buildTeamsCard, buildDigestTeamsCard, checkpointLink, notifyTeams, sendDigest, announceTeamsConnection, recordTeamsStatus, teamsUrlFingerprint,
   configureSlack, slackWebhookOk, slackText, buildSlackMessage, buildDigestSlackMessage, notifySlack, announceSlackConnection, recordSlackStatus,
-  securityDefaultsOverride, securityDefaultsAdvice, caInsiderRiskResult, ediscoveryResult, appProtectionResult, caPolicyNarrowing, ownAppGrantSummary, updateRingsResult, enrolmentResult, pimPolicyResult, secureScoreMaxByName, secureScoreHitsPct, riskyServicePrincipalResult, mdiHealthResult, authMethodsResult, userConsentResult, externalCollabResult, caLocationResult, licencePlanSet, hasLicencePlan, runPostureChecks, runRegisterChecks, readDocumentRegister,
+  securityDefaultsOverride, securityDefaultsAdvice, crossTenantPolicyResult, caInsiderRiskResult, ediscoveryResult, appProtectionResult, caPolicyNarrowing, ownAppGrantSummary, updateRingsResult, enrolmentResult, pimPolicyResult, secureScoreMaxByName, secureScoreHitsPct, riskyServicePrincipalResult, mdiHealthResult, authMethodsResult, userConsentResult, externalCollabResult, caLocationResult, licencePlanSet, hasLicencePlan, runPostureChecks, runRegisterChecks, readDocumentRegister,
   backupCheckResult, bcpCheckResult, supplierCheckResult, policyCheckResult, independentReviewResult, incidentLessonsResult,
   recurringActivityState, documentRegisterSummary, documentReviewState,
   SCORED_CHECK_IDS, REGISTER_CHECK_IDS, CHECK_LABELS, buildEvidenceLink, EVIDENCE_PAGE_URL, isDowngrade, keyChanges, gCapped, PRIV_ROLE_ACTIVITY_EXCLUDE,

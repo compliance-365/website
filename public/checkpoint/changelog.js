@@ -15,7 +15,7 @@ window.CHECKPOINT_CHANGELOG = [
     version: '1.279.0',
     date: '2026-12-22',
     entries: [
-      'Posture scan accuracy fixes, no new permissions. A Secure Score control found only by name can no longer mark a check clear. At best it shows Review. This stops data loss prevention showing clear when the only policy is in test mode.',
+      'Posture scan accuracy fixes, no new permissions. One new check: cross-tenant access settings (Identity). It shows Review while the settings are still Microsoft defaults, and proposes no risk. A Secure Score control found only by name can no longer mark a check clear. At best it shows Review. This stops data loss prevention showing clear when the only policy is in test mode.',
       'With no devices enrolled, the device, check-in, compliance policy and Defender coverage checks show Not checked and propose no risk, instead of Review.',
       'Privileged role changes now count only roles Microsoft marks as privileged. The incident queue now includes incidents someone has picked up, and the overdue test applies only to ones nobody has picked up.',
       'Access reviews are clear only when a review is running or has completed. A review that is set up but never started shows Review.',
