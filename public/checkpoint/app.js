@@ -11908,8 +11908,9 @@ function showModal(opts) {
     if (!rec || typeof rec !== 'object' || !rec._afterSave || !rec._afterSave.length) return;
     var notes = rec._afterSave; rec._afterSave = [];
     if (!saved) return;
-    var type = /Risk/.test(method) ? 'Risk' : 'Record';
-    notes.forEach(function (n) { audit(n.action, type, rec.id, n.before, n.after); });
+    var type = /Risk/.test(method) ? 'Risk' : /Control/.test(method) ? 'Control' : /Clause/.test(method) ? 'Clause' : 'Record';
+    var id = type === 'Control' ? rec.fw + '|' + rec.id : type === 'Clause' ? clauseLabel(rec) : rec.id;
+    notes.forEach(function (n) { audit(n.action, type, id, n.before, n.after); });
   }
 
   /* Moves an action's risk link, keeping BOTH sides of the relationship
@@ -25890,11 +25891,19 @@ function showModal(opts) {
       }
       var prevSt = c.st;
       c.st = v;
-      /* A save that fails is not logged as a change (1.281.0): the screen
-         goes back to what SharePoint holds. */
-      try { await Store.updateControl(c); } catch (e) { warn(e); c.st = prevSt; renderSoa(); refreshControlDrawer(key); return; }
+      /* Logged once the save lands (1.281.1), including when the
+         unsaved-changes banner's own retry is what lands it. A save that
+         fails stays on screen and in that queue. One refused because
+         another window changed the status first is never retried, so the
+         screen goes back to what this window last read. */
+      noteAfterSave(c, 'Control status changed', prevSt, v);
+      try { await Store.updateControl(c); } catch (e) {
+        warn(e);
+        if (e && e.staleWindow) c.st = prevSt;
+        renderSoa(); renderDash(); refreshControlDrawer(key);
+        return;
+      }
       log('<b>' + c.id + '</b> ' + esc(c.t) + ' → ' + v + '.');
-      audit('Control status changed', 'Control', key, prevSt, v);
       renderSoa(); renderDash();
       refreshControlDrawer(key);
       await offerCrossFrameworkPropagation(c);
@@ -26583,8 +26592,13 @@ function showModal(opts) {
       }
       var prevSt = c.st;
       c.st = v;
-      try { await Store.updateClause(c); } catch (e) { warn(e); }
-      audit('Clause status changed', 'Clause', clauseLabel(c), prevSt, v);
+      noteAfterSave(c, 'Clause status changed', prevSt, v); /* see setSt() */
+      try { await Store.updateClause(c); } catch (e) {
+        warn(e);
+        if (e && e.staleWindow) c.st = prevSt;
+        renderClauses(); renderDash(); renderNavCounts();
+        return;
+      }
       renderClauses(); renderDash(); renderNavCounts();
       if (v === 'Implemented') await offerLinkedClauses(c);
     },
