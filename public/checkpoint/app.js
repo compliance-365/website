@@ -9778,7 +9778,12 @@ function showModal(opts) {
     }
     var caption = '<p class="drift-caption">' + esc(fmtDate(prev.date)) + ' → ' + esc(fmtDate(curr.date)) +
       ' · ' + drift.compared + ' check' + (drift.compared === 1 ? '' : 's') + ' compared</p>';
-    body.innerHTML = caption + (parts ||
+    /* 1.275.0: say when the two scans ran on different Checkpoint versions, because a move can
+       then come from a changed check rather than from the tenant. */
+    var verNote = (prev.v && curr.v && prev.v !== curr.v)
+      ? '<p class="drift-note">Checkpoint changed from ' + esc(prev.v) + ' to ' + esc(curr.v) + ' between these scans. Some moves below can come from a check that was improved, not from anything changed in your tenant. See What’s new.</p>'
+      : '';
+    body.innerHTML = caption + verNote + (parts ||
       '<p class="drift-none">Nothing moved. Every check answered the same way as it did on ' + esc(fmtDate(prev.date)) + '.</p>');
   }
 
@@ -10307,7 +10312,10 @@ function showModal(opts) {
      (CheckpointLib.groupProposals). The queue, the nav badge and the
      scan toast all count these groups, not the raw findings. */
   function proposalGroups() {
-    return window.CheckpointLib.groupProposals(S.proposed || [], TPL, S.risks || []);
+    return window.CheckpointLib.groupProposals(S.proposed || [], TPL, S.risks || [], function (tpl) {
+      var c = (window.CHECK_DEFS || []).find(function (x) { return x.tpl === tpl; });
+      return c ? checkResult(c) : null;
+    });
   }
   function findingLabel(tpl) {
     var c = (window.CHECK_DEFS || []).find(function (x) { return x.tpl === tpl; });
@@ -13021,7 +13029,7 @@ function showModal(opts) {
       if (!s.detail) return null;
       try {
         var d = JSON.parse(s.detail);
-        return d.results ? { date: s.date, results: d.results } : null;
+        return d.results ? { date: s.date, results: d.results, v: d.v || '' } : null;
       } catch (e) { return null; }
     }).filter(Boolean);
   }
@@ -22598,7 +22606,7 @@ function showModal(opts) {
             };
           }
         } catch (e) { warn(e); /* a scan must never fail over its own trend snapshot */ }
-        var detail = JSON.stringify({ results: S.lastResults, notes: S.lastNotes, facts: Store.kind === 'sharepoint' ? (S.lastFacts || undefined) : undefined, readiness: readiness, readinessByFw: readinessByFw, critRisks: critNow, overdueActions: odNow, source: 'manual', projection: projection, riskSnapshot: riskSnapshot, ale: aleSnapshot });
+        var detail = JSON.stringify({ v: window.CHECKPOINT_VERSION || '', results: S.lastResults, notes: S.lastNotes, facts: Store.kind === 'sharepoint' ? (S.lastFacts || undefined) : undefined, readiness: readiness, readinessByFw: readinessByFw, critRisks: critNow, overdueActions: odNow, source: 'manual', projection: projection, riskSnapshot: riskSnapshot, ale: aleSnapshot });
         Store.addScan({ date: today, score: target, detail: detail, readiness: readiness, readinessByFw: readinessByFw, critRisks: critNow, overdueActions: odNow, source: 'manual', projection: projection, riskSnapshot: riskSnapshot, ale: aleSnapshot }).catch(warn);
       }
       log('Posture scan completed — score <b>' + target + '</b>. ' + (S.proposed.length ? S.proposed.length + ' finding(s) proposed for the risk register.' : 'No new findings.'));

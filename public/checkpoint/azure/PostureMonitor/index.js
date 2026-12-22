@@ -178,6 +178,29 @@ function secureScoreHitsPct(hits, maxByName) {
   });
   return known ? sum / known * 100 : null;
 }
+function caPolicyNarrowing(p) {
+  var c = (p && p.conditions) || {}, gc = (p && p.grantControls) || {}, why = [];
+  var apps = (c.applications && c.applications.includeApplications) || [];
+  if (apps.length && apps.indexOf('All') === -1) why.push('only some apps');
+  var builtIn = gc.builtInControls || [];
+  if (String(gc.operator || '').toUpperCase() === 'OR' && (builtIn.length + (gc.customAuthenticationFactors || []).length + (gc.termsOfUse || []).length) > 1) why.push('another control can be used instead of this one');
+  var plats = c.platforms && c.platforms.includePlatforms;
+  if (plats && plats.length && plats.map(String).map(function (x) { return x.toLowerCase(); }).indexOf('all') === -1) why.push('only some device platforms');
+  var locs = c.locations;
+  if (locs && (locs.includeLocations || []).length && locs.includeLocations.indexOf('All') === -1) why.push('only some locations');
+  if (locs && (locs.excludeLocations || []).length) why.push('some locations are excluded');
+  if (c.devices && c.devices.deviceFilter) why.push('only some devices');
+  if ((c.userRiskLevels || []).length || (c.signInRiskLevels || []).length) why.push('only risky sign-ins');
+  return why;
+}
+function newestSignIn(act) {
+  var best = null, bt = -Infinity;
+  [act && act.lastSignInDateTime, act && act.lastNonInteractiveSignInDateTime, act && act.lastSuccessfulSignInDateTime].forEach(function (v) {
+    var t = v ? Date.parse(v) : NaN;
+    if (!isNaN(t) && t > bt) { bt = t; best = v; }
+  });
+  return best;
+}
 function appProtectionResult(ios, android) {
   if (!Array.isArray(ios) || !Array.isArray(android)) return { result: 'manual', note: 'App protection policies could not be read. Check Intune, Apps, App protection policies.' };
   /* 1.274.0: a policy with isAssigned false is assigned to nobody and protects nothing. */
@@ -800,24 +823,29 @@ async function runPostureChecks(g, gAll, settings) {
   if (sdOver) Object.keys(sdOver).forEach(id => set(id, sdOver[id].result, sdOver[id].note));
 
   if (!sdOver && (policies.length || results['mfa-all'] === undefined)) {
-    const mfaPolicy = enabled.find(p => {
+    const mfaPolicy = enabled.filter(p => {
       const grants = (p.grantControls && p.grantControls.builtInControls) || [];
       const users = (p.conditions && p.conditions.users && p.conditions.users.includeUsers) || [];
       const hasStrength = p.grantControls && p.grantControls.authenticationStrength;
       return (grants.indexOf('mfa') > -1 || hasStrength) && users.indexOf('All') > -1;
-    });
+    }).sort((a, b) => caPolicyNarrowing(a).length - caPolicyNarrowing(b).length)[0];
     if (!mfaPolicy) {
       set('mfa-all', 'fail', 'No enabled CA policy requires MFA for all users');
     } else {
       const mfaCond = (mfaPolicy.conditions && mfaPolicy.conditions.users) || {};
       const exTotal = (mfaCond.excludeUsers || []).length + (mfaCond.excludeGroups || []).length + (mfaCond.excludeRoles || []).length;
-      set('mfa-all', exTotal > 0 ? 'review' : 'pass',
-        exTotal > 0 ? 'MFA required for All users, but ' + exTotal + ' principal(s)/group(s)/role(s) excluded — verify break-glass only' : 'Tenant-wide MFA policy found with no exclusions');
+      const narrow = caPolicyNarrowing(mfaPolicy);
+      set('mfa-all', (exTotal > 0 || narrow.length) ? 'review' : 'pass',
+        narrow.length ? 'A policy requires MFA for all users, but it covers only part of sign-ins: ' + narrow.join(', ') + '. Check the policy covers every app and sign-in' + (exTotal > 0 ? '; ' + exTotal + ' principal(s)/group(s)/role(s) are also excluded' : '')
+          : exTotal > 0 ? 'MFA required for All users, but ' + exTotal + ' principal(s)/group(s)/role(s) excluded — verify break-glass only' : 'Tenant-wide MFA policy found with no exclusions');
     }
 
     const legacy = enabled.some(p => {
       const apps = (p.conditions && p.conditions.clientAppTypes) || [];
       const grants = (p.grantControls && p.grantControls.builtInControls) || [];
+      const lgUsers = (p.conditions && p.conditions.users && p.conditions.users.includeUsers) || [];
+      const lgApps = (p.conditions && p.conditions.applications && p.conditions.applications.includeApplications) || [];
+      if (lgUsers.indexOf('All') === -1 || lgApps.indexOf('All') === -1) return false;
       return grants.indexOf('block') > -1 && (apps.indexOf('exchangeActiveSync') > -1 || apps.indexOf('other') > -1);
     });
     set('legacy', legacy ? 'pass' : 'fail', legacy ? 'Legacy authentication is blocked by CA policy' : 'No CA policy blocks legacy authentication');
@@ -830,10 +858,13 @@ async function runPostureChecks(g, gAll, settings) {
     });
     const privStrong = enabled.some(p => {
       const roles = (p.conditions && p.conditions.users && p.conditions.users.includeRoles) || [];
-      return roles.length > 0 && p.grantControls && p.grantControls.authenticationStrength;
+      const st = p.grantControls && p.grantControls.authenticationStrength;
+      const resistant = st && (/0004$/.test(String(st.id || '')) || (Array.isArray(st.allowedCombinations) && st.allowedCombinations.length > 0 &&
+        st.allowedCombinations.every(x => /fido2|windowsHelloForBusiness|x509CertificateMultiFactor/.test(x))));
+      return roles.length > 0 && resistant;
     });
     set('mfa-priv', privStrong ? 'pass' : priv ? 'review' : 'fail',
-      privStrong ? 'Authentication-strength policy covers privileged roles' : priv ? 'Privileged roles require MFA, but not a phishing-resistant method' : 'No CA policy targets privileged directory roles');
+      privStrong ? 'A phishing-resistant authentication-strength policy covers privileged roles' : priv ? 'Privileged roles require MFA, but Checkpoint could not confirm a phishing-resistant method (passkey, Windows Hello or certificate)' : 'No CA policy targets privileged directory roles');
 
     /* ca-device / ca-risk / ca-sif / ca-tou / ca-cas mine five more
        fields off the SAME `enabled` policy array above — nothing new on
@@ -935,8 +966,16 @@ async function runPostureChecks(g, gAll, settings) {
 
   try {
     const PIM_PASS = maxPermanentPrivileged, PIM_REVIEW = maxPermanentPrivileged + 3;
-    const permInstances = await gAll('/roleManagement/directory/roleAssignmentScheduleInstances?$select=id,assignmentType');
-    const eligInstances = await gAll('/roleManagement/directory/roleEligibilityScheduleInstances?$select=id');
+    let permInstances = await gAll('/roleManagement/directory/roleAssignmentScheduleInstances?$select=id,assignmentType,roleDefinitionId');
+    let eligInstances = await gAll('/roleManagement/directory/roleEligibilityScheduleInstances?$select=id,roleDefinitionId');
+    try {
+      const privRoleIds = {};
+      (await gAll('/roleManagement/directory/roleDefinitions?$select=id,isPrivileged')).forEach(d => { if (d && d.isPrivileged === true) privRoleIds[d.id] = true; });
+      if (Object.keys(privRoleIds).length) {
+        permInstances = permInstances.filter(i => privRoleIds[i.roleDefinitionId]);
+        eligInstances = eligInstances.filter(i => privRoleIds[i.roleDefinitionId]);
+      }
+    } catch (ePr) { /* unreadable role list: all roles, as before */ }
     const permanentCount = permInstances.filter(i => i.assignmentType === 'Assigned').length;
     const eligibleCount = eligInstances.length;
     const total = permanentCount + eligibleCount;
@@ -1021,8 +1060,9 @@ async function runPostureChecks(g, gAll, settings) {
 
   try {
     const risky = await gAll("/identityProtection/riskyUsers?$filter=riskState eq 'atRisk'&$select=id");
-    const rn = risky.length;
-    set('riskyusers', rn === 0 ? 'pass' : rn <= riskyUsersReviewMax ? 'review' : 'fail', rn + ' risky user(s) currently flagged and unresolved (review threshold: ' + riskyUsersReviewMax + ')');
+    const compromised = await gAll("/identityProtection/riskyUsers?$filter=riskState eq 'confirmedCompromised'&$select=id");
+    const rn = risky.length + compromised.length;
+    set('riskyusers', compromised.length ? 'fail' : rn === 0 ? 'pass' : rn <= riskyUsersReviewMax ? 'review' : 'fail', rn + ' risky user(s) currently flagged and unresolved (review threshold: ' + riskyUsersReviewMax + ')' + (compromised.length ? '. ' + compromised.length + ' confirmed compromised: reset the password and revoke sessions now' : ''));
   } catch (e) { set('riskyusers', notAvailable(e) ? 'manual' : 'review', (notAvailable(e) ? 'Identity Protection is not available (needs Entra ID P2): ' : 'Could not read risky users: ') + e.message); }
 
   try {
@@ -1406,7 +1446,7 @@ async function runPostureChecks(g, gAll, settings) {
   try {
     const dormantDays = numSetting(settings, 'dormantAccountDays', 90);
     const dormantMax = numSetting(settings, 'dormantAccountReviewMax', 5);
-    const activityUsers = await gAll('/users?$select=id,displayName,userPrincipalName,accountEnabled,userType,signInActivity&$top=999');
+    const activityUsers = await gAll('/users?$select=id,displayName,userPrincipalName,accountEnabled,userType,createdDateTime,signInActivity&$top=999');
     const enabledUsers = activityUsers.filter(u => u && u.accountEnabled === true);
     const dormantLimit = dormantDays * 86400000;
     const nowD = Date.now();
@@ -1414,8 +1454,10 @@ async function runPostureChecks(g, gAll, settings) {
     let neverSignedIn = 0, dormantGuests = 0;
     enabledUsers.forEach(u => {
       const act = u.signInActivity || {};
-      const last = act.lastSignInDateTime || act.lastNonInteractiveSignInDateTime || null;
+      const last = newestSignIn(act);
       const t = last ? Date.parse(last) : NaN;
+      /* A new account has had no time to sign in: not dormant. */
+      if (!last && u.createdDateTime && (nowD - Date.parse(u.createdDateTime)) <= dormantLimit) return;
       /* An unparseable timestamp counts as never, not as recent —
          reading it as recent would hide the very accounts this finds. */
       const isNever = !last || isNaN(t);
@@ -1453,7 +1495,7 @@ async function runPostureChecks(g, gAll, settings) {
     const mfaReviewPct = numSetting(settings, 'mfaCoverageReviewPct', 95);
     const regRows = (await gAll('/reports/authenticationMethods/userRegistrationDetails?$top=999')).filter(r => r && typeof r === 'object');
     if (!regRows.length) {
-      set('mfa-registration', 'manual', 'The authentication methods registration report returned no users.');
+      set('mfa-registration', 'manual', 'The Microsoft authentication methods registration report is empty, so MFA registration cannot be measured yet. This is normal on a new tenant or just after a licence change, and the report can take a day or more to fill in. Rescan later; verify in Entra ID, Authentication methods, User registration details.');
     } else {
       const notCapable = regRows.filter(r => r.isMfaCapable !== true);
       const adminGaps = notCapable.filter(r => r.isAdmin === true);
@@ -3134,7 +3176,7 @@ module.exports.__test = {
   digestDue, buildDigestHtml, digestNextStep, esc, daysBetween, computeScore, DIGEST_FREQ_DAYS, htmlToTeamsText, runGovernanceSweep,
   configureTeams, buildTeamsCard, buildDigestTeamsCard, checkpointLink, notifyTeams, sendDigest, announceTeamsConnection, recordTeamsStatus, teamsUrlFingerprint,
   configureSlack, slackWebhookOk, slackText, buildSlackMessage, buildDigestSlackMessage, notifySlack, announceSlackConnection, recordSlackStatus,
-  securityDefaultsOverride, securityDefaultsAdvice, caInsiderRiskResult, ediscoveryResult, appProtectionResult, secureScoreMaxByName, secureScoreHitsPct, riskyServicePrincipalResult, mdiHealthResult, authMethodsResult, userConsentResult, externalCollabResult, caLocationResult, licencePlanSet, hasLicencePlan, runPostureChecks, runRegisterChecks, readDocumentRegister,
+  securityDefaultsOverride, securityDefaultsAdvice, caInsiderRiskResult, ediscoveryResult, appProtectionResult, caPolicyNarrowing, secureScoreMaxByName, secureScoreHitsPct, riskyServicePrincipalResult, mdiHealthResult, authMethodsResult, userConsentResult, externalCollabResult, caLocationResult, licencePlanSet, hasLicencePlan, runPostureChecks, runRegisterChecks, readDocumentRegister,
   backupCheckResult, bcpCheckResult, supplierCheckResult, policyCheckResult, independentReviewResult, incidentLessonsResult,
   recurringActivityState, documentRegisterSummary, documentReviewState,
   SCORED_CHECK_IDS, REGISTER_CHECK_IDS, CHECK_LABELS, buildEvidenceLink, EVIDENCE_PAGE_URL, isDowngrade, keyChanges, gCapped, PRIV_ROLE_ACTIVITY_EXCLUDE,

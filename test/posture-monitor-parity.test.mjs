@@ -838,7 +838,7 @@ describe('runPostureChecks() — device-encryption, device-jailbroken, dormant-a
       // The leaver check's /users read and the dormant check's are
       // separate calls on purpose; the dormant one is the only one
       // selecting signInActivity, so route on that.
-      [/^\/users\?\$select=id,displayName,userPrincipalName,accountEnabled,userType,signInActivity/, () => {
+      [/^\/users\?\$select=id,displayName,userPrincipalName,accountEnabled,userType,createdDateTime,signInActivity/, () => {
         if (usersError) throw usersError;
         return { value: users };
       }],
