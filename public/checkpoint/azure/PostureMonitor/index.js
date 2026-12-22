@@ -643,7 +643,7 @@ function policyCheckResult(docs, today, opts) {
   /* 1.276.0: Pass needs the information security policy itself (duplicated from lib.js). */
   var hasTop = (docs || []).some(function (d) { return d && d.tplId === 'infosec-policy' && d.status === 'Approved'; });
   if (!hasTop) return { result: 'review', note: summary.approved + ' approved document(s) are in date, but none is the information security policy itself. Generate or upload it here, or record where it is held.' };
-  return { result: 'pass', note: 'All ' + summary.approved + ' approved document(s) versioned, owned and within review cadence.' };
+  return { result: 'pass', note: 'The information security policy is approved' + (summary.approved > 1 ? ', with ' + (summary.approved - 1) + ' other approved document(s),' : '') + ' and every approved document is versioned, owned and within review cadence.' };
 }
 
 function independentReviewResult(audits, today, cadenceDays) {
@@ -1028,7 +1028,7 @@ async function runPostureChecks(g, gAll, settings) {
     const members = allUsers.filter(u => u && u.userType !== 'Guest');
     const disabled = members.filter(u => u.accountEnabled === false);
     if (!disabled.length) {
-      set('leaver', 'pass', 'No disabled member accounts in the directory');
+      set('leaver', 'review', 'No disabled member accounts in the directory. That shows nothing about how leavers are handled, so confirm your leaver process (and that departed staff accounts were disabled) yourself.');
     } else {
       const stillPrivileged = disabled.filter(u => u.id && privilegedIds[u.id]);
       const stillLicensed = disabled.filter(u => Array.isArray(u.assignedLicenses) && u.assignedLicenses.length > 0);
@@ -1077,6 +1077,7 @@ async function runPostureChecks(g, gAll, settings) {
     set('riskyusers', compromised.length ? 'fail' : rn === 0 ? 'pass' : rn <= riskyUsersReviewMax ? 'review' : 'fail', rn + ' risky user(s) currently flagged and unresolved (review threshold: ' + riskyUsersReviewMax + ')' + (compromised.length ? '. ' + compromised.length + ' confirmed compromised: reset the password and revoke sessions now' : ''));
   } catch (e) { set('riskyusers', notAvailable(e) ? 'manual' : 'review', (notAvailable(e) ? 'Identity Protection is not available (needs Entra ID P2): ' : 'Could not read risky users: ') + e.message); }
 
+  let fleetEmpty = false;
   try {
     /* lastSyncDateTime, isEncrypted and jailBroken are added to the
        existing $select rather than fetched separately — same call, same
@@ -1087,6 +1088,7 @@ async function runPostureChecks(g, gAll, settings) {
        graph.js exactly. */
     const devs = await gAll('/deviceManagement/managedDevices?$select=deviceName,operatingSystem,complianceState,lastSyncDateTime,isEncrypted,jailBroken&$top=999');
     if (!devs.length) {
+      fleetEmpty = true;
       set('device', 'review', 'No Intune-managed devices found');
       set('device-checkin', 'review', 'No Intune-managed devices found');
       set('device-encryption', 'manual', 'No Intune-managed devices found');
@@ -1174,7 +1176,7 @@ async function runPostureChecks(g, gAll, settings) {
   try {
     const pols = await g('/deviceManagement/deviceCompliancePolicies?$select=id&$top=1');
     const n = (pols.value || []).length;
-    set('compliance-policy', n > 0 ? 'pass' : 'fail', n > 0 ? n + ' compliance polic' + (n === 1 ? 'y' : 'ies') + ' configured (showing first page)' : 'No Intune device compliance policies found');
+    set('compliance-policy', n > 0 ? 'pass' : fleetEmpty ? 'review' : 'fail', n > 0 ? n + ' compliance polic' + (n === 1 ? 'y' : 'ies') + ' configured (showing first page)' : fleetEmpty ? 'No Intune device compliance policies found, and no devices are enrolled yet. Set the policies up before the first device is enrolled.' : 'No Intune device compliance policies found');
   } catch (e) { set('compliance-policy', notAvailable(e) ? 'manual' : 'review', (notAvailable(e) ? 'Intune is not available to this tenant: ' : 'Could not read Intune compliance policies: ') + e.message); }
 
   try {
@@ -1196,11 +1198,11 @@ async function runPostureChecks(g, gAll, settings) {
     const highPriv = ['Directory.ReadWrite.All', 'Mail.ReadWrite', 'Mail.Send', 'Files.ReadWrite.All', 'Sites.FullControl.All', 'User.ReadWrite.All'];
     const isHighPriv = g2 => (g2.scope || '').split(' ').some(s => highPriv.indexOf(s) > -1);
     /* 1.276.0: apps owned by Microsoft itself are not third-party risk (mirrors graph.js). */
-    const MS_TENANT = 'f8cdef31-a31e-4b4a-93e4-5f571e91255a';
+    const MS_TENANTS = ['f8cdef31-a31e-4b4a-93e4-5f571e91255a', '72f988bf-86f1-41af-91ab-2d7cd011db47'];
     const msClientIds = {};
     const riskyClientIds = grants.filter(isHighPriv).map(g2 => g2.clientId).filter((id, i, arr) => id && arr.indexOf(id) === i);
     for (const cid of riskyClientIds) {
-      try { const sp = await g('/servicePrincipals/' + cid + '?$select=id,appOwnerOrganizationId'); if (String(sp && sp.appOwnerOrganizationId).toLowerCase() === MS_TENANT) msClientIds[cid] = true; } catch (eSp) { /* unresolved: counted, never guessed */ }
+      try { const sp = await g('/servicePrincipals/' + cid + '?$select=id,appOwnerOrganizationId'); if (MS_TENANTS.indexOf(String(sp && sp.appOwnerOrganizationId).toLowerCase()) !== -1) msClientIds[cid] = true; } catch (eSp) { /* unresolved: counted, never guessed */ }
     }
     const thirdParty = grants.filter(g2 => !msClientIds[g2.clientId]);
     const msCount = grants.filter(g2 => isHighPriv(g2) && msClientIds[g2.clientId]).length;
@@ -1291,9 +1293,10 @@ async function runPostureChecks(g, gAll, settings) {
       return !isNaN(created) && (nowMs - created) > overdueMs;
     });
     const unassigned = highOpen.filter(i => !i.assignedTo);
-    set('xdr-incidents', overdue.length ? 'fail' : (unassigned.length ? 'review' : 'pass'),
+    const quietNoDevices = active.length === 0 && fleetEmpty;
+    set('xdr-incidents', overdue.length ? 'fail' : (unassigned.length || quietNoDevices ? 'review' : 'pass'),
       active.length === 0
-        ? 'No active incidents in the Defender XDR queue'
+        ? 'No active incidents in the Defender XDR queue' + (quietNoDevices ? ', but no devices are enrolled in Intune for Defender to watch, so an empty queue proves little. Confirm Defender is switched on and covering your devices.' : '')
         : active.length + ' active incident(s), ' + highOpen.length + ' high severity' +
           (overdue.length ? '; ' + overdue.length + ' open beyond the ' + incidentTriageDays + '-day triage window' : '') +
           (unassigned.length ? '; ' + unassigned.length + ' high-severity unassigned' : ''));

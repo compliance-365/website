@@ -1440,7 +1440,7 @@ window.CHECK_CONTROLS = {
   'guests': ['A.5.16'],
   'riskyusers': ['A.5.25', 'A.5.26'],
   'device': ['A.8.1'],
-  'leaver': ['A.5.11', 'A.5.18', 'A.6.5'],
+  'leaver': ['A.5.18', 'A.6.5'],
   'lifecycle-workflows': ['A.5.16', 'A.6.5'],
   'device-checkin': ['A.8.1'],
   'device-config': ['A.8.9'],

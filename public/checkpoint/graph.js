@@ -1145,7 +1145,7 @@ window.Graph = (function () {
       raw['leaver'] = { disabled: lh.disabled, licensed: lh.licensed, privileged: lh.privileged };
       set('leaver', lh.result,
         lh.disabled === 0
-          ? 'No disabled member accounts in the directory'
+          ? 'No disabled member accounts in the directory. That shows nothing about how leavers are handled, so confirm your leaver process (and that departed staff accounts were disabled) yourself.'
           : lh.disabled + ' disabled account(s)' +
             (lh.privileged ? '; ' + lh.privileged + ' STILL HOLD a privileged directory role' : '') +
             (lh.licensed ? '; ' + lh.licensed + ' still hold a paid licence — confirm each is a deliberate retention rather than an unfinished offboarding' : '') +
@@ -1193,6 +1193,7 @@ window.Graph = (function () {
       set('device-encryption', 'manual', capabilities.intune.note);
       set('device-jailbroken', 'manual', capabilities.intune.note);
     } else {
+      var fleetEmpty = false;
       try {
         /* lastSyncDateTime, isEncrypted and jailBroken are added to the
            existing $select rather than fetched separately — same call,
@@ -1203,6 +1204,7 @@ window.Graph = (function () {
         var devs = await gAll('/deviceManagement/managedDevices?$select=id,deviceName,operatingSystem,complianceState,lastSyncDateTime,isEncrypted,jailBroken&$top=999');
         raw['device'] = { managedDevices: devs };
         if (!devs.length) {
+          fleetEmpty = true;
           set('device', 'review', 'No Intune-managed devices found');
           set('device-checkin', 'review', 'No Intune-managed devices found');
           set('device-encryption', 'manual', 'No Intune-managed devices found');
@@ -1302,7 +1304,7 @@ window.Graph = (function () {
         var pols = await g('/deviceManagement/deviceCompliancePolicies?$select=id,displayName&$top=50');
         raw['compliance-policy'] = { compliancePolicies: pols.value || [] };
         var polCount = (pols.value || []).length;
-        set('compliance-policy', polCount > 0 ? 'pass' : 'fail', polCount > 0 ? polCount + ' compliance polic' + (polCount === 1 ? 'y' : 'ies') + ' configured (showing first page)' : 'No Intune device compliance policies found');
+        set('compliance-policy', polCount > 0 ? 'pass' : fleetEmpty ? 'review' : 'fail', polCount > 0 ? polCount + ' compliance polic' + (polCount === 1 ? 'y' : 'ies') + ' configured (showing first page)' : fleetEmpty ? 'No Intune device compliance policies found, and no devices are enrolled yet. Set the policies up before the first device is enrolled.' : 'No Intune device compliance policies found');
       } catch (e) {
         set('compliance-policy', 'review', 'Could not read Intune compliance policies: ' + e.message);
       }
@@ -1341,9 +1343,9 @@ window.Graph = (function () {
       /* 1.276.0: apps owned by Microsoft itself (Graph Explorer, SharePoint Online Web Client
          Extensibility and so on) are not third-party risk. They are left out of the Fail count
          and mentioned separately. */
-      var MS_TENANT = 'f8cdef31-a31e-4b4a-93e4-5f571e91255a';
+      var MS_TENANTS = ['f8cdef31-a31e-4b4a-93e4-5f571e91255a', '72f988bf-86f1-41af-91ab-2d7cd011db47'];
       var msClientIds = {};
-      Object.keys(appOwners).forEach(function (cid) { if (String(appOwners[cid]).toLowerCase() === MS_TENANT) msClientIds[cid] = true; });
+      Object.keys(appOwners).forEach(function (cid) { if (MS_TENANTS.indexOf(String(appOwners[cid]).toLowerCase()) !== -1) msClientIds[cid] = true; });
       var msGrantCount = riskyGrants.filter(function (g2) { return msClientIds[g2.clientId]; }).length;
       riskyGrants = riskyGrants.filter(function (g2) { return !msClientIds[g2.clientId]; });
       var riskyGrantCount = riskyGrants.length;
@@ -1847,12 +1849,13 @@ window.Graph = (function () {
            any point in the lifecycle, not just at scan time. */
         var tri = window.CheckpointLib.incidentTriageResult(incidents, incidentTriageDays, Date.now());
         raw['xdr-incidents'] = { active: tri.active, highOpen: tri.highOpen, overdue: tri.overdue, unassigned: tri.unassigned, triageDays: incidentTriageDays };
+        var quietNoDevices = tri.active === 0 && fleetEmpty;
         var incidentNote = tri.active === 0
-          ? 'No active incidents in the Defender XDR queue'
+          ? 'No active incidents in the Defender XDR queue' + (quietNoDevices ? ', but no devices are enrolled in Intune for Defender to watch, so an empty queue proves little. Confirm Defender is switched on and covering your devices.' : '')
           : tri.active + ' active incident(s), ' + tri.highOpen + ' high severity' +
             (tri.overdue ? '; ' + tri.overdue + ' open beyond the ' + incidentTriageDays + '-day triage window' : '') +
             (tri.unassigned ? '; ' + tri.unassigned + ' high-severity unassigned' : '');
-        set('xdr-incidents', tri.result, incidentNote);
+        set('xdr-incidents', quietNoDevices && tri.result === 'pass' ? 'review' : tri.result, incidentNote);
       } catch (e) {
         set('xdr-incidents', 'review', 'Defender XDR incidents not readable: ' + e.message);
       }

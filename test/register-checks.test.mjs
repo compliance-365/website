@@ -371,13 +371,13 @@ describe('leaverHygieneResult()', () => {
     id: 'u1', userType: 'Member', accountEnabled: true, assignedLicenses: []
   }, over || {});
 
-  test('no disabled accounts at all passes', () => {
-    assert.equal(CheckpointLib.leaverHygieneResult([user(), user({ id: 'u2' })], {}).result, 'pass');
+  test('no disabled accounts at all is Review (an empty list proves nothing about leavers)', () => {
+    assert.equal(CheckpointLib.leaverHygieneResult([user(), user({ id: 'u2' })], {}).result, 'review');
   });
 
   test('null/empty input does not throw', () => {
-    assert.equal(CheckpointLib.leaverHygieneResult(null, null).result, 'pass');
-    assert.equal(CheckpointLib.leaverHygieneResult([], {}).result, 'pass');
+    assert.equal(CheckpointLib.leaverHygieneResult(null, null).result, 'review');
+    assert.equal(CheckpointLib.leaverHygieneResult([], {}).result, 'review');
   });
 
   test('a disabled account holding no licence and no role passes — that is a clean offboarding', () => {
@@ -416,7 +416,7 @@ describe('leaverHygieneResult()', () => {
     const r = CheckpointLib.leaverHygieneResult(
       [user({ userType: 'Guest', accountEnabled: false, assignedLicenses: [{ skuId: 'x' }] })], {});
     assert.equal(r.disabled, 0);
-    assert.equal(r.result, 'pass');
+    assert.equal(r.result, 'review');
   });
 
   test('an ENABLED account holding a privileged role is not a leaver finding', () => {
@@ -424,7 +424,7 @@ describe('leaverHygieneResult()', () => {
     const r = CheckpointLib.leaverHygieneResult(
       [user({ id: 'admin', accountEnabled: true, assignedLicenses: [{ skuId: 'x' }] })], { admin: true });
     assert.equal(r.privileged, 0);
-    assert.equal(r.result, 'pass');
+    assert.equal(r.result, 'review');
   });
 
   test('an empty assignedLicenses array is not counted as licensed', () => {
@@ -439,6 +439,6 @@ describe('leaverHygieneResult()', () => {
   });
 
   test('a null entry does not throw', () => {
-    assert.equal(CheckpointLib.leaverHygieneResult([null, user()], {}).result, 'pass');
+    assert.equal(CheckpointLib.leaverHygieneResult([null, user()], {}).result, 'review');
   });
 });

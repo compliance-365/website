@@ -12,6 +12,18 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.277.0',
+    date: '2026-12-22',
+    entries: [
+      'Apps owned by either of Microsoft\'s two tenants are now left out of the third-party OAuth counts. Before, only one was recognised, so some Microsoft apps still counted. An app is recognised by its owner tenant ID, never by its name, and an owner that cannot be read is still counted.',
+      '"Departed accounts fully offboarded" now shows Review when there are no disabled accounts, because an empty list does not show how leavers are handled. It no longer suggests Return of assets (A.5.11) as Implemented.',
+      '"Compliance policies configured for the device fleet" shows Review, not Fail, when no devices are enrolled yet.',
+      'The information security policy check now says the policy itself is approved.',
+      'An empty Defender incident queue shows Review, not Pass, when no devices are enrolled in Intune, because there is nothing for Defender to watch.',
+      'Each area heading on the posture scan now always shows how many checks are clear.'
+    ]
+  },
+  {
     version: '1.276.0',
     date: '2026-12-22',
     entries: [

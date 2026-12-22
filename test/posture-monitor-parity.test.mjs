@@ -408,7 +408,7 @@ describe('runPostureChecks() — device-checkin, device-config, oauth-consent', 
 });
 
 describe('runPostureChecks() — xdr-incidents, privacy-srr, lifecycle-workflows', () => {
-  function graphWith({ incidents = [], srrs = [], workflows = [] } = {}) {
+  function graphWith({ incidents = [], srrs = [], workflows = [], devices = [] } = {}) {
     return fakeGraph([
       [/^\/identity\/conditionalAccess\/policies$/, () => ({ value: [] })],
       [/^\/users\?\$select=id,displayName,userPrincipalName,accountEnabled/, () => ({ value: [] })],
@@ -418,7 +418,7 @@ describe('runPostureChecks() — xdr-incidents, privacy-srr, lifecycle-workflows
       [/^\/roleManagement\/directory\/roleEligibilityScheduleInstances/, () => ({ value: [] })],
       [/^\/users\?\$filter=userType/, () => ({ value: [] })],
       [/^\/identityProtection\/riskyUsers/, () => ({ value: [] })],
-      [/^\/deviceManagement\/managedDevices/, () => ({ value: [] })],
+      [/^\/deviceManagement\/managedDevices/, () => ({ value: devices })],
       [/^\/deviceManagement\/deviceCompliancePolicies/, () => ({ value: [] })],
       [/^\/deviceManagement\/deviceConfigurations/, () => ({ value: [] })],
       [/^\/oauth2PermissionGrants/, () => ({ value: [] })],
@@ -430,10 +430,16 @@ describe('runPostureChecks() — xdr-incidents, privacy-srr, lifecycle-workflows
     ]);
   }
 
-  test('no active incidents passes xdr-incidents', async () => {
-    const { g, gAll } = graphWith({ incidents: [] });
+  test('no active incidents passes xdr-incidents when devices are enrolled', async () => {
+    const { g, gAll } = graphWith({ incidents: [], devices: [{ deviceName: 'L1', operatingSystem: 'Windows', complianceState: 'compliant' }] });
     const { results } = await monitor.runPostureChecks(g, gAll, NO_OP_SETTINGS);
     assert.equal(results['xdr-incidents'], 'pass');
+  });
+
+  test('no active incidents and no enrolled devices is Review, since an empty queue proves little (1.277.0)', async () => {
+    const { g, gAll } = graphWith({ incidents: [] });
+    const { results } = await monitor.runPostureChecks(g, gAll, NO_OP_SETTINGS);
+    assert.equal(results['xdr-incidents'], 'review');
   });
 
   test('a high-severity incident overdue its triage window fails xdr-incidents', async () => {
