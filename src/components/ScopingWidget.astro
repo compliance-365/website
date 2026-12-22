@@ -9,7 +9,7 @@
  *   <ScopingWidget />
  *
  * Optional props:
- *   <ScopingWidget calendlyUrl="https://..." />
+ *   <ScopingWidget bookingsUrl="https://..." />
  *
  * To tune pricing, edit the BASE_COST and PLATFORM_ANNUAL objects
  * in the <script is:inline> block at the bottom of this file.
@@ -17,15 +17,15 @@
  */
 
 interface Props {
-  calendlyUrl?: string;
+  bookingsUrl?: string;
 }
 
 const {
-  calendlyUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled',
+  bookingsUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled',
 } = Astro.props;
 ---
 
-<div class="c365-scoper" aria-label="Compliance framework scoping tool" data-calendly={calendlyUrl}>
+<div class="c365-scoper" aria-label="Compliance framework scoping tool" data-bookings={bookingsUrl}>
   <div class="c365-scoper__card">
 
     <div class="c365-scoper__eyebrow">
@@ -560,7 +560,7 @@ const {
 
   var state = { framework: null, size: null, timing: null };
   var rootEl = document.querySelector('.c365-scoper');
-  var calendlyUrl = (rootEl && rootEl.dataset.calendly) || '';
+  var bookingsUrl = (rootEl && rootEl.dataset.bookings) || '';
 
   function $(id) { return document.getElementById(id); }
 
@@ -718,9 +718,9 @@ const {
   });
 
   $('c365-book-btn').addEventListener('click', function() {
-    if (typeof window.c365Track === 'function') window.c365Track('cta_book_call_click', { link_url: calendlyUrl, link_text: 'scoping tool result' });
-    if (calendlyUrl) {
-      window.open(calendlyUrl, '_blank', 'noopener,noreferrer');
+    if (typeof window.c365Track === 'function') window.c365Track('cta_book_call_click', { link_url: bookingsUrl, link_text: 'scoping tool result' });
+    if (bookingsUrl) {
+      window.open(bookingsUrl, '_blank', 'noopener,noreferrer');
     }
   });
 

@@ -251,7 +251,7 @@ window.CHECKPOINT_CONFIG = {
      lambda/DEPLOY-THREAT-INTEL.md. */
   threatIntelUrl: 'https://nwz245iqz4.execute-api.ap-southeast-2.amazonaws.com/default/Compliance365_Threat_Intel',
 
-  /* Optional scheduling-link URL (e.g. a Bookings/Calendly page) shown
+  /* Optional scheduling-link URL (e.g. a Microsoft Bookings page) shown
      as a default in the owner console's welcome-pack email draft —
      always editable per-send in that draft, so leaving this blank just
      means starting from an empty field rather than a pre-filled one. */

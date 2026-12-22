@@ -101,7 +101,7 @@ hierarchy the section is built around; left as a known, accepted trade-off rathe
 ## 6. This pass's additional work (beyond re-closing the original audit)
 
 **CTAs (sitewide audit):** every CTA-styled link now resolves to one of three actions —
-book a call (Calendly, via `ctaUrl` or `/book/`), run the demo/scan (`/posture-scan/`,
+book a call (Microsoft Bookings, via `ctaUrl` or `/book/`), run the demo/scan (`/posture-scan/`,
 `/checkpoint/?demo=1`, in-page `#demo` anchors), or download a resource
 (`/free-roadmap/`, `/checklist/<slug>/`). Fixed two `book`/`ctaUrl` trailing-slash
 inconsistencies (`resources/inside-statement-of-applicability.astro`,
