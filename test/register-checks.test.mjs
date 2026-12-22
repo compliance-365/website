@@ -172,8 +172,15 @@ describe('supplierCheckResult() — A.5.19 / A.5.20 / A.5.22', () => {
 });
 
 describe('policyCheckResult() — A.5.1 / Clause 7.5', () => {
-  test('approved, versioned, owned and in cadence passes', () => {
-    assert.equal(policyCheckResult([doc()], TODAY).result, 'pass');
+  test('approved, versioned, owned and in cadence passes when it is the information security policy', () => {
+    assert.equal(policyCheckResult([doc({ tplId: 'infosec-policy' })], TODAY).result, 'pass');
+  });
+
+  // 1.276.0: one approved document that is not the information security policy is not enough for Pass.
+  test('an in-date approved document that is not the information security policy is a review', () => {
+    const r = policyCheckResult([doc()], TODAY);
+    assert.equal(r.result, 'review');
+    assert.match(r.note, /none is the information security policy itself/);
   });
 
   test('controlled documents but none approved fails — an unapproved policy is not issued', () => {

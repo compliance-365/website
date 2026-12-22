@@ -117,12 +117,16 @@ function authMethodsResult(policy) {
 }
 function userConsentResult(authz) {
   if (!authz || typeof authz !== 'object') return { result: 'manual', note: 'The user consent settings could not be read. Check Entra ID, Enterprise applications, Consent and permissions.' };
+  /* 1.276.0: no defaultUserRolePermissions in the answer means Microsoft did not tell us, not that consent is off. */
+  if (!authz.defaultUserRolePermissions) return { result: 'manual', note: 'Microsoft did not return the user consent setting. Check Entra ID, Enterprise applications, Consent and permissions.' };
   var assigned = (authz.defaultUserRolePermissions && authz.defaultUserRolePermissions.permissionGrantPoliciesAssigned) || [];
   var legacy = assigned.some(function (p) { return /microsoft-user-default-legacy/i.test(p); });
   if (legacy || authz.allowUserConsentForRiskyApps === true) {
     return { result: 'fail', note: legacy ? 'Any user can approve any app to read company data without an administrator. Change user consent to verified publishers with low-risk permissions, or turn it off, in Entra ID, Enterprise applications, Consent and permissions' : 'Users can approve apps Microsoft rates as risky. Turn this off in Entra ID, Enterprise applications, Consent and permissions' };
   }
   if (!assigned.length) return { result: 'pass', note: 'Users cannot approve apps themselves. An administrator reviews every request' };
+  var known = assigned.every(function (p) { return /microsoft-user-default-(low|recommended)/i.test(p); });
+  if (!known) return { result: 'review', note: 'Users can approve apps under a custom consent policy. Confirm it limits them to verified publishers and low-risk permissions (Entra ID, Enterprise applications, Consent and permissions)' };
   return { result: 'pass', note: 'Users can only approve apps from verified publishers with low-risk permissions' };
 }
 function externalCollabResult(authz) {
@@ -130,6 +134,11 @@ function externalCollabResult(authz) {
   var MEMBER = 'a0b1b346-4d3e-4e8b-98f8-753987be4970';
   if (String(authz.guestUserRoleId || '').toLowerCase() === MEMBER) {
     return { result: 'fail', note: 'Guests have the same directory access as staff and can list all users and groups. Set guest access to limited or restricted in Entra ID, External Identities, External collaboration settings' };
+  }
+  /* 1.276.0: say so when Microsoft returned neither setting, instead of passing. */
+  if (!authz.guestUserRoleId && !authz.allowInvitesFrom) return { result: 'manual', note: 'Microsoft did not return the guest access settings. Check Entra ID, External Identities, External collaboration settings.' };
+  if (authz.allowInvitesFrom === 'adminsGuestInvitersAndAllMembers') {
+    return { result: 'review', note: 'Any staff member can invite guests. Limit invitations to admins and the Guest Inviter role in Entra ID, External Identities, External collaboration settings if you want tighter control' };
   }
   if (authz.allowInvitesFrom === 'everyone') {
     return { result: 'review', note: 'Anyone, including guests, can invite more guests. Limit invitations to admins and the Guest Inviter role in Entra ID, External Identities, External collaboration settings' };
@@ -631,6 +640,9 @@ function policyCheckResult(docs, today, opts) {
     if (summary.unowned) gaps.push(summary.unowned + ' with no named owner');
     return { result: 'review', note: summary.approved + ' approved document(s), but ' + gaps.join(', ') + ' — each fails Clause 7.5.2 on its face.' };
   }
+  /* 1.276.0: Pass needs the information security policy itself (duplicated from lib.js). */
+  var hasTop = (docs || []).some(function (d) { return d && d.tplId === 'infosec-policy' && d.status === 'Approved'; });
+  if (!hasTop) return { result: 'review', note: summary.approved + ' approved document(s) are in date, but none is the information security policy itself. Generate or upload it here, or record where it is held.' };
   return { result: 'pass', note: 'All ' + summary.approved + ' approved document(s) versioned, owned and within review cadence.' };
 }
 
