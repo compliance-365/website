@@ -1160,8 +1160,8 @@ async function runPostureChecks(g, gAll, settings) {
     const devs = await gAll('/deviceManagement/managedDevices?$select=deviceName,operatingSystem,complianceState,lastSyncDateTime,isEncrypted,jailBroken&$top=999');
     if (!devs.length) {
       fleetEmpty = true;
-      set('device', 'review', 'No Intune-managed devices found');
-      set('device-checkin', 'review', 'No Intune-managed devices found');
+      set('device', 'manual', 'No Intune-managed devices found. Not assessed: there is nothing to measure until devices are enrolled.');
+      set('device-checkin', 'manual', 'No Intune-managed devices found. Not assessed: there is nothing to measure until devices are enrolled.');
       set('device-encryption', 'manual', 'No Intune-managed devices found');
       set('device-jailbroken', 'manual', 'No Intune-managed devices found');
     } else {
@@ -1247,7 +1247,7 @@ async function runPostureChecks(g, gAll, settings) {
   try {
     const pols = await g('/deviceManagement/deviceCompliancePolicies?$select=id&$top=1');
     const n = (pols.value || []).length;
-    set('compliance-policy', n > 0 ? 'pass' : fleetEmpty ? 'review' : 'fail', n > 0 ? n + ' compliance polic' + (n === 1 ? 'y' : 'ies') + ' configured (showing first page)' : fleetEmpty ? 'No Intune device compliance policies found, and no devices are enrolled yet. Set the policies up before the first device is enrolled.' : 'No Intune device compliance policies found');
+    set('compliance-policy', n > 0 ? 'pass' : fleetEmpty ? 'manual' : 'fail', n > 0 ? n + ' compliance polic' + (n === 1 ? 'y' : 'ies') + ' configured (showing first page)' : fleetEmpty ? 'No Intune device compliance policies found, and no devices are enrolled yet, so nothing is assessed. Set the policies up before the first device is enrolled.' : 'No Intune device compliance policies found');
   } catch (e) { set('compliance-policy', notAvailable(e) ? 'manual' : 'review', (notAvailable(e) ? 'Intune is not available to this tenant: ' : 'Could not read Intune compliance policies: ') + e.message); }
 
   try {
@@ -1306,9 +1306,11 @@ async function runPostureChecks(g, gAll, settings) {
   }
 
   try {
-    const reviews = await gAll('/identityGovernance/accessReviews/definitions?$select=id&$top=100');
-    set('access-review', reviews.length ? 'pass' : 'fail',
-      reviews.length ? reviews.length + ' access review definition(s) configured — verify at least one has completed a full review cycle recently'
+    const reviews = await gAll('/identityGovernance/accessReviews/definitions?$select=id,displayName,status&$top=100');
+    const arRan = reviews.filter(r => r && /^(InProgress|Completed|Completing)$/i.test(r.status || '')).length;
+    set('access-review', arRan ? 'pass' : (reviews.length ? 'review' : 'fail'),
+      arRan ? arRan + ' of ' + reviews.length + ' access review definition(s) running or completed'
+        : reviews.length ? reviews.length + ' access review definition(s) set up, but none has started or completed a review yet'
         : 'No Entra Access Reviews configured — access rights are not being reviewed at a planned interval');
   } catch (e) { set('access-review', notAvailable(e) ? 'manual' : 'review', (notAvailable(e) ? 'Access Reviews are not available (needs Entra ID P2 or Governance): ' : 'Could not read Access Reviews: ') + e.message); }
 
@@ -1338,7 +1340,7 @@ async function runPostureChecks(g, gAll, settings) {
     const pct = secureScoreHitsPct(hits, ssMax);
     if (pct === null) { set(id, 'manual', manualNote + ' (Microsoft did not give the maximum points for the matching Secure Score control)'); return; }
     const matchKind = exactHits.length ? 'exact controlName' : 'best-effort substring';
-    set(id, pct >= 85 ? 'pass' : (pct >= 45 || !exactHits.length) ? 'review' : 'fail', Math.round(pct) + '% on ' + hits.length + ' related Secure Score control' + (hits.length > 1 ? 's' : '') + ' (' + matchKind + ' match — verify in portal)');
+    set(id, pct >= 85 && exactHits.length ? 'pass' : (pct >= 45 || !exactHits.length) ? 'review' : 'fail', Math.round(pct) + '% on ' + hits.length + ' related Secure Score control' + (hits.length > 1 ? 's' : '') + ' (' + matchKind + ' match — verify in portal)');
   }
   /* 1.276.0: the browser scan answers these from Defender data. The monitor used to guess from
      Secure Score instead, so the same tenant got two different answers and a false drift alert.
@@ -1368,12 +1370,13 @@ async function runPostureChecks(g, gAll, settings) {
      above, not new. */
   try {
     const incidentTriageDays = numSetting(settings, 'incidentTriageDays', 5);
-    const incidents = await gAll("/security/incidents?$filter=status eq 'active'&$select=id,severity,status,createdDateTime,assignedTo,classification&$top=50");
-    const active = incidents.filter(i => i && i.status === 'active');
+    const incidents = await gAll("/security/incidents?$filter=status eq 'active' or status eq 'inProgress'&$select=id,severity,status,createdDateTime,assignedTo,classification&$top=50");
+    const active = incidents.filter(i => i && (i.status === 'active' || i.status === 'inProgress'));
     const highOpen = active.filter(i => i.severity === 'high');
     const overdueMs = incidentTriageDays * 86400000;
     const nowMs = Date.now();
     const overdue = highOpen.filter(i => {
+      if (i.status === 'inProgress') return false;
       const created = Date.parse(i.createdDateTime || '');
       return !isNaN(created) && (nowMs - created) > overdueMs;
     });
@@ -1525,7 +1528,21 @@ async function runPostureChecks(g, gAll, settings) {
   try {
     const roleFilter = 'activityDateTime ge ' + auditSince + " and category eq 'RoleManagement'";
     const rolePage = await gCapped(g, '/auditLogs/directoryAudits?$filter=' + encodeURIComponent(roleFilter) + '&$top=200', 1000);
-    const changes = rolePage.rows.filter(r => r && !PRIV_ROLE_ACTIVITY_EXCLUDE.test(r.activityDisplayName || '')).map(r => {
+    /* 1.279.0: only changes to roles Microsoft marks isPrivileged; mirrors lib.js's privRoleChangeResult(). */
+    let privSet = null;
+    try {
+      const rdefs = await gAll('/roleManagement/directory/roleDefinitions?$select=id,displayName,isPrivileged');
+      privSet = { ids: {}, names: {} };
+      rdefs.forEach(d => { if (d && d.isPrivileged === true) { privSet.ids[d.id] = true; if (d.displayName) privSet.names[String(d.displayName).toLowerCase()] = true; } });
+    } catch (ePrivDefs) { privSet = null; }
+    const hasPriv = !!(privSet && Object.keys(privSet.ids).length);
+    const changes = rolePage.rows.filter(r => {
+      if (!r || PRIV_ROLE_ACTIVITY_EXCLUDE.test(r.activityDisplayName || '')) return false;
+      if (!hasPriv) return true;
+      const rt = (r.targetResources || []).find(t => t && t.type === 'Role');
+      if (!rt || !(rt.displayName || rt.id)) return true;
+      return !!(privSet.ids[rt.id] || (rt.displayName && privSet.names[String(rt.displayName).toLowerCase()]));
+    }).map(r => {
       let actor = '';
       if (r.initiatedBy) {
         if (r.initiatedBy.user) actor = r.initiatedBy.user.userPrincipalName || r.initiatedBy.user.displayName || '';

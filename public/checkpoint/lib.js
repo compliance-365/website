@@ -423,10 +423,18 @@
      assignment changes, eligibility grants and role deletions all
      count. */
   var PRIV_ROLE_ACTIVITY_EXCLUDE = /^add member to role completed \(pim activation\)$|^add member to role requested \(pim activation\)$|^remove member from role \(pim activation\)$|pim activation/i;
-  function privRoleChangeResult(auditRecords) {
+  /* privileged (1.279.0): optional { ids: {roleId: true}, names: {lowercase role name: true} } of the roles
+     Microsoft marks isPrivileged. A change to a role that is named and not on that list is left out. A change
+     whose role cannot be named is kept, because it cannot be shown to be harmless. */
+  function privRoleChangeResult(auditRecords, privileged) {
+    var hasPriv = !!(privileged && ((privileged.ids && Object.keys(privileged.ids).length) || (privileged.names && Object.keys(privileged.names).length)));
     var changes = (auditRecords || []).filter(function (r) {
       if (!r || typeof r !== 'object') return false;
-      return !PRIV_ROLE_ACTIVITY_EXCLUDE.test(r.activityDisplayName || '');
+      if (PRIV_ROLE_ACTIVITY_EXCLUDE.test(r.activityDisplayName || '')) return false;
+      if (!hasPriv) return true;
+      var rt = (r.targetResources || []).find(function (t) { return t && t.type === 'Role'; });
+      if (!rt || !(rt.displayName || rt.id)) return true;
+      return !!((privileged.ids && privileged.ids[rt.id]) || (privileged.names && rt.displayName && privileged.names[String(rt.displayName).toLowerCase()]));
     }).map(function (r) {
       var actor = '';
       if (r.initiatedBy) {
@@ -481,10 +489,13 @@
      unfiltered queue must not silently score resolved incidents as open
      ones. */
   function incidentTriageResult(incidents, triageDays, nowMs) {
-    var active = (incidents || []).filter(function (i) { return i && i.status === 'active'; });
+    /* 1.279.0: an incident someone has picked up (inProgress) is still open and counts. Only one nobody
+       has picked up (active) can be overdue for triage; one being worked is not waiting. */
+    var active = (incidents || []).filter(function (i) { return i && (i.status === 'active' || i.status === 'inProgress'); });
     var highOpen = active.filter(function (i) { return i.severity === 'high'; });
     var overdueMs = (typeof triageDays === 'number' && triageDays >= 0 ? triageDays : 5) * 86400000;
     var overdue = highOpen.filter(function (i) {
+      if (i.status === 'inProgress') return false;
       var created = Date.parse(i.createdDateTime || '');
       /* An unparseable createdDateTime is NOT counted as overdue. We
          cannot tell how old it is, and inventing a fail from missing
@@ -1950,8 +1961,8 @@
     var denom = onboarded + unprotected;
     /* No onboarded device and nothing discovered: Defender for Endpoint
        is licensed but nothing is measured. Not a pass, and not proof of a gap either (the
-       tenant may have no devices, or use another product), so Review rather than Fail (1.274.0). */
-    if (!denom) return { onboarded: 0, unprotected: 0, inactive: 0, coveragePct: null, result: 'review' };
+       tenant may have no devices, or use another product), so Manual: nothing to assess, no risk proposed (1.279.0). */
+    if (!denom) return { onboarded: 0, unprotected: 0, inactive: 0, coveragePct: null, result: 'manual' };
     var healthy = Math.max(0, onboarded - inactive);
     var pct = Math.floor(healthy / denom * 1000) / 10;
     var floor = typeof reviewPct === 'number' ? reviewPct : 90;
@@ -18815,7 +18826,7 @@
      the help desk, the route attackers impersonate staff to use. */
   function ssprRegistrationResult(rows, reviewPct) {
     var users = (rows || []).filter(function (r) { return r.userType !== 'guest'; });
-    if (!users.length) return { result: 'manual', note: 'The Microsoft authentication methods registration report is empty, so MFA registration cannot be measured yet. This is normal on a new tenant or just after a licence change, and the report can take a day or more to fill in. Rescan later; verify in Entra ID, Authentication methods, User registration details.' };
+    if (!users.length) return { result: 'manual', note: 'The Microsoft authentication methods registration report is empty, so self-service password reset readiness cannot be measured yet. This is normal on a new tenant or just after a licence change, and the report can take a day or more to fill in. Rescan later; verify in Entra ID, Authentication methods, User registration details.' };
     var enabled = users.filter(function (r) { return r.isSsprEnabled; });
     if (!enabled.length) return { result: 'review', enabled: 0, note: 'Self-service password reset is not turned on for anyone, so every reset goes through the help desk. Make sure the help desk verifies identity before resetting a password or MFA method, or turn SSPR on.' };
     var ready = enabled.filter(function (r) { return r.isSsprCapable || r.isSsprRegistered; }).length;
@@ -18840,7 +18851,7 @@
     /* 1.265.0: Security defaults requires MFA for everyone and cannot exclude
        an emergency account, so the honest answer is a review, not "nothing
        to check". */
-    if ((!mfaPolicies || !mfaPolicies.length) && securityDefaultsOn === true) return { result: 'review', accounts: [], note: 'Security defaults is on. It requires MFA for every account and cannot exclude an emergency access account, so confirm yours are protected with a passkey (FIDO2) or certificate, or move to Conditional Access (Entra ID P1) so they can be excluded.' };
+    if ((!mfaPolicies || !mfaPolicies.length) && securityDefaultsOn === true) return { result: 'review', accounts: [], note: 'Not assessed: Security defaults is on, so there are no Conditional Access policies to read exclusions from. Security defaults requires MFA for every account and cannot exclude an emergency access account, so confirm yours are protected with a passkey (FIDO2) or certificate, or move to Conditional Access (Entra ID P1) so they can be excluded.' };
     if (!mfaPolicies || !mfaPolicies.length) return { result: 'manual', accounts: [], note: 'No enabled Conditional Access policy requires MFA for all users, so there is nothing for an emergency access account to be excluded from. Record your emergency access accounts and how they are protected.' };
     var gm = groupMembers || {};
     function excluded(p, id) {
