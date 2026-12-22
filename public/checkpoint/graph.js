@@ -1821,9 +1821,10 @@ window.Graph = (function () {
       } catch (eUr) { set('update-rings', 'manual', 'Windows update settings not readable: ' + eUr.message); }
       try {
         var enrolCfgs = await gAll('/deviceManagement/deviceEnrollmentConfigurations');
-        var apProfiles = await gAll('/deviceManagement/windowsAutopilotDeploymentProfiles');
+        var apProfiles = null; /* Autopilot profiles are beta-only; a failed read leaves the restrictions to decide. */
+        try { apProfiles = await gAll(GRAPH_BETA + '/deviceManagement/windowsAutopilotDeploymentProfiles'); } catch (eAp) { apProfiles = null; }
         var enr = window.CheckpointLib.enrolmentResult(enrolCfgs, apProfiles, fleetEmpty ? 0 : 1);
-        raw['enrol-restrict'] = { configs: enrolCfgs.length, autopilot: apProfiles.length };
+        raw['enrol-restrict'] = { configs: enrolCfgs.length, autopilot: apProfiles ? apProfiles.length : null };
         set('enrol-restrict', enr.result, enr.note);
       } catch (eEn) { set('enrol-restrict', 'manual', 'Enrolment restrictions not readable (needs the DeviceManagementServiceConfig.Read.All permission): ' + eEn.message); }
     }

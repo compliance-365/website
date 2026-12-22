@@ -861,6 +861,59 @@ function updateRingsResult(configs, featureProfiles, deviceCount) {
   return { result: 'review', note: 'No Windows update ring' + (Array.isArray(featureProfiles) ? ' or feature update profile' : ' exists (feature update profiles could not be read)') + ' exists in Intune, so Windows devices are updating on Microsoft defaults only. Add an update ring (Intune, Devices, Windows updates), or record how Windows updates are managed.' };
 }
 function enrolmentResult(enrolConfigs, autopilotProfiles, deviceCount) {
+  if (!Array.isArray(enrolConfigs)) return { result: 'manual', note: 'Enrolment restrictions could not be read. Check Intune, Devices, Enrollment.' };
+  /* Autopilot profiles are beta-only in Graph. autopilotProfiles is null when that read failed. */
+  var autop = Array.isArray(autopilotProfiles) ? autopilotProfiles : [];
+  var restrictions = enrolConfigs.filter(function (c) { return c && /PlatformRestriction/i.test(String(c['@odata.type'] || '')); });
+  /* The built-in default has priority 0; any restriction a person added has a higher number. */
+  var custom = restrictions.filter(function (c) { return Number(c.priority) > 0; });
+  if (custom.length || autop.length) {
+    return { result: 'pass', note: custom.length + ' custom enrolment restriction(s) and ' + (Array.isArray(autopilotProfiles) ? autop.length + ' Windows Autopilot profile(s)' : 'Autopilot profiles not readable') + ' are configured, so enrolment is controlled rather than left on defaults' };
+  }
+  if (!deviceCount) return { result: 'manual', note: 'Not assessed: only the default enrolment restrictions exist, and no devices are enrolled in Intune yet. Set restrictions (Intune, Devices, Enrollment) before enrolling devices.' };
+  return { result: 'review', note: 'Only the default enrolment restrictions exist and there is no Autopilot profile, so any device type, including personal ones, can enrol. Add restrictions or an Autopilot profile (Intune, Devices, Enrollment), or record why defaults are acceptable.' };
+}
+function pimPolicyResult(assignments) {
+  var PRIV = {
+    '62e90394-69f5-4237-9190-012177145e10': 'Global Administrator', 'e8611ab8-c189-46e8-94e1-60213ab1f814': 'Privileged Role Administrator',
+    '194ae4cb-b126-40b2-bd5b-6091b380977d': 'Security Administrator', '29232cdf-9323-42fd-ade2-1d097af3e4de': 'Exchange Administrator',
+    'f28a1f50-f6e7-4571-818b-6a12f2af6b6c': 'SharePoint Administrator', 'fe930be7-5e62-47db-91af-98c3a49a38b1': 'User Administrator',
+    'b1be1c3e-b65d-4f19-8427-f6fa0d97feb9': 'Conditional Access Administrator', '3a2c62db-5318-420d-8d74-23affee5d9d5': 'Intune Administrator'
+  };
+  if (!Array.isArray(assignments)) return { result: 'manual', note: 'PIM role settings could not be read. Check Entra ID, Privileged Identity Management, Roles, Role settings.' };
+  var hours = function (d) {
+    var m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(String(d || ''));
+    return m ? (Number(m[1] || 0) * 24 + Number(m[2] || 0) + Number(m[3] || 0) / 60) : null;
+  };
+  var seen = 0, noMfa = [], long = [];
+  assignments.forEach(function (a) {
+    var role = a && PRIV[String(a.roleDefinitionId || '').toLowerCase()];
+    var rules = a && a.policy && a.policy.rules;
+    if (!role || !Array.isArray(rules)) return;
+    seen++;
+    var en = rules.filter(function (r) { return r && r.id === 'Enablement_EndUser_Assignment'; })[0];
+    var ex = rules.filter(function (r) { return r && r.id === 'Expiration_EndUser_Assignment'; })[0];
+    if (!en || (en.enabledRules || []).indexOf('MultiFactorAuthentication') === -1) noMfa.push(role);
+    var h = ex ? hours(ex.maximumDuration) : null;
+    if (h === null || h > 8) long.push(role);
+  });
+  if (!seen) return { result: 'manual', note: 'No role settings were returned for the privileged Entra roles, so activation rules cannot be assessed.' };
+  if (!noMfa.length && !long.length) return { result: 'pass', note: seen + ' privileged role(s) require MFA to activate and limit activation to 8 hours or less' };
+  return { result: 'review', note: 'Of ' + seen + ' privileged role(s): ' + (noMfa.length ? noMfa.length + ' do not require MFA on activation (' + noMfa.slice(0, 3).join(', ') + ')' : 'all require MFA on activation') + '; ' + (long.length ? long.length + ' allow activation longer than 8 hours or have no stated limit' : 'all limit activation to 8 hours or less') + '. Review the role settings in Entra ID, Privileged Identity Management.' };
+}
+
+function updateRingsResult(configs, featureProfiles, deviceCount) {
+  if (!Array.isArray(configs)) return { result: 'manual', note: 'Windows update settings could not be read. Check Intune, Devices, Windows updates.' };
+  /* Feature update profiles are beta-only in Graph. featureProfiles is null when that read failed. */
+  var feat = Array.isArray(featureProfiles) ? featureProfiles : [];
+  var rings = configs.filter(function (c) { return c && /windowsUpdateForBusinessConfiguration/i.test(String(c['@odata.type'] || '')); });
+  if (rings.length || feat.length) {
+    return { result: 'pass', note: rings.length + ' Windows update ring(s) and ' + (Array.isArray(featureProfiles) ? feat.length + ' feature update profile(s)' : 'feature update profiles not readable') + ' are configured in Intune, so Windows devices have a managed update schedule' };
+  }
+  if (!deviceCount) return { result: 'manual', note: 'Not assessed: no Windows update rings exist, and no devices are enrolled in Intune for them to apply to. Add update rings (Intune, Devices, Windows updates) before the first device is enrolled.' };
+  return { result: 'review', note: 'No Windows update ring' + (Array.isArray(featureProfiles) ? ' or feature update profile' : ' exists (feature update profiles could not be read)') + ' exists in Intune, so Windows devices are updating on Microsoft defaults only. Add an update ring (Intune, Devices, Windows updates), or record how Windows updates are managed.' };
+}
+function enrolmentResult(enrolConfigs, autopilotProfiles, deviceCount) {
   if (!Array.isArray(enrolConfigs) || !Array.isArray(autopilotProfiles)) return { result: 'manual', note: 'Enrolment restrictions could not be read. Check Intune, Devices, Enrollment.' };
   var restrictions = enrolConfigs.filter(function (c) { return c && /PlatformRestriction/i.test(String(c['@odata.type'] || '')); });
   /* The built-in default has priority 0; any restriction a person added has a higher number. */
@@ -1404,7 +1457,8 @@ async function runPostureChecks(g, gAll, settings) {
   } catch (e) { set('update-rings', 'manual', (notAvailable(e) ? 'Windows update settings are not available (needs Intune): ' : 'Windows update settings not readable: ') + e.message); }
   try {
     const enrolCfgs = await gAll('/deviceManagement/deviceEnrollmentConfigurations');
-    const apProfiles = await gAll('/deviceManagement/windowsAutopilotDeploymentProfiles');
+    let apProfiles = null;
+    try { apProfiles = await gAll('https://graph.microsoft.com/beta/deviceManagement/windowsAutopilotDeploymentProfiles'); } catch (eAp) { apProfiles = null; }
     const enr = enrolmentResult(enrolCfgs, apProfiles, fleetEmpty ? 0 : 1);
     set('enrol-restrict', enr.result, enr.note);
   } catch (e) { set('enrol-restrict', 'manual', (notAvailable(e) ? 'Enrolment restrictions are not available (needs Intune and the DeviceManagementServiceConfig.Read.All permission): ' : 'Enrolment restrictions not readable: ') + e.message); }

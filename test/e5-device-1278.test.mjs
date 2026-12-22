@@ -23,6 +23,9 @@ for (const [name, impl] of [['lib', lib], ['monitor', monitor]]) {
     const def = { '@odata.type': '#microsoft.graph.deviceEnrollmentPlatformRestrictionsConfiguration', priority: 0 };
     const custom = { '@odata.type': '#microsoft.graph.deviceEnrollmentPlatformRestrictionConfiguration', priority: 1 };
     assert.equal(impl.enrolmentResult(null, [], 3).result, 'manual');
+    // Autopilot profiles are beta-only: a failed read (null) must not break the check.
+    assert.equal(impl.enrolmentResult([def], null, 3).result, 'review');
+    assert.equal(impl.enrolmentResult([def, custom], null, 3).result, 'pass');
     assert.equal(impl.enrolmentResult([def], [], 3).result, 'review');
     assert.equal(impl.enrolmentResult([def, custom], [], 3).result, 'pass');
     assert.equal(impl.enrolmentResult([def], [{ id: 'ap1' }], 3).result, 'pass');

@@ -1422,12 +1422,14 @@
     return { result: 'review', note: 'No Windows update ring' + (Array.isArray(featureProfiles) ? ' or feature update profile' : ' exists (feature update profiles could not be read)') + ' exists in Intune, so Windows devices are updating on Microsoft defaults only. Add an update ring (Intune, Devices, Windows updates), or record how Windows updates are managed.' };
   }
   function enrolmentResult(enrolConfigs, autopilotProfiles, deviceCount) {
-    if (!Array.isArray(enrolConfigs) || !Array.isArray(autopilotProfiles)) return { result: 'manual', note: 'Enrolment restrictions could not be read. Check Intune, Devices, Enrollment.' };
+    if (!Array.isArray(enrolConfigs)) return { result: 'manual', note: 'Enrolment restrictions could not be read. Check Intune, Devices, Enrollment.' };
+    /* Autopilot profiles are beta-only in Graph. autopilotProfiles is null when that read failed. */
+    var autop = Array.isArray(autopilotProfiles) ? autopilotProfiles : [];
     var restrictions = enrolConfigs.filter(function (c) { return c && /PlatformRestriction/i.test(String(c['@odata.type'] || '')); });
     /* The built-in default has priority 0; any restriction a person added has a higher number. */
     var custom = restrictions.filter(function (c) { return Number(c.priority) > 0; });
-    if (custom.length || autopilotProfiles.length) {
-      return { result: 'pass', note: custom.length + ' custom enrolment restriction(s) and ' + autopilotProfiles.length + ' Windows Autopilot profile(s) are configured, so enrolment is controlled rather than left on defaults' };
+    if (custom.length || autop.length) {
+      return { result: 'pass', note: custom.length + ' custom enrolment restriction(s) and ' + (Array.isArray(autopilotProfiles) ? autop.length + ' Windows Autopilot profile(s)' : 'Autopilot profiles not readable') + ' are configured, so enrolment is controlled rather than left on defaults' };
     }
     if (!deviceCount) return { result: 'manual', note: 'Not assessed: only the default enrolment restrictions exist, and no devices are enrolled in Intune yet. Set restrictions (Intune, Devices, Enrollment) before enrolling devices.' };
     return { result: 'review', note: 'Only the default enrolment restrictions exist and there is no Autopilot profile, so any device type, including personal ones, can enrol. Add restrictions or an Autopilot profile (Intune, Devices, Enrollment), or record why defaults are acceptable.' };
