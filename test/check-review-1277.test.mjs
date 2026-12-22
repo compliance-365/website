@@ -9,8 +9,10 @@ test('both Microsoft tenant IDs mark an app as Microsoft-owned, in the scan and 
     const s = read(f);
     assert.ok(s.includes("'f8cdef31-a31e-4b4a-93e4-5f571e91255a'"), f);
     assert.ok(s.includes("'72f988bf-86f1-41af-91ab-2d7cd011db47'"), f);
-    // Seen live on 22 Dec 2026: Graph Explorer (verified publisher Microsoft Corporation) is owned by this tenant.
-    assert.ok(s.includes("'cdc5aeea-15c5-4db6-b079-fcadd2505dc2'"), f);
+    // Seen live: Graph Explorer is owned by cdc5aeea-..., which Microsoft does not document. That
+    // tenant is NOT trusted as a whole; only Graph Explorer's exact app ID is.
+    assert.ok(!/MS_TENANTS = \[[^\]]*cdc5aeea/.test(s), f + ' must not trust the undocumented tenant');
+    assert.ok(s.includes("MS_APP_IDS = ['de8bc8b5-d9f9-48b1-a8ad-b748da725064']"), f);
     assert.ok(/MS_TENANTS\.indexOf\(/.test(s), f + ' matches by tenant ID only');
   }
 });

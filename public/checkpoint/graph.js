@@ -1329,13 +1329,14 @@ window.Graph = (function () {
          batch $filter query (and its ConsistencyLevel header
          requirements) to get wrong. A failed lookup is skipped, never
          invented: an unresolved app shows its id, not a guessed name. */
-      var appNames = {}, appOwners = {}, ownClientIds = {};
+      var appNames = {}, appOwners = {}, ownClientIds = {}, appIdOf = {};
       var riskyClientIds = riskyGrants.map(function (g2) { return g2.clientId; })
         .filter(function (id, i, arr) { return id && arr.indexOf(id) === i; });
       for (var ci = 0; ci < riskyClientIds.length; ci++) {
         try {
           var sp = await g('/servicePrincipals/' + riskyClientIds[ci] + '?$select=id,appId,displayName,verifiedPublisher,appOwnerOrganizationId');
           appOwners[riskyClientIds[ci]] = sp && sp.appOwnerOrganizationId;
+          appIdOf[riskyClientIds[ci]] = sp && sp.appId ? String(sp.appId).toLowerCase() : '';
           if (sp && sp.appId && CONFIG.clientId && String(sp.appId).toLowerCase() === String(CONFIG.clientId).toLowerCase()) ownClientIds[riskyClientIds[ci]] = true;
           var desc = window.CheckpointLib.describeServicePrincipal(sp);
           if (desc) appNames[riskyClientIds[ci]] = desc;
@@ -1344,9 +1345,13 @@ window.Graph = (function () {
       /* 1.276.0: apps owned by Microsoft itself (Graph Explorer, SharePoint Online Web Client
          Extensibility and so on) are not third-party risk. They are left out of the Fail count
          and mentioned separately. */
-      var MS_TENANTS = ['f8cdef31-a31e-4b4a-93e4-5f571e91255a', '72f988bf-86f1-41af-91ab-2d7cd011db47', 'cdc5aeea-15c5-4db6-b079-fcadd2505dc2'];
+      var MS_TENANTS = ['f8cdef31-a31e-4b4a-93e4-5f571e91255a', '72f988bf-86f1-41af-91ab-2d7cd011db47'];
+      /* Exact Microsoft app IDs (from Microsoft's first-party apps page) whose owner tenant is not
+         one of the two documented ones. Graph Explorer reads as owned by cdc5aeea-... in a live
+         tenant, a tenant Microsoft does not document, so that tenant is NOT trusted as a whole. */
+      var MS_APP_IDS = ['de8bc8b5-d9f9-48b1-a8ad-b748da725064'];
       var msClientIds = {};
-      Object.keys(appOwners).forEach(function (cid) { if (MS_TENANTS.indexOf(String(appOwners[cid]).toLowerCase()) !== -1) msClientIds[cid] = true; });
+      Object.keys(appOwners).forEach(function (cid) { if (MS_TENANTS.indexOf(String(appOwners[cid]).toLowerCase()) !== -1 || MS_APP_IDS.indexOf(appIdOf[cid]) !== -1) msClientIds[cid] = true; });
       var msGrantCount = riskyGrants.filter(function (g2) { return msClientIds[g2.clientId]; }).length;
       riskyGrants = riskyGrants.filter(function (g2) { return !msClientIds[g2.clientId]; });
       /* 1.278.0: Checkpoint's own admin-consented grants are listed separately (scopes and write
@@ -2832,7 +2837,7 @@ window.Graph = (function () {
      failed return no rows, and mergeDiscoveredAssets() only marks an
      asset missing when its OWN source was read successfully.
      All reads, no writes; nothing here needs a new permission. */
-  var MICROSOFT_TENANT_IDS = ['f8cdef31-a31e-4b4a-93e4-5f571e91255a', '72f988bf-86f1-41af-91ab-2d7cd011db47', 'cdc5aeea-15c5-4db6-b079-fcadd2505dc2'];
+  var MICROSOFT_TENANT_IDS = ['f8cdef31-a31e-4b4a-93e4-5f571e91255a', '72f988bf-86f1-41af-91ab-2d7cd011db47'];
   async function discoverAssets() {
     var items = [], errors = {};
     try {
