@@ -741,6 +741,9 @@ window.CHECK_DEFS = [
   { id: 'ca-location', area: 'Identity', label: 'Conditional Access uses named or trusted locations', tpl: null, scored: true, requiresCapability: 'conditionalAccess' },
   { id: 'auth-methods', area: 'Identity', label: 'Strong sign-in methods on, text and voice codes off', tpl: 'auth-methods', scored: true },
   { id: 'user-consent', area: 'Identity', label: 'Users cannot approve risky apps themselves', tpl: 'user-consent', scored: true },
+  { id: 'app-creation', area: 'Identity', label: 'Ordinary users cannot register apps or create tenants', tpl: null, scored: true },
+  { id: 'admin-consent-flow', area: 'Identity', label: 'Admin consent request workflow on, with reviewers', tpl: null, scored: true },
+  { id: 'security-contacts', area: 'Governance', label: 'Technical and security contacts set', tpl: null, scored: true },
   { id: 'xtenant-policy', area: 'Identity', label: 'Cross-tenant access settings reviewed', tpl: null, scored: true },
   { id: 'external-collab', area: 'Identity', label: 'Guest access limited and invitations restricted', tpl: 'external-collab', scored: true },
   { id: 'admins',     area: 'Identity', label: 'Global admin count within threshold',          tpl: 'admins',    scored: true },
@@ -826,6 +829,7 @@ window.CHECK_DEFS = [
   { id: 'app-credentials', area: 'Apps & Data', label: 'No app secret or certificate about to expire', tpl: 'app-credentials', scored: true },
   /* Azure (1.205.0): only for a client who connects Azure in
      Integrations, like the AWS and GitHub collectors. */
+  { id: 'az-basics', area: 'Cloud (Azure)', label: 'Azure basics: Defender plans, public storage, open admin ports', tpl: null, scored: true, requiresCapability: 'azure' },
   { id: 'az-defender', area: 'Cloud (Azure)', label: 'Microsoft Defender for Cloud secure score', tpl: 'az-defender', scored: true, requiresCapability: 'azure' },
   /* Monitoring (2) */
   { id: 'logging',    area: 'Monitoring', label: 'Unified audit logging enabled',              tpl: null,        scored: true, requiresCapability: 'secureScore' },
@@ -1431,6 +1435,10 @@ window.CHECK_CONTROLS = {
   'user-consent': ['A.5.15', 'A.8.2'],
   'external-collab': ['A.5.19', 'A.5.15'],
   'xtenant-policy': ['A.5.19'],
+  'app-creation': ['A.5.15'],
+  'admin-consent-flow': ['A.5.19', 'A.5.15'],
+  'security-contacts': ['A.5.24'],
+  'az-basics': ['A.8.9', 'A.8.20'],
   /* Email authentication is information transfer (A.5.14), not network
      security: A.8.20 was mapped here until 1.246.0, so two passing email
      checks suggested A.8.20 Implemented (MineGuard, 6 Dec 2026). */
@@ -1454,6 +1462,9 @@ window.CHECK_CONTROLS = {
   'device-config': ['A.8.9'],
   'compliance-policy': ['A.8.1'],
   'patch': ['A.8.8'],
+  'patch-apps': ['A.8.8'],
+  'patch-os': ['A.8.8'],
+  'asr': ['A.8.7'],
   'wdac': ['A.8.7', 'A.8.19'],
   'macro': ['A.8.7'],
   'riskyapps': ['A.5.21', 'A.8.3'],
@@ -1553,6 +1564,9 @@ window.CHECK_CONTROLS = {
   'gh-change-sample': ['A.8.32'],
   'sod': ['A.5.3']
 };
+/* 1.280.0: checks that see only one setting of their control. A pass suggests "In progress" on the
+   SoA, never "Implemented", even when no other check speaks to that control. */
+window.CHECK_CONTROLS_PARTIAL = { 'app-creation': true, 'admin-consent-flow': true, 'security-contacts': true, 'az-basics': true, 'asr': true };
 
 /* Posture check id -> Essential Eight strategy code(s) it speaks to.
    Used only to build scan-time SUGGESTIONS (see runScan() in app.js) for

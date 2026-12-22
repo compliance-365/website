@@ -179,7 +179,7 @@ window.GUIDANCE = {
     evidence: "The exported Conditional Access policy set, the tenant's user-consent settings, an access-review record, and Checkpoint's own MFA/legacy-authentication/ca-device/ca-risk/oauth-consent scan results.",
     link: "https://entra.microsoft.com",
     path: "Identity → Protection → Conditional Access → Policies",
-    checks: ["mfa-all", "legacy", "ca-device", "ca-risk", "oauth-consent", "priv-role-changes", "aws-user-mfa", "risky-sp", "user-consent", "external-collab"]
+    checks: ["mfa-all", "legacy", "ca-device", "ca-risk", "oauth-consent", "priv-role-changes", "aws-user-mfa", "risky-sp", "user-consent", "external-collab", "admin-consent-flow", "app-creation"]
   },
   'A.5.16': {
     how: "Use Entra ID as the single identity source for every system that supports it — no local or shadow accounts — with one identity per person, deactivated promptly on departure. Keep guest accounts to a genuine business need and review them periodically, and where Entra ID Governance is licensed, automate joiner/leaver processing with Lifecycle Workflows rather than relying on someone remembering; Checkpoint's guest-count check flags guest drift and its lifecycle-workflows check confirms that automation is actually configured and enabled. Where the automation was never there or did not fire, dormant-accounts is the backstop: it reads per-account sign-in activity and lists ENABLED accounts nobody has used in your review window — the offboarding that was never started, rather than the one that was left half-finished. Break-glass accounts legitimately appear in that list, so record which of yours are deliberate.",
@@ -204,7 +204,7 @@ window.GUIDANCE = {
     how: "Keep a supplier risk register recording what data each supplier can access and their own security posture — Checkpoint's Supplier register is built for exactly this — and require a security review before onboarding any supplier that touches your data. Set a minimum security bar in the supplier contract itself, not just in your own process.",
     evidence: "The supplier risk register with data-access classification recorded, and a pre-onboarding security review for a sample supplier.",
     link: "https://purview.microsoft.com",
-    checks: ["supplier", "external-collab", "xtenant-policy"]
+    checks: ["supplier", "external-collab", "xtenant-policy", "admin-consent-flow"]
   },
   'A.5.20': {
     how: "Include specific security clauses in supplier agreements — data handling, breach notification timeframes, right-to-audit, subcontractor disclosure — rather than a generic confidentiality clause. Use a standard security schedule template so this doesn't get negotiated away deal by deal.",
@@ -234,7 +234,7 @@ window.GUIDANCE = {
     how: "Document an incident response plan covering roles, escalation, containment and notification obligations, and rehearse it at least once a year with a tabletop exercise. Keep the plan itself in a location that's still reachable if the primary tenant is compromised.",
     evidence: "The current incident response plan and a record of at least one rehearsal or tabletop exercise.",
     link: "https://security.microsoft.com",
-    checks: []
+    checks: ["security-contacts"]
   },
   'A.5.25': {
     how: "Triage security events consistently — Microsoft 365 Defender's incident queue is the natural home for this — with a documented severity scale so 'is this actually an incident' is answered the same way every time, not by whoever happens to notice first.",
@@ -502,19 +502,19 @@ window.GUIDANCE = {
        blade deep link this one IS a documented, dedicated page of the
        Defender portal, not an internal SPA route. */
     link: "https://security.microsoft.com/securescore",
-    checks: ["wdac", "macro", "edr-coverage"]
+    checks: ["wdac", "macro", "edr-coverage", "asr"]
   },
   'A.8.8': {
     how: "Patch operating systems and applications on a defined cadence, tightened for anything internet-facing, using Intune update rings or your existing patch management tooling. Checkpoint's patch check reads your Secure Score signal for patch currency on every scan, so gaps here surface automatically.",
     evidence: "The Intune update-ring configuration, a patch compliance report, and Checkpoint's patch scan result.",
     link: "https://intune.microsoft.com",
-    checks: ["patch", "gh-dependabot", "az-defender", "update-rings"]
+    checks: ["patch", "gh-dependabot", "az-defender", "update-rings", "patch-apps", "patch-os"]
   },
   'A.8.9': {
     how: "Define and enforce secure configuration baselines for devices and key services — Intune security baselines are a fast way to apply Microsoft-recommended hardening across the fleet — and track configuration drift rather than assuming a one-time setup stays correct. Where AWS is in scope, AWS Config is the equivalent: it records resource configuration state so drift is detectable rather than assumed away.",
     evidence: "The Intune security baseline assignment and a compliance/drift report against it.",
     link: "https://intune.microsoft.com",
-    checks: ["device-config", "aws-config", "az-defender"]
+    checks: ["device-config", "aws-config", "az-defender", "az-basics"]
   },
   'A.8.10': {
     how: "Ensure information is actually deleted when it's no longer needed — Purview retention policies can auto-delete at the end of a retention period, and Intune can remotely wipe a device. Don't rely on 'we'll get to it eventually'; set an automated end state for data that has a defined lifecycle.",
@@ -580,7 +580,7 @@ window.GUIDANCE = {
     how: "Protect network boundaries and internal segments appropriate to your architecture — for a Microsoft 365-centric SME this is largely Conditional Access acting as the real network boundary (identity as the new perimeter), supplemented by Azure Network Security Groups for any Azure-hosted infrastructure. Where AWS is in scope, a security group exposing an administrative port (SSH, RDP, a database port) to the whole internet is exactly this control failing — Checkpoint's aws-sg-open check reads this directly.",
     evidence: "The Conditional Access policy set and, where applicable, Azure NSG configuration, plus Checkpoint's aws-sg-open scan result where AWS is in scope.",
     link: "https://entra.microsoft.com",
-    checks: ["aws-sg-open", "email-spf", "email-dmarc", "ca-location"]
+    checks: ["aws-sg-open", "email-spf", "email-dmarc", "ca-location", "az-basics"]
   },
   'A.8.21': {
     how: "Secure network services with appropriate authentication and encryption (no anonymous or unencrypted service access), and review exposed network services periodically for anything that shouldn't still be reachable. An AWS security group open to the internet on a database or remote-administration port is the same finding as an unsecured network service — Checkpoint's aws-sg-open check covers both A.8.20 and this control together.",

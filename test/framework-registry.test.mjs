@@ -620,7 +620,8 @@ describe('content packs — checks no pack maps', { skip: SKIP }, () => {
     // 21 -> 23 in 1.272.0 (dlp-policies, ediscovery).
     // 23 -> 25 in 1.278.0 (update-rings, enrol-restrict): not mapped into any premium pack yet.
     // 26 -> 27 in 1.279.0 (xtenant-policy): not mapped into any premium pack yet.
-    assert.equal(unmapped.length, 27, 'unmapped checks:\n  ' + unmapped.join('\n  '));
+    // 27 -> 31 in 1.280.0 (app-creation, admin-consent-flow, security-contacts, az-basics): not mapped into any premium pack yet.
+    assert.equal(unmapped.length, 31, 'unmapped checks:\n  ' + unmapped.join('\n  '));
   });
 });
 
@@ -711,14 +712,16 @@ describe('CHECK_DEFS — posture-check definitions', () => {
     // 89 -> 91 in 1.272.0 (dlp-policies, ediscovery).
     // 91 -> 94 in 1.278.0 (update-rings, enrol-restrict, pim-policy).
     // 94 -> 95 in 1.279.0 (xtenant-policy).
-    assert.equal(CHECK_DEFS.length, 95);
-    assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'azure').length, 1);
+    // 95 -> 99 in 1.280.0 (app-creation, admin-consent-flow, security-contacts, az-basics).
+    assert.equal(CHECK_DEFS.length, 99);
+    assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'azure').length, 2);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'aws').length, 10);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'github').length, 8);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresModule === 'iso42001').length, 2);
     // 70 -> 72 in 1.278.0 (update-rings, enrol-restrict).
     // 73 -> 74 in 1.279.0 (xtenant-policy).
-    assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability !== 'aws' && c.requiresCapability !== 'github' && c.requiresCapability !== 'azure' && !c.requiresModule).length, 74);
+    // 74 -> 77 in 1.280.0 (app-creation, admin-consent-flow, security-contacts).
+    assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability !== 'aws' && c.requiresCapability !== 'github' && c.requiresCapability !== 'azure' && !c.requiresModule).length, 77);
   });
 
   test('every AWS check id is namespaced, so it can never collide with a Microsoft check', () => {
