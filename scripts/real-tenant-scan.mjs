@@ -40,25 +40,50 @@ export function brokenChecks(results, notes, ids) {
   return out;
 }
 
+/* The one refusal we accept (Matt, 22 Dec 2026): Microsoft refuses the app-only eDiscovery
+   read, with the permission in the token, unless the app is also given a Purview role. We
+   chose not to give an unattended app that access. Only this exact answer (401 UnknownError
+   with no message, on the case list) is accepted. A missing permission ("Invalid scopes"),
+   any other status or wording, and every other check still count as broken. The eDiscovery
+   check in the signed-in browser scan is not affected. */
+const EDISCOVERY_REFUSAL = /^eDiscovery is not available \([^)]*\): Graph 401 on \/security\/cases\/ediscoveryCases: \{"error":\{"code":"UnknownError","message":"",/;
+
+export function splitAccepted(broken, permissions) {
+  const accepted = [];
+  const failed = [];
+  for (const b of broken) {
+    const ok = b.id === 'ediscovery' && (permissions || []).includes('eDiscovery.Read.All') && EDISCOVERY_REFUSAL.test(b.why);
+    (ok ? accepted : failed).push(b);
+  }
+  return { accepted, failed };
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const { getAppToken, graphClient } = require('../public/checkpoint/azure/lib/graph');
   const monitor = require('../public/checkpoint/azure/PostureMonitor/index.js').__test;
   const appToken = await getAppToken();
   /* Which app this is and which application permissions its token actually carries, so a 403
      can be traced to the right fix. App ID and permission names only; the token is never printed. */
+  let permissions = [];
   try {
     const claims = JSON.parse(Buffer.from(String(appToken).split('.')[1], 'base64url').toString('utf8'));
-    console.log('Test app name: ' + claims.app_displayname + '\nApp ID: ' + claims.appid + '\nApplication permissions in its token: ' + ((claims.roles || []).slice().sort().join(', ') || 'none') + '\n');
+    permissions = (claims.roles || []).slice().sort();
+    console.log('Test app name: ' + claims.app_displayname + '\nApp ID: ' + claims.appid + '\nApplication permissions in its token: ' + (permissions.join(', ') || 'none') + '\n');
   } catch (e) { console.log('Could not read the permissions from the token.'); }
   const { g, gAll } = graphClient(appToken);
   const { results, notes } = await monitor.runPostureChecks(g, gAll, {});
   const ids = monitor.SCORED_CHECK_IDS.filter((id) => !monitor.REGISTER_CHECK_IDS.includes(id));
-  const broken = brokenChecks(results, notes, ids);
+  const { accepted, failed: broken } = splitAccepted(brokenChecks(results, notes, ids), permissions);
   const counts = {};
   Object.values(results).forEach((r) => { counts[r] = (counts[r] || 0) + 1; });
   const lines = ['## Real-tenant posture scan', '', 'Results: ' + Object.entries(counts).map(([k, v]) => v + ' ' + k).join(', '), ''];
   if (broken.length) lines.push('### Checks that broke', '', ...broken.map((b) => '- `' + b.id + '`: ' + String(b.why).replace(/\n/g, ' ')));
-  else lines.push('Every check returned a result without an error.');
+  else if (!accepted.length) lines.push('Every check returned a result without an error.');
+  else lines.push('Every other check returned a result without an error.');
+  if (accepted.length) {
+    lines.push('', '### Accepted refusal: NOT tested on the live tenant', '', ...accepted.map((b) => '- `' + b.id + '`: Microsoft refused the app-only read (401), as expected without a Purview role. This run does not prove the monitor\'s eDiscovery read.'));
+    console.log('::warning::eDiscovery was NOT tested on the live tenant: Microsoft refused the app-only read (accepted exception).');
+  }
   /* Every check with its result and a short note, so a live run shows what
      each one said. Emails and ids are masked: the repository's logs may be
      public. Shown in the log and step summary only, never in the issue. */

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { brokenChecks } from '../scripts/real-tenant-scan.mjs';
+import { brokenChecks, splitAccepted } from '../scripts/real-tenant-scan.mjs';
 
 test('a missing result or an error note is broken; a licence gap is not', () => {
   const b = brokenChecks(
@@ -70,4 +70,30 @@ test('the workflow is monthly, skips without secrets and opens one issue', () =>
   assert.match(wf, /if: env\.TENANT_ID == ''/);
   assert.match(wf, /gh issue list[^\n]*--state open/);
   assert.doesNotMatch(wf, /method: 'POST'/);
+});
+
+const EDISC = 'eDiscovery is not available (needs Microsoft Purview eDiscovery and the eDiscovery.Read.All permission): Graph 401 on /security/cases/ediscoveryCases: {"error":{"code":"UnknownError","message":"","innerError":{"date":"2026-12-22T10:31:08"}}}';
+const PERMS = ['User.Read.All', 'eDiscovery.Read.All'];
+
+test('the known eDiscovery refusal is accepted, and reported separately', () => {
+  const broken = brokenChecks({ ediscovery: 'manual' }, { ediscovery: EDISC }, ['ediscovery']);
+  const r = splitAccepted(broken, PERMS);
+  assert.deepEqual(r.accepted.map((x) => x.id), ['ediscovery']);
+  assert.deepEqual(r.failed, []);
+});
+
+test('anything else on eDiscovery, or on another check, still fails', () => {
+  const still = (id, why, perms = PERMS) => {
+    const r = splitAccepted([{ id, why }], perms);
+    assert.deepEqual(r.accepted, [], id + ' ' + why);
+    assert.equal(r.failed.length, 1);
+  };
+  still('ediscovery', EDISC, ['User.Read.All']);
+  still('ediscovery', EDISC.replace('"code":"UnknownError","message":""', '"code":"Unauthorized","message":"Invalid scopes. Scopes = []."'));
+  still('ediscovery', EDISC.replace('"message":""', '"message":"Token expired"'));
+  still('ediscovery', EDISC.replace('Graph 401', 'Graph 403'));
+  still('ediscovery', EDISC.replace('Graph 401', 'Graph 500'));
+  still('ediscovery', EDISC.replace('ediscoveryCases:', 'ediscoveryCases?$top=5:'));
+  still('ediscovery', 'no result');
+  still('privacy-srr', EDISC);
 });
