@@ -149,6 +149,6 @@ describe('the website sends leads', () => {
     const p = read('src/pages/privacy.astro');
     assert.match(p, /<strong>HubSpot:<\/strong> our customer relationship manager/);
     // Named among the overseas recipients in the cross-border section.
-    assert.match(p, /These providers include Anthropic, Apollo\.io, Google, HubSpot,/);
+    assert.match(p, /These providers include Anthropic, Apollo\.io, Cloudflare, Google, HubSpot,/);
   });
 });
