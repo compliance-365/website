@@ -47,6 +47,10 @@ describe('ai-impact', () => {
     assert.equal(Lib.aiImpactCheckResult([sys({ impactAssessmentStatus: 'In progress' })], today).result, 'review');
     assert.equal(Lib.aiImpactCheckResult([sys({ lastReviewed: '2025-10-01' })], today).result, 'review', 'a year after the last review');
     assert.equal(Lib.aiImpactCheckResult([sys({ impactAssessment: { nextDue: '2026-10-30' } })], today).result, 'review', 'the assessment\'s own next-due date');
+    // the interval is the organisation's document review setting, not a fixed year
+    assert.equal(Lib.aiImpactCheckResult([sys({ lastReviewed: '2026-02-01' })], today, 6).result, 'review', 'six months set: overdue');
+    assert.equal(Lib.aiImpactCheckResult([sys({ lastReviewed: '2026-02-01' })], today, 24).result, 'pass', 'two years set: current');
+    assert.equal(Lib.aiImpactCheckResult([sys({ lastReviewed: '2026-02-01' })], today, '').result, 'pass', 'unset reads as twelve months');
     const r = Lib.aiImpactCheckResult([sys({ name: 'Triage', riskTier: 'High', impactAssessmentStatus: 'Not started' }), sys({ impactAssessmentStatus: 'In progress' })], today);
     assert.equal(r.result, 'fail');
     assert.match(r.note, /1 high-risk AI system\(s\).*Triage\.$/);
@@ -60,7 +64,7 @@ describe('wiring', () => {
   });
   test('without the module they are hidden and outside the score', () => {
     assert.match(app, /if \(c\.requiresModule\) return !!\(st\.entitlements && st\.entitlements\[c\.requiresModule\]\);/);
-    assert.match(app, /out\['ai-impact'\] = aiOn \? L\.aiImpactCheckResult\(S\.aiSystems \|\| \[\], today\) : aiOff;/);
+    assert.match(app, /out\['ai-impact'\] = aiOn \? L\.aiImpactCheckResult\(S\.aiSystems \|\| \[\], today, S\.settings && S\.settings\.documentReviewMonths\) : aiOff;/);
     assert.match(app, /if \(!aiOn\) out\['ai-inventory'\] = aiOff;/);
     assert.equal(Lib.score([{ id: 'x', scored: true }], { lastResults: { x: 'manual' } }), 100, 'manual never counts against the score');
   });

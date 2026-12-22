@@ -621,7 +621,8 @@ describe('content packs — checks no pack maps', { skip: SKIP }, () => {
     // 23 -> 25 in 1.278.0 (update-rings, enrol-restrict): not mapped into any premium pack yet.
     // 26 -> 27 in 1.279.0 (xtenant-policy): not mapped into any premium pack yet.
     // 27 -> 31 in 1.280.0 (app-creation, admin-consent-flow, security-contacts, az-basics): not mapped into any premium pack yet.
-    assert.equal(unmapped.length, 31, 'unmapped checks:\n  ' + unmapped.join('\n  '));
+    // 31 -> 25 when ISO 42001 mapped (in part) dlp-policies, user-consent, admin-consent-flow, app-creation, risky-sp and ediscovery; xdr-incidents and incident-lessons were already mapped by the Privacy Act pack.
+    assert.equal(unmapped.length, 25, 'unmapped checks:\n  ' + unmapped.join('\n  '));
   });
 });
 
