@@ -9780,8 +9780,8 @@ function showModal(opts) {
       ' · ' + drift.compared + ' check' + (drift.compared === 1 ? '' : 's') + ' compared</p>';
     /* 1.275.0: say when the two scans ran on different Checkpoint versions, because a move can
        then come from a changed check rather than from the tenant. */
-    var verNote = (prev.v && curr.v && prev.v !== curr.v)
-      ? '<p class="drift-note">Checkpoint changed from ' + esc(prev.v) + ' to ' + esc(curr.v) + ' between these scans. Some moves below can come from a check that was improved, not from anything changed in your tenant. See What’s new.</p>'
+    var verNote = (curr.v && prev.v !== curr.v)
+      ? '<p class="drift-note">Checkpoint changed from ' + (prev.v ? esc(prev.v) : 'an earlier version') + ' to ' + esc(curr.v) + ' between these scans. Some moves below can come from a check that was improved, not from anything changed in your tenant. See What’s new.</p>'
       : '';
     body.innerHTML = caption + verNote + (parts ||
       '<p class="drift-none">Nothing moved. Every check answered the same way as it did on ' + esc(fmtDate(prev.date)) + '.</p>');

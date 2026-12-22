@@ -12,6 +12,18 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.276.0',
+    date: '2026-12-22',
+    entries: [
+      'Apps owned by Microsoft itself (such as Graph Explorer or SharePoint Online Web Client Extensibility) are no longer counted as risky third-party OAuth grants. They are mentioned in the note instead, so a Microsoft tool you tried does not turn the check into a Fail.',
+      'A Secure Score match made by name (data loss prevention, email forwarding and similar) can now show Review at worst, never Fail, because a name match is a weak signal. A check that matches an exact Secure Score control can still Fail.',
+      'The information security policy check only passes when the information security policy itself is approved, not just any one approved document.',
+      'Guest access and app consent show Manual when Microsoft does not return the setting, and Review when any staff member can invite guests or a custom consent policy is in use.',
+      'The scheduled Azure monitor no longer guesses patching, macros, application control, alerts and encryption from Secure Score. The signed-in scan answers those from Defender data, so the two no longer disagree and raise false drift alerts.',
+      'The changed-since-last-scan card also says so when the earlier scan was made on a version that did not record one.'
+    ]
+  },
+  {
     version: '1.275.0',
     date: '2026-12-22',
     entries: [
