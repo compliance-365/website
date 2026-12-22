@@ -1849,12 +1849,13 @@ window.Graph = (function () {
            any point in the lifecycle, not just at scan time. */
         var tri = window.CheckpointLib.incidentTriageResult(incidents, incidentTriageDays, Date.now());
         raw['xdr-incidents'] = { active: tri.active, highOpen: tri.highOpen, overdue: tri.overdue, unassigned: tri.unassigned, triageDays: incidentTriageDays };
+        var quietNoDevices = tri.active === 0 && fleetEmpty;
         var incidentNote = tri.active === 0
-          ? 'No active incidents in the Defender XDR queue'
+          ? 'No active incidents in the Defender XDR queue' + (quietNoDevices ? ', but no devices are enrolled in Intune for Defender to watch, so an empty queue proves little. Confirm Defender is switched on and covering your devices.' : '')
           : tri.active + ' active incident(s), ' + tri.highOpen + ' high severity' +
             (tri.overdue ? '; ' + tri.overdue + ' open beyond the ' + incidentTriageDays + '-day triage window' : '') +
             (tri.unassigned ? '; ' + tri.unassigned + ' high-severity unassigned' : '');
-        set('xdr-incidents', tri.result, incidentNote);
+        set('xdr-incidents', quietNoDevices && tri.result === 'pass' ? 'review' : tri.result, incidentNote);
       } catch (e) {
         set('xdr-incidents', 'review', 'Defender XDR incidents not readable: ' + e.message);
       }

@@ -41,3 +41,11 @@ test('device compliance policy check is Review when no devices are enrolled, Fai
 test('an area heading always shows its clear count', () => {
   assert.ok(read('app.js').includes('if (counts.green) summaryParts.push(counts.green'));
 });
+
+test('an empty incident queue with no enrolled devices is Review, not Pass, in the scan and the monitor', () => {
+  for (const f of ['graph.js', 'azure/PostureMonitor/index.js']) {
+    const s = read(f);
+    assert.ok(/quietNoDevices = (tri\.active|active\.length) === 0 && fleetEmpty/.test(s), f);
+    assert.ok(s.includes('an empty queue proves little'), f);
+  }
+});

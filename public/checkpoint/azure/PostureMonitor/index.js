@@ -1293,9 +1293,10 @@ async function runPostureChecks(g, gAll, settings) {
       return !isNaN(created) && (nowMs - created) > overdueMs;
     });
     const unassigned = highOpen.filter(i => !i.assignedTo);
-    set('xdr-incidents', overdue.length ? 'fail' : (unassigned.length ? 'review' : 'pass'),
+    const quietNoDevices = active.length === 0 && fleetEmpty;
+    set('xdr-incidents', overdue.length ? 'fail' : (unassigned.length || quietNoDevices ? 'review' : 'pass'),
       active.length === 0
-        ? 'No active incidents in the Defender XDR queue'
+        ? 'No active incidents in the Defender XDR queue' + (quietNoDevices ? ', but no devices are enrolled in Intune for Defender to watch, so an empty queue proves little. Confirm Defender is switched on and covering your devices.' : '')
         : active.length + ' active incident(s), ' + highOpen.length + ' high severity' +
           (overdue.length ? '; ' + overdue.length + ' open beyond the ' + incidentTriageDays + '-day triage window' : '') +
           (unassigned.length ? '; ' + unassigned.length + ' high-severity unassigned' : ''));

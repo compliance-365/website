@@ -19,6 +19,7 @@ window.CHECKPOINT_CHANGELOG = [
       '"Departed accounts fully offboarded" now shows Review when there are no disabled accounts, because an empty list does not show how leavers are handled. It no longer suggests Return of assets (A.5.11) as Implemented.',
       '"Compliance policies configured for the device fleet" shows Review, not Fail, when no devices are enrolled yet.',
       'The information security policy check now says the policy itself is approved.',
+      'An empty Defender incident queue shows Review, not Pass, when no devices are enrolled in Intune, because there is nothing for Defender to watch.',
       'Each area heading on the posture scan now always shows how many checks are clear.'
     ]
   },
