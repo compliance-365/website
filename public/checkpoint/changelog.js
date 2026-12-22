@@ -12,6 +12,20 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.275.0',
+    date: '2026-12-22',
+    entries: [
+      'Conditional Access checks are stricter about what a policy covers. "MFA for all users" shows Review when the policy covers only some apps, some locations, some platforms, or lets another control replace MFA. "Legacy authentication blocked" now needs a block that covers all users and all apps. "Phishing-resistant MFA for privileged roles" only passes when the authentication strength is provably phishing-resistant (passkeys, Windows Hello or certificates).',
+      'Fixed: users Microsoft marks as confirmed compromised are now counted, and fail the risky users check straight away. Before, only "at risk" users were counted.',
+      'Fixed: dormant accounts no longer counts accounts created in the last 90 days, and uses the newest of the three sign-in times, so a recent mobile or token sign-in is not missed.',
+      'Fixed: the privileged roles (PIM) check now counts only roles Microsoft marks as privileged, instead of every role assignment.',
+      'Changed: a Purview DLP policy now shows Review, not Pass, because Microsoft returns only the policy name and not whether it is enforced or only simulating. The note asks you to confirm it is turned on.',
+      'Defender for Identity now says plainly when the tenant has not been onboarded to it (open security.microsoft.com, Identities), or when Microsoft refused the read and the permission needs consent. An empty MFA registration report is described as Microsoft\'s report not having filled in yet, not as a fault.',
+      'The "changed since the previous scan" card now says when Checkpoint itself changed between the two scans, because some moves can then come from an improved check rather than your tenant.',
+      'A proposed risk built only from Review findings is rated one likelihood step lower than a Fail would be, so it is no longer Critical on a template\'s fixed numbers.'
+    ]
+  },
+  {
     version: '1.274.0',
     date: '2026-12-21',
     entries: [

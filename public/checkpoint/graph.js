@@ -684,6 +684,15 @@ window.Graph = (function () {
       if (!c || c.available) return;
       var wasRefused = c.status === 'noAccess' && !/not provisioned/i.test(String(c.error || ''));
       var notSetUp = /not provisioned|^Graph error 401/i.test(String(c.error || ''));
+      /* 1.275.0: Defender for Identity. Graph Explorer shows the real cause: a 403 "Tenant is not
+         onboarded" once the permission is accepted. A bare 401 with no message from Checkpoint
+         means the Defender service refused our token, most often a permission not consented on
+         the Checkpoint app. Say each plainly instead of the long two-cause text. */
+      var mdiNote = null;
+      if (p.key === 'defenderIdentity') {
+        if (/not onboarded/i.test(String(c.error || ''))) mdiNote = 'This tenant is licensed for Defender for Identity but has not been onboarded to it. Open security.microsoft.com, go to Identities, and complete the first sign-in. Sensors are installed on domain controllers, so a cloud-only tenant shows no sensors. The dependent check shows as Manual until then.';
+        else if (/^Graph error 401/i.test(String(c.error || ''))) mdiNote = 'Microsoft refused the Defender for Identity read with no message. Most often the SecurityIdentitiesHealth.Read.All permission is not consented on the Checkpoint app (Entra ID, App registrations, API permissions, Delegated, then Grant admin consent), then sign out and in. If it is consented, the tenant may not be onboarded to Defender for Identity yet (security.microsoft.com, Identities).';
+      }
       var adj = window.CheckpointLib.capabilityLicenceStatus(c.status, lastLicencePlans, p);
       if (adj === c.status) return;
       c.status = adj;
@@ -692,6 +701,7 @@ window.Graph = (function () {
       } else if (adj === 'notLicensed') {
         c.note = 'Not licensed: needs ' + p.licence + '. The dependent checks show as Manual and are left out of the score.';
       }
+      if (adj === 'notReady' && mdiNote) c.note = mdiNote;
     });
     var ordered = {};
     CAPABILITY_PROBES.forEach(function (p) { ordered[p.key] = out[p.key]; });
@@ -865,12 +875,12 @@ window.Graph = (function () {
     raw['mfa-all'] = raw['mfa-priv'] = raw['legacy'] = { conditionalAccessPolicies: policies };
 
     if (capabilities.conditionalAccess.available && !sdOver && (policies.length || results['mfa-all'] === undefined)) {
-      var mfaPolicy = enabled.find(function (p) {
+      var mfaPolicy = enabled.filter(function (p) {
         var grants = (p.grantControls && p.grantControls.builtInControls) || [];
         var users = (p.conditions && p.conditions.users && p.conditions.users.includeUsers) || [];
         var hasStrength = p.grantControls && p.grantControls.authenticationStrength;
         return (grants.indexOf('mfa') > -1 || hasStrength) && users.indexOf('All') > -1;
-      });
+      }).sort(function (a, b) { return window.CheckpointLib.caPolicyNarrowing(a).length - window.CheckpointLib.caPolicyNarrowing(b).length; })[0];
       if (!mfaPolicy) {
         set('mfa-all', 'fail', 'No enabled CA policy requires MFA for all users');
       } else {
@@ -879,7 +889,10 @@ window.Graph = (function () {
         var exGroups = (mfaCond.excludeGroups || []).length;
         var exRoles = (mfaCond.excludeRoles || []).length;
         var exTotal = exUsers + exGroups + exRoles;
-        if (exTotal > 0) {
+        var mfaNarrow = window.CheckpointLib.caPolicyNarrowing(mfaPolicy);
+        if (mfaNarrow.length) {
+          set('mfa-all', 'review', 'A policy requires MFA for all users, but it covers only part of sign-ins: ' + mfaNarrow.join(', ') + '. Check the policy covers every app and sign-in' + (exTotal > 0 ? '; ' + exTotal + ' principal(s)/group(s)/role(s) are also excluded' : ''));
+        } else if (exTotal > 0) {
           set('mfa-all', 'review', 'MFA required for All users, but ' + exTotal + ' principal(s)/group(s)/role(s) excluded — verify break-glass only');
         } else {
           set('mfa-all', 'pass', 'Tenant-wide MFA policy found with no exclusions');
@@ -889,6 +902,10 @@ window.Graph = (function () {
       var legacy = enabled.some(function (p) {
         var apps = (p.conditions && p.conditions.clientAppTypes) || [];
         var grants = (p.grantControls && p.grantControls.builtInControls) || [];
+        /* 1.274.0 follow-up: the block must cover all users and all apps, not one group or one app. */
+        var lgUsers = (p.conditions && p.conditions.users && p.conditions.users.includeUsers) || [];
+        var lgApps = (p.conditions && p.conditions.applications && p.conditions.applications.includeApplications) || [];
+        if (lgUsers.indexOf('All') === -1 || lgApps.indexOf('All') === -1) return false;
         return grants.indexOf('block') > -1 &&
           (apps.indexOf('exchangeActiveSync') > -1 || apps.indexOf('other') > -1);
       });
@@ -904,11 +921,16 @@ window.Graph = (function () {
       /* authenticationStrength = genuinely phishing-resistant; plain MFA on roles = review */
       var privStrong = enabled.some(function (p) {
         var roles = (p.conditions && p.conditions.users && p.conditions.users.includeRoles) || [];
-        return roles.length > 0 && p.grantControls && p.grantControls.authenticationStrength;
+        var st = p.grantControls && p.grantControls.authenticationStrength;
+        /* 1.274.0 follow-up: a strength only counts when it is provably phishing-resistant
+           (built-in id ending 0004, or every allowed method is passkey, Windows Hello or a certificate). */
+        var resistant = st && (/0004$/.test(String(st.id || '')) || (Array.isArray(st.allowedCombinations) && st.allowedCombinations.length > 0 &&
+          st.allowedCombinations.every(function (x) { return /fido2|windowsHelloForBusiness|x509CertificateMultiFactor/.test(x); })));
+        return roles.length > 0 && resistant;
       });
       set('mfa-priv', privStrong ? 'pass' : priv ? 'review' : 'fail',
-        privStrong ? 'Authentication-strength policy covers privileged roles'
-          : priv ? 'Privileged roles require MFA, but not a phishing-resistant method'
+        privStrong ? 'A phishing-resistant authentication-strength policy covers privileged roles'
+          : priv ? 'Privileged roles require MFA, but Checkpoint could not confirm a phishing-resistant method (passkey, Windows Hello or certificate)'
           : 'No CA policy targets privileged directory roles');
 
       /* ca-device mines the SAME policy array above for a signal nothing
@@ -1041,8 +1063,18 @@ window.Graph = (function () {
     } else {
       try {
         var PIM_PASS_THRESHOLD = maxPermanentPrivileged, PIM_REVIEW_THRESHOLD = maxPermanentPrivileged + 3;
-        var permInstances = await gAll('/roleManagement/directory/roleAssignmentScheduleInstances?$select=id,assignmentType');
-        var eligInstances = await gAll('/roleManagement/directory/roleEligibilityScheduleInstances?$select=id');
+        var permInstances = await gAll('/roleManagement/directory/roleAssignmentScheduleInstances?$select=id,assignmentType,roleDefinitionId');
+        var eligInstances = await gAll('/roleManagement/directory/roleEligibilityScheduleInstances?$select=id,roleDefinitionId');
+        /* 1.274.0 follow-up: count only roles Microsoft marks isPrivileged. Every role (Directory
+           Readers and so on) used to count. If the role list cannot be read, keep the old count. */
+        try {
+          var privRoleIds = {};
+          (await gAll('/roleManagement/directory/roleDefinitions?$select=id,isPrivileged')).forEach(function (d) { if (d && d.isPrivileged === true) privRoleIds[d.id] = true; });
+          if (Object.keys(privRoleIds).length) {
+            permInstances = permInstances.filter(function (i) { return privRoleIds[i.roleDefinitionId]; });
+            eligInstances = eligInstances.filter(function (i) { return privRoleIds[i.roleDefinitionId]; });
+          }
+        } catch (ePr) { /* unreadable role list: all roles, as before */ }
         raw['pim'] = { permanentAssignments: permInstances, eligibleAssignments: eligInstances };
         var permanentCount = permInstances.filter(function (i) { return i.assignmentType === 'Assigned'; }).length;
         var eligibleCount = eligInstances.length;
@@ -1141,10 +1173,12 @@ window.Graph = (function () {
     } else {
       try {
         var risky = await gAll("/identityProtection/riskyUsers?$filter=riskState eq 'atRisk'&$select=id,userDisplayName,riskLevel,riskState,riskLastUpdatedDateTime");
-        raw['riskyusers'] = { riskyUsers: risky };
-        var rn = risky.length;
-        set('riskyusers', rn === 0 ? 'pass' : rn <= riskyUsersReviewMax ? 'review' : 'fail',
-          rn + ' risky user(s) currently flagged and unresolved (review threshold: ' + riskyUsersReviewMax + ')');
+        /* 1.274.0 follow-up: a confirmed compromised user is worse than an at-risk one and was missed. */
+        var compromised = await gAll("/identityProtection/riskyUsers?$filter=riskState eq 'confirmedCompromised'&$select=id,userDisplayName,riskLevel,riskState,riskLastUpdatedDateTime");
+        raw['riskyusers'] = { riskyUsers: risky.concat(compromised) };
+        var rn = risky.length + compromised.length;
+        set('riskyusers', compromised.length ? 'fail' : rn === 0 ? 'pass' : rn <= riskyUsersReviewMax ? 'review' : 'fail',
+          rn + ' risky user(s) currently flagged and unresolved (review threshold: ' + riskyUsersReviewMax + ')' + (compromised.length ? '. ' + compromised.length + ' confirmed compromised: reset the password and revoke sessions now' : ''));
       } catch (e) {
         set('riskyusers', 'review', 'Identity Protection not licensed or not readable: ' + e.message);
       }
@@ -1509,7 +1543,8 @@ window.Graph = (function () {
       var matchKind = exactHits.length ? 'exact controlName' : 'best-effort substring';
       set(id, pct >= 85 ? 'pass' : pct >= 45 ? 'review' : 'fail',
         Math.round(pct) + '% on ' + hits.length + ' related Secure Score control' + (hits.length > 1 ? 's' : '') +
-        ' (' + matchKind + ' match on Secure Score control names — verify in portal)');
+        ' (' + matchKind + ' match on Secure Score control names — verify in portal)' +
+        (id === 'dlp' ? '. Secure Score scores specific recommended DLP policies, so this can differ from the Purview policy check, which reads which policies exist' : ''));
     }
     /* Advanced hunting runner. Returns the result rows, or throws —
        callers decide whether that means Manual or a fallback. */
@@ -2004,7 +2039,7 @@ window.Graph = (function () {
       set('dormant-accounts', 'manual', capabilities.signInActivity.note);
     } else {
       try {
-        var activityUsers = await gAll('/users?$select=id,displayName,userPrincipalName,accountEnabled,userType,signInActivity&$top=999');
+        var activityUsers = await gAll('/users?$select=id,displayName,userPrincipalName,accountEnabled,userType,createdDateTime,signInActivity&$top=999');
         var dorm = window.CheckpointLib.dormantAccountResult(activityUsers, dormantAccountDays, dormantAccountReviewMax, Date.now());
         raw['dormant-accounts'] = { enabled: dorm.enabled, dormant: dorm.dormant, never: dorm.never, guests: dorm.guests, accounts: dorm.accounts, dormantDays: dormantAccountDays };
         set('dormant-accounts', dorm.result,
@@ -2043,7 +2078,7 @@ window.Graph = (function () {
         raw['mfa-registration'] = { total: mfar.total, capable: mfar.capable, notCapable: mfar.notCapable, pct: mfar.pct, admins: mfar.admins, adminsNotCapable: mfar.adminsNotCapable, gaps: mfar.gaps };
         set('mfa-registration', mfar.result,
           mfar.result === 'manual'
-            ? 'The authentication methods registration report returned no users.'
+            ? 'The Microsoft authentication methods registration report is empty, so MFA registration cannot be measured yet. This is normal on a new tenant or just after a licence change, and the report can take a day or more to fill in. Rescan later; verify in Entra ID, Authentication methods, User registration details.'
             : mfar.pct + '% of ' + mfar.total + ' user(s) are MFA-capable (review floor ' + mfaCoverageReviewPct + '%)' +
               (mfar.adminsNotCapable
                 ? '. ' + mfar.adminsNotCapable + ' ADMINISTRATOR(S) cannot complete MFA: ' +
