@@ -46,7 +46,9 @@ export function probeAnswer(method, url) {
   if (u === '/oauth2PermissionGrants') return { value: [{ clientId: 'sp-x', resourceId: 'graph', scope: 'Mail.Read Files.Read.All offline_access', consentType: 'Principal' }] };
   if (/^\/servicePrincipals\/[^/]+$/.test(u)) return { id: 'sp-x', displayName: 'Free PDF Converter', verifiedPublisher: {} };
   if (u === '/admin/sharepoint/settings') return { sharingCapability: 'externalUserAndGuestSharing' };
-  if (u === '/security/secureScores') return { value: [{ currentScore: 41.5, maxScore: 78, createdDateTime: days(1), averageComparativeScores: [{ basis: 'AllTenants', averageScore: 38 }], controlScores: [{ controlName: 'MFARegistrationV2', score: 7, maxScore: 9 }, { controlName: 'BlockLegacyAuthentication', score: 0, maxScore: 8 }] }] };
+  /* Real Graph: controlScore has no maximum; it lives on the control profile (1.274.0). */
+  if (u === '/security/secureScoreControlProfiles') return { value: [{ id: 'MFARegistrationV2', maxScore: 9 }, { id: 'BlockLegacyAuthentication', maxScore: 8 }] };
+  if (u === '/security/secureScores') return { value: [{ currentScore: 41.5, maxScore: 78, createdDateTime: days(1), averageComparativeScores: [{ basis: 'AllTenants', averageScore: 38 }], controlScores: [{ controlName: 'MFARegistrationV2', score: 7 }, { controlName: 'BlockLegacyAuthentication', score: 0 }] }] };
   if (u === '/security/alerts_v2') return { value: [{ id: 'al1', severity: 'high', status: 'newAlert', createdDateTime: days(9), assignedTo: null, serviceSource: 'microsoftDefenderForEndpoint' }] };
   if (u === '/security/incidents') return { value: [{ id: 'in1', severity: 'medium', status: 'active', createdDateTime: days(12), assignedTo: null, classification: 'unknown' }] };
   if (u === '/identityGovernance/accessReviews/definitions') return { value: [] };

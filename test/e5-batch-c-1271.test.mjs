@@ -57,3 +57,20 @@ test('the new permissions are listed everywhere', () => {
     for (const f of ['azure/README.md', 'config.js', 'onboarding.html']) assert.match(readFileSync(new URL('../public/checkpoint/' + f, import.meta.url), 'utf8'), new RegExp(s.replace('.', '\\.')), s + ' in ' + f);
   }
 });
+
+test('app protection counts only assigned policies (1.274.0)', () => {
+  const on = { isAssigned: true }, off = { isAssigned: false };
+  assert.equal(lib.appProtectionResult([off], [off]).result, 'review');
+  assert.match(lib.appProtectionResult([off], [off]).note, /assigned to any users or groups/);
+  assert.equal(lib.appProtectionResult([on], [off]).result, 'review');
+  assert.equal(lib.appProtectionResult([on], [on]).result, 'pass');
+  assert.equal(lib.appProtectionResult([{}], [{}]).result, 'pass');
+});
+
+test('1.274.0: Manual checks are Not checked, not Clear', () => {
+  const app = readFileSync(new URL('../public/checkpoint/app.js', import.meta.url), 'utf8');
+  assert.match(app, /r === 'pass' \? 'green' : 'grey'/);
+  assert.match(app, /label: 'Not checked'/);
+  const graph = readFileSync(new URL('../public/checkpoint/graph.js', import.meta.url), 'utf8');
+  assert.match(graph, /set\('asr', 'manual', 'Defender secure configuration assessment could not be read/);
+});

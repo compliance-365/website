@@ -187,7 +187,7 @@ describe('in the browser', { skip: skipReason || false }, () => {
     await page.evaluate(() => window.App.runScan());
     await page.waitForSelector('#scanFixFirst .fix-row', { timeout: 15000 });
     await page.waitForSelector('#proposedWrap .prop-row', { timeout: 15000 });
-    assert.equal(await page.locator('#scanTiles .scan-tile').count(), 4);
+    assert.equal(await page.locator('#scanTiles .scan-tile').count(), 5);
     assert.equal(await page.locator('#scanFixFirst .fix-row').count(), 5);
     const groups = await page.locator('#proposedWrap .prop-row').count();
     assert.ok(groups > 0 && groups <= 15, 'grouped: ' + groups);
