@@ -3892,18 +3892,45 @@ window.SpStore = (function () {
     err.staleWindow = true; err.fields = clash;
     throw err;
   }
-  async function patchItem(k, itemId, fields, what) {
-    checkTextLimits(k, fields);
-    var base = rawBase[k + '|' + itemId];
-    var send = window.CheckpointLib.changedFields(base, fields);
-    if (!Object.keys(send).length) return;
-    await refuseStaleWrite(k, itemId, base, send, what || (fields && (fields.RefId || fields.Title)) || null);
-    await writeFields(k, itemId, send);
+  /* One write to a row at a time (1.281.0). SharePoint refuses a second
+     save to a row while the first is still landing ("The resource has
+     changed since the caller last read it", a 412). Two saves to one row
+     from this window did that (a document approval and the clause
+     automation, or a status click and a scan), so each row's saves now
+     wait their turn, and each works out what it has to send only once
+     the one before it has finished. */
+  var rowQueues = {};
+  function inRowQueue(key, fn) {
+    var prev = rowQueues[key] || Promise.resolve();
+    var run = prev.then(fn, fn);
+    var tail = run.then(function () {}, function () {});
+    rowQueues[key] = tail;
+    tail.then(function () { if (rowQueues[key] === tail) delete rowQueues[key]; });
+    return run;
   }
-  async function writeFields(k, itemId, send) {
-    await Graph.g('/sites/' + siteId + '/lists/' + lists[k] + '/items/' + itemId + '/fields', {
-      method: 'PATCH', body: send, scopes: CONFIG.scopesProvision
+  async function patchItem(k, itemId, fields, what) {
+    return inRowQueue(k + '|' + itemId, async function () {
+      checkTextLimits(k, fields);
+      var base = rawBase[k + '|' + itemId];
+      var send = window.CheckpointLib.changedFields(base, fields);
+      if (!Object.keys(send).length) return;
+      await refuseStaleWrite(k, itemId, base, send, what || (fields && (fields.RefId || fields.Title)) || null);
+      await writeFields(k, itemId, send);
     });
+  }
+  /* A 412 that still comes (another window or person saved in the same
+     second) is read again, checked against what this window changed, and
+     tried once more. If they changed the same field, the usual "changed
+     in another window" refusal is raised instead. */
+  async function writeFields(k, itemId, send, base, what) {
+    var url = '/sites/' + siteId + '/lists/' + lists[k] + '/items/' + itemId + '/fields';
+    try {
+      await Graph.g(url, { method: 'PATCH', body: send, scopes: CONFIG.scopesProvision });
+    } catch (e) {
+      if (!e || e.status !== 412) throw e;
+      await refuseStaleWrite(k, itemId, base || rawBase[k + '|' + itemId], send, what, 'saved');
+      await Graph.g(url, { method: 'PATCH', body: send, scopes: CONFIG.scopesProvision });
+    }
     rawBase[k + '|' + itemId] = Object.assign({}, rawBase[k + '|' + itemId] || {}, send);
   }
   /* What was last read from, or written to, SharePoint for a control or
@@ -3916,14 +3943,17 @@ window.SpStore = (function () {
     return { Status: c.st, Owner: c.own || '', LastVerified: c.verified || '', EvidenceUrl: c.evidenceUrl || '', VerifiedBy: c.verifiedBy || '', Requirements: JSON.stringify(c.reqs || {}) };
   }
   async function patchChanged(k, rec, fields) {
-    var send = window.CheckpointLib.changedFields(rowBase.get(rec), fields);
-    if (!Object.keys(send).length) return;
-    /* Checked against what this window last read for the row (rowBase),
-       in Checkpoint's own shape, not rawBase. */
-    await refuseStaleWrite(k, rec._sp, rowBase.get(rec), send, (rec.fw && rec.fw !== 'iso27001' ? rec.fw + ' ' : '') + (k === 'Clauses' ? 'Clause ' : '') + rec.id);
-    checkTextLimits(k, send);
-    await writeFields(k, rec._sp, send);
-    rowBase.set(rec, Object.assign({}, rowBase.get(rec) || {}, send));
+    return inRowQueue(k + '|' + rec._sp, async function () {
+      var send = window.CheckpointLib.changedFields(rowBase.get(rec), fields);
+      if (!Object.keys(send).length) return;
+      /* Checked against what this window last read for the row (rowBase),
+         in Checkpoint's own shape, not rawBase. */
+      var what = (rec.fw && rec.fw !== 'iso27001' ? rec.fw + ' ' : '') + (k === 'Clauses' ? 'Clause ' : '') + rec.id;
+      await refuseStaleWrite(k, rec._sp, rowBase.get(rec), send, what);
+      checkTextLimits(k, send);
+      await writeFields(k, rec._sp, send, rowBase.get(rec), what);
+      rowBase.set(rec, Object.assign({}, rowBase.get(rec) || {}, send));
+    });
   }
   /* Rows the load can reuse: set by a self-heal that read a whole list
      and changed nothing in it. Taken once, so a later load reads fresh. */

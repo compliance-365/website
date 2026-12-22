@@ -25890,7 +25890,9 @@ function showModal(opts) {
       }
       var prevSt = c.st;
       c.st = v;
-      try { await Store.updateControl(c); } catch (e) { warn(e); }
+      /* A save that fails is not logged as a change (1.281.0): the screen
+         goes back to what SharePoint holds. */
+      try { await Store.updateControl(c); } catch (e) { warn(e); c.st = prevSt; renderSoa(); refreshControlDrawer(key); return; }
       log('<b>' + c.id + '</b> ' + esc(c.t) + ' → ' + v + '.');
       audit('Control status changed', 'Control', key, prevSt, v);
       renderSoa(); renderDash();

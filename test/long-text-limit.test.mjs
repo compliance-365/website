@@ -37,9 +37,10 @@ test('values that fit, and multi-line columns, save as before', () => {
 
 test('every list save goes through the check', () => {
   assert.match(store, /async function addItem\(k, fields\) \{\n\s+checkTextLimits\(k, fields\);/);
-  assert.match(store, /async function patchItem\(k, itemId, fields, what\) \{\n\s+checkTextLimits\(k, fields\);/);
+  // 1.281.0: patchItem and patchChanged run inside the per-row save queue; the check is the first thing in the queued step.
+  assert.match(store, /async function patchItem\(k, itemId, fields, what\) \{\n\s+return inRowQueue\(k \+ '\|' \+ itemId, async function \(\) \{\n\s+checkTextLimits\(k, fields\);/);
   // Control and clause saves write through writeFields after their own check (1.246.0).
-  assert.match(store, /checkTextLimits\(k, send\);\s*await writeFields\(k, rec\._sp, send\);/);
+  assert.match(store, /checkTextLimits\(k, send\);\s*await writeFields\(k, rec\._sp, send, rowBase\.get\(rec\), what\);/);
 });
 
 test('the evidence link page and its function give the same advice', () => {
