@@ -15,6 +15,11 @@ window.CHECKPOINT_CHANGELOG = [
     version: '1.278.0',
     date: '2026-12-22',
     entries: [
+      'New check: privileged roles need MFA and a time limit to activate. It reads the Privileged Identity Management role settings for the main privileged Entra roles, which exist whether or not anyone holds an eligible assignment. It needs one new read-only permission, RoleManagementPolicy.Read.Directory, and shows Not checked until that is granted.',
+      'Two new Intune checks. Windows update rings: whether an update ring or feature update profile manages Windows updates. Enrolment: whether enrolment is restricted or automated with Autopilot, not left on defaults. With no devices enrolled both show Not checked and propose no risk. The enrolment read needs one new read-only permission, DeviceManagementServiceConfig.Read.All, on the sign-in and the monitor app.',
+      'Device configuration now also counts Settings Catalog policies. Microsoft only publishes those in preview, so if that read fails the check behaves as before.',
+      'An app Microsoft publishes is recognised by its exact app ID when its owner tenant is one Microsoft does not document (Graph Explorer), without trusting everything that tenant owns.',
+      'The leaver check and the incident queue check show Not checked, and propose no risk, when there is nothing to assess (no disabled accounts; an empty queue with no devices enrolled).',
       'The high-privilege app grants check now names Checkpoint itself separately. It is matched by the app ID the scan runs as, never by name. Its admin-consented grants are listed with their scopes and a plain statement that they are write access, and are not counted as third-party risk. A grant that one user consented to is still counted.'
     ]
   },

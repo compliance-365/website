@@ -460,14 +460,14 @@ window.GUIDANCE = {
     evidence: "The Intune compliance policy configuration, device compliance reporting, the Conditional Access policy gating cloud app access on device compliance, and Checkpoint's device/compliance-policy/device-encryption/device-jailbroken/ca-device scan results.",
     link: "https://intune.microsoft.com",
     path: "Devices → Compliance → Policies",
-    checks: ["device", "compliance-policy", "device-checkin", "device-encryption", "device-jailbroken", "ca-device", "app-protection"]
+    checks: ["device", "compliance-policy", "device-checkin", "device-encryption", "device-jailbroken", "ca-device", "app-protection", "enrol-restrict"]
   },
   'A.8.2': {
     how: "Restrict privileged access to what's needed and time-bound it through Entra PIM rather than standing permanent role assignments. Keep the number of permanent Global Administrators to the minimum practical (Microsoft's own guidance is 2-4 for emergency access), and bound how long an authenticated privileged session stays valid with a Conditional Access sign-in frequency control — Checkpoint's admin-count, PIM and ca-sif checks all watch this directly, and its access-review check confirms privileged role membership is also reviewed periodically, not just gated by PIM at assignment time.",
     evidence: "The Entra PIM configuration, current Global Administrator membership, the Conditional Access policy enforcing sign-in frequency for privileged roles, and Checkpoint's admins/PIM/ca-sif/access-review scan results.",
     link: "https://entra.microsoft.com",
     path: "Identity → Roles & admins → Roles & admins (Global Administrator)",
-    checks: ["mfa-priv", "admins", "pim", "ca-sif", "access-review", "aws-root-mfa", "break-glass", "user-consent"]
+    checks: ["mfa-priv", "admins", "pim", "ca-sif", "access-review", "aws-root-mfa", "break-glass", "user-consent", "pim-policy"]
   },
   'A.8.3': {
     how: "Restrict access to information based on the access-control policy actually enforced through Entra and application-level permissions (SharePoint site permissions, Teams membership) — not a written rule that isn't backed by a technical control. Review third-party app access regularly since an over-permissioned OAuth grant is a common way this control quietly fails, restrict end-user consent so a high-privilege scope requires admin approval rather than a user's own click-through, and keep the tenant's default SharePoint/OneDrive external sharing setting no more permissive than intended — an anyone-with-a-link default silently overrides careful per-site permissions.",
@@ -486,7 +486,7 @@ window.GUIDANCE = {
     evidence: "The Conditional Access policy set enforcing MFA, blocking legacy auth, acting on sign-in/user risk and bounding privileged session lifetime, Checkpoint's mfa-all/mfa-priv/legacy/ca-risk/ca-sif scan results, and the legacy-auth-observed result showing the sign-in log agrees with the policy.",
     link: "https://entra.microsoft.com",
     path: "Identity → Protection → Conditional Access → Policies",
-    checks: ["mfa-all", "mfa-priv", "mfa-registration", "legacy", "legacy-auth-observed", "ca-risk", "ca-sif", "aws-root-mfa", "aws-user-mfa", "gh-org-2fa", "auth-methods"]
+    checks: ["mfa-all", "mfa-priv", "mfa-registration", "legacy", "legacy-auth-observed", "ca-risk", "ca-sif", "aws-root-mfa", "aws-user-mfa", "gh-org-2fa", "auth-methods", "pim-policy"]
   },
   'A.8.6': {
     how: "Monitor capacity for systems you're directly responsible for (on-premises servers, Azure resources) with alerting before thresholds are hit, and plan ahead for growth. For fully cloud-hosted Microsoft 365 services, capacity management is largely Microsoft's responsibility — document that scoping decision.",
@@ -508,7 +508,7 @@ window.GUIDANCE = {
     how: "Patch operating systems and applications on a defined cadence, tightened for anything internet-facing, using Intune update rings or your existing patch management tooling. Checkpoint's patch check reads your Secure Score signal for patch currency on every scan, so gaps here surface automatically.",
     evidence: "The Intune update-ring configuration, a patch compliance report, and Checkpoint's patch scan result.",
     link: "https://intune.microsoft.com",
-    checks: ["patch", "gh-dependabot", "az-defender"]
+    checks: ["patch", "gh-dependabot", "az-defender", "update-rings"]
   },
   'A.8.9': {
     how: "Define and enforce secure configuration baselines for devices and key services — Intune security baselines are a fast way to apply Microsoft-recommended hardening across the fleet — and track configuration drift rather than assuming a one-time setup stays correct. Where AWS is in scope, AWS Config is the equivalent: it records resource configuration state so drift is detectable rather than assumed away.",

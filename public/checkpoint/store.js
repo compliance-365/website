@@ -836,6 +836,9 @@ window.CHECK_DEFS = [
      timestamps, rather than a score about a product. */
   { id: 'xdr-incidents', area: 'Monitoring', label: 'Security incidents triaged within cadence', tpl: 'xdr-incidents', scored: true, requiresCapability: 'defenderXdr' },
   { id: 'mdi-health', area: 'Monitoring', label: 'Defender for Identity sensors healthy', tpl: null, scored: true, requiresCapability: 'defenderIdentity' },
+  { id: 'pim-policy', area: 'Identity', label: 'Privileged roles need MFA and a time limit to activate', tpl: null, scored: true, requiresCapability: 'pim' },
+  { id: 'update-rings', area: 'Devices', label: 'Windows update rings managed in Intune', tpl: null, scored: true, requiresCapability: 'intune' },
+  { id: 'enrol-restrict', area: 'Devices', label: 'Device enrolment restricted or automated', tpl: null, scored: true, requiresCapability: 'intune' },
   { id: 'app-protection', area: 'Devices', label: 'Mobile app protection policies cover iOS and Android', tpl: 'app-protection', scored: true, requiresCapability: 'intune' },
   { id: 'risky-sp', area: 'Identity', label: 'No risky apps or service principals flagged', tpl: 'risky-sp', scored: true, requiresCapability: 'identityProtection' },
   /* Privacy (2). The first automated signal Checkpoint has ever had for
@@ -1418,6 +1421,9 @@ window.CHECK_CONTROLS = {
   'ca-insider': ['A.8.16', 'A.8.12'],
   'mdi-health': ['A.8.16'],
   'app-protection': ['A.8.1', 'A.6.7'],
+  'pim-policy': ['A.8.2', 'A.8.5'],
+  'update-rings': ['A.8.8'],
+  'enrol-restrict': ['A.8.1'],
   'risky-sp': ['A.8.16', 'A.5.15'],
   'ca-location': ['A.8.20'],
   'auth-methods': ['A.5.17', 'A.8.5'],

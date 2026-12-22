@@ -391,7 +391,7 @@ const SCORED_CHECK_IDS = [
   'ca-device', 'ca-risk', 'ca-sif', 'ca-tou', 'ca-cas', 'ca-insider', 'ca-location', 'auth-methods', 'user-consent', 'external-collab', 'oauth-consent', 'leaver', 'sod',
   'device-checkin', 'device-config',
   'backup', 'bcp', 'supplier', 'policy', 'audit-review', 'incident-lessons',
-  'xdr-incidents', 'mdi-health', 'app-protection', 'risky-sp', 'ediscovery', 'privacy-srr', 'lifecycle-workflows',
+  'xdr-incidents', 'mdi-health', 'app-protection', 'update-rings', 'enrol-restrict', 'pim-policy', 'risky-sp', 'ediscovery', 'privacy-srr', 'lifecycle-workflows',
   'legacy-auth-observed', 'priv-role-changes',
   'device-encryption', 'device-jailbroken', 'dormant-accounts', 'mfa-registration'
 ];
@@ -444,6 +444,9 @@ const CHECK_LABELS = {
   'xdr-incidents': 'Security incidents triaged within cadence',
   'mdi-health': 'Defender for Identity sensors healthy',
   'app-protection': 'Mobile app protection policies cover iOS and Android',
+  'update-rings': 'Windows update rings managed in Intune',
+  'enrol-restrict': 'Device enrolment restricted or automated',
+  'pim-policy': 'Privileged roles need MFA and a time limit to activate',
   'risky-sp': 'No risky apps or service principals flagged',
   'ediscovery': 'eDiscovery cases kept current',
   'privacy-srr': 'Subject rights requests answered within statutory deadline',
@@ -816,6 +819,57 @@ function ownAppGrantSummary(grants, ownClientIds) {
       note: admin.length ? ' Checkpoint itself (this compliance tool) holds ' + admin.length + ' admin-consented high-privilege grant(s), shown here and not counted above: ' + scopes.join(', ') + '. All of these are write access, so confirm you accept them.' : '' };
   }
 
+/* Mirrors lib.js exactly (1.278.0). */
+function pimPolicyResult(assignments) {
+  var PRIV = {
+    '62e90394-69f5-4237-9190-012177145e10': 'Global Administrator', 'e8611ab8-c189-46e8-94e1-60213ab1f814': 'Privileged Role Administrator',
+    '194ae4cb-b126-40b2-bd5b-6091b380977d': 'Security Administrator', '29232cdf-9323-42fd-ade2-1d097af3e4de': 'Exchange Administrator',
+    'f28a1f50-f6e7-4571-818b-6a12f2af6b6c': 'SharePoint Administrator', 'fe930be7-5e62-47db-91af-98c3a49a38b1': 'User Administrator',
+    'b1be1c3e-b65d-4f19-8427-f6fa0d97feb9': 'Conditional Access Administrator', '3a2c62db-5318-420d-8d74-23affee5d9d5': 'Intune Administrator'
+  };
+  if (!Array.isArray(assignments)) return { result: 'manual', note: 'PIM role settings could not be read. Check Entra ID, Privileged Identity Management, Roles, Role settings.' };
+  var hours = function (d) {
+    var m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(String(d || ''));
+    return m ? (Number(m[1] || 0) * 24 + Number(m[2] || 0) + Number(m[3] || 0) / 60) : null;
+  };
+  var seen = 0, noMfa = [], long = [];
+  assignments.forEach(function (a) {
+    var role = a && PRIV[String(a.roleDefinitionId || '').toLowerCase()];
+    var rules = a && a.policy && a.policy.rules;
+    if (!role || !Array.isArray(rules)) return;
+    seen++;
+    var en = rules.filter(function (r) { return r && r.id === 'Enablement_EndUser_Assignment'; })[0];
+    var ex = rules.filter(function (r) { return r && r.id === 'Expiration_EndUser_Assignment'; })[0];
+    if (!en || (en.enabledRules || []).indexOf('MultiFactorAuthentication') === -1) noMfa.push(role);
+    var h = ex ? hours(ex.maximumDuration) : null;
+    if (h === null || h > 8) long.push(role);
+  });
+  if (!seen) return { result: 'manual', note: 'No role settings were returned for the privileged Entra roles, so activation rules cannot be assessed.' };
+  if (!noMfa.length && !long.length) return { result: 'pass', note: seen + ' privileged role(s) require MFA to activate and limit activation to 8 hours or less' };
+  return { result: 'review', note: 'Of ' + seen + ' privileged role(s): ' + (noMfa.length ? noMfa.length + ' do not require MFA on activation (' + noMfa.slice(0, 3).join(', ') + ')' : 'all require MFA on activation') + '; ' + (long.length ? long.length + ' allow activation longer than 8 hours or have no stated limit' : 'all limit activation to 8 hours or less') + '. Review the role settings in Entra ID, Privileged Identity Management.' };
+}
+
+function updateRingsResult(configs, featureProfiles, deviceCount) {
+  if (!Array.isArray(configs) || !Array.isArray(featureProfiles)) return { result: 'manual', note: 'Windows update settings could not be read. Check Intune, Devices, Windows updates.' };
+  var rings = configs.filter(function (c) { return c && /windowsUpdateForBusinessConfiguration/i.test(String(c['@odata.type'] || '')); });
+  if (rings.length || featureProfiles.length) {
+    return { result: 'pass', note: rings.length + ' Windows update ring(s) and ' + featureProfiles.length + ' feature update profile(s) are configured in Intune, so Windows devices have a managed update schedule' };
+  }
+  if (!deviceCount) return { result: 'manual', note: 'Not assessed: no Windows update rings exist, and no devices are enrolled in Intune for them to apply to. Add update rings (Intune, Devices, Windows updates) before the first device is enrolled.' };
+  return { result: 'review', note: 'No Windows update ring or feature update profile exists in Intune, so Windows devices are updating on Microsoft defaults only. Add an update ring (Intune, Devices, Windows updates), or record how Windows updates are managed.' };
+}
+function enrolmentResult(enrolConfigs, autopilotProfiles, deviceCount) {
+  if (!Array.isArray(enrolConfigs) || !Array.isArray(autopilotProfiles)) return { result: 'manual', note: 'Enrolment restrictions could not be read. Check Intune, Devices, Enrollment.' };
+  var restrictions = enrolConfigs.filter(function (c) { return c && /PlatformRestriction/i.test(String(c['@odata.type'] || '')); });
+  /* The built-in default has priority 0; any restriction a person added has a higher number. */
+  var custom = restrictions.filter(function (c) { return Number(c.priority) > 0; });
+  if (custom.length || autopilotProfiles.length) {
+    return { result: 'pass', note: custom.length + ' custom enrolment restriction(s) and ' + autopilotProfiles.length + ' Windows Autopilot profile(s) are configured, so enrolment is controlled rather than left on defaults' };
+  }
+  if (!deviceCount) return { result: 'manual', note: 'Not assessed: only the default enrolment restrictions exist, and no devices are enrolled in Intune yet. Set restrictions (Intune, Devices, Enrollment) before enrolling devices.' };
+  return { result: 'review', note: 'Only the default enrolment restrictions exist and there is no Autopilot profile, so any device type, including personal ones, can enrol. Add restrictions or an Autopilot profile (Intune, Devices, Enrollment), or record why defaults are acceptable.' };
+}
+
 async function runPostureChecks(g, gAll, settings) {
   const results = {}, notes = {};
   /* Facts kept with the scan so the next run can spot key changes that
@@ -1091,6 +1145,7 @@ async function runPostureChecks(g, gAll, settings) {
   } catch (e) { set('riskyusers', notAvailable(e) ? 'manual' : 'review', (notAvailable(e) ? 'Identity Protection is not available (needs Entra ID P2): ' : 'Could not read risky users: ') + e.message); }
 
   let fleetEmpty = false;
+  let cfgsForUpdates = null;
   try {
     /* lastSyncDateTime, isEncrypted and jailBroken are added to the
        existing $select rather than fetched separately — same call, same
@@ -1198,11 +1253,15 @@ async function runPostureChecks(g, gAll, settings) {
        tenant configured entirely through the newer Settings Catalog
        would return zero classic profiles here and does not deserve a
        false finding for it. Mirrors graph.js exactly. */
-    const cfgs = await g('/deviceManagement/deviceConfigurations?$select=id&$top=50');
+    const cfgs = await g('/deviceManagement/deviceConfigurations?$select=id,displayName&$top=50');
     const cfgCount = (cfgs.value || []).length;
-    set('device-config', cfgCount > 0 ? 'pass' : 'manual',
-      cfgCount > 0
-        ? cfgCount + ' device configuration profile' + (cfgCount === 1 ? '' : 's') + ' deployed (showing first page)'
+    /* 1.278.0: Settings Catalog policies are beta-only. If that read fails, behave as before. */
+    let catCount = null;
+    try { catCount = (await gAll('https://graph.microsoft.com/beta/deviceManagement/configurationPolicies?$select=id,name&$top=100')).length; } catch (eCat) { catCount = null; }
+    cfgsForUpdates = cfgs.value || [];
+    set('device-config', (cfgCount + (catCount || 0)) > 0 ? 'pass' : 'manual',
+      (cfgCount + (catCount || 0)) > 0
+        ? cfgCount + ' classic device configuration profile(s)' + (catCount === null ? '' : ' and ' + catCount + ' Settings Catalog polic' + (catCount === 1 ? 'y' : 'ies')) + ' deployed (showing first page)'
         : 'No classic device configuration profiles found. Graph v1.0 cannot read Settings Catalog policies, so this is "not visible" rather than "not configured" — record how devices are configured if it is done that way.');
   } catch (e) { set('device-config', notAvailable(e) ? 'manual' : 'review', (notAvailable(e) ? 'Intune is not available to this tenant: ' : 'Could not read Intune device configuration profiles: ') + e.message); }
 
@@ -1333,6 +1392,26 @@ async function runPostureChecks(g, gAll, settings) {
     const mh = mdiHealthResult(sensors, issues);
     set('mdi-health', mh.result, mh.note);
   } catch (e) { set('mdi-health', 'manual', (notAvailable(e) ? 'Defender for Identity is not available (needs a Defender for Identity plan and the SecurityIdentitiesHealth.Read.All permission): ' : 'Defender for Identity health not readable: ') + e.message); }
+
+  /* --- Windows update rings, feature updates, enrolment restrictions and Autopilot (1.278.0). Mirrors graph.js. */
+  try {
+    const fuProfiles = await gAll('/deviceManagement/windowsFeatureUpdateProfiles?$select=id,displayName');
+    const urr = updateRingsResult(cfgsForUpdates, fuProfiles, fleetEmpty ? 0 : 1);
+    set('update-rings', urr.result, urr.note);
+  } catch (e) { set('update-rings', 'manual', (notAvailable(e) ? 'Windows update settings are not available (needs Intune): ' : 'Windows update settings not readable: ') + e.message); }
+  try {
+    const enrolCfgs = await gAll('/deviceManagement/deviceEnrollmentConfigurations');
+    const apProfiles = await gAll('/deviceManagement/windowsAutopilotDeploymentProfiles');
+    const enr = enrolmentResult(enrolCfgs, apProfiles, fleetEmpty ? 0 : 1);
+    set('enrol-restrict', enr.result, enr.note);
+  } catch (e) { set('enrol-restrict', 'manual', (notAvailable(e) ? 'Enrolment restrictions are not available (needs Intune and the DeviceManagementServiceConfig.Read.All permission): ' : 'Enrolment restrictions not readable: ') + e.message); }
+
+  /* --- PIM role settings (1.278.0). Mirrors graph.js. */
+  try {
+    const pimAssign = await gAll("/policies/roleManagementPolicyAssignments?$filter=scopeId eq '/' and scopeType eq 'DirectoryRole'&$expand=policy($expand=rules)");
+    const pp = pimPolicyResult(pimAssign);
+    set('pim-policy', pp.result, pp.note);
+  } catch (e) { set('pim-policy', 'manual', (notAvailable(e) ? 'PIM role settings are not available (needs the RoleManagementPolicy.Read.Directory permission): ' : 'PIM role settings not readable: ') + e.message); }
 
   /* --- app-protection and risky-sp (1.271.0). Plain requests: no query options.
      Needs DeviceManagementApps.Read.All and IdentityRiskyServicePrincipal.Read.All. */
@@ -3224,7 +3303,7 @@ module.exports.__test = {
   digestDue, buildDigestHtml, digestNextStep, esc, daysBetween, computeScore, DIGEST_FREQ_DAYS, htmlToTeamsText, runGovernanceSweep,
   configureTeams, buildTeamsCard, buildDigestTeamsCard, checkpointLink, notifyTeams, sendDigest, announceTeamsConnection, recordTeamsStatus, teamsUrlFingerprint,
   configureSlack, slackWebhookOk, slackText, buildSlackMessage, buildDigestSlackMessage, notifySlack, announceSlackConnection, recordSlackStatus,
-  securityDefaultsOverride, securityDefaultsAdvice, caInsiderRiskResult, ediscoveryResult, appProtectionResult, caPolicyNarrowing, ownAppGrantSummary, secureScoreMaxByName, secureScoreHitsPct, riskyServicePrincipalResult, mdiHealthResult, authMethodsResult, userConsentResult, externalCollabResult, caLocationResult, licencePlanSet, hasLicencePlan, runPostureChecks, runRegisterChecks, readDocumentRegister,
+  securityDefaultsOverride, securityDefaultsAdvice, caInsiderRiskResult, ediscoveryResult, appProtectionResult, caPolicyNarrowing, ownAppGrantSummary, updateRingsResult, enrolmentResult, pimPolicyResult, secureScoreMaxByName, secureScoreHitsPct, riskyServicePrincipalResult, mdiHealthResult, authMethodsResult, userConsentResult, externalCollabResult, caLocationResult, licencePlanSet, hasLicencePlan, runPostureChecks, runRegisterChecks, readDocumentRegister,
   backupCheckResult, bcpCheckResult, supplierCheckResult, policyCheckResult, independentReviewResult, incidentLessonsResult,
   recurringActivityState, documentRegisterSummary, documentReviewState,
   SCORED_CHECK_IDS, REGISTER_CHECK_IDS, CHECK_LABELS, buildEvidenceLink, EVIDENCE_PAGE_URL, isDowngrade, keyChanges, gCapped, PRIV_ROLE_ACTIVITY_EXCLUDE,

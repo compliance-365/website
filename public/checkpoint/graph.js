@@ -1194,6 +1194,7 @@ window.Graph = (function () {
       set('device-jailbroken', 'manual', capabilities.intune.note);
     } else {
       var fleetEmpty = false;
+      var cfgsForUpdates = null;
       try {
         /* lastSyncDateTime, isEncrypted and jailBroken are added to the
            existing $select rather than fetched separately — same call,
@@ -1291,10 +1292,14 @@ window.Graph = (function () {
       try {
         var cfgs = await g('/deviceManagement/deviceConfigurations?$select=id,displayName&$top=50');
         var cfgCount = (cfgs.value || []).length;
-        raw['device-config'] = { profiles: cfgCount };
-        set('device-config', cfgCount > 0 ? 'pass' : 'manual',
-          cfgCount > 0
-            ? cfgCount + ' device configuration profile' + (cfgCount === 1 ? '' : 's') + ' deployed (showing first page)'
+        /* 1.278.0: Settings Catalog policies are beta-only. If that read fails, behave as before. */
+        var catCount = null;
+        try { catCount = (await gAll(GRAPH_BETA + '/deviceManagement/configurationPolicies?$select=id,name&$top=100')).length; } catch (eCat) { catCount = null; }
+        cfgsForUpdates = cfgs.value || [];
+        raw['device-config'] = { profiles: cfgCount, settingsCatalog: catCount };
+        set('device-config', (cfgCount + (catCount || 0)) > 0 ? 'pass' : 'manual',
+          (cfgCount + (catCount || 0)) > 0
+            ? cfgCount + ' classic device configuration profile(s)' + (catCount === null ? '' : ' and ' + catCount + ' Settings Catalog polic' + (catCount === 1 ? 'y' : 'ies')) + ' deployed (showing first page)'
             : 'No classic device configuration profiles found. Graph v1.0 cannot read Settings Catalog policies, so this is "not visible" rather than "not configured" — record how devices are configured if it is done that way.');
       } catch (e) {
         set('device-config', 'review', 'Could not read Intune device configuration profiles: ' + e.message);
@@ -1786,6 +1791,39 @@ window.Graph = (function () {
         var mdi = window.CheckpointLib.mdiHealthResult(mdiSensors, mdiIssues);
         set('mdi-health', mdi.result, mdi.note);
       } catch (eMdi) { set('mdi-health', 'manual', 'Defender for Identity health not readable: ' + eMdi.message); }
+    }
+
+    /* --- PIM role settings (1.278.0): activation rules on the privileged Entra roles. */
+    if (!capabilities.pim.available) {
+      set('pim-policy', 'manual', capabilities.pim.note);
+    } else {
+      try {
+        var pimAssign = await gAll("/policies/roleManagementPolicyAssignments?$filter=scopeId eq '/' and scopeType eq 'DirectoryRole'&$expand=policy($expand=rules)");
+        var pmr = window.CheckpointLib.pimPolicyResult(pimAssign);
+        raw['pim-policy'] = { assignments: pimAssign.length };
+        set('pim-policy', pmr.result, pmr.note);
+      } catch (ePp) { set('pim-policy', 'manual', 'PIM role settings not readable (needs the RoleManagementPolicy.Read.Directory permission): ' + ePp.message); }
+    }
+
+    /* --- Windows update rings, feature updates, enrolment restrictions and Autopilot (1.278.0).
+       Update rings are device configuration profiles read above; the rest are plain v1.0 reads. */
+    if (!capabilities.intune.available) {
+      set('update-rings', 'manual', capabilities.intune.note);
+      set('enrol-restrict', 'manual', capabilities.intune.note);
+    } else {
+      try {
+        var fuProfiles = await gAll('/deviceManagement/windowsFeatureUpdateProfiles?$select=id,displayName');
+        var urr = window.CheckpointLib.updateRingsResult(cfgsForUpdates, fuProfiles, fleetEmpty ? 0 : 1);
+        raw['update-rings'] = { featureProfiles: fuProfiles.length };
+        set('update-rings', urr.result, urr.note);
+      } catch (eUr) { set('update-rings', 'manual', 'Windows update settings not readable: ' + eUr.message); }
+      try {
+        var enrolCfgs = await gAll('/deviceManagement/deviceEnrollmentConfigurations');
+        var apProfiles = await gAll('/deviceManagement/windowsAutopilotDeploymentProfiles');
+        var enr = window.CheckpointLib.enrolmentResult(enrolCfgs, apProfiles, fleetEmpty ? 0 : 1);
+        raw['enrol-restrict'] = { configs: enrolCfgs.length, autopilot: apProfiles.length };
+        set('enrol-restrict', enr.result, enr.note);
+      } catch (eEn) { set('enrol-restrict', 'manual', 'Enrolment restrictions not readable (needs the DeviceManagementServiceConfig.Read.All permission): ' + eEn.message); }
     }
 
     /* --- Intune app protection and risky service principals (1.271.0). Plain

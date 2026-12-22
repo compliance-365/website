@@ -1406,6 +1406,63 @@
     if (iosA.length && andA.length) return { result: 'pass', note: iosA.length + ' iOS and ' + andA.length + ' Android app protection policy(ies) are assigned and protect company data inside mobile apps' + (unassigned ? ' (' + unassigned + ' more not assigned to anyone)' : '') };
     return { result: 'review', note: 'An assigned app protection policy exists for ' + (iosA.length ? 'iOS' : 'Android') + ' but not ' + (iosA.length ? 'Android' : 'iOS') + '. Add or assign a policy for the other platform if staff use it' };
   }
+  /* 1.278.0: Windows update rings and feature updates (A.8.8), enrolment restrictions and Autopilot
+     (A.8.1), Settings Catalog policies. Duplicated exactly in azure/PostureMonitor/index.js
+     (test/e5-device-1278.test.mjs compares the copies). With no devices enrolled these show Manual:
+     there is nothing to assess, so no risk is proposed. */
+  function updateRingsResult(configs, featureProfiles, deviceCount) {
+    if (!Array.isArray(configs) || !Array.isArray(featureProfiles)) return { result: 'manual', note: 'Windows update settings could not be read. Check Intune, Devices, Windows updates.' };
+    var rings = configs.filter(function (c) { return c && /windowsUpdateForBusinessConfiguration/i.test(String(c['@odata.type'] || '')); });
+    if (rings.length || featureProfiles.length) {
+      return { result: 'pass', note: rings.length + ' Windows update ring(s) and ' + featureProfiles.length + ' feature update profile(s) are configured in Intune, so Windows devices have a managed update schedule' };
+    }
+    if (!deviceCount) return { result: 'manual', note: 'Not assessed: no Windows update rings exist, and no devices are enrolled in Intune for them to apply to. Add update rings (Intune, Devices, Windows updates) before the first device is enrolled.' };
+    return { result: 'review', note: 'No Windows update ring or feature update profile exists in Intune, so Windows devices are updating on Microsoft defaults only. Add an update ring (Intune, Devices, Windows updates), or record how Windows updates are managed.' };
+  }
+  function enrolmentResult(enrolConfigs, autopilotProfiles, deviceCount) {
+    if (!Array.isArray(enrolConfigs) || !Array.isArray(autopilotProfiles)) return { result: 'manual', note: 'Enrolment restrictions could not be read. Check Intune, Devices, Enrollment.' };
+    var restrictions = enrolConfigs.filter(function (c) { return c && /PlatformRestriction/i.test(String(c['@odata.type'] || '')); });
+    /* The built-in default has priority 0; any restriction a person added has a higher number. */
+    var custom = restrictions.filter(function (c) { return Number(c.priority) > 0; });
+    if (custom.length || autopilotProfiles.length) {
+      return { result: 'pass', note: custom.length + ' custom enrolment restriction(s) and ' + autopilotProfiles.length + ' Windows Autopilot profile(s) are configured, so enrolment is controlled rather than left on defaults' };
+    }
+    if (!deviceCount) return { result: 'manual', note: 'Not assessed: only the default enrolment restrictions exist, and no devices are enrolled in Intune yet. Set restrictions (Intune, Devices, Enrollment) before enrolling devices.' };
+    return { result: 'review', note: 'Only the default enrolment restrictions exist and there is no Autopilot profile, so any device type, including personal ones, can enrol. Add restrictions or an Autopilot profile (Intune, Devices, Enrollment), or record why defaults are acceptable.' };
+  }
+
+  /* 1.278.0: the activation rules on the privileged Entra roles (PIM role settings): MFA required
+     and a bounded activation time. Duplicated exactly in azure/PostureMonitor/index.js. The role
+     settings exist whether or not anyone holds an eligible assignment. */
+  function pimPolicyResult(assignments) {
+    var PRIV = {
+      '62e90394-69f5-4237-9190-012177145e10': 'Global Administrator', 'e8611ab8-c189-46e8-94e1-60213ab1f814': 'Privileged Role Administrator',
+      '194ae4cb-b126-40b2-bd5b-6091b380977d': 'Security Administrator', '29232cdf-9323-42fd-ade2-1d097af3e4de': 'Exchange Administrator',
+      'f28a1f50-f6e7-4571-818b-6a12f2af6b6c': 'SharePoint Administrator', 'fe930be7-5e62-47db-91af-98c3a49a38b1': 'User Administrator',
+      'b1be1c3e-b65d-4f19-8427-f6fa0d97feb9': 'Conditional Access Administrator', '3a2c62db-5318-420d-8d74-23affee5d9d5': 'Intune Administrator'
+    };
+    if (!Array.isArray(assignments)) return { result: 'manual', note: 'PIM role settings could not be read. Check Entra ID, Privileged Identity Management, Roles, Role settings.' };
+    var hours = function (d) {
+      var m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(String(d || ''));
+      return m ? (Number(m[1] || 0) * 24 + Number(m[2] || 0) + Number(m[3] || 0) / 60) : null;
+    };
+    var seen = 0, noMfa = [], long = [];
+    assignments.forEach(function (a) {
+      var role = a && PRIV[String(a.roleDefinitionId || '').toLowerCase()];
+      var rules = a && a.policy && a.policy.rules;
+      if (!role || !Array.isArray(rules)) return;
+      seen++;
+      var en = rules.filter(function (r) { return r && r.id === 'Enablement_EndUser_Assignment'; })[0];
+      var ex = rules.filter(function (r) { return r && r.id === 'Expiration_EndUser_Assignment'; })[0];
+      if (!en || (en.enabledRules || []).indexOf('MultiFactorAuthentication') === -1) noMfa.push(role);
+      var h = ex ? hours(ex.maximumDuration) : null;
+      if (h === null || h > 8) long.push(role);
+    });
+    if (!seen) return { result: 'manual', note: 'No role settings were returned for the privileged Entra roles, so activation rules cannot be assessed.' };
+    if (!noMfa.length && !long.length) return { result: 'pass', note: seen + ' privileged role(s) require MFA to activate and limit activation to 8 hours or less' };
+    return { result: 'review', note: 'Of ' + seen + ' privileged role(s): ' + (noMfa.length ? noMfa.length + ' do not require MFA on activation (' + noMfa.slice(0, 3).join(', ') + ')' : 'all require MFA on activation') + '; ' + (long.length ? long.length + ' allow activation longer than 8 hours or have no stated limit' : 'all limit activation to 8 hours or less') + '. Review the role settings in Entra ID, Privileged Identity Management.' };
+  }
+
   function riskyServicePrincipalResult(rows) {
     if (!Array.isArray(rows)) return { result: 'manual', note: 'Risky service principals could not be read. Check Entra ID, Protection, Risky workload identities.' };
     var live = rows.filter(function (r) { return r && (r.riskState === 'atRisk' || r.riskState === 'confirmedCompromised'); });
@@ -8285,7 +8342,11 @@
     /* 1.271.0: Intune app protection policies, and risky service principals. */
     'DeviceManagementApps.Read.All', 'IdentityRiskyServicePrincipal.Read.All',
     /* 1.272.0: eDiscovery cases. */
-    'eDiscovery.Read.All'
+    'eDiscovery.Read.All',
+    /* 1.278.0: Intune enrolment restrictions and Windows Autopilot profiles. */
+    'DeviceManagementServiceConfig.Read.All',
+    /* 1.278.0: PIM role settings (activation rules). */
+    'RoleManagementPolicy.Read.Directory'
   ];
 
   /* The exact HTTP request (README.md §3) a tenant admin runs once, from
@@ -19197,7 +19258,7 @@
     themeModeOf: themeModeOf, themeModeIsLight: themeModeIsLight, menuLayoutOf: menuLayoutOf, areaTabs: areaTabs,
     ringArcs: ringArcs, readinessParts: readinessParts, scoreSparkline: scoreSparkline, riskGrid: riskGrid, upcomingTimeline: upcomingTimeline, clientHealthBars: clientHealthBars,
     ownerConsoleMode: ownerConsoleMode, ismsTransferQuestionStale: ismsTransferQuestionStale, buildMspDemoPortfolio: buildMspDemoPortfolio, MSP_DEMO_CLIENTS: MSP_DEMO_CLIENTS,
-    dlpPoliciesResult: dlpPoliciesResult, ediscoveryResult: ediscoveryResult, appProtectionResult: appProtectionResult, caPolicyNarrowing: caPolicyNarrowing, secureScoreMaxByName: secureScoreMaxByName, secureScoreHitsPct: secureScoreHitsPct, riskyServicePrincipalResult: riskyServicePrincipalResult, mdiHealthResult: mdiHealthResult, authMethodsResult: authMethodsResult, userConsentResult: userConsentResult, externalCollabResult: externalCollabResult, caLocationResult: caLocationResult,
+    dlpPoliciesResult: dlpPoliciesResult, ediscoveryResult: ediscoveryResult, appProtectionResult: appProtectionResult, updateRingsResult: updateRingsResult, pimPolicyResult: pimPolicyResult, enrolmentResult: enrolmentResult, caPolicyNarrowing: caPolicyNarrowing, secureScoreMaxByName: secureScoreMaxByName, secureScoreHitsPct: secureScoreHitsPct, riskyServicePrincipalResult: riskyServicePrincipalResult, mdiHealthResult: mdiHealthResult, authMethodsResult: authMethodsResult, userConsentResult: userConsentResult, externalCollabResult: externalCollabResult, caLocationResult: caLocationResult,
     band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, newRiskPlan: newRiskPlan, NEW_RISK_ACTION_NEEDED: NEW_RISK_ACTION_NEEDED, riskLibrary: riskLibrary, libraryRiskDraft: libraryRiskDraft, registerSizeNote: registerSizeNote, riskPlanGaps: riskPlanGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, caInsiderRiskResult: caInsiderRiskResult, oauthConsentRiskResult: oauthConsentRiskResult, ownAppGrantSummary: ownAppGrantSummary, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, SOA_NOTE_HELP: SOA_NOTE_HELP, tidySoaNote: tidySoaNote, checkSignalSource: checkSignalSource, dispositionHeadline: dispositionHeadline, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
     suggestVendorCriticality: suggestVendorCriticality, parseMapTokens: parseMapTokens,
     sharedEvidenceClosure: sharedEvidenceClosure, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
