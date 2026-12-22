@@ -19,7 +19,7 @@ per check, so the limits in step 5 matter.
    keeping it out of a VPC also keeps it away from internal addresses).
 5. **Limits (this is the real abuse control):** API Gateway HTTP API trigger,
    `GET /domain-check`. On the route or stage set throttling to a rate of 2
-   requests per second and burst 5. Set reserved concurrency on the function to 5.
+   requests per second and burst 5. Set reserved concurrency on the function to 5 if the account allows it. A new AWS account has a total Lambda concurrency limit of 10 and AWS will not let you reserve any of it; request an increase to 1000 in Service Quotas (Lambda, Concurrent executions) and reserve 5 once approved. Until then the stage throttle is the control. Tested live on 22 Dec 2026: 14 simultaneous checks gave 11 answers and 3 refusals (429) at rate 2, burst 5.
    The function also refuses more than 8 checks a minute from one address and
    caches each domain for 10 minutes, but those counters are per warm container,
    so they are a courtesy and not the control.
