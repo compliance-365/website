@@ -467,7 +467,7 @@ window.GUIDANCE = {
     evidence: "The Entra PIM configuration, current Global Administrator membership, the Conditional Access policy enforcing sign-in frequency for privileged roles, and Checkpoint's admins/PIM/ca-sif/access-review scan results.",
     link: "https://entra.microsoft.com",
     path: "Identity → Roles & admins → Roles & admins (Global Administrator)",
-    checks: ["mfa-priv", "admins", "pim", "ca-sif", "access-review", "aws-root-mfa", "break-glass", "user-consent", "pim-policy", "app-creation"]
+    checks: ["mfa-priv", "admins", "pim", "ca-sif", "access-review", "aws-root-mfa", "break-glass", "user-consent", "pim-policy"]
   },
   'A.8.3': {
     how: "Restrict access to information based on the access-control policy actually enforced through Entra and application-level permissions (SharePoint site permissions, Teams membership) — not a written rule that isn't backed by a technical control. Review third-party app access regularly since an over-permissioned OAuth grant is a common way this control quietly fails, restrict end-user consent so a high-privilege scope requires admin approval rather than a user's own click-through, and keep the tenant's default SharePoint/OneDrive external sharing setting no more permissive than intended — an anyone-with-a-link default silently overrides careful per-site permissions.",
@@ -550,7 +550,7 @@ window.GUIDANCE = {
     how: "Enable unified audit logging across Microsoft 365 and set a retention period appropriate to your investigative and compliance needs. Checkpoint's logging check verifies this is switched on via your Secure Score signal — an unlicensed or disabled audit log is one of the most common gaps found in a first scan. Where AWS is in scope, CloudTrail is the equivalent record — without it there's no history of who did what in the account. Logging is only half the control — the logs have to be read. Checkpoint's legacy-auth-observed and priv-role-changes checks do exactly that against the Entra sign-in and directory audit logs on every scan, which is also the evidence that the logs are being reviewed rather than merely retained. Note Entra's own retention limits: sign-in and directory audit logs are kept for 30 days on P1/P2 and 7 days on the free tier, so anything you need beyond that has to be exported to Log Analytics or a SIEM.",
     evidence: "Purview audit log configuration showing logging enabled and the retention period set, Checkpoint's logging scan result, and the legacy-auth-observed/priv-role-changes results as evidence the logs are actually reviewed.",
     link: "https://purview.microsoft.com",
-    checks: ["logging", "legacy-auth-observed", "priv-role-changes", "aws-cloudtrail", "az-basics"]
+    checks: ["logging", "legacy-auth-observed", "priv-role-changes", "aws-cloudtrail"]
   },
   'A.8.16': {
     how: "Actively monitor security alerts rather than just collecting logs — Microsoft 365 Defender's alert and incident queue needs an assigned owner checking it regularly, with a documented triage process. Checkpoint's alerts check looks at whether threat-protection monitoring is genuinely in place via Secure Score. Where AWS is in scope, GuardDuty is the equivalent managed threat detection.",

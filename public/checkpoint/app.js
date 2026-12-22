@@ -22493,6 +22493,7 @@ function showModal(opts) {
           var r = checkResult(def);
           var suggestedSt = r === 'pass' ? 'Implemented' : r === 'review' ? 'In progress' : r === 'fail' ? 'Not started' : null;
           if (!suggestedSt) return;
+          if (suggestedSt === 'Implemented' && (window.CHECK_CONTROLS_PARTIAL || {})[checkId]) suggestedSt = 'In progress';
           window.CHECK_CONTROLS[checkId].forEach(function (code) {
             var entry = byIso27001[code] || (byIso27001[code] = { suggestedSt: suggestedSt, checkLabels: [] });
             if (ISO27001_ST_RANK[suggestedSt] < ISO27001_ST_RANK[entry.suggestedSt]) entry.suggestedSt = suggestedSt;

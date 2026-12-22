@@ -89,3 +89,15 @@ test('Secure Score name-only matches say so first, in the scan and the monitor',
     assert.ok(fs.readFileSync(new URL('../public/checkpoint/' + f, import.meta.url), 'utf8').includes('Needs a check by hand: Secure Score control found by name only'), f);
   }
 });
+
+test('the four new checks map to ISO 27001 controls and a pass alone never suggests Implemented', async () => {
+  const fs = await import('node:fs');
+  const read = (f) => fs.readFileSync(new URL('../public/checkpoint/' + f, import.meta.url), 'utf8');
+  const window = { CHECKPOINT_CONFIG: { scopesProvision: [], scopesReadOnly: [] } };
+  new Function('window', 'localStorage', read('store.js'))(window, { getItem() { return null; }, setItem() {} });
+  for (const id of ['app-creation', 'admin-consent-flow', 'security-contacts', 'az-basics']) {
+    assert.ok((window.CHECK_CONTROLS[id] || []).length, id);
+    assert.equal(window.CHECK_CONTROLS_PARTIAL[id], true, id);
+  }
+  assert.ok(read('app.js').includes("suggestedSt === 'Implemented' && (window.CHECK_CONTROLS_PARTIAL || {})[checkId]"));
+});

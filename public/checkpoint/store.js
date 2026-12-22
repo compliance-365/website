@@ -1435,10 +1435,10 @@ window.CHECK_CONTROLS = {
   'user-consent': ['A.5.15', 'A.8.2'],
   'external-collab': ['A.5.19', 'A.5.15'],
   'xtenant-policy': ['A.5.19'],
-  'app-creation': ['A.5.15', 'A.8.2'],
+  'app-creation': ['A.5.15'],
   'admin-consent-flow': ['A.5.19', 'A.5.15'],
   'security-contacts': ['A.5.24'],
-  'az-basics': ['A.8.9', 'A.8.20', 'A.8.15'],
+  'az-basics': ['A.8.9', 'A.8.20'],
   /* Email authentication is information transfer (A.5.14), not network
      security: A.8.20 was mapped here until 1.246.0, so two passing email
      checks suggested A.8.20 Implemented (MineGuard, 6 Dec 2026). */
@@ -1561,6 +1561,9 @@ window.CHECK_CONTROLS = {
   'gh-change-sample': ['A.8.32'],
   'sod': ['A.5.3']
 };
+/* 1.280.0: checks that see only one setting of their control. A pass suggests "In progress" on the
+   SoA, never "Implemented", even when no other check speaks to that control. */
+window.CHECK_CONTROLS_PARTIAL = { 'app-creation': true, 'admin-consent-flow': true, 'security-contacts': true, 'az-basics': true };
 
 /* Posture check id -> Essential Eight strategy code(s) it speaks to.
    Used only to build scan-time SUGGESTIONS (see runScan() in app.js) for
