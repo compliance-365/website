@@ -36545,6 +36545,8 @@ function showModal(opts) {
     'SecurityAlert.Read.All': 'Reads Microsoft Defender alerts alongside the incidents. It cannot triage or close them.',
     'eDiscovery.Read.All': 'Reads whether Microsoft Purview eDiscovery cases exist and how old open ones are. It cannot read case content or change anything.',
     'DeviceManagementApps.Read.All': 'Reads whether Intune app protection policies exist for iOS and Android. It cannot change them.',
+    'RoleManagementPolicy.Read.Directory': 'Reads the role settings in Privileged Identity Management (whether activating a privileged role needs MFA and how long it lasts). It cannot change them.',
+    'DeviceManagementServiceConfig.Read.All': 'Reads Intune enrolment restrictions and Windows Autopilot profiles, to check device enrolment is controlled. It cannot change them.',
     'IdentityRiskyServicePrincipal.Read.All': 'Reads which apps Entra ID Protection flags as risky. It cannot dismiss or change them.',
     'SecurityIdentitiesHealth.Read.All': 'Reads whether the Microsoft Defender for Identity sensors on your domain controllers are healthy. It cannot change them.',
     'SubjectRightsRequest.Read.All': 'Reads Microsoft Priva privacy requests, to check they are answered on time.',

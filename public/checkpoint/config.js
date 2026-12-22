@@ -87,6 +87,10 @@ window.CHECKPOINT_CONFIG = {
     'IdentityRiskyServicePrincipal.Read.All',
     /* 1.272.0: Purview eDiscovery cases, read-only. */
     'eDiscovery.Read.All',
+    /* 1.278.0: Intune enrolment restrictions and Windows Autopilot profiles, read-only. */
+    'DeviceManagementServiceConfig.Read.All',
+    /* 1.278.0: PIM role settings (activation rules), read-only. */
+    'RoleManagementPolicy.Read.Directory',
     /* Privacy. Both are read-only and both are separately licensed, so
        most tenants will see their checks degrade to Manual rather than
        fail — which is the correct answer for a capability they do not

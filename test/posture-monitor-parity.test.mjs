@@ -436,10 +436,10 @@ describe('runPostureChecks() — xdr-incidents, privacy-srr, lifecycle-workflows
     assert.equal(results['xdr-incidents'], 'pass');
   });
 
-  test('no active incidents and no enrolled devices is Review, since an empty queue proves little (1.277.0)', async () => {
+  test('no active incidents and no enrolled devices is Manual, since nothing can be assessed (1.278.0)', async () => {
     const { g, gAll } = graphWith({ incidents: [] });
     const { results } = await monitor.runPostureChecks(g, gAll, NO_OP_SETTINGS);
-    assert.equal(results['xdr-incidents'], 'review');
+    assert.equal(results['xdr-incidents'], 'manual');
   });
 
   test('a high-severity incident overdue its triage window fails xdr-incidents', async () => {
@@ -601,7 +601,8 @@ describe('SCORED_CHECK_IDS / CHECK_LABELS', () => {
     // 49 -> 50 in 1.270.0 (mdi-health).
     // 50 -> 52 in 1.271.0 (app-protection, risky-sp).
     // 52 -> 53 in 1.272.0 (ediscovery; the DLP read is user-scoped so only the browser scan runs it).
-    assert.equal(monitor.SCORED_CHECK_IDS.length, 53);
+    // 53 -> 55 in 1.278.0 (update-rings, enrol-restrict).
+    assert.equal(monitor.SCORED_CHECK_IDS.length, 56);
     assert.ok(monitor.SCORED_CHECK_IDS.indexOf('retention') === -1, 'retention can never be scored unattended');
   });
 

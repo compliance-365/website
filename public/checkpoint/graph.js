@@ -1145,7 +1145,7 @@ window.Graph = (function () {
       raw['leaver'] = { disabled: lh.disabled, licensed: lh.licensed, privileged: lh.privileged };
       set('leaver', lh.result,
         lh.disabled === 0
-          ? 'No disabled member accounts in the directory. That shows nothing about how leavers are handled, so confirm your leaver process (and that departed staff accounts were disabled) yourself.'
+          ? 'Not assessed: there are no disabled member accounts to inspect, so this shows nothing about how leavers are handled. Confirm your leaver process (and that departed staff accounts were disabled) yourself.'
           : lh.disabled + ' disabled account(s)' +
             (lh.privileged ? '; ' + lh.privileged + ' STILL HOLD a privileged directory role' : '') +
             (lh.licensed ? '; ' + lh.licensed + ' still hold a paid licence — confirm each is a deliberate retention rather than an unfinished offboarding' : '') +
@@ -1194,6 +1194,7 @@ window.Graph = (function () {
       set('device-jailbroken', 'manual', capabilities.intune.note);
     } else {
       var fleetEmpty = false;
+      var cfgsForUpdates = null;
       try {
         /* lastSyncDateTime, isEncrypted and jailBroken are added to the
            existing $select rather than fetched separately — same call,
@@ -1291,11 +1292,15 @@ window.Graph = (function () {
       try {
         var cfgs = await g('/deviceManagement/deviceConfigurations?$select=id,displayName&$top=50');
         var cfgCount = (cfgs.value || []).length;
-        raw['device-config'] = { profiles: cfgCount };
-        set('device-config', cfgCount > 0 ? 'pass' : 'manual',
-          cfgCount > 0
-            ? cfgCount + ' device configuration profile' + (cfgCount === 1 ? '' : 's') + ' deployed (showing first page)'
-            : 'No classic device configuration profiles found. Graph v1.0 cannot read Settings Catalog policies, so this is "not visible" rather than "not configured" — record how devices are configured if it is done that way.');
+        /* 1.278.0: Settings Catalog policies are beta-only. If that read fails, behave as before. */
+        var catCount = null;
+        try { catCount = (await gAll(GRAPH_BETA + '/deviceManagement/configurationPolicies?$select=id,name&$top=100')).length; } catch (eCat) { catCount = null; }
+        cfgsForUpdates = cfgs.value || [];
+        raw['device-config'] = { profiles: cfgCount, settingsCatalog: catCount };
+        set('device-config', (cfgCount + (catCount || 0)) > 0 ? 'pass' : 'manual',
+          (cfgCount + (catCount || 0)) > 0
+            ? cfgCount + ' classic device configuration profile(s)' + (catCount === null ? '' : ' and ' + catCount + ' Settings Catalog polic' + (catCount === 1 ? 'y' : 'ies')) + ' deployed (showing first page)'
+            : 'No classic device configuration profiles' + (catCount === 0 ? ' and no Settings Catalog policies were found' : ' found, and Settings Catalog policies could not be read') + '. This is "not visible" rather than "not configured" — record how devices are configured if it is done that way.');
       } catch (e) {
         set('device-config', 'review', 'Could not read Intune device configuration profiles: ' + e.message);
       }
@@ -1329,13 +1334,15 @@ window.Graph = (function () {
          batch $filter query (and its ConsistencyLevel header
          requirements) to get wrong. A failed lookup is skipped, never
          invented: an unresolved app shows its id, not a guessed name. */
-      var appNames = {}, appOwners = {};
+      var appNames = {}, appOwners = {}, ownClientIds = {}, appIdOf = {};
       var riskyClientIds = riskyGrants.map(function (g2) { return g2.clientId; })
         .filter(function (id, i, arr) { return id && arr.indexOf(id) === i; });
       for (var ci = 0; ci < riskyClientIds.length; ci++) {
         try {
-          var sp = await g('/servicePrincipals/' + riskyClientIds[ci] + '?$select=id,displayName,verifiedPublisher,appOwnerOrganizationId');
+          var sp = await g('/servicePrincipals/' + riskyClientIds[ci] + '?$select=id,appId,displayName,verifiedPublisher,appOwnerOrganizationId');
           appOwners[riskyClientIds[ci]] = sp && sp.appOwnerOrganizationId;
+          appIdOf[riskyClientIds[ci]] = sp && sp.appId ? String(sp.appId).toLowerCase() : '';
+          if (sp && sp.appId && CONFIG.clientId && String(sp.appId).toLowerCase() === String(CONFIG.clientId).toLowerCase()) ownClientIds[riskyClientIds[ci]] = true;
           var desc = window.CheckpointLib.describeServicePrincipal(sp);
           if (desc) appNames[riskyClientIds[ci]] = desc;
         } catch (e) { /* skip this app — under-report, never invent */ }
@@ -1344,11 +1351,25 @@ window.Graph = (function () {
          Extensibility and so on) are not third-party risk. They are left out of the Fail count
          and mentioned separately. */
       var MS_TENANTS = ['f8cdef31-a31e-4b4a-93e4-5f571e91255a', '72f988bf-86f1-41af-91ab-2d7cd011db47'];
+      /* Exact Microsoft app IDs (from Microsoft's first-party apps page) whose owner tenant is not
+         one of the two documented ones. Graph Explorer reads as owned by cdc5aeea-... in a live
+         tenant, a tenant Microsoft does not document, so that tenant is NOT trusted as a whole. */
+      var MS_APP_IDS = ['de8bc8b5-d9f9-48b1-a8ad-b748da725064'];
       var msClientIds = {};
-      Object.keys(appOwners).forEach(function (cid) { if (MS_TENANTS.indexOf(String(appOwners[cid]).toLowerCase()) !== -1) msClientIds[cid] = true; });
+      Object.keys(appOwners).forEach(function (cid) { if (MS_TENANTS.indexOf(String(appOwners[cid]).toLowerCase()) !== -1 || MS_APP_IDS.indexOf(appIdOf[cid]) !== -1) msClientIds[cid] = true; });
       var msGrantCount = riskyGrants.filter(function (g2) { return msClientIds[g2.clientId]; }).length;
       riskyGrants = riskyGrants.filter(function (g2) { return !msClientIds[g2.clientId]; });
+      /* 1.278.0: Checkpoint's own admin-consented grants are listed separately (scopes and write
+         access stated), not counted as third-party risk. A user-consented one stays counted. */
+      var ownSummary = window.CheckpointLib.ownAppGrantSummary(riskyGrants, ownClientIds);
+      riskyGrants = riskyGrants.filter(function (g2) { return ownSummary.admin.indexOf(g2) === -1; });
       var riskyGrantCount = riskyGrants.length;
+      var unmatchedMsPublisher = [];
+      Object.keys(appNames).forEach(function (cid) {
+        if (!msClientIds[cid] && !ownClientIds[cid] && /verified: Microsoft Corporation\)/.test(appNames[cid]) && appOwners[cid]) {
+          unmatchedMsPublisher.push(appNames[cid].replace(/ \(verified.*$/, '') + ' is verified as Microsoft Corporation but its owner tenant is ' + appOwners[cid]);
+        }
+      });
       var msNote = msGrantCount ? ' (' + msGrantCount + ' more high-privilege grant(s) belong to Microsoft\'s own apps and are not counted)' : '';
       var namesFor = function (list) {
         return list.map(function (g2) { return appNames[g2.clientId]; }).filter(Boolean)
@@ -1359,7 +1380,7 @@ window.Graph = (function () {
       var riskyNames = namesFor(riskyGrants);
       set('riskyapps', riskyGrantCount === 0 ? 'pass' : riskyGrantCount <= 3 ? 'review' : 'fail',
         riskyGrantCount + ' app grant(s) with a high-privilege scope (of ' + grants.length + ' total grants)' +
-        (riskyNames.length ? ': ' + riskyNames.join(', ') : '') + msNote);
+        (riskyNames.length ? ': ' + riskyNames.join(', ') : '') + msNote + ownSummary.note + (unmatchedMsPublisher.length ? ' [' + unmatchedMsPublisher.join('; ') + ']' : ''));
 
       /* oauth-consent mines consentType from the SAME grants array above
          — already selected, never scored. See lib.js for why a
@@ -1772,6 +1793,42 @@ window.Graph = (function () {
       } catch (eMdi) { set('mdi-health', 'manual', 'Defender for Identity health not readable: ' + eMdi.message); }
     }
 
+    /* --- PIM role settings (1.278.0): activation rules on the privileged Entra roles. */
+    if (!capabilities.pim.available) {
+      set('pim-policy', 'manual', capabilities.pim.note);
+    } else {
+      try {
+        var pimAssign = await gAll("/policies/roleManagementPolicyAssignments?$filter=scopeId eq '/' and scopeType eq 'DirectoryRole'&$expand=policy($expand=rules)");
+        var pmr = window.CheckpointLib.pimPolicyResult(pimAssign);
+        raw['pim-policy'] = { assignments: pimAssign.length };
+        set('pim-policy', pmr.result, pmr.note);
+      } catch (ePp) { set('pim-policy', 'manual', 'PIM role settings not readable (needs the RoleManagementPolicy.Read.Directory permission): ' + ePp.message); }
+    }
+
+    /* --- Windows update rings, feature updates, enrolment restrictions and Autopilot (1.278.0).
+       Update rings are device configuration profiles read above; the rest are plain v1.0 reads. */
+    if (!capabilities.intune.available) {
+      set('update-rings', 'manual', capabilities.intune.note);
+      set('enrol-restrict', 'manual', capabilities.intune.note);
+    } else {
+      try {
+        /* Feature update profiles are beta-only; a failed read leaves rings to decide. */
+        var fuProfiles = null;
+        try { fuProfiles = await gAll(GRAPH_BETA + '/deviceManagement/windowsFeatureUpdateProfiles?$select=id,displayName'); } catch (eFu) { fuProfiles = null; }
+        var urr = window.CheckpointLib.updateRingsResult(cfgsForUpdates, fuProfiles, fleetEmpty ? 0 : 1);
+        raw['update-rings'] = { featureProfiles: fuProfiles ? fuProfiles.length : null };
+        set('update-rings', urr.result, urr.note);
+      } catch (eUr) { set('update-rings', 'manual', 'Windows update settings not readable: ' + eUr.message); }
+      try {
+        var enrolCfgs = await gAll('/deviceManagement/deviceEnrollmentConfigurations');
+        var apProfiles = null; /* Autopilot profiles are beta-only; a failed read leaves the restrictions to decide. */
+        try { apProfiles = await gAll(GRAPH_BETA + '/deviceManagement/windowsAutopilotDeploymentProfiles'); } catch (eAp) { apProfiles = null; }
+        var enr = window.CheckpointLib.enrolmentResult(enrolCfgs, apProfiles, fleetEmpty ? 0 : 1);
+        raw['enrol-restrict'] = { configs: enrolCfgs.length, autopilot: apProfiles ? apProfiles.length : null };
+        set('enrol-restrict', enr.result, enr.note);
+      } catch (eEn) { set('enrol-restrict', 'manual', 'Enrolment restrictions not readable (needs the DeviceManagementServiceConfig.Read.All permission): ' + eEn.message); }
+    }
+
     /* --- Intune app protection and risky service principals (1.271.0). Plain
        requests: no query options. Gated on the Intune and Identity Protection probes. */
     if (!capabilities.intune.available) {
@@ -1851,11 +1908,11 @@ window.Graph = (function () {
         raw['xdr-incidents'] = { active: tri.active, highOpen: tri.highOpen, overdue: tri.overdue, unassigned: tri.unassigned, triageDays: incidentTriageDays };
         var quietNoDevices = tri.active === 0 && fleetEmpty;
         var incidentNote = tri.active === 0
-          ? 'No active incidents in the Defender XDR queue' + (quietNoDevices ? ', but no devices are enrolled in Intune for Defender to watch, so an empty queue proves little. Confirm Defender is switched on and covering your devices.' : '')
+          ? 'No active incidents in the Defender XDR queue' + (quietNoDevices ? ', so nothing can be assessed: no devices are enrolled in Intune for Defender to watch, and an empty queue proves little. Confirm Defender is switched on and covering your devices.' : '')
           : tri.active + ' active incident(s), ' + tri.highOpen + ' high severity' +
             (tri.overdue ? '; ' + tri.overdue + ' open beyond the ' + incidentTriageDays + '-day triage window' : '') +
             (tri.unassigned ? '; ' + tri.unassigned + ' high-severity unassigned' : '');
-        set('xdr-incidents', quietNoDevices && tri.result === 'pass' ? 'review' : tri.result, incidentNote);
+        set('xdr-incidents', quietNoDevices && tri.result === 'pass' ? 'manual' : tri.result, incidentNote);
       } catch (e) {
         set('xdr-incidents', 'review', 'Defender XDR incidents not readable: ' + e.message);
       }

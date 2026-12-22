@@ -64,9 +64,28 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const skus = (await g('/subscribedSkus')).value || [];
     plans = ['', '### Licences (service plans by product)', '', ...skus.map((k) => '- `' + k.skuPartNumber + '` (' + (k.prepaidUnits && k.prepaidUnits.enabled) + ' enabled): ' + (k.servicePlans || []).map((sp) => sp.servicePlanName + (sp.provisioningStatus === 'Success' ? '' : ' [' + sp.provisioningStatus + ']')).join(', '))].join('\n') + '\n';
   } catch (e) { plans = '\n### Licences\n\nCould not read /subscribedSkus: ' + String(e.message || e).slice(0, 200) + '\n'; }
+  /* Manual runs only (OAUTH_DIAGNOSTIC): who owns each app holding a high-privilege grant, so a
+     Microsoft app that is not being recognised can be seen. App name, app ID, owner tenant and
+     how it was consented; no tokens, no people. */
+  let oauthDiag = '';
+  if (process.env.OAUTH_DIAGNOSTIC) {
+    try {
+      const HIGH = ['Directory.ReadWrite.All', 'Mail.ReadWrite', 'Mail.Send', 'Files.ReadWrite.All', 'Sites.FullControl.All', 'User.ReadWrite.All'];
+      const grants = (await gAll('/oauth2PermissionGrants?$select=clientId,scope,consentType&$top=999')).filter((x) => (x.scope || '').split(' ').some((sc) => HIGH.includes(sc)));
+      const rows = [];
+      for (const cid of [...new Set(grants.map((x) => x.clientId))]) {
+        try {
+          const sp = await g('/servicePrincipals/' + cid + '?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher');
+          const kinds = grants.filter((x) => x.clientId === cid).map((x) => x.consentType).join('+');
+          rows.push('| ' + String(sp.displayName).replace(/\|/g, '/') + ' | `' + sp.appId + '` | `' + sp.appOwnerOrganizationId + '` | ' + ((sp.verifiedPublisher && sp.verifiedPublisher.displayName) || 'unverified') + ' | ' + kinds + ' |');
+        } catch (e) { rows.push('| (lookup failed) | | | | ' + String(e.message || e).slice(0, 80).replace(/\|/g, '/') + ' |'); }
+      }
+      oauthDiag = ['', '### High-privilege grants: app owner tenants', '', '| App | App ID | Owner tenant | Verified publisher | Consent |', '|---|---|---|---|---|', ...rows].join('\n') + '\n';
+    } catch (e) { oauthDiag = '\n### High-privilege grants\n\nCould not read: ' + String(e.message || e).slice(0, 200) + '\n'; }
+  }
   const md = lines.join('\n') + '\n';
-  console.log(md + detail + plans);
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + detail + plans);
+  console.log(md + detail + plans + oauthDiag);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + detail + plans + oauthDiag);
   if (process.env.SUMMARY_FILE) appendFileSync(process.env.SUMMARY_FILE, md);
   if (broken.length) process.exitCode = 1;
 }
