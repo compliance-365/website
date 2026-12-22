@@ -179,7 +179,7 @@ window.GUIDANCE = {
     evidence: "The exported Conditional Access policy set, the tenant's user-consent settings, an access-review record, and Checkpoint's own MFA/legacy-authentication/ca-device/ca-risk/oauth-consent scan results.",
     link: "https://entra.microsoft.com",
     path: "Identity → Protection → Conditional Access → Policies",
-    checks: ["mfa-all", "legacy", "ca-device", "ca-risk", "oauth-consent", "priv-role-changes", "aws-user-mfa", "risky-sp", "user-consent", "external-collab"]
+    checks: ["mfa-all", "legacy", "ca-device", "ca-risk", "oauth-consent", "priv-role-changes", "aws-user-mfa", "risky-sp", "user-consent", "external-collab", "admin-consent-flow", "app-creation"]
   },
   'A.5.16': {
     how: "Use Entra ID as the single identity source for every system that supports it — no local or shadow accounts — with one identity per person, deactivated promptly on departure. Keep guest accounts to a genuine business need and review them periodically, and where Entra ID Governance is licensed, automate joiner/leaver processing with Lifecycle Workflows rather than relying on someone remembering; Checkpoint's guest-count check flags guest drift and its lifecycle-workflows check confirms that automation is actually configured and enabled. Where the automation was never there or did not fire, dormant-accounts is the backstop: it reads per-account sign-in activity and lists ENABLED accounts nobody has used in your review window — the offboarding that was never started, rather than the one that was left half-finished. Break-glass accounts legitimately appear in that list, so record which of yours are deliberate.",
@@ -204,7 +204,7 @@ window.GUIDANCE = {
     how: "Keep a supplier risk register recording what data each supplier can access and their own security posture — Checkpoint's Supplier register is built for exactly this — and require a security review before onboarding any supplier that touches your data. Set a minimum security bar in the supplier contract itself, not just in your own process.",
     evidence: "The supplier risk register with data-access classification recorded, and a pre-onboarding security review for a sample supplier.",
     link: "https://purview.microsoft.com",
-    checks: ["supplier", "external-collab", "xtenant-policy"]
+    checks: ["supplier", "external-collab", "xtenant-policy", "admin-consent-flow"]
   },
   'A.5.20': {
     how: "Include specific security clauses in supplier agreements — data handling, breach notification timeframes, right-to-audit, subcontractor disclosure — rather than a generic confidentiality clause. Use a standard security schedule template so this doesn't get negotiated away deal by deal.",
@@ -234,7 +234,7 @@ window.GUIDANCE = {
     how: "Document an incident response plan covering roles, escalation, containment and notification obligations, and rehearse it at least once a year with a tabletop exercise. Keep the plan itself in a location that's still reachable if the primary tenant is compromised.",
     evidence: "The current incident response plan and a record of at least one rehearsal or tabletop exercise.",
     link: "https://security.microsoft.com",
-    checks: []
+    checks: ["security-contacts"]
   },
   'A.5.25': {
     how: "Triage security events consistently — Microsoft 365 Defender's incident queue is the natural home for this — with a documented severity scale so 'is this actually an incident' is answered the same way every time, not by whoever happens to notice first.",
@@ -467,7 +467,7 @@ window.GUIDANCE = {
     evidence: "The Entra PIM configuration, current Global Administrator membership, the Conditional Access policy enforcing sign-in frequency for privileged roles, and Checkpoint's admins/PIM/ca-sif/access-review scan results.",
     link: "https://entra.microsoft.com",
     path: "Identity → Roles & admins → Roles & admins (Global Administrator)",
-    checks: ["mfa-priv", "admins", "pim", "ca-sif", "access-review", "aws-root-mfa", "break-glass", "user-consent", "pim-policy"]
+    checks: ["mfa-priv", "admins", "pim", "ca-sif", "access-review", "aws-root-mfa", "break-glass", "user-consent", "pim-policy", "app-creation"]
   },
   'A.8.3': {
     how: "Restrict access to information based on the access-control policy actually enforced through Entra and application-level permissions (SharePoint site permissions, Teams membership) — not a written rule that isn't backed by a technical control. Review third-party app access regularly since an over-permissioned OAuth grant is a common way this control quietly fails, restrict end-user consent so a high-privilege scope requires admin approval rather than a user's own click-through, and keep the tenant's default SharePoint/OneDrive external sharing setting no more permissive than intended — an anyone-with-a-link default silently overrides careful per-site permissions.",
@@ -514,7 +514,7 @@ window.GUIDANCE = {
     how: "Define and enforce secure configuration baselines for devices and key services — Intune security baselines are a fast way to apply Microsoft-recommended hardening across the fleet — and track configuration drift rather than assuming a one-time setup stays correct. Where AWS is in scope, AWS Config is the equivalent: it records resource configuration state so drift is detectable rather than assumed away.",
     evidence: "The Intune security baseline assignment and a compliance/drift report against it.",
     link: "https://intune.microsoft.com",
-    checks: ["device-config", "aws-config", "az-defender"]
+    checks: ["device-config", "aws-config", "az-defender", "az-basics"]
   },
   'A.8.10': {
     how: "Ensure information is actually deleted when it's no longer needed — Purview retention policies can auto-delete at the end of a retention period, and Intune can remotely wipe a device. Don't rely on 'we'll get to it eventually'; set an automated end state for data that has a defined lifecycle.",
@@ -550,7 +550,7 @@ window.GUIDANCE = {
     how: "Enable unified audit logging across Microsoft 365 and set a retention period appropriate to your investigative and compliance needs. Checkpoint's logging check verifies this is switched on via your Secure Score signal — an unlicensed or disabled audit log is one of the most common gaps found in a first scan. Where AWS is in scope, CloudTrail is the equivalent record — without it there's no history of who did what in the account. Logging is only half the control — the logs have to be read. Checkpoint's legacy-auth-observed and priv-role-changes checks do exactly that against the Entra sign-in and directory audit logs on every scan, which is also the evidence that the logs are being reviewed rather than merely retained. Note Entra's own retention limits: sign-in and directory audit logs are kept for 30 days on P1/P2 and 7 days on the free tier, so anything you need beyond that has to be exported to Log Analytics or a SIEM.",
     evidence: "Purview audit log configuration showing logging enabled and the retention period set, Checkpoint's logging scan result, and the legacy-auth-observed/priv-role-changes results as evidence the logs are actually reviewed.",
     link: "https://purview.microsoft.com",
-    checks: ["logging", "legacy-auth-observed", "priv-role-changes", "aws-cloudtrail"]
+    checks: ["logging", "legacy-auth-observed", "priv-role-changes", "aws-cloudtrail", "az-basics"]
   },
   'A.8.16': {
     how: "Actively monitor security alerts rather than just collecting logs — Microsoft 365 Defender's alert and incident queue needs an assigned owner checking it regularly, with a documented triage process. Checkpoint's alerts check looks at whether threat-protection monitoring is genuinely in place via Secure Score. Where AWS is in scope, GuardDuty is the equivalent managed threat detection.",
@@ -580,7 +580,7 @@ window.GUIDANCE = {
     how: "Protect network boundaries and internal segments appropriate to your architecture — for a Microsoft 365-centric SME this is largely Conditional Access acting as the real network boundary (identity as the new perimeter), supplemented by Azure Network Security Groups for any Azure-hosted infrastructure. Where AWS is in scope, a security group exposing an administrative port (SSH, RDP, a database port) to the whole internet is exactly this control failing — Checkpoint's aws-sg-open check reads this directly.",
     evidence: "The Conditional Access policy set and, where applicable, Azure NSG configuration, plus Checkpoint's aws-sg-open scan result where AWS is in scope.",
     link: "https://entra.microsoft.com",
-    checks: ["aws-sg-open", "email-spf", "email-dmarc", "ca-location"]
+    checks: ["aws-sg-open", "email-spf", "email-dmarc", "ca-location", "az-basics"]
   },
   'A.8.21': {
     how: "Secure network services with appropriate authentication and encryption (no anonymous or unencrypted service access), and review exposed network services periodically for anything that shouldn't still be reachable. An AWS security group open to the internet on a database or remote-administration port is the same finding as an unsecured network service — Checkpoint's aws-sg-open check covers both A.8.20 and this control together.",

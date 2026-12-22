@@ -12,6 +12,18 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.280.0',
+    date: '2026-12-22',
+    entries: [
+      'Four new checks, the last for this round, no new permissions. Ordinary users registering apps or creating tenants. The admin consent request workflow (on, with reviewers). Technical and security contacts set, on your own domains. Azure basics for tenants that connect Azure: Defender for Cloud plans, storage accounts open to the public, and network rules that expose SSH or RDP to the internet. With no Azure access the Azure check shows Not checked. None proposes a risk.',
+      'MFA registration now names the people who have not registered and counts them first ("2 of 5 users"). When MFA is already required of everyone, unregistered staff are a Review, not a Fail. An administrator who cannot complete MFA still fails.',
+      'Self-service password reset is clear only when it is turned on for everyone. Turned on for some staff shows Review and says how many.',
+      'Break-glass accounts under Security defaults show Not checked, because there are no Conditional Access policies to read.',
+      'A Secure Score result found by name only now says so at the start of the note and explains why it cannot clear the check.',
+      'Privileged role changes no longer count role template bookkeeping ("Add role from template", "Update role") as someone being given a role.'
+    ]
+  },
+  {
     version: '1.279.0',
     date: '2026-12-22',
     entries: [

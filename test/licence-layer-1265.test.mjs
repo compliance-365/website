@@ -54,8 +54,8 @@ test('insider risk: not licensed is stated plainly, never a risk', () => {
   assert.doesNotMatch(lib.caInsiderRiskResult([], true).note, /Not licensed/);
 });
 
-test('break-glass is Review, not Fail, when Security defaults is on and there is no MFA policy', () => {
+test('break-glass is Not checked (Manual, no risk), not Fail, when Security defaults is on and there is no MFA policy (was Review before 1.280.0)', () => {
   const r = lib.breakGlassResult([{ id: 'a' }], [], [], true);
-  assert.equal(r.result, 'review');
+  assert.equal(r.result, 'manual');
   assert.match(r.note, /Security defaults/);
 });

@@ -1014,6 +1014,19 @@ window.Graph = (function () {
       set('auth-methods', am.result, am.note);
     } catch (eAm) { set('auth-methods', 'manual', 'Could not read the sign-in methods policy: ' + (eAm && eAm.message || eAm)); }
     try {
+      var acrPol = await g('/policies/adminConsentRequestPolicy');
+      raw['admin-consent-flow'] = { adminConsentRequestPolicy: acrPol };
+      var acr = window.CheckpointLib.adminConsentFlowResult(acrPol);
+      set('admin-consent-flow', acr.result, acr.note);
+    } catch (eAcr) { set('admin-consent-flow', 'manual', 'Could not read the admin consent request settings: ' + (eAcr && eAcr.message || eAcr)); }
+    try {
+      var orgRes = await g('/organization?$select=technicalNotificationMails,securityComplianceNotificationMails,verifiedDomains');
+      var orgRow = (orgRes.value || [])[0];
+      var scon = window.CheckpointLib.securityContactsResult(orgRow);
+      raw['security-contacts'] = { contactCount: scon.result === 'manual' ? 0 : ((orgRow.technicalNotificationMails || []).length + (orgRow.securityComplianceNotificationMails || []).length) };
+      set('security-contacts', scon.result, scon.note);
+    } catch (eSc) { set('security-contacts', 'manual', 'Could not read the organisation contact details: ' + (eSc && eSc.message || eSc)); }
+    try {
       var xtPol = await g('/policies/crossTenantAccessPolicy/default');
       raw['xtenant-policy'] = { crossTenantAccessPolicyDefault: xtPol };
       var xt = window.CheckpointLib.crossTenantPolicyResult(xtPol);
@@ -1024,10 +1037,13 @@ window.Graph = (function () {
       raw['user-consent'] = { authorizationPolicy: authz };
       var uc = window.CheckpointLib.userConsentResult(authz);
       set('user-consent', uc.result, uc.note);
+      var ac = window.CheckpointLib.appCreationResult(authz);
+      set('app-creation', ac.result, ac.note);
       var ec = window.CheckpointLib.externalCollabResult(authz);
       set('external-collab', ec.result, ec.note);
     } catch (eAz) {
       set('user-consent', 'manual', 'Could not read the tenant authorization policy: ' + (eAz && eAz.message || eAz));
+      set('app-creation', 'manual', 'Could not read the tenant authorization policy: ' + (eAz && eAz.message || eAz));
       set('external-collab', 'manual', 'Could not read the tenant authorization policy: ' + (eAz && eAz.message || eAz));
     }
 
@@ -1588,6 +1604,7 @@ window.Graph = (function () {
       /* 1.279.0: a substring-only name match can never Pass, whatever the percentage: it does not say
          what the policy actually does (a DLP policy in test mode scores the same). */
       set(id, pct >= 85 && exactHits.length ? 'pass' : (pct >= 45 || !exactHits.length) ? 'review' : 'fail',
+        (exactHits.length ? '' : 'Needs a check by hand: Secure Score control found by name only, so it cannot clear this check on its own. ') +
         Math.round(pct) + '% on ' + hits.length + ' related Secure Score control' + (hits.length > 1 ? 's' : '') +
         ' (' + matchKind + ' match on Secure Score control names — verify in portal)' +
         (id === 'dlp' ? '. Secure Score scores specific recommended DLP policies, so this can differ from the Purview policy check, which reads which policies exist' : ''));
@@ -2164,21 +2181,23 @@ window.Graph = (function () {
         var ssprR = window.CheckpointLib.ssprRegistrationResult(regRows, 80);
         raw['sspr'] = { enabled: ssprR.enabled, pct: ssprR.pct };
         set('sspr', ssprR.result, ssprR.note);
-        var mfar = window.CheckpointLib.mfaRegistrationResult(regRows, mfaCoverageReviewPct);
+        var mfar = window.CheckpointLib.mfaRegistrationResult(regRows, mfaCoverageReviewPct, results['mfa-all'] === 'pass');
         raw['mfa-registration'] = { total: mfar.total, capable: mfar.capable, notCapable: mfar.notCapable, pct: mfar.pct, admins: mfar.admins, adminsNotCapable: mfar.adminsNotCapable, gaps: mfar.gaps };
         set('mfa-registration', mfar.result,
           mfar.result === 'manual'
             ? 'The Microsoft authentication methods registration report is empty, so MFA registration cannot be measured yet. This is normal on a new tenant or just after a licence change, and the report can take a day or more to fill in. Rescan later; verify in Entra ID, Authentication methods, User registration details.'
-            : mfar.pct + '% of ' + mfar.total + ' user(s) are MFA-capable (review floor ' + mfaCoverageReviewPct + '%)' +
+            : (mfar.notCapable && !mfar.adminsNotCapable
+                ? mfar.notCapable + ' of ' + mfar.total + ' user(s) have no usable MFA method registered' + (mfar.gaps.length <= 5 ? ': ' + mfar.gaps.join(', ') : '') + ' (' + mfar.pct + '% are ready; review floor ' + mfaCoverageReviewPct + '%)'
+                : mfar.pct + '% of ' + mfar.total + ' user(s) are MFA-capable (review floor ' + mfaCoverageReviewPct + '%)') +
               (mfar.adminsNotCapable
                 ? '. ' + mfar.adminsNotCapable + ' ADMINISTRATOR(S) cannot complete MFA: ' +
                   (mfar.adminGaps.length <= 5 ? mfar.adminGaps.join(', ') : mfar.adminGaps.length + ' accounts') +
                   ' — fixed before anything else here, whatever the overall percentage says.'
                 : '') +
               (mfar.notCapable && !mfar.adminsNotCapable
-                ? '. ' + mfar.notCapable + ' user(s) have no usable method registered' +
-                  (mfar.gaps.length <= 5 ? ': ' + mfar.gaps.join(', ') : '') +
-                  ' — they are covered by policy but cannot satisfy it.'
+                ? (mfar.result === 'review'
+                    ? '. MFA is required of everyone, so they will be asked to register at their next sign-in. Until they do, anyone who has their password could register first. The count includes any shared, service or never-used accounts.'
+                    : '. They are covered by policy but cannot satisfy it. The count includes any shared, service or never-used accounts.')
                 : ''));
       } catch (e) {
         set('mfa-registration', 'review', 'Could not read the authentication methods registration report: ' + e.message);
@@ -2229,6 +2248,7 @@ window.Graph = (function () {
       var azTok = await azureTokenSilent();
       if (!azTok) {
         set('az-defender', 'manual', 'Azure is connected but no Azure sign-in was available. Reconnect Azure in Integrations.');
+        set('az-basics', 'manual', 'Not checked: Azure is connected but no Azure sign-in was available. Reconnect Azure in Integrations.');
       } else {
         try {
           var subs = ((await arm('/subscriptions?api-version=2022-12-01', azTok)).value || []).filter(function (x) { return x.state === 'Enabled'; }).slice(0, 20);
@@ -2242,8 +2262,30 @@ window.Graph = (function () {
           var azR = window.CheckpointLib.azureDefenderResult(azRows);
           raw['az-defender'] = { subscriptions: azRows };
           set('az-defender', azR.result, azR.note);
+          /* 1.280.0: Azure basics. Three plain reads per subscription, each allowed to fail on its own. */
+          var basicRows = await Promise.all(subs.map(async function (sub) {
+            var base = '/subscriptions/' + sub.subscriptionId + '/providers/';
+            var row = { name: sub.displayName || sub.subscriptionId, plans: null, storage: null, nsg: null };
+            try {
+              var pr = (await arm(base + 'Microsoft.Security/pricings?api-version=2024-01-01', azTok)).value || [];
+              row.plans = { total: pr.length, on: pr.filter(function (x) { return x.properties && x.properties.pricingTier === 'Standard'; }).length };
+            } catch (e1) { /* left unread */ }
+            try {
+              var sa = (await arm(base + 'Microsoft.Storage/storageAccounts?api-version=2023-05-01', azTok)).value || [];
+              row.storage = { accounts: sa.length, publicAllowed: sa.filter(function (x) { return x.properties && x.properties.allowBlobPublicAccess === true; }).length };
+            } catch (e2) { /* left unread */ }
+            try {
+              var ng = (await arm(base + 'Microsoft.Network/networkSecurityGroups?api-version=2023-09-01', azTok)).value || [];
+              row.nsg = { openPorts: window.CheckpointLib.nsgOpenAdminPorts(ng) };
+            } catch (e3) { /* left unread */ }
+            return row;
+          }));
+          var azB = window.CheckpointLib.azureBasicsResult(basicRows);
+          raw['az-basics'] = { subscriptions: basicRows.map(function (r) { return { name: r.name, plans: r.plans, storage: r.storage, openPorts: r.nsg ? r.nsg.openPorts.length : null }; }) };
+          set('az-basics', azB.result, azB.note);
         } catch (e) {
           set('az-defender', 'manual', 'Azure subscriptions could not be read (' + ((e && e.message) || 'error') + '). The person scanning needs Reader or Security Reader on the subscriptions.');
+          set('az-basics', 'manual', 'Not checked: Azure subscriptions could not be read. The person scanning needs Reader or Security Reader on the subscriptions.');
         }
       }
     }

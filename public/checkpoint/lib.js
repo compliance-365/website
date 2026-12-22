@@ -422,7 +422,7 @@
      assignments that actually change who holds what. Permanent
      assignment changes, eligibility grants and role deletions all
      count. */
-  var PRIV_ROLE_ACTIVITY_EXCLUDE = /^add member to role completed \(pim activation\)$|^add member to role requested \(pim activation\)$|^remove member from role \(pim activation\)$|pim activation/i;
+  var PRIV_ROLE_ACTIVITY_EXCLUDE = /^add member to role completed \(pim activation\)$|^add member to role requested \(pim activation\)$|^remove member from role \(pim activation\)$|pim activation|^add role from template$/i;
   /* privileged (1.279.0): optional { ids: {roleId: true}, names: {lowercase role name: true} } of the roles
      Microsoft marks isPrivileged. A change to a role that is named and not on that list is left out. A change
      whose role cannot be named is kept, because it cannot be shown to be harmless. */
@@ -1379,6 +1379,87 @@
     if (restricts) return { result: 'pass', note: 'Cross-tenant access has been changed from the Microsoft defaults and restricts some access. Confirm the settings match the organisations you work with.' };
     return { result: 'review', note: 'Cross-tenant access settings have been changed, but the defaults still allow all users and applications in both directions. Confirm that is intended.' };
   }
+  /* 1.280.0. Duplicated exactly in azure/PostureMonitor/index.js (test/last-checks-1280.test.mjs compares them). */
+  function appCreationResult(authz) {
+    var d = authz && typeof authz === 'object' ? authz.defaultUserRolePermissions : null;
+    if (!d || typeof d !== 'object') return { result: 'manual', note: 'Microsoft did not return what ordinary users are allowed to create. Check Entra ID, Users, User settings.' };
+    var open = [];
+    if (d.allowedToCreateApps === true) open.push('register apps');
+    if (d.allowedToCreateTenants === true) open.push('create new tenants');
+    if (!open.length) return { result: 'pass', note: 'Ordinary users cannot register apps or create tenants' };
+    return { result: 'review', note: 'Any user can ' + open.join(' and ') + '. App registrations are how outside apps get a foothold, so most organisations limit this to administrators (Entra ID, Users, User settings; and Entra ID, Overview, Properties).' };
+  }
+  function adminConsentFlowResult(policy) {
+    if (!policy || typeof policy !== 'object' || typeof policy.isEnabled !== 'boolean') return { result: 'manual', note: 'The admin consent request settings could not be read. Check Entra ID, Enterprise apps, Consent and permissions, Admin consent settings.' };
+    if (!policy.isEnabled) return { result: 'review', note: 'The admin consent workflow is off, so staff who cannot approve an app have no way to ask for it and may look for a way around the block. Turn it on and name reviewers (Entra ID, Enterprise apps, Consent and permissions, Admin consent settings).' };
+    var reviewers = Array.isArray(policy.reviewers) ? policy.reviewers.length : 0;
+    if (!reviewers) return { result: 'review', note: 'The admin consent workflow is on but names no reviewers, so requests have nobody to answer them. Add reviewers (Entra ID, Enterprise apps, Consent and permissions, Admin consent settings).' };
+    return { result: 'pass', note: 'Staff can request admin approval for an app, and ' + reviewers + ' reviewer(s) are named to answer' };
+  }
+  function securityContactsResult(org) {
+    if (!org || typeof org !== 'object') return { result: 'manual', note: 'The organisation contact details could not be read. Check Microsoft 365 admin centre, Settings, Org settings, Organization profile.' };
+    var seen = {}, mails = [];
+    ['technicalNotificationMails', 'securityComplianceNotificationMails'].forEach(function (k) {
+      (Array.isArray(org[k]) ? org[k] : []).forEach(function (m) { var v = String(m || '').trim().toLowerCase(); if (v && !seen[v]) { seen[v] = true; mails.push(v); } });
+    });
+    if (!mails.length) return { result: 'review', note: 'No technical or security contact is set, so Microsoft has nobody to warn about security and service problems. Add a monitored address (Microsoft 365 admin centre, Settings, Org settings, Organization profile).' };
+    var domains = {};
+    (Array.isArray(org.verifiedDomains) ? org.verifiedDomains : []).forEach(function (d) { if (d && d.name) domains[String(d.name).toLowerCase()] = true; });
+    var outside = mails.filter(function (m) { return !domains[m.split('@')[1] || '']; });
+    if (Object.keys(domains).length && outside.length) return { result: 'review', note: outside.length + ' of ' + mails.length + ' contact address(es) are outside your own domains, so check they still belong to someone who works for you.' };
+    return { result: 'pass', note: mails.length + ' technical or security contact address(es) are set, all on your own domains. Confirm each is monitored.' };
+  }
+  /* 1.280.0. Azure basics, read with the scanning person's own Azure role. rows: one per subscription,
+     { name, plans: {on, total}|null, storage: {accounts, publicAllowed}|null, nsg: {openPorts: [text]}|null },
+     null meaning that signal could not be read. Browser scan only. */
+  function azureBasicsResult(rows) {
+    rows = Array.isArray(rows) ? rows : [];
+    if (!rows.length) return { result: 'manual', note: 'Not checked: no Azure subscriptions are visible to the person scanning.' };
+    var any = rows.some(function (r) { return r && (r.plans || r.storage || r.nsg); });
+    if (!any) return { result: 'manual', note: 'Not checked: the person scanning cannot read these Azure subscriptions. They need Reader or Security Reader on them.' };
+    var open = [], pub = 0, accounts = 0, planOn = 0, planTotal = 0, unread = 0;
+    rows.forEach(function (r) {
+      if (!r) return;
+      if (r.nsg) (r.nsg.openPorts || []).forEach(function (p) { open.push(p); }); else unread++;
+      if (r.storage) { accounts += r.storage.accounts || 0; pub += r.storage.publicAllowed || 0; } else unread++;
+      if (r.plans) { planOn += r.plans.on || 0; planTotal += r.plans.total || 0; } else unread++;
+    });
+    var parts = [];
+    parts.push(open.length ? open.length + ' network rule(s) let the internet reach an admin port (' + open.slice(0, 3).join('; ') + ')' : 'no network rule lets the internet reach SSH or RDP');
+    parts.push(accounts ? (pub ? pub + ' of ' + accounts + ' storage account(s) allow public blob access' : 'none of ' + accounts + ' storage account(s) allow public blob access') : 'no storage accounts found');
+    parts.push(planTotal ? planOn + ' of ' + planTotal + ' Defender for Cloud protection plan(s) are on' : 'Defender plans not readable');
+    var note = parts.join('; ') + (unread ? '. Some signals could not be read for some subscriptions' : '');
+    var result = open.length ? 'fail' : (pub || (planTotal && planOn === 0)) ? 'review' : 'pass';
+    return { result: result, note: note.charAt(0).toUpperCase() + note.slice(1) };
+  }
+  /* 1.280.0. Network security group rules that let the internet reach SSH (22) or RDP (3389).
+     nsgs: the value list of Microsoft.Network/networkSecurityGroups. Returns short descriptions. */
+  function nsgOpenAdminPorts(nsgs) {
+    var out = [];
+    var ANY = { '*': 1, 'internet': 1, 'any': 1, '0.0.0.0/0': 1, '0.0.0.0': 1 };
+    function covers(spec, port) {
+      spec = String(spec == null ? '' : spec).trim();
+      if (spec === '*') return true;
+      var m = /^(\d+)-(\d+)$/.exec(spec);
+      if (m) return port >= Number(m[1]) && port <= Number(m[2]);
+      return Number(spec) === port;
+    }
+    (Array.isArray(nsgs) ? nsgs : []).forEach(function (n) {
+      var rules = (n && n.properties && n.properties.securityRules) || [];
+      rules.forEach(function (r) {
+        var p = r && r.properties;
+        if (!p || String(p.direction).toLowerCase() !== 'inbound' || String(p.access).toLowerCase() !== 'allow') return;
+        var proto = String(p.protocol || '*').toLowerCase();
+        if (proto !== '*' && proto !== 'tcp') return;
+        var srcs = [].concat(p.sourceAddressPrefix || [], p.sourceAddressPrefixes || []);
+        if (!srcs.some(function (x) { return ANY[String(x).toLowerCase()]; })) return;
+        var ports = [].concat(p.destinationPortRange || [], p.destinationPortRanges || []);
+        var hit = [22, 3389].filter(function (port) { return ports.some(function (sp) { return covers(sp, port); }); });
+        if (hit.length) out.push((n.name || 'network group') + ' rule ' + (r.name || 'unnamed') + ' (' + hit.join(' and ') + ')');
+      });
+    });
+    return out;
+  }
   function caLocationResult(policies) {
     var enabled = (policies || []).filter(function (p) { return p && p.state === 'enabled'; });
     var uses = enabled.filter(function (p) {
@@ -1814,7 +1895,10 @@
      the overall percentage. Averaging a Global Administrator into a
      fleet-wide coverage figure is how the single most valuable account
      in the tenant gets rounded away. */
-  function mfaRegistrationResult(rows, reviewPct) {
+  /* enforced (1.280.0): true when MFA is already required of every user (Security defaults or a Conditional
+     Access policy). Then an unregistered non-admin is asked to register at the next sign-in, so the gap is
+     a Review, not a Fail. An administrator who cannot complete MFA still Fails. */
+  function mfaRegistrationResult(rows, reviewPct, enforced) {
     var list = (rows || []).filter(function (r) { return r && typeof r === 'object'; });
     if (!list.length) return { result: 'manual', total: 0, capable: 0, notCapable: 0, pct: null, admins: 0, adminsNotCapable: 0, gaps: [], adminGaps: [] };
     var notCapable = list.filter(function (r) { return r.isMfaCapable !== true; });
@@ -1825,7 +1909,7 @@
     var result;
     if (adminGaps.length) result = 'fail';
     else if (!notCapable.length) result = 'pass';
-    else result = pct >= review ? 'review' : 'fail';
+    else result = (pct >= review || enforced === true) ? 'review' : 'fail';
     function names(rs) { return rs.map(function (r) { return r.userPrincipalName || r.id; }).filter(Boolean).sort(); }
     return {
       result: result, total: list.length, capable: list.length - notCapable.length,
@@ -18852,8 +18936,12 @@
     var ready = enabled.filter(function (r) { return r.isSsprCapable || r.isSsprRegistered; }).length;
     var pct = Math.round(ready / enabled.length * 100);
     var floor = reviewPct || 80;
-    return { result: pct >= floor ? 'pass' : pct >= 50 ? 'review' : 'fail', enabled: enabled.length, pct: pct,
-      note: pct + '% of ' + enabled.length + ' user(s) with self-service password reset turned on have registered reset methods' + (pct >= floor ? '' : '. The rest can only reset through the help desk') };
+    /* 1.280.0: turned on for only some of the people is not "ready for users". The rest go to the help desk. */
+    var partial = enabled.length < users.length;
+    var res = pct >= floor ? (partial ? 'review' : 'pass') : pct >= 50 ? 'review' : 'fail';
+    return { result: res, enabled: enabled.length, pct: pct,
+      note: pct + '% of ' + enabled.length + ' user(s) with self-service password reset turned on have registered reset methods' + (pct >= floor ? '' : '. The rest can only reset through the help desk') +
+        (partial ? '. It is turned on for ' + enabled.length + ' of ' + users.length + ' users, so the other ' + (users.length - enabled.length) + ' can only reset through the help desk. Turn it on for everyone if that is not intended' : '') };
   }
 
   /* Emergency access (break-glass) accounts (1.205.0). Microsoft
@@ -18871,7 +18959,7 @@
     /* 1.265.0: Security defaults requires MFA for everyone and cannot exclude
        an emergency account, so the honest answer is a review, not "nothing
        to check". */
-    if ((!mfaPolicies || !mfaPolicies.length) && securityDefaultsOn === true) return { result: 'review', accounts: [], note: 'Not assessed: Security defaults is on, so there are no Conditional Access policies to read exclusions from. Security defaults requires MFA for every account and cannot exclude an emergency access account, so confirm yours are protected with a passkey (FIDO2) or certificate, or move to Conditional Access (Entra ID P1) so they can be excluded.' };
+    if ((!mfaPolicies || !mfaPolicies.length) && securityDefaultsOn === true) return { result: 'manual', accounts: [], note: 'Not assessed: Security defaults is on, so there are no Conditional Access policies to read exclusions from. Security defaults requires MFA for every account and cannot exclude an emergency access account, so confirm yours are protected with a passkey (FIDO2) or certificate, or move to Conditional Access (Entra ID P1) so they can be excluded.' };
     if (!mfaPolicies || !mfaPolicies.length) return { result: 'manual', accounts: [], note: 'No enabled Conditional Access policy requires MFA for all users, so there is nothing for an emergency access account to be excluded from. Record your emergency access accounts and how they are protected.' };
     var gm = groupMembers || {};
     function excluded(p, id) {
@@ -19293,7 +19381,7 @@
     themeModeOf: themeModeOf, themeModeIsLight: themeModeIsLight, menuLayoutOf: menuLayoutOf, areaTabs: areaTabs,
     ringArcs: ringArcs, readinessParts: readinessParts, scoreSparkline: scoreSparkline, riskGrid: riskGrid, upcomingTimeline: upcomingTimeline, clientHealthBars: clientHealthBars,
     ownerConsoleMode: ownerConsoleMode, ismsTransferQuestionStale: ismsTransferQuestionStale, buildMspDemoPortfolio: buildMspDemoPortfolio, MSP_DEMO_CLIENTS: MSP_DEMO_CLIENTS,
-    dlpPoliciesResult: dlpPoliciesResult, crossTenantPolicyResult: crossTenantPolicyResult, ediscoveryResult: ediscoveryResult, appProtectionResult: appProtectionResult, updateRingsResult: updateRingsResult, pimPolicyResult: pimPolicyResult, enrolmentResult: enrolmentResult, caPolicyNarrowing: caPolicyNarrowing, secureScoreMaxByName: secureScoreMaxByName, secureScoreHitsPct: secureScoreHitsPct, riskyServicePrincipalResult: riskyServicePrincipalResult, mdiHealthResult: mdiHealthResult, authMethodsResult: authMethodsResult, userConsentResult: userConsentResult, externalCollabResult: externalCollabResult, caLocationResult: caLocationResult,
+    dlpPoliciesResult: dlpPoliciesResult, crossTenantPolicyResult: crossTenantPolicyResult, appCreationResult: appCreationResult, nsgOpenAdminPorts: nsgOpenAdminPorts, adminConsentFlowResult: adminConsentFlowResult, securityContactsResult: securityContactsResult, azureBasicsResult: azureBasicsResult, ediscoveryResult: ediscoveryResult, appProtectionResult: appProtectionResult, updateRingsResult: updateRingsResult, pimPolicyResult: pimPolicyResult, enrolmentResult: enrolmentResult, caPolicyNarrowing: caPolicyNarrowing, secureScoreMaxByName: secureScoreMaxByName, secureScoreHitsPct: secureScoreHitsPct, riskyServicePrincipalResult: riskyServicePrincipalResult, mdiHealthResult: mdiHealthResult, authMethodsResult: authMethodsResult, userConsentResult: userConsentResult, externalCollabResult: externalCollabResult, caLocationResult: caLocationResult,
     band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, newRiskPlan: newRiskPlan, NEW_RISK_ACTION_NEEDED: NEW_RISK_ACTION_NEEDED, riskLibrary: riskLibrary, libraryRiskDraft: libraryRiskDraft, registerSizeNote: registerSizeNote, riskPlanGaps: riskPlanGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, caInsiderRiskResult: caInsiderRiskResult, oauthConsentRiskResult: oauthConsentRiskResult, ownAppGrantSummary: ownAppGrantSummary, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, SOA_NOTE_HELP: SOA_NOTE_HELP, tidySoaNote: tidySoaNote, checkSignalSource: checkSignalSource, dispositionHeadline: dispositionHeadline, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
     suggestVendorCriticality: suggestVendorCriticality, parseMapTokens: parseMapTokens,
     sharedEvidenceClosure: sharedEvidenceClosure, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,

@@ -47,6 +47,7 @@ test('access reviews are clear only when one is running or completed', () => {
 });
 
 test('version and changelog are in step', () => {
-  assert.equal(read('VERSION').trim(), '1.279.0');
+  /* Later releases keep the 1.279.0 entry and move VERSION on. */
   assert.ok(read('changelog.js').includes("version: '1.279.0'"));
+  assert.equal(read('changelog.js').match(/version: '([\d.]+)'/)[1], read('VERSION').trim());
 });

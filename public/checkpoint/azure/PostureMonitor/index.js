@@ -388,7 +388,7 @@ const SCORED_CHECK_IDS = [
   'mfa-all', 'mfa-priv', 'legacy', 'admins', 'pim', 'guests', 'riskyusers', 'access-review',
   'device', 'compliance-policy', 'patch', 'wdac', 'macro', 'riskyapps', 'dlp', 'encryption',
   'logging', 'alerts', 'training',
-  'ca-device', 'ca-risk', 'ca-sif', 'ca-tou', 'ca-cas', 'ca-insider', 'ca-location', 'xtenant-policy', 'auth-methods', 'user-consent', 'external-collab', 'oauth-consent', 'leaver', 'sod',
+  'ca-device', 'ca-risk', 'ca-sif', 'ca-tou', 'ca-cas', 'ca-insider', 'ca-location', 'xtenant-policy', 'app-creation', 'admin-consent-flow', 'security-contacts', 'auth-methods', 'user-consent', 'external-collab', 'oauth-consent', 'leaver', 'sod',
   'device-checkin', 'device-config',
   'backup', 'bcp', 'supplier', 'policy', 'audit-review', 'incident-lessons',
   'xdr-incidents', 'mdi-health', 'app-protection', 'update-rings', 'enrol-restrict', 'pim-policy', 'risky-sp', 'ediscovery', 'privacy-srr', 'lifecycle-workflows',
@@ -428,6 +428,9 @@ const CHECK_LABELS = {
   'ca-insider': 'Insider risk acted on by Conditional Access (Adaptive Protection)',
   'ca-location': 'Conditional Access uses named or trusted locations',
   'xtenant-policy': 'Cross-tenant access settings reviewed',
+  'app-creation': 'Ordinary users cannot register apps or create tenants',
+  'admin-consent-flow': 'Admin consent request workflow on, with reviewers',
+  'security-contacts': 'Technical and security contacts set',
   'auth-methods': 'Strong sign-in methods on, text and voice codes off',
   'user-consent': 'Users cannot approve risky apps themselves',
   'external-collab': 'Guest access limited and invitations restricted',
@@ -771,7 +774,7 @@ async function readSettings(g, siteId, settingsListId) {
    working as designed — the very thing the 'pim' check rewards a tenant
    for having — and folding routine activations in would bury the
    assignment changes that actually alter who holds what. */
-const PRIV_ROLE_ACTIVITY_EXCLUDE = /^add member to role completed \(pim activation\)$|^add member to role requested \(pim activation\)$|^remove member from role \(pim activation\)$|pim activation/i;
+const PRIV_ROLE_ACTIVITY_EXCLUDE = /^add member to role completed \(pim activation\)$|^add member to role requested \(pim activation\)$|^remove member from role \(pim activation\)$|pim activation|^add role from template$/i;
 
 /* gAll with a hard row cap. The shared client's gAll() follows every
    nextLink, which is correct for every configuration collection this
@@ -820,6 +823,36 @@ function ownAppGrantSummary(grants, ownClientIds) {
       note: admin.length ? ' Checkpoint itself (this compliance tool) holds ' + admin.length + ' admin-consented high-privilege grant(s), shown here and not counted above: ' + scopes.join(', ') + '. All of these are write access, so confirm you accept them.' : '' };
   }
 
+/* Mirrors lib.js exactly (1.280.0). */
+function appCreationResult(authz) {
+  var d = authz && typeof authz === 'object' ? authz.defaultUserRolePermissions : null;
+  if (!d || typeof d !== 'object') return { result: 'manual', note: 'Microsoft did not return what ordinary users are allowed to create. Check Entra ID, Users, User settings.' };
+  var open = [];
+  if (d.allowedToCreateApps === true) open.push('register apps');
+  if (d.allowedToCreateTenants === true) open.push('create new tenants');
+  if (!open.length) return { result: 'pass', note: 'Ordinary users cannot register apps or create tenants' };
+  return { result: 'review', note: 'Any user can ' + open.join(' and ') + '. App registrations are how outside apps get a foothold, so most organisations limit this to administrators (Entra ID, Users, User settings; and Entra ID, Overview, Properties).' };
+}
+function adminConsentFlowResult(policy) {
+  if (!policy || typeof policy !== 'object' || typeof policy.isEnabled !== 'boolean') return { result: 'manual', note: 'The admin consent request settings could not be read. Check Entra ID, Enterprise apps, Consent and permissions, Admin consent settings.' };
+  if (!policy.isEnabled) return { result: 'review', note: 'The admin consent workflow is off, so staff who cannot approve an app have no way to ask for it and may look for a way around the block. Turn it on and name reviewers (Entra ID, Enterprise apps, Consent and permissions, Admin consent settings).' };
+  var reviewers = Array.isArray(policy.reviewers) ? policy.reviewers.length : 0;
+  if (!reviewers) return { result: 'review', note: 'The admin consent workflow is on but names no reviewers, so requests have nobody to answer them. Add reviewers (Entra ID, Enterprise apps, Consent and permissions, Admin consent settings).' };
+  return { result: 'pass', note: 'Staff can request admin approval for an app, and ' + reviewers + ' reviewer(s) are named to answer' };
+}
+function securityContactsResult(org) {
+  if (!org || typeof org !== 'object') return { result: 'manual', note: 'The organisation contact details could not be read. Check Microsoft 365 admin centre, Settings, Org settings, Organization profile.' };
+  var seen = {}, mails = [];
+  ['technicalNotificationMails', 'securityComplianceNotificationMails'].forEach(function (k) {
+    (Array.isArray(org[k]) ? org[k] : []).forEach(function (m) { var v = String(m || '').trim().toLowerCase(); if (v && !seen[v]) { seen[v] = true; mails.push(v); } });
+  });
+  if (!mails.length) return { result: 'review', note: 'No technical or security contact is set, so Microsoft has nobody to warn about security and service problems. Add a monitored address (Microsoft 365 admin centre, Settings, Org settings, Organization profile).' };
+  var domains = {};
+  (Array.isArray(org.verifiedDomains) ? org.verifiedDomains : []).forEach(function (d) { if (d && d.name) domains[String(d.name).toLowerCase()] = true; });
+  var outside = mails.filter(function (m) { return !domains[m.split('@')[1] || '']; });
+  if (Object.keys(domains).length && outside.length) return { result: 'review', note: outside.length + ' of ' + mails.length + ' contact address(es) are outside your own domains, so check they still belong to someone who works for you.' };
+  return { result: 'pass', note: mails.length + ' technical or security contact address(es) are set, all on your own domains. Confirm each is monitored.' };
+}
 /* Mirrors lib.js exactly (1.279.0). */
 function crossTenantPolicyResult(policy) {
   if (!policy || typeof policy !== 'object') return { result: 'manual', note: 'The cross-tenant access policy could not be read. Check Entra ID, External Identities, Cross-tenant access settings.' };
@@ -1052,15 +1085,23 @@ async function runPostureChecks(g, gAll, settings) {
   try { const xt = crossTenantPolicyResult(await g('/policies/crossTenantAccessPolicy/default')); set('xtenant-policy', xt.result, xt.note); }
   catch (e) { set('xtenant-policy', 'manual', 'Could not read the cross-tenant access policy: ' + e.message); }
 
+  /* 1.280.0: admin consent workflow (Policy.Read.All) and technical/security contacts (Directory.Read.All). */
+  try { const cf = adminConsentFlowResult(await g('/policies/adminConsentRequestPolicy')); set('admin-consent-flow', cf.result, cf.note); }
+  catch (e) { set('admin-consent-flow', 'manual', 'Could not read the admin consent request settings: ' + e.message); }
+  try { const sc = securityContactsResult(await g('/organization?$select=technicalNotificationMails,securityComplianceNotificationMails,verifiedDomains').then(r => (r.value || [])[0])); set('security-contacts', sc.result, sc.note); }
+  catch (e) { set('security-contacts', 'manual', 'Could not read the organisation contact details: ' + e.message); }
+
   /* 1.265.0 batch A: tenant sign-in and guest settings (Policy.Read.All). */
   try { const am = authMethodsResult(await g('/policies/authenticationMethodsPolicy')); set('auth-methods', am.result, am.note); }
   catch (e) { set('auth-methods', 'manual', 'Could not read the sign-in methods policy: ' + e.message); }
   try {
     const authz = await g('/policies/authorizationPolicy');
     const uc = userConsentResult(authz); set('user-consent', uc.result, uc.note);
+    const ac = appCreationResult(authz); set('app-creation', ac.result, ac.note);
     const ec = externalCollabResult(authz); set('external-collab', ec.result, ec.note);
   } catch (e) {
     set('user-consent', 'manual', 'Could not read the tenant authorization policy: ' + e.message);
+    set('app-creation', 'manual', 'Could not read the tenant authorization policy: ' + e.message);
     set('external-collab', 'manual', 'Could not read the tenant authorization policy: ' + e.message);
   }
 
@@ -1366,7 +1407,7 @@ async function runPostureChecks(g, gAll, settings) {
     const pct = secureScoreHitsPct(hits, ssMax);
     if (pct === null) { set(id, 'manual', manualNote + ' (Microsoft did not give the maximum points for the matching Secure Score control)'); return; }
     const matchKind = exactHits.length ? 'exact controlName' : 'best-effort substring';
-    set(id, pct >= 85 && exactHits.length ? 'pass' : (pct >= 45 || !exactHits.length) ? 'review' : 'fail', Math.round(pct) + '% on ' + hits.length + ' related Secure Score control' + (hits.length > 1 ? 's' : '') + ' (' + matchKind + ' match — verify in portal)');
+    set(id, pct >= 85 && exactHits.length ? 'pass' : (pct >= 45 || !exactHits.length) ? 'review' : 'fail', (exactHits.length ? '' : 'Needs a check by hand: Secure Score control found by name only, so it cannot clear this check on its own. ') + Math.round(pct) + '% on ' + hits.length + ' related Secure Score control' + (hits.length > 1 ? 's' : '') + ' (' + matchKind + ' match — verify in portal)');
   }
   /* 1.276.0: the browser scan answers these from Defender data. The monitor used to guess from
      Secure Score instead, so the same tenant got two different answers and a false drift alert.
@@ -1681,18 +1722,20 @@ async function runPostureChecks(g, gAll, settings) {
       let mfaResult;
       if (adminGaps.length) mfaResult = 'fail';
       else if (!notCapable.length) mfaResult = 'pass';
-      else mfaResult = mfaPct >= mfaReviewPct ? 'review' : 'fail';
+      else mfaResult = (mfaPct >= mfaReviewPct || results['mfa-all'] === 'pass') ? 'review' : 'fail';
       set('mfa-registration', mfaResult,
-        mfaPct + '% of ' + regRows.length + ' user(s) are MFA-capable (review floor ' + mfaReviewPct + '%)' +
+        (notCapable.length && !adminGaps.length
+          ? notCapable.length + ' of ' + regRows.length + ' user(s) have no usable MFA method registered' + (gapNames.length <= 5 ? ': ' + gapNames.join(', ') : '') + ' (' + mfaPct + '% are ready; review floor ' + mfaReviewPct + '%)'
+          : mfaPct + '% of ' + regRows.length + ' user(s) are MFA-capable (review floor ' + mfaReviewPct + '%)') +
         (adminGaps.length
           ? '. ' + adminGaps.length + ' ADMINISTRATOR(S) cannot complete MFA: ' +
             (adminNames.length <= 5 ? adminNames.join(', ') : adminGaps.length + ' accounts') +
             ' — fixed before anything else here, whatever the overall percentage says.'
           : '') +
         (notCapable.length && !adminGaps.length
-          ? '. ' + notCapable.length + ' user(s) have no usable method registered' +
-            (gapNames.length <= 5 ? ': ' + gapNames.join(', ') : '') +
-            ' — they are covered by policy but cannot satisfy it.'
+          ? (mfaResult === 'review'
+              ? '. MFA is required of everyone, so they will be asked to register at their next sign-in. Until they do, anyone who has their password could register first. The count includes any shared, service or never-used accounts.'
+              : '. They are covered by policy but cannot satisfy it. The count includes any shared, service or never-used accounts.')
           : ''));
     }
   } catch (e) {
@@ -3351,7 +3394,7 @@ module.exports.__test = {
   digestDue, buildDigestHtml, digestNextStep, esc, daysBetween, computeScore, DIGEST_FREQ_DAYS, htmlToTeamsText, runGovernanceSweep,
   configureTeams, buildTeamsCard, buildDigestTeamsCard, checkpointLink, notifyTeams, sendDigest, announceTeamsConnection, recordTeamsStatus, teamsUrlFingerprint,
   configureSlack, slackWebhookOk, slackText, buildSlackMessage, buildDigestSlackMessage, notifySlack, announceSlackConnection, recordSlackStatus,
-  securityDefaultsOverride, securityDefaultsAdvice, crossTenantPolicyResult, caInsiderRiskResult, ediscoveryResult, appProtectionResult, caPolicyNarrowing, ownAppGrantSummary, updateRingsResult, enrolmentResult, pimPolicyResult, secureScoreMaxByName, secureScoreHitsPct, riskyServicePrincipalResult, mdiHealthResult, authMethodsResult, userConsentResult, externalCollabResult, caLocationResult, licencePlanSet, hasLicencePlan, runPostureChecks, runRegisterChecks, readDocumentRegister,
+  securityDefaultsOverride, securityDefaultsAdvice, crossTenantPolicyResult, appCreationResult, adminConsentFlowResult, securityContactsResult, caInsiderRiskResult, ediscoveryResult, appProtectionResult, caPolicyNarrowing, ownAppGrantSummary, updateRingsResult, enrolmentResult, pimPolicyResult, secureScoreMaxByName, secureScoreHitsPct, riskyServicePrincipalResult, mdiHealthResult, authMethodsResult, userConsentResult, externalCollabResult, caLocationResult, licencePlanSet, hasLicencePlan, runPostureChecks, runRegisterChecks, readDocumentRegister,
   backupCheckResult, bcpCheckResult, supplierCheckResult, policyCheckResult, independentReviewResult, incidentLessonsResult,
   recurringActivityState, documentRegisterSummary, documentReviewState,
   SCORED_CHECK_IDS, REGISTER_CHECK_IDS, CHECK_LABELS, buildEvidenceLink, EVIDENCE_PAGE_URL, isDowngrade, keyChanges, gCapped, PRIV_ROLE_ACTIVITY_EXCLUDE,

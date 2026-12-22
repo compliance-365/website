@@ -94,6 +94,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         const key = (r.activityDisplayName || '?') + ' :: ' + (r.targetResources || []).map((t) => t.type + '=' + (t.type === 'User' ? '(person)' : String(t.displayName || t.id || '').slice(0, 40))).join(', ');
         cnt[key] = (cnt[key] || 0) + 1;
       }
+      const defs = await gAll('/roleManagement/directory/roleDefinitions?$select=id,displayName,isPrivileged');
+      const userDefs = defs.filter((d) => /^user$/i.test(d.displayName || '')).map((d) => d.displayName + ' priv=' + d.isPrivileged + ' id=' + d.id.slice(0, 8));
+      cnt['(role definitions: ' + defs.length + ' total, ' + defs.filter((d) => d.isPrivileged === true).length + ' privileged; named User: ' + (userDefs.join(', ') || 'none') + ')'] = 1;
       oauthDiag += ['', '### Role-change audit rows (30 days)', '', ...Object.entries(cnt).map(([k, v]) => '- ' + v + ' x ' + k)].join('\n') + '\n';
     } catch (e) { oauthDiag += '\n### Role-change audit rows\n\nCould not read: ' + String(e.message || e).slice(0, 200) + '\n'; }
   }
