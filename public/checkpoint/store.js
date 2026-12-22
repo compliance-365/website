@@ -1462,6 +1462,9 @@ window.CHECK_CONTROLS = {
   'device-config': ['A.8.9'],
   'compliance-policy': ['A.8.1'],
   'patch': ['A.8.8'],
+  'patch-apps': ['A.8.8'],
+  'patch-os': ['A.8.8'],
+  'asr': ['A.8.7'],
   'wdac': ['A.8.7', 'A.8.19'],
   'macro': ['A.8.7'],
   'riskyapps': ['A.5.21', 'A.8.3'],
@@ -1563,7 +1566,7 @@ window.CHECK_CONTROLS = {
 };
 /* 1.280.0: checks that see only one setting of their control. A pass suggests "In progress" on the
    SoA, never "Implemented", even when no other check speaks to that control. */
-window.CHECK_CONTROLS_PARTIAL = { 'app-creation': true, 'admin-consent-flow': true, 'security-contacts': true, 'az-basics': true };
+window.CHECK_CONTROLS_PARTIAL = { 'app-creation': true, 'admin-consent-flow': true, 'security-contacts': true, 'az-basics': true, 'asr': true };
 
 /* Posture check id -> Essential Eight strategy code(s) it speaks to.
    Used only to build scan-time SUGGESTIONS (see runScan() in app.js) for

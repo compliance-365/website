@@ -101,3 +101,13 @@ test('the four new checks map to ISO 27001 controls and a pass alone never sugge
   }
   assert.ok(read('app.js').includes("suggestedSt === 'Implemented' && (window.CHECK_CONTROLS_PARTIAL || {})[checkId]"));
 });
+
+test('patching maps to A.8.8 and attack surface reduction to A.8.7, the latter suggesting In progress at most', async () => {
+  const fs = await import('node:fs');
+  const window = { CHECKPOINT_CONFIG: { scopesProvision: [], scopesReadOnly: [] } };
+  new Function('window', 'localStorage', fs.readFileSync(new URL('../public/checkpoint/store.js', import.meta.url), 'utf8'))(window, { getItem() { return null; }, setItem() {} });
+  assert.deepEqual(window.CHECK_CONTROLS['patch-apps'], ['A.8.8']);
+  assert.deepEqual(window.CHECK_CONTROLS['patch-os'], ['A.8.8']);
+  assert.deepEqual(window.CHECK_CONTROLS.asr, ['A.8.7']);
+  assert.equal(window.CHECK_CONTROLS_PARTIAL.asr, true);
+});

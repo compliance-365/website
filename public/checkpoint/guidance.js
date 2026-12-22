@@ -502,13 +502,13 @@ window.GUIDANCE = {
        blade deep link this one IS a documented, dedicated page of the
        Defender portal, not an internal SPA route. */
     link: "https://security.microsoft.com/securescore",
-    checks: ["wdac", "macro", "edr-coverage"]
+    checks: ["wdac", "macro", "edr-coverage", "asr"]
   },
   'A.8.8': {
     how: "Patch operating systems and applications on a defined cadence, tightened for anything internet-facing, using Intune update rings or your existing patch management tooling. Checkpoint's patch check reads your Secure Score signal for patch currency on every scan, so gaps here surface automatically.",
     evidence: "The Intune update-ring configuration, a patch compliance report, and Checkpoint's patch scan result.",
     link: "https://intune.microsoft.com",
-    checks: ["patch", "gh-dependabot", "az-defender", "update-rings"]
+    checks: ["patch", "gh-dependabot", "az-defender", "update-rings", "patch-apps", "patch-os"]
   },
   'A.8.9': {
     how: "Define and enforce secure configuration baselines for devices and key services — Intune security baselines are a fast way to apply Microsoft-recommended hardening across the fleet — and track configuration drift rather than assuming a one-time setup stays correct. Where AWS is in scope, AWS Config is the equivalent: it records resource configuration state so drift is detectable rather than assumed away.",
