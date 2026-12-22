@@ -1,0 +1,309 @@
+---
+import Base from '../layouts/BaseLayout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import CinematicBackground from '../components/CinematicBackground.astro';
+
+const base = import.meta.env.BASE_URL || '/';
+/* Set after deploying lambda/domain-check.js, see lambda/DEPLOY-DOMAIN-CHECK.md.
+   Until it is a real URL the email checks still work and the website
+   certificate rows say they are not available yet. */
+const CERT_API_URL = 'https://up3izt5pnk.execute-api.ap-southeast-2.amazonaws.com/domain-check';
+const CONTACT_API = 'https://zzb9g575zh.execute-api.ap-southeast-2.amazonaws.com/Prod/contact-us';
+const ctaUrl = `${base}book/`;
+
+const pageTitle = 'Free Domain Check: Can Your Email Be Spoofed? | Compliance365';
+const pageDesc = 'Type your domain and see in seconds whether email can be forged in your name (SPF, DMARC, DKIM) and whether your website certificate and HTTPS are sound. Free, no sign-up.';
+
+const appLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'Free Domain Check',
+  applicationCategory: 'SecurityApplication',
+  operatingSystem: 'Any',
+  description: pageDesc,
+  url: 'https://www.compliance365.com.au/check-your-domain/',
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'AUD' }
+};
+---
+
+<Base
+  title={pageTitle}
+  description={pageDesc}
+  schema={[appLd]}
+  breadcrumbs={[
+    { name: 'Home', url: 'https://www.compliance365.com.au/' },
+    { name: 'Check your domain', url: 'https://www.compliance365.com.au/check-your-domain/' }
+  ]}
+>
+  <Header />
+
+  <main id="main-content" tabindex="-1">
+
+  <section class="svc-hero">
+    <CinematicBackground static />
+    <div class="svc-hero-inner" style="grid-template-columns:1fr;max-width:860px;">
+      <div class="svc-hero-copy">
+        <p class="eyebrow">Free tool · public records only · no sign-up</p>
+        <h1>Can someone send email <em>pretending to be you?</em></h1>
+        <p class="section-lead">
+          Type your domain. In a few seconds you will see whether your email set-up lets criminals forge your address (SPF, DMARC and DKIM), and whether your website certificate and HTTPS are sound.
+        </p>
+        <form id="dc-form" class="dc-form" novalidate>
+          <label for="dc-domain" class="dc-label">Your domain</label>
+          <div class="dc-row">
+            <input id="dc-domain" name="domain" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="example.com.au" aria-describedby="dc-hint dc-error" />
+            <button type="submit" class="btn btn-primary" id="dc-go">Check my domain →</button>
+          </div>
+          <p id="dc-hint" class="dc-hint">A website or email address works. Only check domains you own or manage.</p>
+          <p id="dc-error" class="dc-error" role="alert" hidden></p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="background:#FAF7F1;">
+    <div class="container" style="max-width:900px;">
+
+      <div id="dc-results" aria-live="polite" tabindex="-1" hidden>
+        <div class="dc-summary" id="dc-summary"></div>
+        <ul class="dc-list" id="dc-list"></ul>
+        <p class="dc-caveat" id="dc-caveat"></p>
+
+        <div class="dc-next" id="dc-lead">
+          <div id="dc-lead-form-wrap">
+            <h2>Want us to walk you through the fixes?</h2>
+            <p>Leave your work email and we will reply with a short, plain-English plan for this domain. Or <a href={ctaUrl}>book a call</a> straight away.</p>
+            <form id="dc-lead-form" novalidate>
+              <div class="dc-lead-row">
+                <input id="dc-email" type="email" autocomplete="email" placeholder="you@company.com.au" aria-label="Work email" required />
+                <input id="dc-org" type="text" autocomplete="organization" placeholder="Organisation (optional)" aria-label="Organisation (optional)" />
+              </div>
+              <p id="dc-lead-error" class="dc-lead-error" role="alert" hidden>Please enter a valid email address.</p>
+              <button type="submit" class="btn btn-primary">Send me the plan</button>
+              <p class="dc-small">We keep your email, organisation and the domain you checked in our CRM (HubSpot, hosted overseas) so we can reply. We will not add you to a mailing list from this. See our <a href={`${base}privacy/`}>privacy policy</a>.</p>
+            </form>
+          </div>
+          <div id="dc-lead-done" hidden>
+            <h2>Thanks, we have it.</h2>
+            <p>We will reply to that address with a plan for the domain you checked. If it is urgent, <a href={ctaUrl}>book a call</a>.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="dc-about">
+        <h2>What this checks, and what it does not</h2>
+        <div class="dc-cols">
+          <div>
+            <h3>It checks</h3>
+            <ul>
+              <li><strong>SPF</strong>: which servers may send email as your domain.</li>
+              <li><strong>DMARC</strong>: what receivers do with email that fails the checks.</li>
+              <li><strong>DKIM</strong>: whether your email is signed. We can only look for common key names, so a "not confirmed" result is not a fail.</li>
+              <li><strong>Website certificate</strong>: trusted, not expired, not weak.</li>
+              <li><strong>HTTPS</strong>: whether plain http:// sends visitors to the secure site, and whether HSTS is on.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>It does not</h3>
+            <ul>
+              <li>Test your network, scan ports or look for breached accounts.</li>
+              <li>Prove your email is secure. Passing means these public settings look right.</li>
+              <li>Tell you whether you are ready for ISO 27001 or any certification. <a href={`${base}checklist/iso27001/`}>The readiness check</a> does that.</li>
+            </ul>
+            <p class="dc-small">Each result notes the ISO 27001 Annex A control it relates to. Email authentication and certificate management are the sort of evidence an auditor asks for.</p>
+          </div>
+        </div>
+        <p class="dc-small">How it works: your browser looks up your domain's public DNS records through Cloudflare's public DNS service. For the website checks, a small Compliance365 function in Sydney opens a secure connection to your website, as any visitor would, and reports what it sees. The domain you type is not stored. If you send us your email above, the domain you checked is saved with it.</p>
+      </div>
+    </div>
+  </section>
+
+  </main>
+  <Footer />
+
+  <script is:inline src="/domain-check.js"></script>
+  <script is:inline define:vars={{ CERT_API_URL, CONTACT_API }}>
+  (function () {
+    var C = window.C365DomainCheck;
+    var form = document.getElementById('dc-form');
+    if (!C || !form) return;
+    var input = document.getElementById('dc-domain');
+    var go = document.getElementById('dc-go');
+    var err = document.getElementById('dc-error');
+    var box = document.getElementById('dc-results');
+    var summaryEl = document.getElementById('dc-summary');
+    var listEl = document.getElementById('dc-list');
+    var caveatEl = document.getElementById('dc-caveat');
+    var current = { domain: '', results: [] };
+
+    var LABEL = { pass: 'Good', warn: 'Improve', fail: 'Fix', unknown: 'Could not check', info: 'Note' };
+    var ICON = { pass: '✓', warn: '!', fail: '✕', unknown: '?', info: 'i' };
+
+    function doh(name, type) {
+      var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      var timer = ctl ? setTimeout(function () { ctl.abort(); }, 6000) : null;
+      return fetch('https://cloudflare-dns.com/dns-query?name=' + encodeURIComponent(name) + '&type=' + type, {
+        headers: { accept: 'application/dns-json' }, signal: ctl ? ctl.signal : undefined
+      }).then(function (r) {
+        if (timer) clearTimeout(timer);
+        if (!r.ok) throw new Error('dns ' + r.status);
+        return r.json();
+      }).then(function (j) {
+        if (j.Status === 2) throw new Error('servfail'); /* the resolver could not answer: not the same as "no record" */
+        return { status: j.Status, answers: (j.Answer || []).map(function (a) { return { type: a.type, data: a.data }; }) };
+      }, function (e) { if (timer) clearTimeout(timer); throw e; });
+    }
+
+    function websiteFacts(domain) {
+      if (!CERT_API_URL || CERT_API_URL.indexOf('REPLACE_ME') !== -1) return Promise.resolve({ unavailable: 'not-set-up' });
+      var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      var timer = ctl ? setTimeout(function () { ctl.abort(); }, 15000) : null;
+      return fetch(CERT_API_URL + '?domain=' + encodeURIComponent(domain), { signal: ctl ? ctl.signal : undefined }).then(function (r) {
+        if (timer) clearTimeout(timer);
+        if (r.status === 429) return { unavailable: 'busy' };
+        if (!r.ok) return { unavailable: 'failed' };
+        return r.json();
+      }, function () { if (timer) clearTimeout(timer); return { unavailable: 'failed' }; });
+    }
+
+    function websiteResults(facts) {
+      if (facts && facts.unavailable) {
+        var msg = facts.unavailable === 'busy' ? 'The website check is busy. Try again in a minute.' : facts.unavailable === 'not-set-up' ? 'The website certificate check is not switched on yet.' : 'The website check did not respond. Try again in a minute.';
+        return [{ id: 'cert', title: 'Website certificate and HTTPS', control: 'ISO 27001 A.8.24', status: 'unknown', headline: msg, detail: 'We have not scored this part.' }];
+      }
+      return C.checkWebsite(facts);
+    }
+
+    function el(tag, cls, text) {
+      var n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined && text !== null) n.textContent = text;
+      return n;
+    }
+
+    function render(domain, results) {
+      var sorted = C.sortResults(results);
+      var s = C.summarise(results);
+      summaryEl.textContent = '';
+      summaryEl.className = 'dc-summary ' + (s.counts.fail ? 'is-fail' : s.counts.warn ? 'is-warn' : 'is-pass');
+      summaryEl.appendChild(el('p', 'dc-summary-k', 'Results for ' + domain));
+      summaryEl.appendChild(el('h2', 'dc-summary-h', s.headline));
+      listEl.textContent = '';
+      sorted.forEach(function (r) {
+        var li = el('li', 'dc-item is-' + r.status);
+        var tag = el('span', 'dc-tag is-' + r.status);
+        tag.appendChild(el('span', 'dc-ic', ICON[r.status]));
+        tag.appendChild(document.createTextNode(' ' + LABEL[r.status]));
+        li.appendChild(tag);
+        var body = el('div', 'dc-body');
+        body.appendChild(el('p', 'dc-title', r.title));
+        body.appendChild(el('p', 'dc-head', r.headline));
+        if (r.detail) body.appendChild(el('p', 'dc-detail', r.detail));
+        if (r.fix) { var f = el('p', 'dc-fix'); f.appendChild(el('strong', null, 'What to do: ')); f.appendChild(document.createTextNode(r.fix)); body.appendChild(f); }
+        if (r.control) body.appendChild(el('p', 'dc-control', r.control));
+        li.appendChild(body);
+        listEl.appendChild(li);
+      });
+      caveatEl.textContent = 'Checked ' + new Date().toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' }) + ' from public records. This is a point-in-time look at settings anyone on the internet can see. It does not test your network or accounts.';
+      box.hidden = false;
+      box.focus({ preventScroll: true });
+      box.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    }
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var n = C.normaliseDomain(input.value);
+      if (!n.ok) { err.textContent = n.message; err.hidden = false; input.setAttribute('aria-invalid', 'true'); return; }
+      err.hidden = true; input.removeAttribute('aria-invalid');
+      input.value = n.domain;
+      go.disabled = true; go.textContent = 'Checking…';
+      var domain = n.domain;
+      Promise.all([C.runEmailChecks(domain, doh), websiteFacts(domain)]).then(function (x) {
+        var email = x[0];
+        if (email.notFound) {
+          err.textContent = 'We could not find ' + domain + ' in DNS. Please check the spelling.'; err.hidden = false;
+          return;
+        }
+        var results = email.results.concat(websiteResults(x[1]));
+        current = { domain: domain, results: results };
+        render(domain, results);
+        if (typeof window.c365Track === 'function') window.c365Track('domain_check_run', { fails: C.summarise(results).counts.fail });
+      }).catch(function () {
+        err.textContent = 'Something went wrong running the check. Please try again in a minute.'; err.hidden = false;
+      }).then(function () { go.disabled = false; go.textContent = 'Check my domain →'; });
+    });
+
+    var leadForm = document.getElementById('dc-lead-form');
+    leadForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var email = (document.getElementById('dc-email').value || '').trim();
+      var org = (document.getElementById('dc-org').value || '').trim();
+      var lerr = document.getElementById('dc-lead-error');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { lerr.hidden = false; return; }
+      lerr.hidden = true;
+      var form_name = 'Lead magnet: free domain check';
+      var message = C.leadMessage(current.domain, current.results) + '\nOrganisation: ' + (org || '(not given)');
+      if (typeof window.c365SendLead === 'function') {
+        window.c365SendLead({ email: email, company: org, form: form_name, subject: 'Domain check: ' + current.domain, message: message, followup: false, leadType: 'domain_check', track: { form_name: form_name, resource: 'domain-check' } });
+      }
+      try {
+        fetch(CONTACT_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+          body: JSON.stringify({ name: org || email, email: email, subject: 'Domain check enquiry: ' + current.domain + ' (' + email + ')', message: message + (typeof window.c365LeadSource === 'function' ? window.c365LeadSource() : '') }) }).catch(function () {});
+      } catch (x) { /* never block the page */ }
+      document.getElementById('dc-lead-form-wrap').hidden = true;
+      document.getElementById('dc-lead-done').hidden = false;
+    });
+  })();
+  </script>
+
+  <style is:global>
+    .dc-form { margin-top: 1.5rem; max-width: 640px; }
+    .dc-label { display: block; font-size: .8rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; margin-bottom: .4rem; }
+    .dc-row { display: flex; gap: .6rem; flex-wrap: wrap; }
+    .dc-row input { flex: 1 1 260px; min-height: 52px; font: inherit; font-size: 1.05rem; padding: .7rem 1rem; border: 2px solid #DDD8CF; border-radius: 12px; background: #fff; color: #0B0B0C; }
+    .dc-row input:focus-visible { outline: 3px solid #BE4A1E; outline-offset: 2px; border-color: #BE4A1E; }
+    .dc-row .btn { min-height: 52px; }
+    .dc-hint { margin: .6rem 0 0; font-size: .85rem; opacity: .8; }
+    .dc-error { margin: .6rem 0 0; font-size: .9rem; font-weight: 700; color: #991B1B; background: #FBEAEA; border: 1px solid #F3C4C4; border-radius: 8px; padding: .5rem .8rem; }
+    #dc-results:focus { outline: none; }
+    .dc-summary { border-radius: 16px; padding: 1.4rem 1.6rem; margin-bottom: 1.25rem; background: #0B0B0C; color: #FAF7F1; border-left: 8px solid #6B6860; }
+    .dc-summary.is-fail { border-left-color: #DC2626; }
+    .dc-summary.is-warn { border-left-color: #D97706; }
+    .dc-summary.is-pass { border-left-color: #059669; }
+    .dc-summary-k { margin: 0; font-size: .75rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #F0A97F; word-break: break-all; }
+    .dc-summary-h { margin: .3rem 0 0; font-size: clamp(1.4rem, 3vw, 1.9rem); color: #FAF7F1; }
+    .dc-list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .75rem; }
+    .dc-item { display: grid; grid-template-columns: 128px 1fr; gap: 1rem; background: #fff; border: 1px solid #E8E1D5; border-radius: 14px; padding: 1rem 1.2rem; }
+    .dc-tag { align-self: start; display: inline-flex; align-items: center; justify-content: center; gap: .35rem; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; padding: .35rem .6rem; border-radius: 8px; text-align: center; }
+    .dc-tag.is-pass { background: #047857; color: #fff; }
+    .dc-tag.is-warn { background: #FDE9C8; color: #7A3E00; }
+    .dc-tag.is-fail { background: #B91C1C; color: #fff; }
+    .dc-tag.is-unknown, .dc-tag.is-info { background: #F0EAE0; color: #4A4740; }
+    .dc-ic { font-weight: 900; }
+    .dc-body p { margin: 0; }
+    .dc-title { font-size: .75rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #A63A12; }
+    .dc-head { margin-top: .2rem !important; font-weight: 800; font-size: 1.02rem; color: #0B0B0C; }
+    .dc-detail { margin-top: .35rem !important; font-size: .92rem; line-height: 1.6; color: #4A4740; }
+    .dc-fix { margin-top: .5rem !important; font-size: .92rem; line-height: 1.6; color: #0B0B0C; background: #FAF7F1; border-radius: 8px; padding: .5rem .75rem; }
+    .dc-control { margin-top: .5rem !important; font-size: .75rem; color: #6B6860; }
+    .dc-caveat, .dc-small { font-size: .82rem; color: #6B6860; line-height: 1.6; }
+    .dc-next { background: #fff; border: 2px solid #0B0B0C; border-radius: 16px; padding: 1.5rem 1.75rem; margin: 1.5rem 0 2.5rem; }
+    .dc-next h2 { margin: 0 0 .4rem; font-size: 1.35rem; }
+    .dc-next p { margin: 0 0 1rem; }
+    .dc-next .dc-small { margin: .8rem 0 0; }
+    .dc-lead-row { display: flex; gap: .6rem; flex-wrap: wrap; margin-bottom: .8rem; }
+    .dc-lead-row input { flex: 1 1 220px; min-height: 46px; font: inherit; padding: .6rem .9rem; border: 1.5px solid #C8C3B8; border-radius: 10px; }
+    .dc-lead-row input:focus-visible { outline: 3px solid #BE4A1E; outline-offset: 2px; }
+    .dc-lead-error { margin: 0 0 .6rem !important; font-size: .85rem; font-weight: 700; color: #991B1B; }
+    .dc-about h2 { margin-top: 0; }
+    .dc-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem 2.5rem; margin-bottom: 1rem; }
+    .dc-cols h3 { margin: 0 0 .4rem; font-size: 1rem; }
+    .dc-cols ul { margin: 0 0 .75rem; padding-left: 1.1rem; line-height: 1.75; font-size: .95rem; }
+    @media (max-width: 680px) {
+      .dc-item { grid-template-columns: 1fr; gap: .6rem; }
+      .dc-tag { justify-self: start; }
+      .dc-cols { grid-template-columns: 1fr; }
+    }
+  </style>
+</Base>
