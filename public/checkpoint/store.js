@@ -741,6 +741,7 @@ window.CHECK_DEFS = [
   { id: 'ca-location', area: 'Identity', label: 'Conditional Access uses named or trusted locations', tpl: null, scored: true, requiresCapability: 'conditionalAccess' },
   { id: 'auth-methods', area: 'Identity', label: 'Strong sign-in methods on, text and voice codes off', tpl: 'auth-methods', scored: true },
   { id: 'user-consent', area: 'Identity', label: 'Users cannot approve risky apps themselves', tpl: 'user-consent', scored: true },
+  { id: 'xtenant-policy', area: 'Identity', label: 'Cross-tenant access settings reviewed', tpl: null, scored: true },
   { id: 'external-collab', area: 'Identity', label: 'Guest access limited and invitations restricted', tpl: 'external-collab', scored: true },
   { id: 'admins',     area: 'Identity', label: 'Global admin count within threshold',          tpl: 'admins',    scored: true },
   { id: 'pim',        area: 'Identity', label: 'Privileged roles use eligible (PIM) assignment', tpl: 'pim',     scored: true, requiresCapability: 'pim' },
@@ -1429,6 +1430,7 @@ window.CHECK_CONTROLS = {
   'auth-methods': ['A.5.17', 'A.8.5'],
   'user-consent': ['A.5.15', 'A.8.2'],
   'external-collab': ['A.5.19', 'A.5.15'],
+  'xtenant-policy': ['A.5.19'],
   /* Email authentication is information transfer (A.5.14), not network
      security: A.8.20 was mapped here until 1.246.0, so two passing email
      checks suggested A.8.20 Implemented (MineGuard, 6 Dec 2026). */

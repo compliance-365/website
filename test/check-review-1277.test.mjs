@@ -35,10 +35,10 @@ test('the policy pass names the information security policy, and both copies agr
   assert.ok(read('azure/PostureMonitor/index.js').includes("'The information security policy is approved'"));
 });
 
-test('device compliance policy check is Review when no devices are enrolled, Fail otherwise', () => {
+test('device compliance policy check is Manual when no devices are enrolled, Fail otherwise (was Review before 1.279.0)', () => {
   for (const f of ['graph.js', 'azure/PostureMonitor/index.js']) {
     const s = read(f);
-    assert.ok(/'pass' : fleetEmpty \? 'review' : 'fail'/.test(s), f);
+    assert.ok(/'pass' : fleetEmpty \? 'manual' : 'fail'/.test(s), f);
   }
 });
 

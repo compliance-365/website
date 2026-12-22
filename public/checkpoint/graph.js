@@ -1014,6 +1014,12 @@ window.Graph = (function () {
       set('auth-methods', am.result, am.note);
     } catch (eAm) { set('auth-methods', 'manual', 'Could not read the sign-in methods policy: ' + (eAm && eAm.message || eAm)); }
     try {
+      var xtPol = await g('/policies/crossTenantAccessPolicy/default');
+      raw['xtenant-policy'] = { crossTenantAccessPolicyDefault: xtPol };
+      var xt = window.CheckpointLib.crossTenantPolicyResult(xtPol);
+      set('xtenant-policy', xt.result, xt.note);
+    } catch (eXt) { set('xtenant-policy', 'manual', 'Could not read the cross-tenant access policy: ' + (eXt && eXt.message || eXt)); }
+    try {
       var authz = await g('/policies/authorizationPolicy');
       raw['user-consent'] = { authorizationPolicy: authz };
       var uc = window.CheckpointLib.userConsentResult(authz);
@@ -1206,8 +1212,8 @@ window.Graph = (function () {
         raw['device'] = { managedDevices: devs };
         if (!devs.length) {
           fleetEmpty = true;
-          set('device', 'review', 'No Intune-managed devices found');
-          set('device-checkin', 'review', 'No Intune-managed devices found');
+          set('device', 'manual', 'No Intune-managed devices found. Not assessed: there is nothing to measure until devices are enrolled.');
+          set('device-checkin', 'manual', 'No Intune-managed devices found. Not assessed: there is nothing to measure until devices are enrolled.');
           set('device-encryption', 'manual', 'No Intune-managed devices found');
           set('device-jailbroken', 'manual', 'No Intune-managed devices found');
         } else {
@@ -1309,7 +1315,7 @@ window.Graph = (function () {
         var pols = await g('/deviceManagement/deviceCompliancePolicies?$select=id,displayName&$top=50');
         raw['compliance-policy'] = { compliancePolicies: pols.value || [] };
         var polCount = (pols.value || []).length;
-        set('compliance-policy', polCount > 0 ? 'pass' : fleetEmpty ? 'review' : 'fail', polCount > 0 ? polCount + ' compliance polic' + (polCount === 1 ? 'y' : 'ies') + ' configured (showing first page)' : fleetEmpty ? 'No Intune device compliance policies found, and no devices are enrolled yet. Set the policies up before the first device is enrolled.' : 'No Intune device compliance policies found');
+        set('compliance-policy', polCount > 0 ? 'pass' : fleetEmpty ? 'manual' : 'fail', polCount > 0 ? polCount + ' compliance polic' + (polCount === 1 ? 'y' : 'ies') + ' configured (showing first page)' : fleetEmpty ? 'No Intune device compliance policies found, and no devices are enrolled yet, so nothing is assessed. Set the policies up before the first device is enrolled.' : 'No Intune device compliance policies found');
       } catch (e) {
         set('compliance-policy', 'review', 'Could not read Intune compliance policies: ' + e.message);
       }
@@ -1456,8 +1462,11 @@ window.Graph = (function () {
       try {
         var reviews = await gAll('/identityGovernance/accessReviews/definitions?$select=id,displayName,status');
         raw['access-review'] = { accessReviewDefinitions: reviews };
-        set('access-review', reviews.length ? 'pass' : 'fail',
-          reviews.length ? reviews.length + ' access review definition(s) configured — verify at least one has completed a full review cycle recently'
+        /* 1.279.0: a definition that has never started is not a review. Pass needs one that is running or has completed. */
+        var arRan = reviews.filter(function (r) { return r && /^(InProgress|Completed|Completing)$/i.test(r.status || ''); }).length;
+        set('access-review', arRan ? 'pass' : (reviews.length ? 'review' : 'fail'),
+          arRan ? arRan + ' of ' + reviews.length + ' access review definition(s) running or completed'
+            : reviews.length ? reviews.length + ' access review definition(s) set up, but none has started or completed a review yet'
             : 'No Entra Access Reviews configured — access rights are not being reviewed at a planned interval');
       } catch (e) {
         set('access-review', 'review', 'Could not read Access Reviews: ' + e.message);
@@ -1503,11 +1512,11 @@ window.Graph = (function () {
         raw['sharing'] = { sharingCapability: spSettings.sharingCapability };
         var cap = spSettings.sharingCapability;
         if (cap === 'disabled' || cap === 'existingExternalUserSharingOnly') {
-          set('sharing', 'pass', 'External sharing is set to "' + cap + '" — no new external sharing without sign-in');
+          set('sharing', 'pass', 'External sharing is set to "' + (cap === 'disabled' ? 'Only people in your organisation' : 'Existing guests only') + '" — no new external sharing without sign-in');
         } else if (cap === 'externalUserSharingOnly') {
-          set('sharing', 'review', 'External sharing is set to "externalUserSharingOnly" — new guests can be invited, but must sign in or verify');
+          set('sharing', 'review', 'External sharing allows new guests to be invited: guests must sign in or verify their email (Microsoft setting "New and existing guests")');
         } else {
-          set('sharing', 'fail', 'External sharing is set to "' + (cap || 'unknown') + '" — anyone with a link can access shared content without signing in');
+          set('sharing', 'fail', 'External sharing is set to "' + (cap === 'externalUserAndGuestSharing' ? 'Anyone' : (cap || 'unknown')) + '" — anyone with a link can access shared content without signing in');
         }
       } catch (e) {
         set('sharing', 'review', 'Could not read SharePoint tenant sharing settings: ' + e.message);
@@ -1576,7 +1585,9 @@ window.Graph = (function () {
       var matchKind = exactHits.length ? 'exact controlName' : 'best-effort substring';
       /* 1.276.0: a name match on Secure Score controls is a weak signal, so a substring match
          can say Review at worst, never Fail. An exact controlName match can still Fail. */
-      set(id, pct >= 85 ? 'pass' : (pct >= 45 || !exactHits.length) ? 'review' : 'fail',
+      /* 1.279.0: a substring-only name match can never Pass, whatever the percentage: it does not say
+         what the policy actually does (a DLP policy in test mode scores the same). */
+      set(id, pct >= 85 && exactHits.length ? 'pass' : (pct >= 45 || !exactHits.length) ? 'review' : 'fail',
         Math.round(pct) + '% on ' + hits.length + ' related Secure Score control' + (hits.length > 1 ? 's' : '') +
         ' (' + matchKind + ' match on Secure Score control names — verify in portal)' +
         (id === 'dlp' ? '. Secure Score scores specific recommended DLP policies, so this can differ from the Purview policy check, which reads which policies exist' : ''));
@@ -1896,7 +1907,7 @@ window.Graph = (function () {
       set('xdr-incidents', 'manual', capabilities.defenderXdr.note);
     } else {
       try {
-        var incidents = await gAll("/security/incidents?$filter=status eq 'active'&$select=id,severity,status,createdDateTime,assignedTo,classification&$top=50");
+        var incidents = await gAll("/security/incidents?$filter=status eq 'active' or status eq 'inProgress'&$select=id,severity,status,createdDateTime,assignedTo,classification&$top=50");
         /* Scoring lives in lib.js's incidentTriageResult() so it is unit
            testable without a Graph call; this function keeps the query
            and the human-readable note.
@@ -2078,7 +2089,14 @@ window.Graph = (function () {
            cannot change this grade either: one change already means
            'review', and the check never fails. */
         var rolePage = await gCapped('/auditLogs/directoryAudits?$filter=' + encodeURIComponent(auditFilter) + '&$top=200', 1000);
-        var prc = window.CheckpointLib.privRoleChangeResult(rolePage.rows);
+        /* 1.279.0: only changes to roles Microsoft marks isPrivileged. If the list cannot be read, every change counts. */
+        var privSet = null;
+        try {
+          var rdefs = await gAll('/roleManagement/directory/roleDefinitions?$select=id,displayName,isPrivileged');
+          privSet = { ids: {}, names: {} };
+          rdefs.forEach(function (d) { if (d && d.isPrivileged === true) { privSet.ids[d.id] = true; if (d.displayName) privSet.names[String(d.displayName).toLowerCase()] = true; } });
+        } catch (ePrivDefs) { privSet = null; }
+        var prc = window.CheckpointLib.privRoleChangeResult(rolePage.rows, privSet);
         raw['priv-role-changes'] = { count: prc.count, changes: prc.changes, actors: prc.actors, windowDays: auditLogWindowDays };
         var prcNote = prc.count
           ? prc.count + ' privileged role change(s) in the last ' + auditLogWindowDays + ' days, by ' +

@@ -619,7 +619,8 @@ describe('content packs — checks no pack maps', { skip: SKIP }, () => {
     // 19 -> 21 in 1.271.0 (app-protection, risky-sp).
     // 21 -> 23 in 1.272.0 (dlp-policies, ediscovery).
     // 23 -> 25 in 1.278.0 (update-rings, enrol-restrict): not mapped into any premium pack yet.
-    assert.equal(unmapped.length, 26, 'unmapped checks:\n  ' + unmapped.join('\n  '));
+    // 26 -> 27 in 1.279.0 (xtenant-policy): not mapped into any premium pack yet.
+    assert.equal(unmapped.length, 27, 'unmapped checks:\n  ' + unmapped.join('\n  '));
   });
 });
 
@@ -709,13 +710,15 @@ describe('CHECK_DEFS — posture-check definitions', () => {
     // 87 -> 89 in 1.271.0 (app-protection, risky-sp).
     // 89 -> 91 in 1.272.0 (dlp-policies, ediscovery).
     // 91 -> 94 in 1.278.0 (update-rings, enrol-restrict, pim-policy).
-    assert.equal(CHECK_DEFS.length, 94);
+    // 94 -> 95 in 1.279.0 (xtenant-policy).
+    assert.equal(CHECK_DEFS.length, 95);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'azure').length, 1);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'aws').length, 10);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'github').length, 8);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresModule === 'iso42001').length, 2);
     // 70 -> 72 in 1.278.0 (update-rings, enrol-restrict).
-    assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability !== 'aws' && c.requiresCapability !== 'github' && c.requiresCapability !== 'azure' && !c.requiresModule).length, 73);
+    // 73 -> 74 in 1.279.0 (xtenant-policy).
+    assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability !== 'aws' && c.requiresCapability !== 'github' && c.requiresCapability !== 'azure' && !c.requiresModule).length, 74);
   });
 
   test('every AWS check id is namespaced, so it can never collide with a Microsoft check', () => {

@@ -9754,12 +9754,13 @@ function showModal(opts) {
         ' went backwards</div>' + rows(drift.regressed, 'is-bad', 'var(--fail)') + '</div>';
     }
     if (drift.wentManual.length) {
+      var verChanged = !!(curr.v && prev.v !== curr.v);
       /* 1.265.0: checks that moved because Security defaults is on are not a lost licence or role. */
       var sdMoved = drift.wentManual.filter(function (d) { return /Security defaults/i.test((S.lastNotes && S.lastNotes[d.id]) || ''); });
       var otherMoved = drift.wentManual.filter(function (d) { return sdMoved.indexOf(d) === -1; });
       if (otherMoved.length) {
         parts += '<div class="drift-group"><div class="drift-head">' + otherMoved.length +
-          ' stopped answering</div><p class="drift-note">No longer readable in this tenant — usually a licence or a role the scan account lost, not a control that changed.</p>' +
+          ' stopped answering</div><p class="drift-note">' + (verChanged ? 'Checkpoint itself changed between these scans, so these are most likely checks that now say they cannot assess, not a lost licence or role and not a control that changed.' : 'No longer readable in this tenant — usually a licence or a role the scan account lost, not a control that changed.') + '</p>' +
           rows(otherMoved, 'is-quiet', 'var(--paper-dim)') + '</div>';
       }
       if (sdMoved.length) {

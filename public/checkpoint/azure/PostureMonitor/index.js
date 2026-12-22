@@ -388,7 +388,7 @@ const SCORED_CHECK_IDS = [
   'mfa-all', 'mfa-priv', 'legacy', 'admins', 'pim', 'guests', 'riskyusers', 'access-review',
   'device', 'compliance-policy', 'patch', 'wdac', 'macro', 'riskyapps', 'dlp', 'encryption',
   'logging', 'alerts', 'training',
-  'ca-device', 'ca-risk', 'ca-sif', 'ca-tou', 'ca-cas', 'ca-insider', 'ca-location', 'auth-methods', 'user-consent', 'external-collab', 'oauth-consent', 'leaver', 'sod',
+  'ca-device', 'ca-risk', 'ca-sif', 'ca-tou', 'ca-cas', 'ca-insider', 'ca-location', 'xtenant-policy', 'auth-methods', 'user-consent', 'external-collab', 'oauth-consent', 'leaver', 'sod',
   'device-checkin', 'device-config',
   'backup', 'bcp', 'supplier', 'policy', 'audit-review', 'incident-lessons',
   'xdr-incidents', 'mdi-health', 'app-protection', 'update-rings', 'enrol-restrict', 'pim-policy', 'risky-sp', 'ediscovery', 'privacy-srr', 'lifecycle-workflows',
@@ -427,6 +427,7 @@ const CHECK_LABELS = {
   'ca-cas': 'Cloud app usage governed by Defender for Cloud Apps session control',
   'ca-insider': 'Insider risk acted on by Conditional Access (Adaptive Protection)',
   'ca-location': 'Conditional Access uses named or trusted locations',
+  'xtenant-policy': 'Cross-tenant access settings reviewed',
   'auth-methods': 'Strong sign-in methods on, text and voice codes off',
   'user-consent': 'Users cannot approve risky apps themselves',
   'external-collab': 'Guest access limited and invitations restricted',
@@ -819,6 +820,27 @@ function ownAppGrantSummary(grants, ownClientIds) {
       note: admin.length ? ' Checkpoint itself (this compliance tool) holds ' + admin.length + ' admin-consented high-privilege grant(s), shown here and not counted above: ' + scopes.join(', ') + '. All of these are write access, so confirm you accept them.' : '' };
   }
 
+/* Mirrors lib.js exactly (1.279.0). */
+function crossTenantPolicyResult(policy) {
+  if (!policy || typeof policy !== 'object') return { result: 'manual', note: 'The cross-tenant access policy could not be read. Check Entra ID, External Identities, Cross-tenant access settings.' };
+  var BLOCKED = function (cfg) { return !!cfg && String(cfg.accessType || '').toLowerCase() === 'blocked'; };
+  var NARROW = function (cfg) {
+    if (!cfg || !Array.isArray(cfg.targets) || !cfg.targets.length) return false;
+    return !cfg.targets.some(function (t) { return t && (t.target === 'AllUsers' || t.target === 'AllApplications'); });
+  };
+  var restricts = false;
+  ['b2bCollaborationInbound', 'b2bCollaborationOutbound', 'b2bDirectConnectInbound', 'b2bDirectConnectOutbound'].forEach(function (k) {
+    var s = policy[k];
+    if (!s) return;
+    [s.usersAndGroups, s.applications].forEach(function (c) { if (BLOCKED(c) || NARROW(c)) restricts = true; });
+  });
+  if (policy.isServiceDefault === true) {
+    return { result: 'review', note: 'Cross-tenant access is still on Microsoft\'s defaults, so people in any other Microsoft organisation can be invited in and your staff can be invited into any other. Decide which organisations you trust, then set that in Entra ID, External Identities, Cross-tenant access settings (or record that the defaults are intended).' };
+  }
+  if (restricts) return { result: 'pass', note: 'Cross-tenant access has been changed from the Microsoft defaults and restricts some access. Confirm the settings match the organisations you work with.' };
+  return { result: 'review', note: 'Cross-tenant access settings have been changed, but the defaults still allow all users and applications in both directions. Confirm that is intended.' };
+}
+
 /* Mirrors lib.js exactly (1.278.0). */
 function pimPolicyResult(assignments) {
   var PRIV = {
@@ -1026,6 +1048,10 @@ async function runPostureChecks(g, gAll, settings) {
     if (sdAdvice) { set('mfa-all', results['mfa-all'], notes['mfa-all'] + sdAdvice); set('legacy', results['legacy'], notes['legacy'] + sdAdvice); }
   }
 
+  /* 1.279.0: cross-tenant access policy (Policy.Read.All). */
+  try { const xt = crossTenantPolicyResult(await g('/policies/crossTenantAccessPolicy/default')); set('xtenant-policy', xt.result, xt.note); }
+  catch (e) { set('xtenant-policy', 'manual', 'Could not read the cross-tenant access policy: ' + e.message); }
+
   /* 1.265.0 batch A: tenant sign-in and guest settings (Policy.Read.All). */
   try { const am = authMethodsResult(await g('/policies/authenticationMethodsPolicy')); set('auth-methods', am.result, am.note); }
   catch (e) { set('auth-methods', 'manual', 'Could not read the sign-in methods policy: ' + e.message); }
@@ -1160,8 +1186,8 @@ async function runPostureChecks(g, gAll, settings) {
     const devs = await gAll('/deviceManagement/managedDevices?$select=deviceName,operatingSystem,complianceState,lastSyncDateTime,isEncrypted,jailBroken&$top=999');
     if (!devs.length) {
       fleetEmpty = true;
-      set('device', 'review', 'No Intune-managed devices found');
-      set('device-checkin', 'review', 'No Intune-managed devices found');
+      set('device', 'manual', 'No Intune-managed devices found. Not assessed: there is nothing to measure until devices are enrolled.');
+      set('device-checkin', 'manual', 'No Intune-managed devices found. Not assessed: there is nothing to measure until devices are enrolled.');
       set('device-encryption', 'manual', 'No Intune-managed devices found');
       set('device-jailbroken', 'manual', 'No Intune-managed devices found');
     } else {
@@ -1247,7 +1273,7 @@ async function runPostureChecks(g, gAll, settings) {
   try {
     const pols = await g('/deviceManagement/deviceCompliancePolicies?$select=id&$top=1');
     const n = (pols.value || []).length;
-    set('compliance-policy', n > 0 ? 'pass' : fleetEmpty ? 'review' : 'fail', n > 0 ? n + ' compliance polic' + (n === 1 ? 'y' : 'ies') + ' configured (showing first page)' : fleetEmpty ? 'No Intune device compliance policies found, and no devices are enrolled yet. Set the policies up before the first device is enrolled.' : 'No Intune device compliance policies found');
+    set('compliance-policy', n > 0 ? 'pass' : fleetEmpty ? 'manual' : 'fail', n > 0 ? n + ' compliance polic' + (n === 1 ? 'y' : 'ies') + ' configured (showing first page)' : fleetEmpty ? 'No Intune device compliance policies found, and no devices are enrolled yet, so nothing is assessed. Set the policies up before the first device is enrolled.' : 'No Intune device compliance policies found');
   } catch (e) { set('compliance-policy', notAvailable(e) ? 'manual' : 'review', (notAvailable(e) ? 'Intune is not available to this tenant: ' : 'Could not read Intune compliance policies: ') + e.message); }
 
   try {
@@ -1306,9 +1332,11 @@ async function runPostureChecks(g, gAll, settings) {
   }
 
   try {
-    const reviews = await gAll('/identityGovernance/accessReviews/definitions?$select=id&$top=100');
-    set('access-review', reviews.length ? 'pass' : 'fail',
-      reviews.length ? reviews.length + ' access review definition(s) configured — verify at least one has completed a full review cycle recently'
+    const reviews = await gAll('/identityGovernance/accessReviews/definitions?$select=id,displayName,status&$top=100');
+    const arRan = reviews.filter(r => r && /^(InProgress|Completed|Completing)$/i.test(r.status || '')).length;
+    set('access-review', arRan ? 'pass' : (reviews.length ? 'review' : 'fail'),
+      arRan ? arRan + ' of ' + reviews.length + ' access review definition(s) running or completed'
+        : reviews.length ? reviews.length + ' access review definition(s) set up, but none has started or completed a review yet'
         : 'No Entra Access Reviews configured — access rights are not being reviewed at a planned interval');
   } catch (e) { set('access-review', notAvailable(e) ? 'manual' : 'review', (notAvailable(e) ? 'Access Reviews are not available (needs Entra ID P2 or Governance): ' : 'Could not read Access Reviews: ') + e.message); }
 
@@ -1338,7 +1366,7 @@ async function runPostureChecks(g, gAll, settings) {
     const pct = secureScoreHitsPct(hits, ssMax);
     if (pct === null) { set(id, 'manual', manualNote + ' (Microsoft did not give the maximum points for the matching Secure Score control)'); return; }
     const matchKind = exactHits.length ? 'exact controlName' : 'best-effort substring';
-    set(id, pct >= 85 ? 'pass' : (pct >= 45 || !exactHits.length) ? 'review' : 'fail', Math.round(pct) + '% on ' + hits.length + ' related Secure Score control' + (hits.length > 1 ? 's' : '') + ' (' + matchKind + ' match — verify in portal)');
+    set(id, pct >= 85 && exactHits.length ? 'pass' : (pct >= 45 || !exactHits.length) ? 'review' : 'fail', Math.round(pct) + '% on ' + hits.length + ' related Secure Score control' + (hits.length > 1 ? 's' : '') + ' (' + matchKind + ' match — verify in portal)');
   }
   /* 1.276.0: the browser scan answers these from Defender data. The monitor used to guess from
      Secure Score instead, so the same tenant got two different answers and a false drift alert.
@@ -1368,12 +1396,13 @@ async function runPostureChecks(g, gAll, settings) {
      above, not new. */
   try {
     const incidentTriageDays = numSetting(settings, 'incidentTriageDays', 5);
-    const incidents = await gAll("/security/incidents?$filter=status eq 'active'&$select=id,severity,status,createdDateTime,assignedTo,classification&$top=50");
-    const active = incidents.filter(i => i && i.status === 'active');
+    const incidents = await gAll("/security/incidents?$filter=status eq 'active' or status eq 'inProgress'&$select=id,severity,status,createdDateTime,assignedTo,classification&$top=50");
+    const active = incidents.filter(i => i && (i.status === 'active' || i.status === 'inProgress'));
     const highOpen = active.filter(i => i.severity === 'high');
     const overdueMs = incidentTriageDays * 86400000;
     const nowMs = Date.now();
     const overdue = highOpen.filter(i => {
+      if (i.status === 'inProgress') return false;
       const created = Date.parse(i.createdDateTime || '');
       return !isNaN(created) && (nowMs - created) > overdueMs;
     });
@@ -1525,7 +1554,21 @@ async function runPostureChecks(g, gAll, settings) {
   try {
     const roleFilter = 'activityDateTime ge ' + auditSince + " and category eq 'RoleManagement'";
     const rolePage = await gCapped(g, '/auditLogs/directoryAudits?$filter=' + encodeURIComponent(roleFilter) + '&$top=200', 1000);
-    const changes = rolePage.rows.filter(r => r && !PRIV_ROLE_ACTIVITY_EXCLUDE.test(r.activityDisplayName || '')).map(r => {
+    /* 1.279.0: only changes to roles Microsoft marks isPrivileged; mirrors lib.js's privRoleChangeResult(). */
+    let privSet = null;
+    try {
+      const rdefs = await gAll('/roleManagement/directory/roleDefinitions?$select=id,displayName,isPrivileged');
+      privSet = { ids: {}, names: {} };
+      rdefs.forEach(d => { if (d && d.isPrivileged === true) { privSet.ids[d.id] = true; if (d.displayName) privSet.names[String(d.displayName).toLowerCase()] = true; } });
+    } catch (ePrivDefs) { privSet = null; }
+    const hasPriv = !!(privSet && Object.keys(privSet.ids).length);
+    const changes = rolePage.rows.filter(r => {
+      if (!r || PRIV_ROLE_ACTIVITY_EXCLUDE.test(r.activityDisplayName || '')) return false;
+      if (!hasPriv) return true;
+      const rt = (r.targetResources || []).find(t => t && t.type === 'Role');
+      if (!rt || !(rt.displayName || rt.id)) return true;
+      return !!(privSet.ids[rt.id] || (rt.displayName && privSet.names[String(rt.displayName).toLowerCase()]));
+    }).map(r => {
       let actor = '';
       if (r.initiatedBy) {
         if (r.initiatedBy.user) actor = r.initiatedBy.user.userPrincipalName || r.initiatedBy.user.displayName || '';
@@ -3308,7 +3351,7 @@ module.exports.__test = {
   digestDue, buildDigestHtml, digestNextStep, esc, daysBetween, computeScore, DIGEST_FREQ_DAYS, htmlToTeamsText, runGovernanceSweep,
   configureTeams, buildTeamsCard, buildDigestTeamsCard, checkpointLink, notifyTeams, sendDigest, announceTeamsConnection, recordTeamsStatus, teamsUrlFingerprint,
   configureSlack, slackWebhookOk, slackText, buildSlackMessage, buildDigestSlackMessage, notifySlack, announceSlackConnection, recordSlackStatus,
-  securityDefaultsOverride, securityDefaultsAdvice, caInsiderRiskResult, ediscoveryResult, appProtectionResult, caPolicyNarrowing, ownAppGrantSummary, updateRingsResult, enrolmentResult, pimPolicyResult, secureScoreMaxByName, secureScoreHitsPct, riskyServicePrincipalResult, mdiHealthResult, authMethodsResult, userConsentResult, externalCollabResult, caLocationResult, licencePlanSet, hasLicencePlan, runPostureChecks, runRegisterChecks, readDocumentRegister,
+  securityDefaultsOverride, securityDefaultsAdvice, crossTenantPolicyResult, caInsiderRiskResult, ediscoveryResult, appProtectionResult, caPolicyNarrowing, ownAppGrantSummary, updateRingsResult, enrolmentResult, pimPolicyResult, secureScoreMaxByName, secureScoreHitsPct, riskyServicePrincipalResult, mdiHealthResult, authMethodsResult, userConsentResult, externalCollabResult, caLocationResult, licencePlanSet, hasLicencePlan, runPostureChecks, runRegisterChecks, readDocumentRegister,
   backupCheckResult, bcpCheckResult, supplierCheckResult, policyCheckResult, independentReviewResult, incidentLessonsResult,
   recurringActivityState, documentRegisterSummary, documentReviewState,
   SCORED_CHECK_IDS, REGISTER_CHECK_IDS, CHECK_LABELS, buildEvidenceLink, EVIDENCE_PAGE_URL, isDowngrade, keyChanges, gCapped, PRIV_ROLE_ACTIVITY_EXCLUDE,

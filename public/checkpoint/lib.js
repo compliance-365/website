@@ -423,10 +423,18 @@
      assignment changes, eligibility grants and role deletions all
      count. */
   var PRIV_ROLE_ACTIVITY_EXCLUDE = /^add member to role completed \(pim activation\)$|^add member to role requested \(pim activation\)$|^remove member from role \(pim activation\)$|pim activation/i;
-  function privRoleChangeResult(auditRecords) {
+  /* privileged (1.279.0): optional { ids: {roleId: true}, names: {lowercase role name: true} } of the roles
+     Microsoft marks isPrivileged. A change to a role that is named and not on that list is left out. A change
+     whose role cannot be named is kept, because it cannot be shown to be harmless. */
+  function privRoleChangeResult(auditRecords, privileged) {
+    var hasPriv = !!(privileged && ((privileged.ids && Object.keys(privileged.ids).length) || (privileged.names && Object.keys(privileged.names).length)));
     var changes = (auditRecords || []).filter(function (r) {
       if (!r || typeof r !== 'object') return false;
-      return !PRIV_ROLE_ACTIVITY_EXCLUDE.test(r.activityDisplayName || '');
+      if (PRIV_ROLE_ACTIVITY_EXCLUDE.test(r.activityDisplayName || '')) return false;
+      if (!hasPriv) return true;
+      var rt = (r.targetResources || []).find(function (t) { return t && t.type === 'Role'; });
+      if (!rt || !(rt.displayName || rt.id)) return true;
+      return !!((privileged.ids && privileged.ids[rt.id]) || (privileged.names && rt.displayName && privileged.names[String(rt.displayName).toLowerCase()]));
     }).map(function (r) {
       var actor = '';
       if (r.initiatedBy) {
@@ -481,10 +489,13 @@
      unfiltered queue must not silently score resolved incidents as open
      ones. */
   function incidentTriageResult(incidents, triageDays, nowMs) {
-    var active = (incidents || []).filter(function (i) { return i && i.status === 'active'; });
+    /* 1.279.0: an incident someone has picked up (inProgress) is still open and counts. Only one nobody
+       has picked up (active) can be overdue for triage; one being worked is not waiting. */
+    var active = (incidents || []).filter(function (i) { return i && (i.status === 'active' || i.status === 'inProgress'); });
     var highOpen = active.filter(function (i) { return i.severity === 'high'; });
     var overdueMs = (typeof triageDays === 'number' && triageDays >= 0 ? triageDays : 5) * 86400000;
     var overdue = highOpen.filter(function (i) {
+      if (i.status === 'inProgress') return false;
       var created = Date.parse(i.createdDateTime || '');
       /* An unparseable createdDateTime is NOT counted as overdue. We
          cannot tell how old it is, and inventing a fail from missing
@@ -1348,6 +1359,26 @@
     }
     return { result: 'pass', note: 'Guest access is limited and guest invitations are restricted' };
   }
+  /* 1.279.0. Duplicated exactly in azure/PostureMonitor/index.js (test/xtenant-1279.test.mjs compares them). */
+  function crossTenantPolicyResult(policy) {
+    if (!policy || typeof policy !== 'object') return { result: 'manual', note: 'The cross-tenant access policy could not be read. Check Entra ID, External Identities, Cross-tenant access settings.' };
+    var BLOCKED = function (cfg) { return !!cfg && String(cfg.accessType || '').toLowerCase() === 'blocked'; };
+    var NARROW = function (cfg) {
+      if (!cfg || !Array.isArray(cfg.targets) || !cfg.targets.length) return false;
+      return !cfg.targets.some(function (t) { return t && (t.target === 'AllUsers' || t.target === 'AllApplications'); });
+    };
+    var restricts = false;
+    ['b2bCollaborationInbound', 'b2bCollaborationOutbound', 'b2bDirectConnectInbound', 'b2bDirectConnectOutbound'].forEach(function (k) {
+      var s = policy[k];
+      if (!s) return;
+      [s.usersAndGroups, s.applications].forEach(function (c) { if (BLOCKED(c) || NARROW(c)) restricts = true; });
+    });
+    if (policy.isServiceDefault === true) {
+      return { result: 'review', note: 'Cross-tenant access is still on Microsoft\'s defaults, so people in any other Microsoft organisation can be invited in and your staff can be invited into any other. Decide which organisations you trust, then set that in Entra ID, External Identities, Cross-tenant access settings (or record that the defaults are intended).' };
+    }
+    if (restricts) return { result: 'pass', note: 'Cross-tenant access has been changed from the Microsoft defaults and restricts some access. Confirm the settings match the organisations you work with.' };
+    return { result: 'review', note: 'Cross-tenant access settings have been changed, but the defaults still allow all users and applications in both directions. Confirm that is intended.' };
+  }
   function caLocationResult(policies) {
     var enabled = (policies || []).filter(function (p) { return p && p.state === 'enabled'; });
     var uses = enabled.filter(function (p) {
@@ -1950,8 +1981,8 @@
     var denom = onboarded + unprotected;
     /* No onboarded device and nothing discovered: Defender for Endpoint
        is licensed but nothing is measured. Not a pass, and not proof of a gap either (the
-       tenant may have no devices, or use another product), so Review rather than Fail (1.274.0). */
-    if (!denom) return { onboarded: 0, unprotected: 0, inactive: 0, coveragePct: null, result: 'review' };
+       tenant may have no devices, or use another product), so Manual: nothing to assess, no risk proposed (1.279.0). */
+    if (!denom) return { onboarded: 0, unprotected: 0, inactive: 0, coveragePct: null, result: 'manual' };
     var healthy = Math.max(0, onboarded - inactive);
     var pct = Math.floor(healthy / denom * 1000) / 10;
     var floor = typeof reviewPct === 'number' ? reviewPct : 90;
@@ -18815,7 +18846,7 @@
      the help desk, the route attackers impersonate staff to use. */
   function ssprRegistrationResult(rows, reviewPct) {
     var users = (rows || []).filter(function (r) { return r.userType !== 'guest'; });
-    if (!users.length) return { result: 'manual', note: 'The Microsoft authentication methods registration report is empty, so MFA registration cannot be measured yet. This is normal on a new tenant or just after a licence change, and the report can take a day or more to fill in. Rescan later; verify in Entra ID, Authentication methods, User registration details.' };
+    if (!users.length) return { result: 'manual', note: 'The Microsoft authentication methods registration report is empty, so self-service password reset readiness cannot be measured yet. This is normal on a new tenant or just after a licence change, and the report can take a day or more to fill in. Rescan later; verify in Entra ID, Authentication methods, User registration details.' };
     var enabled = users.filter(function (r) { return r.isSsprEnabled; });
     if (!enabled.length) return { result: 'review', enabled: 0, note: 'Self-service password reset is not turned on for anyone, so every reset goes through the help desk. Make sure the help desk verifies identity before resetting a password or MFA method, or turn SSPR on.' };
     var ready = enabled.filter(function (r) { return r.isSsprCapable || r.isSsprRegistered; }).length;
@@ -18840,7 +18871,7 @@
     /* 1.265.0: Security defaults requires MFA for everyone and cannot exclude
        an emergency account, so the honest answer is a review, not "nothing
        to check". */
-    if ((!mfaPolicies || !mfaPolicies.length) && securityDefaultsOn === true) return { result: 'review', accounts: [], note: 'Security defaults is on. It requires MFA for every account and cannot exclude an emergency access account, so confirm yours are protected with a passkey (FIDO2) or certificate, or move to Conditional Access (Entra ID P1) so they can be excluded.' };
+    if ((!mfaPolicies || !mfaPolicies.length) && securityDefaultsOn === true) return { result: 'review', accounts: [], note: 'Not assessed: Security defaults is on, so there are no Conditional Access policies to read exclusions from. Security defaults requires MFA for every account and cannot exclude an emergency access account, so confirm yours are protected with a passkey (FIDO2) or certificate, or move to Conditional Access (Entra ID P1) so they can be excluded.' };
     if (!mfaPolicies || !mfaPolicies.length) return { result: 'manual', accounts: [], note: 'No enabled Conditional Access policy requires MFA for all users, so there is nothing for an emergency access account to be excluded from. Record your emergency access accounts and how they are protected.' };
     var gm = groupMembers || {};
     function excluded(p, id) {
@@ -19262,7 +19293,7 @@
     themeModeOf: themeModeOf, themeModeIsLight: themeModeIsLight, menuLayoutOf: menuLayoutOf, areaTabs: areaTabs,
     ringArcs: ringArcs, readinessParts: readinessParts, scoreSparkline: scoreSparkline, riskGrid: riskGrid, upcomingTimeline: upcomingTimeline, clientHealthBars: clientHealthBars,
     ownerConsoleMode: ownerConsoleMode, ismsTransferQuestionStale: ismsTransferQuestionStale, buildMspDemoPortfolio: buildMspDemoPortfolio, MSP_DEMO_CLIENTS: MSP_DEMO_CLIENTS,
-    dlpPoliciesResult: dlpPoliciesResult, ediscoveryResult: ediscoveryResult, appProtectionResult: appProtectionResult, updateRingsResult: updateRingsResult, pimPolicyResult: pimPolicyResult, enrolmentResult: enrolmentResult, caPolicyNarrowing: caPolicyNarrowing, secureScoreMaxByName: secureScoreMaxByName, secureScoreHitsPct: secureScoreHitsPct, riskyServicePrincipalResult: riskyServicePrincipalResult, mdiHealthResult: mdiHealthResult, authMethodsResult: authMethodsResult, userConsentResult: userConsentResult, externalCollabResult: externalCollabResult, caLocationResult: caLocationResult,
+    dlpPoliciesResult: dlpPoliciesResult, crossTenantPolicyResult: crossTenantPolicyResult, ediscoveryResult: ediscoveryResult, appProtectionResult: appProtectionResult, updateRingsResult: updateRingsResult, pimPolicyResult: pimPolicyResult, enrolmentResult: enrolmentResult, caPolicyNarrowing: caPolicyNarrowing, secureScoreMaxByName: secureScoreMaxByName, secureScoreHitsPct: secureScoreHitsPct, riskyServicePrincipalResult: riskyServicePrincipalResult, mdiHealthResult: mdiHealthResult, authMethodsResult: authMethodsResult, userConsentResult: userConsentResult, externalCollabResult: externalCollabResult, caLocationResult: caLocationResult,
     band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, newRiskPlan: newRiskPlan, NEW_RISK_ACTION_NEEDED: NEW_RISK_ACTION_NEEDED, riskLibrary: riskLibrary, libraryRiskDraft: libraryRiskDraft, registerSizeNote: registerSizeNote, riskPlanGaps: riskPlanGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, caInsiderRiskResult: caInsiderRiskResult, oauthConsentRiskResult: oauthConsentRiskResult, ownAppGrantSummary: ownAppGrantSummary, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, SOA_NOTE_HELP: SOA_NOTE_HELP, tidySoaNote: tidySoaNote, checkSignalSource: checkSignalSource, dispositionHeadline: dispositionHeadline, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
     suggestVendorCriticality: suggestVendorCriticality, parseMapTokens: parseMapTokens,
     sharedEvidenceClosure: sharedEvidenceClosure, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
