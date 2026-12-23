@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.296.0',
+    date: '2026-12-23',
+    entries: [
+      'ISO 42001 Statement of Applicability: a new card, Controls beyond Annex A, where you record any control you apply that Annex A does not cover and the risk it treats, or that none were needed. It prints in the Statement of Applicability, and the certification booking checklist shows it as advice. Only ISO 42001 clients see it.',
+      'ISO 42001: the AI scope questions ask where AI concerns are reported (a mailbox, a form or a named person), and the AI Concerns and Incidents Procedure now says so. Until it is answered the document shows a to-be-completed note. The AI Risk Management Framework and AI Objectives and Metrics documents now open with a short plain-English explanation and three examples.',
+      'A client that does not hold ISO 27001 no longer reads about the 93 ISO 27001 controls at the top of its own Statement of Applicability and clauses pages. Regenerate and re-approve the AI documents you use; ISO 27001 clients are unchanged.'
+    ]
+  },
+  {
     version: '1.290.1',
     date: '2026-12-23',
     entries: [

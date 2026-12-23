@@ -1215,6 +1215,8 @@ window.DEFAULT_SETTINGS = {
   orgAiSystems: '',
   orgAiRole: '',
   orgAiIssues: '',
+  orgAiConcernsChannel: '',
+  aiAdditionalControls: '',
   orgAimsScopeStatement: '',
   orgSize: '',
   orgWorkModel: '',

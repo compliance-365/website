@@ -16154,6 +16154,9 @@
       var ia = aiImpactCheckResult(systems, today, d.reviewMonths);
       var iaOk = ia.result === 'pass';
       if (systems.length && !iaOk) s1.push('AI system impact assessments: ' + ia.note);
+      /* Clause 6.1.3: controls beyond Annex A considered. Advice, not a bar: it is recorded on the SoA page. */
+      var extraOk = !!String(d.additionalControls || '').trim();
+      check(1, 'Controls beyond Annex A considered', extraOk, extraOk ? '' : 'Record the extra controls you apply, or that none were needed', { action: 'App.go', id: 'soa', label: 'Open the SoA' }, false);
       if (systems.length) check(1, 'Every AI system has a current impact assessment', iaOk, iaOk ? '' : ia.note, { action: 'App.go', id: 'aiRegister', label: 'Open the register' });
     }
     if (Array.isArray(d.clauseEvidenceWrong)) check(1, 'Clause evidence is the right kind and current', !d.clauseEvidenceWrong.length, d.clauseEvidenceWrong.length ? 'Clause' + (d.clauseEvidenceWrong.length === 1 ? ' ' : 's ') + d.clauseEvidenceWrong.join(', ') + ': a policy where a record is needed, a draft, or a record over a year old' : '', { action: 'App.go', id: 'clauses', label: 'Open clauses' }, false);

@@ -3510,6 +3510,12 @@ window.POLICY_TEMPLATES = [
     title: 'AI Risk Management Framework',
     purpose: 'This document defines how the organisation identifies, analyses, evaluates and treats risks arising from its AI systems — including risks to individuals, groups and society, not only to the organisation itself. It satisfies the ISO/IEC 42001 Clause 6.1.2 (risk assessment) and Clause 6.1.3 (risk treatment) requirements.',
     scope: 'Applies to all risks arising from AI systems within the AIMS scope, across their life cycle, and to everyone who identifies, owns or treats those risks.',
+    whyItMatters: 'AI can harm the people it is used on, not only the organisation using it. This framework is how the organisation decides, in a consistent way, which AI risks matter most and what to do about them before something goes wrong.\n\nFor most people the practical part is small: if you own or propose an AI system, you help describe what could go wrong and who it could affect, and you agree what will be done about it. The rest is for the people who keep the register.',
+    inPractice: [
+      'You want to start using a new AI tool. Describe what it will be used for and who could be affected, so its risks can be rated before it goes live.',
+      'An AI risk you own is rated above the level the organisation accepts. Agree a treatment, or ask for a decision to accept it in writing, rather than leaving it open.',
+      'A tool you already use changes what it does or how it handles information. Tell the AIMS manager so the risk is looked at again.'
+    ],
     policyStatements: [
       {
         label: 'Identifying AI risks',
@@ -3902,7 +3908,7 @@ window.POLICY_TEMPLATES = [
     policyStatements: [
       {
         label: 'Reporting channel',
-        rule: 'A defined channel exists for anyone to raise a concern about an AI system, and it is made known to personnel and, where relevant, to customers and other affected people.',
+        rule: 'A defined channel exists for anyone to raise a concern about an AI system, and it is made known to personnel and, where relevant, to customers and other affected people. The channel is: {{aiConcernsChannel}}',
         because: 'A concern that has nowhere to go is never raised, and the people best placed to notice are the ones using the system.'
       },
       {
@@ -4046,6 +4052,12 @@ window.POLICY_TEMPLATES = [
     title: 'AI Objectives & Metrics',
     purpose: 'This document sets the measurable objectives the organisation pursues for the responsible development and use of AI, and the metrics used to monitor how well the AI management system is performing. It satisfies the ISO/IEC 42001 Clause 6.2 (objectives) and Clause 9.1 (monitoring and measurement) requirements, together with its Annex A objectives controls.',
     scope: 'Applies to the AI management system and the objectives set for it. The specific objectives and targets must be set by the organisation.',
+    whyItMatters: 'Objectives and measures are how the organisation can show that its AI governance is working rather than only written down. A short list that someone actually reads is worth more than a long one nobody opens.\n\nIf you own an objective, your part is to say how it will be measured, keep the measure up to date and tell management when it is slipping.',
+    inPractice: [
+      'You are asked to own an AI objective. Agree what will be measured, how often it is looked at, and what resources you need.',
+      'A measure is going the wrong way. Say so before the next management review, and raise a corrective action if it points to a gap.',
+      'An objective is no longer relevant because AI use has changed. Ask for it to be revised or retired, with the reason recorded.'
+    ],
     policyStatements: [
       {
         label: 'Setting objectives',
@@ -4726,6 +4738,14 @@ window.ORG_PROFILE_FIELDS = [
     type: 'textarea',
     hint: 'What inside and outside the organisation affects how it governs AI: regulation, providers, adoption, data.',
     fallback: 'Emerging AI regulation and customer expectations, dependence on third-party AI providers, and the pace at which AI tools are being adopted.'
+  },
+  {
+    aims: true,
+    required: true,
+    key: 'orgAiConcernsChannel', token: 'aiConcernsChannel', label: 'Where AI concerns are reported',
+    type: 'textarea',
+    hint: 'The channel anyone uses to raise a concern about an AI system, for example a shared mailbox, a form or a named person. An auditor asks where it is. ISO 42001 control A.3.3.',
+    fallback: 'A channel the organisation names and tells its personnel about.'
   },
   {
     aims: true,

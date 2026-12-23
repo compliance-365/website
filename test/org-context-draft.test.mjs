@@ -118,6 +118,6 @@ describe('buildAimsContextDraft()', () => {
 
   test('the ISO 42001 profile fields are flagged, so tenants without it are not counted against them', () => {
     const aims = ORG_PROFILE_FIELDS.filter((f) => f.aims).map((f) => f.token).sort();
-    assert.deepEqual(aims, ['aiIssues', 'aiRole', 'aiSystems', 'aimsScopeStatement']);
+    assert.deepEqual(aims, ['aiConcernsChannel', 'aiIssues', 'aiRole', 'aiSystems', 'aimsScopeStatement']);
   });
 });

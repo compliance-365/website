@@ -1089,7 +1089,7 @@ function showModal(opts) {
     /* bulk equivalents of the per-row actions above — same writes, same
        gating, so a Viewer can't reach them either */
     'editTrainingProfile', 'recordToolboxTalk', 'assignRefresher',
-    'setupSecurityReview', 'sendNextSecReviewInvite', 'markSecReviewBooked', 'srSuggestOutcome', 'srPasteRecap', 'prepareSecurityReview', 'sendSecurityReview', 'recordSecurityReview', 'srRiskDecision', 'treatSupplierGaps', 'linkIncidentRisk', 'saveSecurityReviewMinutes', 'sendSecurityReviewMinutes', 'srMoveItem', 'srSkipItem', 'srRestoreItems', 'srAddItem', 'srAddDecision', 'srEscalate', 'fileSecYear', 'setMyNotifyPref', 'securityReviewWalkthrough', 'planRiskAudits', 'acceptVendorRenewal', 'sendChairSummary', 'sendPolicyForAck', 'fileWhoDoes', 'assessThreat', 'fileThreatIntel', 'agreeRiskAppetite', 'setStage1Target', 'topMgmtInterview', 'markClauseImplemented', 'backupNow', 'setBackupEnabled', 'setAckChase', 'setPremises', 'applyExclusionSuggestion', 'dismissExclusionSuggestion', 'retireAsset', 'keepAsset', 'restoreAsset', 'handOver', 'registerReviewKeep', 'registerReviewChange', 'registerReviewRetire', 'checkEvidence', 'runMockAudit', 'requestApproval', 'approveRequested', 'addAuditRequest', 'answerAuditRequest', 'closeAuditRequest', 'draftNdbNotice', 'requestReview', 'reviewRequested', 'recordDocReview', 'setDocReviewLevel', 'toggleRiskAcceptSecond', 'requestRiskAcceptance', 'acceptRequestedRisk', 'setActionField', 'applyTicketSync', 'linkTicket', 'matchOwners', 'reviewNoChange', 'discoverVendors', 'addDiscoveredVendor', 'dismissVendorCandidate', 'vendorTierChanged', 'approveAllProposed', 'approveCriticalProposed', 'dismissGroup', 'groupExistingRisks', 'dismissAllProposed', 'confirmAllSuggestions', 'dismissAllSuggestions',
+    'setAiAdditionalControls', 'setupSecurityReview', 'sendNextSecReviewInvite', 'markSecReviewBooked', 'srSuggestOutcome', 'srPasteRecap', 'prepareSecurityReview', 'sendSecurityReview', 'recordSecurityReview', 'srRiskDecision', 'treatSupplierGaps', 'linkIncidentRisk', 'saveSecurityReviewMinutes', 'sendSecurityReviewMinutes', 'srMoveItem', 'srSkipItem', 'srRestoreItems', 'srAddItem', 'srAddDecision', 'srEscalate', 'fileSecYear', 'setMyNotifyPref', 'securityReviewWalkthrough', 'planRiskAudits', 'acceptVendorRenewal', 'sendChairSummary', 'sendPolicyForAck', 'fileWhoDoes', 'assessThreat', 'fileThreatIntel', 'agreeRiskAppetite', 'setStage1Target', 'topMgmtInterview', 'markClauseImplemented', 'backupNow', 'setBackupEnabled', 'setAckChase', 'setPremises', 'applyExclusionSuggestion', 'dismissExclusionSuggestion', 'retireAsset', 'keepAsset', 'restoreAsset', 'handOver', 'registerReviewKeep', 'registerReviewChange', 'registerReviewRetire', 'checkEvidence', 'runMockAudit', 'requestApproval', 'approveRequested', 'addAuditRequest', 'answerAuditRequest', 'closeAuditRequest', 'draftNdbNotice', 'requestReview', 'reviewRequested', 'recordDocReview', 'setDocReviewLevel', 'toggleRiskAcceptSecond', 'requestRiskAcceptance', 'acceptRequestedRisk', 'setActionField', 'applyTicketSync', 'linkTicket', 'matchOwners', 'reviewNoChange', 'discoverVendors', 'addDiscoveredVendor', 'dismissVendorCandidate', 'vendorTierChanged', 'approveAllProposed', 'approveCriticalProposed', 'dismissGroup', 'groupExistingRisks', 'dismissAllProposed', 'confirmAllSuggestions', 'dismissAllSuggestions',
     'reset', 'rerunSetup',
     'setReportClassification', 'setDocGuidanceNotes', 'uploadClientLogo', 'clearClientLogo',
     'aiSaveConfig', 'addManualRisk',
@@ -4250,7 +4250,7 @@ function showModal(opts) {
             { figure: 2, title: 'Control status by theme', caption: 'Implementation mix across ' + fwLabel + '’s own theme/category grouping.', svg: RC.stackedBars(themeGroupsFor(activeFw, fwControls), CONTROL_STATUS_LEGEND) }
           ]
         },
-        sections: [soaDocumentControlSection(activeFw), { heading: 'Control applicability', html: tableHtml, pageBreak: true }],
+        sections: [soaDocumentControlSection(activeFw), { heading: 'Control applicability', html: tableHtml, pageBreak: true }].concat(activeFw === 'iso42001' ? [{ heading: 'Controls beyond Annex A', html: '<p class="rpt-intro">' + (String((S.settings && S.settings.aiAdditionalControls) || '').trim() ? esc(String(S.settings.aiAdditionalControls).trim()).replace(/\n/g, '<br>') : 'Not recorded: whether any control beyond Annex A is needed has not been recorded yet.') + '</p>', pageBreak: false }] : []),
         docControl: soaReportDocControl(activeFw)
       };
     },
@@ -8632,6 +8632,10 @@ function showModal(opts) {
     var head = sec && sec.querySelector('.vhead');
     if (!head) return;
     var g = window.CheckpointLib.pageGuide(v, myGuideRole());
+    /* A client without ISO 27001 would otherwise read "the 93 ISO 27001 controls" on its own SoA. */
+    if (g && (v === 'soa' || v === 'clauses') && S && S.entitlements && !S.entitlements.iso27001) {
+      g = Object.assign({}, g, { what: v === 'soa' ? 'The controls of each framework you hold: which apply, why, and how each is met.' : 'The requirements for running each management system you hold itself (Clauses 4 to 10).' });
+    }
     var el = head.querySelector('.page-guide');
     if (!g) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.className = 'page-guide'; head.appendChild(el); }
@@ -13967,6 +13971,7 @@ function showModal(opts) {
     return window.CheckpointLib.certificationBookingReadiness({
       fw: fw, docs: fw === 'iso42001' ? ctx.docs : undefined, docsLoaded: !!window._docs, aiSystems: fw === 'iso42001' ? S.aiSystems : undefined,
       reviewMonths: S.settings && S.settings.documentReviewMonths,
+      additionalControls: fw === 'iso42001' ? String((S.settings && S.settings.aiAdditionalControls) || '') : undefined,
       scopeStatement: orgProfileValue(fw === 'iso42001' ? 'orgAimsScopeStatement' : 'orgScopeStatement'),
       md: fw === 'iso27001' ? mandatoryDocsStatus() : [], risks: S.risks, soa: ctx.soaByFw[fw] || {},
       audits: (S.audits || []).filter(function (a) { return (a.fw || 'iso27001') === (fw === 'iso27701' ? 'iso27001' : fw); }),
@@ -15532,6 +15537,18 @@ function showModal(opts) {
       '. ISO 42001 needs its own evidence: the information security policy is not an AI policy. Removing the copied link puts each control back to where it was before it was copied, so you can link its own evidence.</p>' +
       '<button class="btn sm" data-action="App.removeCopiedEvidence">Remove the copied evidence</button></div>';
   }
+  /* ISO 42001 Clause 6.1.3: the controls determined from risk treatment are compared with Annex A, and
+     any needed control Annex A does not cover is recorded. Shown on the ISO 42001 view of the SoA only. */
+  function renderAiAdditionalControls(fw) {
+    var el = document.getElementById('soaAiExtras');
+    if (!el) return;
+    if (fw !== 'iso42001') { el.innerHTML = ''; return; }
+    var txt = String((S.settings && S.settings.aiAdditionalControls) || '').trim();
+    el.innerHTML = '<div class="card" style="padding:14px 16px;margin:12px 0"><b>Controls beyond Annex A</b>' +
+      '<p class="src" style="margin:4px 0 8px">An auditor asks whether you considered any control Annex A does not cover. Record the ones you apply and the risk each treats, or record that none were needed.</p>' +
+      (txt ? '<div style="white-space:pre-wrap;font-size:var(--fs-2);color:var(--paper-dim)">' + esc(txt) + '</div>' : '<p class="src" style="margin:0"><i>Not recorded yet.</i></p>') +
+      (READONLY ? '' : '<p style="margin:10px 0 0"><button class="btn ghost sm" data-action="App.setAiAdditionalControls">' + (txt ? 'Edit' : 'Record it') + '</button></p>') + '</div>';
+  }
   function renderAnnexPlan(fw) {
     var el = document.getElementById('soaAnnexPlan');
     if (!el) return;
@@ -15769,6 +15786,7 @@ function showModal(opts) {
     if (verEl) verEl.innerHTML = frameworkVersionHtml(activeFw);
 
     renderAnnexPlan(activeFw);
+    renderAiAdditionalControls(activeFw);
     renderE8HowItWorks(isE8, e8Target, S.controls.filter(function (c) { return c.fw === 'essential8'; }));
     renderSoc2Pack(activeFw === 'soc2');
 
@@ -26535,6 +26553,21 @@ function showModal(opts) {
       toast(done ? '<b>' + done + '</b> value' + (done === 1 ? '' : 's') + ' restored from the audit log.' + (failed ? ' ' + failed + ' could not be saved; try again.' : '') : 'Nothing was restored.');
     },
 
+    setAiAdditionalControls: async function () {
+      var cur = String((S.settings && S.settings.aiAdditionalControls) || '');
+      var v = await showModal({
+        title: 'Controls beyond Annex A',
+        message: 'ISO 42001 Clause 6.1.3: list any control you apply that Annex A does not cover, one per line, with the risk it treats. If you compared your controls with Annex A and nothing more was needed, say so, for example "None needed: Annex A covers the AI risks we treat."',
+        fields: [{ id: 'extra', label: 'Additional controls, or none needed', type: 'textarea', value: cur }],
+        confirmText: 'Save'
+      });
+      if (!v) return;
+      var next = String(v.extra || '').trim().slice(0, 2000);
+      if (next === cur.trim()) return;
+      try { await Store.setSetting('aiAdditionalControls', next); } catch (e) { warn(e); toast('Could not save. Try again.'); return; }
+      audit('Additional controls changed', 'Setting', 'aiAdditionalControls', cur || '(none)', next || '(none)');
+      renderSoa();
+    },
     setControlInclusionNote: async function (key) {
       var parts = key.split('|'), c = S.controls.find(function (x) { return x.fw === parts[0] && x.id === parts[1]; });
       if (!c) return;
@@ -28492,6 +28525,7 @@ function showModal(opts) {
             { id: 'aiSystems', label: fld('orgAiSystems').label, type: 'textarea', value: aimsDrafted('orgAiSystems', 'aiSystems') },
             { id: 'aiRole', label: fld('orgAiRole').label, type: 'textarea', value: aimsDrafted('orgAiRole', 'aiRole') },
             { id: 'aiIssues', label: fld('orgAiIssues').label, type: 'textarea', value: aimsDrafted('orgAiIssues', 'aiIssues') },
+            { id: 'aiConcernsChannel', label: fld('orgAiConcernsChannel').label, type: 'textarea', value: orgProfileValue('orgAiConcernsChannel') || '', placeholder: 'e.g. The AI concerns mailbox, or the form linked from the staff intranet' },
             { id: 'aimsScopeStatement', label: fld('orgAimsScopeStatement').label, type: 'textarea', value: aimsDrafted('orgAimsScopeStatement', 'aimsScopeStatement') }
           ],
           confirmText: 'Save'
@@ -28513,6 +28547,7 @@ function showModal(opts) {
         if (withAims) {
           map.orgAiSystems = step6.aiSystems; map.orgAiRole = step6.aiRole;
           map.orgAiIssues = step6.aiIssues; map.orgAimsScopeStatement = step6.aimsScopeStatement;
+          map.orgAiConcernsChannel = step6.aiConcernsChannel;
         }
         questions.forEach(function (q) { map[q.key] = step1[q.id] || ''; });
         for (var k in map) {
