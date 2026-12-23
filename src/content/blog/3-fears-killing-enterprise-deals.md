@@ -110,7 +110,7 @@ Review the scope definition. Validate that proposed controls do not conflict wit
 
 <div style="background:#A63A12;color:white;border-radius:8px;padding:20px 24px;margin:28px 0;text-align:center;">
 <div style="font-size:2.75rem;font-weight:800;line-height:1;">0</div>
-<div style="font-size:0.875rem;opacity:0.85;margin-top:8px;">New tools or licences required for most Microsoft 365 E5 organisations — 80–85% of the ML2 control surface is already available natively</div>
+<div style="font-size:0.875rem;opacity:0.85;margin-top:8px;">New tools or licences required for most Microsoft 365 E5 organisations — much of the ML2 control surface is already available natively</div>
 </div>
 
 ---

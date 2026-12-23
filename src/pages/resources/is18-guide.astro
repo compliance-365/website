@@ -113,7 +113,7 @@ const faqSchema = {
       "name": "Can Microsoft 365 satisfy most IS18 technical requirements?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "For the Essential Eight pillar, yes — organisations on Microsoft 365 E5 can achieve approximately 80-85% of ML2 through native tooling (Intune, Entra ID PIM, Defender for Endpoint, Conditional Access). The exception is Regular Backups, which always requires third-party tooling (Veeam, AvePoint, HYCU, or similar) as Microsoft 365 does not include enterprise backup. For IS18's governance, information classification, and incident management pillars, M365 provides enabling tools (Purview for classification, Sentinel for incident detection) but the programme design, policy documentation, and management review processes require professional services support regardless of tooling."
+        "text": "For the Essential Eight pillar, yes — organisations on Microsoft 365 E5 can configure many of the ML2 technical controls with native tooling (Intune, Entra ID PIM, Defender for Endpoint, Conditional Access). The exception is usually Regular Backups: ASD does not name a tool, but Microsoft 365 does not include a backup service, so you need Microsoft 365 Backup or a third-party product (Veeam, AvePoint, HYCU, or similar). For IS18's governance, information classification, and incident management pillars, M365 provides enabling tools (Purview for classification, Sentinel for incident detection) but the programme design, policy documentation, and management review processes require professional services support regardless of tooling."
       }
     },
     {
@@ -322,19 +322,19 @@ const breadcrumbSchema = {
           <p class="muted small" style="margin-top:0.5rem;font-weight:600;">Preventing malware delivery and execution:</p>
           <ul class="muted small" style="padding-left:1.25rem;display:grid;gap:0.35rem;">
             <li>Application control (allowlist-based execution control)</li>
-            <li>Patch applications (critical patches within 14 days)</li>
+            <li>Patch applications (critical or exploited flaws in online services within 48 hours; office software, browsers, email and PDF within two weeks)</li>
             <li>Configure Microsoft Office macros (block internet-sourced macros)</li>
             <li>User application hardening (browser and Office hardening)</li>
           </ul>
           <p class="muted small" style="margin-top:0.75rem;font-weight:600;">Limiting the impact of incidents:</p>
           <ul class="muted small" style="padding-left:1.25rem;display:grid;gap:0.35rem;">
             <li>Restrict administrative privileges (just-in-time privileged access)</li>
-            <li>Patch operating systems (critical OS patches within 14 days)</li>
+            <li>Patch operating systems (internet-facing servers within 48 hours when critical or exploited; workstations and internal servers within one month)</li>
             <li>Multi-factor authentication (enforced for all internet-facing services)</li>
             <li>Regular backups (immutable, tested, off-environment backups)</li>
           </ul>
           <p class="muted small" style="margin-top:0.75rem;">
-            For organisations on Microsoft 365 E5, approximately 80-85% of ML2 is achievable through native tooling. The exception is Regular Backups, which requires third-party backup tooling as M365 does not include enterprise backup.
+            For organisations on Microsoft 365 E5, many of the ML2 technical controls can be configured with native tooling. The exception is usually Regular Backups: ASD does not name a tool, but Microsoft 365 does not include a backup service, so you need Microsoft 365 Backup or a third-party product.
           </p>
           <p class="muted small" style="margin-top:0.75rem;">
             <strong>Note:</strong> ASD published the Essentials, the successor to the Essential Eight, on 15 October 2026, with chapters for enterprise IT, cloud and operational technology. Both frameworks run in parallel until regulators change their requirements, and ASD has said existing Essential Eight investment carries over rather than resetting. IS18's Essential Eight requirement hasn't changed as a result yet; we're tracking QGEA guidance as it updates.
@@ -751,7 +751,7 @@ const breadcrumbSchema = {
 
         <div class="card">
           <h3>Can Microsoft 365 satisfy most IS18 technical requirements?</h3>
-          <p class="muted small">For the Essential Eight pillar, yes — organisations on Microsoft 365 E5 can achieve approximately 80-85% of ML2 through native tooling (Intune, Entra ID PIM, Defender for Endpoint, Conditional Access). The exception is Regular Backups, which always requires third-party tooling (Veeam, AvePoint, HYCU, or similar) as Microsoft 365 does not include enterprise backup. For IS18's governance, information classification, and incident management pillars, M365 provides enabling tools (Purview for classification, Sentinel for incident detection) but the programme design, policy documentation, and management review processes require professional services support regardless of tooling.</p>
+          <p class="muted small">For the Essential Eight pillar, yes — organisations on Microsoft 365 E5 can configure many of the ML2 technical controls with native tooling (Intune, Entra ID PIM, Defender for Endpoint, Conditional Access). The exception is usually Regular Backups: ASD does not name a tool, but Microsoft 365 does not include a backup service, so you need Microsoft 365 Backup or a third-party product (Veeam, AvePoint, HYCU, or similar). For IS18's governance, information classification, and incident management pillars, M365 provides enabling tools (Purview for classification, Sentinel for incident detection) but the programme design, policy documentation, and management review processes require professional services support regardless of tooling.</p>
         </div>
 
         <div class="card">
