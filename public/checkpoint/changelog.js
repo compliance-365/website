@@ -20,6 +20,7 @@ window.CHECKPOINT_CHANGELOG = [
       'Road to certification: when steps show as late because the plan started long ago, "Re-plan from today" dates the remaining steps from today. It never moves your set-up date, a booked audit or the calendar, a Stage 1 target that has already passed is cleared, and the change is recorded in the audit log.',
       'The "Next step" bar is now one short line on most screens; click it to open it. Start here and the Dashboard still show the next step in full.',
       'Generating a policy now tells you first how many controls it will link the draft to and move to In progress, and asks you to confirm. What it does is unchanged.',
+      'IS18 and Right Fit For Risk now have documents to generate: five for IS18 and four for RFFR, offered only to organisations that hold that scheme. Each links to the controls it supports.',
       'One word for one idea: a control with the status Implemented is now called "Implemented" everywhere on the Dashboard and in the registers, instead of sometimes "in place". The public Trust Center keeps its own wording. Stored statuses and exports are unchanged.'
     ]
   },
