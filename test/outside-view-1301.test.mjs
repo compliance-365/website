@@ -143,3 +143,35 @@ test('lambda: the subdomain mode keeps the same guards as the certificate check'
   assert.equal((await handler(ev({ domain: '127.0.0.1', mode: 'subdomains' }, 'https://www.compliance365.com.au'))).statusCode, 400);
   assert.equal((await handler(ev({ domain: 'example.com.au', mode: 'subdomains' }, 'https://evil.example'))).statusCode, 403);
 });
+
+// ---- the licence: sharing the AI add-on's key must not hand Outside view to AI clients ----
+import { webcrypto } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+test('a tenant with the AI assistant but not Outside view is not granted it, and cannot add it', async () => {
+  const kp = await webcrypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+  const pub = Buffer.from(await webcrypto.subtle.exportKey('raw', kp.publicKey)).toString('base64');
+  const aiKey = 'AI-KEY';
+  const payload = { tenantId: 'contoso.com', type: 'client', frameworks: ['ai', 'iso27001'], issuedAt: '2026-12-01', expiry: '2027-12-01', graceDays: 14, moduleKeys: { ai: aiKey } };
+  const signature = await lib.signEntitlementPayload(webcrypto.subtle, kp.privateKey, payload);
+  const ev = lib.evaluateEntitlement(payload, ['contoso.com'], '2026-12-23');
+  assert.ok(ev.frameworks.includes('ai'), 'the AI add-on still works exactly as before');
+  assert.ok(!ev.frameworks.includes('outsideview'), 'Outside view is not granted by holding the AI key');
+  assert.deepEqual(Object.keys(ev.moduleKeys), ['ai']);
+  // Adding it by hand breaks the signature.
+  const forged = { ...payload, frameworks: ['ai', 'iso27001', 'outsideview'], moduleKeys: { ai: aiKey, outsideview: aiKey } };
+  assert.equal(await lib.verifyEntitlementSignature(webcrypto.subtle, pub, forged, signature), false);
+  assert.equal(await lib.verifyEntitlementSignature(webcrypto.subtle, pub, payload, signature), true);
+  // A file that does list it is granted it, with the same key.
+  const withIt = { ...payload, frameworks: ['ai', 'iso27001', 'outsideview'], moduleKeys: { ai: aiKey, outsideview: lib.moduleKeyFor({ ai: aiKey }, 'outsideview') } };
+  assert.ok(lib.evaluateEntitlement(withIt, ['contoso.com'], '2026-12-23').frameworks.includes('outsideview'));
+});
+
+test('the app turns Outside view on only from the signed list, and the AI key alone changes nothing else', () => {
+  const app = readFileSync(new URL('../public/checkpoint/app.js', import.meta.url), 'utf8');
+  assert.match(app, /function outsideOn\(\) \{ return !!\(S && S\.entitlements && S\.entitlements\.outsideview\); \}/);
+  assert.match(app, /\(evalResult\.frameworks \|\| \[\]\)\.forEach\(function \(fw\) \{ granted\[fw\] = true; \}\)/);
+  assert.match(app, /var shouldBeOn = fw === 'iso27001' \|\| !!granted\[fw\];/);
+  assert.equal(lib.moduleKeyFor({ ai: 'k' }, 'ai'), 'k', 'the AI key is found exactly as before');
+  assert.equal(lib.moduleKeyFor({ ai: 'k' }, 'soc2'), null, 'no other module borrows it');
+});
