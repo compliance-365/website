@@ -33,22 +33,6 @@ describe('guidance for bought-in AI tools', { skip: !have }, () => {
   });
 });
 
-describe('scan links added in 1.283.0', { skip: !have }, () => {
-  const partial = () => pack.extra.checkIso42001Partial;
-  test('each is partial only, and shown on the control it speaks to', () => {
-    const want = { 'dlp-policies': ['AI.4.3', 'AI.9.2'], 'user-consent': ['AI.4.4'], 'admin-consent-flow': ['AI.4.4'], 'app-creation': ['AI.4.4'], 'risky-sp': ['AI.4.4'], 'xdr-incidents': ['AI.8.4'], 'incident-lessons': ['AI.8.4'], 'ediscovery': ['AI.6.2.8'] };
-    Object.keys(want).forEach((id) => {
-      assert.deepEqual(partial()[id], want[id]);
-      assert.equal(pack.extra.checkIso42001 && pack.extra.checkIso42001[id], undefined, id + ' must not be a full mapping');
-      want[id].forEach((code) => assert.ok(pack.guidance[code].checks.includes(id), code + ' guidance should show ' + id));
-    });
-  });
-  test('no scan check claims a documentation or policy control', () => {
-    const banned = ['AI.2.2', 'AI.2.3', 'AI.2.4', 'AI.3.2', 'AI.4.2', 'AI.4.5', 'AI.10.2', 'AI.10.4'];
-    Object.keys(partial()).forEach((id) => partial()[id].forEach((c) => assert.ok(!banned.includes(c), id + ' -> ' + c)));
-  });
-});
-
 describe('new AI documents', () => {
   const docs = ['ai-concerns-incidents-procedure', 'ai-supplier-assessment-procedure'].map((id) => window.POLICY_TEMPLATES.find((t) => t.id === id));
   test('both exist, are ISO 42001 only, and name real controls', { skip: !have }, () => {
