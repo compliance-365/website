@@ -4541,6 +4541,136 @@ window.POLICY_TEMPLATES = [
     reviewCadence: '{{Interval:document-review}}, or whenever the organisation takes on a new processor engagement or subcontractor arrangement.',
     controls: ['A.2.2.2', 'A.2.2.3', 'A.2.2.4', 'A.2.2.5', 'A.2.2.6', 'A.2.2.7', 'A.2.3.2', 'A.2.4.2', 'A.2.4.3', 'A.2.4.4', 'A.2.5.2', 'A.2.5.3', 'A.2.5.4', 'A.2.5.5', 'A.2.5.6', 'A.2.5.7', 'A.2.5.8', 'A.2.5.9'],
     frameworks: ['iso27701']
+  },
+  /* ── DISP / IRAP: the system-level documents the ISM expects (1.291.0).
+     Each is written around what the ISM says the document must cover,
+     names no frequency or person (those come from the cadence settings
+     and the system questions), and is offered only to a tenant that
+     holds DISP/IRAP. ISM text is © Commonwealth of Australia, CC BY 4.0. */
+  {
+    id: 'cyber-security-incident-response-plan',
+    title: 'Cyber Security Incident Response Plan (system)',
+    purpose: 'This plan sets out how a cyber security incident affecting {{systemName}} is recognised, reported, investigated and recovered from, and when outside authorities are brought in. It covers the points the Information Security Manual expects an incident response plan to include.',
+    scope: 'Covers {{systemName}} and the people who run and use it, including any supplier that holds or processes its information.',
+    whyItMatters: 'An assessor reads this plan against a fixed list: what counts as an incident, who to tell, who investigates, and when to call in law enforcement or ASD. A plan that leaves one of those out is a finding even if the team would handle the incident well.',
+    inPractice: [
+      'You see something odd on the system. Report it straight away through the reporting channel set out in this plan, even if you are not sure it is an incident.',
+      'A supplier tells you they have had an incident. That is a reportable event for this system too, so pass it on rather than waiting to see if it reaches you.',
+      'Before anyone rebuilds or wipes a machine, the evidence is captured so it can still be relied on later.'
+    ],
+    policyStatements: [
+      { label: 'What counts as an incident', rule: 'A cyber security incident is any event that compromises, or is reasonably suspected to compromise, the confidentiality, integrity or availability of {{systemName}} or the information it handles. This plan gives examples so that staff can recognise one without waiting for it to be confirmed.', because: 'The ISM expects the plan to give guidelines on what constitutes an incident; staff cannot report what they cannot recognise.' },
+      { label: 'Incident types and responses', rule: 'The plan lists the types of incident likely to be met on this system (for example account compromise, malware, data loss, loss or theft of a device, supplier incident, denial of service) and the expected response to each.', because: 'A fixed response per type is quicker and more consistent than deciding under pressure.' },
+      { label: 'Reporting inside the organisation', rule: 'Every suspected incident is reported to the person or channel named in this plan as soon as it is noticed, whatever the hour and whatever the person\'s role.', because: 'Response time is set by when someone first speaks up.' },
+      { label: 'Reporting to authorities and other parties', rule: 'The plan names the authorities that must or may be told (including the ASD Australian Cyber Security Centre), the customers and other parties who need to be informed, and the contract and legal obligations that set when and how.', because: 'The ISM expects both external reporting and the other parties who need to know to be identified in advance.' },
+      { label: 'Who investigates and responds', rule: 'The plan names the authority or authorities responsible for investigating and responding to incidents, and who can decide to isolate or shut down the system.', because: 'Without a named decision-maker, containment waits.' },
+      { label: 'When to ask for outside investigation', rule: 'The plan sets the criteria for asking a law enforcement agency, ASD or another relevant authority to investigate an incident.', because: 'The decision to escalate is easier and faster when the criteria were agreed before the incident.' },
+      { label: 'Integrity of evidence', rule: 'The steps needed to keep evidence intact are followed before remediation: logs and affected systems are preserved, and who handled them and when is recorded.', because: 'Evidence that cannot be shown to be untouched cannot support an investigation or a prosecution.' },
+      { label: 'System contingency measures', rule: 'The plan sets out the contingency measures for {{systemName}}, or points to the document that does (such as the business continuity and disaster recovery plan).', because: 'The ISM expects the plan to cover contingency or to refer to where it is covered.' },
+      { label: 'Review and exercise', rule: 'The plan is reviewed at the interval the organisation has set, after every significant incident, and is exercised so that the people named in it know their part.', because: 'A plan nobody has practised fails on first use.' }
+    ],
+    roles: [
+      { role: 'System owner', responsibility: 'Owns this plan, makes sure the people named in it know their part, and reports significant incidents to the authorising officer.' },
+      { role: 'Authorising officer', responsibility: 'Approves this plan, and is told of incidents that change the risk the system was authorised to operate at.' },
+      { role: 'All personnel', responsibility: 'Report suspected incidents straight away and preserve evidence.' }
+    ],
+    exceptions: 'Where an obligation to report cannot be met within its deadline, the reason is recorded and the relevant authority is told as soon as possible.',
+    nonCompliance: 'Failing to report a suspected incident, or tampering with evidence, is treated as a breach of the information security policy.',
+    relatedDocuments: ['Incident Response Plan', 'Business Continuity & Disaster Recovery Plan', 'System Security Plan'],
+    reviewCadence: '{{Interval:document-review}}, and after every significant incident.',
+    controls: ['DISP-ISM-0043'],
+    frameworks: ['dispirap']
+  },
+  {
+    id: 'change-configuration-management-plan',
+    title: 'Change and Configuration Management Plan (system)',
+    purpose: 'This plan sets out how changes to the configuration of {{systemName}} are requested, assessed, approved, made and recorded, and how its approved baseline configurations are kept.',
+    scope: 'Covers the configuration of {{systemName}}: its servers, endpoints, network and cloud services, applications and security settings.',
+    whyItMatters: 'The ISM expects a system to have a baseline that is written down and a defined way of changing it. An assessor will ask to see the baseline and a recent change that followed this plan.',
+    inPractice: [
+      'You need to change a firewall rule or a cloud setting. Raise the request first, so someone else can check it and it is on record.',
+      'A security patch is urgent. The urgent path in this plan lets you move faster, but the change is still recorded and reviewed afterwards.',
+      'A setting has drifted from the baseline. Either put it back or approve the change and update the baseline.'
+    ],
+    policyStatements: [
+      { label: 'Authorised baselines', rule: 'An authorised baseline configuration is established and maintained for each class of component in {{systemName}}, and recorded where the assessor can see it.', because: 'A change cannot be judged, and drift cannot be seen, without a baseline to compare with.' },
+      { label: 'Routine and urgent changes', rule: 'The plan defines what is a routine change and what is an urgent change, and the path each one follows.', because: 'The ISM expects both to be defined, so urgency is not a reason to skip control.' },
+      { label: 'Requesting, tracking and documenting', rule: 'Every change is requested, tracked and documented in the change record, with what changed, why, who made it and when.', because: 'An unrecorded change cannot be investigated or reversed.' },
+      { label: 'Consultation', rule: 'The people who must be consulted before a routine or urgent change are identified for each type of change.', because: 'The person who knows what depends on a component is rarely the person changing it.' },
+      { label: 'Approval', rule: 'The people who approve routine and urgent changes are named by role, and nobody approves their own change.', because: 'Separation of duties is what makes approval a check.' },
+      { label: 'Notification', rule: 'The people who must be told of a routine or urgent change, including users and the authorising officer where the change affects the risk the system was authorised at, are identified in advance.', because: 'A change that alters the risk should reach whoever accepted it.' },
+      { label: 'Before, during and after', rule: 'The plan lists the extra steps for a change: testing and a backout plan before, monitoring while it is made, and verification and updating of the baseline and security documentation after.', because: 'Most failed changes fail at the steps around them.' }
+    ],
+    roles: [
+      { role: 'System owner', responsibility: 'Owns this plan and the baselines, and decides which changes need the authorising officer.' },
+      { role: 'Change approver', responsibility: 'Reviews and approves changes in line with this plan, other than their own.' },
+      { role: 'Administrators', responsibility: 'Make changes only through the process, and record them.' }
+    ],
+    exceptions: 'A change made in an emergency without prior approval is recorded straight afterwards and reviewed at the next opportunity.',
+    nonCompliance: 'Making changes outside this process is treated as a breach of the information security policy.',
+    relatedDocuments: ['Change Management Policy', 'System Security Plan', 'Continuous Monitoring Plan (system)'],
+    reviewCadence: '{{Interval:document-review}}, or when the way the system is built or run changes materially.',
+    controls: ['DISP-ISM-0912'],
+    frameworks: ['dispirap']
+  },
+  {
+    id: 'continuous-monitoring-plan',
+    title: 'Continuous Monitoring Plan (system)',
+    purpose: 'This plan sets out how the organisation keeps watching the security of {{systemName}} between assessments: finding vulnerabilities, working out what they mean, and acting on them.',
+    scope: 'Covers {{systemName}} and the services it relies on.',
+    whyItMatters: 'A security assessment is a snapshot. The ISM expects the system to be checked on an ongoing basis, with findings analysed and fixed by risk, so that the picture an assessor saw does not quietly go out of date.',
+    inPractice: [
+      'Scan results and alerts are looked at at the interval in this plan, not only when something breaks.',
+      'A vulnerability is found. Someone works out how much it matters for this system before deciding how fast to fix it.',
+      'What cannot be fixed is recorded on the plan of action and milestones with an owner and a date.'
+    ],
+    policyStatements: [
+      { label: 'Security assessment activities', rule: 'Security assessment activities are carried out to identify vulnerabilities in {{systemName}}: vulnerability scanning, configuration review, review of the logs and alerts, and the assessments the organisation has set. How often each is run is set by the organisation in its recurring activities, not fixed here.', because: 'The ISM expects the plan to describe how vulnerabilities are identified.' },
+      { label: 'Analysing impact', rule: 'Each vulnerability identified is analysed to work out its potential impact on {{systemName}} and the information it handles.', because: 'The same finding matters differently on different systems.' },
+      { label: 'Mitigation by risk, effectiveness and cost', rule: 'Mitigations are chosen based on risk, effectiveness and cost, and applied within the timeframes the organisation has set for each severity (critical findings within {{within:remediation-critical}}).', because: 'The ISM expects mitigation to be proportionate, not automatic.' },
+      { label: 'Plan of action and milestones', rule: 'A finding that is not fixed straight away is recorded in the plan of action and milestones with an owner, a date and the risk accepted in the meantime.', because: 'The ISM expects a plan of action and milestones after a security control assessment.' },
+      { label: 'Reporting', rule: 'Results of monitoring are reported to the system owner at the interval the organisation has set, and to the authorising officer where they change the risk the system was authorised at.', because: 'The person who accepted the risk should hear when it changes.' }
+    ],
+    roles: [
+      { role: 'System owner', responsibility: 'Owns this plan and makes sure the activities in it are carried out and the results acted on.' },
+      { role: 'Authorising officer', responsibility: 'Is told of results that change the risk the system was authorised at.' },
+      { role: 'Administrators', responsibility: 'Run the activities and record the results.' }
+    ],
+    exceptions: 'A monitoring activity that cannot be carried out when due is recorded with the reason and rescheduled.',
+    nonCompliance: 'Not acting on findings within the agreed timeframes is raised with the system owner.',
+    relatedDocuments: ['Vulnerability & Patch Management Policy', 'Logging & Monitoring Policy', 'System Security Plan', 'Change and Configuration Management Plan (system)'],
+    reviewCadence: '{{Interval:document-review}}, or when the system changes materially.',
+    controls: ['DISP-ISM-1163', 'DISP-ISM-1564'],
+    frameworks: ['dispirap']
+  },
+  {
+    id: 'cyber-security-strategy',
+    title: 'Cyber Security Strategy',
+    purpose: 'This strategy sets out what the organisation is trying to achieve with its cyber security, how it will get there and how it will know. It is the organisation-level document the Information Security Manual expects every organisation to develop, implement and maintain.',
+    scope: 'Covers the organisation and the systems it runs, including {{systemName}}.',
+    whyItMatters: 'An assessor looks for a strategy that someone owns and acts on. A strategy that is only a page, or that says things the organisation is not doing, is worse than none, so this one is a short list of what the organisation has actually decided.',
+    inPractice: [
+      'The strategy names the outcomes the organisation wants, and each one has an owner and a date.',
+      'It is reviewed at the interval the organisation has set and updated when the risks change.',
+      'It is communicated to the people it affects, not filed.'
+    ],
+    policyStatements: [
+      { label: 'Direction', rule: 'The organisation states its cyber security objectives, tied to confidentiality, integrity and availability, with an owner and a date for each.', because: 'An objective without an owner or a date does not get done.' },
+      { label: 'Risk-based priorities', rule: 'Priorities follow the risk register and the controls that apply to the organisation\'s systems, rather than a general list.', because: 'The strategy should say what the organisation will do first and why.' },
+      { label: 'Resourcing', rule: 'The people, time and budget needed to carry out the strategy are identified and approved by management.', because: 'A strategy without resources is a wish list.' },
+      { label: 'Implementation and measurement', rule: 'Progress against the strategy is measured and reported to management at the interval the organisation has set.', because: 'The ISM expects the strategy to be implemented, not just written.' },
+      { label: 'Maintenance and communication', rule: 'The strategy is reviewed at the interval the organisation has set, kept current as at a stated date, approved by the chief information security officer, and communicated to stakeholders.', because: 'The ISM expects documentation to be reviewed, approved and communicated.' }
+    ],
+    roles: [
+      { role: 'Chief information security officer', responsibility: 'Approves the strategy and is accountable for it being carried out.' },
+      { role: 'Executive management', responsibility: 'Provides the resources the strategy needs.' }
+    ],
+    exceptions: 'Where an objective cannot be met by its date, the reason and the new date are recorded and approved.',
+    nonCompliance: 'Not carrying out an owned objective is raised at the next management review.',
+    relatedDocuments: ['Information Security Policy', 'Risk Management Framework', 'System Security Plan'],
+    reviewCadence: '{{Interval:document-review}}, or when the organisation\'s risks or systems change materially.',
+    controls: ['DISP-ISM-0039'],
+    frameworks: ['dispirap']
   }
 ];
 
@@ -4734,6 +4864,75 @@ window.ORG_PROFILE_FIELDS = [
     type: 'textarea',
     hint: 'One sentence summarising the scope of the AI management system.',
     fallback: 'The AI management system of the organisation, covering the AI systems it develops, provides or uses in support of the services it delivers.'
+  },
+  /* DISP/IRAP system questions (1.291.0): what the system security plan and
+     the system-level documents say about the real system. Asked only of a
+     tenant that holds DISP/IRAP. Blank answers show as "[To be completed]"
+     and block approval, because a plan that invents a boundary or a data
+     flow is the first thing an assessor catches. The fallback is only an
+     example to prompt the answer. */
+  {
+    irap: true, required: true,
+    key: 'orgSysName', token: 'systemName', label: 'System name',
+    type: 'text',
+    hint: 'The name the authorising officer and the assessor will use for the system being assessed.',
+    fallback: 'the system'
+  },
+  {
+    irap: true, required: true,
+    key: 'orgSysClassification', token: 'systemClassification', label: 'Highest classification of the information it handles',
+    type: 'text',
+    hint: 'For example OFFICIAL: Sensitive or PROTECTED. This decides which ISM controls apply. State what the system actually handles, not what you hope to win.',
+    fallback: 'the highest classification of the information the system handles'
+  },
+  {
+    irap: true, required: true,
+    key: 'orgSysPurpose', token: 'systemPurpose', label: 'What the system is for',
+    type: 'textarea',
+    hint: 'Its purpose and the business it supports, in a sentence or two.',
+    fallback: 'the purpose of the system'
+  },
+  {
+    irap: true, required: true,
+    key: 'orgSysBoundary', token: 'systemBoundary', label: 'System boundary',
+    type: 'textarea',
+    hint: 'What is inside the system and what is outside it: the components, the environments, the locations and the cloud services, and what you rely on but do not control.',
+    fallback: 'what is inside and outside the boundary of the system'
+  },
+  {
+    irap: true, required: true,
+    key: 'orgSysUsers', token: 'systemUsers', label: 'Users and connected systems',
+    type: 'textarea',
+    hint: 'Who uses the system (staff, customers, suppliers, administrators) and every system it connects to, with the direction of the connection.',
+    fallback: 'who uses the system and what it connects to'
+  },
+  {
+    irap: true, required: true,
+    key: 'orgSysArchitecture', token: 'systemArchitecture', label: 'Security architecture',
+    type: 'textarea',
+    hint: 'How the system is built and where its security comes from: hosting and region, network zones, identity and access, encryption, logging and monitoring, and the services provided by others. A diagram can be attached to the document.',
+    fallback: 'how the system is built and secured'
+  },
+  {
+    irap: true, required: true,
+    key: 'orgSysDataFlows', token: 'systemDataFlows', label: 'How information moves through the system',
+    type: 'textarea',
+    hint: 'Where classified information comes in, where it is stored and processed, where it leaves, and who can reach it at each step.',
+    fallback: 'how information enters, moves through and leaves the system'
+  },
+  {
+    irap: true, required: true,
+    key: 'orgSysOwner', token: 'systemOwner', label: 'System owner',
+    type: 'text',
+    hint: 'The role or person who is responsible for the system day to day.',
+    fallback: 'the system owner'
+  },
+  {
+    irap: true, required: true,
+    key: 'orgSysAO', token: 'authorisingOfficer', label: 'Authorising officer',
+    type: 'text',
+    hint: 'The person who accepts the security risk and authorises the system to operate. This is not the assessor.',
+    fallback: 'the authorising officer'
   }
 ];
 

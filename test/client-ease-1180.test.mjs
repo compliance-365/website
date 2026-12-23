@@ -106,7 +106,14 @@ describe('in the demo', { skip: skipReason || false }, () => {
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('requestfailed', (r) => errors.push('request failed: ' + r.url() + ' ' + (r.failure() || {}).errorText));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
     await page.goto(baseUrl + '/checkpoint/index.html?demo=1', { waitUntil: 'networkidle' });
+    /* App is defined by app.js as it runs, so wait for it rather than assume
+       it is there the moment the network goes quiet. If it never appears, say
+       what the page reported, so a failure here is diagnosable. */
+    await page.waitForFunction(() => window.App && window.App.go, null, { timeout: 15000 })
+      .catch((e) => { throw new Error('window.App never appeared; page reported: ' + JSON.stringify(errors) + ' (' + e.message + ')'); });
     await page.evaluate(() => window.App.go('training'));
     const pop = ctx.waitForEvent('page').catch(() => null);
     await page.locator('#v-training button', { hasText: 'Follow up a phishing simulation' }).click();

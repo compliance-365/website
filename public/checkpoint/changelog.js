@@ -12,6 +12,16 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.291.0',
+    date: '2026-12-23',
+    entries: [
+      'DISP / IRAP: the system security plan is now written from your real system. Scope & context has a new last step for DISP / IRAP clients that asks for the system name, the highest classification it handles, what it is for, the boundary, the users and connected systems, the security architecture, how information moves through it, the system owner and the authorising officer. Nothing is made up for you. An unanswered question shows as \u201c[To be completed]\u201d in the plan.',
+      'DISP / IRAP: four new documents the ISM expects, offered to DISP / IRAP clients only. A cyber security incident response plan for the system (covering each point ISM-0043 lists), a change and configuration management plan, a continuous monitoring plan and a cyber security strategy. Frequencies come from your settings, not from the document.',
+      'DISP / IRAP: the assessor findings section of the system security plan is now headed Plan of action and milestones, and the plan notes that the IRAP assessor must be someone who did not help prepare the system.',
+      'Nothing changes for ISO 27001 clients: these questions and documents appear only when DISP / IRAP is switched on.'
+    ]
+  },
+  {
     version: '1.290.1',
     date: '2026-12-23',
     entries: [

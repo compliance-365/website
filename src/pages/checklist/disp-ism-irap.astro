@@ -119,10 +119,10 @@ const QUESTIONS = [
   {
     id: 'ism-baseline',
     group: 'tech',
-    eff:'some', own:'IT and security lead', label: 'An ISM control baseline has been selected for our system and any justified deviations are documented with risk acceptance.',
+    eff:'some', own:'IT and security lead', label: 'The ISM controls that apply to our system have been determined from its classification and any justified deviations are documented with risk acceptance.',
     hint: 'ISM compliance is risk-based — but deviations must be explicit and approved, not just assumed.',
     examples: [
-      'Applicable ISM controls determined from system classification and function, and documented.',
+      'Determination of the ISM controls that apply, documented and tailored to system classification.',
       'A register of deviations with risk rationale and acceptance by an appropriate authority.',
       'Baseline reviewed when the ISM is updated or system changes occur.'
     ]
@@ -561,7 +561,7 @@ const TOTAL_Q = QUESTIONS.length;
         { id:'training',          group:'pers', label:'Staff receive regular security awareness training covering DISP, classification handling and Defence obligations' },
         { id:'facility',          group:'pers', label:'Offices and facilities assessed for physical security aligned to DISP expectations' },
         { id:'classification-ctrl',group:'tech', label:'Classification and handling level for Defence information confirmed and documented' },
-        { id:'ism-baseline',      group:'tech', label:'ISM control baseline selected with justified deviations documented and risk-accepted' },
+        { id:'ism-baseline',      group:'tech', label:'ISM controls determined as applicable, with justified deviations documented and risk-accepted' },
         { id:'iat',               group:'tech', label:'Hardening, patching, malware protection and configuration baselines defined and applied consistently' },
         { id:'logging',           group:'tech', label:'Security logs centrally collected, monitored and retained aligned to ISM requirements' },
         { id:'vuln-mgmt',         group:'tech', label:'Vulnerability scanning and penetration testing performed with high-risk findings remediated' },
