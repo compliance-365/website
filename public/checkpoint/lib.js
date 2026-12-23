@@ -1873,6 +1873,145 @@
     };
   }
 
+  /* ── Essential Eight, strategy 5: two checks on privileged accounts (1.299.0) ──
+     Shown to Essential Eight clients only (graph.js is told, and app.js forces
+     them to 'manual' for everyone else, so no other client's score moves).
+     'admin-mailbox': ASD Maturity Level One: privileged accounts are prevented
+       from accessing email and web content. A mailbox licence is the strongest
+       signal the scan can read. It does not prove web browsing is blocked.
+     'admin-inactive': ASD Maturity Level Two: privileged access is disabled after
+       45 days of inactivity. The 45 days is ASD's figure, so it is fixed here
+       rather than a setting a client could drift away from.
+     Both read only ACTIVE directory role members; people who are eligible
+     through PIM but not activated are not seen. */
+  var ADMIN_INACTIVE_DAYS = 45;
+  /* Roles that only give basic directory read, or are default or guest roles. Microsoft commonly
+     grants Directory Readers to applications and guests, so counting it would give false fails.
+     Every role that can change something, and Global Reader, still counts. */
+  var BASIC_DIRECTORY_ROLES = ['Directory Readers', 'Guest User', 'Restricted Guest User'];
+  /* roleMembersByUser: id -> { name, roles, odataType? }. Returns the same shape for people who hold at least
+     one role that counts. Service principals and groups are left out. */
+  function adminAccountsFrom(roleMembersByUser) {
+    var out = {};
+    Object.keys(roleMembersByUser || {}).forEach(function (id) {
+      var m = roleMembersByUser[id] || {};
+      if (m.odataType && String(m.odataType).toLowerCase() !== '#microsoft.graph.user') return;
+      var roles = (m.roles || []).filter(function (r) { return BASIC_DIRECTORY_ROLES.indexOf(r) === -1; });
+      if (roles.length) out[id] = { name: m.name, roles: roles };
+    });
+    return out;
+  }
+  /* Groups that hold a counting role. Their members are administrators too, but the scan does not read
+     group members, so a clean result must not be shown: it becomes Review and names the groups. */
+  function adminGroupsFrom(roleMembersByUser) {
+    var out = [];
+    Object.keys(roleMembersByUser || {}).forEach(function (id) {
+      var m = roleMembersByUser[id] || {};
+      if (String(m.odataType || '').toLowerCase() !== '#microsoft.graph.group') return;
+      var roles = (m.roles || []).filter(function (r) { return BASIC_DIRECTORY_ROLES.indexOf(r) === -1; });
+      if (roles.length) out.push({ name: m.name || id, roles: roles });
+    });
+    return out;
+  }
+  function withUncheckedGroups(res, groups) {
+    if (!groups || !groups.length) return res;
+    var names = groups.slice(0, 5).map(function (g) { return g.name + ' (' + g.roles.join(', ') + ')'; }).join('; ');
+    var out = {};
+    Object.keys(res).forEach(function (k) { out[k] = res[k]; });
+    out.note = res.note + ' Role holders that are groups were not checked, so their members are not covered: ' + names + '.';
+    if (res.result === 'pass' || (res.result === 'manual' && res.checked === 0 && !/could not be read/i.test(res.note))) out.result = 'review';
+    out.groups = groups;
+    return out;
+  }
+  /* Which assignedPlans entries mean "this account has a mailbox licence" (1.298.0).
+     A plan named 'exchange' is not enough: Exchange Foundation comes with many licences
+     that have no mailbox (Entra ID, Power BI and others). Only plan ids Microsoft's
+     licensing service plan reference names as Exchange Online mailbox plans count.
+     Confirmed against that reference: Exchange Online (Plan 1) and (Plan 2).
+     Exchange Foundation (and its Government version) are known not to be a mailbox.
+     A known mailbox plan that is Enabled fails the account whatever else it holds. Any other
+     plan with service 'exchange' is not guessed at: with no known mailbox plan it gives Review
+     and the plan id is named. Statuses: Enabled and Warning (licence still working, at risk)
+     count; Suspended and LockedOut might still have a mailbox, so Review; Deleted is
+     not a licence at all. */
+  var MAILBOX_PLAN_IDS = {
+    '9aaf7827-d63c-4b61-89c3-182f06f82e5c': 'Exchange Online (Plan 1)',
+    'efb87545-963c-4e0d-99df-69c6916d9eb0': 'Exchange Online (Plan 2)'
+  };
+  var NOT_MAILBOX_PLAN_IDS = {
+    '113feb6c-3fe4-4440-bddc-54d774bf0318': 'Exchange Foundation',
+    '922ba911-5694-4e99-a794-73aed9bfeec8': 'Exchange Foundation for Government'
+  };
+  /* -> 'mailbox' | 'review' | null, with the plan id for a review */
+  function planMailboxKind(p) {
+    if (!p || String(p.service || '').toLowerCase() !== 'exchange') return null;
+    var status = String(p.capabilityStatus || '').toLowerCase();
+    if (status === 'deleted') return null;
+    var id = String(p.servicePlanId || '').toLowerCase();
+    if (NOT_MAILBOX_PLAN_IDS[id]) return null;
+    if (status === 'enabled' || status === 'warning') return MAILBOX_PLAN_IDS[id] ? 'mailbox' : 'review';
+    /* Suspended, LockedOut or anything new: a mailbox may still exist. */
+    return MAILBOX_PLAN_IDS[id] ? 'review' : (id ? 'review' : null);
+  }
+  function planIsMailbox(p) { return planMailboxKind(p) === 'mailbox'; }
+  /* admins: [{ id, name, roles, plans: assignedPlans[] | null }]  (plans null = could not read) */
+  function adminMailboxResult(admins) {
+    var list = admins || [];
+    if (!list.length) return { result: 'manual', note: 'No directory role members could be read, so administrator mailboxes were not checked.', accounts: [], checked: 0 };
+    var readable = list.filter(function (a) { return Array.isArray(a.plans); });
+    if (!readable.length) return { result: 'manual', note: 'The administrators\' licence plans could not be read, so mailboxes were not checked.', accounts: [], checked: 0 };
+    var withBox = readable.filter(function (a) { return a.plans.some(planIsMailbox); })
+      .map(function (a) { return { name: a.name, roles: a.roles || [] }; });
+    /* Accounts with no certain mailbox plan but a plan that might be one. */
+    var unsure = readable.filter(function (a) { return !a.plans.some(planIsMailbox) && a.plans.some(function (p) { return planMailboxKind(p) === 'review'; }); })
+      .map(function (a) {
+        return { name: a.name, roles: a.roles || [], planIds: a.plans.filter(function (p) { return planMailboxKind(p) === 'review'; }).map(function (p) { return String(p.servicePlanId || 'unknown') + ' (' + String(p.capabilityStatus || 'unknown') + ')'; }) };
+      });
+    var skipped = list.length - readable.length;
+    var tail = skipped ? ' ' + skipped + ' account(s) could not be read.' : '';
+    var unsureNote = unsure.length
+      ? ' ' + unsure.length + ' account(s) hold an Exchange plan Checkpoint does not recognise, or one that is suspended, and none has a known mailbox plan: ' + unsure.slice(0, 5).map(function (a) { return a.name + ' [' + a.planIds.slice(0, 3).join(', ') + (a.planIds.length > 3 ? ' and ' + (a.planIds.length - 3) + ' more' : '') + ']'; }).join('; ') + '. Check whether each has a mailbox.'
+      : '';
+    if (!withBox.length) {
+      var review = skipped || unsure.length;
+      return { result: review ? 'review' : 'pass', note: 'None of the ' + readable.length + ' administrator account(s) read has a confirmed mailbox licence.' + unsureNote + tail, accounts: [], unsure: unsure, checked: readable.length };
+    }
+    var shown = withBox.slice(0, 5).map(function (a) { return a.name + (a.roles && a.roles.length ? ' (' + a.roles.join(', ') + ')' : ''); }).join('; ');
+    return {
+      result: 'fail',
+      note: withBox.length + ' of ' + readable.length + ' administrator account(s) have a mailbox licence: ' + shown + (withBox.length > 5 ? ' and ' + (withBox.length - 5) + ' more' : '') + '. Administrators should use a separate everyday account for email and browsing. A read-only role may be acceptable, so judge each one. Only administrators who hold a role now are read; people eligible through PIM are not covered.' + tail,
+      accounts: withBox, unsure: [], checked: readable.length
+    };
+  }
+  /* users: the /users read with signInActivity; roleMembersByUser: id -> { name, roles } */
+  function adminInactiveResult(users, roleMembersByUser, nowMs) {
+    var ids = Object.keys(roleMembersByUser || {});
+    if (!ids.length) return { result: 'manual', note: 'No directory role members could be read, so administrator sign-ins were not checked.', accounts: [], checked: 0 };
+    var byId = {};
+    (users || []).forEach(function (u) { if (u && u.id) byId[u.id] = u; });
+    var limit = ADMIN_INACTIVE_DAYS * 86400000, idle = [], checked = 0;
+    ids.forEach(function (id) {
+      var u = byId[id];
+      if (!u || u.accountEnabled !== true) return;
+      checked++;
+      var last = newestSignInOf(u.signInActivity || {});
+      var t = last ? Date.parse(last) : NaN;
+      if (!last && u.createdDateTime && (nowMs - Date.parse(u.createdDateTime)) <= limit) return;
+      var never = !last || isNaN(t);
+      if (!never && (nowMs - t) <= limit) return;
+      idle.push({ name: roleMembersByUser[id].name || u.userPrincipalName || id, roles: roleMembersByUser[id].roles || [], lastSignIn: never ? null : last });
+    });
+    idle.sort(function (a, b) { return (a.lastSignIn || '').localeCompare(b.lastSignIn || ''); });
+    if (!checked) return { result: 'manual', note: 'No enabled administrator accounts were found in the sign-in read.', accounts: [], checked: 0 };
+    if (!idle.length) return { result: 'pass', note: 'All ' + checked + ' enabled administrator account(s) have signed in within ' + ADMIN_INACTIVE_DAYS + ' days.', accounts: [], checked: checked };
+    var shown = idle.slice(0, 5).map(function (a) { return a.name + ' [' + (a.roles || []).join(', ') + '] (' + (a.lastSignIn ? 'last ' + a.lastSignIn.slice(0, 10) : 'no sign-in recorded') + ')'; }).join('; ');
+    return {
+      result: 'fail',
+      note: idle.length + ' of ' + checked + ' enabled administrator account(s) have no sign-in in the last ' + ADMIN_INACTIVE_DAYS + ' days: ' + shown + '. Emergency (break-glass) accounts legitimately sit here, so confirm each one, then disable it or record why it stays. Only administrators who hold a role now are read; people eligible through PIM are not covered.',
+      accounts: idle, checked: checked
+    };
+  }
+
   /* ── MFA registration coverage ────────────────────────────────────
      graph.js's 'mfa-registration' check, and the evidence half of
      'mfa-all' in the same way legacy-auth-observed is the evidence half
@@ -5358,6 +5497,28 @@
     if (scan && scan.result === 'pass' && scan.partial) return { level: 'Poor', prompt: 'A scan covers only part of this control. Add the live setting or a test result for the rest.' };
     if (hasLink || hasText) return { level: 'Poor', prompt: 'A document or statement says the control exists but does not show it works. Add stronger evidence: a screenshot or export of the live setting, or a test result.' };
     return { level: 'None', prompt: 'No evidence recorded. Link the live setting, a configuration export or a test result.' };
+  }
+  /* What the latest scan says about each ISM control, for the evidence
+     quality rating: code -> { result: 'pass' | 'fail', partial: bool }.
+     Worst result wins when several checks speak to one control. A control
+     is partial unless a passing full link supports it. Checks that did not
+     run, came back manual or need review say nothing. */
+  function ismScanEvidence(full, partial, results) {
+    var seen = {};
+    function add(id, code, isPartial) {
+      var r = results && results[id];
+      if (r !== 'pass' && r !== 'fail') return; /* review, manual and not scanned say nothing */
+      var e = seen[code] || (seen[code] = { fail: false, passFull: false, pass: false });
+      if (r === 'pass') { e.pass = true; if (!isPartial) e.passFull = true; } else e.fail = true;
+    }
+    Object.keys(full || {}).forEach(function (id) { (full[id] || []).forEach(function (c) { add(id, c, false); }); });
+    Object.keys(partial || {}).forEach(function (id) { (partial[id] || []).forEach(function (c) { add(id, c, true); }); });
+    var out = {};
+    Object.keys(seen).forEach(function (code) {
+      var e = seen[code];
+      out[code] = e.fail ? { result: 'fail', partial: !e.passFull } : { result: 'pass', partial: !e.passFull };
+    });
+    return out;
   }
   function irapControlsMatrix(rows, defs, scanByCode, raw) {
     var order = {}, names = {};
@@ -15839,7 +16000,7 @@
     'E8.2': { manualWhy: '', limits: 'Online services (which Defender does not scan); applications on devices not onboarded to Defender; how often scans run (daily for online services, weekly for office suites, browsers, email, PDF and security products); the 48-hour window for critical or exploited flaws in online services; removal of unsupported software. Without Defender advanced hunting, only a Secure Score proxy that does not separate applications from operating systems.' },
     'E8.3': { manualWhy: '', limits: 'Whether each macro exception is justified and approved; whether macro antivirus scanning is on and users cannot change macro settings (ML1); the Win32 API block (ML2); sandbox, Trusted Location and signed-macro rules (ML3).' },
     'E8.4': { manualWhy: 'Needs Defender advanced hunting (Defender for Endpoint Plan 2 or Defender Vulnerability Management) to read attack surface reduction rule state; without it there is no reliable live signal.', limits: 'Browser settings at ML1 (Java, web ads, Internet Explorer 11, users unable to change them); further browser hardening; PowerShell constrained language and logging (ML3). Attach the Intune profile or Group Policy export as evidence.' },
-    'E8.5': { manualWhy: '', limits: 'Whether privileged access requests are validated when first made; whether admins use separate accounts that are barred from email and web browsing; separate admin and everyday environments (ML1); revalidation after 12 months and disabling after 45 days without use (ML2). The number of global administrators is shown on the Scan page but is not counted as evidence for any level.' },
+    'E8.5': { manualWhy: '', limits: 'Whether privileged access requests are validated when first made; whether administrators are barred from web browsing, and whether they use separate admin and everyday environments (ML1; the scan sees only whether an administrator has a mailbox licence); revalidation after 12 months (ML2; the scan sees only accounts unused for 45 days, and only active role members, not people eligible through PIM). The number of global administrators is shown on the Scan page but is not counted as evidence for any level.' },
     'E8.6': { manualWhy: '', limits: 'Servers, network devices and anything not onboarded to Defender; how often scans run (daily for internet-facing systems); the 48-hour window for critical or exploited flaws on internet-facing systems; replacement of unsupported operating systems; drivers and firmware (ML3).' },
     'E8.7': { manualWhy: '', limits: 'Third-party and customer-facing services and remote access that do not sign in through Entra (portals, VPNs); phishing-resistant MFA for everyone who needs it (ML2); whether sign-in events are protected from change and analysed (ML2).' },
     'E8.8': { manualWhy: 'Microsoft 365 exposes no live signal for backup coverage, retention or restore testing.', limits: 'All of it: what is backed up and how often, retention, restore tests, and who can reach or delete the backups. Attach the backup report and the last restore test record.' }
@@ -18636,7 +18797,7 @@
      limits it to one person's interview plus the opening and closing. */
   function auditInterviewIcs(plan, meta, who) {
     var m = meta || {};
-    var esc = function (s) { return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); };
+    var esc = function (s) { return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); };
     var dt = function (d, hm) { return d.replace(/-/g, '') + 'T' + hm.replace(':', '') + '00'; };
     var fold = function (line) { var out = []; while (line.length > 74) { out.push(line.slice(0, 74)); line = ' ' + line.slice(74); } out.push(line); return out.join('\r\n'); };
     var slots = (plan.slots || []).filter(function (s) { return s.kind !== 'break' && s.kind !== 'prep' && (!who || s.kind !== 'interview' || s.who === who); });
@@ -19743,7 +19904,7 @@
     scanResultsChanged: scanResultsChanged, scanDrift: scanDrift,
     legacyAuthObservedResult: legacyAuthObservedResult, privRoleChangeResult: privRoleChangeResult,
     deviceEncryptionResult: deviceEncryptionResult, jailbrokenDeviceResult: jailbrokenDeviceResult,
-    dormantAccountResult: dormantAccountResult, mfaRegistrationResult: mfaRegistrationResult,
+    dormantAccountResult: dormantAccountResult, adminMailboxResult: adminMailboxResult, adminInactiveResult: adminInactiveResult, adminAccountsFrom: adminAccountsFrom, adminGroupsFrom: adminGroupsFrom, withUncheckedGroups: withUncheckedGroups, ADMIN_INACTIVE_DAYS: ADMIN_INACTIVE_DAYS, mfaRegistrationResult: mfaRegistrationResult,
     PRIV_ROLE_ACTIVITY_EXCLUDE: PRIV_ROLE_ACTIVITY_EXCLUDE,
     constellationTheme: constellationTheme, constellationEdges: constellationEdges, constellationTableRows: constellationTableRows,
     fingerprintFromRows: fingerprintFromRows, remediationVelocityProjection: remediationVelocityProjection,
@@ -19760,7 +19921,7 @@
     FINANCIAL_CURRENCIES: FINANCIAL_CURRENCIES, financialCurrency: financialCurrency,
     parseFxRates: parseFxRates, fxRate: fxRate, fxConvert: fxConvert, ecbDailyXmlToRates: ecbDailyXmlToRates, parseFinancialThresholdsText: parseFinancialThresholdsText,
     financialThresholdsText: financialThresholdsText, riskFinancialGuidance: riskFinancialGuidance, frequencyOverrideLevel: frequencyOverrideLevel,
-    toCsv: toCsv, irapControlsMatrix: irapControlsMatrix, irapEvidenceIndex: irapEvidenceIndex, irapEvidenceQuality: irapEvidenceQuality, buildSspAnnexXlsx: buildSspAnnexXlsx, ismReleaseLabel: ismReleaseLabel, irapPoam: irapPoam, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
+    toCsv: toCsv, irapControlsMatrix: irapControlsMatrix, irapEvidenceIndex: irapEvidenceIndex, irapEvidenceQuality: irapEvidenceQuality, ismScanEvidence: ismScanEvidence, buildSspAnnexXlsx: buildSspAnnexXlsx, ismReleaseLabel: ismReleaseLabel, irapPoam: irapPoam, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
     canonicalJson: canonicalJson, base64ToBytes: base64ToBytes, bytesToBase64: bytesToBase64,
     verifyEntitlementSignature: verifyEntitlementSignature, signEntitlementPayload: signEntitlementPayload,
     evaluateEntitlement: evaluateEntitlement, reconcileActivationSources: reconcileActivationSources, addDaysToDateStr: addDaysToDateStr, todayStr: todayStr, textFingerprint: textFingerprint, inputTokensIn: inputTokensIn, restoreTemplateTokens: restoreTemplateTokens,

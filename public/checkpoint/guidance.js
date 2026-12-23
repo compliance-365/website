@@ -198,7 +198,7 @@ window.GUIDANCE = {
     how: "Grant access through group-based role assignment rather than one-off individual grants, require approval for privileged role activation through Entra PIM, and run a periodic access review to catch rights that should have been revoked but weren't. Checkpoint's PIM check verifies privileged roles are held as eligible assignments, not standing access; its access-review check confirms at least one Entra Access Review is actually configured to run that periodic check, though not that a cycle has recently completed. Between reviews, priv-role-changes reads the Entra directory audit log and reports every privileged role change in your window — who granted what, to whom, and when — so a role added the day after a review completed does not sit unnoticed until the next one. Self-service PIM activations are excluded from that list, since a user elevating into a role they are already eligible for is the control working rather than a change to who holds what. dormant-accounts closes the review from the other end: access rights that should have been removed and were not show up as enabled accounts nobody has signed into, which is what a periodic review is looking for between cycles.",
     evidence: "The Entra PIM configuration, an access-review report, and Checkpoint's PIM/access-review/priv-role-changes/dormant-accounts scan results.",
     link: "https://entra.microsoft.com",
-    checks: ["pim", "access-review", "leaver", "priv-role-changes", "dormant-accounts"]
+    checks: ["pim", "access-review", "leaver", "priv-role-changes", "dormant-accounts", "admin-inactive"]
   },
   'A.5.19': {
     how: "Keep a supplier risk register recording what data each supplier can access and their own security posture — Checkpoint's Supplier register is built for exactly this — and require a security review before onboarding any supplier that touches your data. Set a minimum security bar in the supplier contract itself, not just in your own process.",
@@ -467,7 +467,7 @@ window.GUIDANCE = {
     evidence: "The Entra PIM configuration, current Global Administrator membership, the Conditional Access policy enforcing sign-in frequency for privileged roles, and Checkpoint's admins/PIM/ca-sif/access-review scan results.",
     link: "https://entra.microsoft.com",
     path: "Identity → Roles & admins → Roles & admins (Global Administrator)",
-    checks: ["mfa-priv", "admins", "pim", "ca-sif", "access-review", "aws-root-mfa", "break-glass", "user-consent", "pim-policy"]
+    checks: ["mfa-priv", "admins", "pim", "ca-sif", "access-review", "aws-root-mfa", "break-glass", "user-consent", "pim-policy", "admin-mailbox"]
   },
   'A.8.3': {
     how: "Restrict access to information based on the access-control policy actually enforced through Entra and application-level permissions (SharePoint site permissions, Teams membership) — not a written rule that isn't backed by a technical control. Review third-party app access regularly since an over-permissioned OAuth grant is a common way this control quietly fails, restrict end-user consent so a high-privilege scope requires admin approval rather than a user's own click-through, and keep the tenant's default SharePoint/OneDrive external sharing setting no more permissive than intended — an anyone-with-a-link default silently overrides careful per-site permissions.",

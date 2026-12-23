@@ -620,6 +620,9 @@ window.DEMO_CHECK_SEEDS = {
   nistcsf: { 'mfa-all': ['PR.AA'], device: ['PR.DS'], alerts: ['DE.CM'] },
   rffr: { 'mfa-all': ['ISM-1504'] }
 };
+/* DISP/IRAP's ISM sample rows are only on the register once the practitioner switches them on, so
+   their demo scan link is kept apart from the seeds above, which assume the rows are already there. */
+window.DEMO_DISP_ISM_LINKS = { 'mfa-all': ['DISP-ISM-1504'] };
 
 /* NIST CSF 2.0 subcategories (106) — public domain, so full text is
    permitted, but kept concise here rather than copied verbatim.
@@ -728,6 +731,9 @@ window.CHECK_DEFS = [
      legacy-auth-observed is to 'legacy' — policy says what is
      REQUIRED, the registration report says who could actually do it. */
   { id: 'dormant-accounts',     area: 'Identity', label: 'No dormant enabled accounts',                       tpl: 'dormant-accounts',      scored: true, requiresCapability: 'signInActivity' },
+  /* Essential Eight only (requiresModule): both read privileged accounts. 'manual' and outside the score for anyone else. */
+  { id: 'admin-mailbox',  area: 'Identity', label: 'Administrator accounts have no mailbox licence', tpl: null, scored: true, requiresModule: 'essential8' },
+  { id: 'admin-inactive', area: 'Identity', label: 'No administrator account unused for 45 days', tpl: null, scored: true, requiresModule: 'essential8', requiresCapability: 'signInActivity' },
   { id: 'mfa-registration',     area: 'Identity', label: 'MFA registration coverage',                         tpl: 'mfa-registration',      scored: true, requiresCapability: 'mfaRegistrationReport' },
   /* ca-device / ca-risk read fields of the SAME Conditional Access
      policy response mfa-all/legacy/mfa-priv already fetch — no new
@@ -1419,6 +1425,8 @@ window.CHECK_CONTROLS = {
   'legacy-auth-observed': ['A.8.5', 'A.8.15'],
   'priv-role-changes': ['A.5.15', 'A.5.18', 'A.8.15'],
   'dormant-accounts': ['A.5.16', 'A.5.18'],
+  'admin-mailbox': ['A.8.2'],
+  'admin-inactive': ['A.5.18'],
   'mfa-registration': ['A.5.17', 'A.8.5'],
   'device-encryption': ['A.8.24', 'A.8.1'],
   'device-jailbroken': ['A.8.1', 'A.8.19'],
@@ -1700,6 +1708,20 @@ window.CHECK_ISO42001_PARTIAL = {};
    individuals, retention schedules and transfer bases stay self-reported. */
 window.CHECK_ISO27701 = {};
 window.CHECK_ISO27701_PARTIAL = {}; /* codes a check speaks to only in part; see CheckpointLib.flatSuggestions() */
+
+/* Posture check id -> DISP/IRAP ISM control code(s) (DISP-ISM-nnnn) it
+   speaks to. Same flat, suggest-only contract as CHECK_ISO27701 above.
+   Ships in the encrypted dispirap content pack (extra.checkDispirap and
+   extra.checkDispirapPartial); empty until a verified activation licenses
+   dispirap. Only the ISM controls a live Microsoft 365 or GitHub setting
+   genuinely speaks to appear here, and almost every link is PARTIAL: a
+   pass suggests In progress, never Implemented, because the ISM wording
+   asks for more than one setting shows (all users, all devices, how it is
+   operated). A scan never rates evidence above Fair (ASD: deployment is not
+   effectiveness). ISO 27001 and other frameworks are not a route to these
+   controls. Keyed only on scored:true checks, see the note above. */
+window.CHECK_DISPIRAP = {};
+window.CHECK_DISPIRAP_PARTIAL = {};
 
 /* Posture check id -> SOC 2 Trust Services Criteria control code(s) it
    speaks to — same flat, suggest-only contract as CHECK_ISO42001/
@@ -2115,6 +2137,7 @@ window.DemoStore = (function () {
       rffrProposed: [],
       iso42001Proposed: [],
       iso27701Proposed: [],
+      dispirapProposed: [],
       soc2Proposed: [],
       nistcsfProposed: [],
       iso27001Proposed: [],
@@ -2361,6 +2384,9 @@ window.DemoStore = (function () {
       var table = CHECK_TABLE_BY_FW[fw];
       if (table && !Object.keys(table).length) Object.assign(table, window.DEMO_CHECK_SEEDS[fw]);
     });
+    /* DISP/IRAP's ISM links are partial in the real pack, so the demo shows a
+       partial one too: a pass suggests In progress, never Implemented. */
+    if (!Object.keys(window.CHECK_DISPIRAP_PARTIAL).length) Object.assign(window.CHECK_DISPIRAP_PARTIAL, window.DEMO_DISP_ISM_LINKS || {});
     /* Placeholder guidance — deliberately NOT the real paid "how to
        implement" text (that stays licensed-pack-only, same as
        everywhere else in this app), but honest about what's missing and
@@ -4392,7 +4418,7 @@ window.SpStore = (function () {
         /* every suggestion list runScan() can populate — see the demo
            seed's own comment above for why all of them are seeded */
         proposed: [], e8Proposed: [], is18Proposed: [], rffrProposed: [],
-        iso42001Proposed: [], iso27701Proposed: [], soc2Proposed: [],
+        iso42001Proposed: [], iso27701Proposed: [], dispirapProposed: [], soc2Proposed: [],
         nistcsfProposed: [], iso27001Proposed: [],
         handledTpl: [], aiCandidates: []
       };
