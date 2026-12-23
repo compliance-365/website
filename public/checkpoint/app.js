@@ -29910,7 +29910,7 @@ function showModal(opts) {
       var list = function (xs) { return xs.map(function (x) { return '• ' + x; }).join('\n'); };
       var v = await showModal({
         title: 'Book the ' + fwName(fw) + ' certification audit',
-        table: { wrap: true, caption: 'Certification gate', header: ['Stage', 'Check', 'Status'], rows: r.checks.map(function (c) { return [c.stage, c.label + (c.detail && !c.ok ? ': ' + c.detail : ''), c.ok ? 'Done' : c.blocking ? 'Not done' : 'Advice']; }) },
+        table: { wrap: true, caption: 'Certification gate', header: ['Stage', 'Check', 'Status'], rows: r.checks.map(function (c) { return [c.stage, c.label + (c.detail ? ': ' + c.detail : ''), c.ok ? 'Done' : c.blocking ? 'Not done' : 'Advice']; }) },
         message: (r.stage1.ok ? 'Stage 1 can be booked now.' : 'Stage 1 needs, first:\n' + list(r.stage1.missing)) + '\n\n' +
           (r.stage2.ok ? 'Stage 2 can be booked now.' : 'Stage 2 cannot be booked until these are done:\n' + list(r.stage2.missing.filter(function (x) { return r.stage1.missing.indexOf(x) === -1; }))) +
           (r.advice.length ? '\n\n' + r.advice.join('\n') : '') +

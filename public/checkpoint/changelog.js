@@ -29,6 +29,14 @@ window.CHECKPOINT_CHANGELOG = [
     ],
   },
   {
+    version: '1.303.1',
+    date: '2026-12-24',
+    entries: [
+      'Office and PDF reader attack surface reduction rules: when Microsoft Defender has no vulnerability management data for your tenant, the check now says so and where to look, instead of "could not be read". The result is still Manual.',
+      'Book certification audit: the checklist in the booking window now shows the note beside a finished check, as the Certification page already did. When your scope answers are in but the ISMS scope document is not yet generated and approved, it says so next to "ISMS scope statement written".'
+    ]
+  },
+  {
     version: '1.303.0',
     date: '2026-12-23',
     entries: [
