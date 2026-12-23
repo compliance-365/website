@@ -78,7 +78,7 @@ describe('what each document says matches the published requirement', () => {
       .forEach((k) => assert.ok(text(IS18[2]).includes(k), k));
   });
   test('applicability and departures: accountable officer sign-off, gap analysis, transition plan', () => {
-    ['exception', 'sub-requirement', 'accountable officer', 'gap analysis', 'transition plan', 'must have regard to'].forEach((k) => assert.ok(text(IS18[3]).toLowerCase().includes(k.toLowerCase()), k));
+    ['exception', 'sub-requirement', 'accountable officer', 'gap analysis', 'transition plan', 'have regard to', 'become an exception'].forEach((k) => assert.ok(text(IS18[3]).toLowerCase().includes(k.toLowerCase()), k));
   });
   test('essential eight statement: the four selection factors, accepted gaps, compensating controls', () => {
     ['classification of the information', 'threat actors', 'cost and complexity', 'risk assessment', 'reassess', 'compensating', 'experienced Essential Eight assessor'].forEach((k) => assert.ok(text(IS18[4]).includes(k), k));
