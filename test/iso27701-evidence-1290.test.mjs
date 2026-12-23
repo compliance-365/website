@@ -1,3 +1,4 @@
+// Note: the scan links from the shared security controls (A.3) to more checks are held for a paired release, so a test that every A.3 check agrees with its ISO 27001 twin is added with them.
 // ISO 27701 (Checkpoint 1.290.0): scan evidence and status suggestions never
 // reach the privacy process controls (A.1, A.2); A.3 still follows ISO 27001;
 // a tenant without ISO 27701 sees exactly what it saw before.
