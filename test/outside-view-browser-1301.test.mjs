@@ -5,8 +5,9 @@
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
-import { join, extname, resolve, sep } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { readdirSync, statSync } from 'node:fs';
+import { join, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 let chromium = null, skipReason = null;
@@ -15,14 +16,19 @@ const PUBLIC_DIR = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'pub
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json' };
 let server = null, baseUrl = '', browser = null;
 if (!skipReason) {
+  // Serve only files found by walking public/ up front, so no request text is ever used as a file path.
+  const FILES = new Map();
+  for (const rel of readdirSync(PUBLIC_DIR, { recursive: true })) {
+    const abs = join(PUBLIC_DIR, rel);
+    if (statSync(abs).isFile()) FILES.set('/' + String(rel).split(sep).join('/'), abs);
+  }
   server = createServer(async (req, res) => {
-    let filePath = resolve(PUBLIC_DIR, '.' + decodeURIComponent(req.url.split('?')[0]));
-    if (filePath !== PUBLIC_DIR && !filePath.startsWith(PUBLIC_DIR + sep)) { res.writeHead(403); res.end(); return; }
-    let st = await stat(filePath).catch(() => null);
-    if (st && st.isDirectory()) { filePath = join(filePath, 'index.html'); st = await stat(filePath).catch(() => null); }
-    if (!st) { res.writeHead(404); res.end(); return; }
-    res.writeHead(200, { 'Content-Type': MIME[extname(filePath)] || 'application/octet-stream' });
-    res.end(await readFile(filePath));
+    let url = decodeURIComponent(req.url.split('?')[0]);
+    if (url.endsWith('/')) url += 'index.html';
+    const abs = FILES.get(url);
+    if (!abs) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'Content-Type': MIME[extname(abs)] || 'application/octet-stream' });
+    res.end(await readFile(abs));
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   baseUrl = 'http://127.0.0.1:' + server.address().port;
