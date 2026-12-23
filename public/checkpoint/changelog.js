@@ -24,6 +24,27 @@ window.CHECKPOINT_CHANGELOG = [
     ]
   },
   {
+    version: '1.302.0',
+    date: '2026-12-23',
+    entries: [
+      'The "Getting to 100%" panel on the Statement of Applicability now counts the same controls as the tiles under it. Before, it also counted controls the register hides, such as Essential Eight levels above your target, so the two disagreed. ISO 27001 is unchanged.',
+      'If a scan fails part way, the checks list now shows your last results again instead of staying as grey loading blocks, and a problem in the register steps after the scan can no longer stop the list from drawing.',
+      'DISP / IRAP: the ISM controls ASD withdrew in December are marked withdrawn in the Statement of Applicability and no longer counted. One you have already linked evidence or notes to stays on screen with them kept; the rest are hidden. The assessor pack README explains why Checkpoint holds more ISM rows than the pack.',
+      'ISO 27001: a scan result that covers a control only in part no longer offers to lower a control you have marked Implemented. A result that says Review or Fail still does, and says why.',
+      'The Posture scan page trend now uses the same twelve scans as the Dashboard and says since when, so the two pages agree.',
+      'Assets: the "Information unclassified" tile now says it counts information and information locations, and how many assets of any type have no classification, so it no longer looks at odds with the "information assets" line and the tidy-up box.',
+      'The Stage 1 checklist now says, when the scope answers are in but the scope document is not yet generated, where that document is listed, so the two entries no longer look contradictory.',
+      'Defender alerts: the scan asked Microsoft for alerts using a status name Microsoft rejects, so the alert check always fell back to Secure Score. It now reads untouched and in-progress alerts properly. It only affects tenants with Defender XDR; an unreadable queue is still never a pass.',
+      'SOC 2, NIST CSF and IS18: generated documents now link as evidence to the controls they support and move them from Not started to In progress, as ISO 27001 documents already did. SOC 2 gets an Incident Response Plan and NIST CSF a Supplier Security Policy. Nothing is ever marked Implemented for you.',
+      'SOC 2 criterion CC6.5 now correctly covers disposal of physical assets and media (it was described as leaver access) and CC6.6 points to network controls. The SOC 2 system description no longer shows \'.html\' in policy names.',
+      'IS18, NIST CSF and RFFR: a passing scan check now suggests In progress, not Implemented, because one Microsoft 365 setting is only part of what a control asks for. The guest-account check no longer claims supplier-contract controls.',
+      'Privacy Management Plan: access requests are answered within a reasonable period, measured against the OAIC\'s 30-day benchmark, instead of a flat 30-day promise.',
+      'Statement of Applicability: controls from Essential Eight, SOC 2, IS18, DISP/IRAP, RFFR, NIST CSF, CPS 234 and the Privacy Act now name their own source instead of saying they were adopted from ISO/IEC 27002. ISM controls ASD withdrew are labelled as withdrawn in the SoA report and the controls export.',
+      'ISO 27001 Information Security Objectives and Metrics document: adds one statement that each objective records which of confidentiality, integrity or availability it protects. It appears when the document is next generated; approved documents do not change.',
+      'Saving: if SharePoint keeps a new record but the reply is lost, the retry now finds its own earlier row instead of reporting the number as already used, so a second try cannot create a duplicate.'
+    ]
+  },
+  {
     version: '1.298.0',
     date: '2026-12-23',
     entries: [
