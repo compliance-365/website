@@ -1023,9 +1023,9 @@
      will not parse is never counted as stale. */
   function alertTriageResult(alerts, triageDays, nowMs) {
     var list = (alerts || []).filter(function (a) {
-      return a && (a.status === 'newAlert' || a.status === 'inProgress');
+      return a && (a.status === 'new' || a.status === 'newAlert' || a.status === 'inProgress');
     });
-    var highNew = list.filter(function (a) { return a.severity === 'high' && a.status === 'newAlert'; });
+    var highNew = list.filter(function (a) { return a.severity === 'high' && (a.status === 'new' || a.status === 'newAlert'); });
     var staleMs = (typeof triageDays === 'number' && triageDays >= 0 ? triageDays : 5) * 86400000;
     var stale = highNew.filter(function (a) {
       var created = Date.parse(a.createdDateTime || '');
