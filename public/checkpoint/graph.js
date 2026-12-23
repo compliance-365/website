@@ -1729,7 +1729,7 @@ window.Graph = (function () {
     /* Macro settings (E8.3) and Office/PDF attack surface reduction
        rules (E8.4), from Defender's per-device secure configuration
        assessment. One query serves both. */
-    var cfgRows = null;
+    var cfgRows = null, cfgMissing = false;
     if (huntOk) {
       try {
         cfgRows = await hunt(
@@ -1737,7 +1737,7 @@ window.Graph = (function () {
           ' | join kind=inner (DeviceTvmSecureConfigurationAssessmentKB | project ConfigurationId, ConfigurationName) on ConfigurationId' +
           ' | where ConfigurationName contains "macro" or ConfigurationName contains "child process" or ConfigurationName contains "executable content" or ConfigurationName contains "inject"' +
           ' | summarize Applicable = dcount(DeviceId), Compliant = dcountif(DeviceId, IsCompliant == true) by ConfigurationId, ConfigurationName');
-      } catch (e) { cfgRows = null; }
+      } catch (e) { cfgRows = null; cfgMissing = window.CheckpointLib.huntTableMissing(e); }
     }
     function cfgNote(r) {
       return r.configs.map(function (c) { return c.name + ': ' + c.pct + '% of ' + c.applicable + ' device(s)'; }).join('; ') + ' (Defender secure configuration assessment)';
@@ -1747,6 +1747,9 @@ window.Graph = (function () {
     else fromSecureScore('macro', 'Verify Office macro hardening policy');
     var asrCfg = cfgRows ? window.CheckpointLib.secureConfigResult(cfgRows, 'asr') : null;
     if (!huntOk) set('asr', 'manual', capabilities.threatHunting ? capabilities.threatHunting.note : 'Defender advanced hunting not probed');
+    /* 1.302.1: Defender answers for its device list but has no vulnerability management tables in this
+       tenant. Nothing was refused and nothing is wrong with the scan, so say what is missing. */
+    else if (cfgMissing) set('asr', 'manual', 'Not checked: Microsoft Defender answered, but this tenant has no Defender Vulnerability Management data yet. This is not a permission Checkpoint is missing. It usually means no device is onboarded to Defender for Endpoint, or the tenant is still on Defender for Business settings after moving to Plan 2 or E5. Check Defender, Settings, Endpoints. Until then, verify the attack surface reduction rules in Intune.');
     else if (!cfgRows) set('asr', 'manual', 'Defender secure configuration assessment could not be read, so this rule set is not checked. Verify the attack surface reduction rules in Intune.');
     else if (!asrCfg) set('asr', 'manual', 'Defender reported no Office or PDF reader attack surface reduction assessment for any device. Verify the rules in Intune.');
     else { raw['asr'] = { source: 'defenderTvmConfig', configs: asrCfg.configs }; set('asr', asrCfg.result, cfgNote(asrCfg)); }
