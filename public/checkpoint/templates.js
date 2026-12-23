@@ -512,7 +512,7 @@ window.POLICY_TEMPLATES = [
        clocks live in the CPS 234 pack's guidance, which is where
        framework-specific numbers belong. */
     controls: ['A.5.5', 'A.5.24', 'A.5.25', 'A.5.26', 'A.5.27', 'A.5.28', 'A.6.8', 'CPS234.23', 'CPS234.24', 'CPS234.25', 'CPS234.26', 'CPS234.35', 'CPS234.36', 'A.3.11', 'A.3.12'],
-    frameworks: ['iso27001', 'iso27701', 'nistcsf', 'dispirap', 'cps234']
+    frameworks: ['iso27001', 'iso27701', 'soc2', 'nistcsf', 'dispirap', 'cps234']
   },
   {
     id: 'bcp-dr-plan',
@@ -691,7 +691,7 @@ window.POLICY_TEMPLATES = [
     ],
     reviewCadence: '{{Interval:document-review}}, or when the organisation’s supplier base or tolerance for supplier risk changes materially.',
     controls: ['A.5.19', 'A.5.20', 'A.5.22', 'CPS234.16', 'CPS234.22', 'CPS234.28', 'A.3.10', 'A.5.21'],
-    frameworks: ['iso27001', 'iso27701', 'soc2', 'dispirap', 'cps234']
+    frameworks: ['iso27001', 'iso27701', 'soc2', 'nistcsf', 'dispirap', 'cps234']
   },
   {
     id: 'data-classification-policy',
@@ -2152,7 +2152,7 @@ window.POLICY_TEMPLATES = [
       },
       {
         label: 'Access and correction requests',
-        rule: 'Requests from individuals to access or correct their personal information are logged, answered within 30 days, and refused only for a reason the APPs permit, with written reasons and information about how to complain.',
+        rule: 'Requests from individuals to access or correct their personal information are logged, answered within a reasonable period (the OAIC treats 30 days as the benchmark, and response times are measured against it), and refused only for a reason the APPs permit, with written reasons and information about how to complain.',
         because: 'APPs 12 and 13 give individuals these rights; the OAIC treats 30 days as the benchmark for a reasonable period.'
       },
       {
@@ -2572,6 +2572,11 @@ window.POLICY_TEMPLATES = [
         label: 'What each objective records',
         rule: 'Each objective records what will be achieved, what resource it needs, who is responsible, when it is due, and how the result will be evaluated.',
         because: 'These five are exactly what Clause 6.2 enumerates, and an objective missing the resource or the owner is an aspiration.'
+      },
+      {
+        label: 'Tied to confidentiality, integrity, availability',
+        rule: 'Each objective records which of confidentiality, integrity and availability it protects, and the coverage of the three is reviewed whenever the objectives are reviewed, so none is left without an objective.',
+        because: 'Those three are what the ISMS exists to protect, so an objective that protects none of them is not an information security objective.'
       },
       {
         label: 'Metrics',

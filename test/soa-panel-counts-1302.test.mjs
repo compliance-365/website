@@ -23,7 +23,7 @@ if (!skipReason) {
     const st = await stat(filePath).catch(() => null);
     if (!st || !st.isFile()) { res.writeHead(404); res.end(); return; }
     let body = await readFile(filePath);
-    if (filePath.endsWith('/checkpoint/app.js')) body = Buffer.from(String(body).replace('  function orgProfileValue(key) {', '  window.__S = function () { return S; };\n  function orgProfileValue(key) {'));
+    if (filePath.endsWith('/checkpoint/app.js')) body = Buffer.from(String(body).replace('  function orgProfileValue(key) {', '  window.__S = function () { return S; }; window.__restore = function () { return restoreFullControlTitles(); }; window.__vis = function (fw) { return frameworkVisibleRows(fw); }; window.__appRows = function (fw) { return frameworkAppRows(fw); };\n  function orgProfileValue(key) {'));
     res.writeHead(200, { 'Content-Type': MIME[extname(filePath)] || 'application/octet-stream' });
     res.end(body);
   });
@@ -71,5 +71,63 @@ describe('a failed or interrupted scan does not leave the checks list as loading
   });
   test('the register and clause steps after the Graph read cannot stop the list from drawing', () => {
     assert.match(app, /try \{\n\s+applyTrainingCheckResult\(\);[\s\S]*?runClauseAutomation\(\);\n\s+\} catch \(eReg\) \{ warn\(eReg\); \}\n\n\s+renderScanChecks\(false\);/);
+  });
+});
+
+describe('ISM controls ASD withdrew (1.302.0)', () => {
+  test('a withdrawn row is out of every count and hidden unless it holds something a person recorded, and keeps its evidence', { skip: skipReason || false }, async () => {
+    const page = await browser.newPage();
+    await page.goto(baseUrl + '/checkpoint/index.html?demo=1', { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => window.__S && window.__S().settings && window.__S().controls);
+    const r = await page.evaluate(() => {
+      const S = window.__S();
+      S.entitlements = { iso27001: true, dispirap: true };
+      S.settings.dispIrapIsm = 'protected';
+      window.DISP_ISM_CONTROLS.push({ code: 'DISP-ISM-9001', ism: 'ISM-9001', t: 'Withdrawn, nothing recorded', withdrawn: true }, { code: 'DISP-ISM-9002', ism: 'ISM-9002', t: 'Withdrawn, has evidence', withdrawn: true }, { code: 'DISP-ISM-9003', ism: 'ISM-9003', t: 'Live control', cat: 'roles' });
+      const base = { fw: 'dispirap', app: true, st: 'Not started', own: '', map: '', just: '', verified: '', evidenceUrl: '', verifiedBy: '' };
+      S.controls.push(Object.assign({}, base, { id: 'DISP-ISM-9001', t: 'Withdrawn, nothing recorded' }), Object.assign({}, base, { id: 'DISP-ISM-9002', t: 'Withdrawn, has evidence', evidenceUrl: 'https://example.com/e', st: 'In progress' }), Object.assign({}, base, { id: 'DISP-ISM-9003', t: 'Live control' }));
+      window.__restore();
+      const by = (id) => S.controls.find((c) => c.id === id);
+      const vis = window.__vis('dispirap').map((c) => c.id), app = window.__appRows('dispirap').map((c) => c.id);
+      return { vis, app, e: by('DISP-ISM-9002'), n: by('DISP-ISM-9001'), live: by('DISP-ISM-9003') };
+    });
+    await page.close();
+    assert.ok(!r.vis.includes('DISP-ISM-9001'), 'withdrawn with nothing recorded is hidden');
+    assert.ok(r.vis.includes('DISP-ISM-9002'), 'withdrawn with evidence still shows');
+    assert.ok(!r.app.includes('DISP-ISM-9001') && !r.app.includes('DISP-ISM-9002'), 'neither is counted as applicable');
+    assert.ok(r.app.includes('DISP-ISM-9003'), 'a live control still counts');
+    assert.equal(r.e.evidenceUrl, 'https://example.com/e');
+    assert.equal(r.e.st, 'In progress');
+    assert.match(r.e.just, /Withdrawn from the ISM/);
+  });
+  test('the pack README tells an assessor why the counts differ', () => {
+    assert.match(app, /left out of the annex, the controls matrix and the evidence index, and Checkpoint\\u2019s Statement of Applicability marks them withdrawn/);
+  });
+});
+
+describe('other fixes from the real-tenant test (1.302.0)', () => {
+  const Lib = (() => { global.window = global.window || {}; return null; })();
+  test('the Posture scan page trend uses the same twelve scans and says since when, like the Dashboard', () => {
+    assert.match(app, /var trendScans = \(S\.scans \|\| \[\]\)\.filter\(function \(x\) \{ return typeof x\.score === 'number'; \}\)\.slice\(-12\);/);
+    assert.match(app, /' since ' \+ fmtDate\(trendScans\[0\]\.date\) \+ ', over ' \+ scores\.length \+ ' scans<\/span>'/);
+  });
+  test('a pass that only speaks to an ISO 27001 control in part never offers to lower a status a person confirmed', () => {
+    assert.match(app, /var passedInPart = suggestedSt === 'Implemented' && !!\(window\.CHECK_CONTROLS_PARTIAL \|\| \{\}\)\[checkId\];/);
+    assert.match(app, /if \(entry\.partialPassOnly && ctrl\.st === 'Implemented'\) return;\n\s+S\.iso27001Proposed\.push/);
+  });
+});
+
+describe('Assets page labels say what each figure counts (1.302.0)', () => {
+  test('the unclassified tile counts information and locations; the tidy-up counts every type; both are said', () => {
+    const lib = readFileSync(new URL('../public/checkpoint/lib.js', import.meta.url), 'utf8');
+    assert.match(lib, /unclassified: unclassified\.length, unclassifiedAll: unclassifiedAll\.length,/);
+    assert.match(lib, /'1 asset with no classification', 'assets with no classification'/);
+    assert.match(app, /sub: 'information and information locations, A\.5\.12'/);
+  });
+});
+
+describe('the system security plan leaves withdrawn ISM controls out (1.302.0)', () => {
+  test('withdrawn rows are neither applicable nor counted as not applicable', () => {
+    assert.match(app, /var rows = S\.controls\.filter\(function \(c\) \{ return c\.fw === fw && defs\[c\.id\] && !defs\[c\.id\]\.withdrawn; \}\);/);
   });
 });

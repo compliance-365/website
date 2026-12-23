@@ -1438,7 +1438,7 @@ function showModal(opts) {
          another module's full control set in one click. */
       rows: function () {
         return S.controls.filter(function (c) { return S.entitlements && S.entitlements[c.fw]; }).map(function (c) {
-          return [fwName(c.fw), c.id, c.t, c.app ? 'Yes' : 'No', c.app ? c.st : 'N/A', c.map, c.own, c.verified, c.verifiedBy, c.evidenceUrl, c.app ? '' : c.just, c.app ? soaInclusionReasons(c).join('; ') : ''];
+          return [fwName(c.fw), c.id, c.t, c.app ? 'Yes' : 'No', c.app ? c.st : 'N/A', c.map, c.own, c.verified, c.verifiedBy, c.evidenceUrl, c.app ? '' : c.just, (ismWithdrawnNote(c) ? ismWithdrawnNote(c) + '. ' : '') + (c.app ? soaInclusionReasons(c).join('; ') : '')];
         });
       }
     },
@@ -3664,7 +3664,7 @@ function showModal(opts) {
       var assets = S.assets || [];
       var byType = function (re) { return assets.filter(function (a) { return re.test(String(a.type || '')); }).map(function (a) { return a.name; }); };
       var incidents = (S.incidents || []).filter(function (i) { return !start || String(i.detected || i.occurred || '') >= start; });
-      var docs = (window._docs || S.documents || []).filter(function (d) { return /polic|procedure|standard|plan/i.test(String(d.name || d.title || '')); }).map(function (d) { return d.name || d.title; });
+      var docs = (window._docs || S.documents || []).filter(function (d) { return /polic|procedure|standard|plan/i.test(String(d.name || d.title || '')); }).map(function (d) { return String(d.name || d.title).replace(/\.(html|docx|pdf)$/i, ''); });
       var na = function (x) { return x && String(x).trim() ? esc(x) : '<i>Not yet recorded in Checkpoint.</i>'; };
       var list = function (xs) { return xs.length ? '<ul>' + xs.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '<p><i>None recorded in Checkpoint.</i></p>'; };
       return {
@@ -4241,7 +4241,7 @@ function showModal(opts) {
       var impl = app.filter(function (c) { return c.st === 'Implemented'; }).length;
       var pct = window.CheckpointLib.readinessPct(app);
       var tableHtml = '<table class="rpt-table"><thead><tr><th>Control</th><th>Title</th><th>Applicable</th><th>Status</th><th>Also satisfies</th></tr></thead><tbody>' +
-        fwControls.map(function (c) { return '<tr><td class="rpt-idc">' + esc(c.id) + '</td><td>' + esc(c.t) + (!c.app && c.just ? '<div class="rpt-just">Exclusion justification: ' + esc(c.just) + '</div>' : '') + (c.app ? '<div class="rpt-just">Justification for inclusion: ' + esc(soaInclusionReasons(c).join('; ')) + '</div>' : '') + '</td><td>' + (c.app ? 'Yes' : 'No') + '</td><td>' + esc(c.st) + '</td><td>' + esc(c.map) + '</td></tr>'; }).join('') + '</tbody></table>';
+        fwControls.map(function (c) { return '<tr><td class="rpt-idc">' + esc(c.id) + '</td><td>' + esc(c.t) + (!c.app && c.just ? '<div class="rpt-just">Exclusion justification: ' + esc(c.just) + '</div>' : '') + (ismWithdrawnNote(c) ? '<div class="rpt-just">' + esc(ismWithdrawnNote(c)) + '</div>' : '') + (c.app ? '<div class="rpt-just">Justification for inclusion: ' + esc(soaInclusionReasons(c).join('; ')) + '</div>' : '') + '</td><td>' + (c.app ? 'Yes' : 'No') + '</td><td>' + esc(c.st) + '</td><td>' + esc(c.map) + '</td></tr>'; }).join('') + '</tbody></table>';
       var statusCounts = controlStatusCounts(fwControls);
       return {
         title: 'Statement of Applicability — ' + fwLabel,
@@ -4698,7 +4698,8 @@ function showModal(opts) {
       var ismOn = ((S.settings && S.settings.dispIrapIsm) || 'off') === 'protected';
       var defs = {};
       (window.DISP_ISM_CONTROLS || []).forEach(function (c) { defs[c.code] = c; });
-      var rows = S.controls.filter(function (c) { return c.fw === fw && defs[c.id]; });
+      /* Withdrawn ISM controls are not part of the plan (1.302.0): they are neither applicable nor "not applicable". */
+      var rows = S.controls.filter(function (c) { return c.fw === fw && defs[c.id] && !defs[c.id].withdrawn; });
       var app = rows.filter(function (c) { return c.app; });
       var impl = app.filter(function (c) { return c.st === 'Implemented'; });
       var pct = app.length ? Math.round(impl.length / app.length * 100) : 0;
@@ -6700,10 +6701,21 @@ function showModal(opts) {
   }
 
   function templateControlsPresent(codes) {
-    return (codes || []).map(function (code) {
+    var direct = (codes || []).map(function (code) {
       return S.controls.find(function (x) { return x.id === code && x.fw === 'iso27001'; }) ||
         S.controls.find(function (x) { return x.id === code; });
     }).filter(function (c) { return !!c; });
+    /* SOC 2, NIST CSF and IS18 have no templates of their own and reuse the
+       ISO 27001 set, so a document also speaks to the controls those
+       registers cross-reference to it. Controls out of scope are left alone. */
+    var held = ['soc2', 'nistcsf', 'is18'].filter(function (fw) { return S.entitlements && S.entitlements[fw]; });
+    if (held.length) {
+      window.CheckpointLib.crossMappedControls(codes, window.FRAMEWORKS, held).forEach(function (m) {
+        var row = S.controls.find(function (x) { return x.fw === m.fw && x.id === m.code; });
+        if (row && row.app !== false && isControlVisible(row) && direct.indexOf(row) === -1) direct.push(row);
+      });
+    }
+    return direct;
   }
 
   /* ===== One builder for every register's summary tile =====
@@ -10090,14 +10102,16 @@ function showModal(opts) {
     };
     tiles.innerHTML = tile('red', tot.red, 'Need attention', 'var(--fail)') + tile('amber', tot.amber, 'To review', 'var(--warn)') + tile('green', tot.green, 'Clear', 'var(--pass)') + tile('grey', tot.grey, 'Not checked', 'var(--paper-dim)') +
       '<button class="scan-tile" data-action="App.showProposal" data-id=""' + (nProp ? '' : ' disabled') + '><b style="color:var(--gold-light)">' + nProp + '</b><span>Risks to approve</span></button>';
-    var scores = (S.scans || []).map(function (x) { return x.score; }).filter(function (x) { return typeof x === 'number'; }).slice(-8);
+    /* Same twelve scans as the Dashboard's posture trend, so the two pages give the same change (1.302.0). */
+    var trendScans = (S.scans || []).filter(function (x) { return typeof x.score === 'number'; }).slice(-12);
+    var scores = trendScans.map(function (x) { return x.score; });
     var tr = document.getElementById('scanTrend');
     if (tr) {
       if (scores.length > 1) {
         var w = 90, h = 22, d = scores[scores.length - 1] - scores[0];
         var pts = scores.map(function (v, i) { return (i / (scores.length - 1) * w).toFixed(1) + ',' + (h - v / 100 * h).toFixed(1); }).join(' ');
         tr.innerHTML = '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="var(--gold)" stroke-width="1.5"/></svg>' +
-          '<span class="src">' + (d === 0 ? 'No change' : (d > 0 ? '+' : '') + d) + ' over ' + scores.length + ' scans</span>';
+          '<span class="src">' + (d === 0 ? 'No change' : (d > 0 ? '+' : '') + d) + ' since ' + fmtDate(trendScans[0].date) + ', over ' + scores.length + ' scans</span>';
       } else tr.innerHTML = '';
     }
     var cov = document.getElementById('scanCoverageLine');
@@ -12967,6 +12981,7 @@ function showModal(opts) {
       ? '<button class="lnk" data-action="' + (isAutoEvidence ? 'App.viewEvidence' : 'App.openEvidenceDoc') + '" data-id="' + key + '">' + icon('check') + ' ' + (isAutoEvidence ? 'Auto' : 'View') + '</button>'
       : (c.app ? '<button class="lnk src" data-action="App.setControlEvidence" data-id="' + key + '">Link</button>' : '<span class="src">—</span>');
     var ismLine = (c.fw === 'dispirap' && dispIsmChapterOfCode(c.id)) ? '<div class="src">ISM: ' + esc(dispIsmChapterOfCode(c.id)) + '</div>' : '';
+    if (c.withdrawnIsm) ismLine += '<div><span class="verify-stale">' + icon('flag') + ' Withdrawn from the ISM in December 2026</span> <span class="src">Not counted. Your evidence and notes are kept.</span></div>';
     /* An exclusion with no justification is what an auditor tests first
        (6.1.3 d)), so it stays flagged on the row itself. */
     var justificationLine = !c.app && !c.just
@@ -13037,7 +13052,10 @@ function showModal(opts) {
       return !tsc || tsc === 'CC' || soc2CategoriesInScope().indexOf(tsc) !== -1;
     }
     if (c.fw === 'dispirap' && c.id.indexOf('DISP-ISM-') === 0) {
-      return ((S.settings && S.settings.dispIrapIsm) || 'off') === 'protected';
+      if (((S.settings && S.settings.dispIrapIsm) || 'off') !== 'protected') return false;
+      /* Withdrawn by ASD: only shown while it still holds something a person recorded (1.302.0). */
+      if (c.withdrawnIsm) return !!(c.evidenceUrl || c.own || c.incl || (c.st && c.st !== 'Not started'));
+      return true;
     }
     if (c.fw === 'dispirap') {
       var mLvl = dispLvlOfCode(c.id);
@@ -13212,6 +13230,13 @@ function showModal(opts) {
   /* Why an applicable control is in the SoA — lib.js's
      soaInclusionReasons() over this tenant's risks, legal register and
      the posture checks mapped to the control. */
+  /* An ISM control ASD withdrew in a later release stays on the register as a record,
+     but must say so wherever it is listed, so an assessor can see why it is not assessed. */
+  function ismWithdrawnNote(c) {
+    if (!c || c.fw !== 'dispirap') return '';
+    var d = (window.DISP_ISM_CONTROLS || []).find(function (x) { return x.code === c.id; });
+    return d && d.withdrawn ? 'Withdrawn from the ISM; kept for the record and not assessed' : '';
+  }
   function soaInclusionReasons(c) {
     var idx = checkIdsByControl();
     var labels = {};
@@ -18675,7 +18700,7 @@ function showModal(opts) {
     kpi.innerHTML =
       kpiTile({ value: sum.total, label: 'Assets', sub: sum.information + ' information asset' + (sum.information === 1 ? '' : 's') + (sum.retired ? ' · ' + sum.retired + ' retired' : '') }) +
       kpiTile({ value: sum.noOwner, label: 'Without an owner', tone: 'fail', meter: { value: sum.noOwner, max: sum.total }, sub: sum.noOwner ? 'A.5.9 requires an owner' : 'every asset owned' }) +
-      kpiTile({ value: sum.unclassified, label: 'Information unclassified', tone: 'warn', sub: 'A.5.12 classification' }) +
+      kpiTile({ value: sum.unclassified, label: 'Information unclassified', tone: 'warn', sub: 'information and information locations, A.5.12' + (sum.unclassifiedAll !== sum.unclassified ? ' · ' + sum.unclassifiedAll + ' assets of any type have none' : '') }) +
       kpiTile({ value: sum.missing, label: 'Not found in last sync', tone: 'warn', sub: sum.missing ? 'disposed, or no longer managed?' : 'register matches Microsoft 365' });
     runCountUps(kpi);
     var types = ['all'].concat(window.CheckpointLib.ASSET_TYPES);
@@ -22514,25 +22539,16 @@ function showModal(opts) {
          App.confirmIs18Suggestion() is called from the SoA. */
       S.is18Proposed = [];
       if (S.entitlements.is18 && window.CHECK_IS18) {
-        var IS18_ST_RANK = { 'Not started': 0, 'In progress': 1, 'Implemented': 2 };
-        var byIs18 = {}; /* code -> { suggestedSt, checkLabels: [] } */
-        Object.keys(window.CHECK_IS18).forEach(function (checkId) {
-          var def = window.CHECK_DEFS.find(function (d) { return d.id === checkId; });
-          if (!def) return;
-          var r = checkResult(def);
-          var suggestedSt = r === 'pass' ? 'Implemented' : r === 'review' ? 'In progress' : r === 'fail' ? 'Not started' : null;
-          if (!suggestedSt) return;
-          window.CHECK_IS18[checkId].forEach(function (code) {
-            var entry = byIs18[code] || (byIs18[code] = { suggestedSt: suggestedSt, checkLabels: [] });
-            if (IS18_ST_RANK[suggestedSt] < IS18_ST_RANK[entry.suggestedSt]) entry.suggestedSt = suggestedSt;
-            entry.checkLabels.push(def.label);
-          });
-        });
-        Object.keys(byIs18).forEach(function (code) {
-          var entry = byIs18[code];
+        /* CHECK_IS18_PARTIAL: a pass on one of these checks suggests In progress at most, never Implemented. One Microsoft 365 setting is
+           part of what a control asks for, so a pass is a start, not proof the whole control is met. */
+        var is18Labels = {};
+        (window.CHECK_DEFS || []).forEach(function (d) { is18Labels[d.id] = d.label; });
+        var is18By = window.CheckpointLib.flatSuggestions(window.CHECK_IS18, window.CHECK_IS18_PARTIAL, allCheckResultsById(), is18Labels);
+        Object.keys(is18By).forEach(function (code) {
+          var entry = is18By[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'is18' && c.id === code; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.suggestedSt) return;
-          S.is18Proposed.push({ checkLabel: entry.checkLabels.join(' · '), code: code, from: ctrl.st, to: entry.suggestedSt });
+          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          S.is18Proposed.push({ checkLabel: entry.labels.join(' \u00b7 '), code: code, from: ctrl.st, to: entry.st });
         });
       }
 
@@ -22546,25 +22562,16 @@ function showModal(opts) {
          ISM controls stay self-reported by design. */
       S.rffrProposed = [];
       if (S.entitlements.rffr && window.CHECK_RFFR) {
-        var RFFR_ST_RANK = { 'Not started': 0, 'In progress': 1, 'Implemented': 2 };
-        var byRffr = {}; /* code -> { suggestedSt, checkLabels: [] } */
-        Object.keys(window.CHECK_RFFR).forEach(function (checkId) {
-          var def = window.CHECK_DEFS.find(function (d) { return d.id === checkId; });
-          if (!def) return;
-          var r = checkResult(def);
-          var suggestedSt = r === 'pass' ? 'Implemented' : r === 'review' ? 'In progress' : r === 'fail' ? 'Not started' : null;
-          if (!suggestedSt) return;
-          window.CHECK_RFFR[checkId].forEach(function (code) {
-            var entry = byRffr[code] || (byRffr[code] = { suggestedSt: suggestedSt, checkLabels: [] });
-            if (RFFR_ST_RANK[suggestedSt] < RFFR_ST_RANK[entry.suggestedSt]) entry.suggestedSt = suggestedSt;
-            entry.checkLabels.push(def.label);
-          });
-        });
-        Object.keys(byRffr).forEach(function (code) {
-          var entry = byRffr[code];
+        /* CHECK_RFFR_PARTIAL: a pass on one of these checks suggests In progress at most, never Implemented. One Microsoft 365 setting is
+           part of what a control asks for, so a pass is a start, not proof the whole control is met. */
+        var rffrLabels = {};
+        (window.CHECK_DEFS || []).forEach(function (d) { rffrLabels[d.id] = d.label; });
+        var rffrBy = window.CheckpointLib.flatSuggestions(window.CHECK_RFFR, window.CHECK_RFFR_PARTIAL, allCheckResultsById(), rffrLabels);
+        Object.keys(rffrBy).forEach(function (code) {
+          var entry = rffrBy[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'rffr' && c.id === code; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.suggestedSt) return;
-          S.rffrProposed.push({ checkLabel: entry.checkLabels.join(' · '), code: code, from: ctrl.st, to: entry.suggestedSt });
+          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          S.rffrProposed.push({ checkLabel: entry.labels.join(' \u00b7 '), code: code, from: ctrl.st, to: entry.st });
         });
       }
 
@@ -22676,25 +22683,16 @@ function showModal(opts) {
          the SoA until App.confirmNistCsfSuggestion() is called. */
       S.nistcsfProposed = [];
       if (S.entitlements.nistcsf && window.CHECK_NISTCSF) {
-        var NISTCSF_ST_RANK = { 'Not started': 0, 'In progress': 1, 'Implemented': 2 };
-        var byNistCsf = {}; /* code -> { suggestedSt, checkLabels: [] } */
-        Object.keys(window.CHECK_NISTCSF).forEach(function (checkId) {
-          var def = window.CHECK_DEFS.find(function (d) { return d.id === checkId; });
-          if (!def) return;
-          var r = checkResult(def);
-          var suggestedSt = r === 'pass' ? 'Implemented' : r === 'review' ? 'In progress' : r === 'fail' ? 'Not started' : null;
-          if (!suggestedSt) return;
-          window.CHECK_NISTCSF[checkId].forEach(function (code) {
-            var entry = byNistCsf[code] || (byNistCsf[code] = { suggestedSt: suggestedSt, checkLabels: [] });
-            if (NISTCSF_ST_RANK[suggestedSt] < NISTCSF_ST_RANK[entry.suggestedSt]) entry.suggestedSt = suggestedSt;
-            entry.checkLabels.push(def.label);
-          });
-        });
-        Object.keys(byNistCsf).forEach(function (code) {
-          var entry = byNistCsf[code];
+        /* CHECK_NISTCSF_PARTIAL: a pass on one of these checks suggests In progress at most, never Implemented. One Microsoft 365 setting is
+           part of what a control asks for, so a pass is a start, not proof the whole control is met. */
+        var nistcsfLabels = {};
+        (window.CHECK_DEFS || []).forEach(function (d) { nistcsfLabels[d.id] = d.label; });
+        var nistcsfBy = window.CheckpointLib.flatSuggestions(window.CHECK_NISTCSF, window.CHECK_NISTCSF_PARTIAL, allCheckResultsById(), nistcsfLabels);
+        Object.keys(nistcsfBy).forEach(function (code) {
+          var entry = nistcsfBy[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'nistcsf' && c.id === code; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.suggestedSt) return;
-          S.nistcsfProposed.push({ checkLabel: entry.checkLabels.join(' · '), code: code, from: ctrl.st, to: entry.suggestedSt });
+          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          S.nistcsfProposed.push({ checkLabel: entry.labels.join(' \u00b7 '), code: code, from: ctrl.st, to: entry.st });
         });
       }
 
@@ -22724,10 +22722,14 @@ function showModal(opts) {
           var r = checkResult(def);
           var suggestedSt = r === 'pass' ? 'Implemented' : r === 'review' ? 'In progress' : r === 'fail' ? 'Not started' : null;
           if (!suggestedSt) return;
-          if (suggestedSt === 'Implemented' && (window.CHECK_CONTROLS_PARTIAL || {})[checkId]) suggestedSt = 'In progress';
+          /* A pass that speaks to a control only in part suggests In progress, but is not evidence against a
+             status a person has already confirmed (1.302.0, as Essential Eight already does). */
+          var passedInPart = suggestedSt === 'Implemented' && !!(window.CHECK_CONTROLS_PARTIAL || {})[checkId];
+          if (passedInPart) suggestedSt = 'In progress';
           window.CHECK_CONTROLS[checkId].forEach(function (code) {
-            var entry = byIso27001[code] || (byIso27001[code] = { suggestedSt: suggestedSt, checkLabels: [] });
+            var entry = byIso27001[code] || (byIso27001[code] = { suggestedSt: suggestedSt, checkLabels: [], partialPassOnly: true });
             if (ISO27001_ST_RANK[suggestedSt] < ISO27001_ST_RANK[entry.suggestedSt]) entry.suggestedSt = suggestedSt;
+            if (!passedInPart) entry.partialPassOnly = false;
             entry.checkLabels.push(def.label);
           });
         });
@@ -22735,6 +22737,7 @@ function showModal(opts) {
           var entry = byIso27001[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'iso27001' && c.id === code; });
           if (!ctrl || !ctrl.app || ctrl.st === entry.suggestedSt) return;
+          if (entry.partialPassOnly && ctrl.st === 'Implemented') return;
           S.iso27001Proposed.push({ checkLabel: entry.checkLabels.join(' · '), code: code, from: ctrl.st, to: entry.suggestedSt });
         });
       }
@@ -33243,6 +33246,7 @@ function showModal(opts) {
       try {
         if (mode === 'protected') {
           var added = await Store.ensureDispIsm();
+          restoreFullControlTitles();
           if (added) log('<b>' + added + '</b> ISM control(s) at PROTECTED added to the DISP/IRAP register.');
         }
         S.settings.dispIrapIsm = mode;
@@ -35044,7 +35048,7 @@ function showModal(opts) {
           'The system security plan annex follows ASD\u2019s annex template for the ' + release + ' ISM: the same columns A to Q, in the same order, with ASD\u2019s own drop-down words. Columns after Q are Checkpoint\u2019s and can be hidden.\r\n' +
           'What is filled in: the control details, which classifications it applies to, and Implementation Status (Implemented only where the client has marked it implemented, Not Applicable where the client has excluded it, otherwise Not Determined). Responsibility and Implementation Source are left Not Determined for the system owner to complete. Assessment Outcome and Assessment Comments are the assessor\u2019s and are left Not Assessed and blank.\r\n' +
           'The evidence index rates each implemented control by ASD\u2019s four levels of evidence quality (Excellent, Good, Fair, Poor). Checkpoint rates conservatively: a document or written statement is Poor, because it shows a control exists and not that it works. Checkpoint never awards Good or Excellent. The assessor decides.\r\n' +
-          (withdrawn ? withdrawn + ' control(s) held in Checkpoint were withdrawn from the ISM and are left out of the annex.\r\n' : '') +
+          (withdrawn ? withdrawn + ' control(s) held in Checkpoint were withdrawn from the ISM in December 2026. They are left out of the annex, the controls matrix and the evidence index, and Checkpoint\u2019s Statement of Applicability marks them withdrawn and does not count them. That is why Checkpoint holds more ISM rows than these files.\r\n' : '') +
           '\r\nDrawn only from the Checkpoint register. A blank cell means nothing is recorded. This is not an assessment and not evidence of compliance. The IRAP assessor decides what is tested and writes the report. The assessor must not have helped prepare the system.\r\n' }
       ];
       downloadBlob('irap-assessor-pack-' + day + '.zip', new Blob([L.buildZip(files)], { type: 'application/zip' }));
@@ -35860,6 +35864,19 @@ function showModal(opts) {
       (window.FRAMEWORKS[fw].controls || []).forEach(function (c) { full[fw + '|' + c.code] = c.t; });
     });
     (window.DISP_ISM_CONTROLS || []).forEach(function (c) { full['dispirap|' + c.code] = c.t; });
+    /* 1.302.0: an ISM control that ASD withdrew is not something to implement. A tenant that switched the
+       ISM on earlier holds it as an ordinary In scope row. Show it as withdrawn and out of every applicable
+       count (in memory only: the status, owner, evidence and notes on the row are untouched). A withdrawn row
+       with nothing recorded against it is hidden altogether; see isControlVisible(). */
+    var withdrawn = {};
+    (window.DISP_ISM_CONTROLS || []).forEach(function (c) { if (c.withdrawn) withdrawn[c.code] = true; });
+    S.controls.forEach(function (c) {
+      if (c.fw === 'dispirap' && withdrawn[c.id]) {
+        c.withdrawnIsm = true;
+        c.app = false;
+        if (!c.just) c.just = 'Withdrawn from the ISM in December 2026';
+      }
+    });
     S.controls.forEach(function (c) {
       var t = full[c.fw + '|' + c.id];
       if (t && c.t !== t && /\u2026$/.test(c.t || '') && t.indexOf(c.t.slice(0, -1)) === 0) c.t = t;
@@ -35984,9 +36001,11 @@ function showModal(opts) {
         }
         if (moduleId === 'is18' && content.extra && content.extra.checkIs18) {
           Object.assign(window.CHECK_IS18, content.extra.checkIs18);
+          if (content.extra.checkIs18Partial) Object.assign(window.CHECK_IS18_PARTIAL = window.CHECK_IS18_PARTIAL || {}, content.extra.checkIs18Partial);
         }
         if (moduleId === 'rffr' && content.extra && content.extra.checkRffr) {
           Object.assign(window.CHECK_RFFR, content.extra.checkRffr);
+          if (content.extra.checkRffrPartial) Object.assign(window.CHECK_RFFR_PARTIAL = window.CHECK_RFFR_PARTIAL || {}, content.extra.checkRffrPartial);
         }
         if (moduleId === 'iso42001' && content.extra && content.extra.checkIso42001) {
           Object.assign(window.CHECK_ISO42001, content.extra.checkIso42001);
@@ -36006,12 +36025,15 @@ function showModal(opts) {
         }
         if (moduleId === 'nistcsf' && content.extra && content.extra.checkNistCsf) {
           Object.assign(window.CHECK_NISTCSF, content.extra.checkNistCsf);
+          if (content.extra.checkNistCsfPartial) Object.assign(window.CHECK_NISTCSF_PARTIAL = window.CHECK_NISTCSF_PARTIAL || {}, content.extra.checkNistCsfPartial);
         }
         if (moduleId === 'cps234' && content.extra && content.extra.checkCps234) {
           Object.assign(window.CHECK_CPS234, content.extra.checkCps234);
+          if (content.extra.checkCps234Partial) Object.assign(window.CHECK_CPS234_PARTIAL = window.CHECK_CPS234_PARTIAL || {}, content.extra.checkCps234Partial);
         }
         if (moduleId === 'privacyact' && content.extra && content.extra.checkPrivacyAct) {
           Object.assign(window.CHECK_PRIVACYACT, content.extra.checkPrivacyAct);
+          if (content.extra.checkPrivacyActPartial) Object.assign(window.CHECK_PRIVACYACT_PARTIAL = window.CHECK_PRIVACYACT_PARTIAL || {}, content.extra.checkPrivacyActPartial);
         }
         PACKS_MERGED[moduleId] = true;
         delete PACK_ERRORS[moduleId];
