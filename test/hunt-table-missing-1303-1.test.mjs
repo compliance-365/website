@@ -1,4 +1,4 @@
-// Checkpoint 1.302.1: on a real tenant Defender answered the DeviceInfo query but refused the vulnerability
+// Checkpoint 1.303.1: on a real tenant Defender answered the DeviceInfo query but refused the vulnerability
 // management tables with 400 "Failed to resolve table or column expression named 'DeviceTvm...'". The check
 // said "could not be read", which reads as a fault or a missing permission. It now says what is missing.
 import { test, describe, after } from 'node:test';

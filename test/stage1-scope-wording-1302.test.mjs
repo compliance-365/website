@@ -21,7 +21,7 @@ test('document done, or no statement: the wording does not change', () => {
   assert.equal(label(L.certificationBookingReadiness(Object.assign({}, base, { scopeStatement: '' }))).detail, 'Answer the scope & context questionnaire');
 });
 
-// 1.302.1: the note showed on the Certification page but the booking window dropped it for a finished check,
+// 1.303.1: the note showed on the Certification page but the booking window dropped it for a finished check,
 // so "scope statement written: Done" still sat above "4.3 ISMS scope" missing (seen on a real tenant).
 let chromium1 = null, skip1 = null;
 try { ({ chromium: chromium1 } = await import('playwright')); } catch (e) { skip1 = 'playwright is not installed'; }

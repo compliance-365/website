@@ -44,6 +44,13 @@
       "control": "Fixed in the app"
     },
     {
+      "what": "Outside view (add-on)",
+      "when": "Only when an organisation holds the Outside view add-on and presses Check now",
+      "sends": "The names of your verified domains (never onmicrosoft.com), and common misspellings of them, to look up public DNS records; the domain names to Compliance365's website-check service, which reads each website's public certificate and the public certificate records (crt.sh) for subdomain names. Nothing about you, your users or your tenant is sent, and the service stores nothing.",
+      "to": "Cloudflare DNS (cloudflare-dns.com); Compliance365 domain check service, Amazon Web Services, Sydney (ap-southeast-2), which reads crt.sh (a public certificate log search)",
+      "control": "Only for organisations that hold the add-on, and only when the button is pressed"
+    },
+    {
       "what": "The app itself",
       "when": "When Checkpoint opens",
       "sends": "A normal download of the app's own files (HTML, JavaScript, CSS). They contain no client data.",

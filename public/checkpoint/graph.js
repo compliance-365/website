@@ -1747,7 +1747,7 @@ window.Graph = (function () {
     else fromSecureScore('macro', 'Verify Office macro hardening policy');
     var asrCfg = cfgRows ? window.CheckpointLib.secureConfigResult(cfgRows, 'asr') : null;
     if (!huntOk) set('asr', 'manual', capabilities.threatHunting ? capabilities.threatHunting.note : 'Defender advanced hunting not probed');
-    /* 1.302.1: Defender answers for its device list but has no vulnerability management tables in this
+    /* 1.303.1: Defender answers for its device list but has no vulnerability management tables in this
        tenant. Nothing was refused and nothing is wrong with the scan, so say what is missing. */
     else if (cfgMissing) set('asr', 'manual', 'Not checked: Microsoft Defender answered, but this tenant has no Defender Vulnerability Management data yet. This is not a permission Checkpoint is missing. It usually means no device is onboarded to Defender for Endpoint, or the tenant is still on Defender for Business settings after moving to Plan 2 or E5. Check Defender, Settings, Endpoints. Until then, verify the attack surface reduction rules in Intune.');
     else if (!cfgRows) set('asr', 'manual', 'Defender secure configuration assessment could not be read, so this rule set is not checked. Verify the attack surface reduction rules in Intune.');
