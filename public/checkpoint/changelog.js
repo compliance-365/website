@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.292.0',
+    date: '2026-12-23',
+    entries: [
+      'DISP / IRAP: an assessor pack in one download (Settings, Frameworks, Assessor pack). It holds the controls matrix (every ISM control, whether it applies, status, owner, how it is implemented and the evidence link), an evidence index that lists what has no evidence or was never verified, and the plan of action and milestones. A blank cell means nothing is recorded.',
+      'The pack is not an assessment. The IRAP assessor decides what is tested and must not have helped prepare the system.'
+    ]
+  },
+  {
     version: '1.291.0',
     date: '2026-12-23',
     entries: [

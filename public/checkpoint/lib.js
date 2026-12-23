@@ -5192,6 +5192,43 @@
      spreadsheet app expects from a CSV regardless of platform. No BOM
      here — that's an output-encoding concern for whatever wraps this
      string in a Blob, not part of "build correct CSV text". */
+  /* DISP/IRAP assessor pack (1.292.0). Pure builders for the three files
+     an assessor works from: the controls matrix (every ISM control, whether
+     it applies, how it is implemented, who owns it, the evidence), the
+     evidence index, and the plan of action and milestones. Drawn only from
+     what the register holds. Nothing is filled in on the client's behalf,
+     and a blank stays blank so the assessor can see what is missing. */
+  function irapControlsMatrix(rows, defs, guidelineLabels) {
+    var head = ['ISM control', 'Guideline', 'Section', 'Requirement', 'Applicable', 'Implementation status', 'Owner', 'Implementation statement', 'Reason not applicable', 'Evidence link', 'Last verified', 'Verified by', 'Withdrawn from the ISM'];
+    var out = [head];
+    (rows || []).forEach(function (c) {
+      var d = (defs || {})[c.id];
+      if (!d) return;
+      out.push([d.ism, (guidelineLabels || {})[d.cat] || d.cat || '', d.sec || '', d.t || '', c.app ? 'Yes' : 'No', c.app ? (c.st || '') : 'Not applicable',
+        c.own || '', c.app ? (c.just || '') : '', c.app ? '' : (c.just || ''), c.evidenceUrl || '', c.verified || '', c.verifiedBy || '', d.withdrawn ? 'Yes' : '']);
+    });
+    return out;
+  }
+  function irapEvidenceIndex(rows, defs) {
+    var head = ['ISM control', 'Requirement', 'Implementation status', 'Evidence link', 'Last verified', 'Verified by', 'Gap'];
+    var out = [head];
+    (rows || []).forEach(function (c) {
+      var d = (defs || {})[c.id];
+      if (!d || !c.app || d.withdrawn) return;
+      var gap = '';
+      if (!c.evidenceUrl && c.st === 'Implemented') gap = 'Marked implemented with no evidence linked';
+      else if (!c.evidenceUrl) gap = 'No evidence linked';
+      else if (!c.verified) gap = 'Evidence linked but never verified';
+      out.push([d.ism, d.t || '', c.st || '', c.evidenceUrl || '', c.verified || '', c.verifiedBy || '', gap]);
+    });
+    return out;
+  }
+  function irapPoam(findings) {
+    var out = [['ID', 'Finding', 'ISM control', 'Risk rating', 'Owner', 'Due', 'Status', 'Notes']];
+    (findings || []).forEach(function (a) { out.push([a.id, a.title || '', a.control || '', a.pr || '', a.owner || '', a.due || '', a.status || '', a.evidence || '']); });
+    return out;
+  }
+
   function toCsv(rows) {
     function cell(v) {
       var s = v == null ? '' : String(v);
@@ -19409,7 +19446,7 @@
     FINANCIAL_CURRENCIES: FINANCIAL_CURRENCIES, financialCurrency: financialCurrency,
     parseFxRates: parseFxRates, fxRate: fxRate, fxConvert: fxConvert, ecbDailyXmlToRates: ecbDailyXmlToRates, parseFinancialThresholdsText: parseFinancialThresholdsText,
     financialThresholdsText: financialThresholdsText, riskFinancialGuidance: riskFinancialGuidance, frequencyOverrideLevel: frequencyOverrideLevel,
-    toCsv: toCsv, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
+    toCsv: toCsv, irapControlsMatrix: irapControlsMatrix, irapEvidenceIndex: irapEvidenceIndex, irapPoam: irapPoam, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
     canonicalJson: canonicalJson, base64ToBytes: base64ToBytes, bytesToBase64: bytesToBase64,
     verifyEntitlementSignature: verifyEntitlementSignature, signEntitlementPayload: signEntitlementPayload,
     evaluateEntitlement: evaluateEntitlement, reconcileActivationSources: reconcileActivationSources, addDaysToDateStr: addDaysToDateStr, todayStr: todayStr, textFingerprint: textFingerprint, inputTokensIn: inputTokensIn, restoreTemplateTokens: restoreTemplateTokens,

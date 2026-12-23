@@ -21199,6 +21199,7 @@ function showModal(opts) {
         '<div style="flex-basis:100%;display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px">' +
         '<button class="btn ghost sm" data-action="App.raiseIrapFinding">Record IRAP assessor finding</button>' +
         '<button class="btn ghost sm" data-action="App.report" data-id="ssp">Draft system security plan</button>' +
+        '<button class="btn ghost sm" data-action="App.irapAssessorPack">Assessor pack (zip)</button>' +
         '<span class="src">' + irapFindings().filter(function (a) { return a.status !== 'Done'; }).length + ' open IRAP finding(s)</span></div>';
     }
 
@@ -34729,6 +34730,26 @@ function showModal(opts) {
       audit('Setting changed', 'Setting', 'backupEnabled', on ? 'false' : 'true', S.settings.backupEnabled);
       toast(on ? 'Weekly backup on — the scheduled monitor writes it.' : 'Weekly backup off.');
       renderBackupStatus();
+    },
+
+    /* DISP/IRAP assessor pack: the controls matrix, the evidence index and
+       the plan of action and milestones as one download. Read-only. */
+    irapAssessorPack: async function () {
+      var L = window.CheckpointLib;
+      var defs = {};
+      (window.DISP_ISM_CONTROLS || []).forEach(function (c) { defs[c.code] = c; });
+      var rows = (S.controls || []).filter(function (c) { return c.fw === 'dispirap' && defs[c.id]; });
+      if (!rows.length) { toast('Switch on Prepare for an IRAP assessment first, so the ISM controls are on the register.'); return; }
+      var day = L.todayStr();
+      var files = [
+        { name: 'irap-controls-matrix.csv', content: L.toCsv(L.irapControlsMatrix(rows, defs, SOA_CAT_LABELS)) },
+        { name: 'irap-evidence-index.csv', content: L.toCsv(L.irapEvidenceIndex(rows, defs)) },
+        { name: 'irap-plan-of-action-and-milestones.csv', content: L.toCsv(L.irapPoam(irapFindings())) },
+        { name: 'README.txt', content: 'IRAP assessor pack, ' + day + '\r\nISM release: ' + (window.DISP_ISM_VERSION || 'current') + '\r\n\r\nDrawn only from the Checkpoint register. A blank cell means nothing is recorded. This is not an assessment and not evidence of compliance. The IRAP assessor decides what is tested and writes the report. The assessor must not have helped prepare the system.\r\n' }
+      ];
+      downloadBlob('irap-assessor-pack-' + day + '.zip', new Blob([L.buildZip(files)], { type: 'application/zip' }));
+      audit('IRAP assessor pack exported', 'Export', 'irap', '(none)', rows.length + ' ISM controls');
+      toast('Assessor pack downloaded: controls matrix, evidence index and plan of action');
     },
 
     exportAllZip: async function () {
