@@ -81,10 +81,10 @@ const GRACE_DAYS = 14; // same standard as tools/issue-entitlement.mjs
 /* A module with no key of its own uses another module's key (ASD
    Essentials uses the Essential Eight's). Same table as lib.js's
    MODULE_KEY_FALLBACK; test/asd-essentials.test.mjs keeps them in step. */
-const MODULE_KEY_FALLBACK = { asdessentials: 'essential8' };
+const MODULE_KEY_FALLBACK = { asdessentials: 'essential8', outsideview: 'ai' };
 const moduleKeyFor = (all, f) => all[f] || (MODULE_KEY_FALLBACK[f] ? all[MODULE_KEY_FALLBACK[f]] : undefined);
 export const FRAMEWORK_BUNDLES = { is18: ['iso27001', 'essential8'], rffr: ['iso27001', 'essential8'] };
-export const VALID_FRAMEWORKS = ['iso27001', 'soc2', 'essential8', 'iso42001', 'iso27701', 'dispirap', 'nistcsf', 'is18', 'rffr', 'cps234', 'privacyact', 'asdessentials', 'ai'];
+export const VALID_FRAMEWORKS = ['iso27001', 'soc2', 'essential8', 'iso42001', 'iso27701', 'dispirap', 'nistcsf', 'is18', 'rffr', 'cps234', 'privacyact', 'asdessentials', 'ai', 'outsideview'];
 const ENTITLEMENT_TYPES = ['client', 'partner', 'demo'];
 
 /* ============== canonicalJson / Ed25519 signing ==============

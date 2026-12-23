@@ -12,6 +12,18 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.303.0',
+    date: '2026-12-23',
+    entries: [
+      'New add-on, Outside view: what someone outside your organisation can see of your domains, from public information only. It checks the domains your Microsoft 365 tenant has verified (your proof they are yours), up to five. Only organisations that hold the add-on see it, under More.',
+      'It looks at four things: whether fake email can be sent as you (SPF, DMARC and DKIM), your website certificate and HTTPS, registered names that look like yours (for example a swapped or missing letter, or a different ending), and public subdomains seen in certificate records that may be forgotten.',
+      'Each finding says what was found, what to do, and the ISO 27001 control it belongs to. One press raises an action under an open risk you already hold (account takeover, data exposure or undetected attack), due before a certificate expires. Nothing is raised twice, and no new risks are added.',
+      'Lookalike names and subdomains can be marked as known once you have looked at them, so they stop showing. A check that could not be completed says so and is never shown as a pass.',
+      'It reads public records only. It logs in to nothing, probes nothing and tests no defences, and it is not a penetration test. Staff emails in known breaches and services open to the internet are not checked yet.',
+      'ISO 27001-only organisations see no change: the add-on does not appear in the menu or on the Frameworks page unless it is held.'
+    ]
+  },
+  {
     version: '1.302.0',
     date: '2026-12-23',
     entries: [
