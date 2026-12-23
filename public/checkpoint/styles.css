@@ -565,6 +565,18 @@ details.nav-group:not([open])>summary.nav-label.has-alert::after{content:'';disp
 .client .modenote{min-width:0;flex:0 1 auto}
 @media(min-width:1001px){.top .right .btn{white-space:nowrap}}
 @media(max-width:1500px){.top .modenote{display:none}}
+/* Tablets and small laptops (861 to 1200px): the client's name was cut to
+   one letter by the search box and the four buttons. Reset, Help and
+   Settings fold behind More, as on a phone, and the search shrinks. */
+@media(min-width:861px) and (max-width:1200px){
+  .gsearch{min-width:130px;margin:0 8px}
+  .top{gap:10px;padding:14px 20px}
+  .top .client{flex:1 1 150px;min-width:110px}
+  .top-more{display:inline-flex;min-width:40px;justify-content:center;font-size:var(--fs-3);line-height:1}
+  .top .right > .btn:not(#btnScanTop):not(.top-more){display:none}
+  .top.more-open .right{flex-wrap:wrap;justify-content:flex-end}
+  .top.more-open .right > .btn:not(#btnScanTop):not(.top-more){display:inline-flex}
+}
 .gsearch input{width:100%;background:rgba(var(--paper-rgb),.05);border:1px solid var(--line);color:var(--paper);font-size:var(--fs-2);padding:9px 12px;border-radius:var(--r-sm);font-family:Manrope;transition:border-color .15s var(--ease),background .15s var(--ease);cursor:pointer}
 .gsearch input:hover{border-color:rgba(190, 74, 30,.5)}
 .gsearch input:focus{outline:none;border-color:var(--gold);background:rgba(var(--paper-rgb),.07)}
@@ -2095,7 +2107,7 @@ tr.asset-retired td { opacity: .85; }
 .nfy{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .nfy-t{flex:1;min-width:220px;display:flex;flex-direction:column;gap:3px}
 .nfy-t b{font-size:var(--fs-3);color:var(--paper)}
-.nfy-k{font-size:var(--fs-1);letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
+.nfy-k{font-size:var(--fs-1);letter-spacing:.06em;text-transform:uppercase;color:var(--gold-light)}
 #nextForYou,#myNextForYou{border-left:3px solid var(--gold)}
 .nfy-b{flex:0 0 auto}
 .nav-help{display:inline-block;margin:0;background:none;border:1px solid var(--line);border-radius:var(--r-sm);color:var(--paper-dim);font:inherit;font-size:var(--fs-1);padding:5px 10px;text-align:left;cursor:pointer}
@@ -2106,7 +2118,7 @@ tr.asset-retired td { opacity: .85; }
 .page-guide p{margin:0;line-height:1.55;max-width:none}
 .page-guide b{color:var(--paper);font-weight:600}
 .pg-terms{margin-top:6px}
-.pg-terms summary{cursor:pointer;color:var(--gold)}
+.pg-terms summary{cursor:pointer;color:var(--gold-light)}
 .pg-terms dl{margin:6px 0 0;display:grid;grid-template-columns:max-content 1fr;gap:4px 12px}
 .pg-terms dt{color:var(--paper);font-weight:600}
 .pg-terms dd{margin:0}
@@ -2123,7 +2135,7 @@ tr.asset-retired td { opacity: .85; }
 .gb-stage.cur .gb-n{border-color:var(--gold);color:var(--gold)}
 .gb-n svg{width:11px;height:11px}
 .gb-panel h2{margin:4px 0 8px}
-.gb-kicker{margin:0;font-size:var(--fs-1);letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
+.gb-kicker{margin:0;font-size:var(--fs-1);letter-spacing:.06em;text-transform:uppercase;color:var(--gold-light)}
 .gb-plain{color:var(--paper-dim);line-height:1.6;margin:0 0 14px;max-width:720px}
 .gb-items{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .gb-items li{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-sm)}
@@ -2134,7 +2146,7 @@ tr.asset-retired td { opacity: .85; }
 .gb-tick svg{width:11px;height:11px}
 .gb-t{flex:1;min-width:200px;display:flex;flex-direction:column;gap:2px;font-size:var(--fs-2)}
 .gb-t b{color:var(--paper)}
-.gb-top{font-size:var(--fs-1);font-weight:600;color:var(--gold);border:1px solid var(--gold);border-radius:99px;padding:0 7px;margin-left:4px}
+.gb-top{font-size:var(--fs-1);font-weight:600;color:var(--gold-light);border:1px solid var(--gold);border-radius:99px;padding:0 7px;margin-left:4px}
 .gb-clauses{margin:16px 0 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .gb-clause{background:none;border:1px solid var(--line);border-radius:99px;color:var(--paper-dim);font:inherit;font-size:var(--fs-2);padding:3px 10px;cursor:pointer;display:inline-flex;gap:4px;align-items:center;min-height:26px}
 .gb-clause.ok{border-color:var(--pass);color:var(--pass)}
@@ -2151,7 +2163,7 @@ tr.asset-retired td { opacity: .85; }
 .ti-stack-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 16px}
 .ti-opt{display:flex;gap:8px;align-items:flex-start;padding:4px 0;font-size:var(--fs-2)}.ti-opt input{margin-top:3px}
 .ti-row{display:grid;grid-template-columns:88px minmax(0,1fr) 190px;gap:16px;align-items:start;margin-bottom:10px;border-left:3px solid var(--line)}
-.ti-row.ti-Critical{border-left-color:var(--fail)}.ti-row.ti-High{border-left-color:var(--warn)}.ti-row.ti-done{opacity:.78}
+.ti-row.ti-Critical{border-left-color:var(--fail)}.ti-row.ti-High{border-left-color:var(--warn)}.ti-row.ti-done{opacity:1}
 .ti-main p{font-size:var(--fs-2);color:var(--paper-dim);margin:6px 0 0}.ti-main .chip{margin-left:4px}
 .ti-req b{color:var(--paper)}
 .ti-meta{font-size:var(--fs-1);color:var(--paper-faint);margin-top:8px}
