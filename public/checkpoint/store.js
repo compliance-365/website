@@ -191,7 +191,7 @@ window.FRAMEWORKS = {
   rffr: {
     id: "rffr", name: "RFFR (ISM SoA)", tag: "Cth Employment",
     edition: "RFFR Statement of Applicability, on the ISM June 2026 release",
-    blurb: "Right Fit For Risk — the DEWR cyber-security accreditation for Employment Services providers, delivered as one Statement of Applicability: the 7 program-deed obligations plus all 989 Australian Government ISM (June 2026) controls applicable to Non-Classified and OFFICIAL: Sensitive information, cross-mapped to the ISO 27001 ISMS backbone and Essential Eight so the certification, the E8 uplift and the RFFR SoA are prepared once, not three times. RFFR Core Expectations are flagged for milestone prioritisation.",
+    blurb: "Right Fit For Risk — the DEWR cyber-security accreditation for Employment Services providers, delivered as one Statement of Applicability: the 7 program-deed obligations plus all 989 Australian Government ISM (June 2026) controls applicable to Non-Classified and OFFICIAL: Sensitive information, with cross-references to ISO 27001 and the Essential Eight for navigation only. A cross-reference is not evidence: each ISM control is assessed against the ISM itself, and ISO 27001 does not meet it. RFFR Core Expectations are flagged for milestone prioritisation.",
     /* Full control set ships as an encrypted content pack (checkpoint-content/rffr.json -> dist/checkpoint/packs/) -- merged in at runtime by mergeLicensedPacks() in app.js the moment a verified activation licenses this module. Empty here (rather than absent) so every place that reads window.FRAMEWORKS[fw].controls before a pack ever loads (or when it's unlicensed) gets a safe, empty array instead of a crash. */
     controls: []
   }

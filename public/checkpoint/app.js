@@ -34752,11 +34752,24 @@ function showModal(opts) {
       var rows = (S.controls || []).filter(function (c) { return c.fw === 'dispirap' && defs[c.id]; });
       if (!rows.length) { toast('Switch on Prepare for an IRAP assessment first, so the ISM controls are on the register.'); return; }
       var day = L.todayStr();
+      /* Scan results by control, for the evidence quality rating. Empty until
+         the scan is linked to ISM controls; a control with no scan link is
+         rated on what the client recorded. */
+      var scanByCode = {};
+      var release = L.ismReleaseLabel(window.DISP_ISM_VERSION);
+      var annex = L.irapControlsMatrix(rows, defs, scanByCode, true);
+      var withdrawn = rows.filter(function (c) { return defs[c.id] && defs[c.id].withdrawn; }).length;
       var files = [
-        { name: 'irap-controls-matrix.csv', content: L.toCsv(L.irapControlsMatrix(rows, defs, SOA_CAT_LABELS)) },
-        { name: 'irap-evidence-index.csv', content: L.toCsv(L.irapEvidenceIndex(rows, defs)) },
+        { name: 'irap-system-security-plan-annex.xlsx', bytes: L.buildSspAnnexXlsx(annex, 'Controls - ' + release) },
+        { name: 'irap-controls-matrix.csv', content: L.toCsv(L.irapControlsMatrix(rows, defs, scanByCode)) },
+        { name: 'irap-evidence-index.csv', content: L.toCsv(L.irapEvidenceIndex(rows, defs, scanByCode)) },
         { name: 'irap-plan-of-action-and-milestones.csv', content: L.toCsv(L.irapPoam(irapFindings())) },
-        { name: 'README.txt', content: 'IRAP assessor pack, ' + day + '\r\nISM release: ' + (window.DISP_ISM_VERSION || 'current') + '\r\n\r\nDrawn only from the Checkpoint register. A blank cell means nothing is recorded. This is not an assessment and not evidence of compliance. The IRAP assessor decides what is tested and writes the report. The assessor must not have helped prepare the system.\r\n' }
+        { name: 'README.txt', content: 'IRAP assessor pack, ' + day + '\r\nISM release: ' + (window.DISP_ISM_VERSION || 'current') + '\r\n\r\n' +
+          'The system security plan annex follows ASD\u2019s annex template for the ' + release + ' ISM: the same columns A to Q, in the same order, with ASD\u2019s own drop-down words. Columns after Q are Checkpoint\u2019s and can be hidden.\r\n' +
+          'What is filled in: the control details, which classifications it applies to, and Implementation Status (Implemented only where the client has marked it implemented, Not Applicable where the client has excluded it, otherwise Not Determined). Responsibility and Implementation Source are left Not Determined for the system owner to complete. Assessment Outcome and Assessment Comments are the assessor\u2019s and are left Not Assessed and blank.\r\n' +
+          'The evidence index rates each implemented control by ASD\u2019s four levels of evidence quality (Excellent, Good, Fair, Poor). Checkpoint rates conservatively: a document or written statement is Poor, because it shows a control exists and not that it works. Checkpoint never awards Good or Excellent. The assessor decides.\r\n' +
+          (withdrawn ? withdrawn + ' control(s) held in Checkpoint were withdrawn from the ISM and are left out of the annex.\r\n' : '') +
+          '\r\nDrawn only from the Checkpoint register. A blank cell means nothing is recorded. This is not an assessment and not evidence of compliance. The IRAP assessor decides what is tested and writes the report. The assessor must not have helped prepare the system.\r\n' }
       ];
       downloadBlob('irap-assessor-pack-' + day + '.zip', new Blob([L.buildZip(files)], { type: 'application/zip' }));
       audit('IRAP assessor pack exported', 'Export', 'irap', '(none)', rows.length + ' ISM controls');
