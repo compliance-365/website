@@ -16,7 +16,12 @@ window.CHECKPOINT_CHANGELOG = [
     date: '2026-12-23',
     entries: [
       'The "Getting to 100%" panel on the Statement of Applicability now counts the same controls as the tiles under it. Before, it also counted controls the register hides, such as Essential Eight levels above your target, so the two disagreed. ISO 27001 is unchanged.',
-      'If a scan fails part way, the checks list now shows your last results again instead of staying as grey loading blocks, and a problem in the register steps after the scan can no longer stop the list from drawing.'
+      'If a scan fails part way, the checks list now shows your last results again instead of staying as grey loading blocks, and a problem in the register steps after the scan can no longer stop the list from drawing.',
+      'DISP / IRAP: the ISM controls ASD withdrew in December are marked withdrawn in the Statement of Applicability and no longer counted. One you have already linked evidence or notes to stays on screen with them kept; the rest are hidden. The assessor pack README explains why Checkpoint holds more ISM rows than the pack.',
+      'ISO 27001: a scan result that covers a control only in part no longer offers to lower a control you have marked Implemented. A result that says Review or Fail still does, and says why.',
+      'The Posture scan page trend now uses the same twelve scans as the Dashboard and says since when, so the two pages agree.',
+      'Assets: the "Information unclassified" tile now says it counts information and information locations, and how many assets of any type have no classification, so it no longer looks at odds with the "information assets" line and the tidy-up box.',
+      'The Stage 1 checklist now says, when the scope answers are in but the scope document is not yet generated, where that document is listed, so the two entries no longer look contradictory.'
     ]
   },
   {

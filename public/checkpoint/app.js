@@ -9977,14 +9977,16 @@ function showModal(opts) {
     };
     tiles.innerHTML = tile('red', tot.red, 'Need attention', 'var(--fail)') + tile('amber', tot.amber, 'To review', 'var(--warn)') + tile('green', tot.green, 'Clear', 'var(--pass)') + tile('grey', tot.grey, 'Not checked', 'var(--paper-dim)') +
       '<button class="scan-tile" data-action="App.showProposal" data-id=""' + (nProp ? '' : ' disabled') + '><b style="color:var(--gold-light)">' + nProp + '</b><span>Risks to approve</span></button>';
-    var scores = (S.scans || []).map(function (x) { return x.score; }).filter(function (x) { return typeof x === 'number'; }).slice(-8);
+    /* Same twelve scans as the Dashboard's posture trend, so the two pages give the same change (1.302.0). */
+    var trendScans = (S.scans || []).filter(function (x) { return typeof x.score === 'number'; }).slice(-12);
+    var scores = trendScans.map(function (x) { return x.score; });
     var tr = document.getElementById('scanTrend');
     if (tr) {
       if (scores.length > 1) {
         var w = 90, h = 22, d = scores[scores.length - 1] - scores[0];
         var pts = scores.map(function (v, i) { return (i / (scores.length - 1) * w).toFixed(1) + ',' + (h - v / 100 * h).toFixed(1); }).join(' ');
         tr.innerHTML = '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="var(--gold)" stroke-width="1.5"/></svg>' +
-          '<span class="src">' + (d === 0 ? 'No change' : (d > 0 ? '+' : '') + d) + ' over ' + scores.length + ' scans</span>';
+          '<span class="src">' + (d === 0 ? 'No change' : (d > 0 ? '+' : '') + d) + ' since ' + fmtDate(trendScans[0].date) + ', over ' + scores.length + ' scans</span>';
       } else tr.innerHTML = '';
     }
     var cov = document.getElementById('scanCoverageLine');
@@ -12854,6 +12856,7 @@ function showModal(opts) {
       ? '<button class="lnk" data-action="' + (isAutoEvidence ? 'App.viewEvidence' : 'App.openEvidenceDoc') + '" data-id="' + key + '">' + icon('check') + ' ' + (isAutoEvidence ? 'Auto' : 'View') + '</button>'
       : (c.app ? '<button class="lnk src" data-action="App.setControlEvidence" data-id="' + key + '">Link</button>' : '<span class="src">—</span>');
     var ismLine = (c.fw === 'dispirap' && dispIsmChapterOfCode(c.id)) ? '<div class="src">ISM: ' + esc(dispIsmChapterOfCode(c.id)) + '</div>' : '';
+    if (c.withdrawnIsm) ismLine += '<div><span class="verify-stale">' + icon('flag') + ' Withdrawn from the ISM in December 2026</span> <span class="src">Not counted. Your evidence and notes are kept.</span></div>';
     /* An exclusion with no justification is what an auditor tests first
        (6.1.3 d)), so it stays flagged on the row itself. */
     var justificationLine = !c.app && !c.just
@@ -12924,7 +12927,10 @@ function showModal(opts) {
       return !tsc || tsc === 'CC' || soc2CategoriesInScope().indexOf(tsc) !== -1;
     }
     if (c.fw === 'dispirap' && c.id.indexOf('DISP-ISM-') === 0) {
-      return ((S.settings && S.settings.dispIrapIsm) || 'off') === 'protected';
+      if (((S.settings && S.settings.dispIrapIsm) || 'off') !== 'protected') return false;
+      /* Withdrawn by ASD: only shown while it still holds something a person recorded (1.302.0). */
+      if (c.withdrawnIsm) return !!(c.evidenceUrl || c.own || c.incl || (c.st && c.st !== 'Not started'));
+      return true;
     }
     if (c.fw === 'dispirap') {
       var mLvl = dispLvlOfCode(c.id);
@@ -18562,7 +18568,7 @@ function showModal(opts) {
     kpi.innerHTML =
       kpiTile({ value: sum.total, label: 'Assets', sub: sum.information + ' information asset' + (sum.information === 1 ? '' : 's') + (sum.retired ? ' · ' + sum.retired + ' retired' : '') }) +
       kpiTile({ value: sum.noOwner, label: 'Without an owner', tone: 'fail', meter: { value: sum.noOwner, max: sum.total }, sub: sum.noOwner ? 'A.5.9 requires an owner' : 'every asset owned' }) +
-      kpiTile({ value: sum.unclassified, label: 'Information unclassified', tone: 'warn', sub: 'A.5.12 classification' }) +
+      kpiTile({ value: sum.unclassified, label: 'Information unclassified', tone: 'warn', sub: 'information and information locations, A.5.12' + (sum.unclassifiedAll !== sum.unclassified ? ' · ' + sum.unclassifiedAll + ' assets of any type have none' : '') }) +
       kpiTile({ value: sum.missing, label: 'Not found in last sync', tone: 'warn', sub: sum.missing ? 'disposed, or no longer managed?' : 'register matches Microsoft 365' });
     runCountUps(kpi);
     var types = ['all'].concat(window.CheckpointLib.ASSET_TYPES);
@@ -22609,10 +22615,14 @@ function showModal(opts) {
           var r = checkResult(def);
           var suggestedSt = r === 'pass' ? 'Implemented' : r === 'review' ? 'In progress' : r === 'fail' ? 'Not started' : null;
           if (!suggestedSt) return;
-          if (suggestedSt === 'Implemented' && (window.CHECK_CONTROLS_PARTIAL || {})[checkId]) suggestedSt = 'In progress';
+          /* A pass that speaks to a control only in part suggests In progress, but is not evidence against a
+             status a person has already confirmed (1.302.0, as Essential Eight already does). */
+          var passedInPart = suggestedSt === 'Implemented' && !!(window.CHECK_CONTROLS_PARTIAL || {})[checkId];
+          if (passedInPart) suggestedSt = 'In progress';
           window.CHECK_CONTROLS[checkId].forEach(function (code) {
-            var entry = byIso27001[code] || (byIso27001[code] = { suggestedSt: suggestedSt, checkLabels: [] });
+            var entry = byIso27001[code] || (byIso27001[code] = { suggestedSt: suggestedSt, checkLabels: [], partialPassOnly: true });
             if (ISO27001_ST_RANK[suggestedSt] < ISO27001_ST_RANK[entry.suggestedSt]) entry.suggestedSt = suggestedSt;
+            if (!passedInPart) entry.partialPassOnly = false;
             entry.checkLabels.push(def.label);
           });
         });
@@ -22620,6 +22630,7 @@ function showModal(opts) {
           var entry = byIso27001[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'iso27001' && c.id === code; });
           if (!ctrl || !ctrl.app || ctrl.st === entry.suggestedSt) return;
+          if (entry.partialPassOnly && ctrl.st === 'Implemented') return;
           S.iso27001Proposed.push({ checkLabel: entry.checkLabels.join(' · '), code: code, from: ctrl.st, to: entry.suggestedSt });
         });
       }
@@ -33101,6 +33112,7 @@ function showModal(opts) {
       try {
         if (mode === 'protected') {
           var added = await Store.ensureDispIsm();
+          restoreFullControlTitles();
           if (added) log('<b>' + added + '</b> ISM control(s) at PROTECTED added to the DISP/IRAP register.');
         }
         S.settings.dispIrapIsm = mode;
@@ -34902,7 +34914,7 @@ function showModal(opts) {
           'The system security plan annex follows ASD\u2019s annex template for the ' + release + ' ISM: the same columns A to Q, in the same order, with ASD\u2019s own drop-down words. Columns after Q are Checkpoint\u2019s and can be hidden.\r\n' +
           'What is filled in: the control details, which classifications it applies to, and Implementation Status (Implemented only where the client has marked it implemented, Not Applicable where the client has excluded it, otherwise Not Determined). Responsibility and Implementation Source are left Not Determined for the system owner to complete. Assessment Outcome and Assessment Comments are the assessor\u2019s and are left Not Assessed and blank.\r\n' +
           'The evidence index rates each implemented control by ASD\u2019s four levels of evidence quality (Excellent, Good, Fair, Poor). Checkpoint rates conservatively: a document or written statement is Poor, because it shows a control exists and not that it works. Checkpoint never awards Good or Excellent. The assessor decides.\r\n' +
-          (withdrawn ? withdrawn + ' control(s) held in Checkpoint were withdrawn from the ISM and are left out of the annex.\r\n' : '') +
+          (withdrawn ? withdrawn + ' control(s) held in Checkpoint were withdrawn from the ISM in December 2026. They are left out of the annex, the controls matrix and the evidence index, and Checkpoint\u2019s Statement of Applicability marks them withdrawn and does not count them. That is why Checkpoint holds more ISM rows than these files.\r\n' : '') +
           '\r\nDrawn only from the Checkpoint register. A blank cell means nothing is recorded. This is not an assessment and not evidence of compliance. The IRAP assessor decides what is tested and writes the report. The assessor must not have helped prepare the system.\r\n' }
       ];
       downloadBlob('irap-assessor-pack-' + day + '.zip', new Blob([L.buildZip(files)], { type: 'application/zip' }));
@@ -35718,6 +35730,19 @@ function showModal(opts) {
       (window.FRAMEWORKS[fw].controls || []).forEach(function (c) { full[fw + '|' + c.code] = c.t; });
     });
     (window.DISP_ISM_CONTROLS || []).forEach(function (c) { full['dispirap|' + c.code] = c.t; });
+    /* 1.302.0: an ISM control that ASD withdrew is not something to implement. A tenant that switched the
+       ISM on earlier holds it as an ordinary In scope row. Show it as withdrawn and out of every applicable
+       count (in memory only: the status, owner, evidence and notes on the row are untouched). A withdrawn row
+       with nothing recorded against it is hidden altogether; see isControlVisible(). */
+    var withdrawn = {};
+    (window.DISP_ISM_CONTROLS || []).forEach(function (c) { if (c.withdrawn) withdrawn[c.code] = true; });
+    S.controls.forEach(function (c) {
+      if (c.fw === 'dispirap' && withdrawn[c.id]) {
+        c.withdrawnIsm = true;
+        c.app = false;
+        if (!c.just) c.just = 'Withdrawn from the ISM in December 2026';
+      }
+    });
     S.controls.forEach(function (c) {
       var t = full[c.fw + '|' + c.id];
       if (t && c.t !== t && /\u2026$/.test(c.t || '') && t.indexOf(c.t.slice(0, -1)) === 0) c.t = t;

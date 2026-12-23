@@ -12165,7 +12165,7 @@
     } else if (kind === 'assets') {
       live = (rows || []).filter(function (a) { return a && a.status !== 'Retired' && a.status !== 'Missing' && a.status !== ASSET_NOT_IN_SCOPE; });
       add('noOwner', live.filter(noOwner), '1 asset without an owner', 'assets without an owner');
-      add('noClass', live.filter(function (a) { return !a.classification; }), '1 asset not classified', 'assets not classified');
+      add('noClass', live.filter(function (a) { return !a.classification; }), '1 asset with no classification', 'assets with no classification');
       add('notFound', live.filter(function (a) { return a.status === 'Not found in last sync'; }), '1 asset not found in the last sync', 'assets not found in the last sync');
       add('retiredGaps', (rows || []).filter(function (a) { return a && a.status === 'Retired' && retirementGaps(a).length; }), '1 retired asset with an incomplete disposal record', 'retired assets with incomplete disposal records');
     } else if (kind === 'legal') {
@@ -13945,6 +13945,7 @@
     var live = (assets || []).filter(function (a) { return a && a.status !== 'Retired' && a.status !== ASSET_NOT_IN_SCOPE; });
     var noOwner = live.filter(function (a) { return !String(a.owner || '').trim(); });
     var unclassified = live.filter(function (a) { return (a.type === 'Information' || a.type === 'Information location') && !a.classification; });
+    var unclassifiedAll = live.filter(function (a) { return !a.classification; });
     var info = live.filter(function (a) { return a.type === 'Information'; });
     var missing = live.filter(function (a) { return a.status === 'Not found in last sync'; });
     var days = typeof reviewDays === 'number' ? reviewDays : 365;
@@ -13955,7 +13956,7 @@
     var byType = {};
     live.forEach(function (a) { byType[a.type || 'Other'] = (byType[a.type || 'Other'] || 0) + 1; });
     return {
-      total: live.length, information: info.length, noOwner: noOwner.length, unclassified: unclassified.length,
+      total: live.length, information: info.length, noOwner: noOwner.length, unclassified: unclassified.length, unclassifiedAll: unclassifiedAll.length,
       missing: missing.length, unreviewed: stale.length, byType: byType,
       retired: (assets || []).filter(function (a) { return a && a.status === 'Retired'; }).length,
       notInScope: (assets || []).filter(function (a) { return a && a.status === ASSET_NOT_IN_SCOPE; }).length,
@@ -16504,7 +16505,7 @@
     var scopeGaps = is27 && scopeOk ? pimsScopeGaps(d.scopeStatement, d.piiRole) : [];
     if (!scopeOk) s1.push('the ' + mgmt + ' scope statement (scope & context questionnaire)');
     else if (scopeGaps.length) s1.push('a scope statement that states ' + scopeGaps.join(' and '));
-    check(1, mgmt + ' scope statement written', scopeOk && !scopeGaps.length, !scopeOk ? 'Answer the scope & context questionnaire' : scopeGaps.length ? 'It does not yet state ' + scopeGaps.join(' or ') : '', { action: 'App.orgProfileWizard', label: 'Answer it' });
+    check(1, mgmt + ' scope statement written', scopeOk && !scopeGaps.length, !scopeOk ? 'Answer the scope & context questionnaire' : scopeGaps.length ? 'It does not yet state ' + scopeGaps.join(' or ') : ((d.md || []).some(function (m) { return m.ref === '4.3' && m.status !== 'done'; }) ? 'Your answers are in. The ' + mgmt + ' scope document that records them is still to be generated and approved, and is listed below under mandatory documented information.' : ''), { action: 'App.orgProfileWizard', label: 'Answer it' });
     var docRows = (d.md || []).filter(function (m) { return /^\d/.test(m.ref) && m.status !== 'done'; });
     if (docRows.length) s1.push(docRows.length + ' Stage 1 checklist item(s): ' + docRows.map(function (m) { return m.ref + ' ' + m.item; }).join('; '));
     if ((d.md || []).length) check(1, 'Mandatory documented information in place', !docRows.length, docRows.length ? docRows.length + ' missing: ' + docRows.slice(0, 3).map(function (m) { return m.ref + ' ' + m.item; }).join('; ') + (docRows.length > 3 ? ' and more' : '') : '', { action: 'App.go', id: 'documents', label: 'Open documents' });
