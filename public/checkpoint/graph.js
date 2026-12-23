@@ -2165,13 +2165,12 @@ window.Graph = (function () {
 
     /* admin-mailbox and admin-inactive (1.299.0): Essential Eight strategy 5, privileged
        accounts. Only run for a tenant licensed for Essential Eight (opts.essential8), so
-       nobody else pays for the extra reads or sees a changed result; app.js forces the same
-       two checks to 'manual' for everyone else. Both use the directory role members already
+       nobody else pays for the extra reads or sees a changed result; everyone else
+       gets no result for them at all. Both use the directory role members already
        read above (active assignments only; PIM-eligible people who have not activated are
        not seen). */
     if (!(opts && opts.essential8)) {
-      set('admin-mailbox', 'manual', 'Measured when Essential Eight is licensed.');
-      set('admin-inactive', 'manual', 'Measured when Essential Eight is licensed.');
+      /* Writes nothing: a client without Essential Eight gets no extra rows in its saved scan. */
     } else {
       /* People only: not service principals or groups, and not the basic read-only/guest roles. */
       var adminMap = window.CheckpointLib.adminAccountsFrom(roleMembersByUser);

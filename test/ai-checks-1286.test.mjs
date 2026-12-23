@@ -71,8 +71,10 @@ describe('wiring', () => {
     assert.ok(defs.every((c) => c.requiresModule === 'iso42001' && c.tpl === null));
   });
   test('without the module both are Manual, and the AI incident category is offered only with it', () => {
-    assert.match(app, /out\['ai-supplier'\] = aiOn \? L\.aiSupplierCheckResult\(/);
-    assert.match(app, /out\['ai-incidents'\] = aiOn \? L\.aiIncidentCheckResult\(/);
+    /* 1.298.0: without the module the two newer checks write nothing at all (no extra rows in the saved scan), so ISO 27001-only clients see no change. */
+    assert.match(app, /out\['ai-supplier'\] = L\.aiSupplierCheckResult\(/);
+    assert.match(app, /out\['ai-incidents'\] = L\.aiIncidentCheckResult\(/);
+    assert.match(app, /\['ai-supplier', 'ai-incidents'\]\.forEach\(function \(k\) \{ delete S\.lastResults\[k\]/);
     assert.match(app, /if \(aiOn && incCat && /);
   });
 });

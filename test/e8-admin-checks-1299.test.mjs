@@ -107,10 +107,10 @@ describe('registration and gating', () => {
     assert.match(defs, /'admin-mailbox': \['A\.8\.2'\]/);
     assert.match(defs, /'admin-inactive': \['A\.5\.18'\]/);
   });
-  test('app.js tells the scan whether Essential Eight is licensed and forces Manual otherwise', () => {
+  test('app.js tells the scan whether Essential Eight is licensed and leaves no result otherwise (1.298.0)', () => {
     const app = readFileSync(new URL('../public/checkpoint/app.js', import.meta.url), 'utf8');
     assert.match(app, /runPostureChecks\(null, S\.settings, \{ essential8: !!\(S\.entitlements && S\.entitlements\.essential8\) \}\)/);
-    assert.match(app, /out\['admin-mailbox'\] = e8Off/);
+    assert.match(app, /\['admin-mailbox', 'admin-inactive'\]\.forEach\(function \(k\) \{ delete S\.lastResults\[k\]/);
   });
   test('control drawers hide the two checks from clients without Essential Eight', () => {
     const app = readFileSync(new URL('../public/checkpoint/app.js', import.meta.url), 'utf8');
@@ -118,7 +118,7 @@ describe('registration and gating', () => {
   });
   test('graph.js skips both reads unless Essential Eight is licensed', () => {
     const g = readFileSync(new URL('../public/checkpoint/graph.js', import.meta.url), 'utf8');
-    assert.match(g, /if \(!\(opts && opts\.essential8\)\) \{\s+set\('admin-mailbox', 'manual'/);
+    assert.match(g, /if \(!\(opts && opts\.essential8\)\) \{\s+\/\* Writes nothing/);
   });
 });
 

@@ -17574,21 +17574,25 @@ function showModal(opts) {
     var aiOn = !!(S.entitlements && S.entitlements.iso42001);
     var aiOff = { result: 'manual', note: 'Measured when the ISO 42001 module is licensed.' };
     out['ai-impact'] = aiOn ? L.aiImpactCheckResult(S.aiSystems || [], today, S.settings && S.settings.documentReviewMonths) : aiOff;
-    out['ai-supplier'] = aiOn ? L.aiSupplierCheckResult(S.aiSystems || [], S.vendors || [], today) : aiOff;
-    out['ai-incidents'] = aiOn ? L.aiIncidentCheckResult(S.incidents || [], S.aiSystems || []) : aiOff;
+    /* The two newer ISO 42001 checks write nothing at all without the module, so a
+       client without it gets no extra rows in its saved scan (1.298.0). */
+    if (aiOn) {
+      out['ai-supplier'] = L.aiSupplierCheckResult(S.aiSystems || [], S.vendors || [], today);
+      out['ai-incidents'] = L.aiIncidentCheckResult(S.incidents || [], S.aiSystems || []);
+    } else {
+      ['ai-supplier', 'ai-incidents'].forEach(function (k) { delete S.lastResults[k]; delete S.lastNotes[k]; });
+    }
     /* Offer the AI category on the incident form only to ISO 42001 tenants. */
     var incCat = document.getElementById('naIncCategory');
     if (aiOn && incCat && !Array.prototype.some.call(incCat.options, function (o) { return o.value === 'AI system'; })) {
       var aiOpt = document.createElement('option'); aiOpt.textContent = 'AI system'; incCat.insertBefore(aiOpt, incCat.options[incCat.options.length - 1]);
     }
-    /* The two Essential Eight administrator checks: 'manual' (outside the score) without the module. */
-    if (!(S.entitlements && S.entitlements.essential8)) {
-      var e8Off = { result: 'manual', note: 'Measured when Essential Eight is licensed.' };
-      out['admin-mailbox'] = e8Off;
-      out['admin-inactive'] = e8Off;
-    }
     if (!aiOn) out['ai-inventory'] = aiOff;
     else if (S.aiFound) out['ai-inventory'] = L.aiInventoryCheckResult(S.aiFound, S.aiSystems || [], window._aiDismissedThisSession);
+    /* No Essential Eight: the two administrator checks leave no result at all (1.298.0). */
+    if (!(S.entitlements && S.entitlements.essential8)) {
+      ['admin-mailbox', 'admin-inactive'].forEach(function (k) { delete S.lastResults[k]; delete S.lastNotes[k]; });
+    }
     Object.keys(out).forEach(function (k) {
       S.lastResults[k] = out[k].result;
       S.lastNotes[k] = out[k].note;
