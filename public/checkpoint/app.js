@@ -15623,7 +15623,7 @@ function showModal(opts) {
     if (!open) { el.innerHTML = '<div class="card e8-how" style="padding:14px 16px;margin:12px 0">' + head + '</div>'; return; }
     var steps = '<ol class="e8-how-steps">' +
       '<li><b>Pick your target</b><span>Target maturity ' + lvlSelect + '. The table shows each strategy\'s levels up to it, and readiness is measured against it.</span></li>' +
-      '<li><b>Scan suggests, you decide</b><span>A scan proposes a status for each level, up to ML' + target + ', that a check speaks to. Where a check covers only part of a level ("in part"), a pass suggests In progress, not Implemented. Confirm or dismiss each one above the table.</span></li>' +
+      '<li><b>Scan suggests, you decide</b><span>A scan proposes a status for each level, up to ML' + target + ', that a check speaks to. No scan can see everything a level asks for, so each check covers a level "in part": a pass suggests In progress, never Implemented, and the list below says what is left for you to confirm. Confirm or dismiss each one above the table.</span></li>' +
       '<li><b>Evidence proves it</b><span>A strategy is at ML2 only when ML1 and ML2 are both Implemented. Link evidence on each row; an auditor will ask for it.</span></li>' +
       '</ol>';
     var table = '<div class="e8-how-grid">' + rows.map(function (r) {
@@ -22328,6 +22328,8 @@ function showModal(opts) {
           var entry = byChild[childCode];
           var ctrl = S.controls.find(function (c) { return c.fw === 'essential8' && c.id === childCode; });
           if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          /* A partial pass never offers to lower a level a person has confirmed as Implemented. */
+          if (entry.partialPassOnly && ctrl.st === 'Implemented') return;
           S.e8Proposed.push({ checkLabel: entry.labels.join(' · '), code: childCode, from: ctrl.st, to: entry.st });
         });
       }
@@ -35567,6 +35569,10 @@ function showModal(opts) {
     S.controls.forEach(function (c) {
       var t = full[c.fw + '|' + c.id];
       if (t && c.t !== t && /\u2026$/.test(c.t || '') && t.indexOf(c.t.slice(0, -1)) === 0) c.t = t;
+      /* 1.294.0: the Essential Eight level wording was corrected against the ASD model. A tenant's stored row
+         keeps the title it was created with, so show the corrected wording (in memory only; the status,
+         owner and evidence on the row are untouched). */
+      else if (t && c.fw === 'essential8' && c.t !== t) c.t = t;
     });
   }
 

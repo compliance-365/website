@@ -12,6 +12,19 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.294.0',
+    date: '2026-12-23',
+    entries: [
+      'Essential Eight: a scan can no longer suggest that a maturity level is met. Every check now covers a level in part, so a pass suggests In progress and you confirm the rest. Before, passes on application control, macros, patching and MFA suggested Implemented, but none of those checks can see everything the level asks for (third-party services, user profile folders, scan frequency and so on).',
+      'Essential Eight: the global administrator count is no longer used as evidence for restricting administrative privileges, because it does not speak to any requirement in the maturity model.',
+      'Essential Eight: the unified audit log check now counts, in part, toward central logging of privileged activity and sign-ins (ML2).',
+      'Essential Eight: the requirement wording and guidance for every maturity level is checked against ASD\'s Essential Eight maturity model (November 2023) and corrected where it was out of date. Examples: patch scanning and timeframes, macro levels 2 and 3, application control rule validation (an ML2 requirement, not ML1), privileged access (12 months, 45 days) and MFA.',
+      'Essential Eight: levels you already hold show the corrected wording straight away. Their status, owner and evidence are not touched.',
+      'Essential Eight: tenants with Essential Eight on see a notice in Regulatory updates saying the wording changed and asking them to recheck levels marked Implemented. No status is changed for them.',
+      'Essential Eight: the "what the scan cannot see" list is rewritten against the maturity model for application control, administrative privileges and MFA.'
+    ]
+  },
+  {
     version: '1.291.0',
     date: '2026-12-23',
     entries: [

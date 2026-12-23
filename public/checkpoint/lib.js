@@ -5691,6 +5691,14 @@
      legal and regulatory requirements are kept up to date. Dates are
      ISO strings; effective is when an obligation starts applying. */
   var REG_UPDATES = [
+    { id: '2026-12-e8-wording', date: '2026-12-23', when: 'Changed 23 December 2026', source: 'Compliance365 (against the ASD model, November 2023)', title: 'Essential Eight: requirement wording corrected and scan suggestions are now partial',
+      url: 'https://www.cyber.gov.au/publication/essential-eight-maturity-model', frameworks: ['essential8'],
+      summary: 'The wording of each Essential Eight maturity level, and the guidance under it, has been checked against ASD\'s Essential Eight maturity model (November 2023) and corrected where it differed. Some requirements sit at a different level than before: for example annual validation of application control rules is an ML2 requirement, not ML1, and Win32 macro blocking is the ML2 macro requirement. Posture scan results now suggest In progress for a level, never Implemented, because no scan can see everything a level asks for. Your statuses, owners and evidence have not been changed.',
+      controls: {},
+      actions: [
+        { t: 'Read the corrected wording on each level you have marked Implemented, and confirm every requirement in it is met, with evidence' },
+        { t: 'Check any level where a scan suggestion was accepted before this change: the suggestion only covered part of the level' }
+      ] },
     { id: '2026-10-asd-essentials', date: '2026-10-15', when: 'Published 15 October 2026', source: 'ASD', title: 'ASD publishes the Essentials, the successor to the Essential Eight',
       url: 'https://www.cyber.gov.au/essentials', frameworks: ['essential8', 'asdessentials'],
       summary: 'ASD published the Essentials on 15 October 2026, with chapters for enterprise IT, cloud and operational technology. Both frameworks run in parallel until regulators change their requirements, and ASD has said existing Essential Eight work counts rather than resetting.',
@@ -15611,8 +15619,12 @@
       var m = /^(.*)-ML([123])$/.exec(code);
       var child = m ? code : code + '-ML' + tgt;
       if (m && Number(m[2]) > tgt) return;
-      var e = out[child] || (out[child] = { st: st, labels: [] });
+      var e = out[child] || (out[child] = { st: st, labels: [], partialPassOnly: true });
       if (RANK[st] < RANK[e.st]) e.st = st;
+      /* partialPassOnly: every check behind this suggestion only passed in part. That is not
+         evidence against a status the person has already confirmed, so the app does not offer
+         to lower an Implemented level on it. */
+      if (!(isPartial && r === 'pass')) e.partialPassOnly = false;
       var lbl = (labels && labels[checkId]) || checkId;
       if (e.labels.indexOf(lbl) === -1) e.labels.push(lbl);
     }
@@ -15631,13 +15643,13 @@
      pack's check -> [strategy] map (window.CHECK_E8); results is
      checkId -> 'pass'/'review'/'fail'/'manual'/null. */
   var E8_SCAN_LIMITS = {
-    'E8.1': { manualWhy: '', limits: 'Servers and devices not onboarded to Defender; whether the rule set is reviewed at least annually; whether execution events reach your central logging (ML2) and are analysed (ML3).' },
-    'E8.2': { manualWhy: '', limits: 'Applications on devices not onboarded to Defender; how often vulnerability scans run; the 48-hour window for extreme-risk patches (ML2). Without Defender advanced hunting, only a Secure Score proxy that does not separate applications from operating systems.' },
-    'E8.3': { manualWhy: '', limits: 'Whether each macro exception is justified and approved; trusted locations and signed-macro rules (ML2, ML3); whether macro events are logged.' },
+    'E8.1': { manualWhy: '', limits: 'Servers and devices not onboarded to Defender; whether the rules cover user profiles and temporary folders and every file type the model names (executables, libraries, scripts, installers, compiled HTML, HTML applications, control panel applets); whether the rule set is validated at least annually (ML2); whether allowed and blocked events reach your central logging (ML2).' },
+    'E8.2': { manualWhy: '', limits: 'Online services (which Defender does not scan); applications on devices not onboarded to Defender; how often scans run (daily for online services, weekly for office suites, browsers, email, PDF and security products); the 48-hour window for critical or exploited flaws in online services; removal of unsupported software. Without Defender advanced hunting, only a Secure Score proxy that does not separate applications from operating systems.' },
+    'E8.3': { manualWhy: '', limits: 'Whether each macro exception is justified and approved; whether macro antivirus scanning is on and users cannot change macro settings (ML1); the Win32 API block (ML2); sandbox, Trusted Location and signed-macro rules (ML3).' },
     'E8.4': { manualWhy: 'Needs Defender advanced hunting (Defender for Endpoint Plan 2 or Defender Vulnerability Management) to read attack surface reduction rule state; without it there is no reliable live signal.', limits: 'Browser settings at ML1 (Java, web ads, Internet Explorer 11, users unable to change them); further browser hardening; PowerShell constrained language and logging (ML3). Attach the Intune profile or Group Policy export as evidence.' },
-    'E8.5': { manualWhy: '', limits: 'How admin access requests are approved and revalidated; whether privileged accounts are barred from email and web browsing; separate admin workstations; privileged access logging (ML2).' },
-    'E8.6': { manualWhy: '', limits: 'Servers, network devices and anything not onboarded to Defender; drivers and firmware; how often scans run; the 48-hour window for extreme-risk patches (ML2).' },
-    'E8.7': { manualWhy: '', limits: 'Online services and remote access that do not sign in through Entra (third-party portals, VPNs); whether MFA events are logged (ML2).' },
+    'E8.5': { manualWhy: '', limits: 'Whether privileged access requests are validated when first made; whether admins use separate accounts that are barred from email and web browsing; separate admin and everyday environments (ML1); revalidation after 12 months and disabling after 45 days without use (ML2). The number of global administrators is shown on the Scan page but is not counted as evidence for any level.' },
+    'E8.6': { manualWhy: '', limits: 'Servers, network devices and anything not onboarded to Defender; how often scans run (daily for internet-facing systems); the 48-hour window for critical or exploited flaws on internet-facing systems; replacement of unsupported operating systems; drivers and firmware (ML3).' },
+    'E8.7': { manualWhy: '', limits: 'Third-party and customer-facing services and remote access that do not sign in through Entra (portals, VPNs); phishing-resistant MFA for everyone who needs it (ML2); whether sign-in events are protected from change and analysed (ML2).' },
     'E8.8': { manualWhy: 'Microsoft 365 exposes no live signal for backup coverage, retention or restore testing.', limits: 'All of it: what is backed up and how often, retention, restore tests, and who can reach or delete the backups. Attach the backup report and the last restore test record.' }
   };
   function e8Automation(strategies, checkE8, checkDefs, results, partial) {

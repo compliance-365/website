@@ -72,7 +72,7 @@ What's actually inside
   </table>
 </div>
 
-<p style="margin-top:16px">Nine frameworks are cross-mapped so the same piece of evidence — an MFA enforcement screenshot, a signed policy — satisfies every framework it's relevant to, once: ISO 27001, SOC 2, Essential Eight, ISO 42001, ISO 27701, DISP/IRAP, IS18 (QGEA), RFFR and NIST CSF.</p>
+<p style="margin-top:16px">Nine frameworks are cross-mapped (ISO 27001, SOC 2, Essential Eight, ISO 42001, ISO 27701, DISP/IRAP, IS18 (QGEA), RFFR and NIST CSF) so the same piece of evidence — an MFA enforcement screenshot, a signed policy — can be shown against every framework it's relevant to, once. Each framework still sets its own requirements, so one piece of evidence does not meet a requirement on its own.</p>
 
 <hr style="margin:36px 0;border:0;border-top:1px solid #DDD8CF" />
 
