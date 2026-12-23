@@ -12,6 +12,18 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.304.0',
+    date: '2026-12-23',
+    entries: [
+      'New screen, Audit ready?, under Audits & reviews. For each framework you hold it shows what the audit, assessment or review ends in, what it will ask for, what is done, what is missing and who has the work. ISO standards lead to a certificate, SOC 2 to an auditor\u2019s report, Essential Eight, DISP and IRAP to an assessment with no pass mark, and CPS 234 and the Privacy Act to a regulator\u2019s review.',
+      'It reads the same records as the Statement of Applicability and the certification checks, so its numbers match theirs. It never says you are ready while anything an assessor would stop on is open, and it says plainly that it cannot judge whether your evidence would satisfy the auditor. Evidence that is a draft nobody has approved does not count as evidence.',
+      'Road to certification: when steps show as late because the plan started long ago, "Re-plan from today" dates the remaining steps from today. It never moves your set-up date, a booked audit or the calendar, a Stage 1 target that has already passed is cleared, and the change is recorded in the audit log.',
+      'The "Next step" bar is now one short line on most screens; click it to open it. Start here and the Dashboard still show the next step in full.',
+      'Generating a policy now tells you first how many controls it will link the draft to and move to In progress, and asks you to confirm. What it does is unchanged.',
+      'One word for one idea: a control with the status Implemented is now called "Implemented" everywhere on the Dashboard and in the registers, instead of sometimes "in place". The public Trust Center keeps its own wording. Stored statuses and exports are unchanged.'
+    ]
+  },
+  {
     version: '1.302.0',
     date: '2026-12-23',
     entries: [

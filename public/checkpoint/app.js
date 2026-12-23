@@ -1089,7 +1089,7 @@ function showModal(opts) {
     /* bulk equivalents of the per-row actions above — same writes, same
        gating, so a Viewer can't reach them either */
     'editTrainingProfile', 'recordToolboxTalk', 'assignRefresher',
-    'setAiAdditionalControls', 'setupSecurityReview', 'sendNextSecReviewInvite', 'markSecReviewBooked', 'srSuggestOutcome', 'srPasteRecap', 'prepareSecurityReview', 'sendSecurityReview', 'recordSecurityReview', 'srRiskDecision', 'treatSupplierGaps', 'linkIncidentRisk', 'saveSecurityReviewMinutes', 'sendSecurityReviewMinutes', 'srMoveItem', 'srSkipItem', 'srRestoreItems', 'srAddItem', 'srAddDecision', 'srEscalate', 'fileSecYear', 'setMyNotifyPref', 'securityReviewWalkthrough', 'planRiskAudits', 'acceptVendorRenewal', 'sendChairSummary', 'sendPolicyForAck', 'fileWhoDoes', 'assessThreat', 'fileThreatIntel', 'agreeRiskAppetite', 'setStage1Target', 'topMgmtInterview', 'markClauseImplemented', 'backupNow', 'setBackupEnabled', 'setAckChase', 'setPremises', 'applyExclusionSuggestion', 'dismissExclusionSuggestion', 'retireAsset', 'keepAsset', 'restoreAsset', 'handOver', 'registerReviewKeep', 'registerReviewChange', 'registerReviewRetire', 'checkEvidence', 'runMockAudit', 'requestApproval', 'approveRequested', 'addAuditRequest', 'answerAuditRequest', 'closeAuditRequest', 'draftNdbNotice', 'requestReview', 'reviewRequested', 'recordDocReview', 'setDocReviewLevel', 'toggleRiskAcceptSecond', 'requestRiskAcceptance', 'acceptRequestedRisk', 'setActionField', 'applyTicketSync', 'linkTicket', 'matchOwners', 'reviewNoChange', 'discoverVendors', 'addDiscoveredVendor', 'dismissVendorCandidate', 'vendorTierChanged', 'approveAllProposed', 'approveCriticalProposed', 'dismissGroup', 'groupExistingRisks', 'dismissAllProposed', 'confirmAllSuggestions', 'dismissAllSuggestions',
+    'setAiAdditionalControls', 'setupSecurityReview', 'sendNextSecReviewInvite', 'markSecReviewBooked', 'srSuggestOutcome', 'srPasteRecap', 'prepareSecurityReview', 'sendSecurityReview', 'recordSecurityReview', 'srRiskDecision', 'treatSupplierGaps', 'linkIncidentRisk', 'saveSecurityReviewMinutes', 'sendSecurityReviewMinutes', 'srMoveItem', 'srSkipItem', 'srRestoreItems', 'srAddItem', 'srAddDecision', 'srEscalate', 'fileSecYear', 'setMyNotifyPref', 'securityReviewWalkthrough', 'planRiskAudits', 'acceptVendorRenewal', 'sendChairSummary', 'sendPolicyForAck', 'fileWhoDoes', 'assessThreat', 'fileThreatIntel', 'agreeRiskAppetite', 'setStage1Target', 'replanFromToday', 'topMgmtInterview', 'markClauseImplemented', 'backupNow', 'setBackupEnabled', 'setAckChase', 'setPremises', 'applyExclusionSuggestion', 'dismissExclusionSuggestion', 'retireAsset', 'keepAsset', 'restoreAsset', 'handOver', 'registerReviewKeep', 'registerReviewChange', 'registerReviewRetire', 'checkEvidence', 'runMockAudit', 'requestApproval', 'approveRequested', 'addAuditRequest', 'answerAuditRequest', 'closeAuditRequest', 'draftNdbNotice', 'requestReview', 'reviewRequested', 'recordDocReview', 'setDocReviewLevel', 'toggleRiskAcceptSecond', 'requestRiskAcceptance', 'acceptRequestedRisk', 'setActionField', 'applyTicketSync', 'linkTicket', 'matchOwners', 'reviewNoChange', 'discoverVendors', 'addDiscoveredVendor', 'dismissVendorCandidate', 'vendorTierChanged', 'approveAllProposed', 'approveCriticalProposed', 'dismissGroup', 'groupExistingRisks', 'dismissAllProposed', 'confirmAllSuggestions', 'dismissAllSuggestions',
     'reset', 'rerunSetup',
     'setReportClassification', 'setDocGuidanceNotes', 'uploadClientLogo', 'clearClientLogo',
     'aiSaveConfig', 'addManualRisk',
@@ -6404,6 +6404,24 @@ function showModal(opts) {
      "Not started" default moves to "In progress". Never "Implemented":
      for a control, a written policy is usually necessary but not
      sufficient, so that stays the practitioner's call at approval. */
+  /* What saving a generated draft will change, worked out the same way linkTemplateControls() and
+     applyClauseDocumentUpdates() will do it, so the message matches what happens. */
+  function generateEffect(t, filename) {
+    var ex = (window._docs || []).find(function (x) { return x.name === filename; });
+    var url = ex && ex.url ? ex.url : '';
+    var linked = 0, bumped = 0, clauses = 0;
+    templateControlsPresent(t.controls).forEach(function (c) {
+      if (c.evidenceUrl && c.evidenceUrl !== url) return;
+      if (!c.evidenceUrl) linked++;
+      if (c.st === 'Not started') bumped++;
+    });
+    var mapping = (window.CLAUSE_DOCUMENT_MAP || {})[t.id];
+    if (mapping) { try { clauses = window.CheckpointLib.clauseUpdatesForDocument(mapping, S.clauses, url || 'https://pending.invalid/draft', 'generated').length; } catch (e) { clauses = 0; } }
+    var lines = [];
+    if (linked || bumped) lines.push('Saving it will link the draft as evidence on ' + linked + ' control' + (linked === 1 ? '' : 's') + (bumped ? ' and move ' + bumped + ' control' + (bumped === 1 ? '' : 's') + ' from Not started to In progress' : '') + '.');
+    if (clauses) lines.push('It will also update ' + clauses + ' management system clause' + (clauses === 1 ? '' : 's') + '.');
+    return { linked: linked, bumped: bumped, clauses: clauses, lines: lines };
+  }
   function linkTemplateControls(t, docUrl) {
     if (!docUrl) return '';
     var linked = 0, bumped = 0;
@@ -7386,6 +7404,83 @@ function showModal(opts) {
     return '<span class="chip ' + cls + '">' + CERT_STATE_LABEL[m.state] + '</span>';
   }
 
+  /* ===== Audit ready? (1.304.0) =====
+     One screen per framework: what the audit will ask for, what is done,
+     what is missing and who owns it. Built by CheckpointLib.auditReadiness
+     from the same rows, plan and booking checks the other screens use. */
+  function auditReadyData(fw) {
+    var L = window.CheckpointLib, today = L.todayStr();
+    var isIso = fw === 'iso27001' || fw === 'iso27701' || fw === 'iso42001';
+    var draftUrls = {};
+    (window._docs || []).forEach(function (x) { if (x && x.url && docStatusOf(x) === 'Draft') draftUrls[x.url] = true; });
+    var rows = frameworkVisibleRows(fw).map(function (c) { return c.evidenceUrl && draftUrls[c.evidenceUrl] ? Object.assign({}, c, { evidenceIsDraft: true }) : c; });
+    var d = { fw: fw, today: today, rows: rows, plan: annexPlanFor(fw),
+      risks: S.risks || [], actions: S.actions || [],
+      audits: (S.audits || []).filter(function (a) { return (a.fw || 'iso27001') === fw; }),
+      evidenceIssues: evidenceCheckState() ? (evidenceCheckState().issues || []).length : undefined };
+    if (isIso) {
+      d.gate = bookingReadinessFor(fw);
+      var rec = certRecords()[fw];
+      if (rec && rec.issued) { var cyc = L.certificationCycle(rec, today); d.cert = { issued: rec.issued, next: cyc.next || null, expires: cyc.expires }; }
+    }
+    if (fw === 'soc2') { var sp = soc2PackData(); d.soc2 = { status: sp.status, periodSet: !!(S.settings && S.settings.soc2ObservationStart) }; }
+    if (fw === 'essential8') {
+      var byCode = {};
+      (S.controls || []).forEach(function (c) { if (c.fw === 'essential8') byCode[c.id] = c; });
+      d.e8 = { target: e8Lvl(S.settings && S.settings.e8TargetLevel), strategies: ((window.FRAMEWORKS.essential8 || {}).controls || []).filter(function (c) { return !c.lvl; })
+        .slice().sort(function (a, b) { return parseInt(a.code.split('.')[1], 10) - parseInt(b.code.split('.')[1], 10); })
+        .map(function (c) { return { code: c.code, title: c.t || c.title || c.code, assessed: e8AssessedMaturity(c.code, byCode) }; }) };
+    }
+    return d;
+  }
+  function auditReadyFor(fw) { return window.CheckpointLib.auditReadiness(auditReadyData(fw)); }
+  function renderAuditReady() {
+    var el = document.getElementById('auditReadyBody');
+    if (!el) return;
+    var fws = entitledFrameworks();
+    if (!fws.length) { el.innerHTML = '<div class="card"><p class="src" style="margin:0">No framework is switched on for this organisation yet.</p></div>'; return; }
+    if (fws.indexOf(window._arFw) === -1) window._arFw = fws.indexOf('iso27001') !== -1 ? 'iso27001' : fws[0];
+    var fw = window._arFw, ro = !!READONLY;
+    var all = {};
+    fws.forEach(function (f) { try { all[f] = auditReadyFor(f); } catch (e) { warn(e); } });
+    var r = all[fw];
+    if (!r) { el.innerHTML = ''; return; }
+    var CHIP = { none: 'st-Notstarted', early: 'st-Open', building: 'st-Intreatment', close: 'st-Inprogress', clear: 'st-Implemented' };
+    var tabs = '<div class="ar-tabs" role="tablist">' + fws.map(function (f) {
+      var x = all[f];
+      return '<button type="button" role="tab" class="btn ' + (f === fw ? '' : 'ghost ') + 'sm" aria-selected="' + (f === fw ? 'true' : 'false') + '" data-action="App.setAuditReadyFw" data-id="' + esc(f) + '">' + esc(fwName(f)) + (x ? ' <span class="src" style="color:inherit;opacity:.8">' + x.pct + '%</span>' : '') + '</button>';
+    }).join('') + '</div>';
+    var ctlLine = r.implemented + ' of ' + r.applicable + ' applicable controls Implemented, ' + r.withEvidence + ' with evidence linked' + (r.draftEvidence ? ' (' + r.draftEvidence + ' to a draft nobody has approved)' : '');
+    var head = '<div class="card ar-head" style="padding:16px 18px">' +
+      '<div style="display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap;align-items:flex-start">' +
+      '<div style="flex:1 1 320px"><h3 style="margin:0 0 4px">' + esc(fwName(fw)) + ' <span class="chip ' + CHIP[r.state] + '">' + esc(r.stateWord) + '</span></h3>' +
+      '<p style="margin:0 0 6px"><b>This ends in:</b> ' + esc(r.ends) + '</p>' +
+      '<p class="src" style="margin:0">' + esc(r.decides) + '</p></div>' +
+      '<div style="flex:0 0 auto;text-align:right"><div style="font-size:34px;font-weight:700;line-height:1">' + r.pct + '<small>%</small></div><div class="src">controls Implemented</div>' +
+      '<div class="src" style="margin-top:4px">' + r.checksDone + ' of ' + r.checksTotal + ' checks pass</div></div></div>' +
+      '<p class="src" style="margin:10px 0 0">' + esc(ctlLine) + (r.blockers.length ? '. ' + r.blockers.length + ' thing' + (r.blockers.length === 1 ? '' : 's') + ' an assessor would stop on.' : '.') + '</p>' +
+      '<p class="src" style="margin:6px 0 0"><i>' + esc(r.caveat) + '</i></p></div>';
+    var rowHtml = function (c) {
+      var st = c.state === 'done' ? 'ok' : c.state === 'open' ? 'no' : 'warn';
+      return '<li class="gate-' + st + '"><span class="gate-ic" aria-hidden="true">' + (c.state === 'done' ? icon('check') : c.state === 'open' ? '✕' : '!') + '</span>' +
+        '<div class="gate-t"><span>' + esc(c.label) + '<span class="sr-only">: ' + (c.state === 'done' ? 'done' : c.state === 'open' ? 'not done' : 'advice') + '</span></span>' + (c.detail ? '<span class="src">' + esc(c.detail) + '</span>' : '') + '</div>' +
+        (c.fix && !ro ? '<button class="btn ghost sm" data-action="' + esc(c.fix.action) + '"' + (c.fix.id ? ' data-id="' + esc(c.fix.id) + '"' : '') + '>' + esc(c.fix.label) + '</button>' : '') + '</li>';
+    };
+    var next = r.next.length ? '<div class="card" style="padding:14px 16px;margin-top:12px"><h3 style="margin:0 0 6px">What to do first</h3><ul class="gate-list">' + r.next.map(rowHtml).join('') + '</ul></div>' : '';
+    var secs = r.sections.map(function (s) {
+      var done = s.items.filter(function (i) { return i.state === 'done'; }).length;
+      return '<div class="card" style="padding:14px 16px;margin-top:12px"><h3 style="margin:0 0 2px">' + esc(s.title) + ' <span class="src">' + done + ' of ' + s.items.length + '</span></h3>' +
+        (s.note ? '<p class="src" style="margin:0 0 6px">' + esc(s.note) + '</p>' : '') + '<ul class="gate-list">' + s.items.map(rowHtml).join('') + '</ul></div>';
+    }).join('');
+    var owners = r.owners.length ? '<div class="card" style="padding:14px 16px;margin-top:12px"><h3 style="margin:0 0 6px">Who has work open</h3><table class="tbl"><thead><tr><th>Owner</th><th>Controls with a next step</th><th></th></tr></thead><tbody>' +
+      r.owners.map(function (o) { return '<tr><td>' + esc(o.owner) + '</td><td>' + o.n + '</td><td class="src">' + esc(o.ids.join(', ') + (o.n > o.ids.length ? ' and ' + (o.n - o.ids.length) + ' more' : '')) + '</td></tr>'; }).join('') +
+      '</tbody></table></div>' : '';
+    var links = '<p style="margin:14px 0 0;display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost sm" data-action="App.goSoaFw" data-id="' + esc(fw) + '">Open the register</button>' +
+      '<button class="btn ghost sm" data-action="App.go" data-id="reports">Audit reports</button>' +
+      (fw === 'iso27001' || fw === 'iso27701' || fw === 'iso42001' ? '<button class="btn ghost sm" data-action="App.go" data-id="certification">Certification</button>' : '') + '</p>';
+    el.innerHTML = tabs + head + next + secs + owners + links;
+  }
+
   function renderCertification() {
     renderMockAudit();
     var wrap = document.getElementById('certCards');
@@ -7560,10 +7655,19 @@ function showModal(opts) {
     (S.calendar || []).forEach(function (c) { if (/cert:iso27001:stage1/.test(c.notes || '') && c.nextDue && window.CheckpointLib.calendarItemLive(c)) booked = String(c.nextDue).slice(0, 10); });
     return booked;
   }
+  /* The day the dated plan counts from when someone re-planned from today (1.304.0); empty otherwise,
+     so the plan counts from the set-up date as before. */
+  function planStartDate() {
+    var v = (S.settings && S.settings.planStartDate) || '';
+    return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
+  }
+  function certPlanIsLate() {
+    try { var cp = certPlan(); return cp.ms.milestones.some(function (m) { return m.lateDays > 0; }) || (cp.ms.target && cp.ms.daysToTarget < 0); } catch (e) { return false; }
+  }
   function certPlan(steps) {
     var today = window.CheckpointLib.todayStr();
     steps = steps || gettingStartedSteps();
-    var start = (S.settings && S.settings.onboardedDate) || ((S.scans || [])[0] || {}).date || today;
+    var start = planStartDate() || (S.settings && S.settings.onboardedDate) || ((S.scans || [])[0] || {}).date || today;
     var plan = window.CheckpointLib.onboardingSchedule(steps, String(start).slice(0, 10), today, stage1Target());
     return { steps: steps, plan: plan, ms: window.CheckpointLib.certificationMilestones(plan, today) };
   }
@@ -7693,7 +7797,7 @@ function showModal(opts) {
     var readyBy = plan.target || plan.steps[plan.steps.length - 1].target;
     var lateMs = ms.milestones.filter(function (m) { return m.lateDays > 0; });
     var msHtml = '<div class="gs-ms"><div class="gs-ms-head"><b>' + (plan.target ? 'Working back from Stage 1 on ' + fmtDate(plan.target) : 'No Stage 1 target date yet: the plan assumes about 90 days') + '</b>' +
-      (READONLY ? '' : '<button class="btn ghost sm" data-action="App.setStage1Target">' + (plan.target ? 'Change the date' : 'Set a target date') + '</button>') + '</div>' +
+      (READONLY ? '' : '<span style="display:inline-flex;gap:6px;flex-wrap:wrap"><button class="btn ghost sm" data-action="App.setStage1Target">' + (plan.target ? 'Change the date' : 'Set a target date') + '</button>' + (lateMs.length || ms.warnings.some(function (w) { return /passed/.test(w); }) ? '<button class="btn sm" data-action="App.replanFromToday">Re-plan from today</button>' : '') + '</span>') + '</div>' +
       ms.warnings.map(function (w) { return '<p class="src gs-ms-warn">' + esc(w) + '</p>'; }).join('') +
       '<ol class="gs-ms-list">' + ms.milestones.map(function (m) {
         var st = m.done ? 'done' : m.lateDays ? 'late' : 'open';
@@ -8156,7 +8260,7 @@ function showModal(opts) {
     var parts = L.readinessParts(frameworkAppRows(fw));
     var C = 2 * Math.PI * 34;
     var arcs = L.ringArcs([{ key: 'inPlace', pct: parts.pct.inPlace }, { key: 'inProgress', pct: parts.pct.inProgress }], C);
-    var ring = '<svg class="cc-ring" viewBox="0 0 84 84" role="img" aria-label="' + esc(fwName(fw)) + ': ' + parts.pct.inPlace + '% of controls in place">' +
+    var ring = '<svg class="cc-ring" viewBox="0 0 84 84" role="img" aria-label="' + esc(fwName(fw)) + ': ' + parts.pct.inPlace + '% of controls Implemented">' +
       '<circle cx="42" cy="42" r="34" fill="none" class="cc-ring-track" stroke-width="9"/>' +
       arcs.map(function (a) { return a.dash ? '<circle cx="42" cy="42" r="34" fill="none" class="cc-arc-' + a.key + '" stroke-width="9" stroke-dasharray="' + a.dash + ' ' + (C - a.dash).toFixed(2) + '" stroke-dashoffset="' + a.offset + '" transform="rotate(-90 42 42)"/>' : ''; }).join('') +
       '<text x="42" y="47" text-anchor="middle" class="cc-ring-num">' + parts.pct.inPlace + '%</text></svg>';
@@ -8167,9 +8271,9 @@ function showModal(opts) {
       ent.forEach(function (f) { stats[f] = { pct: L.readinessPct(frameworkAppRows(f)) }; });
       others = L.pursuedFrameworks(ent, stats, targets).filter(function (f) { return f !== fw; }).slice(0, 3).map(function (f) { return { fw: f, pct: stats[f].pct }; });
     } catch (e) { warn(e); }
-    var card1 = '<button type="button" class="card cc-card" data-action="App.goSoaFw" data-id="' + esc(fw) + '"><h3>Controls in place</h3>' +
+    var card1 = '<button type="button" class="card cc-card" data-action="App.goSoaFw" data-id="' + esc(fw) + '"><h3>Controls Implemented</h3>' +
       '<div class="cc-ring-row">' + ring + '<div class="cc-legend">' +
-      '<div><i class="cc-key cc-key-inPlace"></i>' + parts.inPlace + ' in place</div>' +
+      '<div><i class="cc-key cc-key-inPlace"></i>' + parts.inPlace + ' Implemented</div>' +
       '<div><i class="cc-key cc-key-inProgress"></i>' + parts.inProgress + ' in progress</div>' +
       '<div><i class="cc-key cc-key-notStarted"></i>' + parts.notStarted + ' not started</div>' +
       '<div class="src">' + esc(fwName(fw)) + ', ' + parts.total + ' applicable</div></div></div>' +
@@ -8258,7 +8362,7 @@ function showModal(opts) {
     }).join('') + '</ol>';
     var btn = road.mode === 'certified'
       ? '<button class="btn ghost sm" data-action="App.go" data-id="certification">Open certification</button>'
-      : '<button class="btn ghost sm" data-action="App.openBuild">Open the plan</button>';
+      : '<button class="btn ghost sm" data-action="App.openBuild">Open the plan</button>' + (!READONLY && road.points.some(function (p) { return p.state === 'late'; }) ? ' <button class="btn sm" data-action="App.replanFromToday">Re-plan from today</button>' : '');
     return '<div class="card cc-card cc-wide cr-card"><h3>' + esc(title) + ' <span class="src">' + esc(road.line) + '</span></h3>' + track + list + '<div>' + btn + '</div></div>';
   }
 
@@ -8281,7 +8385,7 @@ function showModal(opts) {
       return '<button class="dh-tile" data-action="' + action + '"' + (id ? ' data-id="' + id + '"' : '') + '><b' + (tone ? ' style="color:' + tone + '"' : '') + '>' + value + '</b><span>' + esc(label) + '</span><span class="src">' + esc(sub) + '</span></button>';
     };
     el.innerHTML =
-      tile(ready == null ? '—' : ready + '<small>%</small>', 'Ready for ' + (fw ? fwName(fw) : 'certification'), 'Controls in place', '', 'App.goSoaFw', fw || '') +
+      tile(ready == null ? '—' : ready + '<small>%</small>', 'Ready for ' + (fw ? fwName(fw) : 'certification'), 'Controls Implemented', '', 'App.goSoaFw', fw || '') +
       tile(health ? health.score + '<small>/100</small>' : '—', 'Security programme health', health && health.factors[0] ? health.factors[0].label : 'Nothing is overdue', health ? (health.band === 'good' ? 'var(--pass)' : health.band === 'watch' ? 'var(--warn)' : 'var(--fail)') : '', 'App.go', 'clauses') +
       tile(na ? L.daysBetweenDateStr(today, na.date) + '<small> days</small>' : '—', 'Next audit', na ? na.label + ', ' + fmtDate(na.date) : 'None booked', '', 'App.go', 'audits') +
       tile(String(mine), 'Waiting on you', mine ? 'In My tasks' : 'Nothing assigned to you', mine ? 'var(--warn)' : '', 'App.go', 'mytasks');
@@ -8580,10 +8684,19 @@ function showModal(opts) {
     var it = h.next;
     var a = BUILD_ITEM_ACTIONS[it.id] || PATH_STEP_ACTIONS[it.id] || {};
     var here = !a.action && a.view === v;
+    /* 1.304.0: collapsed to one line on every screen but Start here and the Dashboard (which show the
+       next step in full); one click opens it, and it stays open for the rest of the visit. */
+    if (!window._nsbOpen) {
+      bar.classList.add('nsb-collapsed');
+      bar.innerHTML = '<button type="button" class="lnk nsb-toggle" data-action="App.toggleNextStepBar" aria-expanded="false" title="' + esc(it.label) + '"><span class="nsb-k">Next step · ' + h.n + ' of ' + h.of + '</span> <span aria-hidden="true">\u25B8</span></button>';
+      return;
+    }
+    bar.classList.remove('nsb-collapsed');
     bar.innerHTML = '<span class="nsb-k">Next step · ' + h.n + ' of ' + h.of + '</span>' +
       '<span class="nsb-t">' + esc(it.label) + (here ? ' <span class="src">You are in the right place for this.</span>' : '') + '</span>' +
       '<span class="nsb-b">' + (here ? '' : buildItemButton(it, true)) +
       '<button class="lnk" data-action="App.go" data-id="start">Start here</button>' +
+      '<button class="lnk src" data-action="App.toggleNextStepBar" aria-label="Collapse the Next step bar">Collapse</button>' +
       '<button class="lnk src" data-action="App.hideNextStep" aria-label="Hide the Next step bar">Hide</button></span>';
   }
 
@@ -20918,18 +21031,18 @@ function showModal(opts) {
       var head = '<div class="fp-head"><div><b>' + esc(t.name) + '</b><span class="fw-admin-tag">' + esc(t.tag) + '</span></div>' + toggle(t) + '</div>';
       if (t.on) {
         return '<div class="fp-tile fp-on' + (p.closest && p.closest.fw === t.fw ? ' fp-best' : '') + '">' + head +
-          '<div class="fp-body">' + fwRingSvg(t.pct, t.pctProgress, t.name + ': ' + t.pct + '% of applicable controls in place') +
-          '<div class="fp-stats"><div><i class="cc-key cc-key-inPlace"></i>' + t.done + ' in place</div><div><i class="cc-key cc-key-inProgress"></i>' + t.progress + ' in progress</div><div><i class="cc-key cc-key-notStarted"></i>' + t.todo + ' not started</div><div class="src">' + t.applicable + ' applicable</div></div></div>' +
+          '<div class="fp-body">' + fwRingSvg(t.pct, t.pctProgress, t.name + ': ' + t.pct + '% of applicable controls Implemented') +
+          '<div class="fp-stats"><div><i class="cc-key cc-key-inPlace"></i>' + t.done + ' Implemented</div><div><i class="cc-key cc-key-inProgress"></i>' + t.progress + ' in progress</div><div><i class="cc-key cc-key-notStarted"></i>' + t.todo + ' not started</div><div class="src">' + t.applicable + ' applicable</div></div></div>' +
           '<button class="btn ghost sm" data-action="App.goSoaFw" data-id="' + esc(t.fw) + '">Open its controls</button></div>';
       }
       return '<div class="fp-tile fp-off' + (p.nextBest && p.nextBest.fw === t.fw ? ' fp-next' : '') + '">' + head +
         (t.covered && t.headStart !== null ? '<p class="fp-hs"><b>' + t.headStart + '%</b> head start</p><span class="cm-bar fp-hsbar"><i style="width:' + t.headStart + '%"></i></span>' +
-          '<p class="src">' + t.covered + ' of its ' + t.total + ' controls are already covered by controls you have in place.</p>'
-          : t.covered ? '<p class="fp-hs"><b>' + t.covered + '</b> controls covered</p><p class="src">Controls you have in place already map to ' + t.covered + ' of its controls.</p>'
+          '<p class="src">' + t.covered + ' of its ' + t.total + ' controls are already covered by controls you have already Implemented.</p>'
+          : t.covered ? '<p class="fp-hs"><b>' + t.covered + '</b> controls covered</p><p class="src">Controls you have already Implemented map to ' + t.covered + ' of its controls.</p>'
           : '<p class="src">' + (t.total ? t.total + ' controls. ' : '') + 'No cross-mapped work yet.</p>') + '</div>';
     };
     el.innerHTML = '<p class="cm-line">' + esc(p.line) + '</p>' +
-      '<div class="fp-legend cm-legend"><span><i class="cc-key cc-key-inPlace"></i>In place</span><span><i class="cc-key cc-key-inProgress"></i>In progress</span><span><i class="cc-key cc-key-notStarted"></i>Not started</span></div>' +
+      '<div class="fp-legend cm-legend"><span><i class="cc-key cc-key-inPlace"></i>Implemented</span><span><i class="cc-key cc-key-inProgress"></i>In progress</span><span><i class="cc-key cc-key-notStarted"></i>Not started</span></div>' +
       '<div class="fp-grid">' + onTiles.map(tile).join('') + '</div>' +
       (offTiles.length ? '<h4 class="fp-sub">Not switched on</h4><p class="src" style="margin:0 0 10px">The head start is the share of a framework’s controls that your controls already in place map to. ' + (demo ? 'Switch one on to add its controls.' : 'Ask Compliance365 to add one to your licence.') + '</p><div class="fp-grid">' + offTiles.map(tile).join('') + '</div>' : '');
   }
@@ -21449,6 +21562,7 @@ function showModal(opts) {
     attestations: renderAttestations,
     training: renderTraining,
     certification: renderCertification,
+    auditready: renderAuditReady,
     audits: renderAudits,
     reviews: renderReviews,
     objectives: renderObjectives,
@@ -22044,6 +22158,7 @@ function showModal(opts) {
       applyGuidedNav(); renderNextStepBar(); renderFrameworksAdmin();
       toast(on ? 'Guided mode on: Start here, the Next step bar and the shorter menu.' : 'Guided mode off.');
     },
+    toggleNextStepBar: function () { window._nsbOpen = !window._nsbOpen; renderNextStepBar(); },
     hideNextStep: function () {
       try { localStorage.setItem(NEXT_STEP_HIDE_KEY, '1'); } catch (e) { /* private browsing: hidden for this page only */ }
       document.querySelectorAll('.next-step-bar').forEach(function (x) { x.remove(); });
@@ -24051,6 +24166,7 @@ function showModal(opts) {
        visible view. */
     goRisksSeverity: function (sev) { window._riskF = sev; window._riskCellFilter = null; renderRisks(); App.go('risks'); },
     goActionsFilter: function (f) { window._actF = f; window._actTypeF = 'All'; renderActions(); App.go('actions'); },
+    setAuditReadyFw: function (fw) { window._arFw = fw; renderAuditReady(); },
     goSoaFw: function (fw) { window._soaFw = fw; window._soaCat = 'All'; renderSoa(); App.go('soa'); },
     filterActType: function (t) { window._actTypeF = t; renderActions(); },
     filterVendorCrit: function (f) { window._vendorCritF = f; renderVendors(); },
@@ -28249,6 +28365,26 @@ function showModal(opts) {
       try { localStorage.setItem(welcomeSeenKey(), window.CheckpointLib.todayStr()); } catch (e) { /* remembered for this visit only */ }
     },
     /* The Stage 1 date the plan works back from. Blank clears it. */
+    replanFromToday: async function () {
+      var L = window.CheckpointLib, today = L.todayStr();
+      var booked = '';
+      (S.calendar || []).forEach(function (c) { if (/cert:iso27001:stage1/.test(c.notes || '') && c.nextDue && L.calendarItemLive(c)) booked = String(c.nextDue).slice(0, 10); });
+      var r = L.replanFromToday({ today: today, target: (S.settings && S.settings.stage1TargetDate) || '', booked: booked });
+      var ok = await showModal({ title: 'Re-plan from today?', message: r.lines.join(' '), confirmText: 'Re-plan from today' });
+      if (!ok) return;
+      var beforeStart = (S.settings && S.settings.planStartDate) || (S.settings && S.settings.onboardedDate) || '';
+      S.settings.planStartDate = r.planStart;
+      try { await Store.setSetting('planStartDate', r.planStart); } catch (e) { warn(e); }
+      audit('Plan re-planned from today', 'Setting', 'planStartDate', beforeStart || '(none)', r.planStart);
+      if (r.clearTarget) {
+        var beforeT = S.settings.stage1TargetDate;
+        S.settings.stage1TargetDate = '';
+        try { await Store.setSetting('stage1TargetDate', ''); } catch (e) { warn(e); }
+        audit('Setting changed', 'Setting', 'stage1TargetDate', beforeT, '(none)');
+      }
+      toast('Plan re-dated from today. Booked audits were not changed.');
+      renderGettingStarted(); renderDash(); scheduleProgressSnapshot();
+    },
     setStage1Target: async function () {
       var cur = (S.settings && S.settings.stage1TargetDate) || stage1Target();
       var v = await showModal({
@@ -28899,6 +29035,12 @@ function showModal(opts) {
       if (Store.kind === 'demo') {
         toast('Generated for preview — sign in to a real tenant to save it to Documents.');
         return;
+      }
+      /* 1.304.0: say what saving the draft will do to the registers before it does it. */
+      var eff = generateEffect(t, filename);
+      if (eff.lines.length) {
+        var go = await showModal({ title: 'Save this draft to Documents?', message: eff.lines.join('\n\n') + '\n\nThe draft stays marked DRAFT until someone approves it. Controls are not marked Implemented by this.', confirmText: 'Save the draft', cancelText: 'Do not save' });
+        if (!go) { toast('Not saved. The preview was not added to Documents.'); return; }
       }
       var doc;
       try {

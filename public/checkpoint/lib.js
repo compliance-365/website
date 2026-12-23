@@ -11295,6 +11295,7 @@
     documents: { what: 'The organisation’s policies and procedures, with their version, owner, approval and review date.', you: 'Generate, edit and approve documents; review each by its date.', top: 'Policies waiting for your approval appear in Next for you.', terms: [] },
     attestations: { what: 'Who has read and accepted each policy.', you: 'Send each new policy version to staff; Checkpoint chases anyone outstanding.', staff: 'Acknowledge any policy listed under My attestations.', terms: ['Attestation'] },
     training: { what: 'Security awareness training and who has completed it.', you: 'Assign the courses each year; Checkpoint chases anyone outstanding.', staff: 'Complete any course assigned to you; each takes about 20 minutes.', terms: [] },
+    auditready: { what: 'For each framework you hold: what the audit or review will ask for, what is done, what is missing and who has it.', you: 'Work down What to do first. Switch framework with the tabs.', top: 'It never says ready while something an assessor would stop on is open.', terms: [] },
     certification: { what: 'The certification audits: what each stage needs, the bookings and, once certified, the three-year cycle.', you: 'Work through the gate checklist, then book Stage 1 and Stage 2.', top: 'The dates and whether you are ready are shown here.', terms: ['Stage 1', 'Stage 2'] },
     audits: { what: 'Your internal audits: the plan, the checklists and the findings.', you: 'Run each planned audit and record its findings.', terms: ['Internal audit', 'Nonconformity'] },
     incidents: { what: 'Security incidents: what happened, how it was handled and what was learned.', you: 'Log every incident, however small, and record the lessons.', staff: 'Tell the ISMS owner straight away about anything suspicious.', terms: [] },
@@ -11882,9 +11883,9 @@
     tot.pct = tot.applicable ? Math.round(tot.done / tot.applicable * 100) : 0;
     var weakest = groups.filter(function (g) { return g.applicable; }).slice().sort(function (a, b) { return a.pct - b.pct; })[0] || null;
     var line = !tot.applicable ? 'No applicable controls yet.'
-      : tot.done + ' of ' + tot.applicable + ' applicable controls in place (' + tot.pct + '%).' +
+      : tot.done + ' of ' + tot.applicable + ' applicable controls Implemented (' + tot.pct + '%).' +
         (weakest && groups.length > 1 && weakest.pct < 100 ? ' Furthest behind: ' + weakest.label + ' (' + weakest.pct + '%).' : '') +
-        (tot.noEvidence ? ' ' + tot.noEvidence + ' in place with no evidence linked yet.' : '');
+        (tot.noEvidence ? ' ' + tot.noEvidence + ' Implemented with no evidence linked yet.' : '');
     return { groups: groups, totals: tot, line: line };
   }
 
@@ -12054,8 +12055,8 @@
     var total = tiles.length;
     var pct = function (n) { return total ? Math.round(n / total * 100) : 0; };
     var bands = FRESH_BANDS.map(function (b) { return { key: b.key, label: b.label, n: counts[b.key], pct: pct(counts[b.key]) }; });
-    var line = !total ? 'No controls in place yet, so nothing to keep fresh.'
-      : total + ' control' + (total === 1 ? '' : 's') + ' in place. ' + counts.fresh + ' checked in the last 30 days' +
+    var line = !total ? 'No controls Implemented yet, so nothing to keep fresh.'
+      : total + ' control' + (total === 1 ? '' : 's') + ' Implemented. ' + counts.fresh + ' checked in the last 30 days' +
         (counts.stale ? ', ' + counts.stale + ' not checked for over 90 days' : '') +
         (counts.never ? ', ' + counts.never + ' never checked' : '') + '. ' +
         'Your re-check interval is ' + cadence + ' days: ' + (due ? due + ' due now' : 'none due now') + (soon ? ', ' + soon + ' more in the next 30 days' : '') + '.';
@@ -16247,6 +16248,163 @@
     return list.sort(function (a, b) { return order[a.fix.by] - order[b.fix.by] || b.controls.length - a.controls.length; });
   }
 
+  /* Re-plan from today (1.304.0). The dated plan counts from the day the engagement started, so a plan
+     started months ago shows every step late. Re-planning restarts the schedule from today. It never
+     moves a real date: the set-up date, a booked audit and the calendar are left alone. A Stage 1
+     target that has already passed is cleared (the standard 90 days from today applies until a new one
+     is set). o = { today, planStart, target (the target date set in Settings), booked (a booked Stage 1
+     on the calendar) }. Returns { planStart, clearTarget, keptTarget, bookedPassed, lines:[...] }. */
+  function replanFromToday(o) {
+    o = o || {};
+    var today = o.today || '';
+    var target = /^\d{4}-\d{2}-\d{2}$/.test(String(o.target || '')) ? String(o.target) : '';
+    var booked = /^\d{4}-\d{2}-\d{2}/.test(String(o.booked || '')) ? String(o.booked).slice(0, 10) : '';
+    var clearTarget = !!target && target < today;
+    var lines = ['The remaining steps are dated from today (' + today + ').'];
+    if (clearTarget) lines.push('The Stage 1 target of ' + target + ' has passed, so it is cleared. The standard 90 days from today applies until you set a new one.');
+    else if (target) lines.push('Your Stage 1 target of ' + target + ' stays.');
+    var bookedPassed = !!booked && booked < today;
+    if (booked) lines.push(bookedPassed ? 'Stage 1 is booked for ' + booked + ', which has passed. That booking is not changed: update it on the calendar if it moved.' : 'Your booked Stage 1 on ' + booked + ' is not changed.');
+    lines.push('Your set-up date, booked audits and the compliance calendar are not changed.');
+    return { planStart: today, clearTarget: clearTarget, keptTarget: target && !clearTarget ? target : '', bookedPassed: bookedPassed, lines: lines };
+  }
+
+  /* ============================================================
+     Audit ready? (1.304.0)
+     ------------------------------------------------------------
+     One screen per framework: what the audit, assessment or review will
+     ask for, what is done, what is missing and who owns it. Every number
+     is read from the rows and checks the rest of the app already uses
+     (the Statement of Applicability tiles, the Getting to 100% plan and
+     the certification booking checks), so the screens cannot disagree.
+     It never says "ready" while anything that blocks is open, and it says
+     what each framework actually ends in: a certificate, a report, an
+     assessment with no pass mark, or a regulator's review.
+     kind: certification | report | assessment | accreditation |
+           regulator | selfassessment. */
+  var AUDIT_ENDS = {
+    iso27001: { kind: 'certification', risk: 'gate', exclJust: true, ends: 'A certificate from a certification body, after a Stage 1 audit of your documented system and a Stage 2 audit of it operating.', decides: 'The certification body decides. Checkpoint can show you are ready to book, not that you will pass.' },
+    iso27701: { kind: 'certification', risk: 'gate', exclJust: true, ends: 'A certificate from a certification body, after a Stage 1 audit of your documented privacy management system and a Stage 2 audit of it operating.', decides: 'The certification body decides. Checkpoint can show you are ready to book, not that you will pass.' },
+    iso42001: { kind: 'certification', risk: 'gate', exclJust: true, ends: 'A certificate from a certification body, after a Stage 1 audit of your documented AI management system and a Stage 2 audit of it operating.', decides: 'The certification body decides. Checkpoint can show you are ready to book, not that you will pass.' },
+    soc2: { kind: 'report', risk: 'blocking', ends: 'A SOC 2 report from a licensed CPA firm. A Type I report covers one date; a Type II report covers a period, usually three to twelve months.', decides: 'The report is the auditor\u2019s opinion. It is not a certificate, so there is nothing to pass or fail, and the auditor can qualify it.' },
+    essential8: { kind: 'assessment', risk: 'advice', ends: 'An assessment of each of the eight strategies against a maturity level, by you or by an assessor.', decides: 'There is no certificate and no pass mark. Your level is the lowest level across the eight strategies.' },
+    dispirap: { kind: 'assessment', risk: 'advice', ends: 'Defence assesses your Defence Industry Security Program membership at your level. If you need IRAP, an assessor writes a report.', decides: 'IRAP has no pass or certificate. The assessor decides which ISM controls apply, and an authorising officer decides whether to accept the remaining risk. ISO 27001 does not meet the ISM.' },
+    is18: { kind: 'selfassessment', risk: 'blocking', ends: 'Your annual return to Queensland Government, with the accountable officer\u2019s attestation.', decides: 'There is no external certificate. The accountable officer attests to what is true, so the record has to be right.' },
+    rffr: { kind: 'accreditation', risk: 'advice', ends: 'Accreditation under Right Fit For Risk, assessed by DEWR against your Statement of Applicability.', decides: 'DEWR decides. ISO 27001 does not meet the ISM controls, so each one is assessed against the ISM itself.' },
+    cps234: { kind: 'regulator', risk: 'blocking', internalAudit: true, ends: 'No certificate. Your board is accountable, internal audit (or an external expert) reviews your controls, and APRA can review you at any time.', decides: 'APRA decides whether you comply. You must also tell APRA of a material incident within 72 hours.' },
+    privacyact: { kind: 'regulator', risk: 'advice', ends: 'No certificate and no audit. The OAIC can investigate after a complaint or a data breach.', decides: 'What you can do is show, principle by principle, what you do and keep the evidence.' },
+    nistcsf: { kind: 'selfassessment', risk: 'advice', ends: 'No certificate and no audit. A self-assessment against your target profile, for your board and partners.', decides: 'It is your own assessment, so it is only as good as the evidence behind it.' }
+  };
+  var AUDIT_STATE_WORD = { none: 'No controls yet', early: 'Early', building: 'Building', close: 'Close', clear: 'Nothing outstanding that Checkpoint can see' };
+  function auditNextSep30(today) {
+    var t = String(today || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return '';
+    var y = Number(t.slice(0, 4));
+    return (t <= y + '-09-30' ? y : y + 1) + '-09-30';
+  }
+  /* d = { fw, today, rows (every visible row of the framework), plan (annexAPlan output),
+           gate (certificationBookingReadiness result, ISO frameworks), cert { issued, next:{label,dueBy}, expires },
+           risks, actions, audits (completed internal audits for it), evidenceIssues,
+           e8 { target, strategies:[{code,title,assessed}] }, soc2 { status:[...], periodSet },
+           docsPending (the document register has not loaded) }. */
+  function auditReadiness(d) {
+    d = d || {};
+    var fw = d.fw, today = d.today || '';
+    var P = AUDIT_ENDS[fw] || { kind: 'selfassessment', risk: 'advice', ends: 'A self-assessment against this framework.', decides: 'It is your own assessment, so it is only as good as the evidence behind it.' };
+    var rows = (d.rows || []).filter(Boolean);
+    var app = rows.filter(function (c) { return c.app; });
+    var plan = d.plan || [];
+    var impl = app.filter(function (c) { return c.st === 'Implemented'; });
+    var withEv = impl.filter(function (c) { return c.evidenceUrl; }).length;
+    /* Evidence that is a draft nobody has approved is a link, not evidence an auditor can rely on. */
+    var draftEv = impl.filter(function (c) { return c.evidenceUrl && c.evidenceIsDraft; }).length;
+    var pct = readinessPct(app);
+    var parts = readinessParts(app);
+    var stale = plan.filter(function (p) { return p.step === 'reverify'; }).length;
+    var noOwner = app.filter(function (c) { return !String(c.own || '').trim(); }).length;
+    var unjust = rows.filter(function (c) { return !c.app && !String(c.just || '').trim(); }).length;
+    var sections = [];
+    var item = function (key, label, ok, o) {
+      o = o || {};
+      var blocking = o.blocking !== false;
+      return { key: key, label: label, state: ok ? 'done' : blocking ? 'open' : 'advice', blocking: blocking, detail: o.detail || '', fix: !ok && o.fix ? o.fix : null, stage: o.stage || 0 };
+    };
+    var ctl = [];
+    ctl.push(item('implemented', 'Every applicable control is Implemented', app.length > 0 && impl.length === app.length,
+      { detail: !app.length ? 'No applicable controls recorded yet' : impl.length + ' of ' + app.length + ' Implemented', fix: { action: 'App.goSoaFw', id: fw, label: 'Open the register' } }));
+    ctl.push(item('evidence', 'Every Implemented control has approved evidence linked', impl.length > 0 && withEv === impl.length && !draftEv,
+      { detail: !impl.length ? 'Nothing Implemented yet' : [(impl.length - withEv) ? (impl.length - withEv) + ' Implemented with no evidence linked' : '', draftEv ? draftEv + ' linked to a draft nobody has approved' : ''].filter(Boolean).join('; ') || withEv + ' of ' + impl.length + ' linked', fix: { action: 'App.goSoaFw', id: fw, label: 'Link evidence' } }));
+    if (rows.length > app.length) ctl.push(item('excluded', 'Every excluded control has a reason', !unjust, { blocking: !!P.exclJust, detail: unjust ? unjust + ' excluded with no reason recorded' : '', fix: { action: 'App.goSoaFw', id: fw, label: 'Record reasons' } }));
+    ctl.push(item('current', 'No control is overdue for review', !stale, { blocking: false, detail: stale ? stale + ' overdue' : '', fix: { action: 'App.goSoaFw', id: fw, label: 'Re-verify' } }));
+    ctl.push(item('owners', 'Every applicable control has a named owner', !noOwner, { blocking: false, detail: noOwner ? noOwner + ' with no owner' : '', fix: { action: 'App.goSoaFw', id: fw, label: 'Name owners' } }));
+    sections.push({ key: 'controls', title: 'Your controls', note: 'The same counts as the Statement of Applicability tiles and the Getting to 100% panel.', items: ctl });
+    if (P.kind === 'certification' && d.gate) {
+      [1, 2].forEach(function (n) {
+        var list = (d.gate.checks || []).filter(function (c) { return c.stage === n; });
+        if (!list.length) return;
+        sections.push({ key: 'stage' + n, title: n === 1 ? 'Before Stage 1: the documented system' : 'Before Stage 2: the system operating', note: n === 1 ? 'Clauses 4 to 10: the documents and records the auditor reads first.' : 'The auditor looks for evidence the system has been running.', items: list.map(function (c) {
+          return item('gate-' + n + '-' + c.label, c.label, c.ok, { blocking: c.blocking, detail: c.detail, fix: c.fix, stage: n });
+        }) });
+      });
+    }
+    if (P.kind === 'certification' && d.cert && d.cert.issued) {
+      var nx = d.cert.next;
+      sections.push({ key: 'cycle', title: 'Your certificate', note: 'Certified: the next audit is a surveillance or recertification audit.', items: [
+        item('cert-next', nx ? 'Next audit: ' + nx.label : 'Certificate recorded', !(nx && nx.dueBy && today && nx.dueBy <= addDaysToDateStr(today, 90)), { blocking: false, detail: nx ? 'Due by ' + nx.dueBy : '', fix: { action: 'App.go', id: 'certification', label: 'Open certification' } })
+      ] });
+    }
+    if (fw === 'soc2' && d.soc2) {
+      var pack = (d.soc2.status || []).map(function (s) { return item('soc2-' + s.key, s.label, s.ok, { detail: s.note, fix: { action: 'App.goSoaFw', id: 'soc2', label: 'Open the SOC 2 pack' } }); });
+      pack.push(item('soc2-period', 'Observation period start recorded', !!d.soc2.periodSet, { blocking: false, detail: d.soc2.periodSet ? '' : 'A Type II report needs a period; set its start', fix: { action: 'App.goSoaFw', id: 'soc2', label: 'Set it' } }));
+      sections.push({ key: 'soc2', title: 'What the service auditor asks for beyond the controls', note: 'A Type II report is about a period, so evidence has to exist in every month of it.', items: pack });
+    }
+    if (fw === 'essential8' && d.e8) {
+      var tgt = d.e8.target;
+      sections.push({ key: 'e8', title: 'Each strategy against your target, ML' + tgt, note: 'A strategy is at a level only when that level and every level below it are Implemented.', items: (d.e8.strategies || []).map(function (s) {
+        return item('e8-' + s.code, s.code + ' ' + s.title, s.assessed >= tgt, { detail: s.assessed ? 'At ML' + s.assessed : 'Not yet at ML1', fix: { action: 'App.goSoaFw', id: 'essential8', label: 'Open' } });
+      }) });
+    }
+    var rec = [];
+    var openRisks = (d.risks || []).filter(function (r) { return r && r.status !== 'Closed' && r.type !== 'Opportunity'; });
+    var riskBad = openRisks.filter(function (r) { return !(r.treat && r.owner); }).length;
+    if (P.risk !== 'gate') rec.push(item('risks', 'Risks assessed, each with a treatment and an owner', openRisks.length > 0 && !riskBad, { blocking: P.risk === 'blocking', detail: !openRisks.length ? 'No risks in the register' : riskBad ? riskBad + ' without a treatment or owner' : openRisks.length + ' risks', fix: { action: 'App.go', id: 'risks', label: 'Open risks' } }));
+    var overdue = (d.actions || []).filter(function (a) { return a && ['Done', 'Closed', 'Cancelled'].indexOf(a.status) === -1 && a.due && today && a.due < today; }).length;
+    rec.push(item('overdue', 'No action is overdue', !overdue, { blocking: false, detail: overdue ? overdue + ' overdue' : '', fix: { action: 'App.go', id: 'actions', label: 'Open actions' } }));
+    if (P.internalAudit) {
+      var done = (d.audits || []).filter(function (a) { return a && a.status === 'Completed' && a.completed && today && a.completed >= addDaysToDateStr(today, -365); });
+      rec.push(item('audit', 'An internal audit reviewed these controls in the last 12 months', !!done.length, { detail: done.length ? 'Completed ' + done.map(function (a) { return a.completed; }).sort().pop() : 'None completed in the last 12 months', fix: { action: 'App.go', id: 'audits', label: 'Plan it' } }));
+    }
+    if (typeof d.evidenceIssues === 'number') rec.push(item('links', 'Evidence links checked and working', !d.evidenceIssues, { blocking: false, detail: d.evidenceIssues ? d.evidenceIssues + ' broken, missing or out-of-date' : '', fix: { action: 'App.go', id: 'soa', label: 'See them' } }));
+    if (fw === 'is18') {
+      var due = auditNextSep30(today), days = due && today ? daysBetweenDateStr(today, due) : null;
+      rec.push(item('return', 'Annual return due 30 September', false, { blocking: false, detail: days === null ? '' : days + ' day' + (days === 1 ? '' : 's') + ' away (' + due + ')' }));
+    }
+    sections.push({ key: 'records', title: 'Records an assessor will look at', note: '', items: rec });
+
+    var all = [];
+    sections.forEach(function (s) { s.items.forEach(function (i) { all.push(i); }); });
+    var blockers = all.filter(function (i) { return i.state === 'open'; });
+    var advice = all.filter(function (i) { return i.state === 'advice'; });
+    var state = !app.length ? 'none' : (!blockers.length && !advice.length && pct === 100) ? 'clear' : (pct >= 80 && blockers.length <= 3) ? 'close' : pct >= 40 ? 'building' : 'early';
+    var byOwner = {};
+    plan.forEach(function (p) {
+      if (!p || !p.control || !p.control.app) return;
+      var o = String(p.control.own || '').trim() || 'No owner named';
+      (byOwner[o] = byOwner[o] || []).push(p.control.id);
+    });
+    var owners = Object.keys(byOwner).map(function (k) { return { owner: k, n: byOwner[k].length, ids: byOwner[k].slice(0, 6) }; })
+      .sort(function (a, b) { return (a.owner === 'No owner named') - (b.owner === 'No owner named') || b.n - a.n || a.owner.localeCompare(b.owner); });
+    return {
+      fw: fw, kind: P.kind, ends: P.ends, decides: P.decides,
+      state: state, stateWord: AUDIT_STATE_WORD[state],
+      pct: pct, applicable: app.length, implemented: impl.length, withEvidence: withEv, draftEvidence: draftEv, parts: parts, stale: stale, noOwner: noOwner,
+      sections: sections, blockers: blockers, advice: advice, next: blockers.filter(function (i) { return i.fix; }).slice(0, 5),
+      checksTotal: all.length, checksDone: all.filter(function (i) { return i.state === 'done'; }).length,
+      owners: owners,
+      caveat: 'Checkpoint reads your records. It cannot judge whether your evidence would satisfy an auditor, so treat this as a list of what to fix, not a prediction.'
+    };
+  }
+
   /* ============================================================
      Owner reminders
      ------------------------------------------------------------
@@ -19999,7 +20157,7 @@
     clauseUpdatesForDocument: clauseUpdatesForDocument,
     valueDelivered: valueDelivered, VALUE_HOURS: VALUE_HOURS,
     clauseRequirementFixes: clauseRequirementFixes, clauseAutopilot: clauseAutopilot, CLAUSE_RECORD_FIXES: CLAUSE_RECORD_FIXES,
-    SUGGESTED_OBJECTIVES: SUGGESTED_OBJECTIVES, objectiveLibrary: objectiveLibrary, objectiveCia: objectiveCia, objectiveCiaCoverage: objectiveCiaCoverage, E8_SCAN_LIMITS: E8_SCAN_LIMITS, e8Automation: e8Automation, isOsSoftware: isOsSoftware, eosSoftwareResult: eosSoftwareResult, patchKindResult: patchKindResult, appControlResult: appControlResult, secureConfigResult: secureConfigResult, e8LevelSuggestions: e8LevelSuggestions, flatSuggestions: flatSuggestions, AI_IMPACT_SCOPES: AI_IMPACT_SCOPES, AI_IMPACT_AREAS: AI_IMPACT_AREAS, AI_IMPACT_TRIGGERS: AI_IMPACT_TRIGGERS, AI_IMPACT_DECISIONS: AI_IMPACT_DECISIONS, aiImpactScore: aiImpactScore, aiImpactBand: aiImpactBand, aiImpactSummary: aiImpactSummary, AI_ACT_APPLIES: AI_ACT_APPLIES, AI_ACT_LITERACY: AI_ACT_LITERACY, aiActTimeline: aiActTimeline, AU_AI_PRACTICES: AU_AI_PRACTICES, auAiPracticeCoverage: auAiPracticeCoverage, ROPA_ROLES: ROPA_ROLES, ROPA_BASES: ROPA_BASES, PRIVACY_REQUEST_TYPES: PRIVACY_REQUEST_TYPES, PRIVACY_REQUEST_STATUSES: PRIVACY_REQUEST_STATUSES, PRIVACY_REQUEST_DAYS: PRIVACY_REQUEST_DAYS, PIA_AREAS: PIA_AREAS, piaReasons: piaReasons, piaSummary: piaSummary, ropaReview: ropaReview, privacyRequestSummary: privacyRequestSummary, privacyRegisterSummary: privacyRegisterSummary, SOC2_CUEC_STARTERS: SOC2_CUEC_STARTERS, SOC2_SUBSERVICE: SOC2_SUBSERVICE, soc2PeriodCoverage: soc2PeriodCoverage, soc2SubserviceReview: soc2SubserviceReview, soc2PackStatus: soc2PackStatus, suggestedObjectives: suggestedObjectives, objectivesStatement: objectivesStatement, measureObjective: measureObjective, certApplicationAnswers: certApplicationAnswers, scopeAdvice: scopeAdvice, certificationBookingReadiness: certificationBookingReadiness, bookingBlockedMessage: bookingBlockedMessage, auditorAccessState: auditorAccessState, ownerWorkItems: ownerWorkItems, matchOwnerToUser: matchOwnerToUser, evidenceRequestsByOwner: evidenceRequestsByOwner, evidenceRequestHtml: evidenceRequestHtml, ownerDigestHtml: ownerDigestHtml, notifyPref: notifyPref, ANNEX_STEPS: ANNEX_STEPS, annexAPlan: annexAPlan, annexAPlanGroups: annexAPlanGroups, CONTEXT_OPPORTUNITIES: CONTEXT_OPPORTUNITIES,
+    SUGGESTED_OBJECTIVES: SUGGESTED_OBJECTIVES, objectiveLibrary: objectiveLibrary, objectiveCia: objectiveCia, objectiveCiaCoverage: objectiveCiaCoverage, E8_SCAN_LIMITS: E8_SCAN_LIMITS, e8Automation: e8Automation, isOsSoftware: isOsSoftware, eosSoftwareResult: eosSoftwareResult, patchKindResult: patchKindResult, appControlResult: appControlResult, secureConfigResult: secureConfigResult, e8LevelSuggestions: e8LevelSuggestions, flatSuggestions: flatSuggestions, AI_IMPACT_SCOPES: AI_IMPACT_SCOPES, AI_IMPACT_AREAS: AI_IMPACT_AREAS, AI_IMPACT_TRIGGERS: AI_IMPACT_TRIGGERS, AI_IMPACT_DECISIONS: AI_IMPACT_DECISIONS, aiImpactScore: aiImpactScore, aiImpactBand: aiImpactBand, aiImpactSummary: aiImpactSummary, AI_ACT_APPLIES: AI_ACT_APPLIES, AI_ACT_LITERACY: AI_ACT_LITERACY, aiActTimeline: aiActTimeline, AU_AI_PRACTICES: AU_AI_PRACTICES, auAiPracticeCoverage: auAiPracticeCoverage, ROPA_ROLES: ROPA_ROLES, ROPA_BASES: ROPA_BASES, PRIVACY_REQUEST_TYPES: PRIVACY_REQUEST_TYPES, PRIVACY_REQUEST_STATUSES: PRIVACY_REQUEST_STATUSES, PRIVACY_REQUEST_DAYS: PRIVACY_REQUEST_DAYS, PIA_AREAS: PIA_AREAS, piaReasons: piaReasons, piaSummary: piaSummary, ropaReview: ropaReview, privacyRequestSummary: privacyRequestSummary, privacyRegisterSummary: privacyRegisterSummary, SOC2_CUEC_STARTERS: SOC2_CUEC_STARTERS, SOC2_SUBSERVICE: SOC2_SUBSERVICE, soc2PeriodCoverage: soc2PeriodCoverage, soc2SubserviceReview: soc2SubserviceReview, soc2PackStatus: soc2PackStatus, suggestedObjectives: suggestedObjectives, objectivesStatement: objectivesStatement, measureObjective: measureObjective, certApplicationAnswers: certApplicationAnswers, scopeAdvice: scopeAdvice, certificationBookingReadiness: certificationBookingReadiness, bookingBlockedMessage: bookingBlockedMessage, auditorAccessState: auditorAccessState, ownerWorkItems: ownerWorkItems, matchOwnerToUser: matchOwnerToUser, evidenceRequestsByOwner: evidenceRequestsByOwner, evidenceRequestHtml: evidenceRequestHtml, ownerDigestHtml: ownerDigestHtml, notifyPref: notifyPref, ANNEX_STEPS: ANNEX_STEPS, annexAPlan: annexAPlan, annexAPlanGroups: annexAPlanGroups, auditReadiness: auditReadiness, replanFromToday: replanFromToday, AUDIT_ENDS: AUDIT_ENDS, auditNextSep30: auditNextSep30, CONTEXT_OPPORTUNITIES: CONTEXT_OPPORTUNITIES,
     contextOpportunitySuggestions: contextOpportunitySuggestions, preCertificationAudits: preCertificationAudits,
     parseAuditScope: parseAuditScope, auditWorkpack: auditWorkpack, auditAutoTest: auditAutoTest, shortFinding: shortFinding, auditRadar: auditRadar, radarTrack: radarTrack, findingRetest: findingRetest, auditCarryForward: auditCarryForward, auditEvidenceAsks: auditEvidenceAsks, auditInterviewPlan: auditInterviewPlan, auditDeliverySummary: auditDeliverySummary, accountFindings: accountFindings, ACCOUNT_FINDING_LABEL: ACCOUNT_FINDING_LABEL, ACCOUNT_STALE_DAYS: ACCOUNT_STALE_DAYS, accountExceptionLive: accountExceptionLive, accountEmail: accountEmail, accessReviewBuild: accessReviewBuild, accessReviewProgress: accessReviewProgress, accessReviewDecide: accessReviewDecide, accessItemKey: accessItemKey, accessReviewActions: accessReviewActions, accessReviewEmail: accessReviewEmail, compactAccessReviews: compactAccessReviews, RESTORE_DEFAULT_SETS: RESTORE_DEFAULT_SETS, parseRestoreSets: parseRestoreSets, restoreSetsText: restoreSetsText, restoreTestAssess: restoreTestAssess, restoreCoverage: restoreCoverage, fmtHours: fmtHours, auditInterviewIcs: auditInterviewIcs, busyFromSchedules: busyFromSchedules, auditClosingSummary: auditClosingSummary, radarMatches: radarMatches, AUDIT_RESULTS: AUDIT_RESULTS, parseAuditResults: parseAuditResults,
     auditWorkpackLines: auditWorkpackLines, auditResultsSummary: auditResultsSummary, CLAUSE_AUDIT_PROMPTS: CLAUSE_AUDIT_PROMPTS,

@@ -3131,3 +3131,6 @@ button.cm-tile:hover,button.cm-tile:focus-visible{outline:2px solid var(--gold-l
 /* 1.228.0: the scope statement on Start here and the Settings row. */
 .sh-scope-text{margin:0 0 8px;font-size:var(--fs-2);line-height:1.55;color:var(--paper)}
 .org-scope-stmt{margin:6px 0 0;font-size:var(--fs-2);line-height:1.5;max-width:60ch}
+.ar-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.next-step-bar.nsb-collapsed{border-color:transparent;background:none;padding:0;margin:6px 0 0}
+.nsb-toggle{display:inline-flex;gap:6px;align-items:center}

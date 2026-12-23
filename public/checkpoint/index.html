@@ -406,6 +406,7 @@
       </details>
       <details class="nav-group" data-group="assurance">
         <summary class="nav-label">Audits &amp; reviews</summary>
+        <button class="nav-item" data-v="auditready">Audit ready?</button>
         <button class="nav-item" data-v="certification">Certification <span class="n" id="nCert"></span></button>
         <button class="nav-item" data-v="audits">Internal audits <span class="n" id="nAudits"></span></button>
         <button class="nav-item" data-v="reviews">Management review <span class="n" id="nReviews"></span></button>
@@ -971,7 +972,7 @@
     <section class="view" id="v-frameworks">
       <div class="vhead"><div class="rule"></div><h1>Frameworks</h1><p><button class="lnk" data-action="App.go" data-id="settings">Back to Settings</button> · Every framework you work to, how close each one is, and the head start your work gives the ones you have not added yet. ISO 27001 is included; other frameworks come with your licence. Switching a framework off never deletes anything.</p></div>
       <details class="card reg-charts fp-card" id="fwPortfolioCard" open>
-        <summary><h3>Your frameworks</h3><span class="src">Controls in place for each framework you work to. Click one to open its controls.</span></summary>
+        <summary><h3>Your frameworks</h3><span class="src">Controls Implemented for each framework you work to. Click one to open its controls.</span></summary>
         <div id="fwPortfolio"></div>
       </details>
       <div class="fw-cols">
@@ -1449,6 +1450,11 @@
     </section>
 
     <!-- INTERNAL AUDITS -->
+    <!-- AUDIT READY? -->
+    <section class="view" id="v-auditready">
+      <div class="vhead"><div class="rule"></div><h1>Audit ready?</h1><p>For each framework you hold: what the audit, assessment or review will ask for, what is done, what is missing and who has it. It reads the same records as the Statement of Applicability, so the numbers match.</p></div>
+      <div id="auditReadyBody"></div>
+    </section>
     <!-- CERTIFICATION -->
     <section class="view" id="v-certification">
       <div class="vhead"><div class="rule"></div><h1>Certification</h1><p>Staying certified after the first audit. Record the certificate and Checkpoint lays out the three-year cycle — two surveillance audits, then recertification before the certificate expires — puts each audit on the compliance calendar, tracks what the certification body found, and shows whether this cycle's internal audits have covered every clause and Annex A theme the recertification auditor will expect.</p></div>
