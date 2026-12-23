@@ -14609,6 +14609,31 @@
      AI use course, and audits read ISO 42001 audits. */
   var AI_TRAINING_COURSE = 'ai-use-oversight';
   var PRIVACY_TRAINING_COURSE = 'privacy-awareness';
+  /* The privacy documents a certification body expects to see approved
+     first, by the organisation's PII role (orgPiiRole). A processor is not
+     asked for consent or rights-request procedures that belong to the
+     controller; a controller (or an organisation that has not said yet) is
+     asked for the same four as before. */
+  function pimsCoreDocs(role) {
+    var r = String(role || '').trim();
+    if (r === 'processor') return ['pii-processor-obligations-policy', 'ropa-data-handling-procedure'];
+    var core = ['privacy-policy-skeleton', 'ropa-data-handling-procedure', 'pii-principal-rights-procedure', 'privacy-impact-assessment-process'];
+    return r === 'both' ? core.concat(['pii-processor-obligations-policy']) : core;
+  }
+  /* How the privacy registers are running: the record of processing
+     reviewed (by its own review rule), and requests from individuals not
+     overdue. Read by Clause 9.1 and the monitoring checks for ISO 27701,
+     which have no business reading the Microsoft posture scan. */
+  function privacyRunning(s, today) {
+    var ropa = s.ropa || [], vendors = s.vendors || [];
+    var stale = ropa.filter(function (r) { return ropaReview(r, vendors, today).gaps.some(function (g) { return /^Not reviewed/.test(g); }); }).length;
+    var rq = privacyRequestSummary(s.privacyRequests || [], today);
+    var parts = [];
+    if (!ropa.length) parts.push('no record of processing activities');
+    else if (stale) parts.push(stale + ' processing activit' + (stale === 1 ? 'y' : 'ies') + ' not reviewed within the period the register sets');
+    if (rq.overdue) parts.push(rq.overdue + ' request(s) from individuals overdue');
+    return { parts: parts, activities: ropa.length, stale: stale, overdue: rq.overdue };
+  }
   function clauseRecordStatus(kind, s) {
     var fw = s.fw || 'iso27001';
     var is42 = fw === 'iso42001', is701 = fw === 'iso27701';
@@ -14667,6 +14692,7 @@
         var ob = fromCheck(objectivesCheckResult(s.objectives || [], today), 'No measurable objectives recorded');
         var second = is42
           ? (ai.length && ai.every(function (x) { return within(x.lastReviewed, 365); }) ? { st: 'done', note: 'AI system register reviewed within 12 months' } : { st: ai.length ? 'partial' : 'missing', note: 'AI system register not reviewed within 12 months' })
+          : is701 ? (function () { var pr = privacyRunning(s, today); return pr.parts.length ? { st: pr.activities ? 'partial' : 'missing', note: pr.parts.join('; ') } : { st: 'done', note: 'Record of processing reviewed and no request from an individual overdue' }; })()
           : (within(lastScan, 90) ? { st: 'done', note: 'Posture scan on ' + lastScan } : { st: lastScan ? 'partial' : 'missing', note: lastScan ? 'Last posture scan more than 90 days ago' : 'No posture scan yet' });
         return ob.st === 'done' && second.st === 'done' ? { st: 'done', note: ob.note + ' ' + second.note + '.' }
           : { st: ob.st === 'missing' && second.st === 'missing' ? 'missing' : 'partial', note: [ob, second].filter(function (p) { return p.st !== 'done'; }).map(function (p) { return p.note; }).join('; ') };
@@ -14730,11 +14756,13 @@
         var parts = [];
         if (is42) {
           if (!(ai.length && ai.every(function (x) { return within(x.lastReviewed, 365); }))) parts.push('AI system register not reviewed within 12 months');
+        } else if (is701) {
+          privacyRunning(s, today).parts.forEach(function (x) { parts.push(x); });
         } else if (!within(lastScan, 90)) parts.push(lastScan ? 'last posture scan more than 90 days ago' : 'no posture scan yet');
-        if (!openRisks.length) parts.push(is42 ? 'no AI risks recorded' : 'no risks recorded');
+        if (!openRisks.length) parts.push(is42 ? 'no AI risks recorded' : is701 ? 'no privacy risks recorded' : 'no risks recorded');
         else if (!openRisks.every(function (r) { return within(r.lastReviewed, 365); })) parts.push(riskWord + 's not all reviewed in 12 months');
         if (overdue) parts.push(overdue + ' action(s) more than 30 days overdue');
-        return parts.length ? { st: 'partial', note: parts.join('; ') } : { st: 'done', note: is42 ? 'AI register and AI risks reviewed within 12 months, no action more than 30 days overdue' : 'Posture scan within 90 days, risks reviewed within 12 months, no action more than 30 days overdue' };
+        return parts.length ? { st: 'partial', note: parts.join('; ') } : { st: 'done', note: is42 ? 'AI register and AI risks reviewed within 12 months, no action more than 30 days overdue' : is701 ? 'Record of processing reviewed, no request from an individual overdue, privacy risks reviewed within 12 months, no action more than 30 days overdue' : 'Posture scan within 90 days, risks reviewed within 12 months, no action more than 30 days overdue' };
       case 'auditLog':
         var recent = (s.auditLog || []).filter(function (e) { return within(e.entryDateTime, 90); }).length;
         return recent ? { st: 'done', note: recent + ' dated audit log entries in the last 90 days' } : { st: 'missing', note: 'No recorded activity in the last 90 days' };
@@ -14770,14 +14798,17 @@
         return pg.length ? { st: String((s.settings || {}).orgScopeStatement || '').trim() ? 'partial' : 'missing', note: 'The scope statement does not yet state ' + pg.join(' or ') + ' \u2014 re-run the scope questions to redraft it, then re-approve the scope document' }
           : { st: 'done', note: 'The scope statement covers the processing of personal information and the organisation\u2019s PII role' };
       case 'pimsCore':
-        var needP = ['privacy-policy-skeleton', 'ropa-data-handling-procedure', 'pii-principal-rights-procedure', 'privacy-impact-assessment-process'];
+        var needP = pimsCoreDocs((s.settings || {}).orgPiiRole);
+        var PIMS_DOC_NAMES = { 'privacy-policy-skeleton': 'privacy policy', 'ropa-data-handling-procedure': 'record of processing activities', 'pii-principal-rights-procedure': 'PII principal rights procedure',
+          'privacy-impact-assessment-process': 'DPIA process', 'pii-processor-obligations-policy': 'PII processor obligations policy' };
         var approvedP = {};
         (s.docs || []).forEach(function (d) { if (d && d.status === 'Approved') approvedP[d.tplId] = true; });
         var gapsP = needP.filter(function (id) { return !approvedP[id]; }).length;
         var sp = (s.soaByFw || {}).iso27701;
         if (!(sp && sp.applicable)) gapsP++;
-        return gapsP ? { st: gapsP > needP.length ? 'missing' : 'partial', note: gapsP + ' of ' + (needP.length + 1) + ' core privacy management system items not yet in place (privacy policy, record of processing activities, PII principal rights procedure, DPIA process, ISO 27701 statement of applicability)' }
-          : { st: 'done', note: 'Privacy policy, record of processing activities, PII principal rights procedure and DPIA process approved, and the ISO 27701 statement of applicability in place' };
+        var coreList = needP.map(function (id) { return PIMS_DOC_NAMES[id]; }).join(', ');
+        return gapsP ? { st: gapsP > needP.length ? 'missing' : 'partial', note: gapsP + ' of ' + (needP.length + 1) + ' core privacy management system items not yet in place (' + coreList + ', ISO 27701 statement of applicability)' }
+          : { st: 'done', note: 'Approved: ' + coreList + '; and the ISO 27701 statement of applicability in place' };
       case 'mandatoryAll':
         var md = (s.md || []).filter(function (m) { return /^\d/.test(m.ref); });
         if (!md.length) return { st: 'missing', note: 'Stage 1 checklist not available' };
@@ -16122,18 +16153,23 @@
     /* Every check, passed or not, with where to fix it: the gate
        checklist. blocking:false = advice the body will raise, not a bar. */
     var check = function (stage, label, ok, detail, fix, blocking) { checks.push({ stage: stage, label: label, ok: !!ok, detail: detail || '', fix: fix || null, blocking: blocking !== false }); };
-    var is42 = d.fw === 'iso42001';
+    var is42 = d.fw === 'iso42001', is27 = d.fw === 'iso27701';
+    var mgmt = is42 ? 'AIMS' : is27 ? 'PIMS' : 'ISMS';
     var scopeOk = !!String(d.scopeStatement || '').trim();
-    if (!scopeOk) s1.push('the ' + (is42 ? 'AIMS' : 'ISMS') + ' scope statement (scope & context questionnaire)');
-    check(1, (is42 ? 'AIMS' : 'ISMS') + ' scope statement written', scopeOk, scopeOk ? '' : 'Answer the scope & context questionnaire', { action: 'App.orgProfileWizard', label: 'Answer it' });
+    /* ISO 27701: a scope that does not name the processing of personal
+       information and the PII role is not yet a privacy scope. */
+    var scopeGaps = is27 && scopeOk ? pimsScopeGaps(d.scopeStatement, d.piiRole) : [];
+    if (!scopeOk) s1.push('the ' + mgmt + ' scope statement (scope & context questionnaire)');
+    else if (scopeGaps.length) s1.push('a scope statement that states ' + scopeGaps.join(' and '));
+    check(1, mgmt + ' scope statement written', scopeOk && !scopeGaps.length, !scopeOk ? 'Answer the scope & context questionnaire' : scopeGaps.length ? 'It does not yet state ' + scopeGaps.join(' or ') : '', { action: 'App.orgProfileWizard', label: 'Answer it' });
     var docRows = (d.md || []).filter(function (m) { return /^\d/.test(m.ref) && m.status !== 'done'; });
     if (docRows.length) s1.push(docRows.length + ' Stage 1 checklist item(s): ' + docRows.map(function (m) { return m.ref + ' ' + m.item; }).join('; '));
     if ((d.md || []).length) check(1, 'Mandatory documented information in place', !docRows.length, docRows.length ? docRows.length + ' missing: ' + docRows.slice(0, 3).map(function (m) { return m.ref + ' ' + m.item; }).join('; ') + (docRows.length > 3 ? ' and more' : '') : '', { action: 'App.go', id: 'documents', label: 'Open documents' });
-    var open = (d.risks || []).filter(function (r) { return r && r.status !== 'Closed' && r.type !== 'Opportunity' && (!is42 || isAiRisk(r)); });
+    var open = (d.risks || []).filter(function (r) { return r && r.status !== 'Closed' && r.type !== 'Opportunity' && (is42 ? isAiRisk(r) : is27 ? isPrivacyRisk(r) : true); });
     var untreated = open.filter(function (r) { return !(r.treat && r.owner); }).length;
-    if (!open.length) s1.push(is42 ? 'an AI risk assessment (no AI risks in the register)' : 'a risk assessment (no risks in the register)');
+    if (!open.length) s1.push(is42 ? 'an AI risk assessment (no AI risks in the register)' : is27 ? 'a privacy risk assessment (no privacy risks in the register)' : 'a risk assessment (no risks in the register)');
     else if (untreated) s1.push(untreated + ' risk(s) without a treatment or owner');
-    check(1, is42 ? 'AI risks assessed, each with a treatment and an owner' : 'Risks assessed, each with a treatment and an owner', open.length && !untreated, !open.length ? (is42 ? 'No AI risks in the register' : 'No risks in the register') : untreated ? untreated + ' without a treatment or owner' : open.length + ' risks', { action: 'App.go', id: 'risks', label: 'Open risks' });
+    check(1, is42 ? 'AI risks assessed, each with a treatment and an owner' : is27 ? 'Privacy risks assessed, each with a treatment and an owner' : 'Risks assessed, each with a treatment and an owner', open.length && !untreated, !open.length ? (is42 ? 'No AI risks in the register' : is27 ? 'No privacy risks in the register (category Privacy)' : 'No risks in the register') : untreated ? untreated + ' without a treatment or owner' : open.length + ' risks', { action: 'App.go', id: 'risks', label: 'Open risks' });
     var soa = d.soa || {};
     if (!soa.applicable) s1.push('the Statement of Applicability');
     else if (soa.unjustified) s1.push(soa.unjustified + ' Statement of Applicability exclusion(s) without a justification');
@@ -16156,6 +16192,21 @@
       if (systems.length && !iaOk) s1.push('AI system impact assessments: ' + ia.note);
       if (systems.length) check(1, 'Every AI system has a current impact assessment', iaOk, iaOk ? '' : ia.note, { action: 'App.go', id: 'aiRegister', label: 'Open the register' });
     }
+    if (is27) {
+      /* ISO 27701 only: the things a privacy auditor asks for first. The
+         core privacy documents approved for the organisation's PII role,
+         and a record of processing in use (A.1.2.9, A.2.2.7). */
+      var coreIds = pimsCoreDocs(d.piiRole);
+      var approvedIds = {};
+      (d.docs || []).forEach(function (x) { if (x && x.status === 'Approved') approvedIds[x.tplId] = true; });
+      var coreMissing = coreIds.filter(function (id) { return !approvedIds[id]; }).length;
+      var coreLoading = d.docsLoaded === false && coreMissing;
+      if (coreMissing) s1.push(coreLoading ? 'the privacy documents check (your documents are still loading)' : coreMissing + ' of the ' + coreIds.length + ' core privacy documents approved');
+      check(1, 'Core privacy documents approved', !coreMissing, !coreMissing ? '' : coreLoading ? 'Checking your documents' : coreMissing + ' of ' + coreIds.length + ' not approved yet', coreLoading ? null : { action: 'App.go', id: 'documents', label: 'Open documents' });
+      var activities = (d.ropa || []).filter(Boolean);
+      if (!activities.length) s1.push('the record of processing activities (nothing recorded)');
+      check(1, 'Record of processing activities in use', !!activities.length, activities.length ? activities.length + ' activit' + (activities.length === 1 ? 'y' : 'ies') + ' recorded' : 'No processing activities recorded', { action: 'App.go', id: 'privacy', label: 'Open privacy registers' });
+    }
     if (Array.isArray(d.clauseEvidenceWrong)) check(1, 'Clause evidence is the right kind and current', !d.clauseEvidenceWrong.length, d.clauseEvidenceWrong.length ? 'Clause' + (d.clauseEvidenceWrong.length === 1 ? ' ' : 's ') + d.clauseEvidenceWrong.join(', ') + ': a policy where a record is needed, a draft, or a record over a year old' : '', { action: 'App.go', id: 'clauses', label: 'Open clauses' }, false);
     if (typeof d.evidenceIssues === 'number') check(1, 'Evidence links checked and working', !d.evidenceIssues, d.evidenceIssues ? d.evidenceIssues + ' broken, missing or out-of-date link(s)' : '', { action: 'App.go', id: 'soa', label: 'See the issues' }, false);
 
@@ -16175,7 +16226,7 @@
     if (soa.notStarted) s2.push(soa.notStarted + ' applicable control(s) still not started');
     check(2, 'Every applicable control at least in progress', !soa.notStarted, soa.notStarted ? soa.notStarted + ' not started' : '', { action: 'App.go', id: 'soa', label: 'Open the SoA' });
     var age = d.onboardedDate && today ? daysBetweenDateStr(String(d.onboardedDate).slice(0, 10), today) : null;
-    var mgmtSys = is42 ? 'AIMS' : 'ISMS';
+    var mgmtSys = mgmt;
     if (age !== null && age < 90) advice.push('The ' + mgmtSys + ' has been running for ' + Math.max(0, Math.round(age / 30)) + ' month(s). Certification bodies expect records of it operating, typically about three months, before Stage 2.');
     if (age !== null) check(2, 'About three months of records of the ' + mgmtSys + ' operating', age >= 90, age >= 90 ? 'Running since ' + String(d.onboardedDate).slice(0, 10) : 'Running for ' + Math.max(0, Math.round(age / 30)) + ' month(s)', null, false);
     var stage2Missing = s1.concat(s2);
@@ -19502,7 +19553,7 @@
     dlpPoliciesResult: dlpPoliciesResult, crossTenantPolicyResult: crossTenantPolicyResult, appCreationResult: appCreationResult, nsgOpenAdminPorts: nsgOpenAdminPorts, adminConsentFlowResult: adminConsentFlowResult, securityContactsResult: securityContactsResult, azureBasicsResult: azureBasicsResult, ediscoveryResult: ediscoveryResult, appProtectionResult: appProtectionResult, updateRingsResult: updateRingsResult, pimPolicyResult: pimPolicyResult, enrolmentResult: enrolmentResult, caPolicyNarrowing: caPolicyNarrowing, secureScoreMaxByName: secureScoreMaxByName, secureScoreHitsPct: secureScoreHitsPct, riskyServicePrincipalResult: riskyServicePrincipalResult, mdiHealthResult: mdiHealthResult, authMethodsResult: authMethodsResult, userConsentResult: userConsentResult, externalCollabResult: externalCollabResult, caLocationResult: caLocationResult,
     band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, newRiskPlan: newRiskPlan, NEW_RISK_ACTION_NEEDED: NEW_RISK_ACTION_NEEDED, riskLibrary: riskLibrary, libraryRiskDraft: libraryRiskDraft, registerSizeNote: registerSizeNote, riskPlanGaps: riskPlanGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, caInsiderRiskResult: caInsiderRiskResult, oauthConsentRiskResult: oauthConsentRiskResult, ownAppGrantSummary: ownAppGrantSummary, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, SOA_NOTE_HELP: SOA_NOTE_HELP, tidySoaNote: tidySoaNote, checkSignalSource: checkSignalSource, dispositionHeadline: dispositionHeadline, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
     suggestVendorCriticality: suggestVendorCriticality, parseMapTokens: parseMapTokens,
-    sharedEvidenceClosure: sharedEvidenceClosure, isPrivacyProcessControl: isPrivacyProcessControl, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
+    sharedEvidenceClosure: sharedEvidenceClosure, isPrivacyProcessControl: isPrivacyProcessControl, pimsCoreDocs: pimsCoreDocs, privacyRunning: privacyRunning, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
     controlsForCheck: controlsForCheck, operatingEffectiveness: operatingEffectiveness,
     scanResultsChanged: scanResultsChanged, scanDrift: scanDrift,
     legacyAuthObservedResult: legacyAuthObservedResult, privRoleChangeResult: privRoleChangeResult,

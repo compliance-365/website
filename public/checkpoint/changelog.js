@@ -12,6 +12,16 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.297.0',
+    date: '2026-12-23',
+    entries: [
+      'ISO 27701: twelve documents the organisation already generates now carry privacy wording when the privacy module is held: context, risk (including risk to the people the information is about), competence, communication, document control, operational planning, nonconformities, change planning, roles, incident response (personal information breaches), suppliers, classification, secure development and backups. ISO 27001-only organisations see these documents exactly as before.',
+      'ISO 27701: the PII Processor Obligations Policy now covers giving customers the information they need, helping with individuals\u2019 requests, temporary files and transmission. The rights procedure now covers identity checks, complaints and the obligations owed to individuals, and the record of processing procedure covers minimisation objectives.',
+      'ISO 27701: the Stage 1 and Stage 2 booking checklist now asks for a privacy scope that names personal information and the PII role, privacy risks with an owner and treatment, the core privacy documents for the role (a processor is not asked for the controller\u2019s consent and rights documents), and a record of processing in use. Clause 9.1 reads the privacy registers (record of processing, requests from individuals) instead of the Microsoft scan. A privacy audit is filed on the ISO 27701 Clause 9.2, and a privacy audit counts towards the booking checklist.',
+      'ISO 27701: privacy documents no longer point to AI documents the organisation was never given.'
+    ]
+  },
+  {
     version: '1.290.1',
     date: '2026-12-23',
     entries: [

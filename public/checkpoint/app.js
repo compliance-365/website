@@ -5978,12 +5978,22 @@ function showModal(opts) {
     /* An AI document must not point to a document the client was never
        given: drop titles that belong only to frameworks the client does
        not hold (the DPIA process for a client with no privacy module).
-       Only AI documents are filtered; every other document reads as before. */
+       Only AI documents are filtered here; every other document reads as before. */
     if ((t.frameworks || []).indexOf('iso42001') !== -1) {
       var entitledRel = entitledFrameworks();
       relatedDocs = relatedDocs.filter(function (title) {
         var other = (window.POLICY_TEMPLATES || []).find(function (x) { return x.title === title; });
         return !other || !(other.frameworks || []).length || other.frameworks.some(function (fw) { return entitledRel.indexOf(fw) !== -1; });
+      });
+    }
+    /* The same goes for the privacy-only documents (ISO 27701 or the
+       Privacy Act with no ISO 27001): they must not point a client at an
+       AI document it was never given. ISO 27001 documents read as before. */
+    if ((t.frameworks || []).indexOf('iso27701') !== -1 && (t.frameworks || []).indexOf('iso27001') === -1 && (t.frameworks || []).indexOf('iso42001') === -1) {
+      var entitledPriv = entitledFrameworks();
+      relatedDocs = relatedDocs.filter(function (title) {
+        var other = (window.POLICY_TEMPLATES || []).find(function (x) { return x.title === title; });
+        return !other || !(other.frameworks || []).length || other.frameworks.some(function (fw) { return entitledPriv.indexOf(fw) !== -1; });
       });
     }
     if (relatedDocs.length) {
@@ -13965,11 +13975,12 @@ function showModal(opts) {
   function bookingReadinessFor(fw) {
     var ctx = clauseContext();
     return window.CheckpointLib.certificationBookingReadiness({
-      fw: fw, docs: fw === 'iso42001' ? ctx.docs : undefined, docsLoaded: !!window._docs, aiSystems: fw === 'iso42001' ? S.aiSystems : undefined,
+      fw: fw, docs: fw === 'iso42001' || fw === 'iso27701' ? ctx.docs : undefined, docsLoaded: !!window._docs, aiSystems: fw === 'iso42001' ? S.aiSystems : undefined,
+      ropa: fw === 'iso27701' ? S.ropa : undefined, piiRole: fw === 'iso27701' ? orgProfileValue('orgPiiRole') : undefined,
       reviewMonths: S.settings && S.settings.documentReviewMonths,
       scopeStatement: orgProfileValue(fw === 'iso42001' ? 'orgAimsScopeStatement' : 'orgScopeStatement'),
       md: fw === 'iso27001' ? mandatoryDocsStatus() : [], risks: S.risks, soa: ctx.soaByFw[fw] || {},
-      audits: (S.audits || []).filter(function (a) { return (a.fw || 'iso27001') === (fw === 'iso27701' ? 'iso27001' : fw); }),
+      audits: (S.audits || []).filter(function (a) { var afw = a.fw || 'iso27001'; return afw === fw || (fw === 'iso27701' && afw === 'iso27001'); }),
       reviews: S.reviews, actions: S.actions, onboardedDate: S.settings && S.settings.onboardedDate, today: window.CheckpointLib.todayStr(),
       evidenceIssues: evidenceCheckState() ? (evidenceCheckState().issues || []).length : undefined,
       clauseEvidenceWrong: fw === 'iso27001' ? clauseEvidenceProblems().map(function (c) { return c.id; }) : undefined
@@ -15371,7 +15382,7 @@ function showModal(opts) {
      as Clause 9.2 evidence, and offer to send the closing summary to
      the people interviewed and top management. */
   async function afterAuditCompleted(a) {
-    var clause = findClauseByCode(a.fw === 'iso42001' ? 'iso42001' : 'iso27001', '9.2');
+    var clause = findClauseByCode(a.fw === 'iso42001' || a.fw === 'iso27701' ? a.fw : 'iso27001', '9.2');
     if (Store.kind !== 'demo' && clause) {
       var filed = 0;
       try { if (await fileReportAsEvidence('workpack', clause, { _workpackAudit: a.id })) filed++; } catch (e) { warn(e); }
@@ -18273,7 +18284,8 @@ function showModal(opts) {
       md: mandatoryDocsStatus(),
       risks: S.risks, objectives: S.objectives, audits: S.audits, actions: S.actions, reviews: S.reviews,
       training: S.training, attestations: S.attestations, legal: S.legal, aiSystems: S.aiSystems,
-      scans: S.scans, auditLog: S.auditLog, clauses: S.clauses, soaByFw: soaByFw, opportunities: S.opportunities
+      scans: S.scans, auditLog: S.auditLog, clauses: S.clauses, soaByFw: soaByFw, opportunities: S.opportunities,
+      ropa: S.ropa, privacyRequests: S.privacyRequests, vendors: S.vendors
     };
   }
   function clauseChecklistFor(c, ctx) {
