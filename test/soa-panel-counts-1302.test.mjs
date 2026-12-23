@@ -113,7 +113,8 @@ describe('other fixes from the real-tenant test (1.302.0)', () => {
   });
   test('a pass that only speaks to an ISO 27001 control in part never offers to lower a status a person confirmed', () => {
     assert.match(app, /var passedInPart = suggestedSt === 'Implemented' && !!\(window\.CHECK_CONTROLS_PARTIAL \|\| \{\}\)\[checkId\];/);
-    assert.match(app, /if \(entry\.partialPassOnly && ctrl\.st === 'Implemented'\) return;\n\s+S\.iso27001Proposed\.push/);
+    // 1.303.2: the rule moved to CheckpointLib.scanMayOffer() so every framework shares it.
+    assert.match(app, /scanMayOffer\(ctrl\.st, entry\.suggestedSt, entry\.allPassed\)\) return;\n\s+S\.iso27001Proposed\.push/);
   });
 });
 

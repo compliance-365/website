@@ -15998,11 +15998,21 @@
     return { configs: configs, result: result };
   }
 
+  /* Whether a scan suggestion is worth offering for a control (1.303.2, one rule for every framework).
+     allPassed: every check behind the suggestion passed. A check that covers a control only in part
+     suggests In progress when it passes, but a pass is never evidence against a status a person has
+     already confirmed, so it is not offered as a step backwards. A Review or a Fail still is. */
+  function scanMayOffer(current, suggested, allPassed) {
+    var RANK = { 'Not started': 0, 'In progress': 1, 'Implemented': 2 };
+    if (current === suggested) return false;
+    return !(allPassed && RANK[suggested] < RANK[current]);
+  }
+
   /* Flat-framework scan suggestions (control code, no maturity
      levels): map is check -> [codes] a pass can mark Implemented;
      partial is check -> [codes] the check speaks to only in part, where
      a pass suggests In progress at most. Worst suggestion wins per code.
-     Returns code -> { st, labels }. Used for ISO 42001, whose Annex A
+     Returns code -> { st, labels, allPassed } (see scanMayOffer()). Used for ISO 42001, whose Annex A
      controls are about documenting and governing AI systems: a
      Microsoft 365 security check is at best partial evidence of one. */
   function flatSuggestions(map, partial, results, labels) {
@@ -16012,8 +16022,9 @@
       var r = results && results[id];
       var st = r === 'pass' ? (isPartial ? 'In progress' : 'Implemented') : r === 'review' ? 'In progress' : r === 'fail' ? 'Not started' : null;
       if (!st) return;
-      var e = out[code] || (out[code] = { st: st, labels: [] });
+      var e = out[code] || (out[code] = { st: st, labels: [], allPassed: true });
       if (RANK[st] < RANK[e.st]) e.st = st;
+      if (r !== 'pass') e.allPassed = false;
       var lbl = (labels && labels[id]) || id;
       if (e.labels.indexOf(lbl) === -1) e.labels.push(lbl);
     }
@@ -16041,12 +16052,9 @@
       var m = /^(.*)-ML([123])$/.exec(code);
       var child = m ? code : code + '-ML' + tgt;
       if (m && Number(m[2]) > tgt) return;
-      var e = out[child] || (out[child] = { st: st, labels: [], partialPassOnly: true });
+      var e = out[child] || (out[child] = { st: st, labels: [], allPassed: true });
       if (RANK[st] < RANK[e.st]) e.st = st;
-      /* partialPassOnly: every check behind this suggestion only passed in part. That is not
-         evidence against a status the person has already confirmed, so the app does not offer
-         to lower an Implemented level on it. */
-      if (!(isPartial && r === 'pass')) e.partialPassOnly = false;
+      if (r !== 'pass') e.allPassed = false; /* see scanMayOffer() */
       var lbl = (labels && labels[checkId]) || checkId;
       if (e.labels.indexOf(lbl) === -1) e.labels.push(lbl);
     }
@@ -20517,7 +20525,7 @@
     parseReviewInputs: parseReviewInputs, serializeReviewInputs: serializeReviewInputs,
     isDevBypassActive: isDevBypassActive,
     controlAssurance: controlAssurance, assuranceSummary: assuranceSummary,
-    evaluateSegregation: evaluateSegregation, originatorOfRecord: originatorOfRecord, capabilityProbeStatus: capabilityProbeStatus, huntTableMissing: huntTableMissing, licencePlanSet: licencePlanSet, hasLicencePlan: hasLicencePlan, capabilityLicenceStatus: capabilityLicenceStatus, securityDefaultsOverride: securityDefaultsOverride, securityDefaultsAdvice: securityDefaultsAdvice, selfApprovalRecheck: selfApprovalRecheck, graphCallProblems: graphCallProblems,
+    evaluateSegregation: evaluateSegregation, originatorOfRecord: originatorOfRecord, capabilityProbeStatus: capabilityProbeStatus, huntTableMissing: huntTableMissing, scanMayOffer: scanMayOffer, licencePlanSet: licencePlanSet, hasLicencePlan: hasLicencePlan, capabilityLicenceStatus: capabilityLicenceStatus, securityDefaultsOverride: securityDefaultsOverride, securityDefaultsAdvice: securityDefaultsAdvice, selfApprovalRecheck: selfApprovalRecheck, graphCallProblems: graphCallProblems,
     parseCsv: parseCsv, normaliseHeader: normaliseHeader, planCsvImport: planCsvImport,
     sha256Hex: sha256Hex, canonicalAuditEntry: canonicalAuditEntry, auditEntryHash: auditEntryHash, verifyAuditChain: verifyAuditChain,
     validTenantHint: validTenantHint,

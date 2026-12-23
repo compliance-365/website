@@ -25,7 +25,8 @@ window.CHECKPOINT_CHANGELOG = [
       'Easier to read and use: the top bar keeps the client name on tablets, and small labels and charts are easier to read on the dark theme.',
       'DISP / IRAP: record who determined which ISM controls apply, when and why. The system security plan and assessor pack now show that record, the reason for each control determined not applicable, and the residual risks the authorising officer accepted, flagging any whose rating has changed since.',
       'IS18 and Right Fit For Risk now have documents to generate: five for IS18 and four for RFFR, offered only to organisations that hold that scheme. Each links to the controls it supports.',
-      'One word for one idea: a control with the status Implemented is now called "Implemented" everywhere on the Dashboard and in the registers, instead of sometimes "in place". The public Trust Center keeps its own wording. Stored statuses and exports are unchanged.'
+      'One word for one idea: a control with the status Implemented is now called "Implemented" everywhere on the Dashboard and in the registers, instead of sometimes "in place". The public Trust Center keeps its own wording. Stored statuses and exports are unchanged.',
+      'Scan suggestions: when every check behind a suggestion passed, Checkpoint no longer offers to move that control backwards. This now covers every framework, and ISO 27001 controls that mix full and partial checks, such as A.5.15 and A.8.7. A check that says Review or Fail still raises it.',
     ],
   },
   {

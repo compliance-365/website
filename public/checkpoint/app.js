@@ -22731,9 +22731,7 @@ function showModal(opts) {
         Object.keys(byChild).forEach(function (childCode) {
           var entry = byChild[childCode];
           var ctrl = S.controls.find(function (c) { return c.fw === 'essential8' && c.id === childCode; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
-          /* A partial pass never offers to lower a level a person has confirmed as Implemented. */
-          if (entry.partialPassOnly && ctrl.st === 'Implemented') return;
+          if (!ctrl || !ctrl.app || !window.CheckpointLib.scanMayOffer(ctrl.st, entry.st, entry.allPassed)) return;
           S.e8Proposed.push({ checkLabel: entry.labels.join(' · '), code: childCode, from: ctrl.st, to: entry.st });
         });
       }
@@ -22755,7 +22753,7 @@ function showModal(opts) {
         Object.keys(is18By).forEach(function (code) {
           var entry = is18By[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'is18' && c.id === code; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          if (!ctrl || !ctrl.app || !window.CheckpointLib.scanMayOffer(ctrl.st, entry.st, entry.allPassed)) return;
           S.is18Proposed.push({ checkLabel: entry.labels.join(' \u00b7 '), code: code, from: ctrl.st, to: entry.st });
         });
       }
@@ -22778,7 +22776,7 @@ function showModal(opts) {
         Object.keys(rffrBy).forEach(function (code) {
           var entry = rffrBy[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'rffr' && c.id === code; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          if (!ctrl || !ctrl.app || !window.CheckpointLib.scanMayOffer(ctrl.st, entry.st, entry.allPassed)) return;
           S.rffrProposed.push({ checkLabel: entry.labels.join(' \u00b7 '), code: code, from: ctrl.st, to: entry.st });
         });
       }
@@ -22807,7 +22805,7 @@ function showModal(opts) {
         Object.keys(byIso42001).forEach(function (code) {
           var entry = byIso42001[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'iso42001' && c.id === code; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          if (!ctrl || !ctrl.app || !window.CheckpointLib.scanMayOffer(ctrl.st, entry.st, entry.allPassed)) return;
           S.iso42001Proposed.push({ checkLabel: entry.labels.join(' · '), code: code, from: ctrl.st, to: entry.st });
         });
       }
@@ -22832,7 +22830,7 @@ function showModal(opts) {
         Object.keys(iso27701By).forEach(function (code) {
           var entry = iso27701By[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'iso27701' && c.id === code; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          if (!ctrl || !ctrl.app || !window.CheckpointLib.scanMayOffer(ctrl.st, entry.st, entry.allPassed)) return;
           S.iso27701Proposed.push({ checkLabel: entry.labels.join(' · '), code: code, from: ctrl.st, to: entry.st });
         });
       }
@@ -22852,7 +22850,7 @@ function showModal(opts) {
         Object.keys(dispBy).forEach(function (code) {
           var entry = dispBy[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'dispirap' && c.id === code; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          if (!ctrl || !ctrl.app || !window.CheckpointLib.scanMayOffer(ctrl.st, entry.st, entry.allPassed)) return;
           S.dispirapProposed.push({ checkLabel: entry.labels.join(' \u00b7 '), code: code, from: ctrl.st, to: entry.st });
         });
       }
@@ -22879,7 +22877,7 @@ function showModal(opts) {
         Object.keys(soc2By).forEach(function (code) {
           var entry = soc2By[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'soc2' && c.id === code; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          if (!ctrl || !ctrl.app || !window.CheckpointLib.scanMayOffer(ctrl.st, entry.st, entry.allPassed)) return;
           S.soc2Proposed.push({ checkLabel: entry.labels.join(' · '), code: code, from: ctrl.st, to: entry.st });
         });
       }
@@ -22899,7 +22897,7 @@ function showModal(opts) {
         Object.keys(nistcsfBy).forEach(function (code) {
           var entry = nistcsfBy[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'nistcsf' && c.id === code; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          if (!ctrl || !ctrl.app || !window.CheckpointLib.scanMayOffer(ctrl.st, entry.st, entry.allPassed)) return;
           S.nistcsfProposed.push({ checkLabel: entry.labels.join(' \u00b7 '), code: code, from: ctrl.st, to: entry.st });
         });
       }
@@ -22935,17 +22933,16 @@ function showModal(opts) {
           var passedInPart = suggestedSt === 'Implemented' && !!(window.CHECK_CONTROLS_PARTIAL || {})[checkId];
           if (passedInPart) suggestedSt = 'In progress';
           window.CHECK_CONTROLS[checkId].forEach(function (code) {
-            var entry = byIso27001[code] || (byIso27001[code] = { suggestedSt: suggestedSt, checkLabels: [], partialPassOnly: true });
+            var entry = byIso27001[code] || (byIso27001[code] = { suggestedSt: suggestedSt, checkLabels: [], allPassed: true });
             if (ISO27001_ST_RANK[suggestedSt] < ISO27001_ST_RANK[entry.suggestedSt]) entry.suggestedSt = suggestedSt;
-            if (!passedInPart) entry.partialPassOnly = false;
+            if (r !== 'pass') entry.allPassed = false;
             entry.checkLabels.push(def.label);
           });
         });
         Object.keys(byIso27001).forEach(function (code) {
           var entry = byIso27001[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'iso27001' && c.id === code; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.suggestedSt) return;
-          if (entry.partialPassOnly && ctrl.st === 'Implemented') return;
+          if (!ctrl || !ctrl.app || !window.CheckpointLib.scanMayOffer(ctrl.st, entry.suggestedSt, entry.allPassed)) return;
           S.iso27001Proposed.push({ checkLabel: entry.checkLabels.join(' · '), code: code, from: ctrl.st, to: entry.suggestedSt });
         });
       }
