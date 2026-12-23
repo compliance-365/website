@@ -1236,6 +1236,7 @@ window.DEFAULT_SETTINGS = {
   orgClimateRelevant: '',
   orgClimatePartyReqs: '',
   orgPiiRole: '',
+  orgPrivacyActApplies: '',
   /* Comma-separated ids into window.TECH_STACK_OPTIONS (templates.js) —
      which of a short, self-declared list of technology categories this
      tenant actually runs. Drives the "relevant to you" sort in the

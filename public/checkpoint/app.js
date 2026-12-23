@@ -7435,6 +7435,7 @@ function showModal(opts) {
       var rec = certRecords()[fw];
       if (rec && rec.issued) { var cyc = L.certificationCycle(rec, today); d.cert = { issued: rec.issued, next: cyc.next || null, expires: cyc.expires }; }
     }
+    if (fw === 'privacyact') d.privacyActApplies = orgProfileValue('orgPrivacyActApplies');
     if (fw === 'soc2') { var sp = soc2PackData(); d.soc2 = { status: sp.status, periodSet: !!(S.settings && S.settings.soc2ObservationStart) }; }
     if (fw === 'essential8') {
       var byCode = {};
@@ -15720,10 +15721,18 @@ function showModal(opts) {
       (txt ? '<div style="white-space:pre-wrap;font-size:var(--fs-2);color:var(--paper-dim)">' + esc(txt) + '</div>' : '<p class="src" style="margin:0"><i>Not recorded yet.</i></p>') +
       (READONLY ? '' : '<p style="margin:10px 0 0"><button class="btn ghost sm" data-action="App.setAiAdditionalControls">' + (txt ? 'Edit' : 'Record it') + '</button></p>') + '</div>';
   }
+  /* Privacy Act: does it apply? A banner on the register, never hiding or switching anything off. */
+  function privacyActBanner(fw) {
+    if (fw !== 'privacyact') return '';
+    var pa = window.CheckpointLib.privacyActApplicability(orgProfileValue('orgPrivacyActApplies'));
+    return '<div class="card" style="padding:12px 16px;margin:12px 0' + (pa.askAdvice || !pa.answered ? ';border-color:var(--warn)' : '') + '"><b>Does the Privacy Act apply to you? ' + esc(pa.word) + '</b>' +
+      '<p class="src" style="margin:4px 0 0">' + esc(pa.text) + '</p>' +
+      (READONLY ? '' : '<p style="margin:8px 0 0"><button class="btn ghost sm" data-action="App.orgProfileWizard">' + (pa.answered ? 'Change the answer' : 'Answer it') + '</button></p>') + '</div>';
+  }
   function renderAnnexPlan(fw) {
     var el = document.getElementById('soaAnnexPlan');
     if (!el) return;
-    var copied = copiedEvidenceNotice(fw);
+    var copied = copiedEvidenceNotice(fw) + privacyActBanner(fw);
     var app = frameworkAppRows(fw);
     var isIso = fw === 'iso27001' || fw === 'iso42001' || fw === 'iso27701';
     var name = isIso ? 'Annex A' : fwName(fw) + ' controls';

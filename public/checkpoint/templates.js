@@ -5505,6 +5505,15 @@ window.ORG_CONTEXT_QUESTIONS = [
   { id: 'piiRole', key: 'orgPiiRole', fw: 'iso27701', label: 'For the personal information it handles, does the organisation decide why and how it is used (a PII controller), or process it on someone else\u2019s instructions (a PII processor)?', options: [
     { value: 'controller', label: 'We decide (PII controller)' }, { value: 'processor', label: 'We process it for our customers, on their instructions (PII processor)' },
     { value: 'both', label: 'Both, for different activities' }] },
+  /* Privacy Act screening (1.304.0): asked only of tenants entitled to the Privacy Act module. A screening
+     question from the OAIC's published tests, not legal advice; it never switches anything off. */
+  { id: 'privacyActApplies', key: 'orgPrivacyActApplies', fw: 'privacyact', label: 'Does the Privacy Act 1988 apply to the organisation? This is a screening question using the OAIC\u2019s published tests. It is not legal advice, so choose \u201cNot sure\u201d if in doubt.', options: [
+    { value: 'agency', label: 'Yes: we are a federal government agency' },
+    { value: 'turnover', label: 'Yes: our annual turnover has been over $3 million in any financial year since 2002 (turnover means all income, not profit)' },
+    { value: 'other-test', label: 'Yes: another test applies (we provide a health service, buy or sell personal information, deliver a Commonwealth contract, run a tenancy or credit reporting database, are an AML/CTF reporting entity, hold tax file numbers, or have opted in)' },
+    { value: 'state', label: 'We are a state or territory agency (a state privacy law usually applies instead)' },
+    { value: 'probably-not', label: 'Probably not: turnover under $3 million and none of those other tests' },
+    { value: 'unsure', label: 'Not sure' }] },
   { id: 'climateReqs', key: 'orgClimatePartyReqs', label: 'Do customers, regulators or other interested parties have climate-related requirements of the organisation (for example services that withstand extreme weather, or climate reporting)?', options: [
     { value: 'yes', label: 'Yes, some do' }, { value: 'no', label: 'No — none we are aware of' }] }
 ];

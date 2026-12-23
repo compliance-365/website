@@ -338,3 +338,35 @@ describe('RFFR is not given a readiness score (1.304.0)', () => {
     assert.equal(Lib.auditReadiness({ fw: 'nistcsf', today: TODAY, rows: [row('A')], plan: [] }).noScore, false);
   });
 });
+
+describe('Privacy Act: does it apply to you? (1.304.0)', () => {
+  test('every answer reads as a screening result, never legal advice, and never switches anything off', () => {
+    for (const v of ['agency', 'turnover', 'other-test', 'state', 'probably-not', 'unsure']) {
+      const r = Lib.privacyActApplicability(v);
+      assert.equal(r.answered, true, v);
+      assert.match(r.text, /not legal advice/, v);
+      assert.match(r.text, /Nothing in Checkpoint is switched off/, v);
+    }
+  });
+  test('an unclear or "probably not" answer suggests getting advice; a clear yes does not', () => {
+    for (const v of ['state', 'probably-not', 'unsure']) assert.equal(Lib.privacyActApplicability(v).askAdvice, true, v);
+    for (const v of ['agency', 'turnover', 'other-test']) assert.equal(Lib.privacyActApplicability(v).askAdvice, false, v);
+    assert.match(Lib.privacyActApplicability('unsure').text, /Ask a lawyer or the OAIC/);
+  });
+  test('unanswered is shown as unanswered', () => {
+    const r = Lib.privacyActApplicability('');
+    assert.equal(r.answered, false);
+    assert.equal(r.word, 'Not answered');
+  });
+  test('the question is asked only of tenants holding the Privacy Act module, and has a default', () => {
+    const tpl = readFileSync(new URL('../public/checkpoint/templates.js', import.meta.url), 'utf8');
+    assert.match(tpl, /key: 'orgPrivacyActApplies', fw: 'privacyact'/);
+    assert.match(readFileSync(new URL('../public/checkpoint/store.js', import.meta.url), 'utf8'), /orgPrivacyActApplies: ''/);
+  });
+  test('the Audit ready page lists the check as advice, so it never blocks', () => {
+    const r = Lib.auditReadiness({ fw: 'privacyact', today: TODAY, rows: [], plan: [], privacyActApplies: '' });
+    const it = r.sections.find((s) => s.key === 'records').items.find((i) => i.key === 'applies');
+    assert.equal(it.state, 'advice');
+    assert.equal(it.blocking, false);
+  });
+});
