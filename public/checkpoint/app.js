@@ -17578,6 +17578,12 @@ function showModal(opts) {
     if (aiOn && incCat && !Array.prototype.some.call(incCat.options, function (o) { return o.value === 'AI system'; })) {
       var aiOpt = document.createElement('option'); aiOpt.textContent = 'AI system'; incCat.insertBefore(aiOpt, incCat.options[incCat.options.length - 1]);
     }
+    /* The two Essential Eight administrator checks: 'manual' (outside the score) without the module. */
+    if (!(S.entitlements && S.entitlements.essential8)) {
+      var e8Off = { result: 'manual', note: 'Measured when Essential Eight is licensed.' };
+      out['admin-mailbox'] = e8Off;
+      out['admin-inactive'] = e8Off;
+    }
     if (!aiOn) out['ai-inventory'] = aiOff;
     else if (S.aiFound) out['ai-inventory'] = L.aiInventoryCheckResult(S.aiFound, S.aiSystems || [], window._aiDismissedThisSession);
     Object.keys(out).forEach(function (k) {
@@ -22235,7 +22241,7 @@ function showModal(opts) {
       if (Store.kind === 'sharepoint') {
         try {
           if (Graph.takeGraphFailures) Graph.takeGraphFailures();
-          var out = await Graph.runPostureChecks(null, S.settings);
+          var out = await Graph.runPostureChecks(null, S.settings, { essential8: !!(S.entitlements && S.entitlements.essential8) });
           reportGraphProblems();
           S.lastResults = out.results;
           S.lastNotes = out.notes;
@@ -23733,6 +23739,7 @@ function showModal(opts) {
           checksHtml = '<div class="d-sec"><h4>Latest scan signal</h4>' + g.checks.map(function (cid) {
             var def = window.CHECK_DEFS.find(function (x) { return x.id === cid; });
             if (!def) return '';
+            if (def.requiresModule && !(S.entitlements && S.entitlements[def.requiresModule])) return '';
             var r = checkResult(def);
             var cls = r === 'pass' ? 'st-Implemented' : r === 'review' ? 'st-Intreatment' : r === 'fail' ? 'st-Open' : r === 'manual' ? 'st-Proposed' : 'st-Notstarted';
             var lbl = r === 'pass' ? 'Pass' : r === 'review' ? 'Review' : r === 'fail' ? 'Fail' : r === 'manual' ? 'Manual — verify' : 'Not scanned';

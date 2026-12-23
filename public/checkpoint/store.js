@@ -728,6 +728,9 @@ window.CHECK_DEFS = [
      legacy-auth-observed is to 'legacy' — policy says what is
      REQUIRED, the registration report says who could actually do it. */
   { id: 'dormant-accounts',     area: 'Identity', label: 'No dormant enabled accounts',                       tpl: 'dormant-accounts',      scored: true, requiresCapability: 'signInActivity' },
+  /* Essential Eight only (requiresModule): both read privileged accounts. 'manual' and outside the score for anyone else. */
+  { id: 'admin-mailbox',  area: 'Identity', label: 'Administrator accounts have no mailbox licence', tpl: null, scored: true, requiresModule: 'essential8' },
+  { id: 'admin-inactive', area: 'Identity', label: 'No administrator account unused for 45 days', tpl: null, scored: true, requiresModule: 'essential8', requiresCapability: 'signInActivity' },
   { id: 'mfa-registration',     area: 'Identity', label: 'MFA registration coverage',                         tpl: 'mfa-registration',      scored: true, requiresCapability: 'mfaRegistrationReport' },
   /* ca-device / ca-risk read fields of the SAME Conditional Access
      policy response mfa-all/legacy/mfa-priv already fetch — no new
@@ -1419,6 +1422,8 @@ window.CHECK_CONTROLS = {
   'legacy-auth-observed': ['A.8.5', 'A.8.15'],
   'priv-role-changes': ['A.5.15', 'A.5.18', 'A.8.15'],
   'dormant-accounts': ['A.5.16', 'A.5.18'],
+  'admin-mailbox': ['A.8.2'],
+  'admin-inactive': ['A.5.18'],
   'mfa-registration': ['A.5.17', 'A.8.5'],
   'device-encryption': ['A.8.24', 'A.8.1'],
   'device-jailbroken': ['A.8.1', 'A.8.19'],
