@@ -1899,10 +1899,10 @@
     var skipped = list.length - readable.length;
     var tail = skipped ? ' ' + skipped + ' account(s) could not be read.' : '';
     if (!withBox.length) return { result: skipped ? 'review' : 'pass', note: 'None of the ' + readable.length + ' administrator account(s) read has a mailbox licence.' + tail, accounts: [], checked: readable.length };
-    var shown = withBox.slice(0, 5).map(function (a) { return a.name; }).join(', ');
+    var shown = withBox.slice(0, 5).map(function (a) { return a.name + (a.roles && a.roles.length ? ' (' + a.roles.join(', ') + ')' : ''); }).join('; ');
     return {
       result: 'fail',
-      note: withBox.length + ' of ' + readable.length + ' administrator account(s) have a mailbox licence: ' + shown + (withBox.length > 5 ? ' and ' + (withBox.length - 5) + ' more' : '') + '. Administrators should use a separate everyday account for email and browsing.' + tail,
+      note: withBox.length + ' of ' + readable.length + ' administrator account(s) have a mailbox licence: ' + shown + (withBox.length > 5 ? ' and ' + (withBox.length - 5) + ' more' : '') + '. Administrators should use a separate everyday account for email and browsing. A read-only role may be acceptable, so judge each one. Only administrators who hold a role now are read; people eligible through PIM are not covered.' + tail,
       accounts: withBox, checked: readable.length
     };
   }
@@ -1927,10 +1927,10 @@
     idle.sort(function (a, b) { return (a.lastSignIn || '').localeCompare(b.lastSignIn || ''); });
     if (!checked) return { result: 'manual', note: 'No enabled administrator accounts were found in the sign-in read.', accounts: [], checked: 0 };
     if (!idle.length) return { result: 'pass', note: 'All ' + checked + ' enabled administrator account(s) have signed in within ' + ADMIN_INACTIVE_DAYS + ' days.', accounts: [], checked: checked };
-    var shown = idle.slice(0, 5).map(function (a) { return a.name + ' (' + (a.lastSignIn ? a.lastSignIn.slice(0, 10) : 'never') + ')'; }).join(', ');
+    var shown = idle.slice(0, 5).map(function (a) { return a.name + ' [' + (a.roles || []).join(', ') + '] (' + (a.lastSignIn ? a.lastSignIn.slice(0, 10) : 'never') + ')'; }).join('; ');
     return {
       result: 'fail',
-      note: idle.length + ' of ' + checked + ' enabled administrator account(s) have not signed in for over ' + ADMIN_INACTIVE_DAYS + ' days: ' + shown + '. Emergency (break-glass) accounts legitimately sit here, so confirm each one, then disable it or record why it stays.',
+      note: idle.length + ' of ' + checked + ' enabled administrator account(s) have not signed in for over ' + ADMIN_INACTIVE_DAYS + ' days: ' + shown + '. Emergency (break-glass) accounts legitimately sit here, so confirm each one, then disable it or record why it stays. Only administrators who hold a role now are read; people eligible through PIM are not covered.',
       accounts: idle, checked: checked
     };
   }

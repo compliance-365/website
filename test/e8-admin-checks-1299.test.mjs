@@ -17,7 +17,8 @@ describe('adminMailboxResult', () => {
   test('fails and names the administrator who has a mailbox', () => {
     const r = CheckpointLib.adminMailboxResult([{ id: '1', name: 'Pat', roles: ['Global Administrator'], plans: box }, { id: '2', name: 'Sam', roles: [], plans: [] }]);
     assert.equal(r.result, 'fail');
-    assert.match(r.note, /Pat/);
+    assert.match(r.note, /Pat \(Global Administrator\)/);
+    assert.match(r.note, /PIM/);
     assert.doesNotMatch(r.note, /Sam/);
   });
   test('is manual with no role data or unreadable plans, never a guessed pass', () => {
