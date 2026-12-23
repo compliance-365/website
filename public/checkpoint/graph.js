@@ -1156,7 +1156,7 @@ window.Graph = (function () {
             for (var mi = 0; mi < mem.length; mi++) {
               if (!mem[mi].id) continue;
               privilegedIds[mem[mi].id] = true;
-              var entry = roleMembersByUser[mem[mi].id] || (roleMembersByUser[mem[mi].id] = { name: mem[mi].displayName || mem[mi].userPrincipalName || mem[mi].id, roles: [] });
+              var entry = roleMembersByUser[mem[mi].id] || (roleMembersByUser[mem[mi].id] = { name: mem[mi].displayName || mem[mi].userPrincipalName || mem[mi].id, roles: [], odataType: mem[mi]['@odata.type'] || '' });
               entry.roles.push(roles[ri].displayName);
             }
           } catch (e) { roleReadError = roleReadError || e.message; /* skip this role — see note above on under-reporting */ }
@@ -2173,7 +2173,9 @@ window.Graph = (function () {
       set('admin-mailbox', 'manual', 'Measured when Essential Eight is licensed.');
       set('admin-inactive', 'manual', 'Measured when Essential Eight is licensed.');
     } else {
-      var adminIds = Object.keys(roleMembersByUser);
+      /* People only: not service principals or groups, and not the basic read-only/guest roles. */
+      var adminMap = window.CheckpointLib.adminAccountsFrom(roleMembersByUser);
+      var adminIds = Object.keys(adminMap);
       if (!adminIds.length) {
         var noRoles = 'Could not read directory role members' + (roleReadError ? ': ' + roleReadError : '') + '.';
         set('admin-mailbox', 'manual', noRoles);
@@ -2187,7 +2189,7 @@ window.Graph = (function () {
               var au = await g('/users/' + encodeURIComponent(adminIds[ai]) + '?$select=id,assignedPlans');
               if (au && Array.isArray(au.assignedPlans)) plans = au.assignedPlans;
             } catch (e) { /* not a user (a service principal can hold a role), or not readable: leave plans null */ }
-            adminRows.push({ id: adminIds[ai], name: roleMembersByUser[adminIds[ai]].name, roles: roleMembersByUser[adminIds[ai]].roles, plans: plans });
+            adminRows.push({ id: adminIds[ai], name: adminMap[adminIds[ai]].name, roles: adminMap[adminIds[ai]].roles, plans: plans });
           }
           var am = window.CheckpointLib.adminMailboxResult(adminRows);
           raw['admin-mailbox'] = { checked: am.checked, accounts: am.accounts };
@@ -2200,7 +2202,7 @@ window.Graph = (function () {
         } else if (typeof activityUsers === 'undefined' || !Array.isArray(activityUsers)) {
           set('admin-inactive', 'review', 'Could not read per-account sign-in activity, so administrator sign-ins were not checked.');
         } else {
-          var ai2 = window.CheckpointLib.adminInactiveResult(activityUsers, roleMembersByUser, Date.now());
+          var ai2 = window.CheckpointLib.adminInactiveResult(activityUsers, adminMap, Date.now());
           raw['admin-inactive'] = { checked: ai2.checked, accounts: ai2.accounts, days: window.CheckpointLib.ADMIN_INACTIVE_DAYS };
           set('admin-inactive', ai2.result, ai2.note);
         }

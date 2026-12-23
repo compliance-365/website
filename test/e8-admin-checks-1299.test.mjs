@@ -49,6 +49,31 @@ describe('adminInactiveResult', () => {
   test('is manual with no role data', () => assert.equal(CheckpointLib.adminInactiveResult([], {}, now).result, 'manual'));
 });
 
+describe('adminAccountsFrom', () => {
+  test('drops Directory Readers and guest roles but keeps Global Reader and roles that change things', () => {
+    const out = CheckpointLib.adminAccountsFrom({
+      a: { name: 'App reader', roles: ['Directory Readers'] },
+      b: { name: 'Guest', roles: ['Guest User', 'Restricted Guest User'] },
+      c: { name: 'Reader', roles: ['Global Reader', 'Directory Readers'] },
+      d: { name: 'Device admin', roles: ['Azure AD Joined Device Local Administrator'] }
+    });
+    assert.deepEqual(Object.keys(out), ['c', 'd']);
+    assert.deepEqual(out.c.roles, ['Global Reader']);
+  });
+  test('leaves out service principals and groups, and keeps users and members with no type', () => {
+    const out = CheckpointLib.adminAccountsFrom({
+      sp: { name: 'App', roles: ['Global Administrator'], odataType: '#microsoft.graph.servicePrincipal' },
+      grp: { name: 'Group', roles: ['Global Administrator'], odataType: '#microsoft.graph.group' },
+      u: { name: 'User', roles: ['Global Administrator'], odataType: '#microsoft.graph.user' },
+      n: { name: 'Untyped', roles: ['Global Administrator'] }
+    });
+    assert.deepEqual(Object.keys(out), ['u', 'n']);
+  });
+  test('an empty or missing map gives an empty result', () => {
+    assert.deepEqual(CheckpointLib.adminAccountsFrom(null), {});
+  });
+});
+
 describe('registration and gating', () => {
   const defs = readFileSync(new URL('../public/checkpoint/store.js', import.meta.url), 'utf8');
   test('both checks require Essential Eight and map to ISO controls', () => {

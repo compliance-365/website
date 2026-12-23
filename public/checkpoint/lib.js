@@ -1885,6 +1885,22 @@
      Both read only ACTIVE directory role members; people who are eligible
      through PIM but not activated are not seen. */
   var ADMIN_INACTIVE_DAYS = 45;
+  /* Roles that only give basic directory read, or are default or guest roles. Microsoft commonly
+     grants Directory Readers to applications and guests, so counting it would give false fails.
+     Every role that can change something, and Global Reader, still counts. */
+  var BASIC_DIRECTORY_ROLES = ['Directory Readers', 'Guest User', 'Restricted Guest User'];
+  /* roleMembersByUser: id -> { name, roles, odataType? }. Returns the same shape for people who hold at least
+     one role that counts. Service principals and groups are left out. */
+  function adminAccountsFrom(roleMembersByUser) {
+    var out = {};
+    Object.keys(roleMembersByUser || {}).forEach(function (id) {
+      var m = roleMembersByUser[id] || {};
+      if (m.odataType && String(m.odataType).toLowerCase() !== '#microsoft.graph.user') return;
+      var roles = (m.roles || []).filter(function (r) { return BASIC_DIRECTORY_ROLES.indexOf(r) === -1; });
+      if (roles.length) out[id] = { name: m.name, roles: roles };
+    });
+    return out;
+  }
   function planIsMailbox(p) {
     return !!p && String(p.service || '').toLowerCase() === 'exchange' && String(p.capabilityStatus || '').toLowerCase() === 'enabled';
   }
@@ -19581,7 +19597,7 @@
     scanResultsChanged: scanResultsChanged, scanDrift: scanDrift,
     legacyAuthObservedResult: legacyAuthObservedResult, privRoleChangeResult: privRoleChangeResult,
     deviceEncryptionResult: deviceEncryptionResult, jailbrokenDeviceResult: jailbrokenDeviceResult,
-    dormantAccountResult: dormantAccountResult, adminMailboxResult: adminMailboxResult, adminInactiveResult: adminInactiveResult, ADMIN_INACTIVE_DAYS: ADMIN_INACTIVE_DAYS, mfaRegistrationResult: mfaRegistrationResult,
+    dormantAccountResult: dormantAccountResult, adminMailboxResult: adminMailboxResult, adminInactiveResult: adminInactiveResult, adminAccountsFrom: adminAccountsFrom, ADMIN_INACTIVE_DAYS: ADMIN_INACTIVE_DAYS, mfaRegistrationResult: mfaRegistrationResult,
     PRIV_ROLE_ACTIVITY_EXCLUDE: PRIV_ROLE_ACTIVITY_EXCLUDE,
     constellationTheme: constellationTheme, constellationEdges: constellationEdges, constellationTableRows: constellationTableRows,
     fingerprintFromRows: fingerprintFromRows, remediationVelocityProjection: remediationVelocityProjection,
