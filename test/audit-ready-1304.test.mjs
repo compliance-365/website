@@ -33,7 +33,7 @@ describe('auditReadiness: honest about readiness', () => {
   });
   test('Implemented with no evidence linked blocks', () => {
     const rows = full(3).concat([row('X', { st: 'Implemented' })]);
-    const r = Lib.auditReadiness({ fw: 'nistcsf', today: TODAY, rows, plan: [], risks: [{ status: 'Open', treat: 'Accept', owner: 'A' }], actions: [] });
+    const r = Lib.auditReadiness({ fw: 'cps234', today: TODAY, rows, plan: [], risks: [{ status: 'Open', treat: 'Accept', owner: 'A' }], actions: [] });
     assert.equal(r.withEvidence, 3);
     assert.ok(r.blockers.some((b) => b.key === 'evidence'));
     assert.notEqual(r.state, 'clear');
@@ -44,10 +44,10 @@ describe('auditReadiness: honest about readiness', () => {
   });
   test('bands by progress', () => {
     const mk = (n, impl) => Array.from({ length: n }, (_, i) => row('C' + i, i < impl ? { st: 'Implemented', evidenceUrl: 'u' } : {}));
-    const st = (impl) => Lib.auditReadiness({ fw: 'nistcsf', today: TODAY, rows: mk(10, impl), plan: [], risks: [], actions: [] }).state;
+    const st = (impl) => Lib.auditReadiness({ fw: 'is18', today: TODAY, rows: mk(10, impl), plan: [], risks: [], actions: [] }).state;
     assert.equal(st(1), 'early');
     assert.equal(st(5), 'building');
-    assert.equal(st(10), 'close'); // nothing blocks, but the empty risk register is still advice: never 'clear'
+    assert.equal(st(10), 'close'); // IS18 needs risks assessed: that still blocks, so never 'clear'
   });
 });
 
@@ -124,20 +124,20 @@ describe('auditReadiness: framework specific checks', () => {
     const old = [{ fw: 'cps234', status: 'Completed', completed: '2025-06-01' }];
     const recent = [{ fw: 'cps234', status: 'Completed', completed: '2026-09-01' }];
     const get = (audits) => Lib.auditReadiness({ fw: 'cps234', today: TODAY, rows: [], plan: [], audits }).sections.find((s) => s.key === 'records').items.find((i) => i.key === 'audit');
-    assert.equal(get(old).state, 'open');
+    assert.equal(get(old).state, 'advice'); // the standard sets no frequency, so it is advice
     assert.equal(get(recent).state, 'done');
   });
   test('IS18 shows the next 30 September return', () => {
     assert.equal(Lib.auditNextSep30('2026-12-23'), '2027-09-30');
     assert.equal(Lib.auditNextSep30('2026-09-30'), '2026-09-30');
     const r = Lib.auditReadiness({ fw: 'is18', today: TODAY, rows: [], plan: [] });
-    assert.match(r.sections.find((s) => s.key === 'records').items.find((i) => i.key === 'return').detail, /2027-09-30/);
+    assert.match(r.sections.find((s) => s.key === 'records').items.find((i) => i.key === 'return').detail, /30 Sep 2027/);
   });
   test('a certified organisation sees its next audit', () => {
     const r = Lib.auditReadiness({ fw: 'iso27001', today: TODAY, rows: [], plan: [], gate: { checks: [] }, cert: { issued: '2026-01-01', next: { label: 'Surveillance audit 1', dueBy: '2027-01-15' } } });
     const it = r.sections.find((s) => s.key === 'cycle').items[0];
     assert.equal(it.state, 'advice');
-    assert.match(it.detail, /2027-01-15/);
+    assert.match(it.detail, /15 Jan 2027/);
   });
 });
 
@@ -273,7 +273,7 @@ describe('Next step bar collapses (1.304.0)', { skip: skipReason || false }, () 
 describe('drafts are not evidence, and Generate says what it will do (1.304.0)', () => {
   test('a control whose evidence is an unapproved draft is not "done"', () => {
     const rows = [row('A', { st: 'Implemented', evidenceUrl: 'u1', evidenceIsDraft: true }), row('B', { st: 'Implemented', evidenceUrl: 'u2' })];
-    const r = Lib.auditReadiness({ fw: 'nistcsf', today: TODAY, rows, plan: [], risks: [{ status: 'Open', treat: 'Treat', owner: 'A' }] });
+    const r = Lib.auditReadiness({ fw: 'cps234', today: TODAY, rows, plan: [], risks: [{ status: 'Open', treat: 'Treat', owner: 'A' }] });
     assert.equal(r.draftEvidence, 1);
     const it = r.sections[0].items.find((i) => i.key === 'evidence');
     assert.equal(it.state, 'open');
@@ -285,5 +285,41 @@ describe('drafts are not evidence, and Generate says what it will do (1.304.0)',
     assert.match(app, /Saving it will link the draft as evidence on ' \+ linked/);
     assert.match(app, /Controls are not marked Implemented by this\./);
     assert.match(app, /Not saved\. The preview was not added to Documents\./);
+  });
+});
+
+describe('no line contradicts another, and a target is not shown as a requirement (1.304.0)', () => {
+  const gateFor = (o) => Lib.certificationBookingReadiness({ fw: 'iso27001', scopeStatement: 'We build software', md: [{ ref: '4.3', item: 'ISMS scope', status: 'missing' }], risks: [], soa: {}, audits: [], reviews: [{ date: '2026-11-23', decisions: 'x' }], actions: [], today: TODAY, ...o });
+  test('a management review is not "after the internal audit" when there is no internal audit', () => {
+    const c = gateFor({}).checks.find((x) => /Management review held after/.test(x.label));
+    assert.equal(c.ok, false);
+    assert.match(c.detail, /internal audit first/);
+  });
+  test('the scope line says the questions are answered, and points to the scope document', () => {
+    const r = Lib.auditReadiness({ fw: 'iso27001', today: TODAY, rows: [], plan: [], gate: gateFor({}) });
+    const it = r.sections.find((s) => s.key === 'stage1').items[0];
+    assert.match(it.label, /scope statement answered in the scope questions/);
+    assert.equal(it.state, 'done');
+    assert.match(it.detail, /approved scope document is checked below/);
+  });
+  test('for a certification, controls still planned do not block: only the booking checks do', () => {
+    const rows = [row('A', { st: 'Implemented', evidenceUrl: 'u', fw: 'iso27001' }), row('B', { st: 'In progress', fw: 'iso27001' })];
+    const r = Lib.auditReadiness({ fw: 'iso27001', today: TODAY, rows, plan: [], gate: { checks: [] } });
+    const it = r.sections[0].items.find((i) => i.key === 'implemented');
+    assert.equal(it.state, 'advice');
+    assert.match(it.detail, /accepted if the Statement of Applicability says so/);
+    assert.equal(r.blockers.length, 0);
+  });
+  test('for a mandatory scheme (RFFR, CPS 234, IS18, Privacy Act) a gap does block', () => {
+    for (const fw of ['rffr', 'cps234', 'is18', 'privacyact']) {
+      const r = Lib.auditReadiness({ fw, today: TODAY, rows: [row('A', { st: 'In progress' })], plan: [] });
+      assert.equal(r.sections[0].items.find((i) => i.key === 'implemented').state, 'open', fw);
+    }
+  });
+  test('dates read as 23 Nov 2026', () => {
+    const gate = gateFor({ audits: [{ status: 'Completed', completed: '2026-12-01', scope: '4,5,6,7,8,9,10' }] });
+    const r = Lib.auditReadiness({ fw: 'iso27001', today: TODAY, rows: [], plan: [], gate });
+    const all = r.sections.flatMap((s) => s.items.map((i) => i.detail)).join(' ');
+    assert.doesNotMatch(all, /\d{4}-\d{2}-\d{2}/);
   });
 });

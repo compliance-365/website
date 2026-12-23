@@ -16283,17 +16283,17 @@
      kind: certification | report | assessment | accreditation |
            regulator | selfassessment. */
   var AUDIT_ENDS = {
-    iso27001: { kind: 'certification', risk: 'gate', exclJust: true, ends: 'A certificate from a certification body, after a Stage 1 audit of your documented system and a Stage 2 audit of it operating.', decides: 'The certification body decides. Checkpoint can show you are ready to book, not that you will pass.' },
-    iso27701: { kind: 'certification', risk: 'gate', exclJust: true, ends: 'A certificate from a certification body, after a Stage 1 audit of your documented privacy management system and a Stage 2 audit of it operating.', decides: 'The certification body decides. Checkpoint can show you are ready to book, not that you will pass.' },
-    iso42001: { kind: 'certification', risk: 'gate', exclJust: true, ends: 'A certificate from a certification body, after a Stage 1 audit of your documented AI management system and a Stage 2 audit of it operating.', decides: 'The certification body decides. Checkpoint can show you are ready to book, not that you will pass.' },
-    soc2: { kind: 'report', risk: 'blocking', ends: 'A SOC 2 report from a licensed CPA firm. A Type I report covers one date; a Type II report covers a period, usually three to twelve months.', decides: 'The report is the auditor\u2019s opinion. It is not a certificate, so there is nothing to pass or fail, and the auditor can qualify it.' },
-    essential8: { kind: 'assessment', risk: 'advice', ends: 'An assessment of each of the eight strategies against a maturity level, by you or by an assessor.', decides: 'There is no certificate and no pass mark. Your level is the lowest level across the eight strategies.' },
-    dispirap: { kind: 'assessment', risk: 'advice', ends: 'Defence assesses your Defence Industry Security Program membership at your level. If you need IRAP, an assessor writes a report.', decides: 'IRAP has no pass or certificate. The assessor decides which ISM controls apply, and an authorising officer decides whether to accept the remaining risk. ISO 27001 does not meet the ISM.' },
-    is18: { kind: 'selfassessment', risk: 'blocking', ends: 'Your annual return to Queensland Government, with the accountable officer\u2019s attestation.', decides: 'There is no external certificate. The accountable officer attests to what is true, so the record has to be right.' },
-    rffr: { kind: 'accreditation', risk: 'advice', ends: 'Accreditation under Right Fit For Risk, assessed by DEWR against your Statement of Applicability.', decides: 'DEWR decides. ISO 27001 does not meet the ISM controls, so each one is assessed against the ISM itself.' },
-    cps234: { kind: 'regulator', risk: 'blocking', internalAudit: true, ends: 'No certificate. Your board is accountable, internal audit (or an external expert) reviews your controls, and APRA can review you at any time.', decides: 'APRA decides whether you comply. You must also tell APRA of a material incident within 72 hours.' },
-    privacyact: { kind: 'regulator', risk: 'advice', ends: 'No certificate and no audit. The OAIC can investigate after a complaint or a data breach.', decides: 'What you can do is show, principle by principle, what you do and keep the evidence.' },
-    nistcsf: { kind: 'selfassessment', risk: 'advice', ends: 'No certificate and no audit. A self-assessment against your target profile, for your board and partners.', decides: 'It is your own assessment, so it is only as good as the evidence behind it.' }
+    iso27001: { kind: 'certification', implBlocks: false, risk: 'gate', exclJust: true, ends: 'A certificate from a certification body, after a Stage 1 audit of your documented system and a Stage 2 audit of it operating.', decides: 'The certification body decides. Checkpoint can show you are ready to book, not that you will pass.' },
+    iso27701: { kind: 'certification', implBlocks: false, risk: 'gate', exclJust: true, ends: 'A certificate from a certification body, after a Stage 1 audit of your documented privacy management system and a Stage 2 audit of it operating.', decides: 'The certification body decides. Checkpoint can show you are ready to book, not that you will pass.' },
+    iso42001: { kind: 'certification', implBlocks: false, risk: 'gate', exclJust: true, ends: 'A certificate from a certification body, after a Stage 1 audit of your documented AI management system and a Stage 2 audit of it operating.', decides: 'The certification body decides. Checkpoint can show you are ready to book, not that you will pass.' },
+    soc2: { kind: 'report', implBlocks: false, risk: 'blocking', ends: 'A SOC 2 report from a licensed CPA firm. A Type I report covers one date; a Type II report covers a period, usually three to twelve months.', decides: 'The report is the auditor\u2019s opinion. It is not a certificate, so there is nothing to pass or fail, and the auditor can qualify it.' },
+    essential8: { kind: 'assessment', implBlocks: false, risk: 'advice', ends: 'An assessment of each of the eight strategies against a maturity level, by you or by an assessor.', decides: 'There is no certificate and no pass mark. Your level is the lowest level across the eight strategies.' },
+    dispirap: { kind: 'assessment', implBlocks: false, risk: 'advice', ends: 'Defence assesses your Defence Industry Security Program membership at your level. If you need IRAP, an assessor writes a report.', decides: 'IRAP has no pass or certificate. The assessor decides which ISM controls apply, and an authorising officer decides whether to accept the remaining risk. ISO 27001 does not meet the ISM.' },
+    is18: { kind: 'selfassessment', implBlocks: true, risk: 'blocking', ends: 'Your annual return to Queensland Government, with the accountable officer\u2019s attestation.', decides: 'There is no external certificate. The accountable officer attests to what is true, so the record has to be right.' },
+    rffr: { kind: 'accreditation', implBlocks: true, risk: 'advice', ends: 'Accreditation under Right Fit For Risk, assessed by DEWR against your Statement of Applicability.', decides: 'DEWR decides. ISO 27001 does not meet the ISM controls, so each one is assessed against the ISM itself.' },
+    cps234: { kind: 'regulator', implBlocks: true, risk: 'blocking', internalAudit: true, ends: 'No certificate. Your board is accountable, internal audit (or an external expert) reviews your controls, and APRA can review you at any time.', decides: 'APRA decides whether you comply. You must also tell APRA of a material incident within 72 hours.' },
+    privacyact: { kind: 'regulator', implBlocks: true, risk: 'advice', ends: 'No certificate and no audit. The OAIC can investigate after a complaint or a data breach.', decides: 'What you can do is show, principle by principle, what you do and keep the evidence.' },
+    nistcsf: { kind: 'selfassessment', implBlocks: false, risk: 'advice', ends: 'No certificate and no audit. A self-assessment against your target profile, for your board and partners.', decides: 'It is your own assessment, so it is only as good as the evidence behind it.' }
   };
   var AUDIT_STATE_WORD = { none: 'No controls yet', early: 'Early', building: 'Building', close: 'Close', clear: 'Nothing outstanding that Checkpoint can see' };
   function auditNextSep30(today) {
@@ -16310,7 +16310,7 @@
   function auditReadiness(d) {
     d = d || {};
     var fw = d.fw, today = d.today || '';
-    var P = AUDIT_ENDS[fw] || { kind: 'selfassessment', risk: 'advice', ends: 'A self-assessment against this framework.', decides: 'It is your own assessment, so it is only as good as the evidence behind it.' };
+    var P = AUDIT_ENDS[fw] || { kind: 'selfassessment', risk: 'advice', implBlocks: false, ends: 'A self-assessment against this framework.', decides: 'It is your own assessment, so it is only as good as the evidence behind it.' };
     var rows = (d.rows || []).filter(Boolean);
     var app = rows.filter(function (c) { return c.app; });
     var plan = d.plan || [];
@@ -16324,16 +16324,17 @@
     var noOwner = app.filter(function (c) { return !String(c.own || '').trim(); }).length;
     var unjust = rows.filter(function (c) { return !c.app && !String(c.just || '').trim(); }).length;
     var sections = [];
+    var plainDates = function (t) { return String(t || '').replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, function (m, y, mo, dd) { return Number(dd) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(mo) - 1] + ' ' + y; }); };
     var item = function (key, label, ok, o) {
       o = o || {};
       var blocking = o.blocking !== false;
-      return { key: key, label: label, state: ok ? 'done' : blocking ? 'open' : 'advice', blocking: blocking, detail: o.detail || '', fix: !ok && o.fix ? o.fix : null, stage: o.stage || 0 };
+      return { key: key, label: label, state: ok ? 'done' : blocking ? 'open' : 'advice', blocking: blocking, detail: plainDates(o.detail), fix: !ok && o.fix ? o.fix : null, stage: o.stage || 0 };
     };
     var ctl = [];
     ctl.push(item('implemented', 'Every applicable control is Implemented', app.length > 0 && impl.length === app.length,
-      { detail: !app.length ? 'No applicable controls recorded yet' : impl.length + ' of ' + app.length + ' Implemented', fix: { action: 'App.goSoaFw', id: fw, label: 'Open the register' } }));
+      { blocking: !!P.implBlocks, detail: !app.length ? 'No applicable controls recorded yet' : impl.length + ' of ' + app.length + ' Implemented' + (P.implBlocks ? '' : (P.kind === 'certification' ? '. Controls still planned are accepted if the Statement of Applicability says so honestly' : '. Any gap an assessor finds is reported as a finding')), fix: { action: 'App.goSoaFw', id: fw, label: 'Open the register' } }));
     ctl.push(item('evidence', 'Every Implemented control has approved evidence linked', impl.length > 0 && withEv === impl.length && !draftEv,
-      { detail: !impl.length ? 'Nothing Implemented yet' : [(impl.length - withEv) ? (impl.length - withEv) + ' Implemented with no evidence linked' : '', draftEv ? draftEv + ' linked to a draft nobody has approved' : ''].filter(Boolean).join('; ') || withEv + ' of ' + impl.length + ' linked', fix: { action: 'App.goSoaFw', id: fw, label: 'Link evidence' } }));
+      { blocking: !!P.implBlocks, detail: !impl.length ? 'Nothing Implemented yet' : [(impl.length - withEv) ? (impl.length - withEv) + ' Implemented with no evidence linked' : '', draftEv ? draftEv + ' linked to a draft nobody has approved' : ''].filter(Boolean).join('; ') || withEv + ' of ' + impl.length + ' linked', fix: { action: 'App.goSoaFw', id: fw, label: 'Link evidence' } }));
     if (rows.length > app.length) ctl.push(item('excluded', 'Every excluded control has a reason', !unjust, { blocking: !!P.exclJust, detail: unjust ? unjust + ' excluded with no reason recorded' : '', fix: { action: 'App.goSoaFw', id: fw, label: 'Record reasons' } }));
     ctl.push(item('current', 'No control is overdue for review', !stale, { blocking: false, detail: stale ? stale + ' overdue' : '', fix: { action: 'App.goSoaFw', id: fw, label: 'Re-verify' } }));
     ctl.push(item('owners', 'Every applicable control has a named owner', !noOwner, { blocking: false, detail: noOwner ? noOwner + ' with no owner' : '', fix: { action: 'App.goSoaFw', id: fw, label: 'Name owners' } }));
@@ -16343,7 +16344,9 @@
         var list = (d.gate.checks || []).filter(function (c) { return c.stage === n; });
         if (!list.length) return;
         sections.push({ key: 'stage' + n, title: n === 1 ? 'Before Stage 1: the documented system' : 'Before Stage 2: the system operating', note: n === 1 ? 'Clauses 4 to 10: the documents and records the auditor reads first.' : 'The auditor looks for evidence the system has been running.', items: list.map(function (c) {
-          return item('gate-' + n + '-' + c.label, c.label, c.ok, { blocking: c.blocking, detail: c.detail, fix: c.fix, stage: n });
+          /* "Scope statement written" means the questionnaire answer; the approved scope document is checked under the documents line. */
+          var label = /scope statement written$/.test(c.label) ? c.label.replace(/scope statement written$/, 'scope statement answered in the scope questions') : c.label;
+          return item('gate-' + n + '-' + c.label, label, c.ok, { blocking: c.blocking, detail: c.detail + (label !== c.label ? (c.detail ? '. ' : '') + 'The approved scope document is checked below' : ''), fix: c.fix, stage: n });
         }) });
       });
     }
@@ -16372,7 +16375,7 @@
     rec.push(item('overdue', 'No action is overdue', !overdue, { blocking: false, detail: overdue ? overdue + ' overdue' : '', fix: { action: 'App.go', id: 'actions', label: 'Open actions' } }));
     if (P.internalAudit) {
       var done = (d.audits || []).filter(function (a) { return a && a.status === 'Completed' && a.completed && today && a.completed >= addDaysToDateStr(today, -365); });
-      rec.push(item('audit', 'An internal audit reviewed these controls in the last 12 months', !!done.length, { detail: done.length ? 'Completed ' + done.map(function (a) { return a.completed; }).sort().pop() : 'None completed in the last 12 months', fix: { action: 'App.go', id: 'audits', label: 'Plan it' } }));
+      rec.push(item('audit', 'An internal audit has reviewed these controls in the last 12 months', !!done.length, { blocking: false, detail: done.length ? 'Completed ' + done.map(function (a) { return a.completed; }).sort().pop() : 'None completed in the last 12 months. CPS 234 expects internal audit to review the controls; the 12 months is Checkpoint\u2019s rule of thumb', fix: { action: 'App.go', id: 'audits', label: 'Plan it' } }));
     }
     if (typeof d.evidenceIssues === 'number') rec.push(item('links', 'Evidence links checked and working', !d.evidenceIssues, { blocking: false, detail: d.evidenceIssues ? d.evidenceIssues + ' broken, missing or out-of-date' : '', fix: { action: 'App.go', id: 'soa', label: 'See them' } }));
     if (fw === 'is18') {
@@ -16385,7 +16388,7 @@
     sections.forEach(function (s) { s.items.forEach(function (i) { all.push(i); }); });
     var blockers = all.filter(function (i) { return i.state === 'open'; });
     var advice = all.filter(function (i) { return i.state === 'advice'; });
-    var state = !app.length ? 'none' : (!blockers.length && !advice.length && pct === 100) ? 'clear' : (pct >= 80 && blockers.length <= 3) ? 'close' : pct >= 40 ? 'building' : 'early';
+    var state = !app.length ? 'none' : (!blockers.length && !advice.length && pct === 100) ? 'clear' : !blockers.length ? (pct >= 60 ? 'close' : 'building') : (pct >= 80 && blockers.length <= 3) ? 'close' : pct >= 40 ? 'building' : 'early';
     var byOwner = {};
     plan.forEach(function (p) {
       if (!p || !p.control || !p.control.app) return;
@@ -16723,7 +16726,7 @@
     check(2, 'Internal audit of Clauses 4 to 10 completed', !!full, full ? 'Completed ' + full.completed : 'Not in the last 12 months', { action: 'App.go', id: 'audits', label: 'Plan or run it' });
     var review = (d.reviews || []).filter(function (r) { return r && r.decisions && within(r.date) && (!full || r.date >= full.completed); })[0];
     if (!review) s2.push(full ? 'a management review held after the internal audit of ' + full.completed : 'a management review after the internal audit');
-    check(2, 'Management review held after the internal audit', !!review, review ? 'Held ' + review.date : full ? 'None since the audit of ' + full.completed : 'Needs the internal audit first', { action: 'App.go', id: 'reviews', label: 'Open management review' });
+    check(2, 'Management review held after the internal audit', !!review && !!full, !full ? 'Needs the internal audit first' : review ? 'Held ' + review.date : 'None since the audit of ' + full.completed, { action: 'App.go', id: 'reviews', label: 'Open management review' });
     var majors = (d.actions || []).filter(function (a) { return a && a.type === 'Non-conformity (Major)' && a.status !== 'Done' && a.status !== 'Cancelled'; });
     if (majors.length) s2.push('closing ' + majors.length + ' open major nonconformit' + (majors.length === 1 ? 'y' : 'ies') + ' (' + majors.map(function (a) { return a.id; }).join(', ') + ')');
     check(2, 'No major nonconformity open', !majors.length, majors.length ? majors.map(function (a) { return a.id; }).join(', ') : '', { action: 'App.go', id: 'actions', label: 'Open actions' });
