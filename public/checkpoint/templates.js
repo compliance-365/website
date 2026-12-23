@@ -920,11 +920,11 @@ window.POLICY_TEMPLATES = [
         responsibility: 'Use approved tools only, verify output before relying on it, and disclose AI tools or features already in use so they can be assessed.'
       },
       {
-        role: 'ISMS manager',
+        role: 'AIMS manager',
         responsibility: 'Assesses new AI tools, maintains the register, and determines when an impact assessment is required.'
       }
     ],
-    exceptions: 'Evaluating an unapproved tool is permitted using synthetic or public data only, with no organisational data of any kind, and is raised before any move to real use. Any other exception requires the ISMS manager\'s written approval and a record on the risk register.',
+    exceptions: 'Evaluating an unapproved tool is permitted using synthetic or public data only, with no organisational data of any kind, and is raised before any move to real use. Any other exception requires the AIMS manager\'s written approval and a record on the risk register.',
     nonCompliance: 'Entering confidential or personal information into an unapproved AI service is a breach of this policy and may also be a data breach requiring assessment. Disclosing a tool already in use is expressly not a breach — an honest register is worth more than a flattering one.',
     relatedDocuments: [
       'Acceptable Use Policy',
@@ -3409,7 +3409,7 @@ window.POLICY_TEMPLATES = [
         responsibility: 'Use AI within this policy, apply meaningful oversight to outputs they act on, and raise concerns through the defined channel.'
       }
     ],
-    exceptions: 'Deploying an AI system before its impact assessment is complete requires the executive sponsor\'s written approval, is limited to a defined trial scope that excludes decisions affecting individuals, and carries a completion deadline. The exception is recorded on the AI risk register.',
+    exceptions: 'Deploying an AI system before its impact assessment is complete requires the executive sponsor\'s written approval, is limited to a defined trial scope that excludes decisions affecting individuals and uses no personal information, and carries a completion deadline. The exception is recorded on the AI risk register.',
     nonCompliance: 'Deploying or using an AI system outside this policy is addressed through the disciplinary process where deliberate. Raising a concern about an AI system, including one you introduced, is expressly protected.',
     relatedDocuments: [
       'AI Acceptable Use Policy',
@@ -3518,7 +3518,7 @@ window.POLICY_TEMPLATES = [
       },
       {
         label: 'Analysing risks',
-        rule: 'Each risk is analysed for likelihood and severity of consequence using defined, consistent scales, so AI risks are prioritised on evidence rather than instinct.',
+        rule: 'Each risk is analysed for its realistic likelihood and the severity of its consequences for the organisation, for individuals and for society, using defined, consistent scales, so AI risks are prioritised on evidence rather than instinct.',
         because: 'AI risk discussion tends toward the speculative, and consistent scales are what keep it anchored to consequence.'
       },
       {
@@ -3709,6 +3709,11 @@ window.POLICY_TEMPLATES = [
         because: 'AI behaviour changes as its inputs change even when the system does not, so testing at release does not stay true.'
       },
       {
+        label: 'Bought-in AI systems',
+        rule: 'Where an AI system is bought in or used as a service rather than built, the same stages apply in proportion: the intended use and limits are defined before adoption, the supplier’s documentation and assurances are reviewed, the organisation tests the system for its own use before relying on it, and monitoring covers how the organisation uses it. Where the organisation cannot test or change the model itself, it records what it relies on the supplier for.',
+        because: 'A commitment to validate and monitor every system is only credible if it says what that means for a tool the organisation does not build.'
+      },
+      {
         label: 'Technical documentation',
         rule: 'Technical documentation for each AI system is maintained and kept current through its life, so the system stays understandable to those who operate and oversee it.',
         because: 'Oversight of a system nobody understands is nominal, and understanding decays fastest exactly where it matters most.'
@@ -3776,6 +3781,11 @@ window.POLICY_TEMPLATES = [
         label: 'Data preparation',
         rule: 'Data is prepared — cleaned, labelled, and where appropriate minimised or de-identified — in a documented way, so that preparation choices affecting the system’s behaviour are visible.',
         because: 'Preparation decisions embed assumptions into the system as firmly as the model architecture does, and leave no trace unless recorded.'
+      },
+      {
+        label: 'Bought-in AI systems',
+        rule: 'Where an AI system is bought in, the organisation documents the data it puts in or connects to the system, confirms it may use that data for the purpose, and asks the supplier for what it can say about the data the model was built on, recording what was provided and what was not. The statements on data quality, provenance and preparation apply to data the organisation supplies, tunes or evaluates with.',
+        because: 'The organisation cannot inspect a supplier’s training data, but it controls what it feeds in and can record what the supplier would and would not say.'
       },
       {
         label: 'Alignment with other policies',
@@ -3927,7 +3937,7 @@ window.POLICY_TEMPLATES = [
       },
       {
         label: 'Learning',
-        rule: 'Each incident is closed with a recorded cause and action, and reports and incidents are reviewed {{cadence:management-review}} for patterns that should change the AI policy, the register or the controls.',
+        rule: 'Each incident is closed with a recorded root cause and lessons learned, and any action raised, and reports and incidents are reviewed {{cadence:management-review}} for patterns that should change the AI policy, the register or the controls.',
         because: 'The value of a reporting channel is the improvements that come from it, and a handful of minor reports is the healthiest evidence it works.'
       }
     ],
@@ -4019,7 +4029,7 @@ window.POLICY_TEMPLATES = [
         responsibility: 'Approves AI suppliers that handle sensitive information or whose output affects individuals.'
       }
     ],
-    exceptions: 'Use of an AI system before its assessment is complete requires the executive sponsor’s written approval, is limited to content that is not sensitive, carries a completion date, and is recorded.',
+    exceptions: 'Evaluating an unassessed AI system with synthetic or public content only is allowed under the AI Acceptable Use Policy. Any other use before the assessment is complete requires the executive sponsor’s written approval, is limited to content that is not sensitive, carries a completion date, and is recorded.',
     nonCompliance: 'Using an AI system that has not been assessed for sensitive information is addressed through the disciplinary process where deliberate and is otherwise raised as a nonconformity.',
     relatedDocuments: [
       'AI Policy',
@@ -4061,6 +4071,11 @@ window.POLICY_TEMPLATES = [
         label: 'Corrective action',
         rule: 'Where a metric shows the AIMS underperforming — for example an AI system running without an impact assessment — a corrective action is raised and tracked to closure.',
         because: 'A known governance gap with no action attached is a documented decision to tolerate it.'
+      },
+      {
+        label: 'Communicating objectives',
+        rule: 'The AI objectives are communicated to the people responsible for them and to the personnel whose work they affect, and the communication is recorded.',
+        because: 'An objective only its owner has seen is unlikely to be met, and Clause 6.2 asks for objectives to be communicated.'
       },
       {
         label: 'Management review',

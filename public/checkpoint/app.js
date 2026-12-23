@@ -4244,7 +4244,7 @@ function showModal(opts) {
       return {
         title: 'Statement of Applicability — ' + fwLabel,
         dashboard: {
-          intro: (frameworkVersionHtml(activeFw) ? frameworkVersionHtml(activeFw) + '. ' : '') + 'Controls assessed for applicability with implementation status and cross-framework mapping. Every included control carries its justification for inclusion (the risks it treats, the legal and contractual requirements it meets, the checks that monitor it), and every exclusion its recorded justification, as ISO 27001 6.1.3 d) requires. Evidence references resolve to the tenant Evidence library.',
+          intro: (frameworkVersionHtml(activeFw) ? frameworkVersionHtml(activeFw) + '. ' : '') + 'Controls assessed for applicability with implementation status and cross-framework mapping. ' + (activeFw === 'iso42001' ? EU_AI_ACT_NOTE + ' ' : '') + 'Every included control carries its justification for inclusion (the risks it treats, the legal and contractual requirements it meets, the checks that monitor it), and every exclusion its recorded justification, as ISO 27001 6.1.3 d) requires. Evidence references resolve to the tenant Evidence library.',
           charts: [
             { figure: 1, title: 'Readiness — ' + fwLabel, caption: pct + '% of applicable controls implemented (' + impl + '/' + app.length + ').', svg: RC.donut(statusCounts) },
             { figure: 2, title: 'Control status by theme', caption: 'Implementation mix across ' + fwLabel + '’s own theme/category grouping.', svg: RC.stackedBars(themeGroupsFor(activeFw, fwControls), CONTROL_STATUS_LEGEND) }
@@ -5988,9 +5988,21 @@ function showModal(opts) {
     }
     if (t.exceptions) govHtml += sectionHeading('exceptions', 'Exceptions') + '<p class="intro">' + esc(t.exceptions) + '</p>';
     if (t.nonCompliance) govHtml += sectionHeading('nonCompliance', 'If this policy is not followed') + '<p class="intro">' + esc(t.nonCompliance) + '</p>';
-    if (t.relatedDocuments && t.relatedDocuments.length) {
+    var relatedDocs = (t.relatedDocuments || []).slice();
+    /* An AI document must not point to a document the client was never
+       given: drop titles that belong only to frameworks the client does
+       not hold (the DPIA process for a client with no privacy module).
+       Only AI documents are filtered; every other document reads as before. */
+    if ((t.frameworks || []).indexOf('iso42001') !== -1) {
+      var entitledRel = entitledFrameworks();
+      relatedDocs = relatedDocs.filter(function (title) {
+        var other = (window.POLICY_TEMPLATES || []).find(function (x) { return x.title === title; });
+        return !other || !(other.frameworks || []).length || other.frameworks.some(function (fw) { return entitledRel.indexOf(fw) !== -1; });
+      });
+    }
+    if (relatedDocs.length) {
       govHtml += sectionHeading('related', 'Related documents') + '<ul class="prac">' +
-        t.relatedDocuments.map(function (d) { return '<li><span class="prac-dot"></span>' + esc(d) + '</li>'; }).join('') + '</ul>';
+        relatedDocs.map(function (d) { return '<li><span class="prac-dot"></span>' + esc(d) + '</li>'; }).join('') + '</ul>';
     }
     var aiNoteHtml = opts.aiAssisted ? '<p class="intro" style="font-style:italic">AI-assisted draft — the purpose/scope/policy text below was tailored with AI assistance from the standard template and reviewed by ' + esc(opts.aiReviewer || 'a practitioner') + ' before generation.</p>' : '';
     /* A leadership-authored foreword, distinct from the staff-facing
@@ -12914,6 +12926,8 @@ function showModal(opts) {
     var m = /^(\d{4})\.(\d{2})/.exec(String(v || ''));
     return m ? ISM_MONTHS[Number(m[2]) - 1] + ' ' + m[1] + ' (' + v + ')' : String(v || '');
   }
+  /* The EU AI Act references on ISO 42001 controls point to related work. They are not legal advice or a statement of conformity. */
+  var EU_AI_ACT_NOTE = 'EU AI Act references point to related work only. They are not legal advice and do not show that the organisation conforms to the Act.';
   function frameworkVersionHtml(fw) {
     var f = window.FRAMEWORKS[fw] || {};
     if (!f.edition) return '';
@@ -23732,7 +23746,7 @@ function showModal(opts) {
           : '—') +
           (READONLY ? '' : ' <button class="btn ghost sm" style="margin-left:4px" data-action="App.setControlEvidence" data-id="' + esc(key) + '">' + (c.evidenceUrl ? 'Edit' : 'Link evidence') + '</button>') + '</b></div>' +
           (c.app ? '<div class="d-kv"><span>Evidence folder</span><b style="font-weight:400">' + evidenceFolderLine(evidenceFolderFor('control', c.fw, c.id), 'App.addControlEvidenceFiles', key, isEvidenceFolderUrl(c.evidenceUrl)) + '</b></div>' : '') + '</div>' +
-        (maps.length ? '<div class="d-sec"><h4>Also satisfies</h4>' + maps.map(function (m) { return '<div class="d-kv"><span>' + esc(m) + '</span></div>'; }).join('') + '</div>' : '') +
+        (maps.length ? '<div class="d-sec"><h4>Also satisfies</h4>' + maps.map(function (m) { return '<div class="d-kv"><span>' + esc(m) + '</span></div>'; }).join('') + (maps.some(function (m) { return /EU AI Act/.test(m); }) ? '<p class="src" style="margin-top:6px">' + esc(EU_AI_ACT_NOTE) + '</p>' : '') + '</div>' : '') +
         linkedRisksHtml(c) +
         assuranceExceptionsHtml(c) +
         guidanceHtml + recordHistoryHtml('Control', [c.fw + '|' + c.id, c.id], 6);

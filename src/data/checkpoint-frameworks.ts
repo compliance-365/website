@@ -71,7 +71,7 @@ export const frameworkPages: FrameworkPage[] = [
       'Scoring as in ASD\u2019s Assessment Workbook: each principle takes its weakest action\u2019s rating, and each domain shows its % effective.',
       'A CSV export in the workbook\u2019s columns and a report of the domain summary and every rating.',
     ],
-    scan: 'The Microsoft 365 posture scan adds evidence to the actions it can see, for example phishing-resistant MFA, legacy authentication, dormant accounts, privileged role assignment, device baselines, patching, logging and backups. A scan result is evidence for the assessor, never a rating on its own.',
+    scan: 'The Microsoft 365 posture scan adds evidence to the actions it can see, for example phishing-resistant MFA, legacy authentication, dormant accounts, privileged role assignment, device baselines, patching and logging. Backups cannot be read from Microsoft 365 and stay a manual check. A scan result is evidence for the assessor, never a rating on its own.',
     faq: [
       { q: 'Does ASD Essentials replace the Essential Eight?', a: 'ASD published it in October 2026 as the Essential Eight\u2019s successor. The Essential Eight remains available, and a contract or insurer that names an Essential Eight maturity level still applies until it changes. Checkpoint carries both.' },
       { q: 'Are the phases maturity levels?', a: 'No. ASD says the priority phases are a sequence, not a rating. Effectiveness is rated action by action, and Checkpoint shows the result per domain.' },
@@ -95,7 +95,7 @@ export const frameworkPages: FrameworkPage[] = [
       'Cross-mapping to ISO 27001, so a control you evidence once counts for both.',
       'An uplift plan of actions, owners and due dates, with evidence attached when each is done.',
     ],
-    scan: 'The scan reads what Microsoft 365 can show for the strategies: multi-factor authentication, application control (WDAC), Office macro settings, operating system and application patching, administrative privileges (global admin count and PIM), and backups. Strategies Microsoft 365 cannot show are marked for a manual check, never guessed.',
+    scan: 'The scan reads what Microsoft 365 can show for the strategies: multi-factor authentication, application control (WDAC), Office macro settings, operating system and application patching, administrative privileges (global admin count and PIM). Strategies Microsoft 365 cannot show, including regular backups, are marked for a manual check, never guessed.',
     faq: [
       { q: 'Which maturity level should we target?', a: 'Most Australian organisations target Maturity Level Two. It is required for non-corporate Commonwealth entities and increasingly asked for in government supply chains. Checkpoint lets you set the target per organisation.' },
       { q: 'Does Checkpoint fix the settings for us?', a: 'No. It reads your settings and never changes them. Each gap becomes an action with the steps to fix it.' },

@@ -65,7 +65,7 @@ const QUESTIONS = [
     eff:'some', own:'IT lead', label: 'Internet-facing applications — browsers, PDF readers, email clients — are patched within defined SLAs.',
     hint: 'High-risk applications must be patched quickly to reduce exposure to known exploits.',
     examples: [
-      'Defined patch SLAs aligned to ACSC guidance (e.g. critical within 48 hours).',
+      'Defined patch SLAs aligned to the ASD maturity model (for example critical or exploited flaws in online services within 48 hours; browsers, email, PDF and office software within two weeks).',
       'Automated patching via Intune, Defender or equivalent tools.',
       'Compliance reports showing patch status for browsers, PDF readers and email clients.'
     ]
@@ -97,11 +97,11 @@ const QUESTIONS = [
   {
     id: 'ma-block',
     group: 'macros',
-    eff:'quick', own:'IT lead', label: 'Macros from the Internet are blocked by default, with only signed macros or trusted locations permitted.',
+    eff:'quick', own:'IT lead', label: 'Macros from the Internet are blocked, and macros are disabled for users with no business need.',
     hint: 'Macros are a common attack vector — blocking Internet-sourced macros by default is a baseline control.',
     examples: [
       'Office policy blocking macros from files downloaded from the Internet.',
-      'Only digitally signed macros or files from trusted locations allowed.',
+      'Macros limited to users with a demonstrated business need. (Only signed macros, sandboxed macros or Trusted Locations is the Maturity Level Three requirement.)',
       'Configuration aligned to ACSC macro hardening guidance.'
     ]
   },
@@ -120,7 +120,7 @@ const QUESTIONS = [
     id: 'ma-except',
     group: 'macros',
     eff:'quick', own:'Security lead', label: 'A formal exception process exists for business-critical macros — exceptions are time-bound, approved and logged.',
-    hint: 'Exceptions to macro controls should be rare, formally approved and periodically reviewed.',
+    hint: 'Good practice rather than an ASD requirement. Exceptions to macro controls should be rare, formally approved and periodically reviewed.',
     examples: [
       'A documented exception request and approval workflow.',
       'Time-bound exceptions with defined expiry and automatic review.',
@@ -168,7 +168,7 @@ const QUESTIONS = [
     id: 'ad-jit',
     group: 'admin',
     eff:'programme', own:'IT lead', label: 'Privileged access uses just-in-time (JIT) or just-enough-access (JEA) patterns — standing admin rights are minimised.',
-    hint: 'Limiting standing administrative access reduces the blast radius of credential compromise.',
+    hint: 'Just-in-time administration is an ASD requirement at Maturity Level 3 and good practice below that. Limiting standing administrative access reduces the blast radius of credential compromise.',
     examples: [
       'Azure AD Privileged Identity Management (PIM) or equivalent for just-in-time admin access.',
       'Permanent admin rights removed from standard accounts where feasible.',
@@ -205,7 +205,7 @@ const QUESTIONS = [
     eff:'quick', own:'IT lead', label: 'OS patch SLAs are defined and met — exceptions are tracked and formally approved.',
     hint: 'Operating systems must be patched within defined timeframes to reduce exploit risk from known vulnerabilities.',
     examples: [
-      'Documented OS patch SLAs aligned to ACSC guidance (e.g. critical within 48 hours).',
+      'Documented OS patch SLAs aligned to the ASD maturity model (for example critical or exploited flaws on internet-facing servers within 48 hours; workstations and internal systems within one month at ML1 and ML2).',
       'Patch compliance reports showing SLA adherence by device group.',
       'Tracked and formally approved exceptions with risk acceptance.'
     ]
@@ -248,11 +248,11 @@ const QUESTIONS = [
   {
     id: 'mfa-method',
     group: 'mfa',
-    eff:'some', own:'IT lead', label: 'Phishing-resistant MFA methods — FIDO2, passkeys or number matching — are preferred over SMS.',
+    eff:'some', own:'IT lead', label: 'Phishing-resistant MFA methods — FIDO2 keys, passkeys or Windows Hello — are used in preference to SMS and app push.',
     hint: 'Stronger MFA methods significantly reduce the risk of credential phishing and MFA fatigue attacks.',
     examples: [
       'FIDO2 security keys or device-bound passkeys deployed for privileged roles.',
-      'Number matching or app-based push enabled for Microsoft Authenticator.',
+      'Number matching enabled for Microsoft Authenticator (this reduces MFA fatigue but is not phishing-resistant).',
       'SMS-based MFA restricted or being phased out.'
     ]
   },
@@ -284,7 +284,7 @@ const QUESTIONS = [
     id: 'bk-immut',
     group: 'backups',
     eff:'some', own:'IT lead', label: 'Backups include immutable or tamper-evident copies — air-gapped or object-locked — with separation of duties.',
-    hint: 'Immutable backups protect against ransomware and insider threats modifying or deleting backup data.',
+    hint: 'Good practice rather than an ASD requirement (the model does not use the word immutable). ASD does require that accounts cannot modify or delete backups. Immutable copies protect against ransomware and insiders changing backup data.',
     examples: [
       'Immutable or object-locked backup copies configured in cloud or tape storage.',
       'Separation of duties between backup administrators and system administrators.',
@@ -558,7 +558,7 @@ const TOTAL_Q = QUESTIONS.length;
         { id:'pa-internet', group:'patchapps', label:'Internet-facing applications patched within defined SLAs (browsers, PDF readers, email clients)' },
         { id:'pa-inv',      group:'patchapps', label:'Application inventory with risk classification and assigned owners maintained and kept current' },
         { id:'pa-evidence', group:'patchapps', label:'Patch compliance reports automatically captured and stored monthly as audit-ready evidence' },
-        { id:'ma-block',    group:'macros',    label:'Macros from the Internet blocked by default — only signed macros or trusted locations permitted' },
+        { id:'ma-block',    group:'macros',    label:'Macros from the Internet blocked, and macros disabled for users with no business need' },
         { id:'ma-config',   group:'macros',    label:'Macro controls deployed and tested consistently across all managed devices via GPO or Intune' },
         { id:'ma-except',   group:'macros',    label:'Formal exception process exists for business-critical macros — time-bound, approved and logged' },
         { id:'uh-features', group:'hardening', label:'Risky browser features — legacy plugins, ad injectors, web trackers — disabled or restricted' },
@@ -571,7 +571,7 @@ const TOTAL_Q = QUESTIONS.length;
         { id:'po-rings',    group:'patchos',   label:'OS updates deployed via staged rings or pilot groups with rollback procedures defined' },
         { id:'po-report',   group:'patchos',   label:'OS patch compliance dashboards and exportable evidence captured regularly and stored for audit' },
         { id:'mfa-scope',   group:'mfa',       label:'MFA enforced for remote access, privileged roles and all sensitive applications' },
-        { id:'mfa-method',  group:'mfa',       label:'Phishing-resistant MFA methods (FIDO2, passkeys, number matching) preferred over SMS' },
+        { id:'mfa-method',  group:'mfa',       label:'Phishing-resistant MFA methods (FIDO2 keys, passkeys, Windows Hello) used in preference to SMS and app push' },
         { id:'mfa-gaps',    group:'mfa',       label:'Break-glass emergency access controls documented, tested and monitored for use' },
         { id:'bk-scope',    group:'backups',   label:'Critical systems and SaaS services in backup scope with defined RTO and RPO' },
         { id:'bk-immut',    group:'backups',   label:'Backups include immutable or tamper-evident copies with separation of duties' },

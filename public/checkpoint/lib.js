@@ -13844,9 +13844,19 @@
        justification for inclusion) leads; it is separate from the
        exclusion Justification above. */
     if (control.incl) out.unshift('Recorded: ' + control.incl);
-    if (!out.length) out.push(control.fw === 'iso27701' && /^A\.[12]\./.test(String(code))
-      ? 'Included for the organisation’s PII role: add the reason it applies (the processing it relates to, or the privacy obligation it meets)'
-      : 'Baseline: adopted as good practice (ISO/IEC 27002) — no specific risk or requirement recorded yet');
+    if (!out.length) {
+      /* The baseline reason names the right source for each framework: an
+         ISO 42001 control is not "good practice from ISO/IEC 27002", and an
+         ISO 27701 PII-role control needs its own reason. Every other
+         framework reads as before. */
+      if (control.fw === 'iso27701' && /^A\.[12]\./.test(String(code))) {
+        out.push('Included for the organisation’s PII role: add the reason it applies (the processing it relates to, or the privacy obligation it meets)');
+      } else if (control.fw === 'iso42001') {
+        out.push('Baseline: adopted as part of the AI management system (ISO/IEC 42001 Annex A) — no specific risk or requirement recorded yet');
+      } else {
+        out.push('Baseline: adopted as good practice (ISO/IEC 27002) — no specific risk or requirement recorded yet');
+      }
+    }
     return out;
   }
 
