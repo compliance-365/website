@@ -3492,6 +3492,79 @@
     return { result: 'pass', note: 'All ' + list.length + ' AI system(s) have a completed impact assessment within its review date.' };
   }
 
+  /* ISO 42001 AI.10.3 (suppliers) and AI.10.2 (allocating responsibilities):
+     every bought-in or hosted AI system in the AI systems register has a
+     supplier record that has been assessed and is not overdue for review.
+     A supplier counts as an AI supplier when an AI system names it as its
+     vendor, or its own questionnaire says it uses AI. Scored from
+     Checkpoint's own registers, so it reads no Microsoft data. In-house
+     systems (no vendor, or "in-house") have nothing to assess here. */
+  function aiSupplierCheckResult(aiSystems, vendors, today) {
+    var norm = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); };
+    var systems = (aiSystems || []).filter(Boolean);
+    var vlist = (vendors || []).filter(Boolean);
+    var findVendor = function (name) {
+      var n = norm(name);
+      if (!n) return null;
+      for (var i = 0; i < vlist.length; i++) { if (norm(vlist[i].name) === n) return vlist[i]; }
+      return null;
+    };
+    var bought = systems.filter(function (a) { var v = norm(a.vendor); return v && !/^(in house|inhouse|internal|none|n a|na|self built|own)$/.test(v); });
+    var aiVendors = vlist.filter(function (v) { return v.questionnaireAnswers && v.questionnaireAnswers.usesAi === 'Yes'; });
+    if (!bought.length && !aiVendors.length) {
+      return { result: 'manual', note: systems.length
+        ? 'No supplier named on any AI system in the register, and no supplier recorded as using AI. If any AI is bought in, name its vendor on the AI system.'
+        : 'No AI systems recorded in the AI systems register yet.' };
+    }
+    var due = function (v) { return !v.lastReviewed || (v.nextReviewDue && v.nextReviewDue < today); };
+    var key = function (v, a) { return v && (v.criticality === 'Critical' || v.criticality === 'High') || (a && /high|prohibit|unaccept/i.test(a.riskTier || '')); };
+    var unrecorded = [], lapsed = [], lapsedKey = [], seen = {};
+    bought.forEach(function (a) {
+      var v = findVendor(a.vendor);
+      if (!v) { if (!seen['x' + norm(a.vendor)]) { seen['x' + norm(a.vendor)] = 1; unrecorded.push(a.vendor); } return; }
+      if (due(v)) { if (!seen[v.id || v.name]) { seen[v.id || v.name] = 1; (key(v, a) ? lapsedKey : lapsed).push(v.name); } }
+    });
+    aiVendors.forEach(function (v) {
+      if (seen[v.id || v.name]) return;
+      seen[v.id || v.name] = 1;
+      if (due(v)) (key(v) ? lapsedKey : lapsed).push(v.name);
+    });
+    var total = Object.keys(seen).length;
+    if (lapsedKey.length) return { result: 'fail', note: lapsedKey.length + ' AI supplier(s) rated critical or high, or behind a high-risk AI system, never reviewed or overdue: ' + lapsedKey.join(', ') + '.' };
+    if (lapsed.length || unrecorded.length) {
+      var bits = [];
+      if (lapsed.length) bits.push(lapsed.length + ' never reviewed or overdue (' + lapsed.join(', ') + ')');
+      if (unrecorded.length) bits.push(unrecorded.length + ' named on an AI system but not in the supplier register (' + unrecorded.join(', ') + ')');
+      return { result: 'review', note: 'AI suppliers: ' + bits.join('; ') + '.' };
+    }
+    return { result: 'pass', note: 'All ' + total + ' AI supplier(s) have a supplier record reviewed within cadence.' };
+  }
+
+  /* ISO 42001 AI.8.4 (reporting of incidents) and AI.3.3 (reporting
+     concerns): AI-related incidents are recorded and, once closed, carry
+     a root cause and lessons learned. An incident is an AI incident when
+     its category is "AI system" or its title, description or affected
+     systems name a system in the AI systems register. Same shape as
+     incidentLessonsResult(), limited to the AI incidents. */
+  function aiIncidentCheckResult(incidents, aiSystems) {
+    var norm = function (x) { return ' ' + String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' '; };
+    var names = (aiSystems || []).filter(function (a) { return a && String(a.name || '').trim().length >= 3; }).map(function (a) { return norm(a.name); });
+    var isAi = function (n) {
+      if (n.category === 'AI system') return true;
+      var text = norm([n.title, n.description, n.affectedSystems].join(' '));
+      return names.some(function (nm) { return text.indexOf(nm) > -1; });
+    };
+    var list = (incidents || []).filter(function (n) { return n && isAi(n); });
+    if (!list.length) return { result: 'manual', note: 'No AI-related incidents recorded. Record any AI incident or near miss (category "AI system", or name the AI system in it); none recorded is not the same as none happened.' };
+    var closed = list.filter(function (n) { return n.status === 'Closed'; });
+    if (!closed.length) return { result: 'manual', note: list.length + ' AI incident(s) recorded, none closed out yet. This scores once one is closed.' };
+    var missing = closed.filter(function (n) { return !n.rootCause || !n.lessonsLearned; });
+    var high = missing.filter(function (n) { return n.severity === 'Critical' || n.severity === 'High'; });
+    if (high.length) return { result: 'fail', note: high.length + ' Critical/High AI incident(s) closed with no recorded root cause or lessons learned, of ' + closed.length + ' closed.' };
+    if (missing.length) return { result: 'review', note: missing.length + ' AI incident(s) closed with no recorded root cause or lessons learned, of ' + closed.length + ' closed.' };
+    return { result: 'pass', note: 'All ' + closed.length + ' closed AI incident(s) have a recorded root cause and lessons learned.' };
+  }
+
   /* A.5.1 and Clause 7.5 — the policy set exists, is approved, and is
      being reviewed. Deliberately counts only APPROVED documents as
      satisfying the control: a policy sitting in Draft has not been
@@ -16060,8 +16133,11 @@
          AI policy approved (Clause 5.2), the AI systems register in use
          (A.4.2), and an impact assessment for each system (6.1.4, A.5). */
       var policyOk = (d.docs || []).some(function (x) { return x && x.tplId === 'ai-policy' && x.status === 'Approved'; });
-      if (!policyOk) s1.push('an approved AI Policy');
-      check(1, 'AI Policy approved', policyOk, policyOk ? '' : 'Generate the AI Policy and approve it', { action: 'App.go', id: 'documents', label: 'Open documents' });
+      /* The document register loads after the first paint. Until it has,
+         the policy is unknown rather than missing: say so, still blocking. */
+      var docsPending = d.docsLoaded === false && !policyOk;
+      if (!policyOk) s1.push(docsPending ? 'the AI Policy check (your documents are still loading)' : 'an approved AI Policy');
+      check(1, 'AI Policy approved', policyOk, policyOk ? '' : docsPending ? 'Checking your documents' : 'Generate the AI Policy and approve it', docsPending ? null : { action: 'App.go', id: 'documents', label: 'Open documents' });
       var systems = (d.aiSystems || []).filter(Boolean);
       if (!systems.length) s1.push('the AI systems register (no AI systems recorded)');
       check(1, 'AI systems register in use', !!systems.length, systems.length ? systems.length + ' system(s) recorded' : 'No AI systems recorded', { action: 'App.go', id: 'aiRegister', label: 'Open the register' });
@@ -19532,7 +19608,7 @@
     REG_UPDATES: REG_UPDATES, regUpdatesFor: regUpdatesFor,
     buildBriefingDocx: buildBriefingDocx, buildCopilotAgentPackage: buildCopilotAgentPackage,
     rhythmControlFw: rhythmControlFw, operatingRhythmFor: operatingRhythmFor, rhythmControlsFor: rhythmControlsFor,
-    aiInventoryCheckResult: aiInventoryCheckResult, aiImpactCheckResult: aiImpactCheckResult,
+    aiInventoryCheckResult: aiInventoryCheckResult, aiImpactCheckResult: aiImpactCheckResult, aiSupplierCheckResult: aiSupplierCheckResult, aiIncidentCheckResult: aiIncidentCheckResult,
     CONTEXT_RISKS: CONTEXT_RISKS, contextRiskSuggestions: contextRiskSuggestions,
     CADENCES: CADENCES, cadenceCurrent: cadenceCurrent, resolveCadenceTokens: resolveCadenceTokens, cadenceKeysIn: cadenceKeysIn, cadenceSnapshot: cadenceSnapshot, statementApplies: statementApplies, statementParts: statementParts, statementEditorLine: statementEditorLine, showStatementReasons: showStatementReasons, policyPracticeGaps: policyPracticeGaps,
     addMonthsIso: addMonthsIso, reportDocControl: reportDocControl, docxLogoFromDataUrl: docxLogoFromDataUrl, LIVING_REPORT_TYPES: LIVING_REPORT_TYPES, certificationCycle: certificationCycle, certificationPrepSteps: certificationPrepSteps, ONBOARDING_DAYS: ONBOARDING_DAYS, onboardingSchedule: onboardingSchedule, internalAuditCoverage: internalAuditCoverage, internalAuditProgramme: internalAuditProgramme,

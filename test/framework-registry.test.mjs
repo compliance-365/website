@@ -632,6 +632,8 @@ describe('content packs — checks no pack maps', { skip: SKIP }, () => {
     // map it or add it to this list. Delete a name once it is mapped.
     const ALLOWED_UNMAPPED = new Set([
       'admin-consent-flow',
+      'ai-incidents',
+      'ai-supplier',
       'app-creation',
       'app-credentials',
       'app-protection',
@@ -756,11 +758,12 @@ describe('CHECK_DEFS — posture-check definitions', () => {
     // 91 -> 94 in 1.278.0 (update-rings, enrol-restrict, pim-policy).
     // 94 -> 95 in 1.279.0 (xtenant-policy).
     // 95 -> 99 in 1.280.0 (app-creation, admin-consent-flow, security-contacts, az-basics).
-    assert.equal(CHECK_DEFS.length, 99);
+    // 99 -> 101 in 1.286.0 (ai-supplier, ai-incidents: ISO 42001 only, from Checkpoint's own registers).
+    assert.equal(CHECK_DEFS.length, 101);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'azure').length, 2);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'aws').length, 10);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'github').length, 8);
-    assert.equal(CHECK_DEFS.filter((c) => c.requiresModule === 'iso42001').length, 2);
+    assert.equal(CHECK_DEFS.filter((c) => c.requiresModule === 'iso42001').length, 4);
     // 70 -> 72 in 1.278.0 (update-rings, enrol-restrict).
     // 73 -> 74 in 1.279.0 (xtenant-policy).
     // 74 -> 77 in 1.280.0 (app-creation, admin-consent-flow, security-contacts).
