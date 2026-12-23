@@ -22,39 +22,39 @@ image: "/assets/blog-e8-ml2-vs-ml3.svg"
 
 ## What ML2 actually requires
 
-At Maturity Level 2, the core intent is that security controls are consistently applied and harder to bypass with targeted attacks. The key characteristics:
+At Maturity Level 2, controls are applied consistently and are harder to bypass. The model asks for more than ML1 in three ways: it reaches more systems, it asks for phishing-resistant MFA, and it expects events to be logged centrally and protected from change.
 
-- Controls are applied to **internet-facing systems and workstations specifically** (not just "somewhere in the environment")
-- Attack resistance is oriented toward **targeted adversaries** using commodity techniques and some custom tooling
-- Controls are **enforced**, not just documented — a policy that says "we do MFA" doesn't satisfy ML2 if MFA isn't actually enforced everywhere required
+- Controls reach **workstations and internet-facing servers**, not only workstations. Application control, for example, extends to internet-facing servers and every location other than user profiles and temporary folders
+- **Phishing-resistant MFA** is required for users of online services and systems, and MFA events are logged centrally
+- Controls are **enforced and evidenced**. A policy that says "we do MFA" does not meet ML2 if MFA is not enforced everywhere the model requires it
 
-For the Microsoft 365 environment, reaching ML2 typically means having Conditional Access policies that enforce MFA universally (with no bypass exceptions), application control via AppLocker or WDAC, Privileged Identity Management activated with time-bound admin access, and automated patching within 14 days of release for internet-facing services.
+For a Microsoft 365 environment, reaching ML2 typically means Conditional Access policies that enforce MFA with phishing-resistant methods, application control through WDAC or App Control for Business with rules validated at least annually, privileged access revalidated at least every 12 months and disabled after 45 days of inactivity, and patching within the model's timeframes: 48 hours for critical or exploited vulnerabilities in online services, two weeks for the rest of the internet-facing estate and for office suites, browsers, email clients and PDF software, and one month for other applications and for workstation operating systems.
 
 <hr style="margin:36px 0;border:0;border-top:1px solid #DDD8CF" />
 
 ## What genuinely changes at ML3
 
-ML3 is oriented toward resistance to **sophisticated, persistent adversaries** — nation-state-level actors and advanced criminal groups. The key shifts:
+ML3 is oriented toward resistance to **sophisticated, persistent adversaries**. The model's shifts from ML2 are:
 
-### 1. All environment coverage, not just internet-facing
+### 1. More of the environment is covered
 
-ML2 allows you to scope controls to internet-facing systems and workstations. At ML3, controls apply **across the entire environment** — including internal systems, legacy infrastructure, and operational technology where it exists. This is the single largest driver of ML3 uplift effort and cost.
+At ML2, application control covers workstations and internet-facing servers. At ML3 it also covers non-internet-facing servers and drivers, and logs from workstations and internal servers must be analysed in a timely manner, not only collected. This is the largest driver of ML3 uplift effort.
 
-### 2. Phishing-resistant MFA everywhere
+### 2. Phishing-resistant MFA reaches data repositories and customers
 
-ML2 accepts any strong MFA method — including TOTP authenticator apps. ML3 requires **phishing-resistant MFA** specifically — FIDO2 hardware keys or certificate-based authentication — for all accounts, including privileged accounts accessing sensitive data. This typically requires deploying Windows Hello for Business or hardware security keys (YubiKey, etc.) across the organisation.
+ML2 already requires phishing-resistant MFA for users of online services and systems. ML3 adds MFA, and phishing-resistant MFA, for users of data repositories, and phishing-resistant MFA for customers of online customer services. In Microsoft 365 that usually means passkeys, FIDO2 security keys or Windows Hello for Business, enforced by an authentication strength policy.
 
-### 3. Shorter patching windows
+### 3. Tighter patching and more to patch
 
-ML2 requires patching internet-facing services within 14 days of release and other systems within 30 days. At ML3, the windows tighten: **48 hours for vulnerabilities rated critical or higher** in internet-facing services, and 2 weeks for all other systems. This requires mature vulnerability management tooling and an automated patching pipeline that most organisations don't have at ML2.
+At ML3, critical or exploited vulnerabilities in office suites, browsers, email clients, PDF software and security products must be fixed within 48 hours, the same window ML2 already applies to online services. Workstation and internal system operating systems move to 48 hours for critical or exploited flaws and one month for the rest. Drivers and firmware are added to scanning and patching, and the latest or previous release of the operating system must be in use.
 
-### 4. Just-in-time privileged access
+### 4. Just-in-time privileged access and protected admin environments
 
-ML2 requires that privileged accounts are minimised and don't have internet access. ML3 requires **just-in-time (JIT) privileged access** — privileges are granted for specific tasks and automatically revoked afterward. In Microsoft 365, this is implemented via Privileged Identity Management with zero standing access: admins request access for a defined window, it's approved or auto-approved based on policy, and it expires. Most M365 E5 tenants can achieve this without additional tooling.
+ML2 already requires privileged access to be revalidated every 12 months, disabled after 45 days of inactivity, and administration through jump servers. ML3 adds **just-in-time administration**, least-privilege access, Secure Admin Workstations, and Credential Guard, Remote Credential Guard, memory integrity and Local Security Authority protection. In Microsoft 365, just-in-time access is implemented with Privileged Identity Management: admins request access for a defined window and it expires.
 
-### 5. Application control validation
+### 5. Application control goes further
 
-ML2 requires application control (AppLocker or WDAC) applied to prevent unapproved applications running. ML3 adds a requirement to **validate application control rules** through independent testing — not just deploying policy, but actively confirming that the controls can't be bypassed by commonly used attacker techniques.
+ML2 already requires application control rule sets to be validated at least annually and Microsoft's recommended blocklist to be applied. ML3 adds non-internet-facing servers, restricting drivers to an approved set, and Microsoft's vulnerable driver blocklist.
 
 <hr style="margin:36px 0;border:0;border-top:1px solid #DDD8CF" />
 
@@ -80,13 +80,13 @@ For an organisation already at ML2 in a modern Microsoft 365 E5 environment, the
 
 | Area | ML2 state | ML3 uplift required |
 |---|---|---|
-| MFA | Enforced via Conditional Access (any strong MFA) | Phishing-resistant MFA (FIDO2 / WHfB) deployed universally |
-| Application control | AppLocker/WDAC deployed for internet-facing + workstations | Policy validated via independent testing across full environment |
-| Patching | 14d for internet-facing, 30d for others | 48h for critical CVEs (internet-facing), 14d for all others |
-| Privileged access | No standing admin access, no internet access | JIT via PIM, zero standing access, validated |
-| Coverage scope | Internet-facing + workstations | All systems, including internal and legacy |
+| MFA | Phishing-resistant MFA for online services and systems, events logged | Adds data repositories, and phishing-resistant MFA for customers |
+| Application control | Workstations and internet-facing servers, rules validated annually | Adds non-internet-facing servers, drivers and the vulnerable driver blocklist |
+| Patching | 48 hours (critical or exploited) for online services, two weeks for office suites, browsers, email, PDF and security products | Same 48-hour window for those products, workstation and server operating systems, drivers and firmware |
+| Privileged access | 12-month revalidation, 45-day inactivity removal, jump servers | Just-in-time access, Secure Admin Workstations, credential protections |
+| Coverage scope | Workstations and internet-facing servers | All servers, with log analysis for workstations and internal servers |
 
-The most significant effort is usually the phishing-resistant MFA rollout and the full-environment application control validation. In a well-managed M365 E5 environment, ML3 uplift typically takes 8–14 additional weeks beyond ML2.
+The most significant effort is usually extending phishing-resistant MFA to data repositories and customers, and bringing internal servers and drivers under application control. In a well-managed M365 E5 environment, ML3 uplift typically takes 8–14 additional weeks beyond ML2.
 
 <hr style="margin:36px 0;border:0;border-top:1px solid #DDD8CF" />
 

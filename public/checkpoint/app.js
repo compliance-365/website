@@ -4244,7 +4244,7 @@ function showModal(opts) {
       return {
         title: 'Statement of Applicability — ' + fwLabel,
         dashboard: {
-          intro: (frameworkVersionHtml(activeFw) ? frameworkVersionHtml(activeFw) + '. ' : '') + 'Controls assessed for applicability with implementation status and cross-framework mapping. Every included control carries its justification for inclusion (the risks it treats, the legal and contractual requirements it meets, the checks that monitor it), and every exclusion its recorded justification, as ISO 27001 6.1.3 d) requires. Evidence references resolve to the tenant Evidence library.',
+          intro: (frameworkVersionHtml(activeFw) ? frameworkVersionHtml(activeFw) + '. ' : '') + 'Controls assessed for applicability with implementation status and cross-framework mapping. ' + (activeFw === 'iso42001' ? EU_AI_ACT_NOTE + ' ' : '') + 'Every included control carries its justification for inclusion (the risks it treats, the legal and contractual requirements it meets, the checks that monitor it), and every exclusion its recorded justification, as ISO 27001 6.1.3 d) requires. Evidence references resolve to the tenant Evidence library.',
           charts: [
             { figure: 1, title: 'Readiness — ' + fwLabel, caption: pct + '% of applicable controls implemented (' + impl + '/' + app.length + ').', svg: RC.donut(statusCounts) },
             { figure: 2, title: 'Control status by theme', caption: 'Implementation mix across ' + fwLabel + '’s own theme/category grouping.', svg: RC.stackedBars(themeGroupsFor(activeFw, fwControls), CONTROL_STATUS_LEGEND) }
@@ -4703,16 +4703,30 @@ function showModal(opts) {
       var findings = irapFindings();
       var openF = findings.filter(function (a) { return a.status !== 'Done'; });
       var sections = [];
-      var v = function (k) { return orgProfileValue(k) || '<i>To be completed by the system owner</i>'; };
+      /* Every system fact comes from the system questions. A blank one
+         shows as a visible marker, never as invented wording. */
+      var sv = function (k, label) {
+        var val = orgProfileValue(k);
+        return val ? esc(val).replace(/\n/g, '<br>') : '<i>[To be completed: ' + esc(label) + ']</i>';
+      };
+      var sysKeys = ['orgSysName', 'orgSysClassification', 'orgSysPurpose', 'orgSysBoundary', 'orgSysUsers', 'orgSysArchitecture', 'orgSysDataFlows', 'orgSysOwner', 'orgSysAO'];
+      var sysOpen = sysKeys.filter(function (k) { return !orgProfileValue(k); }).length;
       sections.push({ heading: 'System description', pageBreak: true,
         html: '<table class="rpt-table"><tbody>' +
-          '<tr><td style="width:32%"><b>Organisation</b></td><td>' + (orgProfileValue('orgLegalName') ? esc(orgProfileValue('orgLegalName')) : v('x')) + '</td></tr>' +
-          '<tr><td><b>Services the system supports</b></td><td>' + (orgProfileValue('orgServices') ? esc(orgProfileValue('orgServices')) : v('x')) + '</td></tr>' +
-          '<tr><td><b>Locations</b></td><td>' + (orgProfileValue('orgLocations') ? esc(orgProfileValue('orgLocations')) : v('x')) + '</td></tr>' +
-          '<tr><td><b>Classification</b></td><td>Controls applicable at PROTECTED (ISM baseline). Confirm the highest classification the system will process.</td></tr>' +
-          '<tr><td><b>System boundary, users and interfaces</b></td><td><i>To be completed by the system owner</i></td></tr>' +
-          '<tr><td><b>System owner / authorising officer</b></td><td><i>To be completed</i></td></tr>' +
-          '</tbody></table><p class="rpt-plain">The ISM expects a system security plan to describe the system and the controls that apply to it. This draft fills in the controls from the Statement of Applicability; the system owner completes the description, and the authorising officer approves the plan.</p>' });
+          '<tr><td style="width:32%"><b>System</b></td><td>' + sv('orgSysName', 'System name') + '</td></tr>' +
+          '<tr><td><b>Organisation</b></td><td>' + sv('orgLegalName', 'Legal name of the organisation') + '</td></tr>' +
+          '<tr><td><b>Purpose</b></td><td>' + sv('orgSysPurpose', 'What the system is for') + '</td></tr>' +
+          '<tr><td><b>Highest classification handled</b></td><td>' + sv('orgSysClassification', 'Highest classification') + '</td></tr>' +
+          '<tr><td><b>System boundary</b></td><td>' + sv('orgSysBoundary', 'System boundary') + '</td></tr>' +
+          '<tr><td><b>Users and connected systems</b></td><td>' + sv('orgSysUsers', 'Users and connected systems') + '</td></tr>' +
+          '<tr><td><b>Security architecture</b></td><td>' + sv('orgSysArchitecture', 'Security architecture') + '</td></tr>' +
+          '<tr><td><b>How information moves through the system</b></td><td>' + sv('orgSysDataFlows', 'How information moves') + '</td></tr>' +
+          '<tr><td><b>Locations</b></td><td>' + sv('orgLocations', 'Locations in scope') + '</td></tr>' +
+          '<tr><td><b>System owner</b></td><td>' + sv('orgSysOwner', 'System owner') + '</td></tr>' +
+          '<tr><td><b>Authorising officer</b></td><td>' + sv('orgSysAO', 'Authorising officer') + '</td></tr>' +
+          '</tbody></table><p class="rpt-plain">The ISM expects a system security plan to describe the system (its purpose, its boundary and how it is managed) and to have an annex of the controls that apply. ' +
+          (sysOpen ? '<b>' + sysOpen + ' of ' + sysKeys.length + ' system questions are still unanswered</b>; answer them in Settings, Scope &amp; context. ' : 'The system questions are all answered. ') +
+          'The authorising officer approves the plan. The IRAP assessor must be someone who did not help prepare the system or this plan.</p>' });
 
       if (!ismOn || !rows.length) {
         sections.push({ heading: 'ISM controls', pageBreak: false,
@@ -4738,7 +4752,7 @@ function showModal(opts) {
         });
       }
 
-      sections.push({ heading: 'IRAP assessor findings (' + openF.length + ' open)', pageBreak: true,
+      sections.push({ heading: 'Plan of action and milestones: IRAP assessor findings (' + openF.length + ' open)', pageBreak: true,
         html: findings.length
           ? '<table class="rpt-table"><thead><tr><th>ID</th><th>Finding</th><th>ISM control</th><th>Risk rating</th><th>Owner</th><th>Due</th><th>Status</th></tr></thead><tbody>' +
             findings.map(function (a) { return '<tr><td class="rpt-idc">' + esc(a.id) + '</td><td>' + esc(a.title) + (a.evidence ? '<div class="rpt-just">' + esc(a.evidence) + '</div>' : '') + '</td><td>' + esc(a.control || '—') + '</td><td>' + esc(a.pr) + '</td><td>' + esc(a.owner) + '</td><td>' + (a.due ? fmtDate(a.due) : '—') + '</td><td>' + esc(actionStatusLabel(a.status)) + '</td></tr>'; }).join('') + '</tbody></table>'
@@ -5974,9 +5988,21 @@ function showModal(opts) {
     }
     if (t.exceptions) govHtml += sectionHeading('exceptions', 'Exceptions') + '<p class="intro">' + esc(t.exceptions) + '</p>';
     if (t.nonCompliance) govHtml += sectionHeading('nonCompliance', 'If this policy is not followed') + '<p class="intro">' + esc(t.nonCompliance) + '</p>';
-    if (t.relatedDocuments && t.relatedDocuments.length) {
+    var relatedDocs = (t.relatedDocuments || []).slice();
+    /* An AI document must not point to a document the client was never
+       given: drop titles that belong only to frameworks the client does
+       not hold (the DPIA process for a client with no privacy module).
+       Only AI documents are filtered; every other document reads as before. */
+    if ((t.frameworks || []).indexOf('iso42001') !== -1) {
+      var entitledRel = entitledFrameworks();
+      relatedDocs = relatedDocs.filter(function (title) {
+        var other = (window.POLICY_TEMPLATES || []).find(function (x) { return x.title === title; });
+        return !other || !(other.frameworks || []).length || other.frameworks.some(function (fw) { return entitledRel.indexOf(fw) !== -1; });
+      });
+    }
+    if (relatedDocs.length) {
       govHtml += sectionHeading('related', 'Related documents') + '<ul class="prac">' +
-        t.relatedDocuments.map(function (d) { return '<li><span class="prac-dot"></span>' + esc(d) + '</li>'; }).join('') + '</ul>';
+        relatedDocs.map(function (d) { return '<li><span class="prac-dot"></span>' + esc(d) + '</li>'; }).join('') + '</ul>';
     }
     var aiNoteHtml = opts.aiAssisted ? '<p class="intro" style="font-style:italic">AI-assisted draft — the purpose/scope/policy text below was tailored with AI assistance from the standard template and reviewed by ' + esc(opts.aiReviewer || 'a practitioner') + ' before generation.</p>' : '';
     /* A leadership-authored foreword, distinct from the staff-facing
@@ -12900,6 +12926,8 @@ function showModal(opts) {
     var m = /^(\d{4})\.(\d{2})/.exec(String(v || ''));
     return m ? ISM_MONTHS[Number(m[2]) - 1] + ' ' + m[1] + ' (' + v + ')' : String(v || '');
   }
+  /* The EU AI Act references on ISO 42001 controls point to related work. They are not legal advice or a statement of conformity. */
+  var EU_AI_ACT_NOTE = 'EU AI Act references point to related work only. They are not legal advice and do not show that the organisation conforms to the Act.';
   function frameworkVersionHtml(fw) {
     var f = window.FRAMEWORKS[fw] || {};
     if (!f.edition) return '';
@@ -21140,7 +21168,7 @@ function showModal(opts) {
     var orgProfEl = document.getElementById('orgProfileRow');
     if (orgProfEl) {
       /* The ISO 42001 fields only count for a tenant that can answer them. */
-      var orgFields = (window.ORG_PROFILE_FIELDS || []).filter(function (f) { return !f.aims || entitledFrameworks().indexOf('iso42001') !== -1; });
+      var orgFields = (window.ORG_PROFILE_FIELDS || []).filter(function (f) { return (!f.aims || entitledFrameworks().indexOf('iso42001') !== -1) && (!f.irap || entitledFrameworks().indexOf('dispirap') !== -1); });
       var orgFilled = orgFields.filter(function (f) { return !!orgProfileValue(f.key); }).length;
       var orgTotal = orgFields.length;
       var orgIndLabel = ((window.INDUSTRY_PROFILES || []).find(function (p) { return p.id === orgProfileValue('orgIndustry'); }) || {}).label;
@@ -23720,7 +23748,7 @@ function showModal(opts) {
           : '—') +
           (READONLY ? '' : ' <button class="btn ghost sm" style="margin-left:4px" data-action="App.setControlEvidence" data-id="' + esc(key) + '">' + (c.evidenceUrl ? 'Edit' : 'Link evidence') + '</button>') + '</b></div>' +
           (c.app ? '<div class="d-kv"><span>Evidence folder</span><b style="font-weight:400">' + evidenceFolderLine(evidenceFolderFor('control', c.fw, c.id), 'App.addControlEvidenceFiles', key, isEvidenceFolderUrl(c.evidenceUrl)) + '</b></div>' : '') + '</div>' +
-        (maps.length ? '<div class="d-sec"><h4>Also satisfies</h4>' + maps.map(function (m) { return '<div class="d-kv"><span>' + esc(m) + '</span></div>'; }).join('') + '</div>' : '') +
+        (maps.length ? '<div class="d-sec"><h4>Also satisfies</h4>' + maps.map(function (m) { return '<div class="d-kv"><span>' + esc(m) + '</span></div>'; }).join('') + (maps.some(function (m) { return /EU AI Act/.test(m); }) ? '<p class="src" style="margin-top:6px">' + esc(EU_AI_ACT_NOTE) + '</p>' : '') + '</div>' : '') +
         linkedRisksHtml(c) +
         assuranceExceptionsHtml(c) +
         guidanceHtml + recordHistoryHtml('Control', [c.fw + '|' + c.id, c.id], 6);
@@ -28331,7 +28359,11 @@ function showModal(opts) {
       /* The AI step only for tenants entitled to ISO 42001 — the one
          framework whose scope document uses it. */
       var withAims = entitledFrameworks().indexOf('iso42001') !== -1;
-      var TOTAL = withAims ? 6 : 5;
+      /* The system questions only for tenants that hold DISP/IRAP: the
+         system security plan and the system-level plans are written from
+         them. */
+      var withIrap = entitledFrameworks().indexOf('dispirap') !== -1;
+      var TOTAL = 5 + (withAims ? 1 : 0) + (withIrap ? 1 : 0);
       function stepTitle(n, t) { return (n === 1 && opts.title ? opts.title : t) + ' (' + n + ' of ' + TOTAL + ')'; }
 
       /* Step 1 — industry, plus the plain-English questions. A client
@@ -28456,7 +28488,7 @@ function showModal(opts) {
           { id: 'interfaces', label: fld('orgInterfaces').label, type: 'textarea', value: drafted('orgInterfaces', 'interfaces') },
           { id: 'scopeStatement', label: fld('orgScopeStatement').label, type: 'textarea', value: drafted('orgScopeStatement', 'scopeStatement') }
         ],
-        confirmText: withAims ? 'Next' : 'Save'
+        confirmText: (withAims || withIrap) ? 'Next' : 'Save'
       });
       if (!step5) return false;
 
@@ -28482,9 +28514,27 @@ function showModal(opts) {
             { id: 'aiIssues', label: fld('orgAiIssues').label, type: 'textarea', value: aimsDrafted('orgAiIssues', 'aiIssues') },
             { id: 'aimsScopeStatement', label: fld('orgAimsScopeStatement').label, type: 'textarea', value: aimsDrafted('orgAimsScopeStatement', 'aimsScopeStatement') }
           ],
-          confirmText: 'Save'
+          confirmText: withIrap ? 'Next' : 'Save'
         });
         if (!step6) return false;
+      }
+
+      /* Last step for a DISP/IRAP tenant: the system itself. Nothing is
+         drafted for the practitioner. The boundary, the data flows and the
+         architecture are facts only the system owner knows, and an assessor
+         starts with them. */
+      var stepSys = {};
+      if (withIrap) {
+        stepSys = await showModal({
+          title: stepTitle(withAims ? 7 : 6, 'The system being assessed (DISP / IRAP)'),
+          message: 'The system security plan and the system plans are written from these answers. Describe the real system. A blank answer shows as \u201c[To be completed]\u201d in the plan and stops it being approved.',
+          fields: ['orgSysName', 'orgSysClassification', 'orgSysPurpose', 'orgSysBoundary', 'orgSysUsers', 'orgSysArchitecture', 'orgSysDataFlows', 'orgSysOwner', 'orgSysAO'].map(function (k) {
+            var f = fld(k);
+            return { id: k, label: f.label, type: f.type, value: orgProfileValue(k), placeholder: 'e.g. ' + f.fallback };
+          }),
+          confirmText: 'Save'
+        });
+        if (!stepSys) return false;
       }
 
       busy(true);
@@ -28501,6 +28551,9 @@ function showModal(opts) {
         if (withAims) {
           map.orgAiSystems = step6.aiSystems; map.orgAiRole = step6.aiRole;
           map.orgAiIssues = step6.aiIssues; map.orgAimsScopeStatement = step6.aimsScopeStatement;
+        }
+        if (withIrap) {
+          ['orgSysName', 'orgSysClassification', 'orgSysPurpose', 'orgSysBoundary', 'orgSysUsers', 'orgSysArchitecture', 'orgSysDataFlows', 'orgSysOwner', 'orgSysAO'].forEach(function (k) { map[k] = stepSys[k]; });
         }
         questions.forEach(function (q) { map[q.key] = step1[q.id] || ''; });
         for (var k in map) {

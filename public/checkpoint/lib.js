@@ -3840,7 +3840,7 @@
       parseMapTokens(iso.map).forEach(function (ref) {
         if (!ctx.entitlements[ref.fw]) return;
         var match = ctx.controls.find(function (c) { return c.fw === ref.fw && c.id === ref.code; });
-        if (match) out.push(match);
+        if (match && !isPrivacyProcessControl(match)) out.push(match);
       });
     });
     var seen = {};
@@ -3870,6 +3870,7 @@
      ctx: { controls: [...], entitlements: {fw: bool} } */
   function sharedEvidenceClosure(start, ctx) {
     if (!start) return [];
+    if (isPrivacyProcessControl(start)) return [start];
     var controls = (ctx && ctx.controls) || [];
     var entitlements = (ctx && ctx.entitlements) || {};
     var key = function (c) { return c.fw + '|' + c.id; };
@@ -3881,10 +3882,10 @@
       parseMapTokens(cur.map).forEach(function (ref) {
         if (!entitlements[ref.fw]) return;
         var m = controls.find(function (c) { return c.fw === ref.fw && c.id === ref.code; });
-        if (m && !visited[key(m)]) { visited[key(m)] = true; result.push(m); queue.push(m); }
+        if (m && !isPrivacyProcessControl(m) && !visited[key(m)]) { visited[key(m)] = true; result.push(m); queue.push(m); }
       });
       controls.forEach(function (other) {
-        if (!entitlements[other.fw] || visited[key(other)]) return;
+        if (!entitlements[other.fw] || visited[key(other)] || isPrivacyProcessControl(other)) return;
         var pointsToCur = parseMapTokens(other.map).some(function (e) { return e.fw === cur.fw && e.code === cur.id; });
         if (pointsToCur) { visited[key(other)] = true; result.push(other); queue.push(other); }
       });
@@ -3926,10 +3927,19 @@
      control: the information security policy is not an AI policy, so
      a status or evidence link never crosses into or out of them. */
   var OWN_EVIDENCE_FRAMEWORKS = ['iso42001'];
+  /* ISO 27701 Tables A.1 (PII controllers) and A.2 (PII processors) are
+     privacy process controls: records of processing, consent, requests,
+     disclosures, transfers. They map to ISO 27001 controls as related
+     requirements only, so no scan evidence, evidence link or status
+     crosses into or out of them. Table A.3 (shared security controls) is
+     the same control as its ISO 27001 twin and still links. */
+  function isPrivacyProcessControl(c) {
+    return !!c && c.fw === 'iso27701' && /^A\.[12]\./.test(String(c.id || ''));
+  }
   function crossFrameworkStatusSuggestions(source, ctx) {
     var s = source || {};
     if (!s.app || s.st !== 'Implemented' || !s.evidenceUrl) return [];
-    if (OWN_EVIDENCE_FRAMEWORKS.indexOf(s.fw) !== -1) return [];
+    if (OWN_EVIDENCE_FRAMEWORKS.indexOf(s.fw) !== -1 || isPrivacyProcessControl(s)) return [];
     var out = [];
     sharedEvidenceClosure(s, ctx).forEach(function (c) {
       /* Cross-framework ONLY — never propagate within the source's own
@@ -13842,7 +13852,19 @@
        justification for inclusion) leads; it is separate from the
        exclusion Justification above. */
     if (control.incl) out.unshift('Recorded: ' + control.incl);
-    if (!out.length) out.push('Baseline: adopted as good practice (ISO/IEC 27002) — no specific risk or requirement recorded yet');
+    if (!out.length) {
+      /* The baseline reason names the right source for each framework: an
+         ISO 42001 control is not "good practice from ISO/IEC 27002", and an
+         ISO 27701 PII-role control needs its own reason. Every other
+         framework reads as before. */
+      if (control.fw === 'iso27701' && /^A\.[12]\./.test(String(code))) {
+        out.push('Included for the organisation’s PII role: add the reason it applies (the processing it relates to, or the privacy obligation it meets)');
+      } else if (control.fw === 'iso42001') {
+        out.push('Baseline: adopted as part of the AI management system (ISO/IEC 42001 Annex A) — no specific risk or requirement recorded yet');
+      } else {
+        out.push('Baseline: adopted as good practice (ISO/IEC 27002) — no specific risk or requirement recorded yet');
+      }
+    }
     return out;
   }
 
@@ -19492,7 +19514,7 @@
     dlpPoliciesResult: dlpPoliciesResult, crossTenantPolicyResult: crossTenantPolicyResult, appCreationResult: appCreationResult, nsgOpenAdminPorts: nsgOpenAdminPorts, adminConsentFlowResult: adminConsentFlowResult, securityContactsResult: securityContactsResult, azureBasicsResult: azureBasicsResult, ediscoveryResult: ediscoveryResult, appProtectionResult: appProtectionResult, updateRingsResult: updateRingsResult, pimPolicyResult: pimPolicyResult, enrolmentResult: enrolmentResult, caPolicyNarrowing: caPolicyNarrowing, secureScoreMaxByName: secureScoreMaxByName, secureScoreHitsPct: secureScoreHitsPct, riskyServicePrincipalResult: riskyServicePrincipalResult, mdiHealthResult: mdiHealthResult, authMethodsResult: authMethodsResult, userConsentResult: userConsentResult, externalCollabResult: externalCollabResult, caLocationResult: caLocationResult,
     band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, newRiskPlan: newRiskPlan, NEW_RISK_ACTION_NEEDED: NEW_RISK_ACTION_NEEDED, riskLibrary: riskLibrary, libraryRiskDraft: libraryRiskDraft, registerSizeNote: registerSizeNote, riskPlanGaps: riskPlanGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, caInsiderRiskResult: caInsiderRiskResult, oauthConsentRiskResult: oauthConsentRiskResult, ownAppGrantSummary: ownAppGrantSummary, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, SOA_NOTE_HELP: SOA_NOTE_HELP, tidySoaNote: tidySoaNote, checkSignalSource: checkSignalSource, dispositionHeadline: dispositionHeadline, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
     suggestVendorCriticality: suggestVendorCriticality, parseMapTokens: parseMapTokens,
-    sharedEvidenceClosure: sharedEvidenceClosure, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
+    sharedEvidenceClosure: sharedEvidenceClosure, isPrivacyProcessControl: isPrivacyProcessControl, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
     controlsForCheck: controlsForCheck, operatingEffectiveness: operatingEffectiveness,
     scanResultsChanged: scanResultsChanged, scanDrift: scanDrift,
     legacyAuthObservedResult: legacyAuthObservedResult, privRoleChangeResult: privRoleChangeResult,

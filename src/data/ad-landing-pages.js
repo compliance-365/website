@@ -108,7 +108,7 @@ export const AD_LANDING_PAGES = [
     description: `Essential Eight on the Microsoft 365 tools you already own: a fixed-price assessment in 2–3 weeks, or track ASD Essentials, its successor, on Checkpoint from ${licenceFrom('asdessentials')} a year.`,
     eyebrow: 'Essential Eight · Maturity Level 2',
     h1: 'Essential Eight ML2, <em>evidenced for your insurer and your customers.</em>',
-    lead: 'Know your real maturity in 2–3 weeks, then reach Maturity Level 2 in 12–16 weeks. On Microsoft 365 E5, roughly 80–85% of the ML2 technical controls are already in licences you pay for. We configure them, roll them out safely and assemble the evidence.',
+    lead: 'Know your real maturity in 2–3 weeks, then reach Maturity Level 2 in 12–16 weeks. On Microsoft 365 E5, many of the ML2 technical controls are already in licences you pay for. We configure them, roll them out safely and assemble the evidence.',
     trust: [`Checkpoint from ${licenceFrom('asdessentials')} a year`, 'Assessment in 2–3 weeks', 'ML2 uplift in 12–16 weeks', 'ASD-mapped evidence'],
     outcomes: [
       { h: 'Meet insurer and tender requirements', p: 'ML2 is increasingly a condition of cyber cover and a line item in government and enterprise procurement questionnaires.' },
