@@ -136,6 +136,10 @@ function transformDecls(rule) {
     } else if (p === 'color' && !brightFill) {
       /* Inside a dark container the colours are already right; they are
          restated unchanged so they keep beating the generic mapping. */
+      /* White text is always meant for a coloured fill (orange chips, dots,
+         buttons). Restate it so it beats the grey a plainer base rule gets. */
+      const pc = parseColor(d.value.trim());
+      if (!darkCtx && pc && pc.a >= 0.85 && lum(pc) >= 0.85) { out.push({ prop: d.prop, value: d.value, changed: false, important: d.important }); hasBg = true; return; }
       const v = darkCtx ? d.value : mapAll(d.value, mapText);
       if (darkCtx || v !== d.value) { out.push({ prop: d.prop, value: v, changed: v !== d.value, important: d.important }); if (darkCtx) hasBg = true; }
     } else if (/^border(-(top|right|bottom|left))?(-color)?$/.test(p) || p === 'outline-color') {
