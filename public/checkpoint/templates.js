@@ -458,6 +458,12 @@ window.POLICY_TEMPLATES = [
         label: 'Post-incident review',
         rule: 'Every incident is reviewed after closure, with lessons recorded and corrective actions raised where a control failed.',
         because: 'An incident that produces no change is one the organisation has paid for and learned nothing from.'
+      },
+      {
+        requiresFw: 'iso27701',
+        label: 'Personal information breaches',
+        rule: 'An incident that involves personal information is assessed for what was exposed, whose it is and who must be told, which may include the customer (where the organisation is their processor), the regulator and the people affected, and the assessment is recorded even where no notification is needed.',
+        because: 'Notification deadlines run from the time the organisation becomes aware, and a processor is generally expected to tell its customer without undue delay.'
       }
     ],
     roles: [
@@ -564,6 +570,12 @@ window.POLICY_TEMPLATES = [
         label: 'Capacity monitoring',
         rule: 'The capacity of critical services (storage, licences, compute and service limits) is monitored, with alerts before limits are reached and capacity planned for known growth.',
         because: 'Running out of capacity is an availability incident, and one that monitoring nearly always makes avoidable.'
+      },
+      {
+        requiresFw: 'iso27701',
+        label: 'Backups of personal information',
+        rule: 'Backups that hold personal information follow the same retention and deletion rules as the source, and a restore that brings personal information back is recorded.',
+        because: 'A deleted record that comes back from a backup undoes the deletion the individual asked for.'
       }
     ],
     roles: [
@@ -647,6 +659,12 @@ window.POLICY_TEMPLATES = [
         label: 'Changes to a supplier',
         rule: 'Changes to a supplier’s service, ownership, hosting location or security posture are assessed for their effect on the organisation before they are accepted.',
         because: 'A supplier assessed once and never again is assessed against a service that may no longer exist in that form.'
+      },
+      {
+        requiresFw: 'iso27701',
+        label: 'Suppliers handling personal information',
+        rule: 'The organisation knows which suppliers handle personal information and where, and binds each by written terms covering the purpose, security, subcontractors, return or deletion, and help with requests from individuals and with breaches.',
+        because: 'The organisation stays answerable for personal information it has handed to a supplier.'
       }
     ],
     roles: [
@@ -726,6 +744,12 @@ window.POLICY_TEMPLATES = [
         label: 'Masking and de-identification',
         rule: 'Where personal or sensitive information is used outside the system that holds it, for reporting, analytics, support or testing, it is masked, pseudonymised or de-identified unless the full data is genuinely required.',
         because: 'Every extra copy of identifiable data is another place it can leak from; most uses do not need the identifiable version.'
+      },
+      {
+        requiresFw: 'iso27701',
+        label: 'Personal information',
+        rule: 'Personal information, including sensitive information, is identified in the classification scheme, with handling rules that follow from the record of processing.',
+        because: 'If personal information is not recognised as a category, it receives the same handling as ordinary business data.'
       }
     ],
     roles: [
@@ -833,6 +857,12 @@ window.POLICY_TEMPLATES = [
         label: 'Testing live systems',
         rule: 'Security testing and audit activity against live systems is planned and authorised in advance, scheduled to minimise disruption, and limited to read-only access wherever possible.',
         because: 'A test that takes production down, or an auditor’s tool left with broad access, creates the incident the test was meant to prevent.'
+      },
+      {
+        requiresFw: 'iso27701',
+        label: 'Privacy by design',
+        rule: 'Privacy is considered when systems are designed or changed: only the personal information needed is collected, and real personal information is not used for testing unless it is protected to the same standard as production.',
+        because: 'Test environments are usually the weakest place personal information sits.'
       }
     ],
     roles: [
@@ -2430,6 +2460,18 @@ window.POLICY_TEMPLATES = [
         label: 'Planning the ISMS',
         rule: 'When planning the ISMS, the organisation considers the issues in Clause 4.1 and the requirements in Clause 4.2 and determines the risks and opportunities that need to be addressed, so that the ISMS achieves its intended outcomes, undesired effects are prevented or reduced, and it continually improves. The actions to address them are planned, integrated into the ISMS processes (the risk treatment plan, objectives, policies and actions), and evaluated for effectiveness at management review (Clause 6.1.1).',
         because: 'Clause 6.1.1 is the planning step that ties context to action; the risk and opportunity registers are where it is carried out.'
+      },
+      {
+        requiresFw: 'iso27701',
+        label: 'Risks to individuals',
+        rule: 'The assessment of risks to personal information considers the risk to the people the information is about, such as losing control of it, being harmed by its misuse, or being identified when they should not be, as well as the risk to the organisation, using the same likelihood and consequence scales.',
+        because: 'A breach of personal information harms the individual first, so a risk rated only on its effect on the organisation understates it.'
+      },
+      {
+        requiresFw: 'iso27701',
+        label: 'Privacy controls',
+        rule: 'Controls for privacy risks are chosen from ISO/IEC 27701 Annex A as well as ISO/IEC 27001 Annex A, and the reason each is included or left out is recorded in the Statement of Applicability for the organisation’s PII role.',
+        because: 'The privacy controls that apply depend on whether the organisation decides how personal information is used or only processes it for someone else.'
       }
     ],
     tables: [
@@ -2630,6 +2672,12 @@ window.POLICY_TEMPLATES = [
         label: 'Communicating roles',
         rule: 'Roles and responsibilities are communicated within the organisation: this register is published with the policy set, and people are told of the roles they hold when they are assigned.',
         because: 'Clause 5.3 requires responsibilities to be assigned and communicated; a role nobody knows they hold is not assigned.'
+      },
+      {
+        requiresFw: 'iso27701',
+        label: 'Privacy roles',
+        rule: 'Roles and authority for privacy are assigned: who owns the record of processing, who handles requests and complaints from individuals, who decides whether a privacy impact assessment is needed, and who deals with regulators and customers on privacy matters.',
+        because: 'A privacy duty with no named owner is the one that is missed when it matters.'
       }
     ],
     roles: [
@@ -2703,6 +2751,12 @@ window.POLICY_TEMPLATES = [
         label: 'Context for AI',
         rule: 'Context and interested parties are also determined for the AI management system, including the organisation’s role in relation to AI systems, the people affected by those systems, and the legal, regulatory and contractual requirements that apply to AI.',
         because: 'ISO/IEC 42001 Clauses 4.1 and 4.2 ask for context specific to AI, which differs from the context of information security.'
+      },
+      {
+        requiresFw: 'iso27701',
+        label: 'Context for privacy',
+        rule: 'Context and interested parties are also determined for the privacy information management system: the role the organisation plays for personal information (PII controller, PII processor or both), the people the information is about, customers who rely on the organisation as their processor, regulators, and the privacy law and contracts that apply.',
+        because: 'ISO/IEC 27701 asks for context specific to privacy, which differs from the context of information security.'
       }
     ],
     roles: [
@@ -2767,6 +2821,12 @@ window.POLICY_TEMPLATES = [
         label: 'Changes to the AIMS',
         rule: 'Changes to the AI management system, including new AI systems, new AI suppliers and changes to the AI policy or objectives, are planned, assigned and recorded in the same way as changes to the ISMS.',
         because: 'ISO/IEC 42001 Clause 6.3 requires changes to the AI management system to be carried out in a planned manner.'
+      },
+      {
+        requiresFw: 'iso27701',
+        label: 'Changes affecting privacy',
+        rule: 'Changes that alter how personal information is collected, used, stored, shared or sent abroad, such as a new system, supplier, purpose or hosting location, are planned with a privacy review before they go ahead.',
+        because: 'This is the point at which a privacy impact assessment is triggered, and it cannot influence a design that has already been built.'
       }
     ],
     roles: [
@@ -2835,6 +2895,12 @@ window.POLICY_TEMPLATES = [
         label: 'Operational control of AI',
         rule: 'Operational controls for AI systems, including the life cycle controls chosen through AI risk treatment and AI systems and services provided by suppliers, are planned, implemented, controlled and monitored under this document, and unintended changes are reviewed.',
         because: 'ISO/IEC 42001 Clause 8.1 requires the controls determined in risk treatment to be operated and externally provided AI to be controlled.'
+      },
+      {
+        requiresFw: 'iso27701',
+        label: 'Privacy processes',
+        rule: 'Processes that handle personal information, such as collection, consent, requests from individuals, disclosure, transfer and retention, are planned and controlled like other management system processes, including the parts carried out by suppliers.',
+        because: 'A privacy process that nobody planned is one nobody can show was followed.'
       }
     ],
     roles: [
@@ -2906,6 +2972,12 @@ window.POLICY_TEMPLATES = [
         label: 'Competence and awareness for AI',
         rule: 'Competence is determined for people whose work affects the organisation’s AI performance, including those who approve, operate or oversee AI systems, and awareness covers the AI policy, each person’s contribution to the AI management system, and the consequences of not conforming with it.',
         because: 'ISO/IEC 42001 Clauses 7.2 and 7.3 apply to the AI management system as well, and awareness of the AI policy is checked by interviewing staff.'
+      },
+      {
+        requiresFw: 'iso27701',
+        label: 'Privacy competence',
+        rule: 'People whose work affects how personal information is handled are competent in privacy, and awareness training covers the privacy policy, how to recognise a request from an individual or a suspected breach, and what happens when personal information is mishandled.',
+        because: 'Most privacy failures begin with a person not recognising a request or a breach when it arrives.'
       }
     ],
     roles: [
@@ -2974,6 +3046,12 @@ window.POLICY_TEMPLATES = [
         label: 'Communication about AI',
         rule: 'Communications relevant to the AI management system are included in this plan, including what is disclosed to customers and users about AI use, how concerns about AI systems are raised, and external reporting of AI incidents, with what, when, with whom and how for each.',
         because: 'ISO/IEC 42001 Clause 7.4 asks for the same four elements for the AI management system, and Annex A adds disclosure and incident communication.'
+      },
+      {
+        requiresFw: 'iso27701',
+        label: 'Privacy communication',
+        rule: 'What is communicated, to whom and by whom also covers privacy: notices to the people the information is about, replies to their requests and complaints, notifications to regulators and customers, and customer questions about how the organisation handles personal information.',
+        because: 'Privacy law and contracts set what must be said and by when, so these communications cannot be left to chance.'
       }
     ],
     roles: [
@@ -3058,6 +3136,12 @@ window.POLICY_TEMPLATES = [
         label: 'AIMS documents',
         rule: 'Documents of the AI management system, including the AI policy, AI system impact assessments and the AI systems register, are identified, approved, version-controlled and protected under this procedure in the same way as other management system documents.',
         because: 'ISO/IEC 42001 Clauses 7.5.2 and 7.5.3 apply to every document the AI management system relies on.'
+      },
+      {
+        requiresFw: 'iso27701',
+        label: 'Privacy records',
+        rule: 'Privacy records, such as the record of processing, consent records, the request log, disclosure records and privacy impact assessments, are controlled like other documented information, and are not kept longer than the purpose they serve needs, because many of them contain personal information themselves.',
+        because: 'A record of processing is only evidence while it is current and attributable, and a log of requests is itself a store of personal information.'
       }
     ],
     roles: [
@@ -3300,6 +3384,12 @@ window.POLICY_TEMPLATES = [
         label: 'AIMS nonconformities',
         rule: 'Nonconformities in the AI management system, including AI incidents or concerns that reveal a gap in a control, are handled by this procedure in the same way as ISMS nonconformities: reacted to, investigated for cause, corrected, checked for effectiveness and recorded.',
         because: 'ISO/IEC 42001 Clause 10.2 asks for the same handling as the ISMS, and one procedure applied to both is simpler than two.'
+      },
+      {
+        requiresFw: 'iso27701',
+        label: 'Privacy nonconformities',
+        rule: 'Privacy incidents, complaints from the people the information is about, and findings from privacy audits or from customers’ assessments are handled as nonconformities, with the cause and the corrective action recorded.',
+        because: 'Privacy failures that are fixed but not recorded cannot be shown to an auditor, and tend to come back.'
       }
     ],
     roles: [
@@ -4173,6 +4263,11 @@ window.POLICY_TEMPLATES = [
         label: 'Review',
         rule: 'The RoPA is reviewed {{cadence:document-review}}, and updated whenever a new processing activity, system or PII category is introduced.',
         because: 'A record that lags reality is worse than none, because it is relied on during a breach assessment when there is no time to verify it.'
+      },
+      {
+        label: 'Minimisation objectives',
+        rule: 'Objectives for keeping personal information to the minimum are set and recorded, for example what the organisation will not collect and when it removes or de-identifies data, and are reviewed with the record of processing.',
+        because: 'Minimisation does not happen on its own, and an objective is what an auditor can test it against.'
       }
     ],
     roles: [
@@ -4247,6 +4342,21 @@ window.POLICY_TEMPLATES = [
         label: 'Records',
         rule: 'Every request and its outcome is recorded, so the organisation can demonstrate it consistently meets its obligations to PII principals, not just occasionally.',
         because: 'Compliance is demonstrated by the pattern across all requests, which only a record can show.'
+      },
+      {
+        label: 'Obligations to individuals',
+        rule: 'The obligations the organisation owes to individuals, whether from law, contracts or its own commitments, are identified and recorded, and each has a way of being met.',
+        because: 'A right that has not been identified has no process behind it, and the first request exposes that.'
+      },
+      {
+        label: 'Identity checks',
+        rule: 'Before personal information is disclosed, changed or deleted at an individual’s request, the organisation takes reasonable steps to confirm that the person asking is the person the information is about, asking for no more than is needed.',
+        because: 'Giving one person’s information to someone pretending to be them is itself a breach.'
+      },
+      {
+        label: 'Complaints',
+        rule: 'An individual can complain about how their personal information is handled, the complaint is recorded and answered in writing, and the individual is told they can take it to the regulator if they remain unsatisfied.',
+        because: 'A complaint with no route onward is one the individual is likely to take to the regulator unprompted.'
       }
     ],
     roles: [
@@ -4352,7 +4462,7 @@ window.POLICY_TEMPLATES = [
     inPractice: [
       'You are planning something involving personal information at scale, sensitive categories, or monitoring of people. Raise a DPIA at design, not before launch.',
       'The assessment identifies a risk you cannot mitigate. That is a legitimate outcome — "do not proceed" and "proceed differently" are real answers, and finding that out early is the point.',
-      'The project also involves an AI system. Say so, so the DPIA and the AI impact assessment are done as one piece of work rather than twice.'
+      'The project also involves an AI system. Say so, so the assessment looks at how the system uses personal information rather than leaving that to chance.'
     ],
     policyStatements: [
       {
@@ -4376,6 +4486,7 @@ window.POLICY_TEMPLATES = [
         because: 'An assessment with no recorded decision leaves the project to proceed by default, which is the outcome it exists to prevent.'
       },
       {
+        requiresFw: 'iso42001',
         label: 'AI systems',
         rule: 'Where an AI system is involved, the DPIA is coordinated with the AI System Impact Assessment Process rather than duplicating it — one assessment, viewed through both lenses.',
         because: 'Two overlapping assessments produce two partial answers and neither team reads the other\'s.'
@@ -4425,8 +4536,8 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
-        label: 'Lawful basis',
-        rule: 'A lawful basis for each cross-border transfer of personal information is identified before the transfer takes place — for example an adequacy mechanism, standard contractual clauses, or the individual’s informed consent.',
+        label: 'Basis for transfer',
+        rule: 'A basis for each cross-border transfer of personal information is identified before the transfer takes place: under the Australian Privacy Principles, reasonable steps to make sure the overseas recipient handles the information consistently with them, or one of the exceptions the principles allow; and, where other laws apply, a transfer mechanism those laws recognise, such as contract clauses or the individual’s informed consent.',
         because: 'The basis must exist before the transfer; establishing one afterwards does not make the transfer lawful in the meantime.'
       },
       {
@@ -4527,6 +4638,26 @@ window.POLICY_TEMPLATES = [
         label: 'Cross-border transfers',
         rule: 'Cross-border transfers of personal information processed on a customer’s behalf follow the same lawful-basis and destination-list discipline as the organisation’s own transfers, disclosed to the customer.',
         because: 'The customer inherits the transfer exposure and cannot assess it without knowing where the data goes.'
+      },
+      {
+        label: 'Information for customers',
+        rule: 'The customer is given the information it needs to show that it meets its own obligations, such as the security measures in place, the subcontractors used, and any assessment or audit reports the organisation holds.',
+        because: 'The customer remains accountable to the individuals and regulators, and cannot answer them without the processor’s help.'
+      },
+      {
+        label: 'Help with individuals’ requests',
+        rule: 'The customer is given the means to meet its obligations to the individuals concerned, such as finding, correcting, returning or deleting an individual’s information, and a request received directly from an individual is passed to the customer rather than answered by the organisation.',
+        because: 'Only the controller decides how a request is answered, and answering it from the processor side can contradict the customer.'
+      },
+      {
+        label: 'Temporary files',
+        rule: 'Temporary files, exports and copies created while processing a customer’s personal information are deleted within the period the organisation has set, and are not kept as a working archive.',
+        because: 'Copies made for convenience are processing the customer never instructed and cannot see.'
+      },
+      {
+        label: 'Transmission',
+        rule: 'A customer’s personal information sent over a network is protected so that it reaches only its intended destination, using the methods agreed with the customer.',
+        because: 'Transmission is a point where the data leaves the environment the customer has assessed.'
       }
     ],
     roles: [
