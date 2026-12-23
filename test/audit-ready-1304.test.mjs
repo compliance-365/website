@@ -310,8 +310,8 @@ describe('no line contradicts another, and a target is not shown as a requiremen
     assert.match(it.detail, /accepted if the Statement of Applicability says so/);
     assert.equal(r.blockers.length, 0);
   });
-  test('for a mandatory scheme (RFFR, CPS 234, IS18, Privacy Act) a gap does block', () => {
-    for (const fw of ['rffr', 'cps234', 'is18', 'privacyact']) {
+  test('for a mandatory scheme (CPS 234, IS18, Privacy Act) a gap does block', () => {
+    for (const fw of ['cps234', 'is18', 'privacyact']) {
       const r = Lib.auditReadiness({ fw, today: TODAY, rows: [row('A', { st: 'In progress' })], plan: [] });
       assert.equal(r.sections[0].items.find((i) => i.key === 'implemented').state, 'open', fw);
     }
@@ -321,5 +321,20 @@ describe('no line contradicts another, and a target is not shown as a requiremen
     const r = Lib.auditReadiness({ fw: 'iso27001', today: TODAY, rows: [], plan: [], gate });
     const all = r.sections.flatMap((s) => s.items.map((i) => i.detail)).join(' ');
     assert.doesNotMatch(all, /\d{4}-\d{2}-\d{2}/);
+  });
+});
+
+describe('RFFR is not given a readiness score (1.304.0)', () => {
+  test('the list is every ISM control, not DEWR\u2019s, so there is no score and the note says why', () => {
+    const r = Lib.auditReadiness({ fw: 'rffr', today: TODAY, rows: [row('A', { st: 'Implemented', evidenceUrl: 'u' }), row('B')], plan: [] });
+    assert.equal(r.noScore, true);
+    assert.equal(r.state, 'unscored');
+    assert.match(r.scoreNote, /not an RFFR readiness score/);
+    assert.match(r.scoreNote, /could be wrong in either direction/);
+    assert.doesNotMatch(r.scoreNote, /understates/);
+    assert.equal(r.blockers.length, 0);
+  });
+  test('other frameworks are scored', () => {
+    assert.equal(Lib.auditReadiness({ fw: 'nistcsf', today: TODAY, rows: [row('A')], plan: [] }).noScore, false);
   });
 });

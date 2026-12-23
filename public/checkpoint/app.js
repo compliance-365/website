@@ -7460,7 +7460,7 @@ function showModal(opts) {
     var CHIP = { none: 'st-Notstarted', early: 'st-Open', building: 'st-Intreatment', close: 'st-Inprogress', clear: 'st-Implemented' };
     var tabs = '<div class="ar-tabs" role="tablist">' + fws.map(function (f) {
       var x = all[f];
-      return '<button type="button" role="tab" class="btn ' + (f === fw ? '' : 'ghost ') + 'sm" aria-selected="' + (f === fw ? 'true' : 'false') + '" data-action="App.setAuditReadyFw" data-id="' + esc(f) + '">' + esc(fwName(f)) + (x ? ' <span class="src" style="color:inherit;opacity:.8">' + (x.applicable ? x.pct + '%' : '\u2014') + '</span>' : '') + '</button>';
+      return '<button type="button" role="tab" class="btn ' + (f === fw ? '' : 'ghost ') + 'sm" aria-selected="' + (f === fw ? 'true' : 'false') + '" data-action="App.setAuditReadyFw" data-id="' + esc(f) + '">' + esc(fwName(f)) + (x ? ' <span class="src" style="color:inherit;opacity:.8">' + (x.applicable && !x.noScore ? x.pct + '%' : '\u2014') + '</span>' : '') + '</button>';
     }).join('') + '</div>';
     var ctlLine = r.implemented + ' of ' + r.applicable + ' applicable controls Implemented, ' + r.withEvidence + ' with evidence linked' + (r.draftEvidence ? ' (' + r.draftEvidence + ' to a draft nobody has approved)' : '');
     var head = '<div class="card ar-head" style="padding:16px 18px">' +
@@ -7468,8 +7468,10 @@ function showModal(opts) {
       '<div style="flex:1 1 320px"><h3 style="margin:0 0 4px">' + esc(fwName(fw)) + ' <span class="chip ' + CHIP[r.state] + '">' + esc(r.stateWord) + '</span></h3>' +
       '<p style="margin:0 0 6px"><b>This ends in:</b> ' + esc(r.ends) + '</p>' +
       '<p class="src" style="margin:0">' + esc(r.decides) + '</p></div>' +
+      (r.noScore ? '<div style="flex:0 0 auto;text-align:right"><div style="font-size:34px;font-weight:700;line-height:1">\u2014</div><div class="src">not a readiness score</div></div></div>' :
       '<div style="flex:0 0 auto;text-align:right"><div style="font-size:34px;font-weight:700;line-height:1">' + r.pct + '<small>%</small></div><div class="src">controls Implemented</div>' +
-      '<div class="src" style="margin-top:4px">' + r.checksDone + ' of ' + r.checksTotal + ' checks pass</div></div></div>' +
+      '<div class="src" style="margin-top:4px">' + r.checksDone + ' of ' + r.checksTotal + ' checks pass</div></div></div>') +
+      (r.scoreNote ? '<p class="src" style="margin:10px 0 0">' + esc(r.scoreNote) + '</p>' : '') +
       '<p class="src" style="margin:10px 0 0">' + esc(ctlLine) + (r.blockers.length ? '. ' + r.blockers.length + ' thing' + (r.blockers.length === 1 ? '' : 's') + ' an assessor would stop on.' : '.') + '</p>' +
       '<p class="src" style="margin:6px 0 0"><i>' + esc(r.caveat) + '</i></p></div>';
     var rowHtml = function (c) {

@@ -16301,12 +16301,12 @@
     essential8: { kind: 'assessment', implBlocks: false, risk: 'advice', ends: 'An assessment of each of the eight strategies against a maturity level, by you or by an assessor.', decides: 'There is no certificate and no pass mark. Your level is the lowest level across the eight strategies.' },
     dispirap: { kind: 'assessment', implBlocks: false, risk: 'advice', ends: 'Defence assesses your Defence Industry Security Program membership at your level. If you need IRAP, an assessor writes a report.', decides: 'IRAP has no pass or certificate. The assessor decides which ISM controls apply, and an authorising officer decides whether to accept the remaining risk. ISO 27001 does not meet the ISM.' },
     is18: { kind: 'selfassessment', implBlocks: true, risk: 'blocking', ends: 'Your annual return to Queensland Government, with the accountable officer\u2019s attestation.', decides: 'There is no external certificate. The accountable officer attests to what is true, so the record has to be right.' },
-    rffr: { kind: 'accreditation', implBlocks: true, risk: 'advice', ends: 'Accreditation under Right Fit For Risk, assessed by DEWR against your Statement of Applicability.', decides: 'DEWR decides. ISO 27001 does not meet the ISM controls, so each one is assessed against the ISM itself.' },
+    rffr: { kind: 'accreditation', implBlocks: false, noScore: true, risk: 'advice', ends: 'Accreditation under Right Fit For Risk, assessed by DEWR against your Statement of Applicability.', decides: 'DEWR decides. ISO 27001 does not meet the ISM controls, so each one is assessed against the ISM itself.' },
     cps234: { kind: 'regulator', implBlocks: true, risk: 'blocking', internalAudit: true, ends: 'No certificate. Your board is accountable, internal audit (or an external expert) reviews your controls, and APRA can review you at any time.', decides: 'APRA decides whether you comply. You must also tell APRA of a material incident within 72 hours.' },
     privacyact: { kind: 'regulator', implBlocks: true, risk: 'advice', ends: 'No certificate and no audit. The OAIC can investigate after a complaint or a data breach.', decides: 'What you can do is show, principle by principle, what you do and keep the evidence.' },
     nistcsf: { kind: 'selfassessment', implBlocks: false, risk: 'advice', ends: 'No certificate and no audit. A self-assessment against your target profile, for your board and partners.', decides: 'It is your own assessment, so it is only as good as the evidence behind it.' }
   };
-  var AUDIT_STATE_WORD = { none: 'No controls yet', early: 'Early', building: 'Building', close: 'Close', clear: 'Nothing outstanding that Checkpoint can see' };
+  var AUDIT_STATE_WORD = { unscored: 'No readiness score', none: 'No controls yet', early: 'Early', building: 'Building', close: 'Close', clear: 'Nothing outstanding that Checkpoint can see' };
   function auditNextSep30(today) {
     var t = String(today || '').slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return '';
@@ -16343,7 +16343,7 @@
     };
     var ctl = [];
     ctl.push(item('implemented', 'Every applicable control is Implemented', app.length > 0 && impl.length === app.length,
-      { blocking: !!P.implBlocks, detail: !app.length ? 'No applicable controls recorded yet' : impl.length + ' of ' + app.length + ' Implemented' + (P.implBlocks ? '' : (P.kind === 'certification' ? '. Controls still planned are accepted if the Statement of Applicability says so honestly' : '. Any gap an assessor finds is reported as a finding')), fix: { action: 'App.goSoaFw', id: fw, label: 'Open the register' } }));
+      { blocking: !!P.implBlocks, detail: !app.length ? 'No applicable controls recorded yet' : impl.length + ' of ' + app.length + ' Implemented' + (P.implBlocks ? '' : P.noScore ? '. Measured against every ISM control, not DEWR\u2019s list' : (P.kind === 'certification' ? '. Controls still planned are accepted if the Statement of Applicability says so honestly' : '. Any gap an assessor finds is reported as a finding')), fix: { action: 'App.goSoaFw', id: fw, label: 'Open the register' } }));
     ctl.push(item('evidence', 'Every Implemented control has approved evidence linked', impl.length > 0 && withEv === impl.length && !draftEv,
       { blocking: !!P.implBlocks, detail: !impl.length ? 'Nothing Implemented yet' : [(impl.length - withEv) ? (impl.length - withEv) + ' Implemented with no evidence linked' : '', draftEv ? draftEv + ' linked to a draft nobody has approved' : ''].filter(Boolean).join('; ') || withEv + ' of ' + impl.length + ' linked', fix: { action: 'App.goSoaFw', id: fw, label: 'Link evidence' } }));
     if (rows.length > app.length) ctl.push(item('excluded', 'Every excluded control has a reason', !unjust, { blocking: !!P.exclJust, detail: unjust ? unjust + ' excluded with no reason recorded' : '', fix: { action: 'App.goSoaFw', id: fw, label: 'Record reasons' } }));
@@ -16399,7 +16399,7 @@
     sections.forEach(function (s) { s.items.forEach(function (i) { all.push(i); }); });
     var blockers = all.filter(function (i) { return i.state === 'open'; });
     var advice = all.filter(function (i) { return i.state === 'advice'; });
-    var state = !app.length ? 'none' : (!blockers.length && !advice.length && pct === 100) ? 'clear' : !blockers.length ? (pct >= 60 ? 'close' : 'building') : (pct >= 80 && blockers.length <= 3) ? 'close' : pct >= 40 ? 'building' : 'early';
+    var state = P.noScore ? 'unscored' : !app.length ? 'none' : (!blockers.length && !advice.length && pct === 100) ? 'clear' : !blockers.length ? (pct >= 60 ? 'close' : 'building') : (pct >= 80 && blockers.length <= 3) ? 'close' : pct >= 40 ? 'building' : 'early';
     var byOwner = {};
     plan.forEach(function (p) {
       if (!p || !p.control || !p.control.app) return;
@@ -16414,7 +16414,8 @@
       pct: pct, applicable: app.length, implemented: impl.length, withEvidence: withEv, draftEvidence: draftEv, parts: parts, stale: stale, noOwner: noOwner,
       sections: sections, blockers: blockers, advice: advice, next: blockers.filter(function (i) { return i.fix; }).slice(0, 3),
       checksTotal: all.length, checksDone: all.filter(function (i) { return i.state === 'done'; }).length,
-      owners: owners,
+      owners: owners, noScore: !!P.noScore,
+      scoreNote: P.noScore ? 'This list holds every control in the June 2026 ISM. That is a longer list than DEWR\u2019s current Provider Security Plan Annex, and some controls DEWR marks are not in our data yet, so the percentage is not an RFFR readiness score and could be wrong in either direction. Check your provider category and the latest Annex template.' : '',
       caveat: 'Checkpoint reads your records. It cannot judge whether your evidence would satisfy an auditor, so treat this as a list of what to fix, not a prediction.'
     };
   }
