@@ -22,6 +22,7 @@ window.CHECKPOINT_CHANGELOG = [
       'Generating a policy now tells you first how many controls it will link the draft to and move to In progress, and asks you to confirm. What it does is unchanged.',
       'Privacy Act: a new question in the scope and context questions asks whether the Act is likely to apply to you, using the OAIC\u2019s published tests. It is a screening question, not legal advice, it suggests getting advice when the answer is unclear, and it never switches anything off. The answer shows as a banner on the Privacy Act register.',
       'SOC 2: new clients start with Security only and tick Availability, Confidentiality, Processing Integrity and Privacy in Settings when those are in their report. Existing clients keep their choice. Unticking every optional category is now remembered.',
+      'Easier to read and use: the top bar keeps the client name on tablets, and small labels and charts are easier to read on the dark theme.',
       'IS18 and Right Fit For Risk now have documents to generate: five for IS18 and four for RFFR, offered only to organisations that hold that scheme. Each links to the controls it supports.',
       'One word for one idea: a control with the status Implemented is now called "Implemented" everywhere on the Dashboard and in the registers, instead of sometimes "in place". The public Trust Center keeps its own wording. Stored statuses and exports are unchanged.'
     ]
