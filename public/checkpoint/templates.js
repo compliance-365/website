@@ -2764,7 +2764,7 @@ window.POLICY_TEMPLATES = [
       },
       {
         requiresFw: 'iso42001',
-        label: 'Changes to the AI management system',
+        label: 'Changes to the AIMS',
         rule: 'Changes to the AI management system, including new AI systems, new AI suppliers and changes to the AI policy or objectives, are planned, assigned and recorded in the same way as changes to the ISMS.',
         because: 'ISO/IEC 42001 Clause 6.3 requires changes to the AI management system to be carried out in a planned manner.'
       }
@@ -3055,7 +3055,7 @@ window.POLICY_TEMPLATES = [
       },
       {
         requiresFw: 'iso42001',
-        label: 'AI management system documents',
+        label: 'AIMS documents',
         rule: 'Documents of the AI management system, including the AI policy, AI system impact assessments and the AI systems register, are identified, approved, version-controlled and protected under this procedure in the same way as other management system documents.',
         because: 'ISO/IEC 42001 Clauses 7.5.2 and 7.5.3 apply to every document the AI management system relies on.'
       }
@@ -3139,7 +3139,7 @@ window.POLICY_TEMPLATES = [
       },
       {
         requiresFw: 'iso42001',
-        label: 'The AI management system is audited too',
+        label: 'AIMS audited too',
         rule: 'The audit programme also covers the AI management system: its management-system requirements, the controls in its Statement of Applicability, and the AI policy and objectives. Auditors for that work are competent in ISO/IEC 42001 and understand the organisation’s AI systems. Audits of the two management systems may be combined into one programme where each is covered fully and reported separately.',
         because: 'ISO/IEC 42001 Clause 9.2 requires internal audit of the AI management system against its own requirements. A programme that names only the ISMS leaves it unaudited, and a certification body will ask to see it covered.'
       }
@@ -3218,7 +3218,7 @@ window.POLICY_TEMPLATES = [
       },
       {
         requiresFw: 'iso42001',
-        label: 'The AI management system is reviewed too',
+        label: 'AIMS reviewed too',
         rule: 'Management review also covers the AI management system: the AI policy and objectives, the results of AI risk assessments and impact assessments, AI incidents and concerns raised, audit results, and changes in AI use, suppliers or regulation. The review may be held together with the ISMS review where both are covered and the decisions for each are recorded.',
         because: 'ISO/IEC 42001 Clause 9.3 requires top management to review the AI management system. Without it in the agenda, the minutes show only one management system was reviewed.'
       }
@@ -3297,7 +3297,7 @@ window.POLICY_TEMPLATES = [
       },
       {
         requiresFw: 'iso42001',
-        label: 'AI management system nonconformities',
+        label: 'AIMS nonconformities',
         rule: 'Nonconformities in the AI management system, including AI incidents or concerns that reveal a gap in a control, are handled by this procedure in the same way as ISMS nonconformities: reacted to, investigated for cause, corrected, checked for effectiveness and recorded.',
         because: 'ISO/IEC 42001 Clause 10.2 asks for the same handling as the ISMS, and one procedure applied to both is simpler than two.'
       }
@@ -3552,7 +3552,7 @@ window.POLICY_TEMPLATES = [
         because: 'A single assessment at launch describes a system that no longer exists once it has changed.'
       },
       {
-        label: 'Annex A and the Statement of Applicability',
+        label: 'Annex A and the SoA',
         rule: 'For the treatment options chosen, the controls needed are determined and compared with the controls in Annex A of ISO/IEC 42001 so that none is omitted, additional controls are identified where Annex A is not enough, and a Statement of Applicability records each control, whether it is included, and the justification for inclusion or exclusion. The implementation guidance in Annex B is considered when the chosen controls are put into practice.',
         because: 'The Statement of Applicability is how an auditor sees that the controls follow from the risks rather than from a checklist.'
       },
