@@ -1083,7 +1083,7 @@ function showModal(opts) {
     'toggleEntitlement', 'acknowledgeAlert', 'runScan', 'runScanFromDash', 'toggleAutoScan', 'connectAzure', 'disconnectAzure', 'setupMonitorAuto', 'setE8TargetLevel', 'toggleE8How',
     'confirmE8Suggestion', 'dismissE8Suggestion', 'confirmIs18Suggestion', 'dismissIs18Suggestion',
     'confirmRffrSuggestion', 'dismissRffrSuggestion', 'confirmIso42001Suggestion', 'dismissIso42001Suggestion',
-    'confirmIso27701Suggestion', 'dismissIso27701Suggestion',
+    'confirmIso27701Suggestion', 'dismissIso27701Suggestion', 'confirmDispirapSuggestion', 'dismissDispirapSuggestion',
     'confirmSoc2Suggestion', 'dismissSoc2Suggestion', 'confirmNistCsfSuggestion', 'dismissNistCsfSuggestion',
     'confirmIso27001Suggestion', 'dismissIso27001Suggestion',
     /* bulk equivalents of the per-row actions above — same writes, same
@@ -10262,6 +10262,7 @@ function showModal(opts) {
     rffr: { action: 'Rffr', key: 'rffrProposed' },
     iso42001: { action: 'Iso42001', key: 'iso42001Proposed' },
     iso27701: { action: 'Iso27701', key: 'iso27701Proposed' },
+    dispirap: { action: 'Dispirap', key: 'dispirapProposed' },
     soc2: { action: 'Soc2', key: 'soc2Proposed' },
     nistcsf: { action: 'NistCsf', key: 'nistcsfProposed' },
     iso27001: { action: 'Iso27001', key: 'iso27001Proposed' }
@@ -22450,6 +22451,26 @@ function showModal(opts) {
         });
       }
 
+      /* DISP/IRAP (ISM) suggestions: same flat, suggest-only contract as
+         the ISO 27701 block above. CHECK_DISPIRAP maps a posture check to the
+         ISM controls it speaks to. Almost every link is partial, so a pass
+         suggests In progress, never Implemented, and nothing is written to the
+         register until App.confirmDispirapSuggestion() is called. Only
+         applicable ISM rows (Prepare for an IRAP assessment switched on) get a
+         suggestion. */
+      S.dispirapProposed = [];
+      if (S.entitlements.dispirap && window.CHECK_DISPIRAP) {
+        var dispLabels = {};
+        (window.CHECK_DEFS || []).forEach(function (d) { dispLabels[d.id] = d.label; });
+        var dispBy = window.CheckpointLib.flatSuggestions(window.CHECK_DISPIRAP, window.CHECK_DISPIRAP_PARTIAL, allCheckResultsById(), dispLabels);
+        Object.keys(dispBy).forEach(function (code) {
+          var entry = dispBy[code];
+          var ctrl = S.controls.find(function (c) { return c.fw === 'dispirap' && c.id === code; });
+          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          S.dispirapProposed.push({ checkLabel: entry.labels.join(' \u00b7 '), code: code, from: ctrl.st, to: entry.st });
+        });
+      }
+
       /* SOC 2 suggestions — same flat, suggest-only contract as the
          blocks above: CHECK_SOC2 maps a Microsoft posture check
          straight to the Trust Services Criteria code(s) its live Graph
@@ -33196,6 +33217,31 @@ function showModal(opts) {
       renderSoa();
     },
 
+    /* DISP/IRAP (ISM) suggestion confirm/dismiss, same flat one-control
+       contract as the ISO 27701 pair above, against the dispirap ISM rows. */
+    confirmDispirapSuggestion: async function (key) {
+      var p = S.dispirapProposed.find(function (x) { return x.code === key; });
+      if (!p) return;
+      var c = S.controls.find(function (x) { return x.fw === 'dispirap' && x.id === p.code; });
+      if (!c) return;
+      var prevSt = c.st;
+      c.st = p.to;
+      try { await Store.updateControl(c); } catch (e) { warn(e); }
+      S.dispirapProposed = S.dispirapProposed.filter(function (x) { return x !== p; });
+      log('<b>' + esc(c.id) + '</b> set to <b>' + esc(p.to) + '</b> — confirmed from posture scan suggestion (' + esc(p.checkLabel) + ').');
+      toast('<b>' + esc(c.id) + '</b> → ' + esc(p.to));
+      audit('Control status changed', 'Control', 'dispirap|' + p.code, prevSt, p.to + ' (scan-suggested from ' + p.checkLabel + ', practitioner-confirmed)');
+      renderSoa(); renderDash();
+    },
+
+    dismissDispirapSuggestion: function (key) {
+      var p = S.dispirapProposed.find(function (x) { return x.code === key; });
+      if (!p) return;
+      S.dispirapProposed = S.dispirapProposed.filter(function (x) { return x !== p; });
+      log('DISP / IRAP (ISM) suggestion for <b>' + esc(p.code) + '</b> dismissed by practitioner.');
+      renderSoa();
+    },
+
     /* SOC 2 suggestion confirm/dismiss — same flat, one-control contract
        as the pairs above, against the soc2 framework's Trust Services
        Criteria codes. */
@@ -34769,7 +34815,7 @@ function showModal(opts) {
       /* Scan results by control, for the evidence quality rating. Empty until
          the scan is linked to ISM controls; a control with no scan link is
          rated on what the client recorded. */
-      var scanByCode = {};
+      var scanByCode = window.CheckpointLib.ismScanEvidence(window.CHECK_DISPIRAP, window.CHECK_DISPIRAP_PARTIAL, S.lastResults ? allCheckResultsById() : {});
       var release = L.ismReleaseLabel(window.DISP_ISM_VERSION);
       var annex = L.irapControlsMatrix(rows, defs, scanByCode, true);
       var withdrawn = rows.filter(function (c) { return defs[c.id] && defs[c.id].withdrawn; }).length;
@@ -35729,6 +35775,10 @@ function showModal(opts) {
         if (moduleId === 'iso27701' && content.extra && content.extra.checkIso27701) {
           Object.assign(window.CHECK_ISO27701, content.extra.checkIso27701);
           if (content.extra.checkIso27701Partial) Object.assign(window.CHECK_ISO27701_PARTIAL = window.CHECK_ISO27701_PARTIAL || {}, content.extra.checkIso27701Partial);
+        }
+        if (moduleId === 'dispirap' && content.extra && content.extra.checkDispirap) {
+          Object.assign(window.CHECK_DISPIRAP, content.extra.checkDispirap);
+          if (content.extra.checkDispirapPartial) Object.assign(window.CHECK_DISPIRAP_PARTIAL = window.CHECK_DISPIRAP_PARTIAL || {}, content.extra.checkDispirapPartial);
         }
         if (moduleId === 'soc2' && content.extra && content.extra.checkSoc2) {
           Object.assign(window.CHECK_SOC2, content.extra.checkSoc2);

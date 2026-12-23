@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.298.0',
+    date: '2026-12-23',
+    entries: [
+      'DISP / IRAP: the scan now suggests a status for 36 of the 1,064 ISM controls. Two are full links (SPF is ISM-0574 and DKIM is ISM-0861). The other 34 are partial: a pass suggests In progress and never Implemented, because an ISM control asks for more than one setting shows. You confirm or dismiss each suggestion, one at a time or all at once.',
+      'DISP / IRAP: the assessor pack uses the scan when it rates evidence. A passing full link is rated Fair, a part-covering link is Poor, and a failing scan is marked as contradicting the control. A scan never rates evidence above Fair.',
+      'The other ISM controls stay self-reported: policy, people, physical and design controls have no live setting to read.'
+    ]
+  },
+  {
     version: '1.295.0',
     date: '2026-12-23',
     entries: [

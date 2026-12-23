@@ -158,6 +158,30 @@ describe('DISP/IRAP in the demo', { skip: skipReason || false }, () => {
     await page.close();
   });
 
+  test('scan links (1.298.0): a passing scan suggests In progress, a person confirms it, and an ISO 27001-only tenant gets nothing', async () => {
+    const { page, errors } = await open({ iso27001: true, dispirap: true });
+    await page.evaluate(async () => { await App.setDispIrapIsm('protected'); });
+    await page.waitForTimeout(500);
+    await page.evaluate(async () => { await App.runScan(); });
+    await page.waitForTimeout(1500);
+    const prop = await page.evaluate(() => window.__S().dispirapProposed.map((p) => [p.code, p.from, p.to]));
+    assert.ok(prop.length >= 1, 'the demo scan proposes at least one ISM status');
+    assert.ok(prop.every((p) => p[2] !== 'Implemented'), 'a partial link never suggests Implemented');
+    const code = prop[0][0];
+    await page.evaluate(async (c) => { await App.confirmDispirapSuggestion(c); }, code);
+    const after = await page.evaluate((c) => ({ st: window.__S().controls.find((x) => x.fw === 'dispirap' && x.id === c).st, left: window.__S().dispirapProposed.length }), code);
+    assert.equal(after.st, 'In progress');
+    assert.equal(after.left, prop.length - 1);
+    const only = await open({ iso27001: true });
+    await only.page.evaluate(async () => { await App.runScan(); });
+    await only.page.waitForTimeout(1500);
+    assert.equal(await only.page.evaluate(() => window.__S().dispirapProposed.length), 0);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(only.errors, []);
+    await only.page.close();
+    await page.close();
+  });
+
   test('ISM controls switched on then off again: the plan and the plan follows', async () => {
     const { page, errors } = await open({ iso27001: true, dispirap: true });
     const off = await page.evaluate(() => window.__RB().ssp().sections.map((s) => s.heading));
