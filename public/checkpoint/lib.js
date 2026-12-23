@@ -13834,7 +13834,13 @@
        justification for inclusion) leads; it is separate from the
        exclusion Justification above. */
     if (control.incl) out.unshift('Recorded: ' + control.incl);
-    if (!out.length) out.push('Baseline: adopted as good practice (ISO/IEC 27002) — no specific risk or requirement recorded yet');
+    if (!out.length) {
+      /* An ISO 42001 control is not "good practice from ISO/IEC 27002":
+         name the right source. Every other framework reads as before. */
+      out.push(control.fw === 'iso42001'
+        ? 'Baseline: adopted as part of the AI management system (ISO/IEC 42001 Annex A) — no specific risk or requirement recorded yet'
+        : 'Baseline: adopted as good practice (ISO/IEC 27002) — no specific risk or requirement recorded yet');
+    }
     return out;
   }
 
