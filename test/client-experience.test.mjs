@@ -43,7 +43,7 @@ describe('booking gate', () => {
   });
   test('the path step and the certification page book through the gate', () => {
     assert.ok(app.includes("book: { action: 'App.bookCertificationAudit', id: 'iso27001'"));
-    assert.ok(app.includes("if (x.s2 && !r.stage2.ok) return 'Stage 2 cannot be booked yet: '"));
+    assert.ok(app.includes("if (x.s2 && !r.stage2.ok) return window.CheckpointLib.bookingBlockedMessage(fw, 2, r.stage2.missing);"));
   });
 });
 
