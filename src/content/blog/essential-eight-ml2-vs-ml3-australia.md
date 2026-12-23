@@ -86,7 +86,7 @@ For an organisation already at ML2 in a modern Microsoft 365 E5 environment, the
 | Privileged access | 12-month revalidation, 45-day inactivity removal, jump servers | Just-in-time access, Secure Admin Workstations, credential protections |
 | Coverage scope | Workstations and internet-facing servers | All servers, with log analysis for workstations and internal servers |
 
-The most significant effort is usually extending phishing-resistant MFA to data repositories and customers, and bringing internal servers and drivers under application control. In a well-managed M365 E5 environment, ML3 uplift typically takes 8–14 additional weeks beyond ML2.
+The most significant effort is usually extending phishing-resistant MFA to data repositories and customers, and bringing internal servers and drivers under application control.
 
 <hr style="margin:36px 0;border:0;border-top:1px solid #DDD8CF" />
 
