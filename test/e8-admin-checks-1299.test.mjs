@@ -7,11 +7,12 @@ import CheckpointLib from '../public/checkpoint/lib.js';
 const DAY = 86400000;
 const now = Date.parse('2026-12-23T00:00:00Z');
 const ago = (d) => new Date(now - d * DAY).toISOString();
-const box = [{ service: 'exchange', capabilityStatus: 'Enabled' }];
+const P1 = '9aaf7827-d63c-4b61-89c3-182f06f82e5c', P2 = 'efb87545-963c-4e0d-99df-69c6916d9eb0', FOUNDATION = '113feb6c-3fe4-4440-bddc-54d774bf0318';
+const box = [{ service: 'exchange', capabilityStatus: 'Enabled', servicePlanId: P1 }];
 
 describe('adminMailboxResult', () => {
   test('passes when no administrator has an enabled Exchange plan', () => {
-    const r = CheckpointLib.adminMailboxResult([{ id: '1', name: 'A', roles: ['Global Administrator'], plans: [{ service: 'exchange', capabilityStatus: 'Deleted' }, { service: 'SharePoint', capabilityStatus: 'Enabled' }] }]);
+    const r = CheckpointLib.adminMailboxResult([{ id: '1', name: 'A', roles: ['Global Administrator'], plans: [{ service: 'exchange', capabilityStatus: 'Deleted', servicePlanId: P1 }, { service: 'SharePoint', capabilityStatus: 'Enabled' }] }]);
     assert.equal(r.result, 'pass');
   });
   test('fails and names the administrator who has a mailbox', () => {
@@ -30,6 +31,46 @@ describe('adminMailboxResult', () => {
   });
 });
 
+describe('adminMailboxResult on the shape of real licensed and unlicensed accounts (1.298.0)', () => {
+  const ex = (id, st) => ({ service: 'exchange', capabilityStatus: st, servicePlanId: id });
+  const other = (svc, st, id) => ({ service: svc, capabilityStatus: st, servicePlanId: id });
+  /* Made-up ids and names throughout: only Microsoft's own public plan ids are real. */
+  const u = (name, plans) => ({ id: 'user-' + name, name, roles: ['Global Administrator'], plans });
+  const e5 = [ex(P1, 'Deleted'), ex(P2, 'Enabled'), ex(FOUNDATION, 'Enabled')]
+    .concat(['11111111-0000-4000-8000-000000000001', '11111111-0000-4000-8000-000000000002', '11111111-0000-4000-8000-000000000003'].map((id) => ex(id, 'Enabled')))
+    .concat([other('SharePoint', 'Enabled', 'x1'), other('AADPremiumService', 'Enabled', 'x2')]);
+  test('an E5-shaped account with Exchange Plan 2 enabled fails, whatever other exchange plans sit beside it', () => {
+    const r = CheckpointLib.adminMailboxResult([u('Alex', e5)]);
+    assert.equal(r.result, 'fail');
+    assert.match(r.note, /Alex/);
+    assert.doesNotMatch(r.note, /does not recognise/);
+  });
+  test('an account whose mailbox licence was removed (every exchange plan Deleted) passes', () => {
+    const removed = [ex(P1, 'Deleted'), ex('22222222-0000-4000-8000-000000000001', 'Deleted'), ex('22222222-0000-4000-8000-000000000002', 'Deleted'), other('SharePoint', 'Deleted', 'x1'), other('AzureAnalysis', 'Enabled', 'x3')];
+    assert.equal(CheckpointLib.adminMailboxResult([u('Blake', removed)]).result, 'pass');
+  });
+  test('Exchange Foundation alone (it comes with licences that have no mailbox) is not a mailbox', () => {
+    assert.equal(CheckpointLib.adminMailboxResult([u('Casey', [ex(FOUNDATION, 'Enabled'), ex('922ba911-5694-4e99-a794-73aed9bfeec8', 'Enabled')])]).result, 'pass');
+  });
+  test('an add-on-only account with an exchange plan we do not recognise is Review and names the plan id, never a pass or a fail', () => {
+    const r = CheckpointLib.adminMailboxResult([u('Drew', [ex('33333333-0000-4000-8000-000000000001', 'Enabled')])]);
+    assert.equal(r.result, 'review');
+    assert.match(r.note, /33333333-0000-4000-8000-000000000001/);
+    assert.equal(r.accounts.length, 0);
+  });
+  test('Warning counts as a mailbox licence; Suspended and LockedOut are Review; Deleted is nothing', () => {
+    assert.equal(CheckpointLib.adminMailboxResult([u('Eli', [ex(P1, 'Warning')])]).result, 'fail');
+    assert.equal(CheckpointLib.adminMailboxResult([u('Fin', [ex(P1, 'Suspended')])]).result, 'review');
+    assert.equal(CheckpointLib.adminMailboxResult([u('Gus', [ex(P2, 'LockedOut')])]).result, 'review');
+    assert.equal(CheckpointLib.adminMailboxResult([u('Hal', [ex(P2, 'Deleted')])]).result, 'pass');
+  });
+  test('one confirmed mailbox among several accounts still fails and names only that account', () => {
+    const r = CheckpointLib.adminMailboxResult([u('Ivy', e5), u('Jo', [ex(P1, 'Deleted')])]);
+    assert.equal(r.result, 'fail');
+    assert.doesNotMatch(r.note, /Jo/);
+  });
+});
+
 describe('adminInactiveResult', () => {
   const roles = { a: { name: 'Active', roles: ['Global Administrator'] }, b: { name: 'Idle', roles: ['User Administrator'] } };
   test('uses ASD\'s 45 days', () => assert.equal(CheckpointLib.ADMIN_INACTIVE_DAYS, 45));
@@ -45,6 +86,25 @@ describe('adminInactiveResult', () => {
   test('ignores disabled accounts and gives a new account time to sign in', () => {
     const r = CheckpointLib.adminInactiveResult([{ id: 'a', accountEnabled: false, signInActivity: {} }, { id: 'b', accountEnabled: true, createdDateTime: ago(5), signInActivity: {} }], roles, now);
     assert.equal(r.result, 'pass');
+  });
+  test('an administrator with no signInActivity property at all (as Graph returns for some accounts) is flagged when older than 45 days, and says no sign-in is recorded', () => {
+    const r = CheckpointLib.adminInactiveResult([{ id: 'a', accountEnabled: true, signInActivity: { lastSignInDateTime: ago(2) } }, { id: 'b', accountEnabled: true, createdDateTime: ago(120) }], roles, now);
+    assert.equal(r.result, 'fail');
+    assert.equal(r.accounts.length, 1);
+    assert.match(r.note, /Idle/);
+    assert.match(r.note, /no sign-in recorded/);
+  });
+  test('a missing signInActivity on an account newer than 45 days is not failed', () => {
+    assert.equal(CheckpointLib.adminInactiveResult([{ id: 'a', accountEnabled: true, signInActivity: { lastSignInDateTime: ago(2) } }, { id: 'b', accountEnabled: true, createdDateTime: ago(10) }], roles, now).result, 'pass');
+  });
+  test('a missing signInActivity with no created date is flagged, never passed', () => {
+    assert.equal(CheckpointLib.adminInactiveResult([{ id: 'b', accountEnabled: true }], roles, now).result, 'fail');
+  });
+  test('reads the same sign-in fields and created date as the dormant accounts check', () => {
+    const g = readFileSync(new URL('../public/checkpoint/graph.js', import.meta.url), 'utf8');
+    assert.ok((g.match(/\/users\?\$select=id,displayName,userPrincipalName,accountEnabled,userType,createdDateTime,signInActivity/g) || []).length >= 1);
+    const lib = readFileSync(new URL('../public/checkpoint/lib.js', import.meta.url), 'utf8');
+    assert.match(lib, /var last = newestSignInOf\(u\.signInActivity \|\| \{\}\);/);
   });
   test('is manual with no role data', () => assert.equal(CheckpointLib.adminInactiveResult([], {}, now).result, 'manual'));
 });
@@ -93,7 +153,7 @@ describe('groups that hold an administrator role', () => {
   });
   test('a fail stays a fail, and no groups changes nothing', () => {
     const gs = CheckpointLib.adminGroupsFrom(map);
-    assert.equal(CheckpointLib.withUncheckedGroups(CheckpointLib.adminMailboxResult([{ id: 'u', name: 'Pat', roles: [], plans: [{ service: 'exchange', capabilityStatus: 'Enabled' }] }]), gs).result, 'fail');
+    assert.equal(CheckpointLib.withUncheckedGroups(CheckpointLib.adminMailboxResult([{ id: 'u', name: 'Pat', roles: [], plans: box }]), gs).result, 'fail');
     const plain = CheckpointLib.adminMailboxResult([{ id: 'u', name: 'Pat', plans: [] }]);
     assert.deepEqual(CheckpointLib.withUncheckedGroups(plain, []), plain);
   });

@@ -1923,9 +1923,37 @@
     out.groups = groups;
     return out;
   }
-  function planIsMailbox(p) {
-    return !!p && String(p.service || '').toLowerCase() === 'exchange' && String(p.capabilityStatus || '').toLowerCase() === 'enabled';
+  /* Which assignedPlans entries mean "this account has a mailbox licence" (1.298.0).
+     A plan named 'exchange' is not enough: Exchange Foundation comes with many licences
+     that have no mailbox (Entra ID, Power BI and others). Only plan ids Microsoft's
+     licensing service plan reference names as Exchange Online mailbox plans count.
+     Confirmed against that reference: Exchange Online (Plan 1) and (Plan 2).
+     Exchange Foundation (and its Government version) are known not to be a mailbox.
+     A known mailbox plan that is Enabled fails the account whatever else it holds. Any other
+     plan with service 'exchange' is not guessed at: with no known mailbox plan it gives Review
+     and the plan id is named. Statuses: Enabled and Warning (licence still working, at risk)
+     count; Suspended and LockedOut might still have a mailbox, so Review; Deleted is
+     not a licence at all. */
+  var MAILBOX_PLAN_IDS = {
+    '9aaf7827-d63c-4b61-89c3-182f06f82e5c': 'Exchange Online (Plan 1)',
+    'efb87545-963c-4e0d-99df-69c6916d9eb0': 'Exchange Online (Plan 2)'
+  };
+  var NOT_MAILBOX_PLAN_IDS = {
+    '113feb6c-3fe4-4440-bddc-54d774bf0318': 'Exchange Foundation',
+    '922ba911-5694-4e99-a794-73aed9bfeec8': 'Exchange Foundation for Government'
+  };
+  /* -> 'mailbox' | 'review' | null, with the plan id for a review */
+  function planMailboxKind(p) {
+    if (!p || String(p.service || '').toLowerCase() !== 'exchange') return null;
+    var status = String(p.capabilityStatus || '').toLowerCase();
+    if (status === 'deleted') return null;
+    var id = String(p.servicePlanId || '').toLowerCase();
+    if (NOT_MAILBOX_PLAN_IDS[id]) return null;
+    if (status === 'enabled' || status === 'warning') return MAILBOX_PLAN_IDS[id] ? 'mailbox' : 'review';
+    /* Suspended, LockedOut or anything new: a mailbox may still exist. */
+    return MAILBOX_PLAN_IDS[id] ? 'review' : (id ? 'review' : null);
   }
+  function planIsMailbox(p) { return planMailboxKind(p) === 'mailbox'; }
   /* admins: [{ id, name, roles, plans: assignedPlans[] | null }]  (plans null = could not read) */
   function adminMailboxResult(admins) {
     var list = admins || [];
@@ -1934,14 +1962,25 @@
     if (!readable.length) return { result: 'manual', note: 'The administrators\' licence plans could not be read, so mailboxes were not checked.', accounts: [], checked: 0 };
     var withBox = readable.filter(function (a) { return a.plans.some(planIsMailbox); })
       .map(function (a) { return { name: a.name, roles: a.roles || [] }; });
+    /* Accounts with no certain mailbox plan but a plan that might be one. */
+    var unsure = readable.filter(function (a) { return !a.plans.some(planIsMailbox) && a.plans.some(function (p) { return planMailboxKind(p) === 'review'; }); })
+      .map(function (a) {
+        return { name: a.name, roles: a.roles || [], planIds: a.plans.filter(function (p) { return planMailboxKind(p) === 'review'; }).map(function (p) { return String(p.servicePlanId || 'unknown') + ' (' + String(p.capabilityStatus || 'unknown') + ')'; }) };
+      });
     var skipped = list.length - readable.length;
     var tail = skipped ? ' ' + skipped + ' account(s) could not be read.' : '';
-    if (!withBox.length) return { result: skipped ? 'review' : 'pass', note: 'None of the ' + readable.length + ' administrator account(s) read has a mailbox licence.' + tail, accounts: [], checked: readable.length };
+    var unsureNote = unsure.length
+      ? ' ' + unsure.length + ' account(s) hold an Exchange plan Checkpoint does not recognise, or one that is suspended, and none has a known mailbox plan: ' + unsure.slice(0, 5).map(function (a) { return a.name + ' [' + a.planIds.slice(0, 3).join(', ') + (a.planIds.length > 3 ? ' and ' + (a.planIds.length - 3) + ' more' : '') + ']'; }).join('; ') + '. Check whether each has a mailbox.'
+      : '';
+    if (!withBox.length) {
+      var review = skipped || unsure.length;
+      return { result: review ? 'review' : 'pass', note: 'None of the ' + readable.length + ' administrator account(s) read has a confirmed mailbox licence.' + unsureNote + tail, accounts: [], unsure: unsure, checked: readable.length };
+    }
     var shown = withBox.slice(0, 5).map(function (a) { return a.name + (a.roles && a.roles.length ? ' (' + a.roles.join(', ') + ')' : ''); }).join('; ');
     return {
       result: 'fail',
       note: withBox.length + ' of ' + readable.length + ' administrator account(s) have a mailbox licence: ' + shown + (withBox.length > 5 ? ' and ' + (withBox.length - 5) + ' more' : '') + '. Administrators should use a separate everyday account for email and browsing. A read-only role may be acceptable, so judge each one. Only administrators who hold a role now are read; people eligible through PIM are not covered.' + tail,
-      accounts: withBox, checked: readable.length
+      accounts: withBox, unsure: [], checked: readable.length
     };
   }
   /* users: the /users read with signInActivity; roleMembersByUser: id -> { name, roles } */
@@ -1965,10 +2004,10 @@
     idle.sort(function (a, b) { return (a.lastSignIn || '').localeCompare(b.lastSignIn || ''); });
     if (!checked) return { result: 'manual', note: 'No enabled administrator accounts were found in the sign-in read.', accounts: [], checked: 0 };
     if (!idle.length) return { result: 'pass', note: 'All ' + checked + ' enabled administrator account(s) have signed in within ' + ADMIN_INACTIVE_DAYS + ' days.', accounts: [], checked: checked };
-    var shown = idle.slice(0, 5).map(function (a) { return a.name + ' [' + (a.roles || []).join(', ') + '] (' + (a.lastSignIn ? a.lastSignIn.slice(0, 10) : 'never') + ')'; }).join('; ');
+    var shown = idle.slice(0, 5).map(function (a) { return a.name + ' [' + (a.roles || []).join(', ') + '] (' + (a.lastSignIn ? 'last ' + a.lastSignIn.slice(0, 10) : 'no sign-in recorded') + ')'; }).join('; ');
     return {
       result: 'fail',
-      note: idle.length + ' of ' + checked + ' enabled administrator account(s) have not signed in for over ' + ADMIN_INACTIVE_DAYS + ' days: ' + shown + '. Emergency (break-glass) accounts legitimately sit here, so confirm each one, then disable it or record why it stays. Only administrators who hold a role now are read; people eligible through PIM are not covered.',
+      note: idle.length + ' of ' + checked + ' enabled administrator account(s) have no sign-in in the last ' + ADMIN_INACTIVE_DAYS + ' days: ' + shown + '. Emergency (break-glass) accounts legitimately sit here, so confirm each one, then disable it or record why it stays. Only administrators who hold a role now are read; people eligible through PIM are not covered.',
       accounts: idle, checked: checked
     };
   }
