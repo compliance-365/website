@@ -16121,8 +16121,11 @@
          AI policy approved (Clause 5.2), the AI systems register in use
          (A.4.2), and an impact assessment for each system (6.1.4, A.5). */
       var policyOk = (d.docs || []).some(function (x) { return x && x.tplId === 'ai-policy' && x.status === 'Approved'; });
-      if (!policyOk) s1.push('an approved AI Policy');
-      check(1, 'AI Policy approved', policyOk, policyOk ? '' : 'Generate the AI Policy and approve it', { action: 'App.go', id: 'documents', label: 'Open documents' });
+      /* The document register loads after the first paint. Until it has,
+         the policy is unknown rather than missing: say so, still blocking. */
+      var docsPending = d.docsLoaded === false && !policyOk;
+      if (!policyOk) s1.push(docsPending ? 'the AI Policy check (your documents are still loading)' : 'an approved AI Policy');
+      check(1, 'AI Policy approved', policyOk, policyOk ? '' : docsPending ? 'Checking your documents' : 'Generate the AI Policy and approve it', docsPending ? null : { action: 'App.go', id: 'documents', label: 'Open documents' });
       var systems = (d.aiSystems || []).filter(Boolean);
       if (!systems.length) s1.push('the AI systems register (no AI systems recorded)');
       check(1, 'AI systems register in use', !!systems.length, systems.length ? systems.length + ' system(s) recorded' : 'No AI systems recorded', { action: 'App.go', id: 'aiRegister', label: 'Open the register' });

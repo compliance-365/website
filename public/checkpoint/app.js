@@ -13951,7 +13951,7 @@ function showModal(opts) {
   function bookingReadinessFor(fw) {
     var ctx = clauseContext();
     return window.CheckpointLib.certificationBookingReadiness({
-      fw: fw, docs: fw === 'iso42001' ? ctx.docs : undefined, aiSystems: fw === 'iso42001' ? S.aiSystems : undefined,
+      fw: fw, docs: fw === 'iso42001' ? ctx.docs : undefined, docsLoaded: !!window._docs, aiSystems: fw === 'iso42001' ? S.aiSystems : undefined,
       reviewMonths: S.settings && S.settings.documentReviewMonths,
       scopeStatement: orgProfileValue(fw === 'iso42001' ? 'orgAimsScopeStatement' : 'orgScopeStatement'),
       md: fw === 'iso27001' ? mandatoryDocsStatus() : [], risks: S.risks, soa: ctx.soaByFw[fw] || {},
@@ -29327,6 +29327,8 @@ function showModal(opts) {
           if (st2.issues.length) toast('<b>' + st2.issues.length + '</b> evidence issue' + (st2.issues.length === 1 ? '' : 's') + ' to fix before the audit: see the Statement of Applicability.');
         } catch (e) { warn(e); }
       }
+      /* The ISO 42001 gate reads the document register: have it loaded before judging the AI Policy. */
+      if (fw === 'iso42001' && !window._docs) { try { window._docs = await Store.listDocuments(); } catch (e) { warn(e); } }
       var r = bookingReadinessFor(fw);
       var list = function (xs) { return xs.map(function (x) { return '• ' + x; }).join('\n'); };
       var v = await showModal({

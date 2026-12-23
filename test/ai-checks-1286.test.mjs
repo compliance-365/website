@@ -76,3 +76,25 @@ describe('wiring', () => {
     assert.match(app, /if \(aiOn && incCat && /);
   });
 });
+
+describe('the ISO 42001 booking gate while documents are still loading', () => {
+  const base = { fw: 'iso42001', scopeStatement: 'x', md: [], risks: [], soa: {}, audits: [], reviews: [], aiSystems: [] };
+  const policy = (r) => r.checks.find((c) => c.label === 'AI Policy approved');
+  test('says the documents are loading instead of claiming the policy is missing', () => {
+    const r = Lib.certificationBookingReadiness(Object.assign({ docs: [], docsLoaded: false }, base), today);
+    assert.equal(policy(r).ok, false);
+    assert.match(policy(r).detail, /Checking your documents/);
+    assert.ok(r.stage1.missing.some((m) => /still loading/.test(m)));
+    assert.ok(!r.stage1.missing.some((m) => /an approved AI Policy/.test(m)));
+  });
+  test('once loaded it judges as before, and an approved policy passes whichever way the flag arrives', () => {
+    assert.match(policy(Lib.certificationBookingReadiness(Object.assign({ docs: [], docsLoaded: true }, base), today)).detail, /Generate the AI Policy/);
+    const ok = { docs: [{ tplId: 'ai-policy', status: 'Approved' }] };
+    assert.equal(policy(Lib.certificationBookingReadiness(Object.assign({ docsLoaded: false }, ok, base), today)).ok, true);
+    assert.equal(policy(Lib.certificationBookingReadiness(Object.assign({}, ok, base), today)).ok, true);
+  });
+  test('the booking action loads the register first, and the page passes the flag', () => {
+    assert.match(app, /if \(fw === 'iso42001' && !window\._docs\) \{ try \{ window\._docs = await Store\.listDocuments\(\)/);
+    assert.match(app, /docsLoaded: !!window\._docs,/);
+  });
+});
