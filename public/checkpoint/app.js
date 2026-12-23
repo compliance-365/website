@@ -1438,7 +1438,7 @@ function showModal(opts) {
          another module's full control set in one click. */
       rows: function () {
         return S.controls.filter(function (c) { return S.entitlements && S.entitlements[c.fw]; }).map(function (c) {
-          return [fwName(c.fw), c.id, c.t, c.app ? 'Yes' : 'No', c.app ? c.st : 'N/A', c.map, c.own, c.verified, c.verifiedBy, c.evidenceUrl, c.app ? '' : c.just, c.app ? soaInclusionReasons(c).join('; ') : ''];
+          return [fwName(c.fw), c.id, c.t, c.app ? 'Yes' : 'No', c.app ? c.st : 'N/A', c.map, c.own, c.verified, c.verifiedBy, c.evidenceUrl, c.app ? '' : c.just, (ismWithdrawnNote(c) ? ismWithdrawnNote(c) + '. ' : '') + (c.app ? soaInclusionReasons(c).join('; ') : '')];
         });
       }
     },
@@ -4241,7 +4241,7 @@ function showModal(opts) {
       var impl = app.filter(function (c) { return c.st === 'Implemented'; }).length;
       var pct = window.CheckpointLib.readinessPct(app);
       var tableHtml = '<table class="rpt-table"><thead><tr><th>Control</th><th>Title</th><th>Applicable</th><th>Status</th><th>Also satisfies</th></tr></thead><tbody>' +
-        fwControls.map(function (c) { return '<tr><td class="rpt-idc">' + esc(c.id) + '</td><td>' + esc(c.t) + (!c.app && c.just ? '<div class="rpt-just">Exclusion justification: ' + esc(c.just) + '</div>' : '') + (c.app ? '<div class="rpt-just">Justification for inclusion: ' + esc(soaInclusionReasons(c).join('; ')) + '</div>' : '') + '</td><td>' + (c.app ? 'Yes' : 'No') + '</td><td>' + esc(c.st) + '</td><td>' + esc(c.map) + '</td></tr>'; }).join('') + '</tbody></table>';
+        fwControls.map(function (c) { return '<tr><td class="rpt-idc">' + esc(c.id) + '</td><td>' + esc(c.t) + (!c.app && c.just ? '<div class="rpt-just">Exclusion justification: ' + esc(c.just) + '</div>' : '') + (ismWithdrawnNote(c) ? '<div class="rpt-just">' + esc(ismWithdrawnNote(c)) + '</div>' : '') + (c.app ? '<div class="rpt-just">Justification for inclusion: ' + esc(soaInclusionReasons(c).join('; ')) + '</div>' : '') + '</td><td>' + (c.app ? 'Yes' : 'No') + '</td><td>' + esc(c.st) + '</td><td>' + esc(c.map) + '</td></tr>'; }).join('') + '</tbody></table>';
       var statusCounts = controlStatusCounts(fwControls);
       return {
         title: 'Statement of Applicability — ' + fwLabel,
@@ -13099,6 +13099,13 @@ function showModal(opts) {
   /* Why an applicable control is in the SoA — lib.js's
      soaInclusionReasons() over this tenant's risks, legal register and
      the posture checks mapped to the control. */
+  /* An ISM control ASD withdrew in a later release stays on the register as a record,
+     but must say so wherever it is listed, so an assessor can see why it is not assessed. */
+  function ismWithdrawnNote(c) {
+    if (!c || c.fw !== 'dispirap') return '';
+    var d = (window.DISP_ISM_CONTROLS || []).find(function (x) { return x.code === c.id; });
+    return d && d.withdrawn ? 'Withdrawn from the ISM; kept for the record and not assessed' : '';
+  }
   function soaInclusionReasons(c) {
     var idx = checkIdsByControl();
     var labels = {};
