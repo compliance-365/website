@@ -4815,6 +4815,324 @@ window.POLICY_TEMPLATES = [
     reviewCadence: '{{Interval:document-review}}, or when the organisation\'s risks or systems change materially.',
     controls: ['DISP-ISM-0039'],
     frameworks: ['dispirap']
+  },
+  /* ── IS18 (Queensland Government) documents.
+     IS18 asks the agency to run an ISMS based on ISO 27001, so the
+     ISO 27001 documents already do that job and are not repeated here.
+     These five cover what IS18 adds: the annual return and attestation,
+     the maturity uplift plan the attestation must acknowledge, incident
+     reporting to the Cyber Defence Centre and the yearly simulation,
+     applicability and departures, and the Essential Eight target.
+     Each is written from the published policy and its supporting
+     standards and guidelines on the Queensland Government "For
+     government" site, and names no frequency except where IS18 itself
+     sets one. */
+  {
+    id: 'is18-annual-return-attestation-procedure',
+    title: 'IS18 Annual Return and Attestation Procedure',
+    purpose: 'This procedure sets out how the organisation prepares, endorses and submits its Information and cyber security annual return under IS18, and how the accountable officer’s attestation is prepared, endorsed and published.',
+    scope: 'Applies to the person who leads IS18 reporting, the people who supply evidence for the return, the audit and risk committee, and the accountable officer.',
+    whyItMatters: 'The annual return and the attestation are the two things the Queensland Government Cyber Security Unit actually receives. A return that is late, built on the wrong evidence for the assurance type chosen, or endorsed without the accountable officer seeing the gaps, undoes a year of good work.\n\nThis procedure makes the steps routine, so the return is assembled from records the organisation already keeps rather than written in a rush before the deadline.',
+    inPractice: [
+      'Early in the financial year, the organisation records which assurance type it will use for the return and who made that decision, so the right evidence is collected as the year goes.',
+      'Before the accountable officer endorses the return, they are shown every requirement not yet met and every control marked not applicable, with the reason recorded for each.',
+      'The person who leads IS18 reporting is the only one with access to the submission folder unless access is requested in writing, so a plan for their absence is in place before the deadline.'
+    ],
+    policyStatements: [
+      { label: 'Assurance type', rule: 'For each financial year the organisation chooses and records one of the four assurance types the return allows (self-assurance audit, internal audit, independent third-party audit, or ISO 27001 certified audit), and who approved the choice.', because: 'What must be submitted differs by assurance type, so the choice decides what evidence has to be ready.' },
+      { label: 'The annual return', rule: 'For each financial year ending 30 June, an annual return endorsed by the accountable officer is submitted to the Queensland Government Cyber Security Unit by 30 September, using the current data submission template as a spreadsheet and the current ISMS assurance audit report template.', because: 'IS18 sets the date and the Cyber Security Unit checks file names, formats and duplicates before it accepts a submission.' },
+      { label: 'Evidence submitted', rule: 'The submission contains what the chosen assurance type requires: the ISMS assurance audit report, the accountable officer’s attestation, the ongoing incident reports, and the data submission template sections that apply. Under self-assurance it also contains the supporting ISMS documents: the information security policy, Statement of Applicability, objectives, ISMS scope, risk appetite and tolerance, risk assessment and treatment method, risk treatment plan and risk register. Under ISO 27001 certification it contains the certificate.', because: 'The Cyber Security Unit lists the required documents for each assurance type and asks for missing ones back.' },
+      { label: 'Essential Eight in the return', rule: 'The Essential Eight section of the return uses the same assessment, maturity targets and figures as the organisation’s Essential Eight target maturity statement, and the assessment is dated.', because: 'Two sets of figures for the same thing is an audit finding waiting to happen.' },
+      { label: 'IS18 lead', rule: 'One named person leads IS18 reporting, submits the return and notifies the Cyber Security Unit once files are uploaded. Anyone else who needs access to the submission folder is requested in writing, and a deputy is named for when the lead is away.', because: 'By default only the IS18 lead can open the submission folder.' },
+      { label: 'Review before endorsement', rule: 'Before endorsing the return, the accountable officer is given every requirement not yet met and every control marked not applicable, with the reason recorded and any open action.', because: 'An endorsement is only worth something if the person giving it has seen what is not yet done.' },
+      { label: 'ICT profiling', rule: 'The information security reporting that the Queensland Government ICT profiling standard asks for is supplied in the form and by the date that standard sets.', because: 'IS18 lists it as a separate reporting requirement.' },
+      { label: 'Reporting offshore storage', rule: 'Before plans are carried out, any information classified as having a high or medium business impact level that is proposed to be stored or processed outside Australia is reported to the Cyber Security Unit.', because: 'IS18 requires the report at the earliest opportunity and before the plans are executed.' },
+      { label: 'The attestation', rule: 'The accountable officer attests to the organisation’s information security posture and the compliance of its ISMS. The attestation covers the current ISMS, acknowledges that an approved operational maturity uplift plan exists, is endorsed through the corporate audit and risk committee, and is published in the annual report. Publishing it in other public places such as the website is considered.', because: 'These are the things IS18 says the attestation must cover and how it must be endorsed and published.' },
+      { label: 'Using the department’s example', rule: 'The attestation is drafted from the department’s agency information security attestation statement example, with the facts changed to match this organisation.', because: 'The example is the form the department expects to see, and the facts must be this organisation’s own.' }
+    ],
+    roles: [
+      { role: 'Accountable officer', responsibility: 'Endorses the return and gives the attestation, having seen the gaps and departures.' },
+      { role: 'Audit and risk committee', responsibility: 'Endorses the attestation before it is published.' },
+      { role: 'IS18 lead', responsibility: 'Prepares the return, uploads the evidence, notifies the Cyber Security Unit and keeps the records of what was submitted.' },
+      { role: 'Control owners', responsibility: 'Keep their control status and evidence current so the return reflects the real position.' }
+    ],
+    exceptions: 'A requirement that cannot be met by the return date is recorded with the reason and an action in the operational maturity uplift plan, and the accountable officer is told before endorsing.',
+    nonCompliance: 'A late or incomplete return is raised with the accountable officer and the audit and risk committee.',
+    relatedDocuments: ['Operational Maturity Uplift Plan', 'Essential Eight Target Maturity Statement (IS18)', 'IS18 Applicability, Departures and Change Procedure', 'Incident Reporting and Simulation Procedure (IS18)', 'Internal Audit Procedure & Programme', 'Management Review Procedure'],
+    reviewCadence: '{{Interval:document-review}}, and when the department changes the return templates or reporting requirements.',
+    controls: ['IS18.7.1', 'IS18.7.4', 'IS18.7.6', 'IS18.6.4'],
+    frameworks: ['is18']
+  },
+  {
+    id: 'operational-maturity-uplift-plan',
+    title: 'Operational Maturity Uplift Plan',
+    purpose: 'This plan sets out how the organisation is lifting the maturity of its information security where it is below where it needs to be, with an owner, a date and the resources for each step. It is the plan the accountable officer’s IS18 attestation acknowledges.',
+    scope: 'Covers the organisation’s ISMS and the controls, risks and requirements it has not yet fully met.',
+    whyItMatters: 'IS18 does not expect an agency to be perfect. It expects the agency to know where it falls short, to have a plan to close the gaps, and for the accountable officer to say that the plan exists. A plan that is only a list, with no owners or dates, will not stand up when someone asks about it.',
+    inPractice: [
+      'The plan is built from records the organisation already keeps: open treatment actions, objectives not yet met, gaps between current and target Essential Eight maturity, audit findings and approved departures. It is not a separate list to be kept up to date by hand.',
+      'Every item has a named owner, a date and the people, time or money it needs. An item with none of these is not yet part of the plan.',
+      'When the accountable officer attests, they point to this plan and the date it was last approved.'
+    ],
+    policyStatements: [
+      { label: 'What goes in the plan', rule: 'The plan contains each risk treatment not yet complete, each information security objective not yet met, each gap between the current and target Essential Eight maturity, each open audit or review finding, and each approved departure that has an end date.', because: 'IS18 refers to ISO 27001 clauses 6 and 8.1, which are about planning actions to address risks and objectives and carrying them out.' },
+      { label: 'Owner, date and resources', rule: 'Each item has a named owner, a due date, the resources needed and approved, and the risk or requirement it addresses.', because: 'An uplift item without these does not get done.' },
+      { label: 'Priority', rule: 'Items are ordered by the risk they reduce and the requirement they close, not by the order they were raised.', because: 'The scarce resource is usually people’s time, so it should go where it reduces the most risk.' },
+      { label: 'Approval', rule: 'The plan is approved at a level that matches the resources it commits, and the approval and its date are recorded.', because: 'The attestation acknowledges an approved plan, so there has to be an approval to point to.' },
+      { label: 'Progress', rule: 'Progress against the plan is reported to management at the interval the organisation has set, and delays and changes to dates are recorded with the reason.', because: 'A plan that is not tracked becomes out of date quietly.' },
+      { label: 'Acknowledgement in the attestation', rule: 'The accountable officer’s attestation states that the approved plan exists, and the version attested to is retained.', because: 'IS18 requires the attestation to acknowledge the plan.' },
+      { label: 'Keeping it current', rule: 'The plan is updated when risks, requirements or the organisation’s circumstances change, including after a significant incident or a change to a standard IS18 refers to.', because: 'A plan for last year’s risks does not protect against this year’s.' }
+    ],
+    roles: [
+      { role: 'Accountable officer', responsibility: 'Approves the plan, or confirms a delegate has, and acknowledges it in the attestation.' },
+      { role: 'ISMS manager', responsibility: 'Keeps the plan complete and current from the registers, and reports progress.' },
+      { role: 'Item owners', responsibility: 'Deliver their items by the dates set, or raise a change in good time.' }
+    ],
+    exceptions: 'An item that cannot be delivered by its date is changed through the plan’s approval route, with the reason recorded, rather than left overdue.',
+    nonCompliance: 'Items overdue without an approved change are raised at the next management review.',
+    relatedDocuments: ['IS18 Annual Return and Attestation Procedure', 'Risk Management Framework', 'Information Security Objectives & Metrics', 'Management Review Procedure'],
+    reviewCadence: '{{Interval:document-review}}, and whenever the plan changes materially.',
+    controls: ['IS18.7.7'],
+    frameworks: ['is18']
+  },
+  {
+    id: 'is18-incident-reporting-simulation-procedure',
+    title: 'Incident Reporting and Simulation Procedure (IS18)',
+    purpose: 'This procedure sets out how the organisation records information security incidents, decides when and how to report them to the Queensland Government Cyber Defence Centre, and tests its response plans through simulations.',
+    scope: 'Applies to everyone who may detect, record, decide on or report an information security incident, including those working for suppliers on the organisation’s behalf.',
+    whyItMatters: 'IS18 makes reporting to the Cyber Defence Centre mandatory and fixes how fast it must happen. The organisation’s own incident response plan covers how to deal with an incident. This procedure covers the extra step: deciding how serious it is for the Government and reporting it the right way, on time, with the right approval.',
+    inPractice: [
+      'You suspect an incident. Tell the person named in the incident response plan straight away. Do not wait to be sure, and do not report it to the Cyber Defence Centre yourself.',
+      'A supplier tells you they have had an incident. It is assessed for its effect on the organisation in the same way as any other, and reported if the table says so.',
+      'An event turns out to be a false alarm. It still goes in the incident register, with the reason.'
+    ],
+    policyStatements: [
+      { label: 'Incident register', rule: 'Every information security incident, including false positives, is recorded in an auditable incident register.', because: 'The incident reporting standard requires the register to cover all incidents, including false positives.' },
+      { label: 'Business impact level', rule: 'The owners of the affected information and system set the business impact level for each, using the Queensland Government information security classification framework. Where none has been assigned, they are asked when the incident is assessed.', because: 'The reporting obligation depends on the level, so it needs an owner’s decision.' },
+      { label: 'When to report', rule: 'An incident is reported to the Cyber Defence Centre in the timeframe the standard’s reporting table sets for its business impact level and breadth: immediately where it affects information or a system with a medium or high impact level, or more than one system or agency, and within the shorter period the table allows for a low impact level.', because: 'The standard fixes these timeframes and the organisation cannot choose different ones.' },
+      { label: 'How to report', rule: 'Reports are made through the incident reporting portal. The manual reporting form is used by email only where the portal cannot be reached. A report by phone is followed by a formal report as soon as reasonably practicable. Other channels are not used to report incidents.', because: 'The standard names these channels and discourages others because incidents sent elsewhere may not be triaged.' },
+      { label: 'Approval and content', rule: 'Each report is approved by the accountable officer or a suitably senior delegate (for example the chief information security officer or chief information officer) and completes all the mandatory reporting fields.', because: 'The standard requires approval and complete reports.' },
+      { label: 'Out of hours', rule: 'Where urgent assistance is needed outside ordinary business hours, the report is followed by a phone call to the Cyber Defence Centre.', because: 'The standard asks for this so the report is seen promptly.' },
+      { label: 'Post-incident report', rule: 'For an incident the organisation coordinates that has a medium or high business impact level and needed help from the Cyber Security Unit or Cyber Defence Centre, a copy of the post-incident report is provided to them.', because: 'The standard requires a copy in these cases.' },
+      { label: 'Other reporting duties', rule: 'Where the incident also triggers other duties (for example reporting to the Australian Cyber Security Centre for critical infrastructure, or notifying people under privacy law), they are identified at the time of assessment and carried out alongside the report.', because: 'IS18 reporting complements these duties and does not replace them.' },
+      { label: 'Notable events', rule: 'Notable or trending events that are not incidents are recorded, and reported where sharing them would help others.', because: 'The standard encourages sharing of useful information.' },
+      { label: 'Simulations', rule: 'Cyber incident simulations are carried out at least once a year to test the response plans. Each one has a recorded scenario, the people who took part, what happened, and the actions that followed.', because: 'IS18 requires simulations at least annually, and the record is what shows they happened.' },
+      { label: 'Learning', rule: 'Lessons from incidents and simulations are turned into actions in the action register, with an owner and a date.', because: 'A simulation that changes nothing has not tested anything.' }
+    ],
+    roles: [
+      { role: 'Accountable officer', responsibility: 'Approves incident reports, or delegates approval to a named senior role.' },
+      { role: 'Incident manager', responsibility: 'Keeps the register, sets the business impact level with the owners, and lodges reports.' },
+      { role: 'Information and system owners', responsibility: 'Decide the business impact level of what they own.' },
+      { role: 'All personnel', responsibility: 'Report suspected incidents straight away through the internal channel.' }
+    ],
+    exceptions: 'If the reporting portal cannot be reached and the manual form cannot be used, the Cyber Defence Centre is phoned and the reason is recorded in the register.',
+    nonCompliance: 'Failing to report or to record an incident is treated as a breach of the information security policy and raised with the accountable officer.',
+    relatedDocuments: ['Incident Response Plan', 'IS18 Annual Return and Attestation Procedure', 'Business Continuity & Disaster Recovery Plan', 'Data Classification & Handling Policy'],
+    reviewCadence: '{{Interval:document-review}}, after every significant incident or simulation, and when the Cyber Security Unit changes its reporting standard.',
+    controls: ['IS18.5.1', 'IS18.5.3', 'IS18.5.5'],
+    frameworks: ['is18']
+  },
+  {
+    id: 'is18-applicability-departures-procedure',
+    title: 'IS18 Applicability, Departures and Change Procedure',
+    purpose: 'This procedure sets out how the organisation records why IS18 applies to it, how it handles a departure from part of a mandated standard, and how it responds when a standard IS18 refers to is updated.',
+    scope: 'Applies to the accountable officer, the ISMS manager and the control owners.',
+    whyItMatters: 'IS18 is applied differently to different bodies, allows an accountable officer to sign off a departure from a single requirement, and expects the agency to keep pace when the standards it refers to change. An auditor will ask to see each of these decisions written down, with the reason and the person who made it.',
+    inPractice: [
+      'The organisation has a short written statement of why IS18 applies to it (or why it is applied as better practice), kept with the ISMS scope.',
+      'A control cannot be met in full. The departure is written down, with the risk and what is done instead, and the accountable officer signs it.',
+      'A new version of ISO 27001 or the Essential Eight is published. The organisation compares it with what it does now and writes a transition plan, rather than waiting for the next audit.'
+    ],
+    policyStatements: [
+      { label: 'Applicability', rule: 'The organisation records whether IS18 must be applied to it, must be had regard to, or is applied as better practice, and the basis for that (for example its status under the Public Sector Act 2022 or a direction from its minister or responsible head). The record is reviewed when the organisation’s structure changes.', because: 'The department’s applicability guideline sets out which bodies must apply IS18 and which must have regard to it, and recommends statutory bodies document their assessment.' },
+      { label: 'Exceptions', rule: 'Where the organisation needs an exception from a policy requirement or a reporting requirement, it applies through the Queensland Government Enterprise Architecture alignment and exception process, and keeps the application and the answer.', because: 'IS18 states that exceptions are sought this way.' },
+      { label: 'Departures', rule: 'A departure from a sub-requirement of a mandated standard or framework (for example a single control) is written down with its reason, the risk, any measures used instead, who approved it and when, and a date to review it. It is signed off by the accountable officer.', because: 'IS18 allows the accountable officer to sign off a departure of this kind and the record is the evidence that they did.' },
+      { label: 'Departures and the attestation', rule: 'Departures in force are listed for the accountable officer before they endorse the annual return and give the attestation.', because: 'The attestation covers the compliance of the ISMS, so the departures belong in front of the person attesting.' },
+      { label: 'Changes to referenced standards', rule: 'When IS18 or a standard it refers to (such as ISO 27001 or the Essential Eight) is updated, a gap analysis is carried out and a transition plan is written, based on a risk assessment, and signed off by the accountable officer or a nominated delegate. The transition timeframe set by the standard’s owner is taken into account.', because: 'This is what IS18 says agencies should do when requirements change.' },
+      { label: 'Carrying it forward', rule: 'Actions from a transition plan are added to the operational maturity uplift plan with an owner and a date.', because: 'One plan is easier to keep than two.' }
+    ],
+    roles: [
+      { role: 'Accountable officer', responsibility: 'Signs off departures and transition plans, or nominates a delegate for transition plans.' },
+      { role: 'ISMS manager', responsibility: 'Keeps the applicability record and the departures list, and runs the gap analysis when a standard changes.' },
+      { role: 'Control owners', responsibility: 'Raise a departure before they stop meeting a requirement, not after.' }
+    ],
+    exceptions: 'None. A departure is the exception process.',
+    nonCompliance: 'A requirement not met without a recorded departure is treated as a gap and added to the operational maturity uplift plan.',
+    relatedDocuments: ['IS18 Annual Return and Attestation Procedure', 'Operational Maturity Uplift Plan', 'ISMS Scope Document', 'ISMS Change Planning Procedure'],
+    reviewCadence: '{{Interval:document-review}}, and when IS18 or a standard it refers to is updated.',
+    controls: ['IS18.1.4', 'IS18.7.5'],
+    frameworks: ['is18']
+  },
+  {
+    id: 'is18-essential-eight-target-statement',
+    title: 'Essential Eight Target Maturity Statement (IS18)',
+    purpose: 'This statement records the Essential Eight maturity level the organisation is aiming for in each part of its environment, how that was decided, how progress is assessed, and how gaps are handled.',
+    scope: 'Covers the organisation’s systems and environments, and each of the eight strategies.',
+    whyItMatters: 'IS18 does not set a maturity level for everyone. It expects each agency to choose its own, based on risk, and write the choice down. Queensland’s approach is also based on how effective a control is against the risk, rather than all-or-nothing compliance, which only works if the reasoning is recorded.',
+    inPractice: [
+      'Most of the environment may have one target, and one system holding more sensitive information may have a higher one. The statement says which and why.',
+      'A gap between where the organisation is and where it aims to be is either on the uplift plan, or has a risk assessment saying it has been accepted and when it will be looked at again.',
+      'The figures in this statement are the ones used in the annual return.'
+    ],
+    policyStatements: [
+      { label: 'Choosing targets', rule: 'A target maturity level is chosen for each environment or system following a risk assessment that considers the classification of the information, how critical its confidentiality, integrity and availability are, the threat actors likely to target it, and the cost and complexity of the controls.', because: 'These are the factors the Queensland Government Essential Eight guideline lists for choosing a level.' },
+      { label: 'Recording the decision', rule: 'The targets, the assessment behind them, and who approved them and when are recorded, in line with the organisation’s risk appetite.', because: 'IS18 requires the targets to be selected with the control selection guided by the guideline and the agency’s risk appetite.' },
+      { label: 'Reaching the target', rule: 'Each maturity level is implemented in turn until the target is reached. A requirement of a higher level may be implemented earlier where that is more efficient, for example choosing phishing-resistant multi-factor authentication when a higher level is planned.', because: 'The guideline recommends planning progressively and choosing methods that will not need to be redone.' },
+      { label: 'Assessing progress', rule: 'The current maturity of each strategy is assessed against its target and the assessment is dated. It is carried out by qualified people at planned intervals and when the maturity model changes.', because: 'The guideline asks for regular assurance by qualified personnel, and the figures go into the return.' },
+      { label: 'Accepting a gap', rule: 'A gap between current state and target may be formally accepted only where a risk assessment shows why, who accepted it, and a date to reassess it. The control is then treated as not applicable for that period, with the evidence kept.', because: 'The guideline says a risk-accepted control without evidence of the assessment counts as not implemented, which lowers the overall maturity.' },
+      { label: 'Compensating controls', rule: 'A compensating control is used only where it meets the intent of the control it replaces, and is assessed and approved by an experienced Essential Eight assessor. Where there is doubt, a formal risk decision is recorded.', because: 'The guideline distinguishes a compensating control from one that only mitigates.' }
+    ],
+    roles: [
+      { role: 'Accountable officer', responsibility: 'Approves the target levels, or confirms a delegate has.' },
+      { role: 'ISMS manager', responsibility: 'Keeps the statement and assessments current and aligned with the IS18 return.' },
+      { role: 'System owners', responsibility: 'Provide the facts about their systems and carry out the controls.' }
+    ],
+    exceptions: 'A target that cannot be reached is changed through the approval route above, with the reason recorded.',
+    nonCompliance: 'Accepted gaps without a recorded risk assessment are treated as not implemented and added to the operational maturity uplift plan.',
+    relatedDocuments: ['IS18 Annual Return and Attestation Procedure', 'Operational Maturity Uplift Plan', 'Vulnerability & Patch Management Policy', 'Malware & Endpoint Protection Policy', 'Risk Management Framework'],
+    reviewCadence: '{{Interval:document-review}}, and when the Essential Eight maturity model or the organisation’s risk changes.',
+    controls: ['IS18.4.9'],
+    frameworks: ['is18']
+  },
+  /* ── RFFR (DEWR Right Fit For Risk) documents.
+     DEWR publishes its own templates for the Provider Security Plan,
+     the Plan Annex (which replaces the Statement of Applicability),
+     the Security Assessment Questionnaire and the Change of
+     Circumstances form, and those are the ones submitted. These four
+     documents are the organisation's own working procedures behind
+     them: the core expectations plan, notifications and lifecycle,
+     third parties, AI and data sovereignty, and personnel screening.
+     ISMS scope, risk, incident and access documents come from the
+     shared ISO 27001 set. */
+  {
+    id: 'rffr-core-expectations-plan',
+    title: 'RFFR Core Expectations Plan',
+    purpose: 'This plan describes how the organisation meets the RFFR core expectations for cyber security: the Essential Eight, risk management, monitoring, incident management, and access control. It also records the plans for any control not yet fully in place, so it can be used to complete the department’s Provider Security Plan.',
+    scope: 'Covers the systems, services and locations used to deliver services to the department, as described in the organisation’s ISMS scope.',
+    whyItMatters: 'DEWR asks providers to show their current level of control in each core expectation area and what they plan to add. A provider that can describe this clearly, and whose description matches what the assessor finds, moves through accreditation much faster than one that writes it from scratch at the deadline.',
+    inPractice: [
+      'This plan is written from what the organisation really does today. It is not what the organisation would like to be doing.',
+      'Where a control is not fully in place, the plan says what it will take, who owns it and by when, and the same item is on the organisation’s action register.',
+      'When the department’s templates change, this plan is used to fill them in, so the answers stay consistent between documents.'
+    ],
+    policyStatements: [
+      { label: 'Essential Eight', rule: 'For each of the eight strategies the organisation records its current maturity, which requirements it meets, and its target level, with the target for the RFFR core expectations being maturity level one.', because: 'DEWR’s core expectations name the Essential Eight at maturity level one, and its scope template asks for current maturity and target for each strategy.' },
+      { label: 'Information security risk management', rule: 'The organisation summarises how information security risks are identified, assessed, treated and reviewed, and where the risk register is kept.', because: 'Risk management is one of the core expectation areas the scope template asks providers to describe.' },
+      { label: 'Vulnerability and change management', rule: 'The organisation describes how it monitors for vulnerabilities and prioritises and responds to them, and how routine and urgent changes are managed, including how unauthorised changes are found.', because: 'The scope template asks for both under information security monitoring.' },
+      { label: 'Incident detection and management', rule: 'The organisation describes how incidents are detected and how that information is brought together and analysed, who incidents are reported to under which legal and contractual requirements, who manages the response, and how evidence is preserved.', because: 'These are the points the scope template asks providers to cover for managing cyber security incidents.' },
+      { label: 'Restricted access', rule: 'The organisation describes how users, privileged users and service accounts are identified, authenticated and authorised, how privileged accounts and their functions are limited, and its logging and audit approach, including alerting and coverage of critical data.', because: 'These are the points the scope template asks providers to cover for restricted access controls.' },
+      { label: 'Personnel security', rule: 'The organisation describes its hiring, ongoing employment, role change and exit processes, including the checks required in each state or territory, by pointing to its personnel screening procedure.', because: 'Personnel security is a core expectation and the scope template asks for HR processes.' },
+      { label: 'Treatment plans', rule: 'For each control that is not fully implemented, a treatment plan records what will be done, who owns it, by when and what is in place in the meantime. These are kept in the action register and used for the department’s submissions.', because: 'DEWR’s External Systems Assurance Framework asks for treatment plans for controls not yet fully implemented.' },
+      { label: 'Consistency', rule: 'The statements in this plan, the Provider Security Plan Annex and the evidence held agree. Where one changes, the others are checked.', because: 'The department reads them together and differences between them are what draw questions.' }
+    ],
+    roles: [
+      { role: 'Chief information security officer (or equivalent)', responsibility: 'Owns this plan and approves it.' },
+      { role: 'System owners', responsibility: 'Provide the facts about the systems they own and carry out treatment plans.' },
+      { role: 'RFFR security contact', responsibility: 'Uses this plan for submissions to the department and keeps it aligned with what was submitted.' }
+    ],
+    exceptions: 'Where a core expectation cannot be met for a system, the reason and the treatment plan are recorded and raised with the department as required by the accreditation process.',
+    nonCompliance: 'Differences between this plan and what is found in practice are raised with the chief information security officer and added to the action register.',
+    relatedDocuments: ['ISMS Scope Document', 'Risk Management Framework', 'Incident Response Plan', 'Access Control Policy', 'Logging & Monitoring Policy', 'RFFR Personnel Screening Procedure'],
+    reviewCadence: '{{Interval:document-review}}, and before each submission to the department.',
+    controls: ['ISM-1203', 'ISM-1526', 'ISM-0576'],
+    frameworks: ['rffr']
+  },
+  {
+    id: 'rffr-notifications-lifecycle-procedure',
+    title: 'RFFR Notifications and Lifecycle Procedure',
+    purpose: 'This procedure sets out what the organisation must tell the department, and when, and how it keeps track of the dates in its RFFR accreditation: security breaches, changes of circumstances, and the documents due at each stage.',
+    scope: 'Applies to the RFFR security contact and anyone who may notice a breach or a change that has to be reported.',
+    whyItMatters: 'The department’s assurance framework treats late or missed notifications seriously and says accreditation can be revoked. Most of the dates are set by the framework, not by the organisation, so the risk is forgetting them rather than disagreeing with them.',
+    inPractice: [
+      'You notice a suspected breach of an IT system used for the services, including one run by a supplier. Tell the security contact straight away. The security contact decides who in the department hears and how.',
+      'The organisation is about to sign a new subcontractor or move to a new system. That is a change of circumstances, so the security contact is told before it happens.',
+      'The next accreditation date comes from the department’s correspondence and the framework. It is on the compliance calendar with the submission due date six weeks earlier.'
+    ],
+    policyStatements: [
+      { label: 'Security contact', rule: 'A security contact is named to the department and kept current. They receive reports of breaches and changes inside the organisation and make notifications to the department.', because: 'The External Systems Assurance Framework expects breaches to be reported through the security contact.' },
+      { label: 'Reporting security breaches', rule: 'Every actual or suspected breach of IT security, including one affecting a system run by a third party, is reported to the department promptly and within any timeframe set in the deed or the department’s requirements.', because: 'The framework requires prompt reporting and says that failure to report on time can lead to revocation of accreditation.' },
+      { label: 'Changes of circumstances', rule: 'The department is told within five business days, on its change of circumstances form, of any change that may affect the organisation’s risk profile or accreditation. This includes entering or ending an agreement, a change of legal entity, structure or key personnel, a change of service locations, a change in how or how much information is handled, a change of subcontractor or third-party IT vendor, a change to IT systems, and introducing AI in service delivery.', because: 'These are the notice period and the triggers the framework and the department’s guidance give.' },
+      { label: 'Tracking the lifecycle', rule: 'The organisation records its assurance category, the dates of its next accreditation maintenance or reaccreditation, and the date its submission is due, taken from the department’s correspondence and the framework, and checks them against the compliance calendar.', because: 'The framework sets the lifecycle stages and the department confirms the dates.' },
+      { label: 'Submitting on time', rule: 'Updated documents for the next lifecycle stage are submitted at least six weeks before the due date, using the department’s current templates.', because: 'The framework and the department’s guidance set the six weeks and ask providers to use the current templates.' },
+      { label: 'Extensions', rule: 'A request for more time is made in writing to the department as early as possible, and no extension is assumed until the department confirms it in writing.', because: 'The department says extensions are granted only in exceptional circumstances and must be confirmed.' },
+      { label: 'Keeping records', rule: 'What was reported or submitted, when, by whom and the department’s reply are recorded.', because: 'The record is the evidence that the notice was given on time.' }
+    ],
+    roles: [
+      { role: 'RFFR security contact', responsibility: 'Makes notifications and submissions to the department, and keeps the lifecycle dates and records.' },
+      { role: 'Chief information security officer (or equivalent)', responsibility: 'Approves what is reported and submitted.' },
+      { role: 'All personnel and suppliers', responsibility: 'Tell the security contact of suspected breaches and planned changes.' }
+    ],
+    exceptions: 'None. Where a date cannot be met, the department is told before it passes.',
+    nonCompliance: 'A late or missed notification is raised with the chief information security officer and recorded as an incident or nonconformity.',
+    relatedDocuments: ['Incident Response Plan', 'RFFR Third Party, AI and Data Sovereignty Procedure', 'RFFR Core Expectations Plan', 'Communication Plan'],
+    reviewCadence: '{{Interval:document-review}}, and when the department changes its framework, templates or notice periods.',
+    controls: ['ISM-0123', 'ISM-0125'],
+    frameworks: ['rffr']
+  },
+  {
+    id: 'rffr-third-party-ai-sovereignty-procedure',
+    title: 'RFFR Third Party, AI and Data Sovereignty Procedure',
+    purpose: 'This procedure sets out how the organisation keeps data relating to the services in Australia, how it checks third parties against RFFR requirements, and how it gets approval before using AI in service delivery.',
+    scope: 'Applies to every subcontractor, third-party IT vendor, cloud service, support arrangement and AI service that handles, stores or can reach data relating to the services.',
+    whyItMatters: 'Two of the department’s firmest rules are that service data stays in Australia without its written approval, and that AI is used in service delivery only with its approval. Both are easily broken by a supplier’s support team in another country, a backup location or an AI feature switched on by default.',
+    inPractice: [
+      'Before a new supplier or tool is used with service data, the question is asked: where is the data stored, who can reach it, and from where.',
+      'A feature that sends content to an AI service is treated as a new use of AI, even if it came as an update to a tool already in use.',
+      'The organisation holds the department’s written approval before data leaves Australia, not after.'
+    ],
+    policyStatements: [
+      { label: 'Data stays in Australia', rule: 'Data relating to the services is not accessible from outside Australia, and is not transferred or stored outside Australia, without the department’s prior written approval.', because: 'This is one of the obligations in the RFFR deed, and the approval is written and given beforehand.' },
+      { label: 'Where it applies', rule: 'The rule applies to storage, backups, support and administrative access, replication, and services run for the organisation by third parties, as well as to the organisation’s own systems.', because: 'Data is most often exposed by access and support arrangements rather than by where the main system sits.' },
+      { label: 'Third-party assessment', rule: 'Each third-party IT vendor and subcontractor is identified and assessed before use against the RFFR requirements, including data sovereignty, with regard to the department’s guidelines for third-party IT vendors. The result is recorded in the supplier register.', because: 'The department’s scope template asks how the organisation checks that providers meet RFFR requirements.' },
+      { label: 'Contracts', rule: 'Agreements with third parties carry the obligations that apply to them, including where data is stored, who can access it, and the duty to report breaches.', because: 'An obligation the supplier has not agreed to cannot be relied on.' },
+      { label: 'AI in service delivery', rule: 'AI is introduced into service delivery only after the department has given explicit approval for each use case. The approval is kept, and a change to what the AI does or what data it sees is treated as a new use case.', because: 'The External Systems Assurance Framework requires explicit approval for each use case, and introducing AI is also a change of circumstances.' },
+      { label: 'Prohibited products', rule: 'Products the department has prohibited are not used in the delivery of the services. The list is checked when a new product is considered.', because: 'The framework names products the department does not allow.' },
+      { label: 'Changes are notified', rule: 'A new subcontractor, third-party vendor, system or AI use is reported as a change of circumstances before it starts.', because: 'The framework treats each of these as a trigger.' }
+    ],
+    roles: [
+      { role: 'Chief information security officer (or equivalent)', responsibility: 'Approves third-party and AI use for service data.' },
+      { role: 'RFFR security contact', responsibility: 'Asks the department for approvals and notifies changes.' },
+      { role: 'Supplier owners', responsibility: 'Check where data lives and who can reach it before and during use.' }
+    ],
+    exceptions: 'There are none for data leaving Australia without the department’s written approval. Other requirements may be varied only where the department agrees in writing.',
+    nonCompliance: 'Data held or accessed outside Australia without approval is treated as a security breach and reported to the department.',
+    relatedDocuments: ['Supplier Security Policy', 'Cloud Services Security Policy', 'AI Acceptable Use Policy', 'RFFR Notifications and Lifecycle Procedure'],
+    reviewCadence: '{{Interval:document-review}}, and when a supplier, system or AI use changes.',
+    controls: ['RFFR-D7', 'ISM-1631', 'ISM-1452', 'ISM-1569'],
+    frameworks: ['rffr']
+  },
+  {
+    id: 'rffr-personnel-screening-procedure',
+    title: 'RFFR Personnel Screening Procedure',
+    purpose: 'This procedure sets out the checks the organisation carries out before offering employment, and keeps up while people are employed, to meet the personnel obligations in its RFFR deed.',
+    scope: 'Applies to everyone who works on the services, including employees, contractors and those with administrator access to IT systems.',
+    whyItMatters: 'The deed sets personnel checks as obligations, not as good practice, and an assessor will ask to see the record for a sample of people. The checks also have to be proportionate and fair, so they are tied to the requirements of the job.',
+    inPractice: [
+      'The checks are done before an offer is made, and the record shows when, by whom and the result.',
+      'A police check or Working with Vulnerable People check that expires, or a visa that runs out, is picked up from the record before the date, not afterwards.',
+      'A check result is used only for what it says about the person’s ability to do the inherent requirements of the job.'
+    ],
+    policyStatements: [
+      { label: 'Identity', rule: 'Before offering employment, and as required to maintain employment, the individual’s identity is positively confirmed.', because: 'This is deed obligation D1.' },
+      { label: 'Competency', rule: 'Before offering employment, and as required to maintain employment, the individual’s competency is verified against the qualifications, certifications and experience on their CV.', because: 'This is deed obligation D2.' },
+      { label: 'Police and vulnerable people checks', rule: 'Before offering employment, and as required to maintain employment, a police check and a Working with Vulnerable People check are completed in line with the requirements of each state and territory.', because: 'This is deed obligation D3.' },
+      { label: 'Right to work', rule: 'Before offering employment, and as required to maintain employment, it is confirmed that the individual has a valid right to work in Australia.', because: 'This is deed obligation D4.' },
+      { label: 'Using the results fairly', rule: 'In considering the results of checks (for example a criminal record), only information that affects the person’s ability to perform the inherent requirements of the job is considered, consistently with anti-discrimination legislation.', because: 'This is deed obligation D5.' },
+      { label: 'IT administrators', rule: 'People with IT administrator access to systems used for the services are Australian citizens or permanent residents, to give them a sufficient connection with Australia.', because: 'This is deed obligation D6.' },
+      { label: 'Keeping checks current', rule: 'The date and result of each check, and the date it expires or must be repeated, are recorded. Checks are repeated at the interval the organisation has set and whenever one expires or a person’s role changes.', because: 'The obligations apply to maintaining employment as well as to starting it.' },
+      { label: 'Records and privacy', rule: 'The record shows that each check was done and the result, and holds only what is needed. Personal information collected in checks is handled under the organisation’s privacy policy.', because: 'Screening records are sensitive personal information.' }
+    ],
+    roles: [
+      { role: 'HR manager', responsibility: 'Carries out and records the checks and their expiry dates.' },
+      { role: 'Hiring managers', responsibility: 'Do not make an offer or give access until the checks are complete.' },
+      { role: 'IT manager', responsibility: 'Confirms administrator eligibility before administrator access is granted.' }
+    ],
+    exceptions: 'None for the deed obligations. Where the organisation’s legal advisers advise that an obligation, such as the administrator requirement, must be applied differently for a person, the advice and the department’s agreement are recorded first.',
+    nonCompliance: 'A person found without a required check is not given or does not keep access until it is complete, and the gap is raised with the chief information security officer.',
+    relatedDocuments: ['Human Resources Security Policy', 'Access Control Policy', 'Competence, Training & Awareness Plan', 'RFFR Core Expectations Plan'],
+    reviewCadence: '{{Interval:document-review}}, and when the deed obligations change.',
+    controls: ['RFFR-D1', 'RFFR-D2', 'RFFR-D3', 'RFFR-D4', 'RFFR-D5', 'RFFR-D6'],
+    frameworks: ['rffr']
   }
 ];
 
