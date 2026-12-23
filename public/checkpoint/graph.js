@@ -791,7 +791,7 @@ window.Graph = (function () {
      (CHECK_DEFS scored:false) return 'manual'. Neither is ever silently
      marked pass.
      ========================================================== */
-  async function runPostureChecks(progress, settings) {
+  async function runPostureChecks(progress, settings, opts) {
     var results = {}, notes = {};
     /* The raw Graph response(s) behind each check, for Evidence auto-
        capture (app.js's runScan) to export as dated JSON files — kept
@@ -1156,7 +1156,7 @@ window.Graph = (function () {
             for (var mi = 0; mi < mem.length; mi++) {
               if (!mem[mi].id) continue;
               privilegedIds[mem[mi].id] = true;
-              var entry = roleMembersByUser[mem[mi].id] || (roleMembersByUser[mem[mi].id] = { name: mem[mi].displayName || mem[mi].userPrincipalName || mem[mi].id, roles: [] });
+              var entry = roleMembersByUser[mem[mi].id] || (roleMembersByUser[mem[mi].id] = { name: mem[mi].displayName || mem[mi].userPrincipalName || mem[mi].id, roles: [], odataType: mem[mi]['@odata.type'] || '' });
               entry.roles.push(roles[ri].displayName);
             }
           } catch (e) { roleReadError = roleReadError || e.message; /* skip this role — see note above on under-reporting */ }
@@ -2160,6 +2160,52 @@ window.Graph = (function () {
               }).join(', ') + '. Confirm each is deliberate rather than an unfinished offboarding.');
       } catch (e) {
         set('dormant-accounts', 'review', 'Could not read per-account sign-in activity: ' + e.message);
+      }
+    }
+
+    /* admin-mailbox and admin-inactive (1.299.0): Essential Eight strategy 5, privileged
+       accounts. Only run for a tenant licensed for Essential Eight (opts.essential8), so
+       nobody else pays for the extra reads or sees a changed result; everyone else
+       gets no result for them at all. Both use the directory role members already
+       read above (active assignments only; PIM-eligible people who have not activated are
+       not seen). */
+    if (!(opts && opts.essential8)) {
+      /* Writes nothing: a client without Essential Eight gets no extra rows in its saved scan. */
+    } else {
+      /* People only: not service principals or groups, and not the basic read-only/guest roles. */
+      var adminMap = window.CheckpointLib.adminAccountsFrom(roleMembersByUser);
+      var adminIds = Object.keys(adminMap);
+      var adminGroups = window.CheckpointLib.adminGroupsFrom(roleMembersByUser);
+      if (!adminIds.length && !adminGroups.length) {
+        var noRoles = 'Could not read directory role members' + (roleReadError ? ': ' + roleReadError : '') + '.';
+        set('admin-mailbox', 'manual', noRoles);
+        set('admin-inactive', 'manual', noRoles);
+      } else {
+        try {
+          var adminRows = [];
+          for (var ai = 0; ai < adminIds.length; ai++) {
+            var plans = null;
+            try {
+              var au = await g('/users/' + encodeURIComponent(adminIds[ai]) + '?$select=id,assignedPlans');
+              if (au && Array.isArray(au.assignedPlans)) plans = au.assignedPlans;
+            } catch (e) { /* not a user (a service principal can hold a role), or not readable: leave plans null */ }
+            adminRows.push({ id: adminIds[ai], name: adminMap[adminIds[ai]].name, roles: adminMap[adminIds[ai]].roles, plans: plans });
+          }
+          var am = window.CheckpointLib.withUncheckedGroups(window.CheckpointLib.adminMailboxResult(adminRows), adminGroups);
+          raw['admin-mailbox'] = { checked: am.checked, accounts: am.accounts };
+          set('admin-mailbox', am.result, am.note);
+        } catch (e) {
+          set('admin-mailbox', 'review', 'Could not read administrator licence plans: ' + e.message);
+        }
+        if (!capabilities.signInActivity.available) {
+          set('admin-inactive', 'manual', capabilities.signInActivity.note);
+        } else if (typeof activityUsers === 'undefined' || !Array.isArray(activityUsers)) {
+          set('admin-inactive', 'review', 'Could not read per-account sign-in activity, so administrator sign-ins were not checked.');
+        } else {
+          var ai2 = window.CheckpointLib.withUncheckedGroups(window.CheckpointLib.adminInactiveResult(activityUsers, adminMap, Date.now()), adminGroups);
+          raw['admin-inactive'] = { checked: ai2.checked, accounts: ai2.accounts, days: window.CheckpointLib.ADMIN_INACTIVE_DAYS };
+          set('admin-inactive', ai2.result, ai2.note);
+        }
       }
     }
 

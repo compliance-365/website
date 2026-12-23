@@ -24,6 +24,22 @@ window.CHECKPOINT_CHANGELOG = [
     ]
   },
   {
+    version: '1.298.0',
+    date: '2026-12-23',
+    entries: [
+      'Essential Eight: two new scan checks on administrator accounts, shown only to clients with Essential Eight. "Administrator accounts have no mailbox licence" (ISO A.8.2) looks for admins who can send and receive email. "No administrator account unused for 45 days" (ISO A.5.18) looks for admins who have not signed in for 45 days, which is ASD\'s limit.',
+      'Essential Eight: each check covers its level in part. The mailbox check supports the first level of restricting administrative privileges, and the 45-day check supports the second. A pass suggests In progress and you confirm the rest. Neither proves that web browsing is blocked or that access is revalidated every 12 months.',
+      'Both checks read only people who currently hold a role that can change something (Global Reader counts). Directory Readers and guest roles are ignored, as are applications. If a group holds an administrator role its members are not read, so the result shows Review and names the group. People who are eligible through PIM but have not activated are not seen. Emergency (break-glass) accounts often show as unused, so confirm each one before acting.',
+      'The mailbox check counts only Exchange Online mailbox licences (Plan 1 and Plan 2). Other Exchange services that come with many licences are ignored, and one it does not recognise shows Review with its plan id. An administrator with no sign-in recorded for over 45 days is flagged, and says so.',
+      'Clients without Essential Eight see no change: both checks write nothing and do not count towards their score.',
+      'Calendar invites for audit interviews now handle semicolons in the audit scope and notes correctly. Before, a semicolon could make the text show oddly in some calendar apps.',
+      'Small tidy-ups behind the scenes: screen names and audit line lookups are checked more strictly. Nothing changes on screen.',
+      'DISP / IRAP: the scan now suggests a status for 38 of the 1,064 ISM controls. Two are full links (SPF is ISM-0574 and DKIM is ISM-0861). The other 36 are partial: a pass suggests In progress and never Implemented, because an ISM control asks for more than one setting shows. You confirm or dismiss each suggestion, one at a time or all at once.',
+      'DISP / IRAP: the assessor pack uses the scan when it rates evidence. A passing full link is rated Fair, a part-covering link is Poor, and a failing scan is marked as contradicting the control. A scan never rates evidence above Fair.',
+      'The other ISM controls stay self-reported: policy, people, physical and design controls have no live setting to read.'
+    ]
+  },
+  {
     version: '1.297.0',
     date: '2026-12-23',
     entries: [

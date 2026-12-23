@@ -759,7 +759,8 @@ describe('CHECK_DEFS — posture-check definitions', () => {
     // 94 -> 95 in 1.279.0 (xtenant-policy).
     // 95 -> 99 in 1.280.0 (app-creation, admin-consent-flow, security-contacts, az-basics).
     // 99 -> 101 in 1.286.0 (ai-supplier, ai-incidents: ISO 42001 only, from Checkpoint's own registers).
-    assert.equal(CHECK_DEFS.length, 101);
+    // 101 -> 103 in 1.299.0 (admin-mailbox, admin-inactive: Essential Eight only).
+    assert.equal(CHECK_DEFS.length, 103);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'azure').length, 2);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'aws').length, 10);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'github').length, 8);

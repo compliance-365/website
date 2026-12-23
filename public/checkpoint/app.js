@@ -1084,7 +1084,7 @@ function showModal(opts) {
     'toggleEntitlement', 'acknowledgeAlert', 'runScan', 'runScanFromDash', 'toggleAutoScan', 'connectAzure', 'disconnectAzure', 'setupMonitorAuto', 'setE8TargetLevel', 'toggleE8How',
     'confirmE8Suggestion', 'dismissE8Suggestion', 'confirmIs18Suggestion', 'dismissIs18Suggestion',
     'confirmRffrSuggestion', 'dismissRffrSuggestion', 'confirmIso42001Suggestion', 'dismissIso42001Suggestion',
-    'confirmIso27701Suggestion', 'dismissIso27701Suggestion',
+    'confirmIso27701Suggestion', 'dismissIso27701Suggestion', 'confirmDispirapSuggestion', 'dismissDispirapSuggestion',
     'confirmSoc2Suggestion', 'dismissSoc2Suggestion', 'confirmNistCsfSuggestion', 'dismissNistCsfSuggestion',
     'confirmIso27001Suggestion', 'dismissIso27001Suggestion',
     /* bulk equivalents of the per-row actions above — same writes, same
@@ -2776,6 +2776,8 @@ function showModal(opts) {
     t._h = setTimeout(function () { t.classList.remove('show'); }, isErr ? 7000 : 3400);
   }
   function toastError(msg) { toast(msg, 'error'); }
+  /* Safe inside a quoted attribute selector: escapes quotes and backslashes. */
+  function cssEscapeValue(s) { return (window.CSS && CSS.escape) ? CSS.escape(String(s)) : String(s).replace(/[\\"]/g, '\\$&'); }
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
   /* An owner in an on-screen table: initials in a badge, then the name
      on one line. The badge is decoration (aria-hidden), the name is the
@@ -10277,6 +10279,7 @@ function showModal(opts) {
     rffr: { action: 'Rffr', key: 'rffrProposed' },
     iso42001: { action: 'Iso42001', key: 'iso42001Proposed' },
     iso27701: { action: 'Iso27701', key: 'iso27701Proposed' },
+    dispirap: { action: 'Dispirap', key: 'dispirapProposed' },
     soc2: { action: 'Soc2', key: 'soc2Proposed' },
     nistcsf: { action: 'NistCsf', key: 'nistcsfProposed' },
     iso27001: { action: 'Iso27001', key: 'iso27001Proposed' }
@@ -17572,8 +17575,14 @@ function showModal(opts) {
     var aiOn = !!(S.entitlements && S.entitlements.iso42001);
     var aiOff = { result: 'manual', note: 'Measured when the ISO 42001 module is licensed.' };
     out['ai-impact'] = aiOn ? L.aiImpactCheckResult(S.aiSystems || [], today, S.settings && S.settings.documentReviewMonths) : aiOff;
-    out['ai-supplier'] = aiOn ? L.aiSupplierCheckResult(S.aiSystems || [], S.vendors || [], today) : aiOff;
-    out['ai-incidents'] = aiOn ? L.aiIncidentCheckResult(S.incidents || [], S.aiSystems || []) : aiOff;
+    /* The two newer ISO 42001 checks write nothing at all without the module, so a
+       client without it gets no extra rows in its saved scan (1.298.0). */
+    if (aiOn) {
+      out['ai-supplier'] = L.aiSupplierCheckResult(S.aiSystems || [], S.vendors || [], today);
+      out['ai-incidents'] = L.aiIncidentCheckResult(S.incidents || [], S.aiSystems || []);
+    } else {
+      ['ai-supplier', 'ai-incidents'].forEach(function (k) { delete S.lastResults[k]; delete S.lastNotes[k]; });
+    }
     /* Offer the AI category on the incident form only to ISO 42001 tenants. */
     var incCat = document.getElementById('naIncCategory');
     if (aiOn && incCat && !Array.prototype.some.call(incCat.options, function (o) { return o.value === 'AI system'; })) {
@@ -17581,6 +17590,10 @@ function showModal(opts) {
     }
     if (!aiOn) out['ai-inventory'] = aiOff;
     else if (S.aiFound) out['ai-inventory'] = L.aiInventoryCheckResult(S.aiFound, S.aiSystems || [], window._aiDismissedThisSession);
+    /* No Essential Eight: the two administrator checks leave no result at all (1.298.0). */
+    if (!(S.entitlements && S.entitlements.essential8)) {
+      ['admin-mailbox', 'admin-inactive'].forEach(function (k) { delete S.lastResults[k]; delete S.lastNotes[k]; });
+    }
     Object.keys(out).forEach(function (k) {
       S.lastResults[k] = out[k].result;
       S.lastNotes[k] = out[k].note;
@@ -21632,7 +21645,7 @@ function showModal(opts) {
     /* Nothing to draw until the registers have loaded: renderAll() draws
        every screen once they have (1.244.0). */
     if (!S) return;
-    var fn = VIEW_RENDERERS[v];
+    var fn = Object.prototype.hasOwnProperty.call(VIEW_RENDERERS, v) ? VIEW_RENDERERS[v] : null;
     if (fn) { fn(); return; }
     if (!STATIC_VIEWS[v]) warn('renderView: no renderer registered for view "' + v + '"');
   }
@@ -22404,7 +22417,7 @@ function showModal(opts) {
       if (Store.kind === 'sharepoint') {
         try {
           if (Graph.takeGraphFailures) Graph.takeGraphFailures();
-          var out = await Graph.runPostureChecks(null, S.settings);
+          var out = await Graph.runPostureChecks(null, S.settings, { essential8: !!(S.entitlements && S.entitlements.essential8) });
           reportGraphProblems();
           S.lastResults = out.results;
           S.lastNotes = out.notes;
@@ -22649,6 +22662,26 @@ function showModal(opts) {
           var ctrl = S.controls.find(function (c) { return c.fw === 'iso27701' && c.id === code; });
           if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
           S.iso27701Proposed.push({ checkLabel: entry.labels.join(' · '), code: code, from: ctrl.st, to: entry.st });
+        });
+      }
+
+      /* DISP/IRAP (ISM) suggestions: same flat, suggest-only contract as
+         the ISO 27701 block above. CHECK_DISPIRAP maps a posture check to the
+         ISM controls it speaks to. Almost every link is partial, so a pass
+         suggests In progress, never Implemented, and nothing is written to the
+         register until App.confirmDispirapSuggestion() is called. Only
+         applicable ISM rows (Prepare for an IRAP assessment switched on) get a
+         suggestion. */
+      S.dispirapProposed = [];
+      if (S.entitlements.dispirap && window.CHECK_DISPIRAP) {
+        var dispLabels = {};
+        (window.CHECK_DEFS || []).forEach(function (d) { dispLabels[d.id] = d.label; });
+        var dispBy = window.CheckpointLib.flatSuggestions(window.CHECK_DISPIRAP, window.CHECK_DISPIRAP_PARTIAL, allCheckResultsById(), dispLabels);
+        Object.keys(dispBy).forEach(function (code) {
+          var entry = dispBy[code];
+          var ctrl = S.controls.find(function (c) { return c.fw === 'dispirap' && c.id === code; });
+          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          S.dispirapProposed.push({ checkLabel: entry.labels.join(' \u00b7 '), code: code, from: ctrl.st, to: entry.st });
         });
       }
 
@@ -23902,6 +23935,7 @@ function showModal(opts) {
           checksHtml = '<div class="d-sec"><h4>Latest scan signal</h4>' + g.checks.map(function (cid) {
             var def = window.CHECK_DEFS.find(function (x) { return x.id === cid; });
             if (!def) return '';
+            if (def.requiresModule && !(S.entitlements && S.entitlements[def.requiresModule])) return '';
             var r = checkResult(def);
             var cls = r === 'pass' ? 'st-Implemented' : r === 'review' ? 'st-Intreatment' : r === 'fail' ? 'st-Open' : r === 'manual' ? 'st-Proposed' : 'st-Notstarted';
             var lbl = r === 'pass' ? 'Pass' : r === 'review' ? 'Review' : r === 'fail' ? 'Fail' : r === 'manual' ? 'Manual — verify' : 'Not scanned';
@@ -31010,7 +31044,7 @@ function showModal(opts) {
         '</div>';
       if (reopen) {
         drawer.scrollTop = keepScroll;
-        var back = focusId ? drawer.querySelector('[data-id="' + focusId.replace(/"/g, '\\"') + '"]') : null;
+        var back = focusId ? drawer.querySelector('[data-id="' + cssEscapeValue(focusId) + '"]') : null;
         if (back) back.focus();
       } else openDrawerUi('Audit ' + a.id, { wide: true, audit: a.id });
     },
@@ -31128,7 +31162,7 @@ function showModal(opts) {
       var parts = String(ref).split('#'), key = parts.slice(1).join('#');
       var set = _auditOpen[parts[0]] = _auditOpen[parts[0]] || {};
       set[key] = !set[key];
-      var el = document.querySelector('#drawer [data-audit-line="' + key.replace(/"/g, '\\"') + '"]');
+      var el = document.querySelector('#drawer [data-audit-line="' + cssEscapeValue(key) + '"]');
       if (el) {
         el.classList.toggle('open', !!set[key]);
         var b = el.querySelector('.aw-toggle');
@@ -33465,6 +33499,31 @@ function showModal(opts) {
       renderSoa();
     },
 
+    /* DISP/IRAP (ISM) suggestion confirm/dismiss, same flat one-control
+       contract as the ISO 27701 pair above, against the dispirap ISM rows. */
+    confirmDispirapSuggestion: async function (key) {
+      var p = S.dispirapProposed.find(function (x) { return x.code === key; });
+      if (!p) return;
+      var c = S.controls.find(function (x) { return x.fw === 'dispirap' && x.id === p.code; });
+      if (!c) return;
+      var prevSt = c.st;
+      c.st = p.to;
+      try { await Store.updateControl(c); } catch (e) { warn(e); }
+      S.dispirapProposed = S.dispirapProposed.filter(function (x) { return x !== p; });
+      log('<b>' + esc(c.id) + '</b> set to <b>' + esc(p.to) + '</b> — confirmed from posture scan suggestion (' + esc(p.checkLabel) + ').');
+      toast('<b>' + esc(c.id) + '</b> → ' + esc(p.to));
+      audit('Control status changed', 'Control', 'dispirap|' + p.code, prevSt, p.to + ' (scan-suggested from ' + p.checkLabel + ', practitioner-confirmed)');
+      renderSoa(); renderDash();
+    },
+
+    dismissDispirapSuggestion: function (key) {
+      var p = S.dispirapProposed.find(function (x) { return x.code === key; });
+      if (!p) return;
+      S.dispirapProposed = S.dispirapProposed.filter(function (x) { return x !== p; });
+      log('DISP / IRAP (ISM) suggestion for <b>' + esc(p.code) + '</b> dismissed by practitioner.');
+      renderSoa();
+    },
+
     /* SOC 2 suggestion confirm/dismiss — same flat, one-control contract
        as the pairs above, against the soc2 framework's Trust Services
        Criteria codes. */
@@ -35038,7 +35097,7 @@ function showModal(opts) {
       /* Scan results by control, for the evidence quality rating. Empty until
          the scan is linked to ISM controls; a control with no scan link is
          rated on what the client recorded. */
-      var scanByCode = {};
+      var scanByCode = window.CheckpointLib.ismScanEvidence(window.CHECK_DISPIRAP, window.CHECK_DISPIRAP_PARTIAL, S.lastResults ? allCheckResultsById() : {});
       var release = L.ismReleaseLabel(window.DISP_ISM_VERSION);
       var annex = L.irapControlsMatrix(rows, defs, scanByCode, true);
       var withdrawn = rows.filter(function (c) { return defs[c.id] && defs[c.id].withdrawn; }).length;
@@ -36007,6 +36066,10 @@ function showModal(opts) {
         if (moduleId === 'iso27701' && content.extra && content.extra.checkIso27701) {
           Object.assign(window.CHECK_ISO27701, content.extra.checkIso27701);
           if (content.extra.checkIso27701Partial) Object.assign(window.CHECK_ISO27701_PARTIAL = window.CHECK_ISO27701_PARTIAL || {}, content.extra.checkIso27701Partial);
+        }
+        if (moduleId === 'dispirap' && content.extra && content.extra.checkDispirap) {
+          Object.assign(window.CHECK_DISPIRAP, content.extra.checkDispirap);
+          if (content.extra.checkDispirapPartial) Object.assign(window.CHECK_DISPIRAP_PARTIAL = window.CHECK_DISPIRAP_PARTIAL || {}, content.extra.checkDispirapPartial);
         }
         if (moduleId === 'soc2' && content.extra && content.extra.checkSoc2) {
           Object.assign(window.CHECK_SOC2, content.extra.checkSoc2);
