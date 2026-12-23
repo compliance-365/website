@@ -112,3 +112,21 @@ describe('content', () => {
     }
   });
 });
+
+describe('SOC 2 categories and wording (follow-up, 23 Dec)', () => {
+  const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+  test('a new client starts on Security only; a client set up earlier keeps all four', () => {
+    const store = read('public/checkpoint/store.js'), app = read('public/checkpoint/app.js');
+    assert.equal(window.DEFAULT_SETTINGS.soc2Categories, 'A,C,PI,P', 'existing clients keep the old default');
+    assert.match(store, /key === 'soc2Categories' \? 'none'/, 'new tenants are seeded Security only');
+    assert.match(app, /function soc2CategoriesInScope\(\) \{[\s\S]*?v === undefined \|\| v === null\) return \['A', 'C', 'PI', 'P'\]/, 'a missing value still means all four');
+    assert.match(app, /SOC2_OPTIONAL\.some\(function \(o\) \{ return o\[0\] === k; \}\)/, '"none" is read as no optional categories');
+    assert.match(app, /next\.length \? next\.join\(','\) : 'none'/, 'unticking every optional category is stored, not lost');
+  });
+  test('CPS 234 and Privacy Act are not described as scored live', (t) => {
+    assert.doesNotMatch(read('public/checkpoint/store.js'), /scored live/);
+    assert.doesNotMatch(read('src/pages/services/cps234.astro'), /continuously demonstrated|evidenced continuously/);
+    const p = pack('privacyact'); if (!p) return t.skip('content repo not linked');
+    assert.doesNotMatch(p.framework.blurb, /scored live/);
+  });
+});
