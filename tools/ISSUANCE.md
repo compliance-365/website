@@ -713,3 +713,16 @@ this console's own `AuditLog`, same as every other mutation here.
 `RolesConfiguredAt` is reconciled onto already-provisioned tenants via
 `PARTNER_COLUMN_RECONCILE`, same self-heal mechanism as `Headcount`/
 `Locations`/`ScopeNotes`.
+
+## Outside view add-on (`outsideview`, from Checkpoint 1.301.0)
+
+A purchasable add-on like `ai`: no controls, granted by listing `outsideview` in the
+activation's frameworks and proven by a small content pack (`checkpoint-content/outsideview.json`).
+Before it can be issued or shown:
+
+1. `node tools/issue-entitlement.mjs keygen-modules --modules outsideview` (adds its key to `tools/module-keys.json`).
+2. Add the same key to the `MODULE_KEYS_JSON` GitHub secret and to the signing and provisioning Lambdas' `MODULE_KEYS_JSON`.
+3. Redeploy `lambda/sign.js` (it now accepts `outsideview`).
+4. Merge the content-repo PR that adds `outsideview.json` only after step 2, or the live deploy stops
+   (`REQUIRE_ALL_PACKS=1` refuses a pack with no key).
+5. Re-issue the tenant's activation with `outsideview` in `--frameworks`. A `partner` or `demo` file that asks for every module also needs steps 1 to 3 first.

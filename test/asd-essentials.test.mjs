@@ -174,7 +174,7 @@ describe('sold in place of the Essential Eight', () => {
     assert.match(read('../lambda/provision.js'), /'pri_01kyvvedm0at83vabz57dax7q4': \{ moduleId: 'asdessentials', tier: 'micro' \}/);
     assert.match(read('../lambda/webhook.js'), /'pri_01kyvvjpbzmm31ypek8gxgcw0s': 'asdessentials'/);
     assert.match(read('../lambda/sign.js'), /VALID_FRAMEWORKS = \[[^\]]*'asdessentials'/);
-    assert.match(read('../tools/issue-entitlement.mjs'), /const ADDON_MODULES = \['ai', 'asdessentials'\];/);
+    assert.match(read('../tools/issue-entitlement.mjs'), /const ADDON_MODULES = \['ai', 'asdessentials', 'outsideview'\];/);
   });
   test('the pack merges into the rating model, not SoA rows', () => {
     assert.match(app, /if \(moduleId === 'asdessentials'\) \{\s*window\.ASD_ESSENTIALS = \(content\.extra \|\| \{\}\)\.essentials/);

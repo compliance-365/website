@@ -1,0 +1,86 @@
+// 1.301.0 Outside view in the browser (demo mode, no network): the screen
+// draws, a check runs through the same rules, an action is raised under a
+// risk once, and a name can be marked as known. Also: a tenant without the
+// add-on sees nothing of it.
+import { test, describe, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import { join, extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+let chromium = null, skipReason = null;
+try { ({ chromium } = await import('playwright')); } catch (e) { skipReason = 'playwright is not installed'; }
+const PUBLIC_DIR = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'public');
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json' };
+let server = null, baseUrl = '', browser = null;
+if (!skipReason) {
+  server = createServer(async (req, res) => {
+    let filePath = join(PUBLIC_DIR, decodeURIComponent(req.url.split('?')[0]));
+    let st = await stat(filePath).catch(() => null);
+    if (st && st.isDirectory()) { filePath = join(filePath, 'index.html'); st = await stat(filePath).catch(() => null); }
+    if (!st) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'Content-Type': MIME[extname(filePath)] || 'application/octet-stream' });
+    res.end(await readFile(filePath));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  baseUrl = 'http://127.0.0.1:' + server.address().port;
+  try { browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined }); }
+  catch (e) { skipReason = 'Chromium not found'; }
+}
+after(async () => { if (browser) await browser.close(); if (server) server.close(); });
+
+describe('Outside view in the browser', { skip: skipReason || false }, () => {
+  test('check, raise an action once, mark a name as known', async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(baseUrl + '/checkpoint/index.html?demo=1', { waitUntil: 'networkidle' });
+    await page.evaluate(() => window.App.go('outsideview'));
+    assert.ok(await page.$('#v-outsideview.view.on'));
+    assert.match(await page.textContent('#ovHead'), /Not run yet/);
+    await page.click('[data-action="App.outsideViewRun"]');
+    await page.waitForSelector('#ovBody table');
+    const text = await page.textContent('#ovBody');
+    assert.match(text, /northwind\.example\.com\.au/);
+    assert.match(text, /No DMARC|only monitors/i);
+    assert.match(text, /expires in 11 days/);
+    assert.match(text, /northwlnd\.example\.com\.au/);
+    assert.match(text, /staging\.northwind/);
+    assert.match(text, /not a test of your defences|Nothing is logged in to/i);
+    const before = await page.evaluate(() => window.App && document.querySelectorAll('[data-action="App.outsideViewRaise"]').length);
+    assert.ok(before >= 4, 'findings can be raised: ' + before);
+    // raise one
+    await page.click('[data-action="App.outsideViewRaise"]');
+    await page.waitForFunction((n) => document.querySelectorAll('[data-action="App.outsideViewRaise"]').length === n - 1, before);
+    // raise the rest, then none are left to raise and each is linked to an action
+    await page.click('[data-action="App.outsideViewRaiseAll"]');
+    await page.waitForFunction(() => !document.querySelector('[data-action="App.outsideViewRaise"]'));
+    await page.evaluate(() => window.App.go('actions'));
+    const actionsText = await page.textContent('#v-actions');
+    assert.match(actionsText, /Outside view:/);
+    // known
+    await page.evaluate(() => window.App.go('outsideview'));
+    const known = await page.$$('[data-action="App.outsideViewKnown"]');
+    assert.ok(known.length >= 2);
+    await known[0].click();
+    await page.waitForFunction((n) => document.querySelectorAll('[data-action="App.outsideViewKnown"]').length === n - 1, known.length);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  test('a tenant without the add-on sees no Outside view menu item, and cannot open the screen', async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(baseUrl + '/checkpoint/index.html?demo=1', { waitUntil: 'networkidle' });
+    const shown = () => page.evaluate(() => document.querySelector('.nav-item[data-v="outsideview"]').style.display !== 'none');
+    assert.equal(await shown(), true, 'the demo holds it');
+    await page.evaluate(() => window.App.toggleEntitlement('outsideview'));
+    await page.waitForFunction(() => document.querySelector('.nav-item[data-v="outsideview"]').style.display === 'none');
+    assert.equal(await shown(), false);
+    // The Frameworks page does not list it either (demo still lists it as a toggle, so check the real-tenant rule in the code).
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+});

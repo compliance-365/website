@@ -12,6 +12,10 @@
  * findings (public/domain-check.js, checkWebsite). SPF, DMARC and DKIM are
  * looked up in the browser and never come here.
  *
+ * It also answers ?mode=subdomains (Checkpoint's Outside view): the host
+ * names under a domain that appear in public certificate records, read from
+ * crt.sh (free, public). Names only; nothing is connected to.
+ *
  * It holds no secret, calls no paid service and stores nothing. It is a public
  * endpoint that connects to a name a stranger supplies, so it is built to be
  * hard to misuse:
@@ -49,6 +53,13 @@ const RATE_MAX = 8;
 
 const cache = new Map();   // host -> { at, body }
 const hits = new Map();    // ip -> [timestamps]
+const ctCache = new Map(); // domain -> { at, body }
+const ctHits = new Map();  // ip -> [timestamps] (its own limit: certificate-record lookups are slower)
+const CT_URL = 'https://crt.sh/';
+const CT_TIMEOUT_MS = 10000;
+const CT_CACHE_TTL_MS = 60 * 60 * 1000;
+const CT_RATE_MAX = 12;
+const CT_MAX_NAMES = 500;
 
 /* ---------- validation ---------- */
 
@@ -250,14 +261,51 @@ export async function checkHost(requested) {
   };
 }
 
+/* ---------- public subdomains (Checkpoint Outside view, 1.301.0) ----------
+ * mode=subdomains returns the host names under a domain that appear in
+ * public certificate records (crt.sh, free). It reads only information
+ * anyone can read there, connects to nothing of the domain's, and returns
+ * names only. Checkpoint asks it only for domains the signed-in Microsoft 365
+ * tenant has verified; the answer is public data either way. */
+export function parseCtNames(rows, domain) {
+  const d = String(domain).toLowerCase();
+  const seen = new Set();
+  for (const r of Array.isArray(rows) ? rows : []) {
+    for (let n of String(r && r.name_value || '').split(/\s+/)) {
+      n = n.trim().toLowerCase().replace(/^\*\./, '').replace(/\.$/, '');
+      if (!n || n === d || n.length > 253) continue;
+      if (!n.endsWith('.' + d)) continue;
+      if (!/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/.test(n)) continue;
+      seen.add(n);
+      if (seen.size >= CT_MAX_NAMES) break;
+    }
+    if (seen.size >= CT_MAX_NAMES) break;
+  }
+  return [...seen].sort();
+}
+
+export async function fetchCtNames(domain, fetchImpl = fetch) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), CT_TIMEOUT_MS);
+  try {
+    const res = await fetchImpl(CT_URL + '?q=' + encodeURIComponent('%.' + domain) + '&output=json', { signal: ctl.signal, headers: { 'User-Agent': 'Compliance365-outside-view' } });
+    if (!res.ok) return { error: 'ct-unavailable' };
+    const text = await res.text();
+    if (text.length > 20 * 1024 * 1024) return { error: 'ct-too-large' };
+    let rows;
+    try { rows = JSON.parse(text); } catch { return { error: 'ct-unavailable' }; }
+    return { names: parseCtNames(rows, domain) };
+  } catch { return { error: 'ct-unavailable' }; } finally { clearTimeout(timer); }
+}
+
 /* ---------- rate limit ---------- */
 
-export function rateLimited(ip, now = Date.now(), store = hits) {
+export function rateLimited(ip, now = Date.now(), store = hits, max = RATE_MAX) {
   const list = (store.get(ip) || []).filter((t) => now - t < RATE_WINDOW_MS);
   list.push(now);
   store.set(ip, list);
   if (store.size > 5000) for (const [k, v] of store) if (!v.some((t) => now - t < RATE_WINDOW_MS)) store.delete(k);
-  return list.length > RATE_MAX;
+  return list.length > max;
 }
 
 /* ---------- handler ---------- */
@@ -280,6 +328,19 @@ export const handler = async (event) => {
   if (!host) return { statusCode: 400, headers: cors, body: JSON.stringify({ error: 'domain' }) };
 
   const ip = event.requestContext?.http?.sourceIp || 'unknown';
+
+  if (event.queryStringParameters?.mode === 'subdomains') {
+    if (rateLimited(ip, Date.now(), ctHits, CT_RATE_MAX)) return { statusCode: 429, headers: cors, body: JSON.stringify({ error: 'rate' }) };
+    const seen = ctCache.get(host);
+    if (seen && Date.now() - seen.at < CT_CACHE_TTL_MS) return { statusCode: 200, headers: cors, body: seen.body };
+    const r = await fetchCtNames(host);
+    if (r.error) return { statusCode: 502, headers: cors, body: JSON.stringify({ error: r.error }) };
+    const body = JSON.stringify({ domain: host, names: r.names, source: 'crt.sh', checkedAt: new Date().toISOString() });
+    ctCache.set(host, { at: Date.now(), body });
+    if (ctCache.size > 200) ctCache.delete(ctCache.keys().next().value);
+    return { statusCode: 200, headers: cors, body };
+  }
+
   if (rateLimited(ip)) return { statusCode: 429, headers: cors, body: JSON.stringify({ error: 'rate' }) };
 
   const hit = cache.get(host);

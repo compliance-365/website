@@ -249,6 +249,8 @@ window.CHECKPOINT_CONFIG = {
      industry or stack, so it's safe to point every deployment at the
      same shared Lambda rather than standing up one per client. See
      lambda/DEPLOY-THREAT-INTEL.md. */
+  /* Outside view (1.301.0): the free website check's Lambda. Same one the public Check your domain page uses: it reads a website's certificate and, with mode=subdomains, the public certificate records. */
+  domainCheckUrl: 'https://up3izt5pnk.execute-api.ap-southeast-2.amazonaws.com/domain-check',
   threatIntelUrl: 'https://nwz245iqz4.execute-api.ap-southeast-2.amazonaws.com/default/Compliance365_Threat_Intel',
 
   /* Optional scheduling-link URL (e.g. a Microsoft Bookings page) shown

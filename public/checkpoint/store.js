@@ -215,13 +215,13 @@ window.FRAMEWORK_ORDER = ['iso27001', 'soc2', 'essential8', 'is18', 'iso42001', 
    one rated per action and domain on its own screen (#v-essentials), not
    as Statement of Applicability rows, so it is gated here like an add-on
    and its pack merges into window.ASD_ESSENTIALS (see mergeLicensedPacks). */
-window.ADDON_MODULES = ['ai', 'asdessentials'];
+window.ADDON_MODULES = ['ai', 'asdessentials', 'outsideview'];
 /* Display name for an add-on module id, for anywhere that currently
    calls fwName(id) / expects a human label — e.g. toggleEntitlement()'s
    toast in app.js. Frameworks use window.FRAMEWORKS[fw].name; add-ons
    aren't in that dict at all (see ADDON_MODULES's comment above), so
    they get their own tiny lookup instead. */
-window.ADDON_MODULE_NAMES = { ai: 'AI assistant', asdessentials: 'ASD Essentials' };
+window.ADDON_MODULE_NAMES = { ai: 'AI assistant', asdessentials: 'ASD Essentials', outsideview: 'Outside view' };
 
 /* Flattened { fw, code, t, app, map } rows across every registered
    framework — used to seed the Controls list on first provisioning.
@@ -2058,7 +2058,7 @@ window.DemoStore = (function () {
          'ai' stays off — it is a purchasable assistant add-on rather
          than a framework, so switching it on would light up assistant
          features instead of demonstrating a control register. */
-      entitlements: { iso27001: true, soc2: true, essential8: true, is18: true, iso42001: true, iso27701: true, dispirap: true, nistcsf: true, rffr: true, cps234: true, privacyact: true, asdessentials: true, ai: false },
+      entitlements: { iso27001: true, soc2: true, essential8: true, is18: true, iso42001: true, iso27701: true, dispirap: true, nistcsf: true, rffr: true, cps234: true, privacyact: true, asdessentials: true, outsideview: true, ai: false },
       /* A monthly security review already running: two meetings held,
          so the card shows its trend and the next agenda. */
       settings: Object.assign({}, window.DEFAULT_SETTINGS, {
