@@ -621,9 +621,8 @@ describe('content packs — checks no pack maps', { skip: SKIP }, () => {
     // 23 -> 25 in 1.278.0 (update-rings, enrol-restrict): not mapped into any premium pack yet.
     // 26 -> 27 in 1.279.0 (xtenant-policy): not mapped into any premium pack yet.
     // 27 -> 31 in 1.280.0 (app-creation, admin-consent-flow, security-contacts, az-basics): not mapped into any premium pack yet.
-    // 31 -> 25 when ISO 42001 mapped (in part) dlp-policies, user-consent, admin-consent-flow, app-creation, risky-sp and ediscovery; xdr-incidents and incident-lessons were already mapped by the Privacy Act pack.
-    // 25 -> 16 in 1.284.0 when ISO 27701 mapped (to the shared security controls, A.3) the checks that already mapped to their ISO 27001 twins: app-protection, enrol-restrict, pim-policy, auth-methods, security-contacts, email-spf, email-dmarc, email-dkim, mail-forwarding, app-credentials and ediscovery.
-    assert.equal(unmapped.length, 16, 'unmapped checks:\n  ' + unmapped.join('\n  '));
+    // 27701 mapping to its shared security controls (A.3) in 1.290.0: the ten checks that already mapped to their ISO 27001 twins now also reach the privacy twin (app-protection, enrol-restrict, pim-policy, auth-methods, security-contacts, email-spf, email-dmarc, email-dkim, mail-forwarding, aws-s3-public, ediscovery overlaps aside).
+    assert.equal(unmapped.length, 21, 'unmapped checks:\n  ' + unmapped.join('\n  '));
   });
 });
 

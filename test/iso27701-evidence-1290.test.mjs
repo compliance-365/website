@@ -1,4 +1,4 @@
-// ISO 27701 (Checkpoint 1.284.0): scan evidence and status suggestions never
+// ISO 27701 (Checkpoint 1.290.0): scan evidence and status suggestions never
 // reach the privacy process controls (A.1, A.2); A.3 still follows ISO 27001;
 // a tenant without ISO 27701 sees exactly what it saw before.
 import { test, describe } from 'node:test';

@@ -12,7 +12,7 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
-    version: '1.284.0',
+    version: '1.290.0',
     date: '2026-12-23',
     entries: [
       'ISO 27701: scan results and ticked ISO 27001 controls no longer attach evidence to, or suggest a status for, the privacy process controls (Tables A.1 and A.2), such as records of disclosures or temporary files. The shared security controls (Table A.3) still follow their ISO 27001 twins.',
@@ -26,7 +26,6 @@ window.CHECKPOINT_CHANGELOG = [
     date: '2026-12-23',
     entries: [
       'ISO 42001: every control now has guidance for organisations that only use bought-in AI tools such as Copilot, ChatGPT, Claude and Gemini, including the controls that may not apply and why. The Azure examples are marked as examples.',
-      'ISO 42001: eight more existing scan checks now feed AI controls, in part only (a pass suggests In progress, never Implemented): DLP policies, who can consent to or create apps, risky apps, Defender incidents, incident lessons and eDiscovery.',
       'ISO 42001: the impact assessment check now uses your document review interval (Settings) instead of a fixed twelve months.',
       'ISO 42001: two new documents you can generate, the AI Concerns & Incidents Procedure and the AI Supplier Assessment Procedure.',
       'ISO 42001: the link on AI controls now says "Open Microsoft reference" where it opens documentation rather than an admin portal.'
