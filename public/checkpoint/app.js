@@ -4698,7 +4698,8 @@ function showModal(opts) {
       var ismOn = ((S.settings && S.settings.dispIrapIsm) || 'off') === 'protected';
       var defs = {};
       (window.DISP_ISM_CONTROLS || []).forEach(function (c) { defs[c.code] = c; });
-      var rows = S.controls.filter(function (c) { return c.fw === fw && defs[c.id]; });
+      /* Withdrawn ISM controls are not part of the plan (1.302.0): they are neither applicable nor "not applicable". */
+      var rows = S.controls.filter(function (c) { return c.fw === fw && defs[c.id] && !defs[c.id].withdrawn; });
       var app = rows.filter(function (c) { return c.app; });
       var impl = app.filter(function (c) { return c.st === 'Implemented'; });
       var pct = app.length ? Math.round(impl.length / app.length * 100) : 0;

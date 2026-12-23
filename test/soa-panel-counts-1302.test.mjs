@@ -125,3 +125,9 @@ describe('Assets page labels say what each figure counts (1.302.0)', () => {
     assert.match(app, /sub: 'information and information locations, A\.5\.12'/);
   });
 });
+
+describe('the system security plan leaves withdrawn ISM controls out (1.302.0)', () => {
+  test('withdrawn rows are neither applicable nor counted as not applicable', () => {
+    assert.match(app, /var rows = S\.controls\.filter\(function \(c\) \{ return c\.fw === fw && defs\[c\.id\] && !defs\[c\.id\]\.withdrawn; \}\);/);
+  });
+});
