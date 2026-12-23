@@ -348,6 +348,12 @@ see "The automatic third role" further down. The manual group setup in
 this section is only for the two roles that need to be explicitly
 elevated above it.
 
+**The roles change what Checkpoint shows; they do not control access.** Staff
+see a trimmed screen, but what anyone can read or change in the
+client's records is decided by the permissions on the SharePoint site
+(and the Microsoft 365 licences and roles behind them). Give people only
+the site access they need.
+
 **The two groups are Microsoft Entra groups, not SharePoint site
 groups.** `Graph.detectRole()` reads the signed-in user's Entra group
 memberships (`/me/transitiveMemberOf`) and matches the names exactly, so
