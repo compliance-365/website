@@ -3471,15 +3471,18 @@
 
   /* ISO 42001 AI.5.2/AI.5.3: every AI system in the register has a
      completed impact assessment that is not past its next review
-     (the assessment's own next-due date, else a year after the system
-     was last reviewed). A high-risk system without one is a fail. */
-  function aiImpactCheckResult(aiSystems, today) {
+     (the assessment's own next-due date, else the organisation's document
+     review interval after the system was last reviewed: the
+     documentReviewMonths setting, 12 if unset). A high-risk system
+     without one is a fail. */
+  function aiImpactCheckResult(aiSystems, today, reviewMonths) {
+    var months = parseInt(reviewMonths, 10) > 0 ? parseInt(reviewMonths, 10) : 12;
     var list = (aiSystems || []).filter(Boolean);
     if (!list.length) return { result: 'manual', note: 'No AI systems recorded in the AI systems register yet.' };
     var high = function (a) { return /high|prohibit|unaccept/i.test(a.riskTier || ''); };
     var gaps = list.filter(function (a) {
       if (a.impactAssessmentStatus !== 'Completed') return true;
-      var due = (a.impactAssessment && a.impactAssessment.nextDue) || (a.lastReviewed ? addDaysToDateStr(String(a.lastReviewed).slice(0, 10), 365) : '');
+      var due = (a.impactAssessment && a.impactAssessment.nextDue) || (a.lastReviewed ? addMonthsToDateStr(String(a.lastReviewed).slice(0, 10), months) : '');
       return !!(due && due < today);
     });
     var label = function (xs) { return xs.map(function (a) { return a.name; }).join(', '); };

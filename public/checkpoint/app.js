@@ -17510,7 +17510,7 @@ function showModal(opts) {
        until a scan runs the stored result stands. */
     var aiOn = !!(S.entitlements && S.entitlements.iso42001);
     var aiOff = { result: 'manual', note: 'Measured when the ISO 42001 module is licensed.' };
-    out['ai-impact'] = aiOn ? L.aiImpactCheckResult(S.aiSystems || [], today) : aiOff;
+    out['ai-impact'] = aiOn ? L.aiImpactCheckResult(S.aiSystems || [], today, S.settings && S.settings.documentReviewMonths) : aiOff;
     if (!aiOn) out['ai-inventory'] = aiOff;
     else if (S.aiFound) out['ai-inventory'] = L.aiInventoryCheckResult(S.aiFound, S.aiSystems || [], window._aiDismissedThisSession);
     Object.keys(out).forEach(function (k) {
@@ -23655,7 +23655,7 @@ function showModal(opts) {
       var guidanceHtml = '';
       if (g) {
         var linkHtml = (g.link && isSafeUrl(g.link))
-          ? '<p style="margin-top:8px"><a href="' + esc(g.link) + '" target="_blank" rel="noopener" class="evidence-link">Open admin portal ' + icon('external') + '</a>' +
+          ? '<p style="margin-top:8px"><a href="' + esc(g.link) + '" target="_blank" rel="noopener" class="evidence-link">' + (c.fw === 'iso42001' && /^https:\/\/learn\.microsoft\.com\//.test(g.link) ? 'Open Microsoft reference' : 'Open admin portal') + ' ' + icon('external') + '</a>' +
             (g.path ? '<span class="src" style="display:block;margin-top:2px">Then: ' + esc(g.path) + '</span>' : '') + '</p>' : '';
         var checksHtml = '';
         if (g.checks && g.checks.length) {
