@@ -446,7 +446,7 @@
 :root:not(#d) .ad-preset small{color:#A8A398}
 :root:not(#d) .ad-preset input:checked + span{background:#171513}
 :root:not(#d) .ad-add input{border:1.5px solid rgba(250,247,241,.14)}
-:root:not(#d) .ad-add-btn{color:#F0A97F !important}
+:root:not(#d) .ad-add-btn{background:transparent;color:#F0A97F !important}
 :root:not(#d) .ad-sys{border:1px solid rgba(250,247,241,.14);background:#1E1C1A}
 :root:not(#d) .ad-remove{background:none;color:#A8A398}
 :root:not(#d) .ad-q{color:#FAF7F1}
