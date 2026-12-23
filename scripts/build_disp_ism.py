@@ -81,6 +81,9 @@ def walk(group, path):
             'cat': GUIDELINE_CAT[g], 'sec': path[1] if len(path) > 1 else '', 'topic': path[2] if len(path) > 2 else '',
             'rev': props(c, 'revision')[0] if props(c, 'revision') else '', 'updated': props(c, 'updated')[0] if props(c, 'updated') else '',
             'e8': e8,
+            # Which classifications the control applies to (NC, OS, P, S, TS), as ASD's
+            # system security plan annex template lists them.
+            'ap': [a for a in ('NC', 'OS', 'P', 'S', 'TS') if a in props(c, 'applicability')],
         })
     for s in group.get('groups', []):
         walk(s, path + [s.get('title')])
