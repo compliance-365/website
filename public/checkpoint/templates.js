@@ -2574,6 +2574,11 @@ window.POLICY_TEMPLATES = [
         because: 'These five are exactly what Clause 6.2 enumerates, and an objective missing the resource or the owner is an aspiration.'
       },
       {
+        label: 'Tied to confidentiality, integrity, availability',
+        rule: 'Each objective records which of confidentiality, integrity and availability it protects, and the coverage of the three is reviewed whenever the objectives are reviewed, so none is left without an objective.',
+        because: 'Those three are what the ISMS exists to protect, so an objective that protects none of them is not an information security objective.'
+      },
+      {
         label: 'Metrics',
         rule: 'Performance is measured using defined metrics — for example: percentage of accounts with multi-factor authentication enabled; mean time to remediate critical vulnerabilities; overdue high-risk remediation actions; phishing-simulation failure rate; percentage of staff completing security training on time; and the number of corrective actions open past their due date.',
         because: 'Metrics chosen after the results are known are chosen to flatter; defining them in advance is what makes them evidence.'

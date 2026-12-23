@@ -14160,6 +14160,13 @@
      specific reason, link the control to a risk or a requirement.
      ctx = { risks:[{id,title,controls,status}], obligations:[{id,title,controls,applies}],
              checkLabelsByControl: { code: [label] } } */
+  /* Where a non-ISO framework's control comes from, for the baseline
+     reason on the SoA. ISO 27001 keeps its own wording above. */
+  var SOA_BASELINE_SOURCE = {
+    essential8: 'the Essential Eight maturity model', soc2: 'the SOC 2 criteria', is18: 'the Queensland Government IS18 policy',
+    dispirap: 'the Information Security Manual (ISM)', rffr: 'the ISM controls in the RFFR statement of applicability',
+    nistcsf: 'the NIST Cybersecurity Framework', cps234: 'APRA CPS 234', privacyact: 'the Privacy Act 1988 and the Australian Privacy Principles'
+  };
   function soaInclusionReasons(control, ctx) {
     ctx = ctx || {};
     if (!control || !control.app) return [];
@@ -14184,6 +14191,9 @@
         out.push('Included for the organisation’s PII role: add the reason it applies (the processing it relates to, or the privacy obligation it meets)');
       } else if (control.fw === 'iso42001') {
         out.push('Baseline: adopted as part of the AI management system (ISO/IEC 42001 Annex A) — no specific risk or requirement recorded yet');
+      } else if (control.fw && SOA_BASELINE_SOURCE[control.fw]) {
+        /* Not an ISO/IEC 27002 control: name the framework it comes from. */
+        out.push('Baseline: adopted as part of ' + SOA_BASELINE_SOURCE[control.fw] + ' — no specific risk or requirement recorded yet');
       } else {
         out.push('Baseline: adopted as good practice (ISO/IEC 27002) — no specific risk or requirement recorded yet');
       }
