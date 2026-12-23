@@ -12705,7 +12705,7 @@
      of its own, if one is ever added, takes precedence. The Lambdas are
      single files and repeat this table: keep them in step
      (test/asd-essentials.test.mjs checks). */
-  var MODULE_KEY_FALLBACK = { asdessentials: 'essential8' };
+  var MODULE_KEY_FALLBACK = { asdessentials: 'essential8', outsideview: 'ai' };
   function moduleKeyFor(keys, moduleId) {
     keys = keys || {};
     return keys[moduleId] || (MODULE_KEY_FALLBACK[moduleId] ? keys[MODULE_KEY_FALLBACK[moduleId]] : undefined) || null;
@@ -19382,7 +19382,7 @@
         : 'Microsoft 365 DKIM records published on all ' + looked.length + ' domain(s). Confirm signing is turned on in the Defender portal' };
   }
 
-  /* ===== Outside view (1.301.0) =====
+  /* ===== Outside view (1.303.0) =====
      What an outsider can see of the organisation's domains, from public
      information only: fake-email protection (the same SPF/DMARC/DKIM
      rules the scan uses), the website certificate and HTTPS, registered

@@ -1,4 +1,4 @@
-// 1.301.0 Outside view: what an outsider can see of the organisation's domains.
+// 1.303.0 Outside view: what an outsider can see of the organisation's domains.
 // Pure rules in lib.js. The website-certificate rules are a copy of the free
 // website check's checkWebsite() (public/domain-check.js): compared here so
 // the two cannot drift.
@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import lib from '../public/checkpoint/lib.js';
 
+const has = (list, d) => list.some((x) => x === d);
 const require = createRequire(import.meta.url);
 const site = require('../public/domain-check.js');
 
@@ -20,12 +21,12 @@ test('domains: verified ones only, never onmicrosoft.com, no repeats, at most fi
 test('lookalikes: likeliest slips, bounded, never the real name, all valid host names', () => {
   const l = lib.lookalikeDomains('example.com.au');
   assert.ok(l.length > 20 && l.length <= 60);
-  assert.ok(!l.includes('example.com.au'));
-  assert.ok(l.includes('example.com') && l.includes('example.net.au'), 'other endings');
-  assert.ok(l.includes('examp1e.com.au') || l.includes('examp1e.com.au'), 'look-alike character');
-  assert.ok(l.includes('exmaple.com.au'), 'swapped letters');
-  assert.ok(l.includes('exampl.com.au'), 'missing letter');
-  assert.ok(l.includes('ex-ample.com.au'), 'hyphen');
+  assert.ok(!has(l, 'example.com.au'));
+  assert.ok(has(l, 'example.com') && has(l, 'example.net.au'), 'other endings');
+  assert.ok(has(l, 'examp1e.com.au'), 'look-alike character');
+  assert.ok(has(l, 'exmaple.com.au'), 'swapped letters');
+  assert.ok(has(l, 'exampl.com.au'), 'missing letter');
+  assert.ok(has(l, 'ex-ample.com.au'), 'hyphen');
   assert.equal(new Set(l).size, l.length);
   l.forEach((d) => assert.match(d, /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9-]+)+$/));
   assert.deepEqual(lib.lookalikeDomains('mail.example.com'), [], 'a subdomain is not a registered name');

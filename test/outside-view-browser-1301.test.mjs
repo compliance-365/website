@@ -1,4 +1,4 @@
-// 1.301.0 Outside view in the browser (demo mode, no network): the screen
+// 1.303.0 Outside view in the browser (demo mode, no network): the screen
 // draws, a check runs through the same rules, an action is raised under a
 // risk once, and a name can be marked as known. Also: a tenant without the
 // add-on sees nothing of it.
@@ -6,7 +6,7 @@ import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { join, extname } from 'node:path';
+import { join, extname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 let chromium = null, skipReason = null;
@@ -16,7 +16,9 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 let server = null, baseUrl = '', browser = null;
 if (!skipReason) {
   server = createServer(async (req, res) => {
-    let filePath = join(PUBLIC_DIR, decodeURIComponent(req.url.split('?')[0]));
+    const rel = normalize(decodeURIComponent(req.url.split('?')[0])).replace(/^([/\\]|\.\.(?=[/\\]|$))+/, '');
+    let filePath = join(PUBLIC_DIR, rel);
+    if (!filePath.startsWith(PUBLIC_DIR)) { res.writeHead(403); res.end(); return; }
     let st = await stat(filePath).catch(() => null);
     if (st && st.isDirectory()) { filePath = join(filePath, 'index.html'); st = await stat(filePath).catch(() => null); }
     if (!st) { res.writeHead(404); res.end(); return; }

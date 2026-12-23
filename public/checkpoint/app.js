@@ -20189,7 +20189,7 @@ function showModal(opts) {
     });
   }
 
-  /* ===== Outside view (1.301.0) =====
+  /* ===== Outside view (1.303.0) =====
      What an outsider can see of the organisation's verified domains,
      from public information only (see the block in lib.js). The
      tenant's verified Microsoft 365 domains are the proof of ownership.
@@ -36021,7 +36021,7 @@ function showModal(opts) {
            guarantees (hash-checked, key-decrypted) as every other
            module either way. */
         if (moduleId === 'outsideview') {
-          /* Outside view (1.301.0): an add-on with no content of its own; the pack only proves the licence. */
+          /* Outside view (1.303.0): an add-on with no content of its own; the pack only proves the licence. */
           PACKS_MERGED[moduleId] = true;
           continue;
         }

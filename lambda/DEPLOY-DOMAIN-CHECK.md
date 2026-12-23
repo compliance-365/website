@@ -55,7 +55,7 @@ Expect `https.authorized: true`. Then check that `?domain=localhost`,
 `?domain=127.0.0.1` and a name you point at 10.0.0.1 each return an error, and
 open the page in a browser to confirm CORS.
 
-## 5. Outside view (Checkpoint 1.301.0): redeploy once
+## 5. Outside view (Checkpoint 1.303.0): redeploy once
 
 The same Lambda now also answers `?mode=subdomains&domain=example.com.au`, which
 Checkpoint's Outside view uses. It returns the host names under a domain that

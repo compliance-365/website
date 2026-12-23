@@ -12,7 +12,7 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
-    version: '1.301.0',
+    version: '1.303.0',
     date: '2026-12-23',
     entries: [
       'New add-on, Outside view: what someone outside your organisation can see of your domains, from public information only. It checks the domains your Microsoft 365 tenant has verified (your proof they are yours), up to five. Only organisations that hold the add-on see it, under More.',

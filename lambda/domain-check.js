@@ -261,7 +261,7 @@ export async function checkHost(requested) {
   };
 }
 
-/* ---------- public subdomains (Checkpoint Outside view, 1.301.0) ----------
+/* ---------- public subdomains (Checkpoint Outside view, 1.303.0) ----------
  * mode=subdomains returns the host names under a domain that appear in
  * public certificate records (crt.sh, free). It reads only information
  * anyone can read there, connects to nothing of the domain's, and returns
