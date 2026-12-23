@@ -74,6 +74,31 @@ describe('adminAccountsFrom', () => {
   });
 });
 
+describe('groups that hold an administrator role', () => {
+  const map = {
+    g: { name: 'Helpdesk', roles: ['User Administrator', 'Directory Readers'], odataType: '#microsoft.graph.group' },
+    r: { name: 'Readers', roles: ['Directory Readers'], odataType: '#microsoft.graph.group' },
+    u: { name: 'Pat', roles: ['Global Administrator'], odataType: '#microsoft.graph.user' }
+  };
+  test('finds only groups with a role that counts', () => {
+    const gs = CheckpointLib.adminGroupsFrom(map);
+    assert.equal(gs.length, 1);
+    assert.deepEqual(gs[0], { name: 'Helpdesk', roles: ['User Administrator'] });
+  });
+  test('a clean pass becomes Review and names the group, for both checks', () => {
+    const gs = CheckpointLib.adminGroupsFrom(map);
+    const a = CheckpointLib.withUncheckedGroups(CheckpointLib.adminMailboxResult([{ id: 'u', name: 'Pat', plans: [] }]), gs);
+    const b = CheckpointLib.withUncheckedGroups(CheckpointLib.adminInactiveResult([{ id: 'u', accountEnabled: true, signInActivity: { lastSignInDateTime: ago(1) } }], CheckpointLib.adminAccountsFrom(map), now), gs);
+    [a, b].forEach((r) => { assert.equal(r.result, 'review'); assert.match(r.note, /Helpdesk \(User Administrator\)/); assert.match(r.note, /not covered/); });
+  });
+  test('a fail stays a fail, and no groups changes nothing', () => {
+    const gs = CheckpointLib.adminGroupsFrom(map);
+    assert.equal(CheckpointLib.withUncheckedGroups(CheckpointLib.adminMailboxResult([{ id: 'u', name: 'Pat', roles: [], plans: [{ service: 'exchange', capabilityStatus: 'Enabled' }] }]), gs).result, 'fail');
+    const plain = CheckpointLib.adminMailboxResult([{ id: 'u', name: 'Pat', plans: [] }]);
+    assert.deepEqual(CheckpointLib.withUncheckedGroups(plain, []), plain);
+  });
+});
+
 describe('registration and gating', () => {
   const defs = readFileSync(new URL('../public/checkpoint/store.js', import.meta.url), 'utf8');
   test('both checks require Essential Eight and map to ISO controls', () => {

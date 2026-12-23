@@ -1901,6 +1901,28 @@
     });
     return out;
   }
+  /* Groups that hold a counting role. Their members are administrators too, but the scan does not read
+     group members, so a clean result must not be shown: it becomes Review and names the groups. */
+  function adminGroupsFrom(roleMembersByUser) {
+    var out = [];
+    Object.keys(roleMembersByUser || {}).forEach(function (id) {
+      var m = roleMembersByUser[id] || {};
+      if (String(m.odataType || '').toLowerCase() !== '#microsoft.graph.group') return;
+      var roles = (m.roles || []).filter(function (r) { return BASIC_DIRECTORY_ROLES.indexOf(r) === -1; });
+      if (roles.length) out.push({ name: m.name || id, roles: roles });
+    });
+    return out;
+  }
+  function withUncheckedGroups(res, groups) {
+    if (!groups || !groups.length) return res;
+    var names = groups.slice(0, 5).map(function (g) { return g.name + ' (' + g.roles.join(', ') + ')'; }).join('; ');
+    var out = {};
+    Object.keys(res).forEach(function (k) { out[k] = res[k]; });
+    out.note = res.note + ' Role holders that are groups were not checked, so their members are not covered: ' + names + '.';
+    if (res.result === 'pass' || (res.result === 'manual' && res.checked === 0 && !/could not be read/i.test(res.note))) out.result = 'review';
+    out.groups = groups;
+    return out;
+  }
   function planIsMailbox(p) {
     return !!p && String(p.service || '').toLowerCase() === 'exchange' && String(p.capabilityStatus || '').toLowerCase() === 'enabled';
   }
@@ -19597,7 +19619,7 @@
     scanResultsChanged: scanResultsChanged, scanDrift: scanDrift,
     legacyAuthObservedResult: legacyAuthObservedResult, privRoleChangeResult: privRoleChangeResult,
     deviceEncryptionResult: deviceEncryptionResult, jailbrokenDeviceResult: jailbrokenDeviceResult,
-    dormantAccountResult: dormantAccountResult, adminMailboxResult: adminMailboxResult, adminInactiveResult: adminInactiveResult, adminAccountsFrom: adminAccountsFrom, ADMIN_INACTIVE_DAYS: ADMIN_INACTIVE_DAYS, mfaRegistrationResult: mfaRegistrationResult,
+    dormantAccountResult: dormantAccountResult, adminMailboxResult: adminMailboxResult, adminInactiveResult: adminInactiveResult, adminAccountsFrom: adminAccountsFrom, adminGroupsFrom: adminGroupsFrom, withUncheckedGroups: withUncheckedGroups, ADMIN_INACTIVE_DAYS: ADMIN_INACTIVE_DAYS, mfaRegistrationResult: mfaRegistrationResult,
     PRIV_ROLE_ACTIVITY_EXCLUDE: PRIV_ROLE_ACTIVITY_EXCLUDE,
     constellationTheme: constellationTheme, constellationEdges: constellationEdges, constellationTableRows: constellationTableRows,
     fingerprintFromRows: fingerprintFromRows, remediationVelocityProjection: remediationVelocityProjection,

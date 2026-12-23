@@ -2176,7 +2176,8 @@ window.Graph = (function () {
       /* People only: not service principals or groups, and not the basic read-only/guest roles. */
       var adminMap = window.CheckpointLib.adminAccountsFrom(roleMembersByUser);
       var adminIds = Object.keys(adminMap);
-      if (!adminIds.length) {
+      var adminGroups = window.CheckpointLib.adminGroupsFrom(roleMembersByUser);
+      if (!adminIds.length && !adminGroups.length) {
         var noRoles = 'Could not read directory role members' + (roleReadError ? ': ' + roleReadError : '') + '.';
         set('admin-mailbox', 'manual', noRoles);
         set('admin-inactive', 'manual', noRoles);
@@ -2191,7 +2192,7 @@ window.Graph = (function () {
             } catch (e) { /* not a user (a service principal can hold a role), or not readable: leave plans null */ }
             adminRows.push({ id: adminIds[ai], name: adminMap[adminIds[ai]].name, roles: adminMap[adminIds[ai]].roles, plans: plans });
           }
-          var am = window.CheckpointLib.adminMailboxResult(adminRows);
+          var am = window.CheckpointLib.withUncheckedGroups(window.CheckpointLib.adminMailboxResult(adminRows), adminGroups);
           raw['admin-mailbox'] = { checked: am.checked, accounts: am.accounts };
           set('admin-mailbox', am.result, am.note);
         } catch (e) {
@@ -2202,7 +2203,7 @@ window.Graph = (function () {
         } else if (typeof activityUsers === 'undefined' || !Array.isArray(activityUsers)) {
           set('admin-inactive', 'review', 'Could not read per-account sign-in activity, so administrator sign-ins were not checked.');
         } else {
-          var ai2 = window.CheckpointLib.adminInactiveResult(activityUsers, adminMap, Date.now());
+          var ai2 = window.CheckpointLib.withUncheckedGroups(window.CheckpointLib.adminInactiveResult(activityUsers, adminMap, Date.now()), adminGroups);
           raw['admin-inactive'] = { checked: ai2.checked, accounts: ai2.accounts, days: window.CheckpointLib.ADMIN_INACTIVE_DAYS };
           set('admin-inactive', ai2.result, ai2.note);
         }
