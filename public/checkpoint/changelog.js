@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.302.0',
+    date: '2026-12-23',
+    entries: [
+      'The "Getting to 100%" panel on the Statement of Applicability now counts the same controls as the tiles under it. Before, it also counted controls the register hides, such as Essential Eight levels above your target, so the two disagreed. ISO 27001 is unchanged.',
+      'If a scan fails part way, the checks list now shows your last results again instead of staying as grey loading blocks, and a problem in the register steps after the scan can no longer stop the list from drawing.'
+    ]
+  },
+  {
     version: '1.298.0',
     date: '2026-12-23',
     entries: [

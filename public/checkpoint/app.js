@@ -15545,7 +15545,10 @@ function showModal(opts) {
   /* Annex A is the organisation's to deliver: one next step per
      control that is not finished, grouped, Checkpoint's own first. */
   function annexPlanFor(fw) {
-    return window.CheckpointLib.annexAPlan(S.controls || [], {
+    /* Only the controls this register shows: the same rows the tiles above count (1.302.0).
+       Hidden rows (an Essential Eight level above the target, a DISP level above the target)
+       are not part of the plan, so the panel and the tiles agree. */
+    return window.CheckpointLib.annexAPlan((S.controls || []).filter(function (c) { return c.fw !== fw || isControlVisible(c); }), {
       fw: fw, today: window.CheckpointLib.todayStr(),
       docs: (window._docs || S.documents || []).map(function (d) { return { tplId: d.tplId, status: docStatusOf(d) }; }),
       templates: (window.POLICY_TEMPLATES || []).filter(function (t) { return window.CheckpointLib.statementApplies(t, S.settings); }),
@@ -15581,7 +15584,7 @@ function showModal(opts) {
     var el = document.getElementById('soaAnnexPlan');
     if (!el) return;
     var copied = copiedEvidenceNotice(fw);
-    var app = (S.controls || []).filter(function (c) { return c.fw === fw && c.app; });
+    var app = frameworkAppRows(fw);
     var isIso = fw === 'iso27001' || fw === 'iso42001' || fw === 'iso27701';
     var name = isIso ? 'Annex A' : fwName(fw) + ' controls';
     var groups = window.CheckpointLib.annexAPlanGroups(annexPlanFor(fw));
@@ -22253,7 +22256,12 @@ function showModal(opts) {
           S.lastResults = out.results;
           S.lastNotes = out.notes;
           S.lastFacts = out.facts || null;
-        } catch (e) { warn(e); document.getElementById('gCap').textContent = 'Scan failed'; _scanBusy = false; return; }
+        } catch (e) {
+          warn(e); document.getElementById('gCap').textContent = 'Scan failed'; _scanBusy = false;
+          /* Put the last results back instead of leaving the loading blocks on screen (1.302.0). */
+          try { renderScanChecks(false); document.querySelectorAll('#checkList .check-row').forEach(function (r) { r.classList.add('show'); }); } catch (e2) { warn(e2); }
+          return;
+        }
         document.getElementById('gCap').textContent = 'Capturing evidence…';
         try { await captureAutoEvidence(out.raw, todayIso); } catch (e) { warn(e); }
         document.getElementById('gCap').textContent = 'Checking evidence folders…';
@@ -22268,14 +22276,17 @@ function showModal(opts) {
          this tenant's own Training register. Applied after the Graph
          checks in both live and demo mode so the two agree, and so the
          score picks it up before the scan is snapshotted below. */
-      applyTrainingCheckResult();
-      /* Same for backup, bcp, supplier and policy — computed from the
-         Calendar, Documents and Vendors registers. Must run here, before
-         the snapshot, or the stored scan would record graph.js's
-         'manual' placeholders and the assurance history would never see
-         these checks pass. */
-      applyRegisterCheckResults();
-      runClauseAutomation();
+      /* One failing step here must not leave the loading blocks on screen or the scan marked busy (1.302.0). */
+      try {
+        applyTrainingCheckResult();
+        /* Same for backup, bcp, supplier and policy — computed from the
+           Calendar, Documents and Vendors registers. Must run here, before
+           the snapshot, or the stored scan would record graph.js's
+           'manual' placeholders and the assurance history would never see
+           these checks pass. */
+        applyRegisterCheckResults();
+        runClauseAutomation();
+      } catch (eReg) { warn(eReg); }
 
       renderScanChecks(false);
       var rows2 = document.querySelectorAll('#checkList .check-row');
