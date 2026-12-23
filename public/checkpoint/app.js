@@ -3658,7 +3658,7 @@ function showModal(opts) {
     soc2sysdesc: function () {
       var p = soc2PackData(), st = S.settings || {}, org = orgProfileValue('orgLegalName') || 'The organisation';
       var start = st.soc2ObservationStart || '', today = window.CheckpointLib.todayStr();
-      var ctrls = (S.controls || []).filter(function (c) { return c.fw === 'soc2' && c.app; });
+      var ctrls = (S.controls || []).filter(function (c) { return c.fw === 'soc2' && c.app && isControlVisible(c); });
       var cats = {}; ctrls.forEach(function (c) { var k = (window.FRAMEWORKS.soc2.controls.find(function (x) { return x.code === c.id; }) || {}).cat || 'CC'; cats[k] = true; });
       var catName = { CC: 'Security (common criteria)', A: 'Availability', C: 'Confidentiality', PI: 'Processing integrity', P: 'Privacy' };
       var assets = S.assets || [];
@@ -13095,7 +13095,7 @@ function showModal(opts) {
   function soc2CategoriesInScope() {
     var v = S.settings && S.settings.soc2Categories;
     if (v === undefined || v === null) return ['A', 'C', 'PI', 'P'];
-    return String(v).split(',').filter(Boolean);
+    return String(v).split(',').filter(function (k) { return SOC2_OPTIONAL.some(function (o) { return o[0] === k; }); });
   }
   function frameworkVisibleRows(fw) {
     return S.controls.filter(function (c) { return c.fw === fw && isControlVisible(c); });
@@ -33263,7 +33263,7 @@ function showModal(opts) {
       if (!el || !SOC2_OPTIONAL.some(function (o) { return o[0] === cat; })) return;
       var prev = soc2CategoriesInScope();
       var next = SOC2_OPTIONAL.map(function (o) { return o[0]; }).filter(function (k) { return k === cat ? el.checked : prev.indexOf(k) !== -1; });
-      S.settings.soc2Categories = next.join(',');
+      S.settings.soc2Categories = next.length ? next.join(',') : 'none'; /* 'none' = Security only; an empty value reads back as missing, which means all four */
       try { await Store.setSetting('soc2Categories', S.settings.soc2Categories); } catch (e) { warn(e); }
       audit('Setting changed', 'Setting', 'soc2Categories', prev.join(','), S.settings.soc2Categories);
       toast('SOC 2 scope: Security' + next.map(function (k) { return ', ' + SOC2_OPTIONAL.find(function (o) { return o[0] === k; })[1]; }).join(''));
