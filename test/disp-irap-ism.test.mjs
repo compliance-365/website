@@ -54,7 +54,8 @@ describe('opt-in, not seeded by default', () => {
     assert.equal(window.DEFAULT_SETTINGS ? window.DEFAULT_SETTINGS.dispIrapIsm : 'off', 'off');
   });
   test('they show on the SoA only when the switch is on', () => {
-    assert.match(app, /c\.id\.indexOf\('DISP-ISM-'\) === 0\) \{\s*return \(\(S\.settings && S\.settings\.dispIrapIsm\) \|\| 'off'\) === 'protected';/);
+    /* 1.302.0: still off unless 'protected'; a withdrawn row is then shown only while it holds recorded work. */
+    assert.match(app, /c\.id\.indexOf\('DISP-ISM-'\) === 0\) \{\s*if \(\(\(S\.settings && S\.settings\.dispIrapIsm\) \|\| 'off'\) !== 'protected'\) return false;/);
     assert.match(app, /setDispIrapIsm: async function/);
     assert.match(read('public/checkpoint/index.html'), /id="dispIrapIsmRow"/);
   });

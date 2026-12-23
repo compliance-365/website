@@ -1,0 +1,38 @@
+name: Cross-browser smoke
+
+# Opens the Checkpoint demo in Firefox and WebKit (the engine behind
+# Safari) and visits every screen. It reports problems but does not
+# block merges: it is advisory until it has proved stable. To make it
+# block, add "Cross-browser smoke" checks to the main branch ruleset.
+on:
+  pull_request:
+    paths:
+      - 'public/checkpoint/**'
+      - 'scripts/cross-browser-smoke.mjs'
+      - '.github/workflows/cross-browser.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install ${{ matrix.browser }}
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Smoke test
+        run: node scripts/cross-browser-smoke.mjs
+        env:
+          BROWSER: ${{ matrix.browser }}

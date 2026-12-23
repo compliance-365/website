@@ -1023,9 +1023,9 @@
      will not parse is never counted as stale. */
   function alertTriageResult(alerts, triageDays, nowMs) {
     var list = (alerts || []).filter(function (a) {
-      return a && (a.status === 'newAlert' || a.status === 'inProgress');
+      return a && (a.status === 'new' || a.status === 'newAlert' || a.status === 'inProgress');
     });
-    var highNew = list.filter(function (a) { return a.severity === 'high' && a.status === 'newAlert'; });
+    var highNew = list.filter(function (a) { return a.severity === 'high' && (a.status === 'new' || a.status === 'newAlert'); });
     var staleMs = (typeof triageDays === 'number' && triageDays >= 0 ? triageDays : 5) * 86400000;
     var stale = highNew.filter(function (a) {
       var created = Date.parse(a.createdDateTime || '');
@@ -12165,7 +12165,7 @@
     } else if (kind === 'assets') {
       live = (rows || []).filter(function (a) { return a && a.status !== 'Retired' && a.status !== 'Missing' && a.status !== ASSET_NOT_IN_SCOPE; });
       add('noOwner', live.filter(noOwner), '1 asset without an owner', 'assets without an owner');
-      add('noClass', live.filter(function (a) { return !a.classification; }), '1 asset not classified', 'assets not classified');
+      add('noClass', live.filter(function (a) { return !a.classification; }), '1 asset with no classification', 'assets with no classification');
       add('notFound', live.filter(function (a) { return a.status === 'Not found in last sync'; }), '1 asset not found in the last sync', 'assets not found in the last sync');
       add('retiredGaps', (rows || []).filter(function (a) { return a && a.status === 'Retired' && retirementGaps(a).length; }), '1 retired asset with an incomplete disposal record', 'retired assets with incomplete disposal records');
     } else if (kind === 'legal') {
@@ -13945,6 +13945,7 @@
     var live = (assets || []).filter(function (a) { return a && a.status !== 'Retired' && a.status !== ASSET_NOT_IN_SCOPE; });
     var noOwner = live.filter(function (a) { return !String(a.owner || '').trim(); });
     var unclassified = live.filter(function (a) { return (a.type === 'Information' || a.type === 'Information location') && !a.classification; });
+    var unclassifiedAll = live.filter(function (a) { return !a.classification; });
     var info = live.filter(function (a) { return a.type === 'Information'; });
     var missing = live.filter(function (a) { return a.status === 'Not found in last sync'; });
     var days = typeof reviewDays === 'number' ? reviewDays : 365;
@@ -13955,7 +13956,7 @@
     var byType = {};
     live.forEach(function (a) { byType[a.type || 'Other'] = (byType[a.type || 'Other'] || 0) + 1; });
     return {
-      total: live.length, information: info.length, noOwner: noOwner.length, unclassified: unclassified.length,
+      total: live.length, information: info.length, noOwner: noOwner.length, unclassified: unclassified.length, unclassifiedAll: unclassifiedAll.length,
       missing: missing.length, unreviewed: stale.length, byType: byType,
       retired: (assets || []).filter(function (a) { return a && a.status === 'Retired'; }).length,
       notInScope: (assets || []).filter(function (a) { return a && a.status === ASSET_NOT_IN_SCOPE; }).length,
@@ -14159,6 +14160,13 @@
      specific reason, link the control to a risk or a requirement.
      ctx = { risks:[{id,title,controls,status}], obligations:[{id,title,controls,applies}],
              checkLabelsByControl: { code: [label] } } */
+  /* Where a non-ISO framework's control comes from, for the baseline
+     reason on the SoA. ISO 27001 keeps its own wording above. */
+  var SOA_BASELINE_SOURCE = {
+    essential8: 'the Essential Eight maturity model', soc2: 'the SOC 2 criteria', is18: 'the Queensland Government IS18 policy',
+    dispirap: 'the Information Security Manual (ISM)', rffr: 'the ISM controls in the RFFR statement of applicability',
+    nistcsf: 'the NIST Cybersecurity Framework', cps234: 'APRA CPS 234', privacyact: 'the Privacy Act 1988 and the Australian Privacy Principles'
+  };
   function soaInclusionReasons(control, ctx) {
     ctx = ctx || {};
     if (!control || !control.app) return [];
@@ -14183,6 +14191,9 @@
         out.push('Included for the organisation’s PII role: add the reason it applies (the processing it relates to, or the privacy obligation it meets)');
       } else if (control.fw === 'iso42001') {
         out.push('Baseline: adopted as part of the AI management system (ISO/IEC 42001 Annex A) — no specific risk or requirement recorded yet');
+      } else if (control.fw && SOA_BASELINE_SOURCE[control.fw]) {
+        /* Not an ISO/IEC 27002 control: name the framework it comes from. */
+        out.push('Baseline: adopted as part of ' + SOA_BASELINE_SOURCE[control.fw] + ' — no specific risk or requirement recorded yet');
       } else {
         out.push('Baseline: adopted as good practice (ISO/IEC 27002) — no specific risk or requirement recorded yet');
       }
@@ -16504,7 +16515,7 @@
     var scopeGaps = is27 && scopeOk ? pimsScopeGaps(d.scopeStatement, d.piiRole) : [];
     if (!scopeOk) s1.push('the ' + mgmt + ' scope statement (scope & context questionnaire)');
     else if (scopeGaps.length) s1.push('a scope statement that states ' + scopeGaps.join(' and '));
-    check(1, mgmt + ' scope statement written', scopeOk && !scopeGaps.length, !scopeOk ? 'Answer the scope & context questionnaire' : scopeGaps.length ? 'It does not yet state ' + scopeGaps.join(' or ') : '', { action: 'App.orgProfileWizard', label: 'Answer it' });
+    check(1, mgmt + ' scope statement written', scopeOk && !scopeGaps.length, !scopeOk ? 'Answer the scope & context questionnaire' : scopeGaps.length ? 'It does not yet state ' + scopeGaps.join(' or ') : ((d.md || []).some(function (m) { return m.ref === '4.3' && m.status !== 'done'; }) ? 'Your answers are in. The ' + mgmt + ' scope document that records them is still to be generated and approved, and is listed below under mandatory documented information.' : ''), { action: 'App.orgProfileWizard', label: 'Answer it' });
     var docRows = (d.md || []).filter(function (m) { return /^\d/.test(m.ref) && m.status !== 'done'; });
     if (docRows.length) s1.push(docRows.length + ' Stage 1 checklist item(s): ' + docRows.map(function (m) { return m.ref + ' ' + m.item; }).join('; '));
     if ((d.md || []).length) check(1, 'Mandatory documented information in place', !docRows.length, docRows.length ? docRows.length + ' missing: ' + docRows.slice(0, 3).map(function (m) { return m.ref + ' ' + m.item; }).join('; ') + (docRows.length > 3 ? ' and more' : '') : '', { action: 'App.go', id: 'documents', label: 'Open documents' });
@@ -19888,6 +19899,44 @@
     }
     return mine;
   }
+  /* Which controls of a framework that has no document templates of its own
+     a generated document speaks to. Those frameworks (SOC 2, NIST CSF, IS18)
+     ship no templates; they reuse the ISO 27001 set, whose templates list
+     ISO 27001 Annex A codes. The link is read from the cross-references the
+     two registers already carry, either way round: the framework control
+     names the Annex A control ("ISO27001 A.5.1") or the Annex A control
+     names the framework control ("SOC2 CC1.1"). Pure; the caller decides
+     what to do with the answer (it only ever links evidence and moves a
+     control from Not started to In progress, never to Implemented). */
+  var CROSS_MAP_PREFIX = { soc2: 'SOC2', nistcsf: 'NIST', is18: 'IS18' };
+  function parseMapRefs(map) {
+    var out = {}, cur = '';
+    String(map || '').split(/\s*\u00b7\s*/).forEach(function (tok) {
+      tok = tok.trim(); if (!tok) return;
+      var m = /^([A-Za-z0-9]+)\s+(\S.*)$/.exec(tok);
+      if (m && /^(ISO27001|ISO27701|ISO42001|SOC2|NIST|IS18|DISP|E8)$/.test(m[1])) { cur = m[1]; tok = m[2]; }
+      if (cur) (out[cur] = out[cur] || []).push(tok);
+    });
+    return out;
+  }
+  function crossMappedControls(templateCodes, registries, fws) {
+    var want = {}; (templateCodes || []).forEach(function (c) { want[c] = true; });
+    var iso = ((registries || {}).iso27001 || {}).controls || [];
+    var found = [], seen = {};
+    (fws || []).forEach(function (fw) {
+      var prefix = CROSS_MAP_PREFIX[fw];
+      var ctrls = ((registries || {})[fw] || {}).controls || [];
+      ctrls.forEach(function (c) {
+        var hit = (parseMapRefs(c.map).ISO27001 || []).some(function (x) { return want[x]; });
+        if (!hit && prefix) {
+          hit = iso.some(function (a) { return want[a.code] && (parseMapRefs(a.map)[prefix] || []).indexOf(c.code) !== -1; });
+        }
+        if (hit && !seen[fw + '|' + c.code]) { seen[fw + '|' + c.code] = true; found.push({ fw: fw, code: c.code }); }
+      });
+    });
+    return found;
+  }
+
   return {
     normaliseDateInput: normaliseDateInput,
     MONITOR_SETUP_ROLES: MONITOR_SETUP_ROLES, MONITOR_REGIONS: MONITOR_REGIONS, monitorAppName: monitorAppName, monitorAppNameOk: monitorAppNameOk, monitorPackageUrl: monitorPackageUrl, monitorDeployParameters: monitorDeployParameters, monitorRolesToAssign: monitorRolesToAssign,
@@ -20029,6 +20078,7 @@
     todayInZone: todayInZone,
     refIdRaceLost: refIdRaceLost,
     normFieldValue: normFieldValue, fieldConflicts: fieldConflicts, UNLOGGED_FIELDS: UNLOGGED_FIELDS, unloggedFieldChanges: unloggedFieldChanges,
-    scanEvidenceGroups: scanEvidenceGroups, suggestionBasis: suggestionBasis
+    scanEvidenceGroups: scanEvidenceGroups, suggestionBasis: suggestionBasis,
+    parseMapRefs: parseMapRefs, crossMappedControls: crossMappedControls
   };
 });
