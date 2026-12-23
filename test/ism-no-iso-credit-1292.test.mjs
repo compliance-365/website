@@ -59,19 +59,19 @@ describe('a scan result recorded against an ISO control does not land on an ISM 
   });
 });
 
-describe('the Frameworks page gives no head start towards an ISM module', () => {
-  const sources = [{ app: true, st: 'Implemented', mapsTo: 'ISO27001 A.8.2' }, { app: true, st: 'Implemented', mapsTo: 'DISP.4 · DISP.23' }];
-  const items = [
-    { fw: 'dispirap', name: 'DISP', tag: '', on: false, rows: [], total: 34 },
-    { fw: 'rffr', name: 'RFFR', tag: '', on: false, rows: [], total: 996 },
-    { fw: 'soc2', name: 'SOC 2', tag: '', on: false, rows: [], total: 10 }
-  ];
-  const p = Lib.frameworkPortfolio(items, sources);
-  test('DISP/IRAP and RFFR show none', () => {
-    for (const fw of ['dispirap', 'rffr']) {
-      const t = p.tiles.find((x) => x.fw === fw);
-      assert.equal(t.covered, 0);
-      assert.equal(t.headStart, 0);
-    }
+describe('the Frameworks page gives no head start towards an ISM control, but keeps it for the rest', () => {
+  const sources = [{ app: true, st: 'Implemented', mapsTo: 'DISP.4' }, { app: true, st: 'Implemented', mapsTo: 'DISP.23 · DISP.17' }];
+  const items = [{ fw: 'dispirap', name: 'DISP', tag: '', on: false, rows: [], total: 34 }];
+  const t = Lib.frameworkPortfolio(items, sources).tiles[0];
+  test('DISP membership rows still count, the DISP rows that restate an ISM control do not', () => {
+    assert.equal(t.covered, 1);
+    assert.equal(t.linked, 1);
+  });
+  test('RFFR deed rows and ISO 27001 Annex A for RFFR are untouched by this rule', () => {
+    assert.equal(Lib.crossFrameworkStatusSuggestions({ fw: 'iso27001', id: 'A.6.1', app: true, st: 'Implemented', evidenceUrl: 'u', map: '' }, { controls: [], entitlements: {} }).length, 0);
+    const deed = { fw: 'rffr', id: 'RFFR-D1', app: true, st: 'Not started', map: 'ISO27001 A.6.1' };
+    const isoRow = { fw: 'iso27001', id: 'A.6.1', app: true, st: 'Implemented', evidenceUrl: 'u', map: '' };
+    const r = Lib.sharedEvidenceClosure(isoRow, { controls: [isoRow, deed], entitlements: { iso27001: true, rffr: true } }).map((c) => c.id);
+    assert.ok(r.includes('RFFR-D1'), 'program deed rows still share ISO 27001 evidence');
   });
 });

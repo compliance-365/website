@@ -3942,7 +3942,6 @@
     if (/^ISM-\d+$/.test(t) || /^DISP-ISM-\d+$/.test(t)) return true;
     return fw === 'dispirap' && ISM_WORDED_CODES[t] === 1;
   }
-  var ISM_MODULES = ['dispirap', 'rffr'];
   /* ISO 27701 Tables A.1 (PII controllers) and A.2 (PII processors) are
      privacy process controls: records of processing, consent, requests,
      disclosures, transfers. They map to ISO 27001 controls as related
@@ -11826,6 +11825,7 @@
     (sources || []).forEach(function (c) {
       if (!c || !c.app) return;
       parseMapTokens(c.mapsTo).forEach(function (t) {
+        if (isIsmControl(t.fw, t.code)) return; /* an ISM control gets no head start from another framework */
         (mapped[t.fw] = mapped[t.fw] || {})[t.code] = true;
         if (c.st === 'Implemented') (hit[t.fw] = hit[t.fw] || {})[t.code] = true;
       });
@@ -11840,9 +11840,8 @@
           pct: pct, pctProgress: app.length ? Math.round(prog / app.length * 100) : 0 };
       }
       var total = it.total || 0;
-      var ismModule = ISM_MODULES.indexOf(it.fw) !== -1;
-      var covered = ismModule ? 0 : Object.keys(hit[it.fw] || {}).length;
-      var linked = ismModule ? 0 : Object.keys(mapped[it.fw] || {}).length;
+      var covered = Object.keys(hit[it.fw] || {}).length;
+      var linked = Object.keys(mapped[it.fw] || {}).length;
       if (total) { covered = Math.min(covered, total); linked = Math.min(linked, total); }
       return { fw: it.fw, name: it.name, tag: it.tag || '', on: false, total: total, covered: covered, linked: linked,
         headStart: total ? Math.round(covered / total * 100) : null };
