@@ -51,7 +51,7 @@ const faqSchema = {
       "name": "How long does Essential Eight ML2 take?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "12-16 weeks for most Australian mid-market organisations on Microsoft 365 E5. This is significantly shorter than the 6-month timelines many consultancies quote, because 80-85% of ML2 is achievable through M365 native tooling — the work is configuration uplift, not greenfield deployment."
+        "text": "12-16 weeks for most Australian mid-market organisations on Microsoft 365 E5. This is significantly shorter than the 6-month timelines many consultancies quote, because much of ML2 can be configured with M365 native tooling — the work is configuration uplift, not greenfield deployment."
       }
     },
     {
@@ -67,7 +67,7 @@ const faqSchema = {
       "name": "Do we need to buy new tools for the Essential Eight?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "For M365 E5 organisations, approximately 80-85% of ML2 is achievable with native tooling. The one exception is usually Regular Backups — ASD does not name a tool, but Microsoft 365 does not include a backup service, so you need Microsoft 365 Backup or a third-party product (Veeam, AvePoint, HYCU, Keepit). For E3 environments, additional licensing may be needed."
+        "text": "For M365 E5 organisations, many of the ML2 technical controls can be configured with native tooling. The one exception is usually Regular Backups — ASD does not name a tool, but Microsoft 365 does not include a backup service, so you need Microsoft 365 Backup or a third-party product (Veeam, AvePoint, HYCU, Keepit). For E3 environments, additional licensing may be needed."
       }
     },
     {
@@ -564,7 +564,7 @@ const breadcrumbSchema = {
       <p style="font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;color:var(--accent-ink);margin:0 0 .75rem;">Section 7</p>
       <h2>How to achieve ML2 in practice</h2>
       <p class="muted" style="max-width:760px;margin-bottom:3rem;">
-        The pathway from current state to evidenced ML2 follows a consistent four-phase structure. For organisations on Microsoft 365 E5, the 12-16 week timeline below is achievable — 80-85% of ML2 is deliverable through M365 native tooling and requires configuration uplift, not greenfield tooling deployment.
+        The pathway from current state to evidenced ML2 follows a consistent four-phase structure. For organisations on Microsoft 365 E5, the 12-16 week timeline below is achievable — much of ML2 is deliverable through M365 native tooling and requires configuration uplift, not greenfield tooling deployment.
       </p>
 
       <div class="grid-4" style="margin-top:2rem;">
@@ -599,7 +599,7 @@ const breadcrumbSchema = {
 
       <div class="card" style="margin-top:3rem;border-left:4px solid #BE4A1E;">
         <h3>Important caveats on the 12-16 week timeline</h3>
-        <p class="muted">The 12-16 week timeline assumes a Microsoft 365 E5 (or E3 + Security add-on) environment with modern management (Intune MDM enrolled devices). E5 provides Defender for Endpoint, Defender for Office 365, Entra ID P2 (for PIM), and Defender Vulnerability Management — the tooling that delivers 80-85% of ML2 natively.</p>
+        <p class="muted">The 12-16 week timeline assumes a Microsoft 365 E5 (or E3 + Security add-on) environment with modern management (Intune MDM enrolled devices). E5 provides Defender for Endpoint, Defender for Office 365, Entra ID P2 (for PIM), and Defender Vulnerability Management — the tooling that delivers much of ML2 natively.</p>
         <p class="muted" style="margin-top:0.75rem;">Organisations on M365 E3 without the Security add-on will require additional licensing (Entra ID P2 is required for PIM; Defender for Endpoint P2 is required for vulnerability management). Legacy on-premises environments, hybrid configurations with significant on-premises Active Directory, and environments with large numbers of unmanaged or non-Windows devices will take longer.</p>
         <p class="muted" style="margin-top:0.75rem;">The Regular Backups control (Control 8) usually needs a separate Microsoft 365 backup service, such as Microsoft 365 Backup, Veeam Backup for Microsoft 365, AvePoint Cloud Backup, HYCU or Keepit, and procurement, deployment, and initial backup completion add 2-4 weeks that cannot be compressed. Start the backup tooling procurement in Phase 1, not Phase 3.</p>
       </div>
@@ -712,7 +712,7 @@ const breadcrumbSchema = {
 
         <div class="card">
           <h3>How long does Essential Eight ML2 take?</h3>
-          <p class="muted small">12-16 weeks for most Australian mid-market organisations on Microsoft 365 E5. This is significantly shorter than the 6-month timelines many consultancies quote, because 80-85% of ML2 is achievable through M365 native tooling — the work is configuration uplift, not greenfield deployment. E3 environments without the Security add-on, significant on-premises legacy infrastructure, or large numbers of unmanaged devices will take longer. The Regular Backups control (usually needing a separate backup service) should begin procurement in week one.</p>
+          <p class="muted small">12-16 weeks for most Australian mid-market organisations on Microsoft 365 E5. This is significantly shorter than the 6-month timelines many consultancies quote, because much of ML2 can be configured with M365 native tooling — the work is configuration uplift, not greenfield deployment. E3 environments without the Security add-on, significant on-premises legacy infrastructure, or large numbers of unmanaged devices will take longer. The Regular Backups control (usually needing a separate backup service) should begin procurement in week one.</p>
         </div>
 
         <div class="card">
@@ -722,7 +722,7 @@ const breadcrumbSchema = {
 
         <div class="card">
           <h3>Do we need to buy new tools for the Essential Eight?</h3>
-          <p class="muted small">For M365 E5 organisations, approximately 80-85% of ML2 is achievable with tools you already have — Intune, Entra ID P2 (PIM), Defender for Endpoint (Vulnerability Management), Defender for Office 365, and Conditional Access. The one control that usually needs a separate service is Regular Backups. Microsoft 365 does not include a backup service, and ASD does not name a tool. The model requires backups to be synchronised to a common point in time, held securely, tested by restoring them, and protected from other accounts, and a backup service (Microsoft 365 Backup or a third-party platform such as Veeam, AvePoint, HYCU or Keepit) is the usual way to meet that. For E3 environments, Entra ID P2 and Defender for Endpoint P2 licensing may be required.</p>
+          <p class="muted small">For M365 E5 organisations, many of the ML2 technical controls can be configured with tools you already have — Intune, Entra ID P2 (PIM), Defender for Endpoint (Vulnerability Management), Defender for Office 365, and Conditional Access. The one control that usually needs a separate service is Regular Backups. Microsoft 365 does not include a backup service, and ASD does not name a tool. The model requires backups to be synchronised to a common point in time, held securely, tested by restoring them, and protected from other accounts, and a backup service (Microsoft 365 Backup or a third-party platform such as Veeam, AvePoint, HYCU or Keepit) is the usual way to meet that. For E3 environments, Entra ID P2 and Defender for Endpoint P2 licensing may be required.</p>
         </div>
 
         <div class="card">

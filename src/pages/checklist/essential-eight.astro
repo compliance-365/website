@@ -120,7 +120,7 @@ const QUESTIONS = [
     id: 'ma-except',
     group: 'macros',
     eff:'quick', own:'Security lead', label: 'A formal exception process exists for business-critical macros — exceptions are time-bound, approved and logged.',
-    hint: 'Exceptions to macro controls should be rare, formally approved and periodically reviewed.',
+    hint: 'Good practice rather than an ASD requirement. Exceptions to macro controls should be rare, formally approved and periodically reviewed.',
     examples: [
       'A documented exception request and approval workflow.',
       'Time-bound exceptions with defined expiry and automatic review.',
@@ -168,7 +168,7 @@ const QUESTIONS = [
     id: 'ad-jit',
     group: 'admin',
     eff:'programme', own:'IT lead', label: 'Privileged access uses just-in-time (JIT) or just-enough-access (JEA) patterns — standing admin rights are minimised.',
-    hint: 'Limiting standing administrative access reduces the blast radius of credential compromise.',
+    hint: 'Just-in-time administration is an ASD requirement at Maturity Level 3 and good practice below that. Limiting standing administrative access reduces the blast radius of credential compromise.',
     examples: [
       'Azure AD Privileged Identity Management (PIM) or equivalent for just-in-time admin access.',
       'Permanent admin rights removed from standard accounts where feasible.',
@@ -284,7 +284,7 @@ const QUESTIONS = [
     id: 'bk-immut',
     group: 'backups',
     eff:'some', own:'IT lead', label: 'Backups include immutable or tamper-evident copies — air-gapped or object-locked — with separation of duties.',
-    hint: 'Immutable backups protect against ransomware and insider threats modifying or deleting backup data.',
+    hint: 'Good practice rather than an ASD requirement (the model does not use the word immutable). ASD does require that accounts cannot modify or delete backups. Immutable copies protect against ransomware and insiders changing backup data.',
     examples: [
       'Immutable or object-locked backup copies configured in cloud or tape storage.',
       'Separation of duties between backup administrators and system administrators.',

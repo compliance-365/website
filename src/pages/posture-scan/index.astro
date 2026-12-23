@@ -715,7 +715,7 @@ const FRAMEWORKS = {
 /* weight: 1=low 2=medium 3=high risk impact
    effort: quick=<1 day, moderate=1 week, project=weeks
    portal: exact Azure/M365 nav path
-   ml: E8 maturity level if passing (estimated)
+   ml: E8 maturity level this check gathers evidence toward (a person confirms the level)
    service: relative URL to relevant Compliance365 service page */
 const CONTROLS = [
   { id:"mfa", title:"Multi-factor authentication enforced", method:"automated", evaluator:"mfa",
@@ -977,19 +977,6 @@ window.psToggleQuickWins = () => {
   render();
 };
 
-/* ── ML estimate for E8 ── */
-const ML_MAP = {
-  mfa:       { pass:"ML2", partial:"ML1", fail:"<ML1" },
-  "admin-priv":{ pass:"ML2", partial:"ML1", fail:"<ML1" },
-  "patch-os":  { pass:"ML2", partial:"ML1", fail:"<ML1" },
-  "patch-apps":{ pass:"ML2", partial:"ML1", fail:"<ML1" },
-  "app-control":{ pass:"ML2", partial:"ML1", fail:"<ML1" },
-  "office-macros":{ pass:"ML2", partial:"ML1", fail:"<ML1" },
-  "app-hardening":{ pass:"ML2", partial:"ML1", fail:"<ML1" },
-  backups:     { pass:"ML2", partial:"ML1", fail:"<ML1" },
-};
-function getML(id, status) { return ML_MAP[id]?.[status] || null; }
-
 /* ── trend ── */
 function loadPrev() {
   try { return JSON.parse(sessionStorage.getItem("ps_prev_scores")); } catch { return null; }
@@ -1091,7 +1078,7 @@ function render() {
     const statusClass = {pass:"ps-badge-pass",partial:"ps-badge-partial",fail:"ps-badge-fail",attest:"ps-badge-attest"}[row.status]||"ps-badge-attest";
     const effortClass = {quick:"ps-effort-quick",moderate:"ps-effort-moderate",project:"ps-effort-project"}[row.effort]||"ps-effort-moderate";
     const effortLabel = {quick:"Quick win",moderate:"Moderate",project:"Project"}[row.effort]||"";
-    const mlTag = row.frameworks.e8 && row.ml ? `<span class="ps-ml-badge">${getML(row.id,row.status)||row.ml}</span>` : "";
+    const mlTag = row.frameworks.e8 && row.ml ? `<span class="ps-ml-badge">${row.status==="pass"?"Evidence toward "+row.ml:row.status==="partial"?"Partial evidence":row.status==="fail"?"Gap against "+row.ml:row.ml}</span>` : "";
     const isGap = row.status === "fail" || row.status === "partial";
     const serviceCtaHtml = isGap && row.service
       ? `<a href="${row.service}" target="_blank" rel="noopener" class="ps-detail-service-cta">
