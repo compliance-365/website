@@ -88,6 +88,12 @@ test('calendar invites: one event per meeting, each person only their own interv
   mine.split('\r\n').forEach((l) => assert.ok(l.length <= 75, 'folded'));
 });
 
+test('calendar invites: semicolons, commas and backslashes in the text are escaped', () => {
+  const ics = Lib.auditInterviewIcs(plan, { id: 'AUD-3', scope: 'Clauses 4-10; Annex A, risk-sampled' }).replace(/\r\n /g, '');
+  assert.match(ics, /Clauses 4-10\\; Annex A\\, risk-sampled/, 'a semicolon is written as backslash-semicolon');
+  assert.doesNotMatch(ics, /[^\\]; Annex A/, 'no bare semicolon left in the text');
+});
+
 test('closing summary: conclusion, findings worst first with owner and due date, what worked, next steps', () => {
   const lines = [
     { key: 'control|A.8.5', kind: 'control', id: 'A.8.5', title: 'Auth' }, { key: 'control|A.8.9', kind: 'control', id: 'A.8.9', title: 'Config' },

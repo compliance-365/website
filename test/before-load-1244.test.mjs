@@ -72,7 +72,7 @@ describe('the store fits action titles before saving', () => {
 
 describe('the shared entry points wait for the registers', () => {
   test('renderView and renderAll draw nothing while S is null', () => {
-    assert.match(app, /function renderView\(v\) \{[\s\S]{0,200}?if \(!S\) return;\s*var fn = VIEW_RENDERERS\[v\];/);
+    assert.match(app, /function renderView\(v\) \{[\s\S]{0,200}?if \(!S\) return;\s*var fn = Object\.prototype\.hasOwnProperty\.call\(VIEW_RENDERERS, v\) \? VIEW_RENDERERS\[v\] : null;/);
     assert.match(app, /function renderAll\(\) \{ if \(!S\) return;/);
   });
   test('error reports say whether the data had loaded', () => {
