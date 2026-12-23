@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.300.0',
+    date: '2026-12-23',
+    entries: [
+      'Calendar invites for audit interviews now handle semicolons in the audit scope and notes correctly. Before, a semicolon could make the text show oddly in some calendar apps.',
+      'Small tidy-ups behind the scenes: screen names and audit line lookups are checked more strictly. Nothing changes on screen.'
+    ]
+  },
+  {
     version: '1.294.0',
     date: '2026-12-23',
     entries: [

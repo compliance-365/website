@@ -18412,7 +18412,7 @@
      limits it to one person's interview plus the opening and closing. */
   function auditInterviewIcs(plan, meta, who) {
     var m = meta || {};
-    var esc = function (s) { return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); };
+    var esc = function (s) { return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); };
     var dt = function (d, hm) { return d.replace(/-/g, '') + 'T' + hm.replace(':', '') + '00'; };
     var fold = function (line) { var out = []; while (line.length > 74) { out.push(line.slice(0, 74)); line = ' ' + line.slice(74); } out.push(line); return out.join('\r\n'); };
     var slots = (plan.slots || []).filter(function (s) { return s.kind !== 'break' && s.kind !== 'prep' && (!who || s.kind !== 'interview' || s.who === who); });
