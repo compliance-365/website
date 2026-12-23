@@ -447,7 +447,7 @@ async function resolveManySubscriptions(subscriptionIds) {
 /* A module with no key of its own uses another module's key (ASD
    Essentials uses the Essential Eight's). Same table as lib.js's
    MODULE_KEY_FALLBACK; test/asd-essentials.test.mjs keeps them in step. */
-const MODULE_KEY_FALLBACK = { asdessentials: 'essential8' };
+const MODULE_KEY_FALLBACK = { asdessentials: 'essential8', outsideview: 'ai' };
 const moduleKeyFor = (all, f) => all[f] || (MODULE_KEY_FALLBACK[f] ? all[MODULE_KEY_FALLBACK[f]] : undefined);
 async function buildSignedActivation(tenantId, purchase) {
   const privJwk = JSON.parse(process.env.ENTITLEMENT_PRIVATE_KEY_JWK);

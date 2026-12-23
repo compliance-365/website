@@ -174,7 +174,7 @@ describe('sold in place of the Essential Eight', () => {
     assert.match(read('../lambda/provision.js'), /'pri_01kyvvedm0at83vabz57dax7q4': \{ moduleId: 'asdessentials', tier: 'micro' \}/);
     assert.match(read('../lambda/webhook.js'), /'pri_01kyvvjpbzmm31ypek8gxgcw0s': 'asdessentials'/);
     assert.match(read('../lambda/sign.js'), /VALID_FRAMEWORKS = \[[^\]]*'asdessentials'/);
-    assert.match(read('../tools/issue-entitlement.mjs'), /const ADDON_MODULES = \['ai', 'asdessentials'\];/);
+    assert.match(read('../tools/issue-entitlement.mjs'), /const ADDON_MODULES = \['ai', 'asdessentials', 'outsideview'\];/);
   });
   test('the pack merges into the rating model, not SoA rows', () => {
     assert.match(app, /if \(moduleId === 'asdessentials'\) \{\s*window\.ASD_ESSENTIALS = \(content\.extra \|\| \{\}\)\.essentials/);
@@ -212,10 +212,10 @@ describe('uses the Essential Eight key until it has its own', () => {
   test('the Lambdas carry the same fallback table and use it', () => {
     for (const f of ['../lambda/sign.js', '../lambda/provision.js', '../lambda/marketplace-fulfillment.js']) {
       const src = read(f);
-      assert.match(src, /const MODULE_KEY_FALLBACK = \{ asdessentials: 'essential8' \};/, f);
+      assert.match(src, /const MODULE_KEY_FALLBACK = \{ asdessentials: 'essential8', outsideview: 'ai' \};/, f);
       assert.match(src, /moduleKeyFor\(moduleKeysAll, f\)/, f);
     }
-    assert.deepEqual(L.MODULE_KEY_FALLBACK, { asdessentials: 'essential8' });
+    assert.deepEqual(L.MODULE_KEY_FALLBACK, { asdessentials: 'essential8', outsideview: 'ai' });
   });
   test('the build encrypts the pack with the Essential Eight key, and it decrypts', { skip: pack ? false : 'checkpoint-content is not checked out' }, async () => {
     const { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, readFileSync: rf } = await import('node:fs');

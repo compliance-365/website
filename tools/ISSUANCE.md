@@ -713,3 +713,24 @@ this console's own `AuditLog`, same as every other mutation here.
 `RolesConfiguredAt` is reconciled onto already-provisioned tenants via
 `PARTNER_COLUMN_RECONCILE`, same self-heal mechanism as `Headcount`/
 `Locations`/`ScopeNotes`.
+
+## Outside view add-on (`outsideview`, from Checkpoint 1.303.0)
+
+A purchasable add-on like `ai`: no controls, granted by listing `outsideview` in the
+activation's frameworks and proven by a small content pack (`checkpoint-content/outsideview.json`).
+
+**It has no key of its own.** Like ASD Essentials, it uses another module's key
+(`MODULE_KEY_FALLBACK` in `lib.js` and each Lambda: `outsideview` uses the `ai` key). So the
+existing `MODULE_KEYS_JSON` (GitHub secret and Lambdas) is not touched, nothing is regenerated,
+and no existing activation or pack is affected. The pack holds nothing secret; the licence is the
+signed `frameworks` list.
+
+To grant it, issue an activation that lists every framework the tenant already holds plus
+`outsideview` (see the licence panel on the tenant's Frameworks page for its current list):
+
+    node tools/issue-entitlement.mjs issue --tenant <tenant> --frameworks <current list>,outsideview \
+      --expiry <date> --key <your private key file> --module-keys tools/module-keys.json --out <file>.json
+
+Keep the old activation file until the new one is applied and checked. Applying the new file on the
+Frameworks page replaces the old one; applying the old file again takes the add-on away. The owner
+console can issue it too once `lambda/sign.js` is redeployed (it carries the same fallback).
