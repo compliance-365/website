@@ -1023,9 +1023,9 @@
      will not parse is never counted as stale. */
   function alertTriageResult(alerts, triageDays, nowMs) {
     var list = (alerts || []).filter(function (a) {
-      return a && (a.status === 'newAlert' || a.status === 'inProgress');
+      return a && (a.status === 'new' || a.status === 'newAlert' || a.status === 'inProgress');
     });
-    var highNew = list.filter(function (a) { return a.severity === 'high' && a.status === 'newAlert'; });
+    var highNew = list.filter(function (a) { return a.severity === 'high' && (a.status === 'new' || a.status === 'newAlert'); });
     var staleMs = (typeof triageDays === 'number' && triageDays >= 0 ? triageDays : 5) * 86400000;
     var stale = highNew.filter(function (a) {
       var created = Date.parse(a.createdDateTime || '');
@@ -12165,7 +12165,7 @@
     } else if (kind === 'assets') {
       live = (rows || []).filter(function (a) { return a && a.status !== 'Retired' && a.status !== 'Missing' && a.status !== ASSET_NOT_IN_SCOPE; });
       add('noOwner', live.filter(noOwner), '1 asset without an owner', 'assets without an owner');
-      add('noClass', live.filter(function (a) { return !a.classification; }), '1 asset not classified', 'assets not classified');
+      add('noClass', live.filter(function (a) { return !a.classification; }), '1 asset with no classification', 'assets with no classification');
       add('notFound', live.filter(function (a) { return a.status === 'Not found in last sync'; }), '1 asset not found in the last sync', 'assets not found in the last sync');
       add('retiredGaps', (rows || []).filter(function (a) { return a && a.status === 'Retired' && retirementGaps(a).length; }), '1 retired asset with an incomplete disposal record', 'retired assets with incomplete disposal records');
     } else if (kind === 'legal') {
@@ -12705,7 +12705,7 @@
      of its own, if one is ever added, takes precedence. The Lambdas are
      single files and repeat this table: keep them in step
      (test/asd-essentials.test.mjs checks). */
-  var MODULE_KEY_FALLBACK = { asdessentials: 'essential8' };
+  var MODULE_KEY_FALLBACK = { asdessentials: 'essential8', outsideview: 'ai' };
   function moduleKeyFor(keys, moduleId) {
     keys = keys || {};
     return keys[moduleId] || (MODULE_KEY_FALLBACK[moduleId] ? keys[MODULE_KEY_FALLBACK[moduleId]] : undefined) || null;
@@ -13945,6 +13945,7 @@
     var live = (assets || []).filter(function (a) { return a && a.status !== 'Retired' && a.status !== ASSET_NOT_IN_SCOPE; });
     var noOwner = live.filter(function (a) { return !String(a.owner || '').trim(); });
     var unclassified = live.filter(function (a) { return (a.type === 'Information' || a.type === 'Information location') && !a.classification; });
+    var unclassifiedAll = live.filter(function (a) { return !a.classification; });
     var info = live.filter(function (a) { return a.type === 'Information'; });
     var missing = live.filter(function (a) { return a.status === 'Not found in last sync'; });
     var days = typeof reviewDays === 'number' ? reviewDays : 365;
@@ -13955,7 +13956,7 @@
     var byType = {};
     live.forEach(function (a) { byType[a.type || 'Other'] = (byType[a.type || 'Other'] || 0) + 1; });
     return {
-      total: live.length, information: info.length, noOwner: noOwner.length, unclassified: unclassified.length,
+      total: live.length, information: info.length, noOwner: noOwner.length, unclassified: unclassified.length, unclassifiedAll: unclassifiedAll.length,
       missing: missing.length, unreviewed: stale.length, byType: byType,
       retired: (assets || []).filter(function (a) { return a && a.status === 'Retired'; }).length,
       notInScope: (assets || []).filter(function (a) { return a && a.status === ASSET_NOT_IN_SCOPE; }).length,
@@ -14159,6 +14160,13 @@
      specific reason, link the control to a risk or a requirement.
      ctx = { risks:[{id,title,controls,status}], obligations:[{id,title,controls,applies}],
              checkLabelsByControl: { code: [label] } } */
+  /* Where a non-ISO framework's control comes from, for the baseline
+     reason on the SoA. ISO 27001 keeps its own wording above. */
+  var SOA_BASELINE_SOURCE = {
+    essential8: 'the Essential Eight maturity model', soc2: 'the SOC 2 criteria', is18: 'the Queensland Government IS18 policy',
+    dispirap: 'the Information Security Manual (ISM)', rffr: 'the ISM controls in the RFFR statement of applicability',
+    nistcsf: 'the NIST Cybersecurity Framework', cps234: 'APRA CPS 234', privacyact: 'the Privacy Act 1988 and the Australian Privacy Principles'
+  };
   function soaInclusionReasons(control, ctx) {
     ctx = ctx || {};
     if (!control || !control.app) return [];
@@ -14183,6 +14191,9 @@
         out.push('Included for the organisation’s PII role: add the reason it applies (the processing it relates to, or the privacy obligation it meets)');
       } else if (control.fw === 'iso42001') {
         out.push('Baseline: adopted as part of the AI management system (ISO/IEC 42001 Annex A) — no specific risk or requirement recorded yet');
+      } else if (control.fw && SOA_BASELINE_SOURCE[control.fw]) {
+        /* Not an ISO/IEC 27002 control: name the framework it comes from. */
+        out.push('Baseline: adopted as part of ' + SOA_BASELINE_SOURCE[control.fw] + ' — no specific risk or requirement recorded yet');
       } else {
         out.push('Baseline: adopted as good practice (ISO/IEC 27002) — no specific risk or requirement recorded yet');
       }
@@ -16504,7 +16515,7 @@
     var scopeGaps = is27 && scopeOk ? pimsScopeGaps(d.scopeStatement, d.piiRole) : [];
     if (!scopeOk) s1.push('the ' + mgmt + ' scope statement (scope & context questionnaire)');
     else if (scopeGaps.length) s1.push('a scope statement that states ' + scopeGaps.join(' and '));
-    check(1, mgmt + ' scope statement written', scopeOk && !scopeGaps.length, !scopeOk ? 'Answer the scope & context questionnaire' : scopeGaps.length ? 'It does not yet state ' + scopeGaps.join(' or ') : '', { action: 'App.orgProfileWizard', label: 'Answer it' });
+    check(1, mgmt + ' scope statement written', scopeOk && !scopeGaps.length, !scopeOk ? 'Answer the scope & context questionnaire' : scopeGaps.length ? 'It does not yet state ' + scopeGaps.join(' or ') : ((d.md || []).some(function (m) { return m.ref === '4.3' && m.status !== 'done'; }) ? 'Your answers are in. The ' + mgmt + ' scope document that records them is still to be generated and approved, and is listed below under mandatory documented information.' : ''), { action: 'App.orgProfileWizard', label: 'Answer it' });
     var docRows = (d.md || []).filter(function (m) { return /^\d/.test(m.ref) && m.status !== 'done'; });
     if (docRows.length) s1.push(docRows.length + ' Stage 1 checklist item(s): ' + docRows.map(function (m) { return m.ref + ' ' + m.item; }).join('; '));
     if ((d.md || []).length) check(1, 'Mandatory documented information in place', !docRows.length, docRows.length ? docRows.length + ' missing: ' + docRows.slice(0, 3).map(function (m) { return m.ref + ' ' + m.item; }).join('; ') + (docRows.length > 3 ? ' and more' : '') : '', { action: 'App.go', id: 'documents', label: 'Open documents' });
@@ -19382,6 +19393,244 @@
         : 'Microsoft 365 DKIM records published on all ' + looked.length + ' domain(s). Confirm signing is turned on in the Defender portal' };
   }
 
+  /* ===== Outside view (1.303.0) =====
+     What an outsider can see of the organisation's domains, from public
+     information only: fake-email protection (the same SPF/DMARC/DKIM
+     rules the scan uses), the website certificate and HTTPS, registered
+     lookalike names, and public subdomains seen in certificate records.
+     Only domains the Microsoft 365 tenant has verified are checked: that
+     verification is the proof the organisation owns them. Nothing here
+     logs in, probes ports or tests a defence. "Nothing found" never means
+     "secure": every result says what was and was not checked.
+     The website-certificate rules are a copy of checkWebsite() in
+     public/domain-check.js (the free website check); test/outside-view
+     compares the two so they cannot drift. */
+  var OUTSIDE_VIEW_MAX_DOMAINS = 5;
+  var OUTSIDE_VIEW_AREAS = {
+    spf:       { label: 'Fake-email protection (SPF)',   control: 'A.5.14', risk: 'biz-account-takeover' },
+    dmarc:     { label: 'Fake-email protection (DMARC)', control: 'A.5.14', risk: 'biz-account-takeover' },
+    dkim:      { label: 'Email signing (DKIM)',          control: 'A.5.14', risk: 'biz-account-takeover' },
+    cert:      { label: 'Website certificate',           control: 'A.8.24', risk: 'biz-data-exposure' },
+    tls:       { label: 'Encryption strength',           control: 'A.8.24', risk: 'biz-data-exposure' },
+    key:       { label: 'Certificate key size',          control: 'A.8.24', risk: 'biz-data-exposure' },
+    redirect:  { label: 'Sending visitors to the secure site', control: 'A.8.9', risk: 'biz-data-exposure' },
+    hsts:      { label: 'HSTS',                          control: 'A.8.9',  risk: 'biz-data-exposure' },
+    lookalike: { label: 'Lookalike domains',             control: 'A.5.7',  risk: 'biz-account-takeover' },
+    subdomain: { label: 'Public subdomains',             control: 'A.5.9',  risk: 'biz-attack-undetected' }
+  };
+  var OUTSIDE_VIEW_DUE_DAYS = { fail: 14, warn: 30 };
+
+  /* The domains to check: the tenant's verified ones, never *.onmicrosoft.com,
+     lower case, no repeats, at most five (the add-on covers up to five). */
+  function outsideViewDomains(verified) {
+    var seen = {}, out = [];
+    (verified || []).forEach(function (d) {
+      var s = String(d || '').trim().toLowerCase();
+      if (!s || /\.onmicrosoft\.com$/.test(s) || /\.mail\.onmicrosoft\.com$/.test(s) || seen[s]) return;
+      if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(s)) return;
+      seen[s] = true; out.push(s);
+    });
+    return { domains: out.slice(0, OUTSIDE_VIEW_MAX_DOMAINS), skipped: out.slice(OUTSIDE_VIEW_MAX_DOMAINS) };
+  }
+
+  var OV_SUFFIXES = ['com.au', 'net.au', 'org.au', 'edu.au', 'gov.au', 'asn.au', 'id.au', 'co.nz', 'co.uk', 'com', 'net', 'org', 'io', 'au', 'nz', 'co', 'ai', 'app', 'info', 'biz'];
+  function ovSplit(domain) {
+    var d = String(domain || '').toLowerCase();
+    for (var i = 0; i < OV_SUFFIXES.length; i++) {
+      var suf = OV_SUFFIXES[i];
+      if (d.length > suf.length + 1 && d.slice(-(suf.length + 1)) === '.' + suf) {
+        var name = d.slice(0, -(suf.length + 1));
+        if (name.indexOf('.') !== -1) return null; /* a subdomain: not a name someone registers a lookalike of */
+        return { name: name, suffix: suf };
+      }
+    }
+    return null;
+  }
+  /* Names one slip away from the real one: other endings, look-alike
+     characters, a swapped or missing or doubled letter, a hyphen. A
+     bounded list (default 60): the likeliest first. */
+  function lookalikeDomains(domain, max) {
+    var parts = ovSplit(domain);
+    if (!parts || parts.name.length < 3) return [];
+    var name = parts.name, suf = parts.suffix, real = name + '.' + suf, out = [], seen = {};
+    seen[real] = true;
+    function add(n, s) {
+      n = String(n);
+      if (!n || n.length < 2 || n.length > 63 || /^-|-$/.test(n) || !/^[a-z0-9-]+$/.test(n)) return;
+      var d = n + '.' + (s || suf);
+      if (seen[d]) return; seen[d] = true; out.push(d);
+    }
+    ['com.au', 'com', 'net.au', 'net', 'org.au', 'org', 'co', 'io'].forEach(function (s) { if (s !== suf) add(name, s); });
+    var glyphs = [['o', '0'], ['l', '1'], ['i', 'l'], ['l', 'i'], ['rn', 'm'], ['m', 'rn'], ['w', 'vv'], ['vv', 'w'], ['e', '3'], ['a', '4'], ['s', '5']];
+    glyphs.forEach(function (g) {
+      var at = 0, idx;
+      while ((idx = name.indexOf(g[0], at)) !== -1) { add(name.slice(0, idx) + g[1] + name.slice(idx + g[0].length)); at = idx + 1; }
+    });
+    var i;
+    for (i = 0; i < name.length - 1; i++) if (name[i] !== name[i + 1]) add(name.slice(0, i) + name[i + 1] + name[i] + name.slice(i + 2));
+    for (i = 0; i < name.length; i++) add(name.slice(0, i) + name.slice(i + 1));
+    for (i = 0; i < name.length; i++) add(name.slice(0, i + 1) + name[i] + name.slice(i + 1));
+    for (i = 1; i < name.length; i++) if (name[i - 1] !== '-' && name[i] !== '-') add(name.slice(0, i) + '-' + name.slice(i));
+    return out.slice(0, Number(max) || 60);
+  }
+
+  /* rows: [{ domain, exists: true|false|null, hasMx: true|false|null }].
+     A name that exists (DNS knows it) is "registered". It is not
+     automatically hostile: it is often the organisation's own spare name or a
+     competitor's, so the finding asks for a look, not a panic. */
+  function outsideLookalikeResult(domain, tried, rows, known) {
+    var base = { area: 'lookalike', domain: domain };
+    var lookedUp = (rows || []).filter(function (r) { return r.exists === true || r.exists === false; });
+    if (!tried || !lookedUp.length) return Object.assign(base, { status: 'unknown', headline: 'Lookalike names could not be checked.', detail: 'The public DNS lookups did not answer, so nothing is scored.' });
+    var kn = known || {};
+    var found = lookedUp.filter(function (r) { return r.exists; });
+    var open = found.filter(function (r) { return !kn['lookalike|' + r.domain]; });
+    var mail = open.filter(function (r) { return r.hasMx === true; });
+    var scope = 'We tried ' + tried + ' common misspellings and other endings. A name that is registered but has no website or email set up yet is not seen, and neither are names we did not think of.';
+    if (!open.length) return Object.assign(base, { status: 'pass', headline: found.length ? 'The ' + found.length + ' registered lookalike name' + (found.length === 1 ? ' is' : 's are') + ' marked as known.' : 'No registered lookalikes found among the names we tried.', detail: scope, names: [] });
+    return Object.assign(base, {
+      status: 'warn',
+      headline: open.length + ' registered name' + (open.length === 1 ? ' looks' : 's look') + ' like ' + domain + (mail.length ? ', ' + mail.length + ' able to receive email' : '') + '.',
+      detail: 'Many are harmless (your own spare names, or an unrelated business). A lookalike that can send email is the kind used to trick your staff or customers. ' + scope,
+      fix: 'Look at each name. Mark it as known if it is yours or harmless. If one is used to impersonate you, warn staff and ask the registrar or auDA to act.',
+      names: open.map(function (r) { return { name: r.domain, mail: r.hasMx === true }; })
+    });
+  }
+
+  /* names: host names seen in public certificate records for the domain. */
+  function outsideSubdomainNames(raw, domain) {
+    var d = String(domain || '').toLowerCase(), seen = {}, out = [];
+    (raw || []).forEach(function (line) {
+      String(line || '').split(/\s+/).forEach(function (n) {
+        n = n.trim().toLowerCase().replace(/^\*\./, '').replace(/\.$/, '');
+        if (!n || n === d || n === 'www.' + d) return;
+        if (n.slice(-(d.length + 1)) !== '.' + d) return;
+        if (!/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/.test(n) || seen[n]) return;
+        seen[n] = true; out.push(n);
+      });
+    });
+    return out.sort();
+  }
+  function outsideSubdomainResult(domain, names, known) {
+    var base = { area: 'subdomain', domain: domain };
+    if (names === null || names === undefined) return Object.assign(base, { status: 'unknown', headline: 'Public subdomains could not be checked.', detail: 'The public certificate-record service did not answer in time. It is free and sometimes slow. Run it again later.' });
+    var kn = known || {};
+    var open = names.filter(function (n) { return !kn['subdomain|' + n]; });
+    var scope = 'Read from public certificate records, so it lists names that ever had a certificate, including some that no longer exist, and misses names that never did.';
+    if (!open.length) return Object.assign(base, { status: 'pass', headline: names.length ? 'All ' + names.length + ' public subdomain' + (names.length === 1 ? ' is' : 's are') + ' confirmed as yours.' : 'No public subdomains seen in certificate records.', detail: scope, names: [] });
+    return Object.assign(base, {
+      status: 'warn',
+      headline: open.length + ' public subdomain' + (open.length === 1 ? '' : 's') + ' of ' + domain + ' to confirm.',
+      detail: 'Old test, staging or supplier sites left running are a common way in, and nobody remembers them. ' + scope,
+      fix: 'Check each name is still needed and kept up to date. Remove the ones that are not, then mark the rest as confirmed.',
+      names: open.slice(0, 200).map(function (n) { return { name: n }; }),
+      more: Math.max(0, open.length - 200)
+    });
+  }
+
+  /* facts: the JSON the free domain-check Lambda returns. Mirrors checkWebsite()
+     in public/domain-check.js (same words, same thresholds). */
+  function outsideWebsiteResult(facts, domain) {
+    var out = [];
+    function row(id, status, headline, detail, fix) { var r = { area: id, domain: domain, status: status, headline: headline, detail: detail || '' }; if (fix) r.fix = fix; out.push(r); }
+    if (facts && facts.error === 'not-public') { row('cert', 'info', 'We did not check the website.', 'The name points at an address that is not on the public internet, so we do not connect to it.'); return out; }
+    if (!facts || facts.error === 'no-address') { row('cert', 'info', 'No website found at this name.', 'The domain has no web address (A or AAAA record), so there is no certificate to check. That is normal for a domain used only for email.'); return out; }
+    var h = facts.https || {};
+    if (!h.reachable) { row('cert', 'unknown', 'We could not make a secure connection to ' + (facts.host || 'the website') + '.', 'Either the site does not offer HTTPS on port 443, it blocked us, or it timed out (' + (h.error || 'no detail') + '). We cannot tell which from here, so we have not scored it.'); return out; }
+    if (!h.authorized) {
+      var why = String(h.authError || '');
+      var msg = /EXPIRED/i.test(why) ? 'The certificate has expired.'
+        : /SELF.SIGNED|DEPTH_ZERO/i.test(why) ? 'The certificate is self-signed, so browsers will warn visitors.'
+        : /HOSTNAME|ALTNAME|MISMATCH/i.test(why) ? 'The certificate was issued for a different name than this website.'
+        : /UNABLE_TO_VERIFY|ISSUER|INCOMPLETE/i.test(why) ? 'The certificate chain is incomplete or not from an authority browsers trust.'
+        : 'The certificate is not trusted (' + (why || 'unknown reason') + ').';
+      row('cert', 'fail', msg, 'Visitors will see a security warning, and the connection cannot be relied on.', 'Get a certificate from a recognised authority for this exact name, and install the full chain.');
+    } else {
+      var dl = h.daysLeft, issuer = h.issuer ? ' Issued by ' + h.issuer + '.' : '';
+      if (typeof dl === 'number' && dl < 0) row('cert', 'fail', 'The certificate has expired.', '', 'Renew it now.');
+      else if (typeof dl === 'number' && dl <= 14) row('cert', 'fail', 'The certificate expires in ' + dl + ' day' + (dl === 1 ? '' : 's') + '.', issuer, 'Renew it, and set up automatic renewal if you can.');
+      else if (typeof dl === 'number' && dl <= 30) row('cert', 'warn', 'The certificate expires in ' + dl + ' days.', issuer, 'Check that renewal is set up and working.');
+      else row('cert', 'pass', 'The certificate is valid and trusted' + (typeof dl === 'number' ? ', with ' + dl + ' days left.' : '.'), issuer.trim());
+      if (typeof dl === 'number' && dl >= 0) out[out.length - 1].expires = String(h.validTo || '').slice(0, 10);
+    }
+    if (h.protocol) {
+      var ok13 = /1\.3/.test(h.protocol), ok12 = /1\.2/.test(h.protocol);
+      row('tls', ok13 || ok12 ? 'pass' : 'warn', 'The connection negotiated ' + h.protocol.replace('TLSv', 'TLS ') + '.', 'We only test the modern protocols a current browser would use. We do not test whether old, weak versions are still switched on.');
+    }
+    if (h.keyBits && h.keyType === 'RSA' && h.keyBits < 2048) row('key', 'fail', 'The certificate uses a ' + h.keyBits + '-bit RSA key.', '', 'Reissue it with a 2048-bit or larger key.');
+    var r = facts.httpRedirect || {};
+    if (r.reachable === false) row('redirect', 'info', 'Plain http:// does not answer.', 'That is acceptable, but a visitor who types http:// may get an error instead of the secure site.');
+    else if (r.reachable && r.toHttps) row('redirect', 'pass', 'http:// redirects to https://.', '');
+    else if (r.reachable) row('redirect', 'fail', 'http:// does not redirect to https://.', 'Anyone who types or follows an http:// link gets an unencrypted page' + (r.status ? ' (status ' + r.status + ')' : '') + '.', 'Add a permanent redirect from http to https.');
+    var s = facts.hsts || {};
+    if (s.present) {
+      var weak = typeof s.maxAge === 'number' && s.maxAge < 15552000;
+      row('hsts', weak ? 'warn' : 'pass', weak ? 'HSTS is on but the lifetime is short (' + Math.round(s.maxAge / 86400) + ' days).' : 'HSTS is on.', weak ? 'Six months or more is the usual recommendation.' : '', weak ? 'Raise max-age to at least 15552000.' : undefined);
+    } else if (h.reachable) row('hsts', 'warn', 'HSTS is not set.', 'Without it, a browser will still try plain http:// first on a visitor\'s first visit.', 'Add the Strict-Transport-Security header once https works everywhere on the site.');
+    if (facts.host && facts.requestedHost && facts.host !== facts.requestedHost) out[0].detail = ((out[0].detail || '') + ' We checked ' + facts.host + ' because ' + facts.requestedHost + ' has no website address.').trim();
+    return out;
+  }
+
+  /* The three email results across all checked domains, as findings. */
+  function outsideEmailFindings(dnsRows) {
+    var rows = dnsRows || [];
+    var map = { pass: 'pass', review: 'warn', fail: 'fail', manual: 'unknown' };
+    var res = {
+      spf: emailSpfResult(rows.map(function (r) { return { domain: r.domain, txt: r.spf }; })),
+      dmarc: emailDmarcResult(rows.map(function (r) { return { domain: r.domain, txt: r.dmarc }; })),
+      dkim: emailDkimResult(rows)
+    };
+    return ['spf', 'dmarc', 'dkim'].map(function (k) {
+      return { area: k, domain: '', status: map[res[k].result] || 'unknown', headline: res[k].note, detail: '', problems: res[k].problems || [] };
+    });
+  }
+
+  /* One stable list of findings from a run, each with the control, the
+     risk it belongs under and a stable id (so a raised action is not raised twice). */
+  function outsideViewFindings(run, known) {
+    run = run || {};
+    var kn = known || {}, list = [];
+    function push(f) {
+      var a = OUTSIDE_VIEW_AREAS[f.area] || {};
+      f.id = f.area + '|' + (f.domain || '*');
+      f.label = a.label || f.area; f.control = a.control || ''; f.risk = a.risk || '';
+      list.push(f);
+    }
+    (run.email || []).forEach(push);
+    (run.domains || []).forEach(function (d) {
+      var site = (run.sites || {})[d];
+      if (site === undefined) { /* the website check was not run */ }
+      else if (site === null) push({ area: 'cert', domain: d, status: 'unknown', headline: 'The website check could not be run.', detail: 'The check service did not answer. Run it again later.' });
+      else outsideWebsiteResult(site, d).forEach(push);
+      var lk = (run.lookalikes || {})[d];
+      if (lk) push(outsideLookalikeResult(d, lk.tried, lk.rows, kn));
+      var sub = (run.subdomains || {})[d];
+      if (sub !== undefined) push(outsideSubdomainResult(d, sub, kn));
+    });
+    return list;
+  }
+  function outsideViewSummary(findings) {
+    var c = { fail: 0, warn: 0, unknown: 0, pass: 0, info: 0 };
+    (findings || []).forEach(function (f) { c[f.status] = (c[f.status] || 0) + 1; });
+    var headline = c.fail ? c.fail + ' thing' + (c.fail === 1 ? '' : 's') + ' to fix' + (c.warn ? ' and ' + c.warn + ' to look at.' : '.')
+      : c.warn ? c.warn + ' thing' + (c.warn === 1 ? '' : 's') + ' to look at.'
+      : c.unknown ? 'Nothing wrong found, but some checks could not be completed.'
+      : 'Nothing wrong found in the checks we can make from outside.';
+    return { counts: c, headline: headline };
+  }
+  /* The action for a finding: titled by what to do, on the control, with
+     the due date from the finding's weight, under an open register risk
+     of the right kind when one exists. risks: the register's rows. */
+  function outsideViewActionDraft(f, risks, today) {
+    var risk = (risks || []).filter(function (r) { return r && r.tpl === f.risk && r.status !== 'Closed'; })[0];
+    var days = OUTSIDE_VIEW_DUE_DAYS[f.status] || 30;
+    var due = f.expires && f.status !== 'pass' && f.expires > today ? f.expires : addDaysToDateStr(today, days);
+    var where = f.domain ? ' (' + f.domain + ')' : '';
+    var fix = f.fix ? ' ' + f.fix : '';
+    var title = ('Outside view: ' + (f.area === 'lookalike' || f.area === 'subdomain' ? f.headline : f.headline.replace(/\.$/, '') + where) + '.' + fix).slice(0, 240);
+    return { title: title, risk: risk ? risk.id : '', control: f.control || '', pr: f.status === 'fail' ? 'High' : 'Medium', due: due, status: 'Open', src: 'Outside view' };
+  }
+
   /* App registration secrets and certificates (1.205.0). An app whose
      last credential expires stops working, usually an integration that
      fails silently; a secret that lasts years is a password nobody
@@ -19888,10 +20137,48 @@
     }
     return mine;
   }
+  /* Which controls of a framework that has no document templates of its own
+     a generated document speaks to. Those frameworks (SOC 2, NIST CSF, IS18)
+     ship no templates; they reuse the ISO 27001 set, whose templates list
+     ISO 27001 Annex A codes. The link is read from the cross-references the
+     two registers already carry, either way round: the framework control
+     names the Annex A control ("ISO27001 A.5.1") or the Annex A control
+     names the framework control ("SOC2 CC1.1"). Pure; the caller decides
+     what to do with the answer (it only ever links evidence and moves a
+     control from Not started to In progress, never to Implemented). */
+  var CROSS_MAP_PREFIX = { soc2: 'SOC2', nistcsf: 'NIST', is18: 'IS18' };
+  function parseMapRefs(map) {
+    var out = {}, cur = '';
+    String(map || '').split(/\s*\u00b7\s*/).forEach(function (tok) {
+      tok = tok.trim(); if (!tok) return;
+      var m = /^([A-Za-z0-9]+)\s+(\S.*)$/.exec(tok);
+      if (m && /^(ISO27001|ISO27701|ISO42001|SOC2|NIST|IS18|DISP|E8)$/.test(m[1])) { cur = m[1]; tok = m[2]; }
+      if (cur) (out[cur] = out[cur] || []).push(tok);
+    });
+    return out;
+  }
+  function crossMappedControls(templateCodes, registries, fws) {
+    var want = {}; (templateCodes || []).forEach(function (c) { want[c] = true; });
+    var iso = ((registries || {}).iso27001 || {}).controls || [];
+    var found = [], seen = {};
+    (fws || []).forEach(function (fw) {
+      var prefix = CROSS_MAP_PREFIX[fw];
+      var ctrls = ((registries || {})[fw] || {}).controls || [];
+      ctrls.forEach(function (c) {
+        var hit = (parseMapRefs(c.map).ISO27001 || []).some(function (x) { return want[x]; });
+        if (!hit && prefix) {
+          hit = iso.some(function (a) { return want[a.code] && (parseMapRefs(a.map)[prefix] || []).indexOf(c.code) !== -1; });
+        }
+        if (hit && !seen[fw + '|' + c.code]) { seen[fw + '|' + c.code] = true; found.push({ fw: fw, code: c.code }); }
+      });
+    });
+    return found;
+  }
+
   return {
     normaliseDateInput: normaliseDateInput,
     MONITOR_SETUP_ROLES: MONITOR_SETUP_ROLES, MONITOR_REGIONS: MONITOR_REGIONS, monitorAppName: monitorAppName, monitorAppNameOk: monitorAppNameOk, monitorPackageUrl: monitorPackageUrl, monitorDeployParameters: monitorDeployParameters, monitorRolesToAssign: monitorRolesToAssign,
-    emailSpfResult: emailSpfResult, emailDmarcResult: emailDmarcResult, emailDkimResult: emailDkimResult, appCredentialResult: appCredentialResult,
+    emailSpfResult: emailSpfResult, emailDmarcResult: emailDmarcResult, emailDkimResult: emailDkimResult, outsideViewDomains: outsideViewDomains, lookalikeDomains: lookalikeDomains, outsideLookalikeResult: outsideLookalikeResult, outsideSubdomainNames: outsideSubdomainNames, outsideSubdomainResult: outsideSubdomainResult, outsideWebsiteResult: outsideWebsiteResult, outsideEmailFindings: outsideEmailFindings, outsideViewFindings: outsideViewFindings, outsideViewSummary: outsideViewSummary, outsideViewActionDraft: outsideViewActionDraft, OUTSIDE_VIEW_AREAS: OUTSIDE_VIEW_AREAS, OUTSIDE_VIEW_MAX_DOMAINS: OUTSIDE_VIEW_MAX_DOMAINS, appCredentialResult: appCredentialResult,
     passwordExpiryResult: passwordExpiryResult, azureDefenderResult: azureDefenderResult, ssprRegistrationResult: ssprRegistrationResult, breakGlassResult: breakGlassResult,
     themeModeOf: themeModeOf, themeModeIsLight: themeModeIsLight, menuLayoutOf: menuLayoutOf, areaTabs: areaTabs,
     ringArcs: ringArcs, readinessParts: readinessParts, scoreSparkline: scoreSparkline, riskGrid: riskGrid, upcomingTimeline: upcomingTimeline, clientHealthBars: clientHealthBars,
@@ -20029,6 +20316,7 @@
     todayInZone: todayInZone,
     refIdRaceLost: refIdRaceLost,
     normFieldValue: normFieldValue, fieldConflicts: fieldConflicts, UNLOGGED_FIELDS: UNLOGGED_FIELDS, unloggedFieldChanges: unloggedFieldChanges,
-    scanEvidenceGroups: scanEvidenceGroups, suggestionBasis: suggestionBasis
+    scanEvidenceGroups: scanEvidenceGroups, suggestionBasis: suggestionBasis,
+    parseMapRefs: parseMapRefs, crossMappedControls: crossMappedControls
   };
 });

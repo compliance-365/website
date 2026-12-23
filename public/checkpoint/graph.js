@@ -1765,7 +1765,7 @@ window.Graph = (function () {
     var alertsScored = false;
     if (capabilities.defenderXdr.available) {
       try {
-        var alertRows = await gAll("/security/alerts_v2?$filter=status eq 'newAlert' or status eq 'inProgress'&$select=id,severity,status,createdDateTime,assignedTo,serviceSource&$top=999");
+        var alertRows = await gAll("/security/alerts_v2?$filter=status eq 'new' or status eq 'inProgress'&$select=id,severity,status,createdDateTime,assignedTo,serviceSource&$top=999");
         var at = window.CheckpointLib.alertTriageResult(alertRows, incidentTriageDays, Date.now());
         raw['alerts'] = { open: at.open, highUntouched: at.highUntouched, stale: at.stale, triageDays: incidentTriageDays, source: 'defenderXdr' };
         set('alerts', at.result, at.open === 0

@@ -215,13 +215,13 @@ window.FRAMEWORK_ORDER = ['iso27001', 'soc2', 'essential8', 'is18', 'iso42001', 
    one rated per action and domain on its own screen (#v-essentials), not
    as Statement of Applicability rows, so it is gated here like an add-on
    and its pack merges into window.ASD_ESSENTIALS (see mergeLicensedPacks). */
-window.ADDON_MODULES = ['ai', 'asdessentials'];
+window.ADDON_MODULES = ['ai', 'asdessentials', 'outsideview'];
 /* Display name for an add-on module id, for anywhere that currently
    calls fwName(id) / expects a human label — e.g. toggleEntitlement()'s
    toast in app.js. Frameworks use window.FRAMEWORKS[fw].name; add-ons
    aren't in that dict at all (see ADDON_MODULES's comment above), so
    they get their own tiny lookup instead. */
-window.ADDON_MODULE_NAMES = { ai: 'AI assistant', asdessentials: 'ASD Essentials' };
+window.ADDON_MODULE_NAMES = { ai: 'AI assistant', asdessentials: 'ASD Essentials', outsideview: 'Outside view' };
 
 /* Flattened { fw, code, t, app, map } rows across every registered
    framework — used to seed the Controls list on first provisioning.
@@ -2080,7 +2080,7 @@ window.DemoStore = (function () {
          'ai' stays off — it is a purchasable assistant add-on rather
          than a framework, so switching it on would light up assistant
          features instead of demonstrating a control register. */
-      entitlements: { iso27001: true, soc2: true, essential8: true, is18: true, iso42001: true, iso27701: true, dispirap: true, nistcsf: true, rffr: true, cps234: true, privacyact: true, asdessentials: true, ai: false },
+      entitlements: { iso27001: true, soc2: true, essential8: true, is18: true, iso42001: true, iso27701: true, dispirap: true, nistcsf: true, rffr: true, cps234: true, privacyact: true, asdessentials: true, outsideview: true, ai: false },
       /* A monthly security review already running: two meetings held,
          so the card shows its trend and the next agenda. */
       settings: Object.assign({}, window.DEFAULT_SETTINGS, {
@@ -3872,12 +3872,42 @@ window.SpStore = (function () {
   var _syncSoonAt = 0;
   /* last fields read from, or written to, each row: 'List|itemId' */
   var rawBase = {};
+  /* A new row whose reply never came back (a dropped connection, a
+     timeout, a 5xx): SharePoint may or may not have kept it. The retry
+     must not take that for "number already in use" and say nothing was
+     saved when the row is there (1.302.0). The fields are remembered,
+     and the retry first looks for this very row. */
+  var uncertainAdds = {};
+  async function adoptUncertainAdd(k, fields) {
+    var uk = k + '|' + fields.RefId;
+    var was = uncertainAdds[uk];
+    if (!was) return null;
+    delete uncertainAdds[uk];
+    var rows;
+    try { rows = await Graph.gAll('/sites/' + siteId + '/lists/' + lists[k] + '/items?$select=id&$expand=fields($select=RefId,Title)&$top=999', provisionOpts); }
+    catch (e) { uncertainAdds[uk] = was; throw e; }
+    var mine = rows.filter(function (i) { return i.fields && i.fields.RefId === fields.RefId && String(i.fields.Title || '') === String(was.Title || ''); });
+    if (!mine.length) return null;
+    var id = mine.reduce(function (lo, i) { return Number(i.id) < Number(lo) ? i.id : lo; }, mine[0].id);
+    rawBase[k + '|' + id] = Object.assign({}, fields);
+    window.CheckpointLib.idFloorsFrom([fields.RefId], idFloors);
+    return id;
+  }
   async function addItem(k, fields) {
     checkTextLimits(k, fields);
-    if (fields.RefId && GUARDED_LISTS[k]) await checkIdFree(k, [fields.RefId]);
-    var j = await Graph.g('/sites/' + siteId + '/lists/' + lists[k] + '/items', {
-      method: 'POST', body: { fields: fields }, scopes: CONFIG.scopesProvision
-    });
+    var guarded = !!(fields.RefId && GUARDED_LISTS[k]);
+    if (guarded) { var adopted = await adoptUncertainAdd(k, fields); if (adopted != null) return adopted; }
+    if (guarded) await checkIdFree(k, [fields.RefId]);
+    var j;
+    try {
+      j = await Graph.g('/sites/' + siteId + '/lists/' + lists[k] + '/items', {
+        method: 'POST', body: { fields: fields }, scopes: CONFIG.scopesProvision
+      });
+    } catch (e) {
+      var st = e && e.status;
+      if (guarded && !(e && e.userFacing) && (!st || st === 408 || st === 429 || st >= 500)) uncertainAdds[k + '|' + fields.RefId] = Object.assign({}, fields);
+      throw e;
+    }
     if (j && j.id != null) rawBase[k + '|' + j.id] = Object.assign({}, fields);
     if (fields.RefId) window.CheckpointLib.idFloorsFrom([fields.RefId], idFloors);
     if (fields.RefId && GUARDED_LISTS[k] && j && j.id != null) await settleIdRace(k, fields.RefId, j.id);
