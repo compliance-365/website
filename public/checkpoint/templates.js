@@ -4523,8 +4523,8 @@ window.POLICY_TEMPLATES = [
     ],
     policyStatements: [
       {
-        label: 'Lawful basis',
-        rule: 'A lawful basis for each cross-border transfer of personal information is identified before the transfer takes place — for example an adequacy mechanism, standard contractual clauses, or the individual’s informed consent.',
+        label: 'Basis for transfer',
+        rule: 'A basis for each cross-border transfer of personal information is identified before the transfer takes place: under the Australian Privacy Principles, reasonable steps to make sure the overseas recipient handles the information consistently with them, or one of the exceptions the principles allow; and, where other laws apply, a transfer mechanism those laws recognise, such as contract clauses or the individual’s informed consent.',
         because: 'The basis must exist before the transfer; establishing one afterwards does not make the transfer lawful in the meantime.'
       },
       {

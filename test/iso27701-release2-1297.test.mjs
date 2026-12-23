@@ -58,6 +58,11 @@ describe('the privacy-only documents', () => {
     ['Identity checks', 'Complaints', 'Obligations to individuals'].forEach((l) => assert.ok(r.includes(l), l));
     assert.ok(stmts(T('ropa-data-handling-procedure'), ['iso27701']).some((s) => s.label === 'Minimisation objectives'));
   });
+  test('the transfer policy leads with APP 8', () => {
+    const first = stmts(T('international-transfer-policy'), ['iso27701'])[0];
+    assert.equal(first.label, 'Basis for transfer');
+    assert.ok(first.rule.indexOf('Australian Privacy Principles') < first.rule.indexOf('contract clauses'));
+  });
   test('a client without ISO 42001 is not pointed at an AI document by the impact assessment process', () => {
     const pia = T('privacy-impact-assessment-process');
     const txt = stmts(pia, ['iso27701']).map((s) => s.rule).join(' ') + (pia.inPractice || []).join(' ');
