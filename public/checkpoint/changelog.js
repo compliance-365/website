@@ -30,6 +30,42 @@ window.CHECKPOINT_CHANGELOG = [
     ]
   },
   {
+    version: '1.290.0',
+    date: '2026-12-23',
+    entries: [
+      'ISO 27701: scan results and ticked ISO 27001 controls no longer attach evidence to, or suggest a status for, the privacy process controls (Tables A.1 and A.2), such as records of disclosures or temporary files. The shared security controls (Table A.3) still follow their ISO 27001 twins.',
+      'ISO 27701: the Statement of Applicability no longer gives "good practice (ISO/IEC 27002)" as the reason for a privacy control; it asks for the reason it applies to your PII role.',
+      'ISO 27701: wrong cross-references corrected (lawful basis and transfers no longer point at Defence controls) and Privacy Act principles added to the privacy controls. Scan panels on privacy controls show only checks that bear on them.',
+      'ISO 27701: guidance wording corrected (30-day access period, training refresh interval).'
+    ]
+  },
+  {
+    version: '1.286.0',
+    date: '2026-12-23',
+    entries: [
+      'ISO 42001: two new checks, for tenants with the module. AI suppliers have a current assessment: every vendor named on an AI system, and every supplier that says it uses AI, needs a supplier record that has been reviewed and is not overdue. AI incidents are closed with a cause: AI-related incidents need a root cause and lessons learned when closed. Both read only your own Checkpoint registers, so they need no new Microsoft permission, and both show as Manual until there is something to measure.',
+      'ISO 42001: the new incident form offers an AI system category. An incident also counts as an AI incident if it names a system from your AI systems register. ISO 27001 tenants do not see the new category or the new checks.'
+    ]
+  },
+  {
+    version: '1.285.0',
+    date: '2026-12-23',
+    entries: [
+      'ISO 42001: the internal audit, management review, corrective action, competence, communication, document control, context, operational planning and change planning documents now include a paragraph on the AI management system when the ISO 42001 module is licensed. Without it they read as before. The risk framework and AI objectives now point to Annex B and Annex C of the standard.',
+      'ISO 42001: the Stage 1 and Stage 2 booking checklist now asks for the things an AI management system auditor asks for first. An approved AI Policy, AI systems in the register, and a current impact assessment for each one. It counts only AI risks as the AI risk assessment, so risks from your ISO 27001 register no longer count for ISO 42001. The wording says AIMS instead of ISMS. ISO 27001 is unchanged.'
+    ]
+  },
+  {
+    version: '1.284.0',
+    date: '2026-12-23',
+    entries: [
+      'ISO 42001: the AI Policy now covers everything Clause 5.2 asks for. It adds the framework for AI objectives, the commitment to meet applicable requirements, the commitment to continual improvement, and how the policy is communicated and made available to interested parties.',
+      'ISO 42001: the AI Risk Management Framework now says the controls are compared with Annex A, a Statement of Applicability records each control with its justification, the treatment plan and residual risk are approved by management, and assessments are repeated at planned intervals and when something significant changes.',
+      'ISO 42001: the impact assessment process now considers foreseeable misuse, the technical and societal setting and the jurisdictions that apply, and says when results are shared with interested parties. AI objectives now record the resources they need.',
+      'Documents you have already generated do not change by themselves. Regenerate these four to pick up the new wording, and approve them again.'
+    ]
+  },
+  {
     version: '1.283.0',
     date: '2026-12-23',
     entries: [

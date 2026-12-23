@@ -865,6 +865,8 @@ window.CHECK_DEFS = [
      systems register; ai-impact reads the register itself. */
   { id: 'ai-inventory', area: 'Governance', label: 'AI apps in use are recorded in the AI systems register', tpl: null, scored: true, requiresModule: 'iso42001' },
   { id: 'ai-impact',    area: 'Governance', label: 'AI systems have current impact assessments', tpl: null, scored: true, requiresModule: 'iso42001' },
+  { id: 'ai-supplier',  area: 'Supplier',   label: 'AI suppliers have a current assessment', tpl: null, scored: true, requiresModule: 'iso42001' },
+  { id: 'ai-incidents', area: 'Governance', label: 'AI incidents are closed with a recorded cause', tpl: null, scored: true, requiresModule: 'iso42001' },
   /* scored:true since the Training register exists — app.js's
      applyTrainingCheckResult() computes this from real completion data
      at scan time rather than from a Graph signal (there isn't one).

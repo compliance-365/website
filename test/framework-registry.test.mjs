@@ -571,7 +571,7 @@ describe('DISP / IRAP — domain, membershipLevel and ismChapter consistency', {
    guidance. This guards the opposite direction, which nothing did:
    the size of the unmapped population. */
 describe('content packs — checks no pack maps', { skip: SKIP }, () => {
-  test('the count is pinned, so it can only grow deliberately', () => {
+  test('every unmapped check is named, so a new one is a deliberate act', () => {
     // Not zero, and not a bug in itself: mapping a check into a
     // framework is an editorial judgement about whether that check
     // really evidences that control, and a wrong mapping (which
@@ -621,7 +621,52 @@ describe('content packs — checks no pack maps', { skip: SKIP }, () => {
     // 23 -> 25 in 1.278.0 (update-rings, enrol-restrict): not mapped into any premium pack yet.
     // 26 -> 27 in 1.279.0 (xtenant-policy): not mapped into any premium pack yet.
     // 27 -> 31 in 1.280.0 (app-creation, admin-consent-flow, security-contacts, az-basics): not mapped into any premium pack yet.
-    assert.equal(unmapped.length, 31, 'unmapped checks:\n  ' + unmapped.join('\n  '));
+    // From 1.285.0 the count is replaced by the named list below (see its comment).
+    // The pin used to be a number, which forced a paired edit in both
+    // repos whenever a pack mapped a check (the content repo's CI runs
+    // this test too). It is now a NAMED allowance: the checks below are
+    // known to be unmapped today. Mapping one of them never fails the
+    // test, so a content change can land first. What it still catches is
+    // a NEW check that no pack maps and that is not named here, so
+    // adding a check without a mapping is still a deliberate act: either
+    // map it or add it to this list. Delete a name once it is mapped.
+    const ALLOWED_UNMAPPED = new Set([
+      'admin-consent-flow',
+      'ai-incidents',
+      'ai-supplier',
+      'app-creation',
+      'app-credentials',
+      'app-protection',
+      'auth-methods',
+      'az-basics',
+      'az-defender',
+      'bcp',
+      'break-glass',
+      'ca-cas',
+      'ca-insider',
+      'ca-location',
+      'ca-tou',
+      'device-config',
+      'dlp-policies',
+      'ediscovery',
+      'email-dkim',
+      'email-dmarc',
+      'enrol-restrict',
+      'external-collab',
+      'mail-forwarding',
+      'mdi-health',
+      'password-expiry',
+      'pim-policy',
+      'risky-sp',
+      'security-contacts',
+      'sod',
+      'sspr',
+      'update-rings',
+      'user-consent',
+      'xtenant-policy',
+    ]);
+    const surprise = unmapped.filter((id) => !ALLOWED_UNMAPPED.has(id));
+    assert.deepEqual(surprise, [], 'checks no pack maps and not in ALLOWED_UNMAPPED (map them, or add them here on purpose):\n  ' + surprise.join('\n  '));
   });
 });
 
@@ -713,11 +758,12 @@ describe('CHECK_DEFS — posture-check definitions', () => {
     // 91 -> 94 in 1.278.0 (update-rings, enrol-restrict, pim-policy).
     // 94 -> 95 in 1.279.0 (xtenant-policy).
     // 95 -> 99 in 1.280.0 (app-creation, admin-consent-flow, security-contacts, az-basics).
-    assert.equal(CHECK_DEFS.length, 99);
+    // 99 -> 101 in 1.286.0 (ai-supplier, ai-incidents: ISO 42001 only, from Checkpoint's own registers).
+    assert.equal(CHECK_DEFS.length, 101);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'azure').length, 2);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'aws').length, 10);
     assert.equal(CHECK_DEFS.filter((c) => c.requiresCapability === 'github').length, 8);
-    assert.equal(CHECK_DEFS.filter((c) => c.requiresModule === 'iso42001').length, 2);
+    assert.equal(CHECK_DEFS.filter((c) => c.requiresModule === 'iso42001').length, 4);
     // 70 -> 72 in 1.278.0 (update-rings, enrol-restrict).
     // 73 -> 74 in 1.279.0 (xtenant-policy).
     // 74 -> 77 in 1.280.0 (app-creation, admin-consent-flow, security-contacts).

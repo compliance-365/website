@@ -60,7 +60,7 @@ describe('ai-impact', () => {
 describe('wiring', () => {
   test('both checks are defined for the ISO 42001 module only', () => {
     const defs = window.CHECK_DEFS.filter((c) => c.requiresModule === 'iso42001').map((c) => c.id);
-    assert.deepEqual(defs, ['ai-inventory', 'ai-impact']);
+    assert.deepEqual(defs, ['ai-inventory', 'ai-impact', 'ai-supplier', 'ai-incidents']);
   });
   test('without the module they are hidden and outside the score', () => {
     assert.match(app, /if \(c\.requiresModule\) return !!\(st\.entitlements && st\.entitlements\[c\.requiresModule\]\);/);
