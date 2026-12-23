@@ -1053,6 +1053,9 @@ window.DEFAULT_SETTINGS = {
      (window.DISP_ISM_CONTROLS) is added to the DISP/IRAP register and shown
      on the SoA alongside the DISP membership controls. */
   dispIrapIsm: 'off',
+  ismDeterminedBy: '',
+  ismDeterminedDate: '',
+  ismDeterminationBasis: '',
   /* SOC 2 optional Trust Services categories in this client's report
      scope, comma-separated from A (Availability), C (Confidentiality),
      PI (Processing Integrity) and P (Privacy). Security (the Common

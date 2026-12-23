@@ -5590,6 +5590,56 @@
       { name: 'xl/worksheets/sheet1.xml', content: sheet }
     ]);
   }
+  /* Who decided that an ISM control does not apply, and when (1.304.0). Read from Checkpoint's own audit log:
+     the latest 'Applicability toggled' entry for the control that took it out of scope. Nothing is invented: a
+     control with no entry shows 'Not recorded'. Controls determined as applicable are not listed one by one; the
+     determination record (who, when, on what basis) covers them. rows: the client's dispirap control rows;
+     defs: ISM code -> definition; log: audit entries; rec: { by, date, basis } from the settings. */
+  function irapDeterminations(rows, defs, log, rec) {
+    rec = rec || {};
+    var byKey = {};
+    (log || []).forEach(function (e) {
+      if (!e || e.action !== 'Applicability toggled' || !/Not applicable$/.test(String(e.after || ''))) return;
+      var k = String(e.targetId || '');
+      if (!byKey[k] || String(e.entryDateTime || '') > String(byKey[k].entryDateTime || '')) byKey[k] = e;
+    });
+    var applicable = 0, excluded = [];
+    (rows || []).forEach(function (c) {
+      var d = (defs || {})[c.id];
+      if (!d || d.withdrawn) return;
+      if (c.app) { applicable++; return; }
+      var e = byKey['dispirap|' + c.id];
+      excluded.push({ ism: d.ism, text: d.t || '', reason: c.just || '', by: e ? e.actor : '', date: e ? String(e.entryDateTime || '').slice(0, 10) : '' });
+    });
+    var head = ['ISM control', 'Requirement', 'Determined as', 'Reason it does not apply', 'Recorded by', 'Date recorded'];
+    var out = [head];
+    excluded.forEach(function (x) { out.push([x.ism, x.text, 'Not applicable', x.reason || 'No reason recorded', x.by || 'Not recorded', x.date || 'Not recorded']); });
+    var summary = {
+      applicable: applicable, notApplicable: excluded.length,
+      withoutReason: excluded.filter(function (x) { return !x.reason; }).length,
+      withoutRecord: excluded.filter(function (x) { return !x.by; }).length,
+      by: String(rec.by || ''), date: String(rec.date || ''), basis: String(rec.basis || '')
+    };
+    return { csv: csvSafeRows(out), summary: summary };
+  }
+  /* Residual risks the authorising officer or the risk owner accepted, from the risk register's own acceptance
+     record. Says plainly when a rating has changed since it was accepted, because that acceptance no longer
+     covers the risk. risks: the register; ao: the authorising officer named in the system answers. */
+  function irapAcceptedRisks(risks, ao, actions) {
+    var out = [['Risk', 'Title', 'Rating when accepted', 'Rating now', 'Accepted by', 'Date accepted', 'Authorising officer named for the system', 'Still covers the risk?']];
+    var n = 0, changed = 0;
+    (risks || []).forEach(function (r) {
+      if (!r || !r.acceptedBy || r.status === 'Closed') return;
+      var q = residual(r, actions || []);
+      var now = q.L * q.I;
+      var then = typeof r.acceptedScore === 'number' ? r.acceptedScore : null;
+      var moved = then !== null && then !== now;
+      if (moved) changed++;
+      n++;
+      out.push([r.id, r.title || '', then === null ? 'Not recorded' : band(then) + ' (' + then + ')', band(now) + ' (' + now + ')', r.acceptedBy, String(r.acceptedDate || '').slice(0, 10) || 'Not recorded', ao || 'Not recorded', then === null ? 'Rating at acceptance not recorded' : moved ? 'No: the rating has changed since' : 'Yes']);
+    });
+    return { csv: csvSafeRows(out), count: n, changed: changed };
+  }
   function irapPoam(findings) {
     var out = [['ID', 'Finding', 'ISM control', 'Risk rating', 'Owner', 'Due', 'Status', 'Notes']];
     (findings || []).forEach(function (a) { out.push([a.id, a.title || '', a.control || '', a.pr || '', a.owner || '', a.due || '', a.status || '', a.evidence || '']); });
@@ -20153,7 +20203,7 @@
     FINANCIAL_CURRENCIES: FINANCIAL_CURRENCIES, financialCurrency: financialCurrency,
     parseFxRates: parseFxRates, fxRate: fxRate, fxConvert: fxConvert, ecbDailyXmlToRates: ecbDailyXmlToRates, parseFinancialThresholdsText: parseFinancialThresholdsText,
     financialThresholdsText: financialThresholdsText, riskFinancialGuidance: riskFinancialGuidance, frequencyOverrideLevel: frequencyOverrideLevel,
-    toCsv: toCsv, irapControlsMatrix: irapControlsMatrix, irapEvidenceIndex: irapEvidenceIndex, irapEvidenceQuality: irapEvidenceQuality, ismScanEvidence: ismScanEvidence, buildSspAnnexXlsx: buildSspAnnexXlsx, ismReleaseLabel: ismReleaseLabel, irapPoam: irapPoam, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
+    toCsv: toCsv, irapControlsMatrix: irapControlsMatrix, irapEvidenceIndex: irapEvidenceIndex, irapEvidenceQuality: irapEvidenceQuality, ismScanEvidence: ismScanEvidence, buildSspAnnexXlsx: buildSspAnnexXlsx, ismReleaseLabel: ismReleaseLabel, irapPoam: irapPoam, irapDeterminations: irapDeterminations, irapAcceptedRisks: irapAcceptedRisks, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
     canonicalJson: canonicalJson, base64ToBytes: base64ToBytes, bytesToBase64: bytesToBase64,
     verifyEntitlementSignature: verifyEntitlementSignature, signEntitlementPayload: signEntitlementPayload,
     evaluateEntitlement: evaluateEntitlement, reconcileActivationSources: reconcileActivationSources, addDaysToDateStr: addDaysToDateStr, todayStr: todayStr, textFingerprint: textFingerprint, inputTokensIn: inputTokensIn, restoreTemplateTokens: restoreTemplateTokens,

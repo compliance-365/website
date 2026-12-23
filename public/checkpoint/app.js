@@ -1089,7 +1089,7 @@ function showModal(opts) {
     /* bulk equivalents of the per-row actions above — same writes, same
        gating, so a Viewer can't reach them either */
     'editTrainingProfile', 'recordToolboxTalk', 'assignRefresher',
-    'setAiAdditionalControls', 'setupSecurityReview', 'sendNextSecReviewInvite', 'markSecReviewBooked', 'srSuggestOutcome', 'srPasteRecap', 'prepareSecurityReview', 'sendSecurityReview', 'recordSecurityReview', 'srRiskDecision', 'treatSupplierGaps', 'linkIncidentRisk', 'saveSecurityReviewMinutes', 'sendSecurityReviewMinutes', 'srMoveItem', 'srSkipItem', 'srRestoreItems', 'srAddItem', 'srAddDecision', 'srEscalate', 'fileSecYear', 'setMyNotifyPref', 'securityReviewWalkthrough', 'planRiskAudits', 'acceptVendorRenewal', 'sendChairSummary', 'sendPolicyForAck', 'fileWhoDoes', 'assessThreat', 'fileThreatIntel', 'agreeRiskAppetite', 'setStage1Target', 'replanFromToday', 'topMgmtInterview', 'markClauseImplemented', 'backupNow', 'setBackupEnabled', 'setAckChase', 'setPremises', 'applyExclusionSuggestion', 'dismissExclusionSuggestion', 'retireAsset', 'keepAsset', 'restoreAsset', 'handOver', 'registerReviewKeep', 'registerReviewChange', 'registerReviewRetire', 'checkEvidence', 'runMockAudit', 'requestApproval', 'approveRequested', 'addAuditRequest', 'answerAuditRequest', 'closeAuditRequest', 'draftNdbNotice', 'requestReview', 'reviewRequested', 'recordDocReview', 'setDocReviewLevel', 'toggleRiskAcceptSecond', 'requestRiskAcceptance', 'acceptRequestedRisk', 'setActionField', 'applyTicketSync', 'linkTicket', 'matchOwners', 'reviewNoChange', 'discoverVendors', 'addDiscoveredVendor', 'dismissVendorCandidate', 'vendorTierChanged', 'approveAllProposed', 'approveCriticalProposed', 'dismissGroup', 'groupExistingRisks', 'dismissAllProposed', 'confirmAllSuggestions', 'dismissAllSuggestions',
+    'recordIsmDetermination', 'setAiAdditionalControls', 'setupSecurityReview', 'sendNextSecReviewInvite', 'markSecReviewBooked', 'srSuggestOutcome', 'srPasteRecap', 'prepareSecurityReview', 'sendSecurityReview', 'recordSecurityReview', 'srRiskDecision', 'treatSupplierGaps', 'linkIncidentRisk', 'saveSecurityReviewMinutes', 'sendSecurityReviewMinutes', 'srMoveItem', 'srSkipItem', 'srRestoreItems', 'srAddItem', 'srAddDecision', 'srEscalate', 'fileSecYear', 'setMyNotifyPref', 'securityReviewWalkthrough', 'planRiskAudits', 'acceptVendorRenewal', 'sendChairSummary', 'sendPolicyForAck', 'fileWhoDoes', 'assessThreat', 'fileThreatIntel', 'agreeRiskAppetite', 'setStage1Target', 'replanFromToday', 'topMgmtInterview', 'markClauseImplemented', 'backupNow', 'setBackupEnabled', 'setAckChase', 'setPremises', 'applyExclusionSuggestion', 'dismissExclusionSuggestion', 'retireAsset', 'keepAsset', 'restoreAsset', 'handOver', 'registerReviewKeep', 'registerReviewChange', 'registerReviewRetire', 'checkEvidence', 'runMockAudit', 'requestApproval', 'approveRequested', 'addAuditRequest', 'answerAuditRequest', 'closeAuditRequest', 'draftNdbNotice', 'requestReview', 'reviewRequested', 'recordDocReview', 'setDocReviewLevel', 'toggleRiskAcceptSecond', 'requestRiskAcceptance', 'acceptRequestedRisk', 'setActionField', 'applyTicketSync', 'linkTicket', 'matchOwners', 'reviewNoChange', 'discoverVendors', 'addDiscoveredVendor', 'dismissVendorCandidate', 'vendorTierChanged', 'approveAllProposed', 'approveCriticalProposed', 'dismissGroup', 'groupExistingRisks', 'dismissAllProposed', 'confirmAllSuggestions', 'dismissAllSuggestions',
     'reset', 'rerunSetup',
     'setReportClassification', 'setDocGuidanceNotes', 'uploadClientLogo', 'clearClientLogo',
     'aiSaveConfig', 'addManualRisk',
@@ -4730,6 +4730,31 @@ function showModal(opts) {
           '</tbody></table><p class="rpt-plain">The ISM expects a system security plan to describe the system (its purpose, its boundary and how it is managed) and to have an annex of the controls that apply. ' +
           (sysOpen ? '<b>' + sysOpen + ' of ' + sysKeys.length + ' system questions are still unanswered</b>; answer them in Settings, Scope &amp; context. ' : 'The system questions are all answered. ') +
           'The authorising officer approves the plan. The IRAP assessor must be someone who did not help prepare the system or this plan.</p>' });
+
+      /* 1.304.0: who determined which controls apply, the reasons for any that do not, and the residual risks accepted. */
+      var sspSet = S.settings || {};
+      var sspDet = window.CheckpointLib.irapDeterminations(rows, defs, S.auditLog || [], { by: sspSet.ismDeterminedBy, date: sspSet.ismDeterminedDate, basis: sspSet.ismDeterminationBasis });
+      var sspAcc = window.CheckpointLib.irapAcceptedRisks(S.risks || [], orgProfileValue('orgSysAO'), S.actions || []);
+      if (ismOn && rows.length) {
+        var dsum = sspDet.summary;
+        sections.push({ heading: 'How the applicable controls were determined', pageBreak: true,
+          html: '<table class="rpt-table"><tbody>' +
+            '<tr><td style="width:32%"><b>Determined by</b></td><td>' + (dsum.by ? esc(dsum.by) : '<i>[To be completed: who determined which ISM controls apply]</i>') + '</td></tr>' +
+            '<tr><td><b>Date</b></td><td>' + (dsum.date ? esc(dsum.date) : '<i>[To be completed: date]</i>') + '</td></tr>' +
+            '<tr><td><b>Basis</b></td><td>' + (dsum.basis ? esc(dsum.basis).replace(/\n/g, '<br>') : '<i>[To be completed: the system classification and function the determination rests on]</i>') + '</td></tr>' +
+            '<tr><td><b>Result</b></td><td>' + dsum.applicable + ' controls determined as applicable; ' + dsum.notApplicable + ' determined not applicable.</td></tr></tbody></table>' +
+            (dsum.notApplicable
+              ? '<table class="rpt-table"><thead><tr><th>ISM control</th><th>Requirement</th><th>Reason it does not apply</th><th>Recorded by</th><th>Date</th></tr></thead><tbody>' +
+                sspDet.csv.slice(1).map(function (r) { return '<tr><td class="rpt-idc">' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td><td>' + esc(r[3]) + '</td><td>' + esc(r[4]) + '</td><td>' + esc(r[5]) + '</td></tr>'; }).join('') + '</tbody></table>'
+              : '') +
+            '<p class="rpt-plain">This records a decision. It is not an assessment of whether the controls are implemented. The IRAP assessor tests that.</p>' });
+        sections.push({ heading: 'Residual risks accepted', pageBreak: false,
+          html: sspAcc.count
+            ? '<table class="rpt-table"><thead><tr><th>Risk</th><th>Title</th><th>Rating when accepted</th><th>Rating now</th><th>Accepted by</th><th>Date</th><th>Still covers the risk?</th></tr></thead><tbody>' +
+              sspAcc.csv.slice(1).map(function (r) { return '<tr><td class="rpt-idc">' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td><td>' + esc(r[2]) + '</td><td>' + esc(r[3]) + '</td><td>' + esc(r[4]) + '</td><td>' + esc(r[5]) + '</td><td>' + esc(r[7]) + '</td></tr>'; }).join('') + '</tbody></table>' +
+              '<p class="rpt-plain">The authorising officer' + (orgProfileValue('orgSysAO') ? ' (' + esc(orgProfileValue('orgSysAO')) + ')' : '') + ' decides whether to accept residual risk. This table shows what was recorded in the risk register.</p>'
+            : '<p class="rpt-intro">No residual risk acceptances are recorded in the risk register yet.</p>' });
+      }
 
       if (!ismOn || !rows.length) {
         sections.push({ heading: 'ISM controls', pageBreak: false,
@@ -21416,6 +21441,7 @@ function showModal(opts) {
         '<option value="protected"' + (dispIsmOn ? ' selected' : '') + '>On: ISM at PROTECTED</option>' +
         '</select>' +
         '<div style="flex-basis:100%;display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px">' +
+        '<button class="btn ghost sm" data-action="App.recordIsmDetermination">Record who determined the controls</button>' +
         '<button class="btn ghost sm" data-action="App.raiseIrapFinding">Record IRAP assessor finding</button>' +
         '<button class="btn ghost sm" data-action="App.report" data-id="ssp">Draft system security plan</button>' +
         '<button class="btn ghost sm" data-action="App.irapAssessorPack">Assessor pack (zip)</button>' +
@@ -26758,6 +26784,31 @@ function showModal(opts) {
       toast(done ? '<b>' + done + '</b> value' + (done === 1 ? '' : 's') + ' restored from the audit log.' + (failed ? ' ' + failed + ' could not be saved; try again.' : '') : 'Nothing was restored.');
     },
 
+    /* 1.304.0: who determined which ISM controls apply, when, and on what basis. Held as three settings
+       and written to the audit log. Wording is "determined as applicable"; this records a decision, not a pass. */
+    recordIsmDetermination: async function () {
+      var st = S.settings || {};
+      var v = await showModal({
+        title: 'Who determined which ISM controls apply',
+        message: 'Record who decided which ISM controls apply to this system, when, and on what basis (for example the system classification and what the system does). Controls you mark not applicable keep their own reason on the register. This is a record of a decision. It is not an assessment and not a pass.',
+        fields: [
+          { id: 'by', label: 'Determined by (name and role)', type: 'text', value: st.ismDeterminedBy || '' },
+          { id: 'date', label: 'Date determined', type: 'date', value: st.ismDeterminedDate || '' },
+          { id: 'basis', label: 'Basis for the determination', type: 'textarea', value: st.ismDeterminationBasis || '' }
+        ],
+        confirmText: 'Save'
+      });
+      if (!v) return;
+      var next = { ismDeterminedBy: String(v.by || '').trim().slice(0, 200), ismDeterminedDate: String(v.date || '').trim().slice(0, 10), ismDeterminationBasis: String(v.basis || '').trim().slice(0, 2000) };
+      var changed = false;
+      for (var k in next) { if (next[k] !== String(st[k] || '')) changed = true; }
+      if (!changed) return;
+      var before = [st.ismDeterminedBy, st.ismDeterminedDate].filter(Boolean).join(', ') || '(none)';
+      try { for (var k2 in next) await Store.setSetting(k2, next[k2]); } catch (e) { warn(e); toast('Could not save. Try again.'); return; }
+      audit('ISM determination recorded', 'Setting', 'ismDetermination', before, [next.ismDeterminedBy, next.ismDeterminedDate].filter(Boolean).join(', ') || '(none)');
+      renderSoa();
+      toast('Recorded');
+    },
     setAiAdditionalControls: async function () {
       var cur = String((S.settings && S.settings.aiAdditionalControls) || '');
       var v = await showModal({
@@ -35050,16 +35101,23 @@ function showModal(opts) {
       var release = L.ismReleaseLabel(window.DISP_ISM_VERSION);
       var annex = L.irapControlsMatrix(rows, defs, scanByCode, true);
       var withdrawn = rows.filter(function (c) { return defs[c.id] && defs[c.id].withdrawn; }).length;
+      var detSet = S.settings || {};
+      var det = L.irapDeterminations(rows, defs, S.auditLog || [], { by: detSet.ismDeterminedBy, date: detSet.ismDeterminedDate, basis: detSet.ismDeterminationBasis });
+      var acc = L.irapAcceptedRisks(S.risks || [], orgProfileValue('orgSysAO'), S.actions || []);
       var files = [
         { name: 'irap-system-security-plan-annex.xlsx', bytes: L.buildSspAnnexXlsx(annex, 'Controls - ' + release) },
         { name: 'irap-controls-matrix.csv', content: L.toCsv(L.irapControlsMatrix(rows, defs, scanByCode)) },
         { name: 'irap-evidence-index.csv', content: L.toCsv(L.irapEvidenceIndex(rows, defs, scanByCode)) },
         { name: 'irap-plan-of-action-and-milestones.csv', content: L.toCsv(L.irapPoam(irapFindings())) },
+        { name: 'irap-applicability-determination.csv', content: L.toCsv(det.csv) },
+        { name: 'irap-accepted-risks.csv', content: L.toCsv(acc.csv) },
         { name: 'README.txt', content: 'IRAP assessor pack, ' + day + '\r\nISM release: ' + (window.DISP_ISM_VERSION || 'current') + '\r\n\r\n' +
           'The system security plan annex follows ASD\u2019s annex template for the ' + release + ' ISM: the same columns A to Q, in the same order, with ASD\u2019s own drop-down words. Columns after Q are Checkpoint\u2019s and can be hidden.\r\n' +
           'What is filled in: the control details, which classifications it applies to, and Implementation Status (Implemented only where the client has marked it implemented, Not Applicable where the client has excluded it, otherwise Not Determined). Responsibility and Implementation Source are left Not Determined for the system owner to complete. Assessment Outcome and Assessment Comments are the assessor\u2019s and are left Not Assessed and blank.\r\n' +
           'The evidence index rates each implemented control by ASD\u2019s four levels of evidence quality (Excellent, Good, Fair, Poor). Checkpoint rates conservatively: a document or written statement is Poor, because it shows a control exists and not that it works. Checkpoint never awards Good or Excellent. The assessor decides.\r\n' +
           (withdrawn ? withdrawn + ' control(s) held in Checkpoint were withdrawn from the ISM in December 2026. They are left out of the annex, the controls matrix and the evidence index, and Checkpoint\u2019s Statement of Applicability marks them withdrawn and does not count them. That is why Checkpoint holds more ISM rows than these files.\r\n' : '') +
+          'Applicability determination: ' + (det.summary.by ? 'recorded by ' + det.summary.by + (det.summary.date ? ' on ' + det.summary.date : '') : 'nobody has recorded who determined which controls apply') + '. ' + det.summary.applicable + ' control(s) determined as applicable; ' + det.summary.notApplicable + ' not applicable, each with its reason, who recorded it and when, in irap-applicability-determination.csv.\r\n' +
+          'Accepted risks: ' + acc.count + ' open risk(s) carry an acceptance record (irap-accepted-risks.csv). ' + (acc.changed ? acc.changed + ' now rate differently from when they were accepted, so that acceptance no longer covers them. ' : '') + 'The authorising officer decides whether to accept residual risk; Checkpoint records what was entered.\r\n' +
           '\r\nDrawn only from the Checkpoint register. A blank cell means nothing is recorded. This is not an assessment and not evidence of compliance. The IRAP assessor decides what is tested and writes the report. The assessor must not have helped prepare the system.\r\n' }
       ];
       downloadBlob('irap-assessor-pack-' + day + '.zip', new Blob([L.buildZip(files)], { type: 'application/zip' }));
