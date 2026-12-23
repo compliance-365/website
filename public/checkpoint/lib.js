@@ -5198,6 +5198,11 @@
      evidence index, and the plan of action and milestones. Drawn only from
      what the register holds. Nothing is filled in on the client's behalf,
      and a blank stays blank so the assessor can see what is missing. */
+  /* A cell that starts with = + - or @ is read by a spreadsheet as a
+     formula; this file goes to an outside assessor, so such a cell is
+     written as text. */
+  function csvSafe(v) { var t = v == null ? '' : String(v); return /^[=+\-@\t\r]/.test(t) ? "'" + t : t; }
+  function csvSafeRows(rows) { return rows.map(function (r, i) { return i === 0 ? r : r.map(csvSafe); }); }
   function irapControlsMatrix(rows, defs, guidelineLabels) {
     var head = ['ISM control', 'Guideline', 'Section', 'Requirement', 'Applicable', 'Implementation status', 'Owner', 'Implementation statement', 'Reason not applicable', 'Evidence link', 'Last verified', 'Verified by', 'Withdrawn from the ISM'];
     var out = [head];
@@ -5207,7 +5212,7 @@
       out.push([d.ism, (guidelineLabels || {})[d.cat] || d.cat || '', d.sec || '', d.t || '', c.app ? 'Yes' : 'No', c.app ? (c.st || '') : 'Not applicable',
         c.own || '', c.app ? (c.just || '') : '', c.app ? '' : (c.just || ''), c.evidenceUrl || '', c.verified || '', c.verifiedBy || '', d.withdrawn ? 'Yes' : '']);
     });
-    return out;
+    return csvSafeRows(out);
   }
   function irapEvidenceIndex(rows, defs) {
     var head = ['ISM control', 'Requirement', 'Implementation status', 'Evidence link', 'Last verified', 'Verified by', 'Gap'];
@@ -5221,12 +5226,12 @@
       else if (!c.verified) gap = 'Evidence linked but never verified';
       out.push([d.ism, d.t || '', c.st || '', c.evidenceUrl || '', c.verified || '', c.verifiedBy || '', gap]);
     });
-    return out;
+    return csvSafeRows(out);
   }
   function irapPoam(findings) {
     var out = [['ID', 'Finding', 'ISM control', 'Risk rating', 'Owner', 'Due', 'Status', 'Notes']];
     (findings || []).forEach(function (a) { out.push([a.id, a.title || '', a.control || '', a.pr || '', a.owner || '', a.due || '', a.status || '', a.evidence || '']); });
-    return out;
+    return csvSafeRows(out);
   }
 
   function toCsv(rows) {

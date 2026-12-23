@@ -137,6 +137,27 @@ describe('DISP/IRAP in the demo', { skip: skipReason || false }, () => {
     await page.close();
   });
 
+  test('assessor pack (1.292.0): downloads the four files with the ISM sample rows, and says so plainly when the controls are not on the register', async () => {
+    const { page, errors } = await open({ iso27001: true, dispirap: true });
+    const none = await page.evaluate(async () => { await App.irapAssessorPack(); return /Switch on Prepare for an IRAP assessment/.test(document.body.textContent); });
+    assert.equal(none, true);
+    await page.evaluate(async () => { await App.setDispIrapIsm('protected'); });
+    await page.waitForTimeout(500);
+    const r = await page.evaluate(async () => {
+      let blob = null;
+      const orig = URL.createObjectURL;
+      URL.createObjectURL = (b) => { blob = b; return orig.call(URL, b); };
+      await App.irapAssessorPack();
+      URL.createObjectURL = orig;
+      if (!blob) return null;
+      const txt = new TextDecoder('latin1').decode(new Uint8Array(await blob.arrayBuffer()));
+      return ['irap-controls-matrix.csv', 'irap-evidence-index.csv', 'irap-plan-of-action-and-milestones.csv', 'README.txt'].filter((n) => txt.indexOf(n) !== -1);
+    });
+    assert.deepEqual(r, ['irap-controls-matrix.csv', 'irap-evidence-index.csv', 'irap-plan-of-action-and-milestones.csv', 'README.txt']);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
   test('ISM controls switched on then off again: the plan and the plan follows', async () => {
     const { page, errors } = await open({ iso27001: true, dispirap: true });
     const off = await page.evaluate(() => window.__RB().ssp().sections.map((s) => s.heading));

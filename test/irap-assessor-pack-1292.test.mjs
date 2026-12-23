@@ -69,3 +69,11 @@ describe('the download', () => {
     assert.ok(!/MUTATING_ACTIONS[^;]*irapAssessorPack/.test(app));
   });
 });
+
+test('a cell that a spreadsheet would run as a formula is written as text', () => {
+  const m = Lib.irapControlsMatrix([{ id: 'DISP-ISM-0041', app: true, st: 'Implemented', own: '=HYPERLINK("http://x")', just: '+cmd', evidenceUrl: 'https://x' }], defs, {});
+  assert.equal(m[1][6], "'=HYPERLINK(\"http://x\")");
+  assert.equal(m[1][7], "'+cmd");
+  assert.equal(m[1][9], 'https://x');
+  assert.equal(Lib.irapPoam([{ id: 'A', title: '@x' }])[1][1], "'@x");
+});
