@@ -12,11 +12,21 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
-    version: '1.287.0',
+    version: '1.290.1',
     date: '2026-12-23',
     entries: [
       'ISO 42001: fixes from a full read of the AI documents as a Stage 1 auditor would. The AI System Lifecycle Policy and the AI Data Governance Policy each gain a statement on bought-in AI, so a client that only uses Copilot or ChatGPT is not promising testing it cannot do. The AI Acceptable Use Policy now names the AIMS manager like every other AI document. The supplier procedure and the acceptable use policy agree on when an unassessed tool may be tried. The AI Policy and impact assessment agree on trials. The concerns procedure now asks for a root cause and lessons learned, matching the AI incidents check. AI objectives must be communicated. The risk framework analyses consequences for individuals and society.',
       'ISO 42001 Statement of Applicability: an included control with no recorded risk now says it is adopted as part of the AI management system, not as ISO/IEC 27002 good practice. AI documents no longer list related documents the client does not hold, such as privacy procedures for a client without a privacy module. Controls that cite the EU AI Act now say these references are not legal advice. Generated documents do not change by themselves: regenerate and re-approve the ones you use. ISO 27001 is unchanged.'
+    ]
+  },
+  {
+    version: '1.290.0',
+    date: '2026-12-23',
+    entries: [
+      'ISO 27701: scan results and ticked ISO 27001 controls no longer attach evidence to, or suggest a status for, the privacy process controls (Tables A.1 and A.2), such as records of disclosures or temporary files. The shared security controls (Table A.3) still follow their ISO 27001 twins.',
+      'ISO 27701: the Statement of Applicability no longer gives "good practice (ISO/IEC 27002)" as the reason for a privacy control; it asks for the reason it applies to your PII role.',
+      'ISO 27701: wrong cross-references corrected (lawful basis and transfers no longer point at Defence controls) and Privacy Act principles added to the privacy controls. Scan panels on privacy controls show only checks that bear on them.',
+      'ISO 27701: guidance wording corrected (30-day access period, training refresh interval).'
     ]
   },
   {
