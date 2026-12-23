@@ -12,7 +12,7 @@ global.window = global.window || {};
 require('../public/checkpoint/templates.js');
 const T = window.POLICY_TEMPLATES;
 const IS18 = ['is18-annual-return-attestation-procedure', 'operational-maturity-uplift-plan', 'is18-incident-reporting-simulation-procedure', 'is18-applicability-departures-procedure', 'is18-essential-eight-target-statement'];
-const RFFR = ['rffr-core-expectations-plan', 'rffr-notifications-lifecycle-procedure', 'rffr-third-party-ai-sovereignty-procedure', 'rffr-personnel-screening-procedure'];
+const RFFR = ['rffr-security-programme-description', 'rffr-notifications-lifecycle-procedure', 'rffr-third-party-ai-sovereignty-procedure', 'rffr-personnel-screening-procedure'];
 const get = (id) => T.find((t) => t.id === id);
 const text = (id) => JSON.stringify(get(id));
 const has = (id, re) => assert.ok(re.test(text(id)), id + ' ' + re);
@@ -78,19 +78,20 @@ describe('what each document says matches the published requirement', () => {
       .forEach((k) => assert.ok(text(IS18[2]).includes(k), k));
   });
   test('applicability and departures: accountable officer sign-off, gap analysis, transition plan', () => {
-    ['exception', 'sub-requirement', 'accountable officer', 'gap analysis', 'transition plan', 'must have regard to'].forEach((k) => assert.ok(text(IS18[3]).toLowerCase().includes(k.toLowerCase()), k));
+    ['exception', 'sub-requirement', 'accountable officer', 'gap analysis', 'transition plan', 'have regard to', 'become an exception'].forEach((k) => assert.ok(text(IS18[3]).toLowerCase().includes(k.toLowerCase()), k));
   });
   test('essential eight statement: the four selection factors, accepted gaps, compensating controls', () => {
     ['classification of the information', 'threat actors', 'cost and complexity', 'risk assessment', 'reassess', 'compensating', 'experienced Essential Eight assessor'].forEach((k) => assert.ok(text(IS18[4]).includes(k), k));
   });
-  test('RFFR core expectations plan covers the areas DEWR’s scope template lists', () => {
-    ['Essential Eight', 'maturity level one', 'risk management', 'Vulnerability and change', 'Incident detection', 'Restricted access', 'Personnel security', 'treatment plan'].forEach((k) => assert.ok(text(RFFR[0]).includes(k), k));
+  test('RFFR security programme description follows the sections of DEWR’s Provider Security Plan', () => {
+    ['Provider overview', 'Operational environment', 'IT environment', 'Notable changes', 'Security governance', 'Risk management', 'Information management', 'Monitoring and improvement', 'Incident response and continuity', 'Treatment plans', 'attests']
+      .forEach((k) => assert.ok(text(RFFR[0]).includes(k), k));
   });
   test('RFFR notifications: five business days, six weeks, written extensions, AI as a change', () => {
-    ['five business days', 'six weeks', 'in writing', 'introducing AI', 'security contact'].forEach((k) => assert.ok(text(RFFR[1]).includes(k), k));
+    ['five business days', 'six weeks', 'in writing', 'introducing AI', 'security contact', '24 hours', 'nine months', 'one month'].forEach((k) => assert.ok(text(RFFR[1]).includes(k), k));
   });
   test('RFFR third party document: prior written approval for data outside Australia, AI approval per use case', () => {
-    ['prior written approval', 'outside Australia', 'explicit approval for each use case', 'third-party IT vendor'].forEach((k) => assert.ok(text(RFFR[2]).includes(k), k));
+    ['prior written approval', 'outside Australia', 'explicit approval for the specific use case', 'third-party IT vendor', 'DeepSeek', 'meetings with participants', 'isolated'].forEach((k) => assert.ok(text(RFFR[2]).includes(k), k));
   });
   test('RFFR personnel screening covers deed obligations D1 to D6, one statement each', () => {
     const labels = get(RFFR[3]).policyStatements.map((s) => s.because);
@@ -102,7 +103,7 @@ describe('what each document says matches the published requirement', () => {
 
 describe('written to the project’s drafting rules', () => {
   test('no frequency is hard-coded except dates and periods the scheme itself sets', () => {
-    const allowed = /(30 September|at least once a year|at least annually|five business days|six weeks|financial year ending 30 June)/g;
+    const allowed = /(30 September|24 hours|at least once a year|at least annually|five business days|six weeks|financial year ending 30 June)/g;
     IS18.concat(RFFR).forEach((id) => {
       const stripped = text(id).replace(allowed, '');
       assert.ok(!/\b(daily|weekly|monthly|quarterly|annually|every \d+|every (month|year|week))\b/i.test(stripped), id);
