@@ -1,5 +1,5 @@
 // Browser check of the DISP/IRAP system questions, the system security plan
-// and the assessor pack (1.291.0, 1.292.0): DISP/IRAP alone, with ISO 27001
+// and the assessor pack (1.291.0, 1.295.0): DISP/IRAP alone, with ISO 27001
 // and ISO 42001, a half-answered form, switched off again, and an
 // ISO 27001-only tenant that must see no difference.
 import { test, describe, after } from 'node:test';
@@ -137,7 +137,7 @@ describe('DISP/IRAP in the demo', { skip: skipReason || false }, () => {
     await page.close();
   });
 
-  test('assessor pack (1.292.0): downloads the four files with the ISM sample rows, and says so plainly when the controls are not on the register', async () => {
+  test('assessor pack (1.295.0): downloads the four files with the ISM sample rows, and says so plainly when the controls are not on the register', async () => {
     const { page, errors } = await open({ iso27001: true, dispirap: true });
     const none = await page.evaluate(async () => { await App.irapAssessorPack(); return /Switch on Prepare for an IRAP assessment/.test(document.body.textContent); });
     assert.equal(none, true);

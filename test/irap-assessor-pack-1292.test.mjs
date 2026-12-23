@@ -1,4 +1,4 @@
-// DISP/IRAP assessor pack (1.292.0): controls matrix, evidence index and plan of action.
+// DISP/IRAP assessor pack (1.295.0): controls matrix, evidence index and plan of action.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
