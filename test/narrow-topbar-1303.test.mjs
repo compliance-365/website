@@ -36,3 +36,19 @@ describe('top bar at tablet and small-laptop widths', { skip: skipReason || fals
     });
   }
 });
+
+// Accessibility (WCAG 2.1 AA colour contrast): the brand orange is too
+// dark for small text on the dark theme (3.4 to 3.8 against 4.5 needed).
+// These labels use the light orange, which reads well on dark and, in the
+// light theme, is the deep rust.
+import { readFileSync } from 'node:fs';
+describe('small orange labels use the readable orange', () => {
+  const css = readFileSync(new URL('../public/checkpoint/styles.css', import.meta.url), 'utf8');
+  for (const sel of ['.nfy-k', '.pg-terms summary', '.gb-kicker']) {
+    test(sel, () => {
+      const rule = css.split('\n').find((l) => l.startsWith(sel + '{'));
+      assert.ok(rule, 'rule found');
+      assert.match(rule, /color:var\(--gold-light\)/);
+    });
+  }
+});
