@@ -20,7 +20,10 @@ window.CHECKPOINT_CHANGELOG = [
       'Both checks read only people who currently hold a role that can change something (Global Reader counts). Directory Readers and guest roles are ignored, as are applications. If a group holds an administrator role its members are not read, so the result shows Review and names the group. People who are eligible through PIM but have not activated are not seen. Emergency (break-glass) accounts often show as unused, so confirm each one before acting.',
       'Clients without Essential Eight see no change: both checks show Manual and do not count towards their score.',
       'Calendar invites for audit interviews now handle semicolons in the audit scope and notes correctly. Before, a semicolon could make the text show oddly in some calendar apps.',
-      'Small tidy-ups behind the scenes: screen names and audit line lookups are checked more strictly. Nothing changes on screen.'
+      'Small tidy-ups behind the scenes: screen names and audit line lookups are checked more strictly. Nothing changes on screen.',
+      'DISP / IRAP: the scan now suggests a status for 38 of the 1,064 ISM controls. Two are full links (SPF is ISM-0574 and DKIM is ISM-0861). The other 36 are partial: a pass suggests In progress and never Implemented, because an ISM control asks for more than one setting shows. You confirm or dismiss each suggestion, one at a time or all at once.',
+      'DISP / IRAP: the assessor pack uses the scan when it rates evidence. A passing full link is rated Fair, a part-covering link is Poor, and a failing scan is marked as contradicting the control. A scan never rates evidence above Fair.',
+      'The other ISM controls stay self-reported: policy, people, physical and design controls have no live setting to read.'
     ]
   },
   {

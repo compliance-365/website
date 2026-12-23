@@ -5459,6 +5459,28 @@
     if (hasLink || hasText) return { level: 'Poor', prompt: 'A document or statement says the control exists but does not show it works. Add stronger evidence: a screenshot or export of the live setting, or a test result.' };
     return { level: 'None', prompt: 'No evidence recorded. Link the live setting, a configuration export or a test result.' };
   }
+  /* What the latest scan says about each ISM control, for the evidence
+     quality rating: code -> { result: 'pass' | 'fail', partial: bool }.
+     Worst result wins when several checks speak to one control. A control
+     is partial unless a passing full link supports it. Checks that did not
+     run, came back manual or need review say nothing. */
+  function ismScanEvidence(full, partial, results) {
+    var seen = {};
+    function add(id, code, isPartial) {
+      var r = results && results[id];
+      if (r !== 'pass' && r !== 'fail') return; /* review, manual and not scanned say nothing */
+      var e = seen[code] || (seen[code] = { fail: false, passFull: false, pass: false });
+      if (r === 'pass') { e.pass = true; if (!isPartial) e.passFull = true; } else e.fail = true;
+    }
+    Object.keys(full || {}).forEach(function (id) { (full[id] || []).forEach(function (c) { add(id, c, false); }); });
+    Object.keys(partial || {}).forEach(function (id) { (partial[id] || []).forEach(function (c) { add(id, c, true); }); });
+    var out = {};
+    Object.keys(seen).forEach(function (code) {
+      var e = seen[code];
+      out[code] = e.fail ? { result: 'fail', partial: !e.passFull } : { result: 'pass', partial: !e.passFull };
+    });
+    return out;
+  }
   function irapControlsMatrix(rows, defs, scanByCode, raw) {
     var order = {}, names = {};
     ISM_GUIDELINE_ORDER.forEach(function (g, i) { order[g[0]] = i; names[g[0]] = g[1]; });
@@ -19860,7 +19882,7 @@
     FINANCIAL_CURRENCIES: FINANCIAL_CURRENCIES, financialCurrency: financialCurrency,
     parseFxRates: parseFxRates, fxRate: fxRate, fxConvert: fxConvert, ecbDailyXmlToRates: ecbDailyXmlToRates, parseFinancialThresholdsText: parseFinancialThresholdsText,
     financialThresholdsText: financialThresholdsText, riskFinancialGuidance: riskFinancialGuidance, frequencyOverrideLevel: frequencyOverrideLevel,
-    toCsv: toCsv, irapControlsMatrix: irapControlsMatrix, irapEvidenceIndex: irapEvidenceIndex, irapEvidenceQuality: irapEvidenceQuality, buildSspAnnexXlsx: buildSspAnnexXlsx, ismReleaseLabel: ismReleaseLabel, irapPoam: irapPoam, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
+    toCsv: toCsv, irapControlsMatrix: irapControlsMatrix, irapEvidenceIndex: irapEvidenceIndex, irapEvidenceQuality: irapEvidenceQuality, ismScanEvidence: ismScanEvidence, buildSspAnnexXlsx: buildSspAnnexXlsx, ismReleaseLabel: ismReleaseLabel, irapPoam: irapPoam, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
     canonicalJson: canonicalJson, base64ToBytes: base64ToBytes, bytesToBase64: bytesToBase64,
     verifyEntitlementSignature: verifyEntitlementSignature, signEntitlementPayload: signEntitlementPayload,
     evaluateEntitlement: evaluateEntitlement, reconcileActivationSources: reconcileActivationSources, addDaysToDateStr: addDaysToDateStr, todayStr: todayStr, textFingerprint: textFingerprint, inputTokensIn: inputTokensIn, restoreTemplateTokens: restoreTemplateTokens,
