@@ -396,3 +396,16 @@ describe('never clear on a guess (1.304.0, from independent testing)', () => {
     assert.equal(Lib.auditReadiness({ ...b, reviews: [{ date: '2026-11-01' }] }).state, 'clear');
   });
 });
+
+describe('ISO 27001 with an empty asset register (A.5.9)', () => {
+  const rows = [...full(3).map((c) => ({ ...c, fw: 'iso27001' })), row('A.5.9', { fw: 'iso27001', st: 'Implemented', evidenceUrl: 'https://x/a' })];
+  const b = { fw: 'iso27001', today: TODAY, rows, plan: [], risks: [{ status: 'Open', treat: 'Treat', owner: 'A' }] };
+  test('flags an empty register only when A.5.9 applies', () => {
+    const r = Lib.auditReadiness({ ...b, assetCount: 0 });
+    assert.ok(r.advice.some((i) => i.key === 'assets'));
+    assert.notEqual(r.state, 'clear');
+    assert.equal(Lib.auditReadiness({ ...b, assetCount: 4 }).advice.some((i) => i.key === 'assets'), false);
+    const off = rows.map((c) => (c.id === 'A.5.9' ? { ...c, app: false } : c));
+    assert.equal(Lib.auditReadiness({ ...b, rows: off, assetCount: 0 }).advice.some((i) => i.key === 'assets'), false);
+  });
+});
