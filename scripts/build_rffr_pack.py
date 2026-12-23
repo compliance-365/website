@@ -94,19 +94,16 @@ for r in ws2.iter_rows(min_row=3, values_only=True):
 # never writes a status from these without practitioner confirmation
 # (same contract as CHECK_E8 / CHECK_IS18).
 CHECK_RFFR = {
-    "mfa-all": ["ISM-1504", "ISM-1679", "ISM-1892", "ISM-1893", "ISM-1681", "ISM-0974"],
+    "mfa-all": ["ISM-1504", "ISM-1679", "ISM-0974"],
     "mfa-priv": ["ISM-1173"],
-    "admins": ["ISM-1507", "ISM-1508", "ISM-1852"],
+    "admins": ["ISM-1508"],
     "pim": ["ISM-1649", "ISM-1647"],
-    "access-review": ["ISM-1647", "ISM-1509"],
-    "patch": ["ISM-1876", "ISM-1690", "ISM-1691", "ISM-1692", "ISM-1698", "ISM-1699", "ISM-1701"],
+    "access-review": ["ISM-1647"],
+    "patch": ["ISM-1691", "ISM-1692"],
     "macro": ["ISM-1671", "ISM-1488", "ISM-1672", "ISM-1673", "ISM-1674"],
-    "wdac": ["ISM-0843", "ISM-1490", "ISM-1656", "ISM-1870", "ISM-1871"],
-    "device": ["ISM-1400", "ISM-1482", "ISM-1195"],
-    "labels": ["ISM-0271", "ISM-1187", "ISM-0272"],
-    "encryption": ["ISM-1059", "ISM-1781"],
-    "logging": ["ISM-1405", "ISM-1983", "ISM-1985", "ISM-1815"],
-    "alerts": ["ISM-1417", "ISM-1288"],
+    "wdac": ["ISM-0843"],
+    "logging": ["ISM-1405"],
+    "alerts": ["ISM-1417"],
     "backup": ["ISM-1511", "ISM-1810", "ISM-1811", "ISM-1515"],
 }
 # Prune any curated id absent from this ISM version (renumbering safety).
