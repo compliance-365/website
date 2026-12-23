@@ -8821,7 +8821,7 @@ function showModal(opts) {
     if (!g) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.className = 'page-guide'; head.appendChild(el); }
     var guides = window.CheckpointLib.howTosFor(v);
-    var body = '<p><b>What this page is:</b> ' + esc(g.what) + ' <b>What you do here:</b> ' + esc(g.you) +
+    var body = '<p><b>What this page is:</b> ' + esc(g.what) + '<br><b>What you do here:</b> ' + esc(g.you) +
       (guides.length ? ' <span class="pg-howto"><b>How to:</b> ' + howToLinksHtml(guides) + '</span>' : '') + '</p>';
     var terms = g.terms.length ? '<details class="pg-terms"><summary>Words used on this page</summary><dl>' + g.terms.map(function (t) { return '<dt>' + esc(t.term) + '</dt><dd>' + esc(t.def) + '</dd>'; }).join('') + '</dl></details>' : '';
     var folded = _guideSeenAtStart.indexOf(v) !== -1;
