@@ -13965,6 +13965,8 @@ function showModal(opts) {
   function bookingReadinessFor(fw) {
     var ctx = clauseContext();
     return window.CheckpointLib.certificationBookingReadiness({
+      fw: fw, docs: fw === 'iso42001' ? ctx.docs : undefined, aiSystems: fw === 'iso42001' ? S.aiSystems : undefined,
+      reviewMonths: S.settings && S.settings.documentReviewMonths,
       scopeStatement: orgProfileValue(fw === 'iso42001' ? 'orgAimsScopeStatement' : 'orgScopeStatement'),
       md: fw === 'iso27001' ? mandatoryDocsStatus() : [], risks: S.risks, soa: ctx.soaByFw[fw] || {},
       audits: (S.audits || []).filter(function (a) { return (a.fw || 'iso27001') === (fw === 'iso27701' ? 'iso27001' : fw); }),
