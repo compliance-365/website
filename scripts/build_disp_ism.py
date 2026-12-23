@@ -97,6 +97,12 @@ for code, r in prev.items():
     if code not in now:
         r = dict(r, withdrawn=True)
         rows.append(r)
+# From the December 2026 release the ACSC no longer publishes Essential
+# Eight maturity applicability in the catalog. Keep the tag a control
+# already had rather than silently blank it (nothing in Checkpoint reads it).
+for r in rows:
+    if not r.get('e8') and r['code'] in prev and prev[r['code']].get('e8'):
+        r['e8'] = prev[r['code']]['e8']
 rows.sort(key=lambda r: int(r['code'].rsplit('-', 1)[1]))
 
 pack.setdefault('extra', {})['ismControls'] = rows
@@ -104,7 +110,12 @@ pack['extra']['ismVersion'] = version
 pack['sourceRef'] = dict(pack.get('sourceRef') or {},
     ismSource='ACSC ' + title + ' ' + version + ' (OSCAL release, github.com/AustralianCyberSecurityCentre/ism-oscal), controls applicable at PROTECTED',
     ismAttribution='Information Security Manual © Commonwealth of Australia, licensed under CC BY 4.0')
+# One control per line, as the file has always been laid out, so a release
+# diff shows only the controls that changed.
+pack['extra']['ismControls'] = ['@@%d@@' % i for i in range(len(rows))]
+text = json.dumps(pack, indent=2, ensure_ascii=False)
+for i, r in enumerate(rows):
+    text = text.replace('"@@%d@@"' % i, json.dumps(r, ensure_ascii=False).replace('{"', '{ "', 1)[:-1] + ' }', 1)
 with open(PACK, 'w') as f:
-    json.dump(pack, f, indent=2, ensure_ascii=False)
-    f.write('\n')
+    f.write(text + '\n')
 print(len(rows), 'ISM controls at PROTECTED, ISM', version)
