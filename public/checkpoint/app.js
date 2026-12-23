@@ -13951,6 +13951,8 @@ function showModal(opts) {
   function bookingReadinessFor(fw) {
     var ctx = clauseContext();
     return window.CheckpointLib.certificationBookingReadiness({
+      fw: fw, docs: fw === 'iso42001' ? ctx.docs : undefined, aiSystems: fw === 'iso42001' ? S.aiSystems : undefined,
+      reviewMonths: S.settings && S.settings.documentReviewMonths,
       scopeStatement: orgProfileValue(fw === 'iso42001' ? 'orgAimsScopeStatement' : 'orgScopeStatement'),
       md: fw === 'iso27001' ? mandatoryDocsStatus() : [], risks: S.risks, soa: ctx.soaByFw[fw] || {},
       audits: (S.audits || []).filter(function (a) { return (a.fw || 'iso27001') === (fw === 'iso27701' ? 'iso27001' : fw); }),
@@ -22291,6 +22293,8 @@ function showModal(opts) {
           var entry = byChild[childCode];
           var ctrl = S.controls.find(function (c) { return c.fw === 'essential8' && c.id === childCode; });
           if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          /* A partial pass never offers to lower a level a person has confirmed as Implemented. */
+          if (entry.partialPassOnly && ctrl.st === 'Implemented') return;
           S.e8Proposed.push({ checkLabel: entry.labels.join(' · '), code: childCode, from: ctrl.st, to: entry.st });
         });
       }
@@ -35503,6 +35507,10 @@ function showModal(opts) {
     S.controls.forEach(function (c) {
       var t = full[c.fw + '|' + c.id];
       if (t && c.t !== t && /\u2026$/.test(c.t || '') && t.indexOf(c.t.slice(0, -1)) === 0) c.t = t;
+      /* 1.294.0: the Essential Eight level wording was corrected against the ASD model. A tenant's stored row
+         keeps the title it was created with, so show the corrected wording (in memory only; the status,
+         owner and evidence on the row are untouched). */
+      else if (t && c.fw === 'essential8' && c.t !== t) c.t = t;
     });
   }
 
