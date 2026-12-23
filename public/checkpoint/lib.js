@@ -5724,6 +5724,13 @@
     return 'notLicensed';
   }
 
+  /* Advanced hunting answers 400 "Failed to resolve table or column expression named 'DeviceTvm...'" when the
+     tenant has no Defender Vulnerability Management data, even though DeviceInfo works (seen on a real tenant,
+     23 Dec 2026). Only a Defender table name counts: any other 400 may be a mistake in our own query. */
+  function huntTableMissing(err) {
+    return !!err && err.status === 400 && /Failed to resolve table[^']*'DeviceTvm\w+'/i.test(String(err.message || ''));
+  }
+
   /* Which Microsoft 365 service plans the tenant holds (1.265.0), read from
      /subscribedSkus (covered by Directory.Read.All, no new permission).
      Plan names are Microsoft's own and the same whatever product they
@@ -20266,7 +20273,7 @@
     parseReviewInputs: parseReviewInputs, serializeReviewInputs: serializeReviewInputs,
     isDevBypassActive: isDevBypassActive,
     controlAssurance: controlAssurance, assuranceSummary: assuranceSummary,
-    evaluateSegregation: evaluateSegregation, originatorOfRecord: originatorOfRecord, capabilityProbeStatus: capabilityProbeStatus, licencePlanSet: licencePlanSet, hasLicencePlan: hasLicencePlan, capabilityLicenceStatus: capabilityLicenceStatus, securityDefaultsOverride: securityDefaultsOverride, securityDefaultsAdvice: securityDefaultsAdvice, selfApprovalRecheck: selfApprovalRecheck, graphCallProblems: graphCallProblems,
+    evaluateSegregation: evaluateSegregation, originatorOfRecord: originatorOfRecord, capabilityProbeStatus: capabilityProbeStatus, huntTableMissing: huntTableMissing, licencePlanSet: licencePlanSet, hasLicencePlan: hasLicencePlan, capabilityLicenceStatus: capabilityLicenceStatus, securityDefaultsOverride: securityDefaultsOverride, securityDefaultsAdvice: securityDefaultsAdvice, selfApprovalRecheck: selfApprovalRecheck, graphCallProblems: graphCallProblems,
     parseCsv: parseCsv, normaliseHeader: normaliseHeader, planCsvImport: planCsvImport,
     sha256Hex: sha256Hex, canonicalAuditEntry: canonicalAuditEntry, auditEntryHash: auditEntryHash, verifyAuditChain: verifyAuditChain,
     validTenantHint: validTenantHint,
