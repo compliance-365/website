@@ -12,7 +12,7 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
-    version: '1.292.0',
+    version: '1.295.0',
     date: '2026-12-23',
     entries: [
       'DISP / IRAP: an assessor pack in one download (Settings, Frameworks, Assessor pack). It holds the system security plan annex as a spreadsheet in the layout ASD publishes for the current ISM (same columns, same order, same drop-down words), an evidence index, and the plan of action and milestones. A CSV copy of the annex is included too. A blank cell means nothing is recorded.',

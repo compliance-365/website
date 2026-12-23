@@ -1,4 +1,4 @@
-// Release 1.292.0: nothing in ISO 27001 or any other framework gives an ISM control a status,
+// Release 1.295.0: nothing in ISO 27001 or any other framework gives an ISM control a status,
 // evidence or a head start. ASD: a mapping is a starting point, not evidence; and ISO 27001 never
 // meets the ISM on its own. Applies to the ISM modules (DISP/IRAP ISM rows, RFFR ISM rows) only.
 import { test, describe } from 'node:test';

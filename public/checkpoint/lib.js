@@ -5291,7 +5291,7 @@
      spreadsheet app expects from a CSV regardless of platform. No BOM
      here — that's an output-encoding concern for whatever wraps this
      string in a Blob, not part of "build correct CSV text". */
-  /* DISP/IRAP assessor pack (1.292.0). Pure builders for the three files
+  /* DISP/IRAP assessor pack (1.295.0). Pure builders for the three files
      an assessor works from: the controls matrix (every ISM control, whether
      it applies, how it is implemented, who owns it, the evidence), the
      evidence index, and the plan of action and milestones. Drawn only from
