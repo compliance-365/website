@@ -170,7 +170,7 @@ In a mature ISMS, every row in the SoA tells a short story: why the control matt
 
 <h2 style="color:#0B0B0C;font-size:1.6rem;font-weight:800;margin-top:2rem"><span style="display:inline-flex;align-items:center;justify-content:center;min-width:1.6em;height:1.6em;padding:0 .2em;border-radius:6px;background:#BE4A1E;color:var(--on-accent);font-size:0.62em;font-weight:800;vertical-align:middle;margin-right:10px;font-family:Manrope,system-ui,sans-serif;">7</span> ISO 27001 eliminates duplicated work across other frameworks</h2>
 
-<p>A well-designed ISMS will cover most of the heavy lifting for frameworks like SOC 2, Essential Eight, NIST CSF, DISP, ISM, CPS 234, and ISO 27701.</p>
+<p>A well-designed ISMS gives you the management system most of these frameworks expect, including SOC 2, NIST CSF, CPS 234 and ISO 27701. It does not meet the technical requirements of the Essential Eight, DISP or the ISM, which are assessed on their own terms.</p>
 
 <div style="background:#FAF7F1;border-radius:12px;padding:16px 20px;margin-top:12px">
   <table style="width:100%;border-collapse:collapse;font-size:0.96rem">
