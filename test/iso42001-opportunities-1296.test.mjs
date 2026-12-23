@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
-import { join, extname, resolve, sep } from 'node:path';
+import { join, extname, resolve, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
@@ -63,13 +63,13 @@ describe('controls beyond Annex A', () => {
 
 let chromium = null, skipReason = null;
 try { ({ chromium } = await import('playwright')); } catch (e) { skipReason = 'playwright is not installed'; }
-const PUBLIC_DIR = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'public');
+const PUBLIC_DIR = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json' };
 let server = null, baseUrl = '', browser = null;
 if (!skipReason) {
   server = createServer(async (req, res) => {
-    let filePath = resolve(PUBLIC_DIR, '.' + sep + decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, ''));
-    if (filePath !== resolve(PUBLIC_DIR) && !filePath.startsWith(resolve(PUBLIC_DIR) + sep)) { res.writeHead(403); res.end(); return; }
+    let filePath = resolve(PUBLIC_DIR, '.' + normalize('/' + decodeURIComponent(req.url.split('?')[0])));
+    if (!filePath.startsWith(PUBLIC_DIR + sep)) { res.writeHead(403); res.end(); return; }
     let st = await stat(filePath).catch(() => null);
     if (st && st.isDirectory()) { filePath = join(filePath, 'index.html'); st = await stat(filePath).catch(() => null); }
     if (!st) { res.writeHead(404); res.end(); return; }
