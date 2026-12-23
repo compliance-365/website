@@ -565,6 +565,18 @@ details.nav-group:not([open])>summary.nav-label.has-alert::after{content:'';disp
 .client .modenote{min-width:0;flex:0 1 auto}
 @media(min-width:1001px){.top .right .btn{white-space:nowrap}}
 @media(max-width:1500px){.top .modenote{display:none}}
+/* Tablets and small laptops (861 to 1200px): the client's name was cut to
+   one letter by the search box and the four buttons. Reset, Help and
+   Settings fold behind More, as on a phone, and the search shrinks. */
+@media(min-width:861px) and (max-width:1200px){
+  .gsearch{min-width:130px;margin:0 8px}
+  .top{gap:10px;padding:14px 20px}
+  .top .client{flex:1 1 150px;min-width:110px}
+  .top-more{display:inline-flex;min-width:40px;justify-content:center;font-size:var(--fs-3);line-height:1}
+  .top .right > .btn:not(#btnScanTop):not(.top-more){display:none}
+  .top.more-open .right{flex-wrap:wrap;justify-content:flex-end}
+  .top.more-open .right > .btn:not(#btnScanTop):not(.top-more){display:inline-flex}
+}
 .gsearch input{width:100%;background:rgba(var(--paper-rgb),.05);border:1px solid var(--line);color:var(--paper);font-size:var(--fs-2);padding:9px 12px;border-radius:var(--r-sm);font-family:Manrope;transition:border-color .15s var(--ease),background .15s var(--ease);cursor:pointer}
 .gsearch input:hover{border-color:rgba(190, 74, 30,.5)}
 .gsearch input:focus{outline:none;border-color:var(--gold);background:rgba(var(--paper-rgb),.07)}
