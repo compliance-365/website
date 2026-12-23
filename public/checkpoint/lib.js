@@ -3840,7 +3840,7 @@
       parseMapTokens(iso.map).forEach(function (ref) {
         if (!ctx.entitlements[ref.fw]) return;
         var match = ctx.controls.find(function (c) { return c.fw === ref.fw && c.id === ref.code; });
-        if (match && !isPrivacyProcessControl(match)) out.push(match);
+        if (match && !isPrivacyProcessControl(match) && !isIsmControl(match.fw, match.id)) out.push(match);
       });
     });
     var seen = {};
@@ -3882,10 +3882,11 @@
       parseMapTokens(cur.map).forEach(function (ref) {
         if (!entitlements[ref.fw]) return;
         var m = controls.find(function (c) { return c.fw === ref.fw && c.id === ref.code; });
-        if (m && !isPrivacyProcessControl(m) && !visited[key(m)]) { visited[key(m)] = true; result.push(m); queue.push(m); }
+        if (m && !isPrivacyProcessControl(m) && !visited[key(m)] && (isIsmControl(start.fw, start.id) || !isIsmControl(m.fw, m.id))) { visited[key(m)] = true; result.push(m); queue.push(m); }
       });
       controls.forEach(function (other) {
         if (!entitlements[other.fw] || visited[key(other)] || isPrivacyProcessControl(other)) return;
+        if (!isIsmControl(start.fw, start.id) && isIsmControl(other.fw, other.id)) return;
         var pointsToCur = parseMapTokens(other.map).some(function (e) { return e.fw === cur.fw && e.code === cur.id; });
         if (pointsToCur) { visited[key(other)] = true; result.push(other); queue.push(other); }
       });
@@ -3927,6 +3928,20 @@
      control: the information security policy is not an AI policy, so
      a status or evidence link never crosses into or out of them. */
   var OWN_EVIDENCE_FRAMEWORKS = ['iso42001'];
+  /* ISM controls are assessed against the ISM's own wording, and ASD says
+     a mapping is a starting point, not evidence (ASD Essentials, Assessment
+     process guide). ISO 27001 and other frameworks are never enough to meet
+     the ISM, so no status ever crosses from them into an ISM control: not as
+     a suggestion, and not as a head start. These are the controls that take
+     their wording from the ISM: every ISM-nnnn row (RFFR) and DISP-ISM-nnnn
+     row (DISP/IRAP), and the DISP membership rows that restate an ISM
+     requirement. */
+  var ISM_WORDED_CODES = { 'DISP.17': 1, 'DISP.19': 1, 'DISP.20': 1, 'DISP.21': 1, 'DISP.22': 1, 'DISP.23': 1, 'DISP.24': 1, 'DISP.34': 1 };
+  function isIsmControl(fw, id) {
+    var t = String(id || '');
+    if (/^ISM-\d+$/.test(t) || /^DISP-ISM-\d+$/.test(t)) return true;
+    return fw === 'dispirap' && ISM_WORDED_CODES[t] === 1;
+  }
   /* ISO 27701 Tables A.1 (PII controllers) and A.2 (PII processors) are
      privacy process controls: records of processing, consent, requests,
      disclosures, transfers. They map to ISO 27001 controls as related
@@ -3957,6 +3972,7 @@
       if (c.fw === s.fw) return;
       if (OWN_EVIDENCE_FRAMEWORKS.indexOf(c.fw) !== -1) return;
       if (!c.app) return;
+      if (isIsmControl(c.fw, c.id)) return;
       var from = PROPAGATION_ST_RANK[c.st];
       if (typeof from !== 'number' || from >= PROPAGATION_ST_RANK[s.st]) return;
       out.push({ fw: c.fw, code: c.id, title: c.t || '', from: c.st, to: s.st, viaFw: s.fw, viaCode: s.id });
@@ -5275,6 +5291,150 @@
      spreadsheet app expects from a CSV regardless of platform. No BOM
      here — that's an output-encoding concern for whatever wraps this
      string in a Blob, not part of "build correct CSV text". */
+  /* DISP/IRAP assessor pack (1.292.0). Pure builders for the three files
+     an assessor works from: the controls matrix (every ISM control, whether
+     it applies, how it is implemented, who owns it, the evidence), the
+     evidence index, and the plan of action and milestones. Drawn only from
+     what the register holds. Nothing is filled in on the client's behalf,
+     and a blank stays blank so the assessor can see what is missing. */
+  /* A cell that starts with = + - or @ is read by a spreadsheet as a
+     formula; this file goes to an outside assessor, so such a cell is
+     written as text. */
+  function csvSafe(v) { var t = v == null ? '' : String(v); return /^[=+\-@\t\r]/.test(t) ? "'" + t : t; }
+  function csvSafeRows(rows) { return rows.map(function (r, i) { return i === 0 ? r : r.map(csvSafe); }); }
+  /* ASD's system security plan annex template (December 2026 ISM):
+     sheet "Controls - December 2026", columns A to Q in this order, with the
+     drop-down words ASD uses. Read from ASD's own file, not from memory.
+     Checkpoint fills only what it can say truthfully. Responsibility and
+     Implementation Source stay "Not Determined", and Assessment Outcome and
+     Assessment Comments are the assessor's, so they stay "Not Assessed" and
+     blank. Checkpoint's own columns come after Q so ASD's columns are
+     untouched. */
+  var ISM_GUIDELINE_ORDER = [
+    ['roles', 'Guidelines for cyber security roles'], ['incidents', 'Guidelines for cyber security incidents'],
+    ['procurement', 'Guidelines for procurement and outsourcing'], ['documentation', 'Guidelines for cyber security documentation'],
+    ['physical', 'Guidelines for physical security'], ['personnel', 'Guidelines for personnel security'],
+    ['comms-infra', 'Guidelines for communications infrastructure'], ['comms-systems', 'Guidelines for communications systems'],
+    ['mobility', 'Guidelines for enterprise mobility'], ['evaluated', 'Guidelines for evaluated products'],
+    ['it-equipment', 'Guidelines for information technology equipment'], ['media', 'Guidelines for media'],
+    ['hardening', 'Guidelines for system hardening'], ['sys-access', 'Guidelines for system access'],
+    ['sys-mgmt', 'Guidelines for system management'], ['assurance', 'Guidelines for security assurance'],
+    ['software-dev', 'Guidelines for software development'], ['database', 'Guidelines for database systems'],
+    ['email', 'Guidelines for email'], ['networking', 'Guidelines for networking'],
+    ['cryptography', 'Guidelines for cryptography'], ['gateways', 'Guidelines for gateways'],
+    ['data-transfers', 'Guidelines for data transfers']
+  ];
+  var SSPA_COLUMNS = ['Guideline', 'Section', 'Topic', 'Identifier', 'Revision', 'Updated', 'NC', 'OS', 'P', 'S', 'TS', 'Description',
+    'Responsibility', 'Implementation Status', 'Implementation Source', 'Assessment Outcome', 'Assessment Comments'];
+  var SSPA_LISTS = {
+    13: ['Not Determined', 'Board / Executive Committee', 'Chief Information Security Officer', 'System Owner', 'Internal Service Provider', 'External Service Provider', 'Consumer', 'Shared', 'Not Applicable'],
+    14: ['Not Determined', 'Implemented', 'Not Implemented', 'Alternative Measures', 'Not Applicable'],
+    15: ['Not Determined', 'Self-Implemented', 'Inherited', 'Hybrid', 'Not Applicable'],
+    16: ['Not Assessed', 'Fully Effective', 'Partially Effective', 'Not Effective', 'Insufficient Evidence', 'Not Applicable']
+  };
+  var CHECKPOINT_COLUMNS = ['Owner (Checkpoint)', 'Implementation statement (Checkpoint)', 'Reason not applicable (Checkpoint)', 'Evidence link (Checkpoint)',
+    'Evidence quality (Checkpoint reading of ASD levels)', 'Last verified (Checkpoint)', 'Verified by (Checkpoint)'];
+  function ismReleaseLabel(version) {
+    var m = /^(\d{4})\.(\d{1,2})\./.exec(String(version || ''));
+    var names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    return m && names[+m[2] - 1] ? names[+m[2] - 1] + ' ' + m[1] : 'current release';
+  }
+  /* ASD's four levels of evidence quality (ASD Essentials, Assessment
+     process guide, "The quality of evidence"): Excellent, Good, Fair, Poor.
+     Checkpoint rates conservatively, by what it can see:
+     - nothing linked and no scan: None;
+     - a written statement or a linked document only: Poor (it asserts the
+       control exists, it does not show it works);
+     - a passing scan of a live setting: Fair at most. ASD says deployment
+       is not effectiveness, and a scan reads settings. A scan that covers
+       only part of the control is Poor;
+     - a failing scan: contradicted.
+     Good and Excellent need coverage or a live test, which Checkpoint cannot
+     see, so it never awards them. The assessor decides. */
+  function irapEvidenceQuality(c, scan) {
+    var hasLink = !!(c && c.evidenceUrl), hasText = !!(c && String(c.just || '').trim());
+    if (scan && scan.result === 'fail') return { level: 'Contradicted by scan', prompt: 'The latest scan found this setting is not in place. Fix it, or record why it does not apply, then scan again.' };
+    if (scan && scan.result === 'pass' && !scan.partial) return { level: 'Fair', prompt: 'A scan shows the setting is configured. For Good evidence, show it works across every in-scope system, for example a test result or a coverage report.' };
+    if (scan && scan.result === 'pass' && scan.partial) return { level: 'Poor', prompt: 'A scan covers only part of this control. Add the live setting or a test result for the rest.' };
+    if (hasLink || hasText) return { level: 'Poor', prompt: 'A document or statement says the control exists but does not show it works. Add stronger evidence: a screenshot or export of the live setting, or a test result.' };
+    return { level: 'None', prompt: 'No evidence recorded. Link the live setting, a configuration export or a test result.' };
+  }
+  function irapControlsMatrix(rows, defs, scanByCode, raw) {
+    var order = {}, names = {};
+    ISM_GUIDELINE_ORDER.forEach(function (g, i) { order[g[0]] = i; names[g[0]] = g[1]; });
+    var items = [];
+    (rows || []).forEach(function (c) {
+      var d = (defs || {})[c.id];
+      if (!d || d.withdrawn) return;
+      items.push({ c: c, d: d });
+    });
+    items.sort(function (x, y) {
+      var gx = order[x.d.cat] == null ? 99 : order[x.d.cat], gy = order[y.d.cat] == null ? 99 : order[y.d.cat];
+      return gx - gy || String(x.d.ism).localeCompare(String(y.d.ism));
+    });
+    var out = [SSPA_COLUMNS.concat(CHECKPOINT_COLUMNS)];
+    items.forEach(function (it) {
+      var c = it.c, d = it.d, ap = d.ap || [];
+      var na = !c.app;
+      var impl = na ? 'Not Applicable' : c.st === 'Implemented' ? 'Implemented' : 'Not Determined';
+      var q = !na && c.st === 'Implemented' ? irapEvidenceQuality(c, (scanByCode || {})[c.id]).level : '';
+      out.push([names[d.cat] || d.cat || '', d.sec || '', d.topic || '', d.ism, d.rev || '', d.updated || '',
+        ap.indexOf('NC') !== -1 ? 'Yes' : '', ap.indexOf('OS') !== -1 ? 'Yes' : '', ap.indexOf('P') !== -1 ? 'Yes' : '', ap.indexOf('S') !== -1 ? 'Yes' : '', ap.indexOf('TS') !== -1 ? 'Yes' : '',
+        d.t || '', na ? 'Not Applicable' : 'Not Determined', impl, na ? 'Not Applicable' : 'Not Determined', 'Not Assessed', '',
+        c.own || '', na ? '' : (c.just || ''), na ? (c.just || '') : '', c.evidenceUrl || '', q, c.verified || '', c.verifiedBy || '']);
+    });
+    return raw ? out : csvSafeRows(out);
+  }
+  function irapEvidenceIndex(rows, defs, scanByCode) {
+    var head = ['ISM control', 'Requirement', 'Implementation status', 'Evidence link', 'Last verified', 'Verified by', 'Evidence quality (ASD level)', 'To strengthen it', 'Gap'];
+    var out = [head];
+    (rows || []).forEach(function (c) {
+      var d = (defs || {})[c.id];
+      if (!d || !c.app || d.withdrawn) return;
+      var scan = (scanByCode || {})[c.id];
+      var q = irapEvidenceQuality(c, scan);
+      var gap = '';
+      if (!c.evidenceUrl && c.st === 'Implemented') gap = 'Marked implemented with no evidence linked';
+      else if (!c.evidenceUrl) gap = 'No evidence linked';
+      else if (!c.verified) gap = 'Evidence linked but never verified';
+      out.push([d.ism, d.t || '', c.st || '', c.evidenceUrl || '', c.verified || '', c.verifiedBy || '', q.level, q.prompt, gap]);
+    });
+    return csvSafeRows(out);
+  }
+  /* The annex as a real spreadsheet, so an assessor opens ASD's own layout
+     with ASD's drop-downs. Plain strings only, no formulas. */
+  function xmlEsc(v) { return String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function xlsxCol(n) { var s = ''; n++; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+  function buildSspAnnexXlsx(rows, sheetName) {
+    var name = String(sheetName || 'Controls').replace(/[\\\/\?\*\[\]:]/g, ' ').slice(0, 31);
+    var lastCol = xlsxCol(rows[0].length - 1), lastRow = rows.length;
+    var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><sheetData>';
+    rows.forEach(function (r, i) {
+      sheet += '<row r="' + (i + 1) + '">' + r.map(function (v, j) {
+        return '<c r="' + xlsxCol(j) + (i + 1) + '" t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(v) + '</t></is></c>';
+      }).join('') + '</row>';
+    });
+    sheet += '</sheetData><autoFilter ref="A1:' + lastCol + lastRow + '"/>';
+    var dvs = Object.keys(SSPA_LISTS).map(function (k) {
+      var col = xlsxCol(+k - 1);
+      return '<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="' + col + '2:' + col + lastRow + '"><formula1>"' + SSPA_LISTS[k].join(',') + '"</formula1></dataValidation>';
+    });
+    sheet += '<dataValidations count="' + dvs.length + '">' + dvs.join('') + '</dataValidations></worksheet>';
+    return buildZip([
+      { name: '[Content_Types].xml', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>' },
+      { name: '_rels/.rels', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+      { name: 'xl/workbook.xml', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' + xmlEsc(name) + '" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+      { name: 'xl/_rels/workbook.xml.rels', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>' },
+      { name: 'xl/worksheets/sheet1.xml', content: sheet }
+    ]);
+  }
+  function irapPoam(findings) {
+    var out = [['ID', 'Finding', 'ISM control', 'Risk rating', 'Owner', 'Due', 'Status', 'Notes']];
+    (findings || []).forEach(function (a) { out.push([a.id, a.title || '', a.control || '', a.pr || '', a.owner || '', a.due || '', a.status || '', a.evidence || '']); });
+    return csvSafeRows(out);
+  }
+
   function toCsv(rows) {
     function cell(v) {
       var s = v == null ? '' : String(v);
@@ -11665,6 +11825,7 @@
     (sources || []).forEach(function (c) {
       if (!c || !c.app) return;
       parseMapTokens(c.mapsTo).forEach(function (t) {
+        if (isIsmControl(t.fw, t.code)) return; /* an ISM control gets no head start from another framework */
         (mapped[t.fw] = mapped[t.fw] || {})[t.code] = true;
         if (c.st === 'Implemented') (hit[t.fw] = hit[t.fw] || {})[t.code] = true;
       });
@@ -19524,7 +19685,7 @@
     FINANCIAL_CURRENCIES: FINANCIAL_CURRENCIES, financialCurrency: financialCurrency,
     parseFxRates: parseFxRates, fxRate: fxRate, fxConvert: fxConvert, ecbDailyXmlToRates: ecbDailyXmlToRates, parseFinancialThresholdsText: parseFinancialThresholdsText,
     financialThresholdsText: financialThresholdsText, riskFinancialGuidance: riskFinancialGuidance, frequencyOverrideLevel: frequencyOverrideLevel,
-    toCsv: toCsv, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
+    toCsv: toCsv, irapControlsMatrix: irapControlsMatrix, irapEvidenceIndex: irapEvidenceIndex, irapEvidenceQuality: irapEvidenceQuality, buildSspAnnexXlsx: buildSspAnnexXlsx, ismReleaseLabel: ismReleaseLabel, irapPoam: irapPoam, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
     canonicalJson: canonicalJson, base64ToBytes: base64ToBytes, bytesToBase64: bytesToBase64,
     verifyEntitlementSignature: verifyEntitlementSignature, signEntitlementPayload: signEntitlementPayload,
     evaluateEntitlement: evaluateEntitlement, reconcileActivationSources: reconcileActivationSources, addDaysToDateStr: addDaysToDateStr, todayStr: todayStr, textFingerprint: textFingerprint, inputTokensIn: inputTokensIn, restoreTemplateTokens: restoreTemplateTokens,

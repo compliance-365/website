@@ -12,6 +12,16 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.292.0',
+    date: '2026-12-23',
+    entries: [
+      'DISP / IRAP: an assessor pack in one download (Settings, Frameworks, Assessor pack). It holds the system security plan annex as a spreadsheet in the layout ASD publishes for the current ISM (same columns, same order, same drop-down words), an evidence index, and the plan of action and milestones. A CSV copy of the annex is included too. A blank cell means nothing is recorded.',
+      'DISP / IRAP: the evidence index rates each implemented control by ASD\u2019s four levels of evidence quality. A document or a written statement is rated Poor, because it shows a control exists and not that it works, and the index says what stronger evidence to add. Checkpoint never rates evidence Good or Excellent. The assessor decides.',
+      'DISP / IRAP and RFFR: ISO 27001 and other frameworks no longer give an ISM control a suggested status, shared evidence or a head start. ISO 27001 does not meet the ISM, and a cross-reference is not evidence. Nothing changes for ISO 27001 clients.',
+      'The pack is not an assessment. The IRAP assessor decides what is tested and must not have helped prepare the system.'
+    ]
+  },
+  {
     version: '1.291.0',
     date: '2026-12-23',
     entries: [
