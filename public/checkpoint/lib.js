@@ -16039,21 +16039,37 @@
     /* Every check, passed or not, with where to fix it: the gate
        checklist. blocking:false = advice the body will raise, not a bar. */
     var check = function (stage, label, ok, detail, fix, blocking) { checks.push({ stage: stage, label: label, ok: !!ok, detail: detail || '', fix: fix || null, blocking: blocking !== false }); };
+    var is42 = d.fw === 'iso42001';
     var scopeOk = !!String(d.scopeStatement || '').trim();
-    if (!scopeOk) s1.push('the ISMS scope statement (scope & context questionnaire)');
-    check(1, 'ISMS scope statement written', scopeOk, scopeOk ? '' : 'Answer the scope & context questionnaire', { action: 'App.orgProfileWizard', label: 'Answer it' });
+    if (!scopeOk) s1.push('the ' + (is42 ? 'AIMS' : 'ISMS') + ' scope statement (scope & context questionnaire)');
+    check(1, (is42 ? 'AIMS' : 'ISMS') + ' scope statement written', scopeOk, scopeOk ? '' : 'Answer the scope & context questionnaire', { action: 'App.orgProfileWizard', label: 'Answer it' });
     var docRows = (d.md || []).filter(function (m) { return /^\d/.test(m.ref) && m.status !== 'done'; });
     if (docRows.length) s1.push(docRows.length + ' Stage 1 checklist item(s): ' + docRows.map(function (m) { return m.ref + ' ' + m.item; }).join('; '));
     if ((d.md || []).length) check(1, 'Mandatory documented information in place', !docRows.length, docRows.length ? docRows.length + ' missing: ' + docRows.slice(0, 3).map(function (m) { return m.ref + ' ' + m.item; }).join('; ') + (docRows.length > 3 ? ' and more' : '') : '', { action: 'App.go', id: 'documents', label: 'Open documents' });
-    var open = (d.risks || []).filter(function (r) { return r && r.status !== 'Closed' && r.type !== 'Opportunity'; });
+    var open = (d.risks || []).filter(function (r) { return r && r.status !== 'Closed' && r.type !== 'Opportunity' && (!is42 || isAiRisk(r)); });
     var untreated = open.filter(function (r) { return !(r.treat && r.owner); }).length;
-    if (!open.length) s1.push('a risk assessment (no risks in the register)');
+    if (!open.length) s1.push(is42 ? 'an AI risk assessment (no AI risks in the register)' : 'a risk assessment (no risks in the register)');
     else if (untreated) s1.push(untreated + ' risk(s) without a treatment or owner');
-    check(1, 'Risks assessed, each with a treatment and an owner', open.length && !untreated, !open.length ? 'No risks in the register' : untreated ? untreated + ' without a treatment or owner' : open.length + ' risks', { action: 'App.go', id: 'risks', label: 'Open risks' });
+    check(1, is42 ? 'AI risks assessed, each with a treatment and an owner' : 'Risks assessed, each with a treatment and an owner', open.length && !untreated, !open.length ? (is42 ? 'No AI risks in the register' : 'No risks in the register') : untreated ? untreated + ' without a treatment or owner' : open.length + ' risks', { action: 'App.go', id: 'risks', label: 'Open risks' });
     var soa = d.soa || {};
     if (!soa.applicable) s1.push('the Statement of Applicability');
     else if (soa.unjustified) s1.push(soa.unjustified + ' Statement of Applicability exclusion(s) without a justification');
     check(1, 'Statement of Applicability complete, exclusions justified', soa.applicable && !soa.unjustified, !soa.applicable ? 'Not started' : soa.unjustified ? soa.unjustified + ' exclusion(s) without a justification' : '', { action: 'App.go', id: 'soa', label: 'Open the SoA' });
+    if (is42) {
+      /* ISO 42001 only: the things an AIMS auditor asks for first. The
+         AI policy approved (Clause 5.2), the AI systems register in use
+         (A.4.2), and an impact assessment for each system (6.1.4, A.5). */
+      var policyOk = (d.docs || []).some(function (x) { return x && x.tplId === 'ai-policy' && x.status === 'Approved'; });
+      if (!policyOk) s1.push('an approved AI Policy');
+      check(1, 'AI Policy approved', policyOk, policyOk ? '' : 'Generate the AI Policy and approve it', { action: 'App.go', id: 'documents', label: 'Open documents' });
+      var systems = (d.aiSystems || []).filter(Boolean);
+      if (!systems.length) s1.push('the AI systems register (no AI systems recorded)');
+      check(1, 'AI systems register in use', !!systems.length, systems.length ? systems.length + ' system(s) recorded' : 'No AI systems recorded', { action: 'App.go', id: 'aiRegister', label: 'Open the register' });
+      var ia = aiImpactCheckResult(systems, today, d.reviewMonths);
+      var iaOk = ia.result === 'pass';
+      if (systems.length && !iaOk) s1.push('AI system impact assessments: ' + ia.note);
+      if (systems.length) check(1, 'Every AI system has a current impact assessment', iaOk, iaOk ? '' : ia.note, { action: 'App.go', id: 'aiRegister', label: 'Open the register' });
+    }
     if (Array.isArray(d.clauseEvidenceWrong)) check(1, 'Clause evidence is the right kind and current', !d.clauseEvidenceWrong.length, d.clauseEvidenceWrong.length ? 'Clause' + (d.clauseEvidenceWrong.length === 1 ? ' ' : 's ') + d.clauseEvidenceWrong.join(', ') + ': a policy where a record is needed, a draft, or a record over a year old' : '', { action: 'App.go', id: 'clauses', label: 'Open clauses' }, false);
     if (typeof d.evidenceIssues === 'number') check(1, 'Evidence links checked and working', !d.evidenceIssues, d.evidenceIssues ? d.evidenceIssues + ' broken, missing or out-of-date link(s)' : '', { action: 'App.go', id: 'soa', label: 'See the issues' }, false);
 
@@ -16073,8 +16089,9 @@
     if (soa.notStarted) s2.push(soa.notStarted + ' applicable control(s) still not started');
     check(2, 'Every applicable control at least in progress', !soa.notStarted, soa.notStarted ? soa.notStarted + ' not started' : '', { action: 'App.go', id: 'soa', label: 'Open the SoA' });
     var age = d.onboardedDate && today ? daysBetweenDateStr(String(d.onboardedDate).slice(0, 10), today) : null;
-    if (age !== null && age < 90) advice.push('The ISMS has been running for ' + Math.max(0, Math.round(age / 30)) + ' month(s). Certification bodies expect records of it operating, typically about three months, before Stage 2.');
-    if (age !== null) check(2, 'About three months of records of the ISMS operating', age >= 90, age >= 90 ? 'Running since ' + String(d.onboardedDate).slice(0, 10) : 'Running for ' + Math.max(0, Math.round(age / 30)) + ' month(s)', null, false);
+    var mgmtSys = is42 ? 'AIMS' : 'ISMS';
+    if (age !== null && age < 90) advice.push('The ' + mgmtSys + ' has been running for ' + Math.max(0, Math.round(age / 30)) + ' month(s). Certification bodies expect records of it operating, typically about three months, before Stage 2.');
+    if (age !== null) check(2, 'About three months of records of the ' + mgmtSys + ' operating', age >= 90, age >= 90 ? 'Running since ' + String(d.onboardedDate).slice(0, 10) : 'Running for ' + Math.max(0, Math.round(age / 30)) + ' month(s)', null, false);
     var stage2Missing = s1.concat(s2);
     return { stage1: { ok: !s1.length, missing: s1 }, stage2: { ok: !stage2Missing.length, missing: stage2Missing }, advice: advice, checks: checks };
   }
