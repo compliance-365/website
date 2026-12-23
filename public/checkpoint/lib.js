@@ -16416,6 +16416,8 @@
     if (rows.length > app.length) ctl.push(item('excluded', 'Every excluded control has a reason', !unjust, { blocking: !!P.exclJust, detail: unjust ? unjust + ' excluded with no reason recorded' : '', fix: { action: 'App.goSoaFw', id: fw, label: 'Record reasons' } }));
     ctl.push(item('current', 'No control is overdue for review', !stale, { blocking: false, detail: stale ? stale + ' overdue' : '', fix: { action: 'App.goSoaFw', id: fw, label: 'Re-verify' } }));
     ctl.push(item('owners', 'Every applicable control has a named owner', !noOwner, { blocking: false, detail: noOwner ? noOwner + ' with no owner' : '', fix: { action: 'App.goSoaFw', id: fw, label: 'Name owners' } }));
+    /* Until the document register has loaded, a link to an unapproved draft cannot be told from approved evidence. */
+    if (d.docsPending && impl.length) ctl.push(item('docs-loading', 'Checking which linked documents are approved', false, { blocking: false, detail: 'Your documents are still loading, so evidence links to drafts cannot be told apart yet' }));
     sections.push({ key: 'controls', title: 'Your controls', note: 'The same counts as the Statement of Applicability tiles and the Getting to 100% panel.', items: ctl });
     if (P.kind === 'certification' && d.gate) {
       [1, 2].forEach(function (n) {
@@ -16459,6 +16461,13 @@
     if (fw === 'privacyact') {
       var pa = privacyActApplicability(d.privacyActApplies);
       rec.push(item('applies', 'Checked whether the Privacy Act applies to you', pa.answered && pa.applies === true, { blocking: false, detail: pa.answered ? pa.word : 'Not answered yet', fix: { action: 'App.orgProfileWizard', label: 'Answer it' } }));
+    }
+    if (fw === 'cps234') {
+      var mr = (d.reviews || []).filter(function (r) { return r && r.date && today && r.date >= addDaysToDateStr(today, -365); });
+      rec.push(item('board', 'Senior management or the board has reviewed information security in the last 12 months', !!mr.length, { blocking: false, detail: mr.length ? '' : 'No management review recorded in the last 12 months. CPS 234 makes the board accountable, so an assessor will ask', fix: { action: 'App.go', id: 'reviews', label: 'Open management review' } }));
+    }
+    if (fw === 'dispirap' && typeof d.sys === 'number') {
+      rec.push(item('system', 'System description answered', d.sys === 0, { blocking: false, detail: d.sys ? d.sys + ' of 9 system questions unanswered. An IRAP assessor starts with the system description' : '', fix: { action: 'App.orgProfileWizard', label: 'Answer them' } }));
     }
     if (fw === 'is18') {
       var due = auditNextSep30(today), days = due && today ? daysBetweenDateStr(today, due) : null;

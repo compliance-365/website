@@ -370,3 +370,29 @@ describe('Privacy Act: does it apply to you? (1.304.0)', () => {
     assert.equal(it.blocking, false);
   });
 });
+
+describe('never clear on a guess (1.304.0, from independent testing)', () => {
+  const clearRows = full(3).map((c) => ({ ...c, fw: 'nistcsf' }));
+  const base = { fw: 'nistcsf', today: TODAY, rows: clearRows, plan: [], risks: [{ status: 'Open', treat: 'Treat', owner: 'A' }] };
+  test('while the document register is loading, a clean client is not "clear"', () => {
+    assert.equal(Lib.auditReadiness(base).state, 'clear');
+    const r = Lib.auditReadiness({ ...base, docsPending: true });
+    assert.notEqual(r.state, 'clear');
+    assert.ok(r.advice.some((i) => i.key === 'docs-loading'));
+  });
+  test('IRAP with the ISM on and the system questions blank is not clear', () => {
+    const rows = full(3).map((c) => ({ ...c, fw: 'dispirap' }));
+    const b = { fw: 'dispirap', today: TODAY, rows, plan: [], risks: [{ status: 'Open', treat: 'Treat', owner: 'A' }] };
+    assert.equal(Lib.auditReadiness({ ...b, sys: 0 }).state, 'clear');
+    const r = Lib.auditReadiness({ ...b, sys: 9 });
+    assert.notEqual(r.state, 'clear');
+    assert.match(r.advice.find((i) => i.key === 'system').detail, /9 of 9 system questions unanswered/);
+    assert.equal(Lib.auditReadiness({ ...b }).advice.some((i) => i.key === 'system'), false, 'not asked when the ISM is off');
+  });
+  test('CPS 234 with no management review in the last 12 months is not clear', () => {
+    const rows = full(3).map((c) => ({ ...c, fw: 'cps234' }));
+    const b = { fw: 'cps234', today: TODAY, rows, plan: [], risks: [{ status: 'Open', treat: 'Treat', owner: 'A' }], audits: [{ status: 'Completed', completed: '2026-10-01' }] };
+    assert.notEqual(Lib.auditReadiness({ ...b, reviews: [] }).state, 'clear');
+    assert.equal(Lib.auditReadiness({ ...b, reviews: [{ date: '2026-11-01' }] }).state, 'clear');
+  });
+});

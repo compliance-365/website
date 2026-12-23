@@ -7319,6 +7319,7 @@ function showModal(opts) {
     var v = currentView();
     if (v === 'start') renderStart();
     if (v === 'build') renderBuild();
+    if (v === 'auditready') renderAuditReady();
     applyGuidedNav();
     renderNextStepBar();
   }
@@ -7451,7 +7452,8 @@ function showModal(opts) {
     var draftUrls = {};
     (window._docs || []).forEach(function (x) { if (x && x.url && docStatusOf(x) === 'Draft') draftUrls[x.url] = true; });
     var rows = frameworkVisibleRows(fw).map(function (c) { return c.evidenceUrl && draftUrls[c.evidenceUrl] ? Object.assign({}, c, { evidenceIsDraft: true }) : c; });
-    var d = { fw: fw, today: today, rows: rows, plan: annexPlanFor(fw),
+    var d = { fw: fw, today: today, rows: rows, plan: annexPlanFor(fw), docsPending: window.CheckpointLib.documentRegisterState(Store.kind, window._docs, !!window._docsLoadFailed) !== 'ready',
+      reviews: S.reviews || [], sys: fw === 'dispirap' && ((S.settings && S.settings.dispIrapIsm) || 'off') === 'protected' ? ['orgSysName', 'orgSysClassification', 'orgSysPurpose', 'orgSysBoundary', 'orgSysUsers', 'orgSysArchitecture', 'orgSysDataFlows', 'orgSysOwner', 'orgSysAO'].filter(function (k) { return !orgProfileValue(k); }).length : null,
       risks: S.risks || [], actions: S.actions || [],
       audits: (S.audits || []).filter(function (a) { return (a.fw || 'iso27001') === fw; }),
       evidenceIssues: evidenceCheckState() ? (evidenceCheckState().issues || []).length : undefined };
