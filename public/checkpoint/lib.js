@@ -19889,6 +19889,44 @@
     }
     return mine;
   }
+  /* Which controls of a framework that has no document templates of its own
+     a generated document speaks to. Those frameworks (SOC 2, NIST CSF, IS18)
+     ship no templates; they reuse the ISO 27001 set, whose templates list
+     ISO 27001 Annex A codes. The link is read from the cross-references the
+     two registers already carry, either way round: the framework control
+     names the Annex A control ("ISO27001 A.5.1") or the Annex A control
+     names the framework control ("SOC2 CC1.1"). Pure; the caller decides
+     what to do with the answer (it only ever links evidence and moves a
+     control from Not started to In progress, never to Implemented). */
+  var CROSS_MAP_PREFIX = { soc2: 'SOC2', nistcsf: 'NIST', is18: 'IS18' };
+  function parseMapRefs(map) {
+    var out = {}, cur = '';
+    String(map || '').split(/\s*\u00b7\s*/).forEach(function (tok) {
+      tok = tok.trim(); if (!tok) return;
+      var m = /^([A-Za-z0-9]+)\s+(\S.*)$/.exec(tok);
+      if (m && /^(ISO27001|ISO27701|ISO42001|SOC2|NIST|IS18|DISP|E8)$/.test(m[1])) { cur = m[1]; tok = m[2]; }
+      if (cur) (out[cur] = out[cur] || []).push(tok);
+    });
+    return out;
+  }
+  function crossMappedControls(templateCodes, registries, fws) {
+    var want = {}; (templateCodes || []).forEach(function (c) { want[c] = true; });
+    var iso = ((registries || {}).iso27001 || {}).controls || [];
+    var found = [], seen = {};
+    (fws || []).forEach(function (fw) {
+      var prefix = CROSS_MAP_PREFIX[fw];
+      var ctrls = ((registries || {})[fw] || {}).controls || [];
+      ctrls.forEach(function (c) {
+        var hit = (parseMapRefs(c.map).ISO27001 || []).some(function (x) { return want[x]; });
+        if (!hit && prefix) {
+          hit = iso.some(function (a) { return want[a.code] && (parseMapRefs(a.map)[prefix] || []).indexOf(c.code) !== -1; });
+        }
+        if (hit && !seen[fw + '|' + c.code]) { seen[fw + '|' + c.code] = true; found.push({ fw: fw, code: c.code }); }
+      });
+    });
+    return found;
+  }
+
   return {
     normaliseDateInput: normaliseDateInput,
     MONITOR_SETUP_ROLES: MONITOR_SETUP_ROLES, MONITOR_REGIONS: MONITOR_REGIONS, monitorAppName: monitorAppName, monitorAppNameOk: monitorAppNameOk, monitorPackageUrl: monitorPackageUrl, monitorDeployParameters: monitorDeployParameters, monitorRolesToAssign: monitorRolesToAssign,
@@ -20030,6 +20068,7 @@
     todayInZone: todayInZone,
     refIdRaceLost: refIdRaceLost,
     normFieldValue: normFieldValue, fieldConflicts: fieldConflicts, UNLOGGED_FIELDS: UNLOGGED_FIELDS, unloggedFieldChanges: unloggedFieldChanges,
-    scanEvidenceGroups: scanEvidenceGroups, suggestionBasis: suggestionBasis
+    scanEvidenceGroups: scanEvidenceGroups, suggestionBasis: suggestionBasis,
+    parseMapRefs: parseMapRefs, crossMappedControls: crossMappedControls
   };
 });
