@@ -7448,7 +7448,7 @@ function showModal(opts) {
     var CHIP = { none: 'st-Notstarted', early: 'st-Open', building: 'st-Intreatment', close: 'st-Inprogress', clear: 'st-Implemented' };
     var tabs = '<div class="ar-tabs" role="tablist">' + fws.map(function (f) {
       var x = all[f];
-      return '<button type="button" role="tab" class="btn ' + (f === fw ? '' : 'ghost ') + 'sm" aria-selected="' + (f === fw ? 'true' : 'false') + '" data-action="App.setAuditReadyFw" data-id="' + esc(f) + '">' + esc(fwName(f)) + (x ? ' <span class="src" style="color:inherit;opacity:.8">' + x.pct + '%</span>' : '') + '</button>';
+      return '<button type="button" role="tab" class="btn ' + (f === fw ? '' : 'ghost ') + 'sm" aria-selected="' + (f === fw ? 'true' : 'false') + '" data-action="App.setAuditReadyFw" data-id="' + esc(f) + '">' + esc(fwName(f)) + (x ? ' <span class="src" style="color:inherit;opacity:.8">' + (x.applicable ? x.pct + '%' : '\u2014') + '</span>' : '') + '</button>';
     }).join('') + '</div>';
     var ctlLine = r.implemented + ' of ' + r.applicable + ' applicable controls Implemented, ' + r.withEvidence + ' with evidence linked' + (r.draftEvidence ? ' (' + r.draftEvidence + ' to a draft nobody has approved)' : '');
     var head = '<div class="card ar-head" style="padding:16px 18px">' +
@@ -7472,8 +7472,8 @@ function showModal(opts) {
       return '<div class="card" style="padding:14px 16px;margin-top:12px"><h3 style="margin:0 0 2px">' + esc(s.title) + ' <span class="src">' + done + ' of ' + s.items.length + '</span></h3>' +
         (s.note ? '<p class="src" style="margin:0 0 6px">' + esc(s.note) + '</p>' : '') + '<ul class="gate-list">' + s.items.map(rowHtml).join('') + '</ul></div>';
     }).join('');
-    var owners = r.owners.length ? '<div class="card" style="padding:14px 16px;margin-top:12px"><h3 style="margin:0 0 6px">Who has work open</h3><table class="tbl"><thead><tr><th>Owner</th><th>Controls with a next step</th><th></th></tr></thead><tbody>' +
-      r.owners.map(function (o) { return '<tr><td>' + esc(o.owner) + '</td><td>' + o.n + '</td><td class="src">' + esc(o.ids.join(', ') + (o.n > o.ids.length ? ' and ' + (o.n - o.ids.length) + ' more' : '')) + '</td></tr>'; }).join('') +
+    var owners = r.owners.length ? '<div class="card" style="padding:14px 16px;margin-top:12px"><h3 style="margin:0 0 6px">Who has work open</h3><table class="tbl"><thead><tr><th>Owner</th><th>Controls with a next step</th></tr></thead><tbody>' +
+      r.owners.map(function (o) { return '<tr><td>' + esc(o.owner) + '<div class="src">' + esc(o.ids.join(', ') + (o.n > o.ids.length ? ' and ' + (o.n - o.ids.length) + ' more' : '')) + '</div></td><td>' + o.n + '</td></tr>'; }).join('') +
       '</tbody></table></div>' : '';
     var links = '<p style="margin:14px 0 0;display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost sm" data-action="App.goSoaFw" data-id="' + esc(fw) + '">Open the register</button>' +
       '<button class="btn ghost sm" data-action="App.go" data-id="reports">Audit reports</button>' +

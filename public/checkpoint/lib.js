@@ -11295,7 +11295,7 @@
     documents: { what: 'The organisation’s policies and procedures, with their version, owner, approval and review date.', you: 'Generate, edit and approve documents; review each by its date.', top: 'Policies waiting for your approval appear in Next for you.', terms: [] },
     attestations: { what: 'Who has read and accepted each policy.', you: 'Send each new policy version to staff; Checkpoint chases anyone outstanding.', staff: 'Acknowledge any policy listed under My attestations.', terms: ['Attestation'] },
     training: { what: 'Security awareness training and who has completed it.', you: 'Assign the courses each year; Checkpoint chases anyone outstanding.', staff: 'Complete any course assigned to you; each takes about 20 minutes.', terms: [] },
-    auditready: { what: 'For each framework you hold: what the audit or review will ask for, what is done, what is missing and who has it.', you: 'Work down What to do first. Switch framework with the tabs.', top: 'It never says ready while something an assessor would stop on is open.', terms: [] },
+    auditready: { what: 'What each audit, assessment or review will ask for, and where you stand against it.', you: 'Work down What to do first. Switch framework with the tabs.', top: 'It never says ready while something an assessor would stop on is open.', terms: [] },
     certification: { what: 'The certification audits: what each stage needs, the bookings and, once certified, the three-year cycle.', you: 'Work through the gate checklist, then book Stage 1 and Stage 2.', top: 'The dates and whether you are ready are shown here.', terms: ['Stage 1', 'Stage 2'] },
     audits: { what: 'Your internal audits: the plan, the checklists and the findings.', you: 'Run each planned audit and record its findings.', terms: ['Internal audit', 'Nonconformity'] },
     incidents: { what: 'Security incidents: what happened, how it was handled and what was learned.', you: 'Log every incident, however small, and record the lessons.', staff: 'Tell the ISMS owner straight away about anything suspicious.', terms: [] },
@@ -16398,7 +16398,7 @@
       fw: fw, kind: P.kind, ends: P.ends, decides: P.decides,
       state: state, stateWord: AUDIT_STATE_WORD[state],
       pct: pct, applicable: app.length, implemented: impl.length, withEvidence: withEv, draftEvidence: draftEv, parts: parts, stale: stale, noOwner: noOwner,
-      sections: sections, blockers: blockers, advice: advice, next: blockers.filter(function (i) { return i.fix; }).slice(0, 5),
+      sections: sections, blockers: blockers, advice: advice, next: blockers.filter(function (i) { return i.fix; }).slice(0, 3),
       checksTotal: all.length, checksDone: all.filter(function (i) { return i.state === 'done'; }).length,
       owners: owners,
       caveat: 'Checkpoint reads your records. It cannot judge whether your evidence would satisfy an auditor, so treat this as a list of what to fix, not a prediction.'
