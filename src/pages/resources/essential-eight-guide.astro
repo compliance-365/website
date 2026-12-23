@@ -51,7 +51,7 @@ const faqSchema = {
       "name": "How long does Essential Eight ML2 take?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "12-16 weeks for most Australian mid-market organisations on Microsoft 365 E5. This is significantly shorter than the 6-month timelines many consultancies quote, because much of ML2 can be configured with M365 native tooling — the work is configuration uplift, not greenfield deployment."
+        "text": "It depends on where you start. Much of ML2 can be configured with M365 native tooling, so the work is configuration uplift, not greenfield deployment. E3 environments without the Security add-on, significant on-premises legacy infrastructure, or large numbers of unmanaged devices will take longer."
       }
     },
     {
@@ -530,7 +530,7 @@ const breadcrumbSchema = {
             <li><strong>Recognition:</strong> Required by Australian government (PSPF), insurers, and government/enterprise procurement in Australia</li>
             <li><strong>Certification:</strong> No formal certification — assessment produces a maturity level rating, not a certificate</li>
             <li><strong>Best for:</strong> Australian government compliance, cyber insurance, government procurement, Australian enterprise supply chain</li>
-            <li><strong>Typical timeline:</strong> 12-16 weeks to ML2 for M365 E5 organisations</li>
+            <li><strong>Timeline:</strong> depends on your starting point, licensing and device estate; assessed before scoping</li>
           </ul>
         </div>
 
@@ -564,42 +564,38 @@ const breadcrumbSchema = {
       <p style="font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;color:var(--accent-ink);margin:0 0 .75rem;">Section 7</p>
       <h2>How to achieve ML2 in practice</h2>
       <p class="muted" style="max-width:760px;margin-bottom:3rem;">
-        The pathway from current state to evidenced ML2 follows a consistent four-phase structure. For organisations on Microsoft 365 E5, the 12-16 week timeline below is achievable — much of ML2 is deliverable through M365 native tooling and requires configuration uplift, not greenfield tooling deployment.
+        The pathway from current state to evidenced ML2 follows a consistent four-phase structure. For organisations on Microsoft 365 E5, much of ML2 can be delivered through M365 native tooling and requires configuration uplift, not greenfield tooling deployment. How long each phase takes depends on your starting point.
       </p>
 
       <div class="grid-4" style="margin-top:2rem;">
         <div class="card feature center">
           <p style="font-size:2rem;font-weight:800;color:var(--accent-ink);margin-bottom:0.5rem;">01</p>
           <h3>Assess</h3>
-          <p style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#6B6860;margin-bottom:0.75rem;">Weeks 1–3</p>
           <p class="muted small">Establish current maturity baseline against ASD assessment criteria for all eight controls. This is not a high-level review — each control is assessed against the specific ML2 evidence requirements published by the ASD. Gap analysis produces a prioritised remediation plan, including which controls are close to ML2 (quick wins) and which require significant uplift. The assessment phase also includes asset inventory verification — you cannot evidence patch compliance without knowing what you have.</p>
         </div>
 
         <div class="card feature center">
           <p style="font-size:2rem;font-weight:800;color:var(--accent-ink);margin-bottom:0.5rem;">02</p>
           <h3>Design</h3>
-          <p style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#6B6860;margin-bottom:0.75rem;">Weeks 4–6</p>
           <p class="muted small">Design each control implementation to meet ASD intent at ML2. This phase covers: Intune policy design (configuration profiles, compliance policies, ADMX templates), Conditional Access policy architecture, PIM configuration, WDAC policy design (publisher-based or hash-based rules), backup platform selection and architecture, and exception management process design. Pilot deployment rings are defined. The exception register template is created. Every configuration decision is documented before implementation begins.</p>
         </div>
 
         <div class="card feature center">
           <p style="font-size:2rem;font-weight:800;color:var(--accent-ink);margin-bottom:0.5rem;">03</p>
           <h3>Implement</h3>
-          <p style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#6B6860;margin-bottom:0.75rem;">Weeks 7–12</p>
           <p class="muted small">Controls are deployed in audit mode first — application control, ASR rules, and macro policies run in report-only mode to identify what would be blocked before enforcement is enabled. After audit mode review (typically 1-2 weeks per control), enforcement is rolled out through deployment rings: pilot group first, then broad production. Conditional Access policies follow a similar pattern — report-only before enforcement. Backup tooling is deployed and initial backup jobs are configured and verified. Evidence is collected at each step — configuration exports, compliance reports, audit logs.</p>
         </div>
 
         <div class="card feature center">
           <p style="font-size:2rem;font-weight:800;color:var(--accent-ink);margin-bottom:0.5rem;">04</p>
           <h3>Evidence</h3>
-          <p style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#6B6860;margin-bottom:0.75rem;">Weeks 13–16</p>
           <p class="muted small">The evidence pack is assembled against ASD criteria for each control. Evidence includes: Intune compliance policy exports with device compliance reports, Conditional Access policy configurations with sign-in log samples, PIM activation and approval logs, Defender Vulnerability Management patch compliance reports, backup coverage and restoration test records, WDAC policy exports with event log samples, and the documented exception register. The evidence pack is QA reviewed against current ASD assessment guidance before submission to insurers, procurement panels, or external assessors.</p>
         </div>
       </div>
 
       <div class="card" style="margin-top:3rem;border-left:4px solid #BE4A1E;">
-        <h3>Important caveats on the 12-16 week timeline</h3>
-        <p class="muted">The 12-16 week timeline assumes a Microsoft 365 E5 (or E3 + Security add-on) environment with modern management (Intune MDM enrolled devices). E5 provides Defender for Endpoint, Defender for Office 365, Entra ID P2 (for PIM), and Defender Vulnerability Management — the tooling that delivers much of ML2 natively.</p>
+        <h3>What changes how long ML2 takes</h3>
+        <p class="muted">The fastest path assumes a Microsoft 365 E5 (or E3 + Security add-on) environment with modern management (Intune MDM enrolled devices). E5 provides Defender for Endpoint, Defender for Office 365, Entra ID P2 (for PIM), and Defender Vulnerability Management — the tooling that delivers much of ML2 natively.</p>
         <p class="muted" style="margin-top:0.75rem;">Organisations on M365 E3 without the Security add-on will require additional licensing (Entra ID P2 is required for PIM; Defender for Endpoint P2 is required for vulnerability management). Legacy on-premises environments, hybrid configurations with significant on-premises Active Directory, and environments with large numbers of unmanaged or non-Windows devices will take longer.</p>
         <p class="muted" style="margin-top:0.75rem;">The Regular Backups control (Control 8) usually needs a separate Microsoft 365 backup service, such as Microsoft 365 Backup, Veeam Backup for Microsoft 365, AvePoint Cloud Backup, HYCU or Keepit, and procurement, deployment, and initial backup completion add 2-4 weeks that cannot be compressed. Start the backup tooling procurement in Phase 1, not Phase 3.</p>
       </div>
@@ -712,7 +708,7 @@ const breadcrumbSchema = {
 
         <div class="card">
           <h3>How long does Essential Eight ML2 take?</h3>
-          <p class="muted small">12-16 weeks for most Australian mid-market organisations on Microsoft 365 E5. This is significantly shorter than the 6-month timelines many consultancies quote, because much of ML2 can be configured with M365 native tooling — the work is configuration uplift, not greenfield deployment. E3 environments without the Security add-on, significant on-premises legacy infrastructure, or large numbers of unmanaged devices will take longer. The Regular Backups control (usually needing a separate backup service) should begin procurement in week one.</p>
+          <p class="muted small">It depends on where you start. Much of ML2 can be configured with M365 native tooling, so the work is configuration uplift, not greenfield deployment. E3 environments without the Security add-on, significant on-premises legacy infrastructure, or large numbers of unmanaged devices will take longer. The Regular Backups control (usually needing a separate backup service) should begin procurement in week one.</p>
         </div>
 
         <div class="card">
