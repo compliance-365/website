@@ -1873,6 +1873,68 @@
     };
   }
 
+  /* ── Essential Eight, strategy 5: two checks on privileged accounts (1.299.0) ──
+     Shown to Essential Eight clients only (graph.js is told, and app.js forces
+     them to 'manual' for everyone else, so no other client's score moves).
+     'admin-mailbox': ASD Maturity Level One: privileged accounts are prevented
+       from accessing email and web content. A mailbox licence is the strongest
+       signal the scan can read. It does not prove web browsing is blocked.
+     'admin-inactive': ASD Maturity Level Two: privileged access is disabled after
+       45 days of inactivity. The 45 days is ASD's figure, so it is fixed here
+       rather than a setting a client could drift away from.
+     Both read only ACTIVE directory role members; people who are eligible
+     through PIM but not activated are not seen. */
+  var ADMIN_INACTIVE_DAYS = 45;
+  function planIsMailbox(p) {
+    return !!p && String(p.service || '').toLowerCase() === 'exchange' && String(p.capabilityStatus || '').toLowerCase() === 'enabled';
+  }
+  /* admins: [{ id, name, roles, plans: assignedPlans[] | null }]  (plans null = could not read) */
+  function adminMailboxResult(admins) {
+    var list = admins || [];
+    if (!list.length) return { result: 'manual', note: 'No directory role members could be read, so administrator mailboxes were not checked.', accounts: [], checked: 0 };
+    var readable = list.filter(function (a) { return Array.isArray(a.plans); });
+    if (!readable.length) return { result: 'manual', note: 'The administrators\' licence plans could not be read, so mailboxes were not checked.', accounts: [], checked: 0 };
+    var withBox = readable.filter(function (a) { return a.plans.some(planIsMailbox); })
+      .map(function (a) { return { name: a.name, roles: a.roles || [] }; });
+    var skipped = list.length - readable.length;
+    var tail = skipped ? ' ' + skipped + ' account(s) could not be read.' : '';
+    if (!withBox.length) return { result: skipped ? 'review' : 'pass', note: 'None of the ' + readable.length + ' administrator account(s) read has a mailbox licence.' + tail, accounts: [], checked: readable.length };
+    var shown = withBox.slice(0, 5).map(function (a) { return a.name; }).join(', ');
+    return {
+      result: 'fail',
+      note: withBox.length + ' of ' + readable.length + ' administrator account(s) have a mailbox licence: ' + shown + (withBox.length > 5 ? ' and ' + (withBox.length - 5) + ' more' : '') + '. Administrators should use a separate everyday account for email and browsing.' + tail,
+      accounts: withBox, checked: readable.length
+    };
+  }
+  /* users: the /users read with signInActivity; roleMembersByUser: id -> { name, roles } */
+  function adminInactiveResult(users, roleMembersByUser, nowMs) {
+    var ids = Object.keys(roleMembersByUser || {});
+    if (!ids.length) return { result: 'manual', note: 'No directory role members could be read, so administrator sign-ins were not checked.', accounts: [], checked: 0 };
+    var byId = {};
+    (users || []).forEach(function (u) { if (u && u.id) byId[u.id] = u; });
+    var limit = ADMIN_INACTIVE_DAYS * 86400000, idle = [], checked = 0;
+    ids.forEach(function (id) {
+      var u = byId[id];
+      if (!u || u.accountEnabled !== true) return;
+      checked++;
+      var last = newestSignInOf(u.signInActivity || {});
+      var t = last ? Date.parse(last) : NaN;
+      if (!last && u.createdDateTime && (nowMs - Date.parse(u.createdDateTime)) <= limit) return;
+      var never = !last || isNaN(t);
+      if (!never && (nowMs - t) <= limit) return;
+      idle.push({ name: roleMembersByUser[id].name || u.userPrincipalName || id, roles: roleMembersByUser[id].roles || [], lastSignIn: never ? null : last });
+    });
+    idle.sort(function (a, b) { return (a.lastSignIn || '').localeCompare(b.lastSignIn || ''); });
+    if (!checked) return { result: 'manual', note: 'No enabled administrator accounts were found in the sign-in read.', accounts: [], checked: 0 };
+    if (!idle.length) return { result: 'pass', note: 'All ' + checked + ' enabled administrator account(s) have signed in within ' + ADMIN_INACTIVE_DAYS + ' days.', accounts: [], checked: checked };
+    var shown = idle.slice(0, 5).map(function (a) { return a.name + ' (' + (a.lastSignIn ? a.lastSignIn.slice(0, 10) : 'never') + ')'; }).join(', ');
+    return {
+      result: 'fail',
+      note: idle.length + ' of ' + checked + ' enabled administrator account(s) have not signed in for over ' + ADMIN_INACTIVE_DAYS + ' days: ' + shown + '. Emergency (break-glass) accounts legitimately sit here, so confirm each one, then disable it or record why it stays.',
+      accounts: idle, checked: checked
+    };
+  }
+
   /* ── MFA registration coverage ────────────────────────────────────
      graph.js's 'mfa-registration' check, and the evidence half of
      'mfa-all' in the same way legacy-auth-observed is the evidence half
@@ -15647,7 +15709,7 @@
     'E8.2': { manualWhy: '', limits: 'Online services (which Defender does not scan); applications on devices not onboarded to Defender; how often scans run (daily for online services, weekly for office suites, browsers, email, PDF and security products); the 48-hour window for critical or exploited flaws in online services; removal of unsupported software. Without Defender advanced hunting, only a Secure Score proxy that does not separate applications from operating systems.' },
     'E8.3': { manualWhy: '', limits: 'Whether each macro exception is justified and approved; whether macro antivirus scanning is on and users cannot change macro settings (ML1); the Win32 API block (ML2); sandbox, Trusted Location and signed-macro rules (ML3).' },
     'E8.4': { manualWhy: 'Needs Defender advanced hunting (Defender for Endpoint Plan 2 or Defender Vulnerability Management) to read attack surface reduction rule state; without it there is no reliable live signal.', limits: 'Browser settings at ML1 (Java, web ads, Internet Explorer 11, users unable to change them); further browser hardening; PowerShell constrained language and logging (ML3). Attach the Intune profile or Group Policy export as evidence.' },
-    'E8.5': { manualWhy: '', limits: 'Whether privileged access requests are validated when first made; whether admins use separate accounts that are barred from email and web browsing; separate admin and everyday environments (ML1); revalidation after 12 months and disabling after 45 days without use (ML2). The number of global administrators is shown on the Scan page but is not counted as evidence for any level.' },
+    'E8.5': { manualWhy: '', limits: 'Whether privileged access requests are validated when first made; whether administrators are barred from web browsing, and whether they use separate admin and everyday environments (ML1; the scan sees only whether an administrator has a mailbox licence); revalidation after 12 months (ML2; the scan sees only accounts unused for 45 days, and only active role members, not people eligible through PIM). The number of global administrators is shown on the Scan page but is not counted as evidence for any level.' },
     'E8.6': { manualWhy: '', limits: 'Servers, network devices and anything not onboarded to Defender; how often scans run (daily for internet-facing systems); the 48-hour window for critical or exploited flaws on internet-facing systems; replacement of unsupported operating systems; drivers and firmware (ML3).' },
     'E8.7': { manualWhy: '', limits: 'Third-party and customer-facing services and remote access that do not sign in through Entra (portals, VPNs); phishing-resistant MFA for everyone who needs it (ML2); whether sign-in events are protected from change and analysed (ML2).' },
     'E8.8': { manualWhy: 'Microsoft 365 exposes no live signal for backup coverage, retention or restore testing.', limits: 'All of it: what is backed up and how often, retention, restore tests, and who can reach or delete the backups. Attach the backup report and the last restore test record.' }
@@ -19519,7 +19581,7 @@
     scanResultsChanged: scanResultsChanged, scanDrift: scanDrift,
     legacyAuthObservedResult: legacyAuthObservedResult, privRoleChangeResult: privRoleChangeResult,
     deviceEncryptionResult: deviceEncryptionResult, jailbrokenDeviceResult: jailbrokenDeviceResult,
-    dormantAccountResult: dormantAccountResult, mfaRegistrationResult: mfaRegistrationResult,
+    dormantAccountResult: dormantAccountResult, adminMailboxResult: adminMailboxResult, adminInactiveResult: adminInactiveResult, ADMIN_INACTIVE_DAYS: ADMIN_INACTIVE_DAYS, mfaRegistrationResult: mfaRegistrationResult,
     PRIV_ROLE_ACTIVITY_EXCLUDE: PRIV_ROLE_ACTIVITY_EXCLUDE,
     constellationTheme: constellationTheme, constellationEdges: constellationEdges, constellationTableRows: constellationTableRows,
     fingerprintFromRows: fingerprintFromRows, remediationVelocityProjection: remediationVelocityProjection,

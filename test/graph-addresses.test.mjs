@@ -129,6 +129,6 @@ describe('release gates', () => {
   });
   test('failed Graph calls are recorded and reported after each scan', () => {
     assert.match(graph, /recordGraphFailure\(url, opts\.method \|\| 'GET', err\);\n\s*throw err;/);
-    assert.match(app, /var out = await Graph\.runPostureChecks\(null, S\.settings\);\n\s*reportGraphProblems\(\);/);
+    assert.match(app, /var out = await Graph\.runPostureChecks\(null, S\.settings, \{[^}]*\}\);\n\s*reportGraphProblems\(\);/);
   });
 });

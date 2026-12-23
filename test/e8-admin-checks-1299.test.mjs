@@ -1,0 +1,89 @@
+// Essential Eight admin-account checks, 1.299.0: results, partial links, and no effect outside Essential Eight.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import CheckpointLib from '../public/checkpoint/lib.js';
+
+const DAY = 86400000;
+const now = Date.parse('2026-12-23T00:00:00Z');
+const ago = (d) => new Date(now - d * DAY).toISOString();
+const box = [{ service: 'exchange', capabilityStatus: 'Enabled' }];
+
+describe('adminMailboxResult', () => {
+  test('passes when no administrator has an enabled Exchange plan', () => {
+    const r = CheckpointLib.adminMailboxResult([{ id: '1', name: 'A', roles: ['Global Administrator'], plans: [{ service: 'exchange', capabilityStatus: 'Deleted' }, { service: 'SharePoint', capabilityStatus: 'Enabled' }] }]);
+    assert.equal(r.result, 'pass');
+  });
+  test('fails and names the administrator who has a mailbox', () => {
+    const r = CheckpointLib.adminMailboxResult([{ id: '1', name: 'Pat', roles: ['Global Administrator'], plans: box }, { id: '2', name: 'Sam', roles: [], plans: [] }]);
+    assert.equal(r.result, 'fail');
+    assert.match(r.note, /Pat/);
+    assert.doesNotMatch(r.note, /Sam/);
+  });
+  test('is manual with no role data or unreadable plans, never a guessed pass', () => {
+    assert.equal(CheckpointLib.adminMailboxResult([]).result, 'manual');
+    assert.equal(CheckpointLib.adminMailboxResult([{ id: '1', name: 'A', plans: null }]).result, 'manual');
+  });
+  test('is review when some, but not all, accounts could be read and none has a mailbox', () => {
+    assert.equal(CheckpointLib.adminMailboxResult([{ id: '1', name: 'A', plans: [] }, { id: '2', name: 'B', plans: null }]).result, 'review');
+  });
+});
+
+describe('adminInactiveResult', () => {
+  const roles = { a: { name: 'Active', roles: ['Global Administrator'] }, b: { name: 'Idle', roles: ['User Administrator'] } };
+  test('uses ASD\'s 45 days', () => assert.equal(CheckpointLib.ADMIN_INACTIVE_DAYS, 45));
+  test('passes when every enabled administrator signed in within 45 days', () => {
+    const r = CheckpointLib.adminInactiveResult([{ id: 'a', accountEnabled: true, signInActivity: { lastSignInDateTime: ago(3) } }, { id: 'b', accountEnabled: true, signInActivity: { lastNonInteractiveSignInDateTime: ago(44) } }], roles, now);
+    assert.equal(r.result, 'pass');
+  });
+  test('fails on 46 days and on never signed in, and counts a recent non-interactive sign-in as activity', () => {
+    const r = CheckpointLib.adminInactiveResult([{ id: 'a', accountEnabled: true, signInActivity: { lastSignInDateTime: ago(46) } }, { id: 'b', accountEnabled: true, createdDateTime: ago(200), signInActivity: {} }], roles, now);
+    assert.equal(r.result, 'fail');
+    assert.equal(r.accounts.length, 2);
+  });
+  test('ignores disabled accounts and gives a new account time to sign in', () => {
+    const r = CheckpointLib.adminInactiveResult([{ id: 'a', accountEnabled: false, signInActivity: {} }, { id: 'b', accountEnabled: true, createdDateTime: ago(5), signInActivity: {} }], roles, now);
+    assert.equal(r.result, 'pass');
+  });
+  test('is manual with no role data', () => assert.equal(CheckpointLib.adminInactiveResult([], {}, now).result, 'manual'));
+});
+
+describe('registration and gating', () => {
+  const defs = readFileSync(new URL('../public/checkpoint/store.js', import.meta.url), 'utf8');
+  test('both checks require Essential Eight and map to ISO controls', () => {
+    assert.match(defs, /id: 'admin-mailbox'[^\n]*requiresModule: 'essential8'/);
+    assert.match(defs, /id: 'admin-inactive'[^\n]*requiresModule: 'essential8'/);
+    assert.match(defs, /'admin-mailbox': \['A\.8\.2'\]/);
+    assert.match(defs, /'admin-inactive': \['A\.5\.18'\]/);
+  });
+  test('app.js tells the scan whether Essential Eight is licensed and forces Manual otherwise', () => {
+    const app = readFileSync(new URL('../public/checkpoint/app.js', import.meta.url), 'utf8');
+    assert.match(app, /runPostureChecks\(null, S\.settings, \{ essential8: !!\(S\.entitlements && S\.entitlements\.essential8\) \}\)/);
+    assert.match(app, /out\['admin-mailbox'\] = e8Off/);
+  });
+  test('control drawers hide the two checks from clients without Essential Eight', () => {
+    const app = readFileSync(new URL('../public/checkpoint/app.js', import.meta.url), 'utf8');
+    assert.match(app, /if \(def\.requiresModule && !\(S\.entitlements && S\.entitlements\[def\.requiresModule\]\)\) return '';/);
+  });
+  test('graph.js skips both reads unless Essential Eight is licensed', () => {
+    const g = readFileSync(new URL('../public/checkpoint/graph.js', import.meta.url), 'utf8');
+    assert.match(g, /if \(!\(opts && opts\.essential8\)\) \{\s+set\('admin-mailbox', 'manual'/);
+  });
+});
+
+const file = new URL('../checkpoint-content/essential8.json', import.meta.url);
+describe('Essential Eight pack links', { skip: existsSync(file) ? false : 'checkpoint-content/ not present locally' }, () => {
+  const pack = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+  test('both are partial links on the right levels, never full', () => {
+    assert.deepEqual(pack.extra.checkE8Partial['admin-mailbox'], ['E8.5-ML1']);
+    assert.deepEqual(pack.extra.checkE8Partial['admin-inactive'], ['E8.5-ML2']);
+    assert.deepEqual(pack.extra.checkE8, {});
+  });
+  test('a pass suggests In progress and a fail Not started', () => {
+    const pass = CheckpointLib.e8LevelSuggestions(pack.extra.checkE8, pack.extra.checkE8Partial, { 'admin-mailbox': 'pass', 'admin-inactive': 'pass' }, 2, {});
+    assert.equal(pass['E8.5-ML1'].st, 'In progress');
+    assert.equal(pass['E8.5-ML2'].st, 'In progress');
+    const fail = CheckpointLib.e8LevelSuggestions(pack.extra.checkE8, pack.extra.checkE8Partial, { 'admin-mailbox': 'fail' }, 2, {});
+    assert.equal(fail['E8.5-ML1'].st, 'Not started');
+  });
+});
