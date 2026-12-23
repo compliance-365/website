@@ -79,7 +79,7 @@ describe('the shipped link map', { skip: !existsSync(packPath) && 'content pack 
     const f = new Set(Object.values(full).flat()), p = new Set(Object.values(partial).flat());
     for (const c of p) assert.ok(!f.has(c), c);
     assert.equal(f.size, 2);
-    assert.equal(p.size, 34);
+    assert.equal(p.size, 36);
   });
   test('no check reaches an ISM control through ISO 27001 wording', () => {
     for (const c of Object.values(full).concat(Object.values(partial)).flat()) assert.match(c, /^DISP-ISM-\d{4}$/);
