@@ -12,6 +12,16 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.294.0',
+    date: '2026-12-23',
+    entries: [
+      'Essential Eight: a scan can no longer suggest that a maturity level is met. Every check now covers a level in part, so a pass suggests In progress and you confirm the rest. Before, passes on application control, macros, patching and MFA suggested Implemented, but none of those checks can see everything the level asks for (third-party services, user profile folders, scan frequency and so on).',
+      'Essential Eight: the global administrator count is no longer used as evidence for restricting administrative privileges, because it does not speak to any requirement in the maturity model.',
+      'Essential Eight: the unified audit log check now counts, in part, toward central logging of privileged activity and sign-ins (ML2).',
+      'Essential Eight: the "what the scan cannot see" list is rewritten against the maturity model for application control, administrative privileges and MFA.'
+    ]
+  },
+  {
     version: '1.283.0',
     date: '2026-12-23',
     entries: [

@@ -15593,7 +15593,7 @@ function showModal(opts) {
     if (!open) { el.innerHTML = '<div class="card e8-how" style="padding:14px 16px;margin:12px 0">' + head + '</div>'; return; }
     var steps = '<ol class="e8-how-steps">' +
       '<li><b>Pick your target</b><span>Target maturity ' + lvlSelect + '. The table shows each strategy\'s levels up to it, and readiness is measured against it.</span></li>' +
-      '<li><b>Scan suggests, you decide</b><span>A scan proposes a status for each level, up to ML' + target + ', that a check speaks to. Where a check covers only part of a level ("in part"), a pass suggests In progress, not Implemented. Confirm or dismiss each one above the table.</span></li>' +
+      '<li><b>Scan suggests, you decide</b><span>A scan proposes a status for each level, up to ML' + target + ', that a check speaks to. No scan can see everything a level asks for, so each check covers a level "in part": a pass suggests In progress, never Implemented, and the list below says what is left for you to confirm. Confirm or dismiss each one above the table.</span></li>' +
       '<li><b>Evidence proves it</b><span>A strategy is at ML2 only when ML1 and ML2 are both Implemented. Link evidence on each row; an auditor will ask for it.</span></li>' +
       '</ol>';
     var table = '<div class="e8-how-grid">' + rows.map(function (r) {
