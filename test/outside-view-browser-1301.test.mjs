@@ -6,7 +6,7 @@ import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { join, extname, normalize } from 'node:path';
+import { join, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 let chromium = null, skipReason = null;
@@ -16,9 +16,8 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 let server = null, baseUrl = '', browser = null;
 if (!skipReason) {
   server = createServer(async (req, res) => {
-    const rel = normalize(decodeURIComponent(req.url.split('?')[0])).replace(/^([/\\]|\.\.(?=[/\\]|$))+/, '');
-    let filePath = join(PUBLIC_DIR, rel);
-    if (!filePath.startsWith(PUBLIC_DIR)) { res.writeHead(403); res.end(); return; }
+    let filePath = resolve(PUBLIC_DIR, '.' + decodeURIComponent(req.url.split('?')[0]));
+    if (filePath !== PUBLIC_DIR && !filePath.startsWith(PUBLIC_DIR + sep)) { res.writeHead(403); res.end(); return; }
     let st = await stat(filePath).catch(() => null);
     if (st && st.isDirectory()) { filePath = join(filePath, 'index.html'); st = await stat(filePath).catch(() => null); }
     if (!st) { res.writeHead(404); res.end(); return; }
