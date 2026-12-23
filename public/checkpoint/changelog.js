@@ -12,6 +12,16 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.284.0',
+    date: '2026-12-23',
+    entries: [
+      'ISO 27701: scan results and ticked ISO 27001 controls no longer attach evidence to, or suggest a status for, the privacy process controls (Tables A.1 and A.2), such as records of disclosures or temporary files. The shared security controls (Table A.3) still follow their ISO 27001 twins.',
+      'ISO 27701: the Statement of Applicability no longer gives "good practice (ISO/IEC 27002)" as the reason for a privacy control; it asks for the reason it applies to your PII role.',
+      'ISO 27701: wrong cross-references corrected (lawful basis and transfers no longer point at Defence controls) and Privacy Act principles added to the privacy controls. Scan panels on privacy controls show only checks that bear on them, and more checks now feed the shared security controls.',
+      'ISO 27701: guidance wording corrected (30-day access period, training refresh interval).'
+    ]
+  },
+  {
     version: '1.283.0',
     date: '2026-12-23',
     entries: [
