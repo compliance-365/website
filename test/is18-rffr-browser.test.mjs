@@ -33,7 +33,7 @@ if (!skipReason) {
 after(async () => { if (browser) await browser.close(); if (server) server.close(); });
 
 const IS18 = ['IS18 Annual Return and Attestation Procedure', 'Operational Maturity Uplift Plan', 'Incident Reporting and Simulation Procedure (IS18)', 'IS18 Applicability, Departures and Change Procedure', 'Essential Eight Target Maturity Statement (IS18)'];
-const RFFR = ['RFFR Core Expectations Plan', 'RFFR Notifications and Lifecycle Procedure', 'RFFR Third Party, AI and Data Sovereignty Procedure', 'RFFR Personnel Screening Procedure'];
+const RFFR = ['RFFR Security Programme Description', 'RFFR Notifications and Lifecycle Procedure', 'RFFR Third Party, AI and Data Sovereignty Procedure', 'RFFR Personnel Screening Procedure'];
 
 async function offered(ents) {
   const page = await browser.newPage();
