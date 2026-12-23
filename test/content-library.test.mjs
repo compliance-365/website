@@ -58,6 +58,8 @@ if (CONTENT_AVAILABLE) {
     const controls = fw === 'iso27001' ? FRAMEWORKS.iso27001.controls : loadPack(fw).framework.controls;
     (controls || []).forEach((c) => KNOWN_CODES.add(c.code));
   });
+  // The DISP/IRAP ISM rows live beside the framework, in extra.ismControls.
+  (loadPack('dispirap').extra.ismControls || []).forEach((c) => KNOWN_CODES.add(c.code));
 }
 
 /* Documents whose subject is the management system itself rather than a
@@ -234,6 +236,7 @@ describe('policy template library — mappings resolve to real controls', { skip
     FRAMEWORK_ORDER.forEach((fw) => {
       const controls = fw === 'iso27001' ? FRAMEWORKS.iso27001.controls : loadPack(fw).framework.controls;
       codesByFramework[fw] = new Set((controls || []).map((c) => c.code));
+      if (fw === 'dispirap') loadPack(fw).extra.ismControls.forEach((c) => codesByFramework[fw].add(c.code));
     });
     const orphans = [];
     POLICY_TEMPLATES.forEach((t) => {

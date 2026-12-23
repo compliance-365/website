@@ -618,7 +618,7 @@ window.DEMO_CHECK_SEEDS = {
   iso27701: { dlp: ['A.1.4.10'] },
   soc2: { riskyusers: ['CC7.3'], alerts: ['CC7.3'] },
   nistcsf: { 'mfa-all': ['PR.AA'], device: ['PR.DS'], alerts: ['DE.CM'] },
-  rffr: { 'mfa-all': ['ISM-1504'], patch: ['ISM-1876'] }
+  rffr: { 'mfa-all': ['ISM-1504'] }
 };
 
 /* NIST CSF 2.0 subcategories (106) — public domain, so full text is
