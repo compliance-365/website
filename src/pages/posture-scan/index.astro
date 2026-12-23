@@ -723,7 +723,7 @@ const CONTROLS = [
     weight:3, effort:"quick", ml:"ML2",
     portal:"Entra ID → Security → Conditional Access → Policies",
     service:"/services/essential-eight/",
-    remediation:"Enforce MFA for all users via Conditional Access; prefer FIDO2 (phishing-resistant) to reach ML3." },
+    remediation:"Enforce MFA for all users via Conditional Access. ASD requires phishing-resistant MFA (passkeys, FIDO2 keys, Windows Hello for Business) for online services and systems from ML2." },
   { id:"admin-priv", title:"Privileged access restricted & reviewed", method:"automated", evaluator:"adminPriv",
     frameworks:{ e8:"Restrict admin privileges", iso27001:"A.8.2", iso27701:"6.6" },
     weight:3, effort:"moderate", ml:"ML2",
@@ -735,7 +735,7 @@ const CONTROLS = [
     weight:2, effort:"moderate", ml:"ML2",
     portal:"Intune → Devices → Compliance policies · Monitor → Device compliance",
     service:"/services/essential-eight/",
-    remediation:"Tighten Intune update rings; target 100% within 14 days (48h for critical — required for ML3)." },
+    remediation:"Tighten Intune update rings. ASD allows one month for workstations and internal servers, and 48 hours for critical or exploited flaws on internet-facing servers." },
   { id:"patch-apps", title:"Applications patched within SLA", method:"automated", evaluator:"patchApps",
     frameworks:{ e8:"Patch applications", iso27001:"A.8.8" },
     weight:2, effort:"moderate", ml:"ML2",
@@ -753,7 +753,7 @@ const CONTROLS = [
     weight:2, effort:"quick", ml:"ML2",
     portal:"Intune → Devices → Configuration profiles → Administrative Templates → Microsoft Office",
     service:"/services/essential-eight/",
-    remediation:"Block all macros from the internet via Group Policy/Intune; allow only digitally signed macros." },
+    remediation:"Block macros in files from the internet via Group Policy/Intune, and disable macros for users with no business need." },
   { id:"app-hardening", title:"User application hardening", method:"automated", evaluator:"hardening",
     frameworks:{ e8:"User application hardening", iso27001:"A.8.9" },
     weight:2, effort:"moderate", ml:"ML2",
@@ -844,7 +844,7 @@ async function patchEval(g) {
 const EVALUATORS = {
   async mfa(g) {
     const sd = await g("/policies/identitySecurityDefaultsEnforcementPolicy");
-    if (sd.ok && sd.data.isEnabled === true) return { status:"pass", detail:"MFA enforced via Security Defaults (all users). Upgrade to Conditional Access for granular control and to reach ML3." };
+    if (sd.ok && sd.data.isEnabled === true) return { status:"pass", detail:"MFA enforced via Security Defaults (all users). Upgrade to Conditional Access for granular control. ASD requires phishing-resistant MFA from ML2, which Security Defaults does not enforce." };
     const r = await g("/identity/conditionalAccess/policies");
     if (!r.ok) {
       if (sd.ok && sd.data.isEnabled === false) return { status:"fail", detail:"Security Defaults disabled and CA policies unreadable (requires Entra ID P1)." };
@@ -863,7 +863,7 @@ const EVALUATORS = {
     let c = null;
     if (ga) { const m = await g(`/directoryRoles/${ga.id}/members`); if (m.ok) c = (m.data.value||[]).length; }
     if (c === null) return { status:"partial", detail:"Could not enumerate Global Admins.", degraded:true };
-    if (c <= 5)  return { status:"pass",    detail:`${c} Global Admins (≤5). Confirm PIM JIT is enabled for ML3.` };
+    if (c <= 5)  return { status:"pass",    detail:`${c} Global Admins (≤5). Just-in-time access is an ML3 requirement.` };
     if (c <= 10) return { status:"partial", detail:`${c} Global Admins — reduce toward ≤5 and enable PIM.` };
     return { status:"fail", detail:`${c} Global Admins — well above recommended ≤5.` };
   },

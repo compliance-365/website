@@ -71,7 +71,7 @@ const faqLd = {
       name: 'Do we need new tools for Essential Eight ML2?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'For organisations on Microsoft 365 E5, approximately 80–85% of the ML2 technical control surface is achievable using native capabilities — Intune for application control and patching, Defender for Endpoint P2 for vulnerability management, Entra ID P2 with PIM for privileged access, and Defender Vulnerability Management for OS patching. The main external requirement is third-party Microsoft 365 backup tooling, which is required for the Regular Backups control and not included in E5. For organisations on M365 E3, additional licensing or tooling may be needed depending on scope.'
+        text: 'For organisations on Microsoft 365 E5, approximately 80–85% of the ML2 technical control surface is achievable using native capabilities — Intune for application control and patching, Defender for Endpoint P2 for vulnerability management, Entra ID P2 with PIM for privileged access, and Defender Vulnerability Management for OS patching. The main external requirement is usually a Microsoft 365 backup service for the Regular Backups control, which is not included in E5 (ASD does not name a tool). For organisations on M365 E3, additional licensing or tooling may be needed depending on scope.'
       }
     },
     {
@@ -267,7 +267,7 @@ const faqLd = {
         <div class="card feature spot">
           <h3>2. Patch Applications</h3>
           <p class="muted small">
-            Internet-facing and end-user applications patched within ASD timeframes. Managed through Defender Vulnerability Management and Intune with fortnightly scanning cadence and asset lifecycle oversight.
+            Internet-facing and end-user applications patched within ASD timeframes. Managed through Defender Vulnerability Management and Intune with scanning at the frequency ASD sets for each category (daily for online services, weekly for office suites, browsers, email, PDF and security products, fortnightly for other applications) and asset lifecycle oversight.
           </p>
         </div>
         <div class="card feature spot">
@@ -297,19 +297,19 @@ const faqLd = {
         <div class="card feature spot">
           <h3>7. Multi-Factor Authentication</h3>
           <p class="muted small">
-            MFA enforced for all users accessing internet-facing services and important data. Phishing-resistant methods (FIDO2, Windows Hello) for privileged accounts. Conditional Access policies managed via Entra ID P2.
+            MFA enforced for all users accessing internet-facing services and important data. Phishing-resistant methods (FIDO2, Windows Hello, certificates) for online services and systems, which ML2 requires. Conditional Access policies managed via Entra ID P2.
           </p>
         </div>
         <div class="card feature spot">
           <h3>8. Regular Backups</h3>
           <p class="muted small">
-            Business-critical data, software, and configuration restorable following an incident. Includes M365 backup tooling selection (third-party, required for ML2), immutable retention, restore testing, and a documented, tabletop-tested DRP.
+            Business-critical data, software, and configuration restorable following an incident. Includes selecting a Microsoft 365 backup service, protecting backups from changes by other accounts, restore testing, and a documented, tabletop-tested DRP.
           </p>
         </div>
         <div class="card feature spot" style="background:#fef3c7;border:1px solid #fde68a;">
           <h3>The honest gap</h3>
           <p class="muted small">
-            One control consistently requires external tooling for ML2: Regular Backups. Microsoft 365 backup is not included in E5 — third-party tools (Veeam, AvePoint, HYCU, Keepit) are required. We help you select, configure, and evidence the right one without unnecessary spend.
+            One control usually needs tooling outside E5: Regular Backups. ASD does not name a backup tool. The native recycle bin and version history are not backups, so Microsoft 365 data usually needs a separate backup service, either Microsoft 365 Backup or a third-party product (Veeam, AvePoint, HYCU, Keepit). We help you select, configure, and evidence the right one without unnecessary spend.
           </p>
         </div>
       </div>
@@ -487,7 +487,7 @@ const faqLd = {
         <details class="acc-item">
           <summary>Do we need new tools?</summary>
           <p class="acc-body">
-            For M365 E5: 80–85% of ML2 is achievable with native tooling. The main external requirement is third-party M365 backup tooling (Veeam, AvePoint, HYCU, Keepit) which is required for the Regular Backups control. For E3, additional licensing or tooling may be needed.
+            For M365 E5: 80–85% of ML2 is achievable with native tooling. The main external requirement is usually a Microsoft 365 backup service (Microsoft 365 Backup or a third-party product such as Veeam, AvePoint, HYCU or Keepit) for the Regular Backups control. ASD does not name a tool. For E3, additional licensing or tooling may be needed.
           </p>
         </details>
         <details class="acc-item">
