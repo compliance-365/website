@@ -25,6 +25,14 @@ window.CHECKPOINT_CHANGELOG = [
     ]
   },
   {
+    version: '1.286.0',
+    date: '2026-12-23',
+    entries: [
+      'ISO 42001: two new checks, for tenants with the module. AI suppliers have a current assessment: every vendor named on an AI system, and every supplier that says it uses AI, needs a supplier record that has been reviewed and is not overdue. AI incidents are closed with a cause: AI-related incidents need a root cause and lessons learned when closed. Both read only your own Checkpoint registers, so they need no new Microsoft permission, and both show as Manual until there is something to measure.',
+      'ISO 42001: the new incident form offers an AI system category. An incident also counts as an AI incident if it names a system from your AI systems register. ISO 27001 tenants do not see the new category or the new checks.'
+    ]
+  },
+  {
     version: '1.285.0',
     date: '2026-12-23',
     entries: [

@@ -48,7 +48,7 @@ test('the counts the pages quote match Checkpoint', () => {
   // (requiresModule) run only with it and are described on its page.
   const m365 = defs.filter((c) => !/^(aws|gh|az)-/.test(c.id) && !c.requiresModule).length;
   assert.equal(m365, 77);
-  assert.deepEqual(defs.filter((c) => c.requiresModule).map((c) => c.id), ['ai-inventory', 'ai-impact']);
+  assert.deepEqual(defs.filter((c) => c.requiresModule).map((c) => c.id), ['ai-inventory', 'ai-impact', 'ai-supplier', 'ai-incidents']);
   assert.equal(defs.filter((c) => /^aws-/.test(c.id)).length, 10);
   assert.equal(defs.filter((c) => /^gh-/.test(c.id)).length, 8);
   assert.equal(w.FRAMEWORKS.iso27001.controls.length, 93);
