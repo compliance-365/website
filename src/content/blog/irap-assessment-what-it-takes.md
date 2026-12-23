@@ -56,7 +56,7 @@ If your service runs on a cloud platform that already has its own IRAP assessmen
 
 ### 4. How mature your technical controls already are
 
-You don't pick ISM controls from a menu. Which ones apply is determined by your classification and by what your system actually does. If your system doesn't send email, for example, the email guidelines are out of scope. The Essential Eight sits inside the ISM, so a mature Essential Eight programme gives you a real head start on the technical controls.
+You don't pick ISM controls from a menu. Which ones apply is determined by your classification and by what your system actually does. If your system doesn't send email, for example, the email guidelines are out of scope. The Essential Eight sits inside the ISM, so a mature Essential Eight programme gives you a head start on some technical controls. It does not meet them, and neither does any other framework: each applicable ISM control is assessed on its own.
 
 Don't expect much from ISO 27001. An ISO 27001 Statement of Applicability is not a system security plan or its annex, and the ISM goes far deeper than Annex A. Some personnel security carries across, but little else. An assessor will notice quickly if your documents are ISO 27001 material relabelled for IRAP.
 
