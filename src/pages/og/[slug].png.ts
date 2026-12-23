@@ -19,7 +19,7 @@ const SERVICE_PAGES = [
   { slug: 'og-iso27701', eyebrow: 'ISO 27701 · PRIVACY · AUSTRALIA', title: 'ISO 27701 Privacy (PIMS)',        description: 'Privacy information management to ISO 27701:2025. DPIAs, records of processing, rights handling.' },
   { slug: 'og-iso42001', eyebrow: 'ISO 42001 · AI GOVERNANCE',       title: 'ISO 42001 AI Governance',        description: 'AI Management System in 8–12 weeks. EU AI Act aligned. Microsoft 365 native.' },
   { slug: 'og-soc2',     eyebrow: 'SOC 2 · AUSTRALIA',               title: 'SOC 2 Type I & Type II',         description: 'Honest about timelines. Evidence-ready in 8–12 weeks inside Microsoft 365 and your cloud.' },
-  { slug: 'og-e8',       eyebrow: 'ESSENTIAL EIGHT · AUSTRALIA',     title: 'Essential Eight ML2 Uplift',     description: 'Most M365 E5 organisations are closer to ML2 than they realise. Fixed-price, 12–16 weeks.' },
+  { slug: 'og-e8',       eyebrow: 'ESSENTIAL EIGHT · AUSTRALIA',     title: 'Essential Eight ML2 Uplift',     description: 'Essential Eight assessment and ML2 uplift, inside your Microsoft 365. Fixed-price.' },
   { slug: 'og-disp',     eyebrow: 'DISP · ISM · IRAP · AUSTRALIA',   title: 'DISP / ISM / IRAP Advisory',     description: 'Defence security uplift, ISM alignment and IRAP readiness. Evidence-backed.' },
   { slug: 'og-irap',     eyebrow: 'IRAP · ISM · AUSTRALIA',          title: 'IRAP Assessment Readiness',      description: 'Ready for an independent ASD-endorsed IRAP assessment. Honest costs, evidence in your own tenant.' },
   { slug: 'og-is18',     eyebrow: 'IS18 · QGEA · QUEENSLAND',        title: 'IS18 Compliance (QGEA)',         description: 'ISO 27001-aligned ISMS + Essential Eight + the annual return — inside your own tenant.' },
