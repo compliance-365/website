@@ -12691,7 +12691,7 @@ function showModal(opts) {
 
   function renderAiSystems() {
     /* Every register change lands here: keep the ISO 42001 checks
-       (ai-inventory, ai-impact) in step with it. */
+       (ai-inventory, ai-impact, ai-supplier, ai-incidents) in step with it. */
     applyRegisterCheckResults();
     var wrap = document.getElementById('aiRows');
     if (!wrap) return;
@@ -13951,7 +13951,7 @@ function showModal(opts) {
   function bookingReadinessFor(fw) {
     var ctx = clauseContext();
     return window.CheckpointLib.certificationBookingReadiness({
-      fw: fw, docs: fw === 'iso42001' ? ctx.docs : undefined, aiSystems: fw === 'iso42001' ? S.aiSystems : undefined,
+      fw: fw, docs: fw === 'iso42001' ? ctx.docs : undefined, docsLoaded: !!window._docs, aiSystems: fw === 'iso42001' ? S.aiSystems : undefined,
       reviewMonths: S.settings && S.settings.documentReviewMonths,
       scopeStatement: orgProfileValue(fw === 'iso42001' ? 'orgAimsScopeStatement' : 'orgScopeStatement'),
       md: fw === 'iso27001' ? mandatoryDocsStatus() : [], risks: S.risks, soa: ctx.soaByFw[fw] || {},
@@ -17513,6 +17513,13 @@ function showModal(opts) {
     var aiOn = !!(S.entitlements && S.entitlements.iso42001);
     var aiOff = { result: 'manual', note: 'Measured when the ISO 42001 module is licensed.' };
     out['ai-impact'] = aiOn ? L.aiImpactCheckResult(S.aiSystems || [], today, S.settings && S.settings.documentReviewMonths) : aiOff;
+    out['ai-supplier'] = aiOn ? L.aiSupplierCheckResult(S.aiSystems || [], S.vendors || [], today) : aiOff;
+    out['ai-incidents'] = aiOn ? L.aiIncidentCheckResult(S.incidents || [], S.aiSystems || []) : aiOff;
+    /* Offer the AI category on the incident form only to ISO 42001 tenants. */
+    var incCat = document.getElementById('naIncCategory');
+    if (aiOn && incCat && !Array.prototype.some.call(incCat.options, function (o) { return o.value === 'AI system'; })) {
+      var aiOpt = document.createElement('option'); aiOpt.textContent = 'AI system'; incCat.insertBefore(aiOpt, incCat.options[incCat.options.length - 1]);
+    }
     if (!aiOn) out['ai-inventory'] = aiOff;
     else if (S.aiFound) out['ai-inventory'] = L.aiInventoryCheckResult(S.aiFound, S.aiSystems || [], window._aiDismissedThisSession);
     Object.keys(out).forEach(function (k) {
@@ -29320,6 +29327,8 @@ function showModal(opts) {
           if (st2.issues.length) toast('<b>' + st2.issues.length + '</b> evidence issue' + (st2.issues.length === 1 ? '' : 's') + ' to fix before the audit: see the Statement of Applicability.');
         } catch (e) { warn(e); }
       }
+      /* The ISO 42001 gate reads the document register: have it loaded before judging the AI Policy. */
+      if (fw === 'iso42001' && !window._docs) { try { window._docs = await Store.listDocuments(); } catch (e) { warn(e); } }
       var r = bookingReadinessFor(fw);
       var list = function (xs) { return xs.map(function (x) { return '• ' + x; }).join('\n'); };
       var v = await showModal({
