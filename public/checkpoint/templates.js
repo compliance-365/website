@@ -3602,6 +3602,7 @@ window.POLICY_TEMPLATES = [
   {
     id: 'ai-impact-assessment',
     title: 'AI System Impact Assessment Process',
+    readFirst: 'This is the procedure: how the organisation decides when an impact assessment is needed, who does it and how it is reviewed. It is not the assessment form. The assessment for each AI system is completed under AI systems: open the system and record its impact assessment there.',
     purpose: 'This document defines how and when the organisation assesses the potential impacts of an AI system — on individuals, groups, society and the environment — before and during its use. The AI system impact assessment is a defining requirement of ISO/IEC 42001 and satisfies its Annex A controls for assessing AI system impacts.',
     scope: 'Applies to every AI system within the AIMS scope, proportionate to its potential for harm, across its life cycle.',
     whyItMatters: 'An impact assessment is where somebody asks, before deployment rather than after, what happens to a real person if the system gets it wrong. If you own or are adopting an AI system, this is the process that stands between a reasonable idea and an avoidable harm.\n\nIt is deliberately proportionate. A summarisation tool with no bearing on anyone\'s outcomes needs a short assessment; something influencing whether a person receives a service needs a real one. The question to hold throughout is not whether the system is accurate on average, but who is affected when it is not, and whether they would ever know.',

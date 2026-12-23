@@ -73,7 +73,7 @@ function showModal(opts) {
        preview built with textContent, so file contents never become HTML. */
     if (opts.table && opts.table.rows && opts.table.rows.length) {
       var tw = document.createElement('div');
-      tw.className = 'm-table';
+      tw.className = 'm-table' + (opts.table.wrap ? ' m-wrap' : '');
       var tbl = document.createElement('table');
       if (opts.table.caption) { var cap = document.createElement('caption'); cap.textContent = opts.table.caption; tbl.appendChild(cap); }
       var thead = document.createElement('thead'), htr = document.createElement('tr');
@@ -16222,7 +16222,8 @@ function showModal(opts) {
     if (!sel || !box) return;
     var t = window.POLICY_TEMPLATES.find(function (x) { return x.id === sel.value; });
     if (!t) { box.innerHTML = ''; return; }
-    box.innerHTML = '<b style="color:var(--paper)">Purpose:</b> ' + esc(t.purpose) +
+    box.innerHTML = (t.readFirst ? '<div class="tpl-readfirst"><b>Read first:</b> ' + esc(t.readFirst) + '</div>' : '') +
+      '<b style="color:var(--paper)">Purpose:</b> ' + esc(t.purpose) +
       '<br><b style="color:var(--paper)">Helps satisfy:</b> ' + (t.controls.length ? esc(t.controls.join(', ')) : '—');
   }
 
@@ -29421,7 +29422,7 @@ function showModal(opts) {
       var list = function (xs) { return xs.map(function (x) { return '• ' + x; }).join('\n'); };
       var v = await showModal({
         title: 'Book the ' + fwName(fw) + ' certification audit',
-        table: { caption: 'Certification gate', header: ['Stage', 'Check', 'Status'], rows: r.checks.map(function (c) { return [c.stage, c.label + (c.detail && !c.ok ? ': ' + c.detail : ''), c.ok ? 'Done' : c.blocking ? 'Not done' : 'Advice']; }) },
+        table: { wrap: true, caption: 'Certification gate', header: ['Stage', 'Check', 'Status'], rows: r.checks.map(function (c) { return [c.stage, c.label + (c.detail && !c.ok ? ': ' + c.detail : ''), c.ok ? 'Done' : c.blocking ? 'Not done' : 'Advice']; }) },
         message: (r.stage1.ok ? 'Stage 1 can be booked now.' : 'Stage 1 needs, first:\n' + list(r.stage1.missing)) + '\n\n' +
           (r.stage2.ok ? 'Stage 2 can be booked now.' : 'Stage 2 cannot be booked until these are done:\n' + list(r.stage2.missing.filter(function (x) { return r.stage1.missing.indexOf(x) === -1; }))) +
           (r.advice.length ? '\n\n' + r.advice.join('\n') : '') +
@@ -29434,8 +29435,8 @@ function showModal(opts) {
         confirmText: 'Book',
         validate: function (x) {
           if (!x.s1 && !x.s2) return 'Enter a Stage 1 or Stage 2 date.';
-          if (x.s1 && !r.stage1.ok) return 'Stage 1 cannot be booked yet: ' + r.stage1.missing.join('; ') + '.';
-          if (x.s2 && !r.stage2.ok) return 'Stage 2 cannot be booked yet: ' + r.stage2.missing.join('; ') + '.';
+          if (x.s1 && !r.stage1.ok) return window.CheckpointLib.bookingBlockedMessage(fw, 1, r.stage1.missing);
+          if (x.s2 && !r.stage2.ok) return window.CheckpointLib.bookingBlockedMessage(fw, 2, r.stage2.missing);
           if (x.s1 && x.s2 && x.s2 <= x.s1) return 'Stage 2 must come after Stage 1.';
           return null;
         }

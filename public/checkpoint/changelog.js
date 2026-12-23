@@ -17,6 +17,8 @@ window.CHECKPOINT_CHANGELOG = [
     entries: [
       'ISO 42001 Statement of Applicability: a new card, Controls beyond Annex A, where you record any control you apply that Annex A does not cover and the risk it treats, or that none were needed. It prints in the Statement of Applicability, and the certification booking checklist shows it as advice. Only ISO 42001 clients see it.',
       'ISO 42001: the AI scope questions ask where AI concerns are reported (a mailbox, a form or a named person), and the AI Concerns and Incidents Procedure now says so. Until it is answered the document shows a to-be-completed note. The AI Risk Management Framework and AI Objectives and Metrics documents now open with a short plain-English explanation and three examples.',
+      'ISO 42001: the AI System Impact Assessment document now says, when you choose it in Documents, that it is the procedure and not the assessment form, and that each AI system\u2019s own assessment is completed under AI systems.',
+      'Booking a certification audit: the checklist now wraps so you can read what to do, and for ISO 42001 and ISO 27701 the message reads \u201cNot ready to book Stage 1 yet. Do these first\u201d. A stray double full stop at the end is gone (ISO 27001 wording is otherwise unchanged).',
       'A client that does not hold ISO 27001 no longer reads about the 93 ISO 27001 controls at the top of its own Statement of Applicability and clauses pages. Regenerate and re-approve the AI documents you use; ISO 27001 clients are unchanged.'
     ]
   },
