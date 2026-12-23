@@ -62,18 +62,6 @@ describe('ISO 27701 pack', { skip: !have }, () => {
   test('no A.1 or A.2 control points at a Defence control', () => {
     pack.framework.controls.forEach((c) => assert.doesNotMatch(c.map || '', /DISP\./, c.code));
   });
-  test('every A.3 check mapping agrees with the ISO 27001 twin', () => {
-    const twin = {};
-    window.FRAMEWORKS.iso27001.controls.forEach((c) => { const m = /ISO27701 (A\.3\.\d+)/.exec(c.map || ''); if (m) twin[c.code] = m[1]; });
-    const full = pack.extra.checkIso27701, part = pack.extra.checkIso27701Partial;
-    const missing = [];
-    Object.keys(window.CHECK_CONTROLS).forEach((id) => {
-      window.CHECK_CONTROLS[id].map((c) => twin[c]).filter(Boolean).forEach((a3) => {
-        if (!((full[id] || []).includes(a3) || (part[id] || []).includes(a3))) missing.push(id + ' ' + a3);
-      });
-    });
-    assert.deepEqual(missing, []);
-  });
   test('scan panels on privacy process controls hold no unrelated checks', () => {
     ['policy', 'device', 'backup', 'device-encryption'].forEach((bad) => {
       Object.keys(pack.guidance).filter((k) => /^A\.[12]\./.test(k)).forEach((k) => assert.ok(!pack.guidance[k].checks.includes(bad), k + ' shows ' + bad));

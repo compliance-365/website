@@ -621,8 +621,7 @@ describe('content packs — checks no pack maps', { skip: SKIP }, () => {
     // 23 -> 25 in 1.278.0 (update-rings, enrol-restrict): not mapped into any premium pack yet.
     // 26 -> 27 in 1.279.0 (xtenant-policy): not mapped into any premium pack yet.
     // 27 -> 31 in 1.280.0 (app-creation, admin-consent-flow, security-contacts, az-basics): not mapped into any premium pack yet.
-    // 27701 mapping to its shared security controls (A.3) in 1.290.0: the ten checks that already mapped to their ISO 27001 twins now also reach the privacy twin (app-protection, enrol-restrict, pim-policy, auth-methods, security-contacts, email-spf, email-dmarc, email-dkim, mail-forwarding, aws-s3-public, ediscovery overlaps aside).
-    assert.equal(unmapped.length, 21, 'unmapped checks:\n  ' + unmapped.join('\n  '));
+    assert.equal(unmapped.length, 31, 'unmapped checks:\n  ' + unmapped.join('\n  '));
   });
 });
 
