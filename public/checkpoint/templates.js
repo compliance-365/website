@@ -3775,6 +3775,159 @@ window.POLICY_TEMPLATES = [
     frameworks: ['iso42001']
   },
   {
+    id: 'ai-concerns-incidents-procedure',
+    title: 'AI Concerns & Incidents Procedure',
+    purpose: 'This procedure sets out how concerns and incidents involving AI systems are raised, triaged, handled and learned from, whether the system is built by the organisation or bought in from a supplier. It supports the ISO/IEC 42001 Annex A controls for reporting concerns about AI systems, external reporting and communication of incidents, and works alongside the Incident Response Plan rather than replacing it.',
+    scope: 'Applies to every AI system within the AIMS scope, including AI tools bought in from suppliers, and to everyone who uses, operates or is affected by them.',
+    whyItMatters: 'AI systems do not report their own failures. A wrong answer that was relied on, a tool that produced something biased, or client information typed into a tool that was not approved will usually only be found by the person who saw it, and only if they know where to say so.\n\nFor you the practical consequence is simple: if something an AI tool did looks wrong, unsafe or unfair, or you put information into one that you should not have, say so through the channel in this procedure. Raising it is expected and is never held against you.',
+    inPractice: [
+      'An AI tool gives an answer that looks wrong or unfair about a person. Report it, even as a single example, and keep the prompt and the output.',
+      'You realise you pasted client information into a tool that is not approved. Report it straight away, because the earlier it is known the more can be done about it.',
+      'A supplier tells the organisation that its AI feature changed or had a fault. Pass the notice on to the AI system owner so it is assessed and recorded.'
+    ],
+    policyStatements: [
+      {
+        label: 'Reporting channel',
+        rule: 'A defined channel exists for anyone to raise a concern about an AI system, and it is made known to personnel and, where relevant, to customers and other affected people.',
+        because: 'A concern that has nowhere to go is never raised, and the people best placed to notice are the ones using the system.'
+      },
+      {
+        label: 'No reprisal',
+        rule: 'Raising a concern in good faith is never penalised, including a concern about a system the person introduced or a mistake the person made.',
+        because: 'People who fear blame report late or not at all.'
+      },
+      {
+        label: 'Triage',
+        rule: 'Each report is recorded, assessed by the AI system owner and the person accountable for the AIMS, and classed as a concern, an incident or a significant incident, with the reasoning recorded.',
+        because: 'Consistent classification decides who must be told and how fast, and gives an auditor a record to test.'
+      },
+      {
+        label: 'What counts as an AI incident',
+        rule: 'An AI incident includes harmful, unsafe, biased or seriously unexpected output that was relied on, personal or confidential information disclosed through an AI system, and use of an AI system outside its approved purpose.',
+        because: 'Naming the cases removes the argument about whether something is reportable.'
+      },
+      {
+        label: 'Containment',
+        rule: 'Where an AI system is causing harm, the AI system owner may suspend its use immediately, and the suspension is recorded and reviewed.',
+        because: 'The ability to switch a system off quickly is the control that limits harm.'
+      },
+      {
+        label: 'Suppliers',
+        rule: 'Where an AI system is supplied by a third party, the supplier is notified of a fault or incident affecting it, and supplier notices about faults, model changes or incidents are passed to the AI system owner and assessed.',
+        because: 'The organisation depends on the supplier for the model, so neither side can resolve a problem alone.'
+      },
+      {
+        label: 'Telling others',
+        rule: 'Affected individuals, customers, and where required regulators are told of a significant AI incident, and the obligations that apply to the organisation are identified and recorded in advance.',
+        because: 'Reporting duties for AI are emerging quickly and are easy to miss because they sit outside established compliance calendars.'
+      },
+      {
+        label: 'Learning',
+        rule: 'Each incident is closed with a recorded cause and action, and reports and incidents are reviewed {{cadence:management-review}} for patterns that should change the AI policy, the register or the controls.',
+        because: 'The value of a reporting channel is the improvements that come from it, and a handful of minor reports is the healthiest evidence it works.'
+      }
+    ],
+    roles: [
+      {
+        role: 'AI system owner',
+        responsibility: 'Triages reports about the system, decides on containment, and records the outcome and actions.'
+      },
+      {
+        role: 'AIMS manager',
+        responsibility: 'Keeps the reporting channel working and known, maintains the record of external reporting obligations, and reports patterns to management review.'
+      },
+      {
+        role: 'All personnel',
+        responsibility: 'Raise concerns and incidents promptly through the channel, and keep the evidence.'
+      }
+    ],
+    exceptions: 'No exception applies to reporting. A report may be made anonymously where the channel allows it. Where an incident also involves a personal data breach, the Incident Response Plan and the organisation’s privacy obligations apply at the same time.',
+    nonCompliance: 'Failing to report a known AI incident, or penalising someone for raising a concern, is addressed through the disciplinary process and raised as a nonconformity.',
+    relatedDocuments: [
+      'AI Policy',
+      'Incident Response Plan',
+      'AI Transparency & Information Policy',
+      'AI Acceptable Use Policy'
+    ],
+    reviewCadence: '{{Interval:document-review}}, or when the reporting channel, the AI systems in use or the external reporting obligations change.',
+    controls: ['AI.3.3', 'AI.8.3', 'AI.8.4'],
+    frameworks: ['iso42001']
+  },
+  {
+    id: 'ai-supplier-assessment-procedure',
+    title: 'AI Supplier Assessment Procedure',
+    purpose: 'This procedure sets out how the organisation assesses, approves and reviews suppliers of AI systems and AI components, including AI features added to tools it already uses. It supports the ISO/IEC 42001 Annex A controls for suppliers, the allocation of responsibilities between the organisation and its AI providers, and the acquisition of data, and builds on the Supplier Security Policy rather than creating a parallel process.',
+    scope: 'Applies to every supplier that provides an AI system, an AI model or an AI feature to the organisation, whether bought as a product, used as a service or switched on inside an existing tool.',
+    whyItMatters: 'Most organisations now use AI through suppliers, and many suppliers add AI features to tools that were already approved. The risk sits in what the supplier does with the information put into the tool, and in changes the supplier makes without telling anyone.\n\nFor you the practical consequence is that a new AI tool, or a new AI feature in an existing tool, is assessed before it is used for anything that matters. Ask the AI system owner first; the assessment is short for low-risk use.',
+    inPractice: [
+      'You want to start using an AI tool you found. Ask the AI system owner to run the assessment first, and use only test content until it is approved.',
+      'A tool you already use announces a new AI feature. Tell the AI system owner, because the feature may use information in ways the earlier approval did not cover.',
+      'A supplier asks to change its terms or its model. Pass the notice on so the change is assessed rather than accepted by default.'
+    ],
+    policyStatements: [
+      {
+        label: 'Identifying AI suppliers',
+        rule: 'Suppliers that provide AI systems or AI features are identified and flagged in the supplier register, including suppliers that have added AI to a tool already in use.',
+        because: 'A supplier that is not recognised as an AI supplier is never assessed as one.'
+      },
+      {
+        label: 'Assessment before use',
+        rule: 'An AI supplier is assessed before its system is used, in proportion to the sensitivity of the information involved and the effect of its output on people, and the decision to approve is recorded.',
+        because: 'Proportionate assessment keeps low-risk use quick while giving high-risk use the attention it needs.'
+      },
+      {
+        label: 'What the assessment covers',
+        rule: 'The assessment covers the supplier’s security assurance, whether it uses the organisation’s inputs to train its models and on which plan, where information is processed and stored, its subprocessors, how it notifies incidents and model changes, and what documentation it provides about the system.',
+        because: 'These are the points on which AI suppliers differ most, and which determine what happens to the organisation’s information.'
+      },
+      {
+        label: 'Contract and terms',
+        rule: 'The contract or terms of use for an AI supplier are checked for restrictions on training with the organisation’s data, notice of material changes to the system, incident notification and the split of responsibilities between supplier and organisation, and the terms relied on are recorded with the date they were checked.',
+        because: 'Supplier terms change, so an approval is only as good as the date on which the terms were read.'
+      },
+      {
+        label: 'Responsibilities',
+        rule: 'For each AI supplier the split of responsibilities is recorded, including who configures the system, who monitors its output, who handles incidents and complaints, and who answers regulators.',
+        because: 'Failures happen at the boundary where each side assumes the other is responsible.'
+      },
+      {
+        label: 'Review',
+        rule: 'AI suppliers are reviewed {{cadence:supplier-review}} and when the supplier announces a material change to its system or terms, and the outcome is recorded.',
+        because: 'AI systems change under the customer more often than conventional software does.'
+      },
+      {
+        label: 'Exit',
+        rule: 'Where an AI supplier is withdrawn or replaced, access is removed and the organisation’s information held by the supplier is retrieved or deleted, and the register entry is updated.',
+        because: 'Information left with a former supplier is still the organisation’s risk.'
+      }
+    ],
+    roles: [
+      {
+        role: 'AI system owner',
+        responsibility: 'Runs the assessment for the system, records the decision and the terms relied on, and keeps the supplier’s entry current.'
+      },
+      {
+        role: 'AIMS manager',
+        responsibility: 'Maintains the AI supplier flag in the supplier register and reports AI supplier risk to management review.'
+      },
+      {
+        role: 'Executive sponsor',
+        responsibility: 'Approves AI suppliers that handle sensitive information or whose output affects individuals.'
+      }
+    ],
+    exceptions: 'Use of an AI system before its assessment is complete requires the executive sponsor’s written approval, is limited to content that is not sensitive, carries a completion date, and is recorded.',
+    nonCompliance: 'Using an AI system that has not been assessed for sensitive information is addressed through the disciplinary process where deliberate and is otherwise raised as a nonconformity.',
+    relatedDocuments: [
+      'AI Policy',
+      'Supplier Security Policy',
+      'AI Data Governance Policy',
+      'AI Acceptable Use Policy'
+    ],
+    reviewCadence: '{{Interval:document-review}}, or when the AI suppliers in use or their terms change materially.',
+    controls: ['AI.10.2', 'AI.10.3', 'AI.7.3'],
+    frameworks: ['iso42001']
+  },
+  {
     id: 'ai-objectives-metrics',
     title: 'AI Objectives & Metrics',
     purpose: 'This document sets the measurable objectives the organisation pursues for the responsible development and use of AI, and the metrics used to monitor how well the AI management system is performing. It satisfies the ISO/IEC 42001 Clause 6.2 (objectives) and Clause 9.1 (monitoring and measurement) requirements, together with its Annex A objectives controls.',
