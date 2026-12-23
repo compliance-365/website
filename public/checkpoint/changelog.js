@@ -18,7 +18,9 @@ window.CHECKPOINT_CHANGELOG = [
       'Essential Eight: two new scan checks on administrator accounts, shown only to clients with Essential Eight. "Administrator accounts have no mailbox licence" (ISO A.8.2) looks for admins who can send and receive email. "No administrator account unused for 45 days" (ISO A.5.18) looks for admins who have not signed in for 45 days, which is ASD\'s limit.',
       'Essential Eight: each check covers its level in part. The mailbox check supports the first level of restricting administrative privileges, and the 45-day check supports the second. A pass suggests In progress and you confirm the rest. Neither proves that web browsing is blocked or that access is revalidated every 12 months.',
       'Both checks read only people who currently hold a role that can change something (Global Reader counts). Directory Readers and guest roles are ignored, as are applications. If a group holds an administrator role its members are not read, so the result shows Review and names the group. People who are eligible through PIM but have not activated are not seen. Emergency (break-glass) accounts often show as unused, so confirm each one before acting.',
-      'Clients without Essential Eight see no change: both checks show Manual and do not count towards their score.'
+      'Clients without Essential Eight see no change: both checks show Manual and do not count towards their score.',
+      'Calendar invites for audit interviews now handle semicolons in the audit scope and notes correctly. Before, a semicolon could make the text show oddly in some calendar apps.',
+      'Small tidy-ups behind the scenes: screen names and audit line lookups are checked more strictly. Nothing changes on screen.'
     ]
   },
   {

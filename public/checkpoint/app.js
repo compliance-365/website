@@ -2775,6 +2775,8 @@ function showModal(opts) {
     t._h = setTimeout(function () { t.classList.remove('show'); }, isErr ? 7000 : 3400);
   }
   function toastError(msg) { toast(msg, 'error'); }
+  /* Safe inside a quoted attribute selector: escapes quotes and backslashes. */
+  function cssEscapeValue(s) { return (window.CSS && CSS.escape) ? CSS.escape(String(s)) : String(s).replace(/[\\"]/g, '\\$&'); }
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
   /* An owner in an on-screen table: initials in a badge, then the name
      on one line. The badge is decoration (aria-hidden), the name is the
@@ -21469,7 +21471,7 @@ function showModal(opts) {
     /* Nothing to draw until the registers have loaded: renderAll() draws
        every screen once they have (1.244.0). */
     if (!S) return;
-    var fn = VIEW_RENDERERS[v];
+    var fn = Object.prototype.hasOwnProperty.call(VIEW_RENDERERS, v) ? VIEW_RENDERERS[v] : null;
     if (fn) { fn(); return; }
     if (!STATIC_VIEWS[v]) warn('renderView: no renderer registered for view "' + v + '"');
   }
@@ -30798,7 +30800,7 @@ function showModal(opts) {
         '</div>';
       if (reopen) {
         drawer.scrollTop = keepScroll;
-        var back = focusId ? drawer.querySelector('[data-id="' + focusId.replace(/"/g, '\\"') + '"]') : null;
+        var back = focusId ? drawer.querySelector('[data-id="' + cssEscapeValue(focusId) + '"]') : null;
         if (back) back.focus();
       } else openDrawerUi('Audit ' + a.id, { wide: true, audit: a.id });
     },
@@ -30916,7 +30918,7 @@ function showModal(opts) {
       var parts = String(ref).split('#'), key = parts.slice(1).join('#');
       var set = _auditOpen[parts[0]] = _auditOpen[parts[0]] || {};
       set[key] = !set[key];
-      var el = document.querySelector('#drawer [data-audit-line="' + key.replace(/"/g, '\\"') + '"]');
+      var el = document.querySelector('#drawer [data-audit-line="' + cssEscapeValue(key) + '"]');
       if (el) {
         el.classList.toggle('open', !!set[key]);
         var b = el.querySelector('.aw-toggle');
