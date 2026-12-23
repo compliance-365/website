@@ -37,7 +37,8 @@ describe('next free number', () => {
     for (const p of ['UPD-', 'TRN-', 'ATT-']) assert.match(app, new RegExp("Store\\.idFloor\\('" + p + "'\\)"));
   });
   test('a new record is checked against SharePoint before it is saved', () => {
-    assert.match(store, /if \(fields\.RefId && GUARDED_LISTS\[k\]\) await checkIdFree\(k, \[fields\.RefId\]\);/);
+    // 1.302.0: the same check, after first looking for this window's own earlier add whose reply was lost.
+    assert.match(store, /if \(guarded\) await checkIdFree\(k, \[fields\.RefId\]\);/);
     assert.match(store, /await checkIdFree\('Training'/);
     assert.match(store, /await checkIdFree\('Attestations'/);
   });

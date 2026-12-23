@@ -99,7 +99,8 @@ test('the four new checks map to ISO 27001 controls and a pass alone never sugge
     assert.ok((window.CHECK_CONTROLS[id] || []).length, id);
     assert.equal(window.CHECK_CONTROLS_PARTIAL[id], true, id);
   }
-  assert.ok(read('app.js').includes("suggestedSt === 'Implemented' && (window.CHECK_CONTROLS_PARTIAL || {})[checkId]"));
+  /* 1.302.0: the same test, now also remembering that it passed only in part so a confirmed Implemented is never lowered by it. */
+  assert.ok(read('app.js').includes("suggestedSt === 'Implemented' && !!(window.CHECK_CONTROLS_PARTIAL || {})[checkId]"));
 });
 
 test('patching maps to A.8.8 and attack surface reduction to A.8.7, the latter suggesting In progress at most', async () => {

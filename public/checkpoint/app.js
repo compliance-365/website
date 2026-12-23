@@ -1035,6 +1035,7 @@ function showModal(opts) {
      something a Viewer needs — SharePoint's own permissions are the
      backstop either way. */
   var MUTATING_ACTIONS = new Set([
+    'outsideViewRun', 'outsideViewRaise', 'outsideViewRaiseAll', 'outsideViewKnown',
     'saveEssentialsRating', 'saveEssentialsRatingNext', 'essRaiseAction', 'essScheduleReassessment', 'setEssReviewMonths',
     'approve', 'dismiss', 'complete', 'addActionUpdate', 'addManualAction', 'setActionEvidence',
     'editAction', 'deleteAction', 'recordCapa', 'editRisk', 'acceptRisk', 'addTreatmentAction', 'approveSoa',
@@ -1438,7 +1439,7 @@ function showModal(opts) {
          another module's full control set in one click. */
       rows: function () {
         return S.controls.filter(function (c) { return S.entitlements && S.entitlements[c.fw]; }).map(function (c) {
-          return [fwName(c.fw), c.id, c.t, c.app ? 'Yes' : 'No', c.app ? c.st : 'N/A', c.map, c.own, c.verified, c.verifiedBy, c.evidenceUrl, c.app ? '' : c.just, c.app ? soaInclusionReasons(c).join('; ') : ''];
+          return [fwName(c.fw), c.id, c.t, c.app ? 'Yes' : 'No', c.app ? c.st : 'N/A', c.map, c.own, c.verified, c.verifiedBy, c.evidenceUrl, c.app ? '' : c.just, (ismWithdrawnNote(c) ? ismWithdrawnNote(c) + '. ' : '') + (c.app ? soaInclusionReasons(c).join('; ') : '')];
         });
       }
     },
@@ -3664,7 +3665,7 @@ function showModal(opts) {
       var assets = S.assets || [];
       var byType = function (re) { return assets.filter(function (a) { return re.test(String(a.type || '')); }).map(function (a) { return a.name; }); };
       var incidents = (S.incidents || []).filter(function (i) { return !start || String(i.detected || i.occurred || '') >= start; });
-      var docs = (window._docs || S.documents || []).filter(function (d) { return /polic|procedure|standard|plan/i.test(String(d.name || d.title || '')); }).map(function (d) { return d.name || d.title; });
+      var docs = (window._docs || S.documents || []).filter(function (d) { return /polic|procedure|standard|plan/i.test(String(d.name || d.title || '')); }).map(function (d) { return String(d.name || d.title).replace(/\.(html|docx|pdf)$/i, ''); });
       var na = function (x) { return x && String(x).trim() ? esc(x) : '<i>Not yet recorded in Checkpoint.</i>'; };
       var list = function (xs) { return xs.length ? '<ul>' + xs.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '<p><i>None recorded in Checkpoint.</i></p>'; };
       return {
@@ -4241,7 +4242,7 @@ function showModal(opts) {
       var impl = app.filter(function (c) { return c.st === 'Implemented'; }).length;
       var pct = window.CheckpointLib.readinessPct(app);
       var tableHtml = '<table class="rpt-table"><thead><tr><th>Control</th><th>Title</th><th>Applicable</th><th>Status</th><th>Also satisfies</th></tr></thead><tbody>' +
-        fwControls.map(function (c) { return '<tr><td class="rpt-idc">' + esc(c.id) + '</td><td>' + esc(c.t) + (!c.app && c.just ? '<div class="rpt-just">Exclusion justification: ' + esc(c.just) + '</div>' : '') + (c.app ? '<div class="rpt-just">Justification for inclusion: ' + esc(soaInclusionReasons(c).join('; ')) + '</div>' : '') + '</td><td>' + (c.app ? 'Yes' : 'No') + '</td><td>' + esc(c.st) + '</td><td>' + esc(c.map) + '</td></tr>'; }).join('') + '</tbody></table>';
+        fwControls.map(function (c) { return '<tr><td class="rpt-idc">' + esc(c.id) + '</td><td>' + esc(c.t) + (!c.app && c.just ? '<div class="rpt-just">Exclusion justification: ' + esc(c.just) + '</div>' : '') + (ismWithdrawnNote(c) ? '<div class="rpt-just">' + esc(ismWithdrawnNote(c)) + '</div>' : '') + (c.app ? '<div class="rpt-just">Justification for inclusion: ' + esc(soaInclusionReasons(c).join('; ')) + '</div>' : '') + '</td><td>' + (c.app ? 'Yes' : 'No') + '</td><td>' + esc(c.st) + '</td><td>' + esc(c.map) + '</td></tr>'; }).join('') + '</tbody></table>';
       var statusCounts = controlStatusCounts(fwControls);
       return {
         title: 'Statement of Applicability — ' + fwLabel,
@@ -4698,7 +4699,8 @@ function showModal(opts) {
       var ismOn = ((S.settings && S.settings.dispIrapIsm) || 'off') === 'protected';
       var defs = {};
       (window.DISP_ISM_CONTROLS || []).forEach(function (c) { defs[c.code] = c; });
-      var rows = S.controls.filter(function (c) { return c.fw === fw && defs[c.id]; });
+      /* Withdrawn ISM controls are not part of the plan (1.302.0): they are neither applicable nor "not applicable". */
+      var rows = S.controls.filter(function (c) { return c.fw === fw && defs[c.id] && !defs[c.id].withdrawn; });
       var app = rows.filter(function (c) { return c.app; });
       var impl = app.filter(function (c) { return c.st === 'Implemented'; });
       var pct = app.length ? Math.round(impl.length / app.length * 100) : 0;
@@ -6682,10 +6684,21 @@ function showModal(opts) {
   }
 
   function templateControlsPresent(codes) {
-    return (codes || []).map(function (code) {
+    var direct = (codes || []).map(function (code) {
       return S.controls.find(function (x) { return x.id === code && x.fw === 'iso27001'; }) ||
         S.controls.find(function (x) { return x.id === code; });
     }).filter(function (c) { return !!c; });
+    /* SOC 2, NIST CSF and IS18 have no templates of their own and reuse the
+       ISO 27001 set, so a document also speaks to the controls those
+       registers cross-reference to it. Controls out of scope are left alone. */
+    var held = ['soc2', 'nistcsf', 'is18'].filter(function (fw) { return S.entitlements && S.entitlements[fw]; });
+    if (held.length) {
+      window.CheckpointLib.crossMappedControls(codes, window.FRAMEWORKS, held).forEach(function (m) {
+        var row = S.controls.find(function (x) { return x.fw === m.fw && x.id === m.code; });
+        if (row && row.app !== false && isControlVisible(row) && direct.indexOf(row) === -1) direct.push(row);
+      });
+    }
+    return direct;
   }
 
   /* ===== One builder for every register's summary tile =====
@@ -9977,14 +9990,16 @@ function showModal(opts) {
     };
     tiles.innerHTML = tile('red', tot.red, 'Need attention', 'var(--fail)') + tile('amber', tot.amber, 'To review', 'var(--warn)') + tile('green', tot.green, 'Clear', 'var(--pass)') + tile('grey', tot.grey, 'Not checked', 'var(--paper-dim)') +
       '<button class="scan-tile" data-action="App.showProposal" data-id=""' + (nProp ? '' : ' disabled') + '><b style="color:var(--gold-light)">' + nProp + '</b><span>Risks to approve</span></button>';
-    var scores = (S.scans || []).map(function (x) { return x.score; }).filter(function (x) { return typeof x === 'number'; }).slice(-8);
+    /* Same twelve scans as the Dashboard's posture trend, so the two pages give the same change (1.302.0). */
+    var trendScans = (S.scans || []).filter(function (x) { return typeof x.score === 'number'; }).slice(-12);
+    var scores = trendScans.map(function (x) { return x.score; });
     var tr = document.getElementById('scanTrend');
     if (tr) {
       if (scores.length > 1) {
         var w = 90, h = 22, d = scores[scores.length - 1] - scores[0];
         var pts = scores.map(function (v, i) { return (i / (scores.length - 1) * w).toFixed(1) + ',' + (h - v / 100 * h).toFixed(1); }).join(' ');
         tr.innerHTML = '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="var(--gold)" stroke-width="1.5"/></svg>' +
-          '<span class="src">' + (d === 0 ? 'No change' : (d > 0 ? '+' : '') + d) + ' over ' + scores.length + ' scans</span>';
+          '<span class="src">' + (d === 0 ? 'No change' : (d > 0 ? '+' : '') + d) + ' since ' + fmtDate(trendScans[0].date) + ', over ' + scores.length + ' scans</span>';
       } else tr.innerHTML = '';
     }
     var cov = document.getElementById('scanCoverageLine');
@@ -12854,6 +12869,7 @@ function showModal(opts) {
       ? '<button class="lnk" data-action="' + (isAutoEvidence ? 'App.viewEvidence' : 'App.openEvidenceDoc') + '" data-id="' + key + '">' + icon('check') + ' ' + (isAutoEvidence ? 'Auto' : 'View') + '</button>'
       : (c.app ? '<button class="lnk src" data-action="App.setControlEvidence" data-id="' + key + '">Link</button>' : '<span class="src">—</span>');
     var ismLine = (c.fw === 'dispirap' && dispIsmChapterOfCode(c.id)) ? '<div class="src">ISM: ' + esc(dispIsmChapterOfCode(c.id)) + '</div>' : '';
+    if (c.withdrawnIsm) ismLine += '<div><span class="verify-stale">' + icon('flag') + ' Withdrawn from the ISM in December 2026</span> <span class="src">Not counted. Your evidence and notes are kept.</span></div>';
     /* An exclusion with no justification is what an auditor tests first
        (6.1.3 d)), so it stays flagged on the row itself. */
     var justificationLine = !c.app && !c.just
@@ -12924,7 +12940,10 @@ function showModal(opts) {
       return !tsc || tsc === 'CC' || soc2CategoriesInScope().indexOf(tsc) !== -1;
     }
     if (c.fw === 'dispirap' && c.id.indexOf('DISP-ISM-') === 0) {
-      return ((S.settings && S.settings.dispIrapIsm) || 'off') === 'protected';
+      if (((S.settings && S.settings.dispIrapIsm) || 'off') !== 'protected') return false;
+      /* Withdrawn by ASD: only shown while it still holds something a person recorded (1.302.0). */
+      if (c.withdrawnIsm) return !!(c.evidenceUrl || c.own || c.incl || (c.st && c.st !== 'Not started'));
+      return true;
     }
     if (c.fw === 'dispirap') {
       var mLvl = dispLvlOfCode(c.id);
@@ -13099,6 +13118,13 @@ function showModal(opts) {
   /* Why an applicable control is in the SoA — lib.js's
      soaInclusionReasons() over this tenant's risks, legal register and
      the posture checks mapped to the control. */
+  /* An ISM control ASD withdrew in a later release stays on the register as a record,
+     but must say so wherever it is listed, so an assessor can see why it is not assessed. */
+  function ismWithdrawnNote(c) {
+    if (!c || c.fw !== 'dispirap') return '';
+    var d = (window.DISP_ISM_CONTROLS || []).find(function (x) { return x.code === c.id; });
+    return d && d.withdrawn ? 'Withdrawn from the ISM; kept for the record and not assessed' : '';
+  }
   function soaInclusionReasons(c) {
     var idx = checkIdsByControl();
     var labels = {};
@@ -15545,7 +15571,10 @@ function showModal(opts) {
   /* Annex A is the organisation's to deliver: one next step per
      control that is not finished, grouped, Checkpoint's own first. */
   function annexPlanFor(fw) {
-    return window.CheckpointLib.annexAPlan(S.controls || [], {
+    /* Only the controls this register shows: the same rows the tiles above count (1.302.0).
+       Hidden rows (an Essential Eight level above the target, a DISP level above the target)
+       are not part of the plan, so the panel and the tiles agree. */
+    return window.CheckpointLib.annexAPlan((S.controls || []).filter(function (c) { return c.fw !== fw || isControlVisible(c); }), {
       fw: fw, today: window.CheckpointLib.todayStr(),
       docs: (window._docs || S.documents || []).map(function (d) { return { tplId: d.tplId, status: docStatusOf(d) }; }),
       templates: (window.POLICY_TEMPLATES || []).filter(function (t) { return window.CheckpointLib.statementApplies(t, S.settings); }),
@@ -15581,7 +15610,7 @@ function showModal(opts) {
     var el = document.getElementById('soaAnnexPlan');
     if (!el) return;
     var copied = copiedEvidenceNotice(fw);
-    var app = (S.controls || []).filter(function (c) { return c.fw === fw && c.app; });
+    var app = frameworkAppRows(fw);
     var isIso = fw === 'iso27001' || fw === 'iso42001' || fw === 'iso27701';
     var name = isIso ? 'Annex A' : fwName(fw) + ' controls';
     var groups = window.CheckpointLib.annexAPlanGroups(annexPlanFor(fw));
@@ -18559,7 +18588,7 @@ function showModal(opts) {
     kpi.innerHTML =
       kpiTile({ value: sum.total, label: 'Assets', sub: sum.information + ' information asset' + (sum.information === 1 ? '' : 's') + (sum.retired ? ' · ' + sum.retired + ' retired' : '') }) +
       kpiTile({ value: sum.noOwner, label: 'Without an owner', tone: 'fail', meter: { value: sum.noOwner, max: sum.total }, sub: sum.noOwner ? 'A.5.9 requires an owner' : 'every asset owned' }) +
-      kpiTile({ value: sum.unclassified, label: 'Information unclassified', tone: 'warn', sub: 'A.5.12 classification' }) +
+      kpiTile({ value: sum.unclassified, label: 'Information unclassified', tone: 'warn', sub: 'information and information locations, A.5.12' + (sum.unclassifiedAll !== sum.unclassified ? ' · ' + sum.unclassifiedAll + ' assets of any type have none' : '') }) +
       kpiTile({ value: sum.missing, label: 'Not found in last sync', tone: 'warn', sub: sum.missing ? 'disposed, or no longer managed?' : 'register matches Microsoft 365' });
     runCountUps(kpi);
     var types = ['all'].concat(window.CheckpointLib.ASSET_TYPES);
@@ -20188,6 +20217,165 @@ function showModal(opts) {
     });
   }
 
+  /* ===== Outside view (1.303.0) =====
+     What an outsider can see of the organisation's verified domains,
+     from public information only (see the block in lib.js). The
+     tenant's verified Microsoft 365 domains are the proof of ownership.
+     Shown only to a tenant that holds the 'outsideview' add-on. The last
+     run, the names the practitioner has confirmed as theirs, and the
+     actions raised from findings are kept in one Settings row, so nothing
+     here needs a new list or column. Findings are worked out again from
+     the stored run each time the screen draws. */
+  function outsideOn() { return !!(S && S.entitlements && S.entitlements.outsideview); }
+  function ovState() {
+    var st = {};
+    try { st = JSON.parse((S.settings && S.settings.outsideViewState) || '{}') || {}; } catch (e) { st = {}; }
+    return { last: st.last || null, known: st.known || {}, actions: st.actions || {} };
+  }
+  async function ovSave(st) {
+    var json = JSON.stringify(st);
+    S.settings.outsideViewState = json;
+    await Store.setSetting('outsideViewState', json);
+  }
+  /* The action raised for a finding, or null (also when it was deleted since, so it can be raised again). */
+  function ovRaised(st, f) { var id = st.actions[f.id]; return (id && (S.actions || []).find(function (a) { return a.id === id; })) || null; }
+  var _ovRunning = false;
+  var OV_STATUS_LABEL = { fail: 'Fix', warn: 'Look at', unknown: 'Not checked', info: 'Note', pass: 'OK' };
+  var OV_STATUS_COLOUR = { fail: 'var(--fail)', warn: 'var(--warn)', unknown: 'var(--paper-faint)', info: 'var(--paper-faint)', pass: 'var(--pass)' };
+
+  /* Demo: a fixed, made-up run through the same rules, no network. */
+  var OUTSIDE_VIEW_DEMO_RUN = {
+    at: '2026-12-01T00:00:00.000Z', demo: true, domains: ['northwind.example.com.au'], skipped: [],
+    dns: [{ domain: 'northwind.example.com.au', spf: ['v=spf1 include:spf.protection.outlook.com ~all'], dmarc: ['v=DMARC1; p=none; rua=mailto:dmarc@northwind.example.com.au'], selector1: true, selector2: true }],
+    sites: { 'northwind.example.com.au': { requestedHost: 'northwind.example.com.au', host: 'www.northwind.example.com.au', https: { reachable: true, authorized: true, protocol: 'TLSv1.3', daysLeft: 11, issuer: 'Example CA', validTo: '2026-12-12T00:00:00.000Z', keyType: 'RSA', keyBits: 2048 }, httpRedirect: { reachable: true, toHttps: true }, hsts: { present: false } } },
+    lookalikes: { 'northwind.example.com.au': { tried: 60, rows: [{ domain: 'northwlnd.example.com.au', exists: true, hasMx: true }, { domain: 'northwind.example.net.au', exists: true, hasMx: false }] } },
+    subdomains: { 'northwind.example.com.au': ['staging.northwind.example.com.au', 'vpn.northwind.example.com.au', 'old-portal.northwind.example.com.au'] }
+  };
+
+  function ovFindings(st) {
+    var run = st.last;
+    if (!run) return [];
+    var L = window.CheckpointLib;
+    return L.outsideViewFindings({ domains: run.domains, email: L.outsideEmailFindings(run.dns || []), sites: run.sites, lookalikes: run.lookalikes, subdomains: run.subdomains }, st.known);
+  }
+
+  async function ovDoh(name, type) {
+    try {
+      var res = await fetch('https://cloudflare-dns.com/dns-query?name=' + encodeURIComponent(name) + '&type=' + type, { headers: { Accept: 'application/dns-json' } });
+      if (!res.ok) return null;
+      var j = await res.json();
+      if (j.Status !== 0 && j.Status !== 3) return null; /* 3 = no such name: an answer, not a failure */
+      return { status: j.Status, answers: j.Answer || [] };
+    } catch (e) { return null; }
+  }
+  function ovTxt(r, rrType) {
+    if (!r) return null;
+    return r.answers.filter(function (a) { return a.type === rrType; }).map(function (a) { return String(a.data || '').replace(/^"|"$/g, '').replace(/"\s*"/g, ''); });
+  }
+  async function ovPool(items, size, fn) {
+    var out = new Array(items.length), next = 0;
+    async function worker() { while (next < items.length) { var i = next++; out[i] = await fn(items[i], i); } }
+    await Promise.all(Array.from({ length: Math.min(size, items.length) }, worker));
+    return out;
+  }
+  async function ovSite(domain) {
+    if (!CONFIG.domainCheckUrl) return null;
+    try { var res = await fetch(CONFIG.domainCheckUrl + '?domain=' + encodeURIComponent(domain)); return res.ok ? await res.json() : null; } catch (e) { return null; }
+  }
+  async function ovSubdomains(domain) {
+    if (!CONFIG.domainCheckUrl) return null;
+    try {
+      var res = await fetch(CONFIG.domainCheckUrl + '?mode=subdomains&domain=' + encodeURIComponent(domain));
+      if (!res.ok) return null;
+      var j = await res.json();
+      return Array.isArray(j.names) ? j.names : null;
+    } catch (e) { return null; }
+  }
+
+  async function ovRun() {
+    var L = window.CheckpointLib;
+    if (Store.kind === 'demo') return Object.assign({}, OUTSIDE_VIEW_DEMO_RUN, { at: new Date().toISOString() });
+    var info = null;
+    try { info = await Graph.tenantInfo(); } catch (e) { info = null; }
+    var pick = L.outsideViewDomains((info && info.verifiedDomains) || []);
+    var run = { at: new Date().toISOString(), domains: pick.domains, skipped: pick.skipped, dns: [], sites: {}, lookalikes: {}, subdomains: {} };
+    function progress(t) { var el = document.getElementById('ovStatus'); if (el) el.textContent = t; }
+    for (var i = 0; i < pick.domains.length; i++) {
+      var d = pick.domains[i], tag = d + ' (' + (i + 1) + ' of ' + pick.domains.length + '): ';
+      progress(tag + 'email records');
+      var r = await Promise.all([ovDoh(d, 'TXT'), ovDoh('_dmarc.' + d, 'TXT'), ovDoh('selector1._domainkey.' + d, 'CNAME'), ovDoh('selector2._domainkey.' + d, 'CNAME')]);
+      var s1 = ovTxt(r[2], 5), s2 = ovTxt(r[3], 5);
+      run.dns.push({ domain: d, spf: ovTxt(r[0], 16), dmarc: ovTxt(r[1], 16), selector1: s1 === null ? null : s1.length > 0, selector2: s2 === null ? null : s2.length > 0 });
+      progress(tag + 'website certificate');
+      run.sites[d] = await ovSite(d);
+      progress(tag + 'lookalike names');
+      var cands = L.lookalikeDomains(d, 60);
+      var rows = await ovPool(cands, 8, async function (c) {
+        var a = await ovDoh(c, 'A');
+        var row = { domain: c, exists: a ? a.status === 0 : null, hasMx: null };
+        if (row.exists) { var mx = await ovDoh(c, 'MX'); row.hasMx = mx ? mx.answers.some(function (x) { return x.type === 15; }) : null; }
+        return row;
+      });
+      run.lookalikes[d] = { tried: cands.length, rows: rows.filter(function (x) { return x.exists !== false; }) };
+      progress(tag + 'public subdomains');
+      var names = await ovSubdomains(d);
+      run.subdomains[d] = names === null ? null : names.slice(0, 150);
+    }
+    return run;
+  }
+
+  function renderOutsideView() {
+    var head = document.getElementById('ovHead'), body = document.getElementById('ovBody');
+    if (!head || !body) return;
+    var L = window.CheckpointLib, st = ovState();
+    var run = st.last;
+    var findings = ovFindings(st);
+    var sum = L.outsideViewSummary(findings);
+    var openToRaise = findings.filter(function (f) { return (f.status === 'fail' || f.status === 'warn') && !ovRaised(st, f); }).length;
+    head.innerHTML =
+      '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between">' +
+      '<div><b>' + (run ? esc(sum.headline) : 'Not run yet') + '</b><div class="src" style="margin-top:4px">' +
+        (run ? 'Last checked ' + esc(fmtDateY(String(run.at).slice(0, 10))) + (run.demo ? ' (sample data)' : '') + ' for ' + esc((run.domains || []).join(', ') || 'no domains') + '. ' : 'Checks the domains your Microsoft 365 tenant has verified. ') +
+        '<span id="ovStatus" role="status"></span></div></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' + (READONLY || !openToRaise ? '' : '<button class="btn ghost" data-action="App.outsideViewRaiseAll">Raise ' + openToRaise + ' action' + (openToRaise === 1 ? '' : 's') + '</button>') + (READONLY ? '' : '<button class="btn" data-action="App.outsideViewRun"' + (_ovRunning ? ' disabled' : '') + '>' + (run ? 'Check again' : 'Check now') + '</button>') + '</div></div>' +
+      (run && run.skipped && run.skipped.length ? '<p class="src" style="margin:10px 0 0">Outside view covers up to ' + L.OUTSIDE_VIEW_MAX_DOMAINS + ' domains. Not checked: ' + esc(run.skipped.join(', ')) + '.</p>' : '');
+    if (!run) {
+      body.innerHTML = '<div class="card" style="color:var(--paper-dim);font-size:var(--fs-2)">Nothing has been checked yet. Press Check now. It takes about a minute, reads only public information, and logs in to nothing.</div>';
+      return;
+    }
+    var order = { fail: 0, warn: 1, unknown: 2, info: 3, pass: 4 };
+    var groups = {};
+    findings.forEach(function (f) { (groups[f.domain || '(all domains)'] = groups[f.domain || '(all domains)'] || []).push(f); });
+    body.innerHTML = Object.keys(groups).map(function (g) {
+      var rows = groups[g].slice().sort(function (a, b) { return order[a.status] - order[b.status]; }).map(function (f) {
+        var act = ovRaised(st, f);
+        var names = (f.names || []).map(function (n) {
+          return '<li><code>' + esc(n.name) + '</code>' + (n.mail ? ' <span class="src">can receive email</span>' : '') + (READONLY ? '' : ' <button class="lnk" data-action="App.outsideViewKnown" data-id="' + esc(f.area + '|' + n.name) + '">Mark as known</button>') + '</li>';
+        }).join('');
+        return '<tr><td style="white-space:nowrap;vertical-align:top"><b style="color:' + OV_STATUS_COLOUR[f.status] + '">' + OV_STATUS_LABEL[f.status] + '</b></td>' +
+          '<td><b>' + esc(f.label) + '</b> <span class="src">' + esc(f.control ? 'ISO 27001 ' + f.control : '') + '</span><div>' + esc(f.headline) + '</div>' +
+          (f.detail ? '<div class="src">' + esc(f.detail) + '</div>' : '') +
+          (f.fix ? '<div style="margin-top:4px"><b>What to do:</b> ' + esc(f.fix) + '</div>' : '') +
+          (names ? '<ul style="margin:6px 0 0;padding-left:18px">' + names + '</ul>' + (f.more ? '<div class="src">and ' + f.more + ' more</div>' : '') : '') + '</td>' +
+          '<td style="white-space:nowrap;vertical-align:top;text-align:right">' + (f.status === 'fail' || f.status === 'warn'
+            ? (act ? '<button class="lnk" data-action="App.openAction" data-id="' + esc(act.id) + '">' + esc(act.id) + '</button>' : (READONLY ? '' : '<button class="btn ghost sm" data-action="App.outsideViewRaise" data-id="' + esc(f.id) + '">Raise action</button>')) : '') + '</td></tr>';
+      }).join('');
+      return '<div class="card" style="padding:0 10px;margin-bottom:14px"><h3 style="margin:14px 4px 6px">' + esc(g) + '</h3><table><tbody>' + rows + '</tbody></table></div>';
+    }).join('') +
+      '<p class="src">Public information only: DNS records, the website\u2019s certificate, and public certificate records. Nothing is logged in to, probed or tested. It does not replace an independent penetration test. Staff emails in known breaches and services open to the internet are not checked yet.</p>';
+  }
+
+  /* Raises (or finds) the action for one finding; never a second one. */
+  async function ovRaise(f, st, today) {
+    if (ovRaised(st, f)) return null;
+    var d = window.CheckpointLib.outsideViewActionDraft(f, S.risks, today);
+    var act = { id: nextRegId(S.actions, 'ACT-'), title: d.title, risk: d.risk, control: d.control, pr: d.pr, owner: myDisplayName() || 'Unassigned', due: d.due, status: 'Open', src: d.src };
+    await Store.addAction(act);
+    st.actions[f.id] = act.id;
+    audit('Action created', 'Action', act.id, '', 'From Outside view: ' + f.id);
+    return act;
+  }
+
   function renderBoard() {
     var heroEl = document.getElementById('boardHero');
     if (!heroEl) return;
@@ -20327,7 +20515,7 @@ function showModal(opts) {
     frameworks: 'Frameworks', soa: 'Statement of Applicability', sharedevidence: 'Shared evidence',
     documents: 'Documents', attestations: 'Policy attestation', training: 'Training', audits: 'Internal audits', reviews: 'Management review',
     calendar: 'Compliance calendar', incidents: 'Incidents', auditlog: 'Audit log', reports: 'Audit reports',
-    trustcenter: 'Trust Center', auditorpack: 'Auditor pack', aitools: 'AI tools',
+    trustcenter: 'Trust Center', auditorpack: 'Auditor pack', aitools: 'AI tools', outsideview: 'Outside view',
     settings: 'Settings'
   };
   var REPORT_LABELS = { soa: 'Statement of Applicability', risk: 'Risk register snapshot', rtp: 'Risk treatment plan', ready: 'Audit readiness report', mgmt: 'Management review pack', exec: 'Executive summary', questionnaire: 'Questionnaire responses', evidencereq: 'Evidence request list', changelog: 'ISMS change log', tminterview: 'Top management interview', whodoes: 'Roles and responsibilities', threatintel: 'Threat intelligence assessment', is18return: 'IS18 annual return readiness', ssp: 'System security plan (draft)', servicereport: 'Monthly service report' };
@@ -20956,7 +21144,9 @@ function showModal(opts) {
        toggle/status UI, since S.entitlements.<id> is checked the exact
        same way regardless of which list an id came from. */
     var ADDON_MODULE_INFO = { ai: { name: 'AI assistant', tag: 'Add-on', blurb: 'A drafting aid (policy language, evidence descriptions, risk notes, report commentary) grounded in your own registers — runs against your own Azure OpenAI resource, never a third party. See the AI assistant nav item once entitled.' } , asdessentials: { name: 'ASD Essentials', tag: 'ASD framework', blurb: 'ASD Essentials for enterprise IT, the successor to the Essential Eight: 58 actions under 28 principles across eight domains, each rated as not assessed, not effective, partially effective or fully effective, with ASD\u2019s indicators of good practice and posture scan evidence.' } };
-    wrap.innerHTML = window.FRAMEWORK_ORDER.concat(window.ADDON_MODULES || []).map(function (fw) {
+    ADDON_MODULE_INFO.outsideview = { name: 'Outside view', tag: 'Add-on', blurb: 'What an outsider can see of your domains: fake-email protection, website certificate and HTTPS, lookalike domains and forgotten public subdomains. Each finding becomes an action under a risk you already hold, tied to its ISO 27001 control. Public information only; it does not test your defences.' };
+    /* Outside view is shown only to a tenant that holds it (or the demo), so an ISO 27001-only client's page does not change. */
+    wrap.innerHTML = window.FRAMEWORK_ORDER.concat((window.ADDON_MODULES || []).filter(function (m) { return m !== 'outsideview' || Store.kind === 'demo' || !!(S.entitlements && S.entitlements.outsideview); })).map(function (fw) {
       var f = window.FRAMEWORKS[fw] || ADDON_MODULE_INFO[fw];
       var on = !!(S.entitlements && S.entitlements[fw]);
       if (Store.kind === 'demo') {
@@ -21324,6 +21514,12 @@ function showModal(opts) {
       essNav.style.display = essShow ? '' : 'none';
       if (!essShow && essNav.classList.contains('on')) App.go('dash');
     }
+    var ovNav = document.querySelector('.nav-item[data-v="outsideview"]');
+    if (ovNav) {
+      var ovOn = outsideOn();
+      ovNav.style.display = ovOn ? '' : 'none';
+      if (!ovOn && ovNav.classList.contains('on')) App.go('dash');
+    }
     var aiGovNav = document.querySelector('.nav-item[data-v="aisystems"]');
     if (aiGovNav) {
       var aiGovOn = !!(S.entitlements && S.entitlements.iso42001);
@@ -21438,6 +21634,7 @@ function showModal(opts) {
     vendors: renderVendors,
     aisystems: renderAiSystems,
     threatintel: renderThreatIntel,
+    outsideview: renderOutsideView,
     frameworks: renderFrameworksAdmin,
     soa: renderSoa,
     clauses: renderClauses,
@@ -22253,7 +22450,12 @@ function showModal(opts) {
           S.lastResults = out.results;
           S.lastNotes = out.notes;
           S.lastFacts = out.facts || null;
-        } catch (e) { warn(e); document.getElementById('gCap').textContent = 'Scan failed'; _scanBusy = false; return; }
+        } catch (e) {
+          warn(e); document.getElementById('gCap').textContent = 'Scan failed'; _scanBusy = false;
+          /* Put the last results back instead of leaving the loading blocks on screen (1.302.0). */
+          try { renderScanChecks(false); document.querySelectorAll('#checkList .check-row').forEach(function (r) { r.classList.add('show'); }); } catch (e2) { warn(e2); }
+          return;
+        }
         document.getElementById('gCap').textContent = 'Capturing evidence…';
         try { await captureAutoEvidence(out.raw, todayIso); } catch (e) { warn(e); }
         document.getElementById('gCap').textContent = 'Checking evidence folders…';
@@ -22268,14 +22470,17 @@ function showModal(opts) {
          this tenant's own Training register. Applied after the Graph
          checks in both live and demo mode so the two agree, and so the
          score picks it up before the scan is snapshotted below. */
-      applyTrainingCheckResult();
-      /* Same for backup, bcp, supplier and policy — computed from the
-         Calendar, Documents and Vendors registers. Must run here, before
-         the snapshot, or the stored scan would record graph.js's
-         'manual' placeholders and the assurance history would never see
-         these checks pass. */
-      applyRegisterCheckResults();
-      runClauseAutomation();
+      /* One failing step here must not leave the loading blocks on screen or the scan marked busy (1.302.0). */
+      try {
+        applyTrainingCheckResult();
+        /* Same for backup, bcp, supplier and policy — computed from the
+           Calendar, Documents and Vendors registers. Must run here, before
+           the snapshot, or the stored scan would record graph.js's
+           'manual' placeholders and the assurance history would never see
+           these checks pass. */
+        applyRegisterCheckResults();
+        runClauseAutomation();
+      } catch (eReg) { warn(eReg); }
 
       renderScanChecks(false);
       var rows2 = document.querySelectorAll('#checkList .check-row');
@@ -22388,25 +22593,16 @@ function showModal(opts) {
          App.confirmIs18Suggestion() is called from the SoA. */
       S.is18Proposed = [];
       if (S.entitlements.is18 && window.CHECK_IS18) {
-        var IS18_ST_RANK = { 'Not started': 0, 'In progress': 1, 'Implemented': 2 };
-        var byIs18 = {}; /* code -> { suggestedSt, checkLabels: [] } */
-        Object.keys(window.CHECK_IS18).forEach(function (checkId) {
-          var def = window.CHECK_DEFS.find(function (d) { return d.id === checkId; });
-          if (!def) return;
-          var r = checkResult(def);
-          var suggestedSt = r === 'pass' ? 'Implemented' : r === 'review' ? 'In progress' : r === 'fail' ? 'Not started' : null;
-          if (!suggestedSt) return;
-          window.CHECK_IS18[checkId].forEach(function (code) {
-            var entry = byIs18[code] || (byIs18[code] = { suggestedSt: suggestedSt, checkLabels: [] });
-            if (IS18_ST_RANK[suggestedSt] < IS18_ST_RANK[entry.suggestedSt]) entry.suggestedSt = suggestedSt;
-            entry.checkLabels.push(def.label);
-          });
-        });
-        Object.keys(byIs18).forEach(function (code) {
-          var entry = byIs18[code];
+        /* CHECK_IS18_PARTIAL: a pass on one of these checks suggests In progress at most, never Implemented. One Microsoft 365 setting is
+           part of what a control asks for, so a pass is a start, not proof the whole control is met. */
+        var is18Labels = {};
+        (window.CHECK_DEFS || []).forEach(function (d) { is18Labels[d.id] = d.label; });
+        var is18By = window.CheckpointLib.flatSuggestions(window.CHECK_IS18, window.CHECK_IS18_PARTIAL, allCheckResultsById(), is18Labels);
+        Object.keys(is18By).forEach(function (code) {
+          var entry = is18By[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'is18' && c.id === code; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.suggestedSt) return;
-          S.is18Proposed.push({ checkLabel: entry.checkLabels.join(' · '), code: code, from: ctrl.st, to: entry.suggestedSt });
+          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          S.is18Proposed.push({ checkLabel: entry.labels.join(' \u00b7 '), code: code, from: ctrl.st, to: entry.st });
         });
       }
 
@@ -22420,25 +22616,16 @@ function showModal(opts) {
          ISM controls stay self-reported by design. */
       S.rffrProposed = [];
       if (S.entitlements.rffr && window.CHECK_RFFR) {
-        var RFFR_ST_RANK = { 'Not started': 0, 'In progress': 1, 'Implemented': 2 };
-        var byRffr = {}; /* code -> { suggestedSt, checkLabels: [] } */
-        Object.keys(window.CHECK_RFFR).forEach(function (checkId) {
-          var def = window.CHECK_DEFS.find(function (d) { return d.id === checkId; });
-          if (!def) return;
-          var r = checkResult(def);
-          var suggestedSt = r === 'pass' ? 'Implemented' : r === 'review' ? 'In progress' : r === 'fail' ? 'Not started' : null;
-          if (!suggestedSt) return;
-          window.CHECK_RFFR[checkId].forEach(function (code) {
-            var entry = byRffr[code] || (byRffr[code] = { suggestedSt: suggestedSt, checkLabels: [] });
-            if (RFFR_ST_RANK[suggestedSt] < RFFR_ST_RANK[entry.suggestedSt]) entry.suggestedSt = suggestedSt;
-            entry.checkLabels.push(def.label);
-          });
-        });
-        Object.keys(byRffr).forEach(function (code) {
-          var entry = byRffr[code];
+        /* CHECK_RFFR_PARTIAL: a pass on one of these checks suggests In progress at most, never Implemented. One Microsoft 365 setting is
+           part of what a control asks for, so a pass is a start, not proof the whole control is met. */
+        var rffrLabels = {};
+        (window.CHECK_DEFS || []).forEach(function (d) { rffrLabels[d.id] = d.label; });
+        var rffrBy = window.CheckpointLib.flatSuggestions(window.CHECK_RFFR, window.CHECK_RFFR_PARTIAL, allCheckResultsById(), rffrLabels);
+        Object.keys(rffrBy).forEach(function (code) {
+          var entry = rffrBy[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'rffr' && c.id === code; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.suggestedSt) return;
-          S.rffrProposed.push({ checkLabel: entry.checkLabels.join(' · '), code: code, from: ctrl.st, to: entry.suggestedSt });
+          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          S.rffrProposed.push({ checkLabel: entry.labels.join(' \u00b7 '), code: code, from: ctrl.st, to: entry.st });
         });
       }
 
@@ -22550,25 +22737,16 @@ function showModal(opts) {
          the SoA until App.confirmNistCsfSuggestion() is called. */
       S.nistcsfProposed = [];
       if (S.entitlements.nistcsf && window.CHECK_NISTCSF) {
-        var NISTCSF_ST_RANK = { 'Not started': 0, 'In progress': 1, 'Implemented': 2 };
-        var byNistCsf = {}; /* code -> { suggestedSt, checkLabels: [] } */
-        Object.keys(window.CHECK_NISTCSF).forEach(function (checkId) {
-          var def = window.CHECK_DEFS.find(function (d) { return d.id === checkId; });
-          if (!def) return;
-          var r = checkResult(def);
-          var suggestedSt = r === 'pass' ? 'Implemented' : r === 'review' ? 'In progress' : r === 'fail' ? 'Not started' : null;
-          if (!suggestedSt) return;
-          window.CHECK_NISTCSF[checkId].forEach(function (code) {
-            var entry = byNistCsf[code] || (byNistCsf[code] = { suggestedSt: suggestedSt, checkLabels: [] });
-            if (NISTCSF_ST_RANK[suggestedSt] < NISTCSF_ST_RANK[entry.suggestedSt]) entry.suggestedSt = suggestedSt;
-            entry.checkLabels.push(def.label);
-          });
-        });
-        Object.keys(byNistCsf).forEach(function (code) {
-          var entry = byNistCsf[code];
+        /* CHECK_NISTCSF_PARTIAL: a pass on one of these checks suggests In progress at most, never Implemented. One Microsoft 365 setting is
+           part of what a control asks for, so a pass is a start, not proof the whole control is met. */
+        var nistcsfLabels = {};
+        (window.CHECK_DEFS || []).forEach(function (d) { nistcsfLabels[d.id] = d.label; });
+        var nistcsfBy = window.CheckpointLib.flatSuggestions(window.CHECK_NISTCSF, window.CHECK_NISTCSF_PARTIAL, allCheckResultsById(), nistcsfLabels);
+        Object.keys(nistcsfBy).forEach(function (code) {
+          var entry = nistcsfBy[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'nistcsf' && c.id === code; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.suggestedSt) return;
-          S.nistcsfProposed.push({ checkLabel: entry.checkLabels.join(' · '), code: code, from: ctrl.st, to: entry.suggestedSt });
+          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          S.nistcsfProposed.push({ checkLabel: entry.labels.join(' \u00b7 '), code: code, from: ctrl.st, to: entry.st });
         });
       }
 
@@ -22598,10 +22776,14 @@ function showModal(opts) {
           var r = checkResult(def);
           var suggestedSt = r === 'pass' ? 'Implemented' : r === 'review' ? 'In progress' : r === 'fail' ? 'Not started' : null;
           if (!suggestedSt) return;
-          if (suggestedSt === 'Implemented' && (window.CHECK_CONTROLS_PARTIAL || {})[checkId]) suggestedSt = 'In progress';
+          /* A pass that speaks to a control only in part suggests In progress, but is not evidence against a
+             status a person has already confirmed (1.302.0, as Essential Eight already does). */
+          var passedInPart = suggestedSt === 'Implemented' && !!(window.CHECK_CONTROLS_PARTIAL || {})[checkId];
+          if (passedInPart) suggestedSt = 'In progress';
           window.CHECK_CONTROLS[checkId].forEach(function (code) {
-            var entry = byIso27001[code] || (byIso27001[code] = { suggestedSt: suggestedSt, checkLabels: [] });
+            var entry = byIso27001[code] || (byIso27001[code] = { suggestedSt: suggestedSt, checkLabels: [], partialPassOnly: true });
             if (ISO27001_ST_RANK[suggestedSt] < ISO27001_ST_RANK[entry.suggestedSt]) entry.suggestedSt = suggestedSt;
+            if (!passedInPart) entry.partialPassOnly = false;
             entry.checkLabels.push(def.label);
           });
         });
@@ -22609,6 +22791,7 @@ function showModal(opts) {
           var entry = byIso27001[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'iso27001' && c.id === code; });
           if (!ctrl || !ctrl.app || ctrl.st === entry.suggestedSt) return;
+          if (entry.partialPassOnly && ctrl.st === 'Implemented') return;
           S.iso27001Proposed.push({ checkLabel: entry.checkLabels.join(' · '), code: code, from: ctrl.st, to: entry.suggestedSt });
         });
       }
@@ -28168,6 +28351,56 @@ function showModal(opts) {
     /* Records the decision on one advisory. "Affects us" raises a
        remediation action against A.8.8, due by CISA's fix-by date when
        that is still ahead, else in 14 days. */
+    outsideViewRun: async function () {
+      if (_ovRunning || !outsideOn()) return;
+      _ovRunning = true;
+      renderOutsideView();
+      var st = ovState();
+      try {
+        var run = await ovRun();
+        st.last = run;
+        if (Store.kind !== 'demo') await ovSave(st);
+        else S.settings.outsideViewState = JSON.stringify(st);
+        var f = ovFindings(st), sm = window.CheckpointLib.outsideViewSummary(f);
+        audit('Outside view checked', 'Outside view', (run.domains || []).join(', '), '', sm.headline);
+        toast('Outside view: ' + esc(sm.headline));
+      } catch (e) { warn(e); toast('Outside view could not finish. Try again in a few minutes.'); }
+      _ovRunning = false;
+      renderOutsideView();
+    },
+    outsideViewRaise: async function (id) {
+      var st = ovState();
+      var f = ovFindings(st).find(function (x) { return x.id === id; });
+      if (!f) return;
+      busy(true);
+      try {
+        var act = await ovRaise(f, st, window.CheckpointLib.todayStr());
+        if (act) { await ovSave(st); toast('Action <b>' + esc(act.id) + '</b> raised' + (act.risk ? ' under ' + esc(act.risk) : '') + '.'); }
+      } catch (e) { warn(e); }
+      busy(false);
+      renderOutsideView();
+      renderNavCounts();
+    },
+    outsideViewRaiseAll: async function () {
+      var st = ovState(), today = window.CheckpointLib.todayStr(), made = [];
+      var todo = ovFindings(st).filter(function (f) { return (f.status === 'fail' || f.status === 'warn') && !ovRaised(st, f); });
+      if (!todo.length) return;
+      busy(true);
+      try {
+        for (var i = 0; i < todo.length; i++) { var a = await ovRaise(todo[i], st, today); if (a) made.push(a.id); }
+      } catch (e) { warn(e); }
+      try { if (made.length) await ovSave(st); } catch (e) { warn(e); }
+      busy(false);
+      if (made.length) toast(made.length + ' action' + (made.length === 1 ? '' : 's') + ' raised: ' + esc(made.join(', ')));
+      renderOutsideView();
+      renderNavCounts();
+    },
+    outsideViewKnown: async function (key) {
+      var st = ovState();
+      st.known[String(key).slice(0, 200)] = window.CheckpointLib.todayStr();
+      try { await ovSave(st); audit('Outside view name confirmed', 'Outside view', String(key).split('|')[1] || '', '', 'Marked as known'); } catch (e) { warn(e); }
+      renderOutsideView();
+    },
     assessThreat: async function (cveId) {
       var it = (window._tiItems || []).find(function (x) { return x.cveId === cveId; });
       if (!it) return;
@@ -33090,6 +33323,7 @@ function showModal(opts) {
       try {
         if (mode === 'protected') {
           var added = await Store.ensureDispIsm();
+          restoreFullControlTitles();
           if (added) log('<b>' + added + '</b> ISM control(s) at PROTECTED added to the DISP/IRAP register.');
         }
         S.settings.dispIrapIsm = mode;
@@ -34891,7 +35125,7 @@ function showModal(opts) {
           'The system security plan annex follows ASD\u2019s annex template for the ' + release + ' ISM: the same columns A to Q, in the same order, with ASD\u2019s own drop-down words. Columns after Q are Checkpoint\u2019s and can be hidden.\r\n' +
           'What is filled in: the control details, which classifications it applies to, and Implementation Status (Implemented only where the client has marked it implemented, Not Applicable where the client has excluded it, otherwise Not Determined). Responsibility and Implementation Source are left Not Determined for the system owner to complete. Assessment Outcome and Assessment Comments are the assessor\u2019s and are left Not Assessed and blank.\r\n' +
           'The evidence index rates each implemented control by ASD\u2019s four levels of evidence quality (Excellent, Good, Fair, Poor). Checkpoint rates conservatively: a document or written statement is Poor, because it shows a control exists and not that it works. Checkpoint never awards Good or Excellent. The assessor decides.\r\n' +
-          (withdrawn ? withdrawn + ' control(s) held in Checkpoint were withdrawn from the ISM and are left out of the annex.\r\n' : '') +
+          (withdrawn ? withdrawn + ' control(s) held in Checkpoint were withdrawn from the ISM in December 2026. They are left out of the annex, the controls matrix and the evidence index, and Checkpoint\u2019s Statement of Applicability marks them withdrawn and does not count them. That is why Checkpoint holds more ISM rows than these files.\r\n' : '') +
           '\r\nDrawn only from the Checkpoint register. A blank cell means nothing is recorded. This is not an assessment and not evidence of compliance. The IRAP assessor decides what is tested and writes the report. The assessor must not have helped prepare the system.\r\n' }
       ];
       downloadBlob('irap-assessor-pack-' + day + '.zip', new Blob([L.buildZip(files)], { type: 'application/zip' }));
@@ -35707,6 +35941,19 @@ function showModal(opts) {
       (window.FRAMEWORKS[fw].controls || []).forEach(function (c) { full[fw + '|' + c.code] = c.t; });
     });
     (window.DISP_ISM_CONTROLS || []).forEach(function (c) { full['dispirap|' + c.code] = c.t; });
+    /* 1.302.0: an ISM control that ASD withdrew is not something to implement. A tenant that switched the
+       ISM on earlier holds it as an ordinary In scope row. Show it as withdrawn and out of every applicable
+       count (in memory only: the status, owner, evidence and notes on the row are untouched). A withdrawn row
+       with nothing recorded against it is hidden altogether; see isControlVisible(). */
+    var withdrawn = {};
+    (window.DISP_ISM_CONTROLS || []).forEach(function (c) { if (c.withdrawn) withdrawn[c.code] = true; });
+    S.controls.forEach(function (c) {
+      if (c.fw === 'dispirap' && withdrawn[c.id]) {
+        c.withdrawnIsm = true;
+        c.app = false;
+        if (!c.just) c.just = 'Withdrawn from the ISM in December 2026';
+      }
+    });
     S.controls.forEach(function (c) {
       var t = full[c.fw + '|' + c.id];
       if (t && c.t !== t && /\u2026$/.test(c.t || '') && t.indexOf(c.t.slice(0, -1)) === 0) c.t = t;
@@ -35801,6 +36048,11 @@ function showModal(opts) {
            window.FRAMEWORKS[moduleId].controls. Same provenance
            guarantees (hash-checked, key-decrypted) as every other
            module either way. */
+        if (moduleId === 'outsideview') {
+          /* Outside view (1.303.0): an add-on with no content of its own; the pack only proves the licence. */
+          PACKS_MERGED[moduleId] = true;
+          continue;
+        }
         if (moduleId === 'ai') {
           window.CHECKPOINT_AI_PACK = content.extra || {};
           PACKS_MERGED[moduleId] = true;
@@ -35831,9 +36083,11 @@ function showModal(opts) {
         }
         if (moduleId === 'is18' && content.extra && content.extra.checkIs18) {
           Object.assign(window.CHECK_IS18, content.extra.checkIs18);
+          if (content.extra.checkIs18Partial) Object.assign(window.CHECK_IS18_PARTIAL = window.CHECK_IS18_PARTIAL || {}, content.extra.checkIs18Partial);
         }
         if (moduleId === 'rffr' && content.extra && content.extra.checkRffr) {
           Object.assign(window.CHECK_RFFR, content.extra.checkRffr);
+          if (content.extra.checkRffrPartial) Object.assign(window.CHECK_RFFR_PARTIAL = window.CHECK_RFFR_PARTIAL || {}, content.extra.checkRffrPartial);
         }
         if (moduleId === 'iso42001' && content.extra && content.extra.checkIso42001) {
           Object.assign(window.CHECK_ISO42001, content.extra.checkIso42001);
@@ -35853,12 +36107,15 @@ function showModal(opts) {
         }
         if (moduleId === 'nistcsf' && content.extra && content.extra.checkNistCsf) {
           Object.assign(window.CHECK_NISTCSF, content.extra.checkNistCsf);
+          if (content.extra.checkNistCsfPartial) Object.assign(window.CHECK_NISTCSF_PARTIAL = window.CHECK_NISTCSF_PARTIAL || {}, content.extra.checkNistCsfPartial);
         }
         if (moduleId === 'cps234' && content.extra && content.extra.checkCps234) {
           Object.assign(window.CHECK_CPS234, content.extra.checkCps234);
+          if (content.extra.checkCps234Partial) Object.assign(window.CHECK_CPS234_PARTIAL = window.CHECK_CPS234_PARTIAL || {}, content.extra.checkCps234Partial);
         }
         if (moduleId === 'privacyact' && content.extra && content.extra.checkPrivacyAct) {
           Object.assign(window.CHECK_PRIVACYACT, content.extra.checkPrivacyAct);
+          if (content.extra.checkPrivacyActPartial) Object.assign(window.CHECK_PRIVACYACT_PARTIAL = window.CHECK_PRIVACYACT_PARTIAL || {}, content.extra.checkPrivacyActPartial);
         }
         PACKS_MERGED[moduleId] = true;
         delete PACK_ERRORS[moduleId];
