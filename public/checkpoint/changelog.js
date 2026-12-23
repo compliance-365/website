@@ -12,9 +12,17 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
-    version: '1.296.0',
+    version: '1.297.0',
     date: '2026-12-23',
     entries: [
+      'ISO 27701: fourteen documents the organisation already generates now carry privacy wording when the privacy module is held: context, risk (including risk to the people the information is about), competence, communication, document control, operational planning, nonconformities, change planning, roles, incident response (personal information breaches), suppliers, classification, secure development and backups. ISO 27001-only organisations see these documents exactly as before.',
+      'ISO 27701: the PII Processor Obligations Policy now covers giving customers the information they need, helping with individuals\u2019 requests, temporary files and transmission. The rights procedure now covers identity checks, complaints and the obligations owed to individuals, and the record of processing procedure covers minimisation objectives.',
+      'ISO 27701: the Stage 1 and Stage 2 booking checklist now asks for a privacy scope that names personal information and the PII role, privacy risks with an owner and treatment, the core privacy documents for the role (a processor is not asked for the controller\u2019s consent and rights documents), and a record of processing in use. Clause 9.1 reads the privacy registers (record of processing, requests from individuals) instead of the Microsoft scan. A privacy audit is filed on the ISO 27701 Clause 9.2, and a privacy audit counts towards the booking checklist.',
+      'ISO 27701: the International PII Transfer Policy now leads with the Australian Privacy Principles (APP 8) before other transfer mechanisms. Privacy documents no longer point to AI documents the organisation was never given.',
+      'DISP / IRAP: an assessor pack in one download (Settings, Frameworks, Assessor pack). It holds the system security plan annex as a spreadsheet in the layout ASD publishes for the current ISM (same columns, same order, same drop-down words), an evidence index, and the plan of action and milestones. A CSV copy of the annex is included too. A blank cell means nothing is recorded.',
+      'DISP / IRAP: the evidence index rates each implemented control by ASD\u2019s four levels of evidence quality. A document or a written statement is rated Poor, because it shows a control exists and not that it works, and the index says what stronger evidence to add. Checkpoint never rates evidence Good or Excellent. The assessor decides.',
+      'DISP / IRAP and RFFR: ISO 27001 and other frameworks no longer give an ISM control a suggested status, shared evidence or a head start. ISO 27001 does not meet the ISM, and a cross-reference is not evidence. Nothing changes for ISO 27001 clients.',
+      'The pack is not an assessment. The IRAP assessor decides what is tested and must not have helped prepare the system.',
       'ISO 42001 Statement of Applicability: a new card, Controls beyond Annex A, where you record any control you apply that Annex A does not cover and the risk it treats, or that none were needed. It prints in the Statement of Applicability, and the certification booking checklist shows it as advice. Only ISO 42001 clients see it.',
       'ISO 42001: the AI scope questions ask where AI concerns are reported (a mailbox, a form or a named person), and the AI Concerns and Incidents Procedure now says so. Until it is answered the document shows a to-be-completed note. The AI Risk Management Framework and AI Objectives and Metrics documents now open with a short plain-English explanation and three examples.',
       'ISO 42001: the AI System Impact Assessment document now says, when you choose it in Documents, that it is the procedure and not the assessment form, and that each AI system\u2019s own assessment is completed under AI systems.',
@@ -36,16 +44,6 @@ window.CHECKPOINT_CHANGELOG = [
     ]
   },
   {
-    version: '1.292.0',
-    date: '2026-12-23',
-    entries: [
-      'DISP / IRAP: an assessor pack in one download (Settings, Frameworks, Assessor pack). It holds the system security plan annex as a spreadsheet in the layout ASD publishes for the current ISM (same columns, same order, same drop-down words), an evidence index, and the plan of action and milestones. A CSV copy of the annex is included too. A blank cell means nothing is recorded.',
-      'DISP / IRAP: the evidence index rates each implemented control by ASD\u2019s four levels of evidence quality. A document or a written statement is rated Poor, because it shows a control exists and not that it works, and the index says what stronger evidence to add. Checkpoint never rates evidence Good or Excellent. The assessor decides.',
-      'DISP / IRAP and RFFR: ISO 27001 and other frameworks no longer give an ISM control a suggested status, shared evidence or a head start. ISO 27001 does not meet the ISM, and a cross-reference is not evidence. Nothing changes for ISO 27001 clients.',
-      'The pack is not an assessment. The IRAP assessor decides what is tested and must not have helped prepare the system.'
-    ]
-  },
-  {
     version: '1.291.0',
     date: '2026-12-23',
     entries: [
@@ -53,16 +51,6 @@ window.CHECKPOINT_CHANGELOG = [
       'DISP / IRAP: four new documents the ISM expects, offered to DISP / IRAP clients only. A cyber security incident response plan for the system (covering each point ISM-0043 lists), a change and configuration management plan, a continuous monitoring plan and a cyber security strategy. Frequencies come from your settings, not from the document.',
       'DISP / IRAP: the assessor findings section of the system security plan is now headed Plan of action and milestones, and the plan notes that the IRAP assessor must be someone who did not help prepare the system.',
       'Nothing changes for ISO 27001 clients: these questions and documents appear only when DISP / IRAP is switched on.'
-    ]
-  },
-  {
-    version: '1.297.0',
-    date: '2026-12-23',
-    entries: [
-      'ISO 27701: fourteen documents the organisation already generates now carry privacy wording when the privacy module is held: context, risk (including risk to the people the information is about), competence, communication, document control, operational planning, nonconformities, change planning, roles, incident response (personal information breaches), suppliers, classification, secure development and backups. ISO 27001-only organisations see these documents exactly as before.',
-      'ISO 27701: the PII Processor Obligations Policy now covers giving customers the information they need, helping with individuals\u2019 requests, temporary files and transmission. The rights procedure now covers identity checks, complaints and the obligations owed to individuals, and the record of processing procedure covers minimisation objectives.',
-      'ISO 27701: the Stage 1 and Stage 2 booking checklist now asks for a privacy scope that names personal information and the PII role, privacy risks with an owner and treatment, the core privacy documents for the role (a processor is not asked for the controller\u2019s consent and rights documents), and a record of processing in use. Clause 9.1 reads the privacy registers (record of processing, requests from individuals) instead of the Microsoft scan. A privacy audit is filed on the ISO 27701 Clause 9.2, and a privacy audit counts towards the booking checklist.',
-      'ISO 27701: the International PII Transfer Policy now leads with the Australian Privacy Principles (APP 8) before other transfer mechanisms. Privacy documents no longer point to AI documents the organisation was never given.'
     ]
   },
   {
