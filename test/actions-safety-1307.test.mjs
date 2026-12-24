@@ -113,7 +113,11 @@ const openRegister = async (robot, page) => {
   await robot.open(page); await robot.ready(page); await closeModal(page);
   await page.evaluate(() => { window.App.go('actions'); });
   await page.waitForSelector('#actRows tr[data-id]');
-  await page.locator('#actFilters [data-id="All"]').click();
+  /* A "what's new" or welcome dialog can open late, after the first close. */
+  for (let i = 0; i < 6; i++) {
+    await closeModal(page);
+    try { await page.locator('#actFilters [data-id="All"]').click({ timeout: 4000 }); break; } catch (e) { if (i === 5) throw e; }
+  }
 };
 
 for (const ver of Object.keys(OLD)) {
