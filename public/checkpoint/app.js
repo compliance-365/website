@@ -1053,7 +1053,7 @@ function showModal(opts) {
     'outsideViewRun', 'outsideViewRaise', 'outsideViewRaiseAll', 'outsideViewKnown',
     'saveEssentialsRating', 'saveEssentialsRatingNext', 'essRaiseAction', 'essScheduleReassessment', 'setEssReviewMonths',
     'approve', 'dismiss', 'complete', 'addActionUpdate', 'addManualAction', 'setActionEvidence',
-    'editAction', 'deleteAction', 'recordCapa', 'editRisk', 'acceptRisk', 'addTreatmentAction', 'approveSoa',
+    'editAction', 'reopenAction', 'deleteAction', 'recordCapa', 'editRisk', 'acceptRisk', 'addTreatmentAction', 'approveSoa',
     'closeRisk', 'reopenRisk', 'deleteRisk', 'addOpportunity', 'editOpportunity', 'reviewOpportunity', 'deleteOpportunity', 'editRiskFinancials', 'setFinancialScale', 'markRiskReviewed', 'recordAssessedResidual', 'confirmTargetResidual',
     'saveVendor', 'sendVendorQuestionnaire', 'recordVendorQuestionnaire', 'requestVendorQuestionnaireLink', 'markVendorReviewed', 'toggleVendorPublicListed',
     'saveAiSystem', 'advanceAiImpactStatus', 'toggleSoc2Pack', 'addSubservice', 'editSubservice', 'editCuecs', 'editSoc2Description', 'soc2BridgeLetter', 'addRopa', 'editRopa', 'openRopa', 'openPia', 'piaAddRow', 'piaRemoveRow', 'savePia', 'piaReport', 'addPrivacyRequest', 'editPrivacyRequest', 'openAiImpact', 'aiIaAddRow', 'aiIaRemoveRow', 'saveAiImpact', 'aiIaRaiseRisk', 'aiImpactReport', 'addAiCandidate', 'dismissAiCandidate',
@@ -8864,7 +8864,9 @@ function showModal(opts) {
     var intro = head.querySelector(':scope > p');
     var introText = intro ? intro.textContent.replace(/\s+/g, ' ').trim() : '';
     if (folded && introText && introText !== g.what) body = '<p>' + esc(introText) + '</p>' + body;
-    var lede = '<p class="pg-lede">' + esc(g.what) + '</p>';
+    /* A warning or limit the person must see stays on the page (g.note); a back link stays too (g.back). */
+    var lede = '<p class="pg-lede">' + (g.back ? '<button class="lnk" data-action="App.go" data-id="' + esc(g.back.view) + '">' + esc(g.back.label) + '</button> · ' : '') + esc(g.what) + '</p>' +
+      (g.note ? '<p class="pg-note">' + esc(g.note) + '</p>' : '');
     /* The terms toggle (or, folded, the About line) and the Next step
        bar share one row, so the help takes as little height as it can. */
     el.innerHTML = folded ? lede + '<div class="pg-foot"><details class="pg-about"' + (keepOpen ? ' open' : '') + '><summary>About this page</summary>' + body + terms + '</details></div>'
@@ -11958,7 +11960,7 @@ function showModal(opts) {
         var inGroup = list.filter(function (x) { return actionGroupKey(x) === k; });
         var od = inGroup.filter(overdue).length;
         var r = _actGroup === 'risk' && a.risk ? risk(a.risk) : null;
-        out += '<tr class="grp-row"><td colspan="10"><b>' + esc(k) + '</b>' + (r ? ' <span class="src">' + esc(r.title) + '</span>' : '') + ' <span class="src">· ' + inGroup.length + (od ? ', <span style="color:var(--fail)">' + od + ' overdue</span>' : '') + '</span></td></tr>';
+        out += '<tr class="grp-row"><td colspan="8"><b>' + esc(k) + '</b>' + (r ? ' <span class="src">' + esc(r.title) + '</span>' : '') + ' <span class="src">· ' + inGroup.length + (od ? ', <span style="color:var(--fail)">' + od + ' overdue</span>' : '') + '</span></td></tr>';
         last = k;
       }
       out += rowStrs[i];
@@ -11973,7 +11975,7 @@ function showModal(opts) {
         '<td style="color:' + (od ? 'var(--fail)' : 'inherit') + '">' + fmtDate(a.due) + (od ? ' ' + icon('flag') + ' ' + days + 'd' : '') + '</td>' +
         '<td><span class="chip st-' + a.status.replace(/ /g, '') + '">' + esc(actionStatusLabel(a.status)) + '</span></td>';
     }
-    return '<td><input class="mini inline-edit" list="peopleList" value="' + esc(a.owner || '') + '" aria-label="Owner of ' + esc(a.id) + '" data-change-action="App.setActionField" data-id="' + esc(a.id) + '|owner"></td>' +
+    return '<td><input class="mini inline-edit" list="peopleList" value="' + esc(a.owner || '') + '" title="' + esc(a.owner || '') + '" aria-label="Owner of ' + esc(a.id) + '" data-change-action="App.setActionField" data-id="' + esc(a.id) + '|owner"></td>' +
       '<td><input class="mini inline-edit" type="date" value="' + esc(a.due || '') + '" aria-label="Due date of ' + esc(a.id) + '" data-change-action="App.setActionField" data-id="' + esc(a.id) + '|due"' + (od ? ' style="color:var(--fail);border-color:var(--fail)"' : '') + '>' + (od ? '<div class="src" style="color:var(--fail)">' + days + 'd overdue</div>' : '') + '</td>' +
       '<td><select class="mini inline-edit" aria-label="Status of ' + esc(a.id) + '" data-change-action="App.setActionField" data-id="' + esc(a.id) + '|status">' +
       ACTION_STATUS_SELECT.map(function (o) { return '<option value="' + o.value + '"' + (o.value === a.status ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('') + '</select></td>';
@@ -12024,11 +12026,11 @@ function showModal(opts) {
         (updCount ? '<div class="src">' + updCount + ' update' + (updCount > 1 ? 's' : '') + '</div>' : '') +
         (tickets[a.id] ? '<div class="tk-row">' + ticketChipHtml(tickets[a.id]) + '</div>' : '') +
         '</td><td class="act-title" style="color:var(--paper)">' + esc(a.title) + '</td>' +
-        '<td><span class="chip ' + typeCls(type) + '">' + esc(type) + '</span>' + capaBadge(a) + '</td>' +
+        /* 1.307.1: priority sits under the type, and the evidence link and Complete share one cell, so the table fits a 1280px screen. */
+        '<td><span class="chip ' + typeCls(type) + '">' + esc(type) + '</span>' + capaBadge(a) + '<div class="act-pr"><span class="chip sev-' + (a.pr === 'Critical' ? 'Critical' : a.pr) + '">' + a.pr + '</span></div></td>' +
         '<td class="id-t">' + (a.risk ? esc(a.risk) : '—') + '<div class="src">' + esc(a.control || '') + '</div></td>' +
-        '<td><span class="chip sev-' + (a.pr === 'Critical' ? 'Critical' : a.pr) + '">' + a.pr + '</span></td>' +
         actionInlineCells(a, od, days) +
-        '<td>' + evidenceCell + '</td>' +
+        '<td class="act-ev"><div>' + evidenceCell + '</div>' +
         /* Was up to four buttons wide (Complete, Corrective action, Edit,
            Delete) — the biggest single reason this table couldn't fit a
            normal screen without horizontal scroll. The row itself already
@@ -12037,15 +12039,15 @@ function showModal(opts) {
            openAction()) plus Delete, added there for exactly this — so
            only the single most-reached-for action stays inline; the rest
            are one click into the drawer, not gone. */
-        '<td style="white-space:nowrap">' +
-        (a.status !== 'Done' && a.status !== 'Cancelled' ? '<button class="btn sm" data-action="App.complete" data-id="' + a.id + '">Complete</button>' : '<span class="src">' + esc(actionStatusLabel(a.status)) + ' ' + icon('check') + '</span>') +
-        '</td></tr>';
+        '<div style="white-space:nowrap;margin-top:6px">' +
+        (a.status !== 'Done' && a.status !== 'Cancelled' ? '<button class="btn sm" data-action="App.complete" data-id="' + a.id + '">Complete</button>' : '<span class="src">' + esc(actionStatusLabel(a.status)) + ' ' + icon('check') + '</span> <button class="btn ghost sm" data-action="App.reopenAction" data-id="' + a.id + '">Reopen</button>') +
+        '</div></td></tr>';
     });
     var rows = actionGroupRows(actList, rowStrs);
     var actRowsEl = document.getElementById('actRows');
     /* Runs after the rows exist, because it reads them to know what is
        currently selectable. */
-    actRowsEl.innerHTML = rows || emptyState({ kind: 'shield', asRow: true, colspan: 10, text: 'Nothing here. Actions are created when scan findings are approved, risks are treated, or added manually above.', cta: { label: '+ Add action / finding', action: 'App.toggleAddAction' } });
+    actRowsEl.innerHTML = rows || emptyState({ kind: 'shield', asRow: true, colspan: 8, text: 'Nothing here. Actions are created when scan findings are approved, risks are treated, or added manually above.', cta: { label: '+ Add action / finding', action: 'App.toggleAddAction' } });
     renderActBulkBar();
     revealRows(actRowsEl);
   }
@@ -20534,6 +20536,12 @@ function showModal(opts) {
   function renderOutsideView() {
     var head = document.getElementById('ovHead'), body = document.getElementById('ovBody');
     if (!head || !body) return;
+    /* Not licensed: say so, show nothing else. The menu item is already hidden; this closes the typed-in route. */
+    if (!outsideOn()) {
+      head.innerHTML = '<b>Outside view is an add-on that is not switched on for this organisation.</b><div class="src" style="margin-top:4px">Ask Compliance365 to add it to your licence. Until then nothing here is checked.</div>';
+      body.innerHTML = '';
+      return;
+    }
     var L = window.CheckpointLib, st = ovState();
     var run = st.last;
     var findings = ovFindings(st);
@@ -25360,6 +25368,26 @@ function showModal(opts) {
       renderAll();
     },
 
+    /* Puts a completed or closed action back to Open. The same save, risk
+       recompute and audit entry as changing its status in Edit (1.307.1);
+       nothing about it is deleted, and its progress history stays. */
+    reopenAction: async function (id) {
+      var a = S.actions.find(function (x) { return x.id === id; });
+      if (!a || (a.status !== 'Done' && a.status !== 'Cancelled')) return;
+      var prevStatus = a.status;
+      busy(true);
+      try {
+        a.status = 'Open';
+        await Store.updateAction(a);
+        var r = risk(a.risk);
+        if (r) { recomputeRiskStatus(r); await Store.updateRisk(r); }
+        audit('Action updated', 'Action', a.id, prevStatus, a.status + ' · ' + a.type + (a.risk ? ' · risk ' + a.risk : '') + (a.pr ? ' · ' + a.pr : ''));
+        toast('<b>' + a.id + '</b> reopened');
+      } catch (e) { warn(e); }
+      busy(false);
+      renderAll();
+    },
+
     deleteAction: async function (id) {
       var a = S.actions.find(function (x) { return x.id === id; });
       if (!a) return;
@@ -27025,9 +27053,11 @@ function showModal(opts) {
         validate: function (x) {
           var by = String(x.by || '').trim(), date = String(x.date || '').trim(), basis = String(x.basis || '').trim();
           if (!by && !date && !basis) return null;
-          if (!by) return { field: 'by', message: 'Add who determined it, or clear all three boxes to remove the record.' };
-          if (!date) return { field: 'date', message: 'Add the date, or clear all three boxes to remove the record.' };
-          if (!basis) return { field: 'basis', message: 'Add the basis for the determination, or clear all three boxes to remove the record.' };
+          var missing = [];
+          if (!by) missing.push({ f: 'by', t: 'who determined it' });
+          if (!date) missing.push({ f: 'date', t: 'the date' });
+          if (!basis) missing.push({ f: 'basis', t: 'the basis for the determination' });
+          if (missing.length) return { field: missing[0].f, message: 'Still to add: ' + missing.map(function (m) { return m.t; }).join(', ').replace(/, ([^,]*)$/, ' and $1') + '. Or clear all three boxes to remove the record.' };
           return null;
         }
       });
@@ -28594,7 +28624,8 @@ function showModal(opts) {
        remediation action against A.8.8, due by CISA's fix-by date when
        that is still ahead, else in 14 days. */
     outsideViewRun: async function () {
-      if (_ovRunning || !outsideOn()) return;
+      if (!outsideOn()) { toast('Outside view is an add-on that is not switched on for this organisation.'); return; }
+      if (_ovRunning) return;
       _ovRunning = true;
       renderOutsideView();
       var st = ovState();
@@ -28611,6 +28642,7 @@ function showModal(opts) {
       renderOutsideView();
     },
     outsideViewRaise: async function (id) {
+      if (!outsideOn()) return;
       var st = ovState();
       var f = ovFindings(st).find(function (x) { return x.id === id; });
       if (!f) return;
@@ -28624,6 +28656,7 @@ function showModal(opts) {
       renderNavCounts();
     },
     outsideViewRaiseAll: async function () {
+      if (!outsideOn()) return;
       var st = ovState(), today = window.CheckpointLib.todayStr(), made = [];
       var todo = ovFindings(st).filter(function (f) { return (f.status === 'fail' || f.status === 'warn') && !ovRaised(st, f); });
       if (!todo.length) return;
@@ -28638,6 +28671,7 @@ function showModal(opts) {
       renderNavCounts();
     },
     outsideViewKnown: async function (key) {
+      if (!outsideOn()) return;
       var st = ovState();
       st.known[String(key).slice(0, 200)] = window.CheckpointLib.todayStr();
       try { await ovSave(st); audit('Outside view name confirmed', 'Outside view', String(key).split('|')[1] || '', '', 'Marked as known'); } catch (e) { warn(e); }

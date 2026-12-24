@@ -12,6 +12,16 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.307.1',
+    date: '2026-12-24',
+    entries: [
+      'Sixteen screens still opened with a paragraph of three to seven lines (Board view, Cross-framework mapping, Financial risk analysis, AI systems, Threat intel, Outside view, Frameworks, Auditor guide, Shared evidence, Privacy registers, Security questionnaires, Audit log, Self-test, Trust Center, Auditor pack and AI tools). Each now has one line under its heading, with the rest behind "About this page". A warning or limit stays on the page itself, for example that the financial figures are an estimate, that publishing the Trust Center is your decision, and that the Outside view never means "secure" when it finds nothing. A test now checks every screen in the menu.',
+      'Outside view now says clearly when the add-on is not switched on for your organisation, instead of showing a Check now button that did nothing.',
+      'ISM: Record who determined the controls. A partly filled record now names every box that is missing, not only the first.',
+      'Actions register: on a 1280px laptop screen the table no longer scrolls sideways, a full name such as "Matt Nicholas" reads in the Owner box, and the Complete button is on screen. Priority sits under the type, and the evidence link and Complete share one column. A completed or closed action now has a Reopen button (it saves exactly as changing the status in Edit does, and nothing is deleted).',
+    ],
+  },
+  {
     version: '1.307.0',
     date: '2026-12-24',
     entries: [
