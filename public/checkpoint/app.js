@@ -12654,6 +12654,64 @@ function showModal(opts) {
     el.innerHTML = incidentPictureHtml(r);
     initSvgTooltip(el);
   }
+  function aiPictureHtml(r) {
+    if (!r.items.length) return '<p class="vm-line">' + esc(r.line) + '</p>';
+    var W = 460, H = 300, L0 = 46, R0 = 12, T0 = 14, B0 = 40;
+    var cw = (W - L0 - R0) / 4, ph = H - T0 - B0;
+    var xOf = function (rank) { return L0 + (rank - 0.5) * cw; };
+    var yOf = function (pct) { return T0 + (1 - pct / 100) * ph; };
+    var COLS = ['Minimal', 'Limited', 'High', 'Prohibited'];
+    var ZONE = { focus: 'Focus here', assured: 'Well assured', check: 'Worth checking', fine: 'Fine for now' };
+    var svg = '<svg class="vm-svg" viewBox="0 0 ' + W + ' ' + H + '" role="group" aria-label="AI systems map: risk tier across, assurance up">' +
+      '<rect class="vm-zone vm-z-focus" x="' + (L0 + 2 * cw) + '" y="' + yOf(60) + '" width="' + (2 * cw) + '" height="' + (yOf(0) - yOf(60)) + '"/>' +
+      '<rect class="vm-zone vm-z-assured" x="' + (L0 + 2 * cw) + '" y="' + T0 + '" width="' + (2 * cw) + '" height="' + (yOf(60) - T0) + '"/>' +
+      '<rect class="vm-zone vm-z-low" x="' + L0 + '" y="' + T0 + '" width="' + (2 * cw) + '" height="' + ph + '"/>' +
+      '<text class="vm-zt vm-zt-focus" x="' + (W - R0 - 8) + '" y="' + (yOf(0) - 8) + '" text-anchor="end">Focus here</text>' +
+      '<text class="vm-zt" x="' + (W - R0 - 8) + '" y="' + (T0 + 16) + '" text-anchor="end">Well assured</text>' +
+      [0, 25, 50, 75, 100].map(function (p) { return '<line class="vm-grid" x1="' + L0 + '" x2="' + (W - R0) + '" y1="' + yOf(p) + '" y2="' + yOf(p) + '"/><text class="vm-ax" x="' + (L0 - 6) + '" y="' + (yOf(p) + 4) + '" text-anchor="end">' + p + '%</text>'; }).join('') +
+      '<line class="vm-sixty" x1="' + L0 + '" x2="' + (W - R0) + '" y1="' + yOf(60) + '" y2="' + yOf(60) + '"/>' +
+      COLS.map(function (c, i) { return '<text class="vm-ax" x="' + xOf(i + 1) + '" y="' + (H - B0 + 16) + '" text-anchor="middle">' + c + '</text>'; }).join('') +
+      '<text class="vm-ax vm-axt" x="' + (L0 + (W - L0 - R0) / 2) + '" y="' + (H - 6) + '" text-anchor="middle">HOW RISKY IT IS (EU AI ACT TIER) →</text>' +
+      '<text class="vm-ax vm-axt" transform="translate(12 ' + (T0 + ph / 2) + ') rotate(-90)" text-anchor="middle">ASSURANCE →</text>';
+    var placed = {};
+    svg += r.items.map(function (it) {
+      var col = placed[it.rank] = placed[it.rank] || [];
+      var y = yOf(it.pct), dx = 0;
+      var near = col.filter(function (p) { return Math.abs(p.y - y) < 16; }).length;
+      if (near) dx = (near % 2 ? 1 : -1) * Math.ceil(near / 2) * 20;
+      col.push({ y: y });
+      var x = xOf(it.rank) + Math.max(-cw / 2 + 10, Math.min(cw / 2 - 10, dx));
+      var tip = it.name + ' (' + it.tier + '): ' + it.pct + '% assurance' + (it.next ? '. Next: ' + it.next : '. Nothing outstanding.');
+      return '<g class="vm-dot vm-' + it.zone + '" tabindex="0" role="button" data-action="App.openAiSystem" data-id="' + esc(it.id) + '" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">' +
+        '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="9"/>' +
+        '<text x="' + x.toFixed(1) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="middle">' + esc(String(it.id).replace(/^AI-0*/, '')) + '</text>' +
+        (it.zone === 'focus' ? '<text class="vm-name" x="' + (x - 14).toFixed(1) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end">' + esc(it.name.length > 18 ? it.name.slice(0, 17) + '\u2026' : it.name) + '</text>' : '') + '</g>';
+    }).join('') + '</svg>';
+    var grid = '<div class="vm-grid-wrap" tabindex="0" role="region" aria-label="AI impact assessment checks"><table class="vm-table"><thead><tr><th scope="col">AI system</th>' +
+      r.checks.map(function (k) { return '<th scope="col" title="' + esc(k.clause) + '">' + esc(k.label) + '</th>'; }).join('') + '<th scope="col">Assurance</th></tr></thead><tbody>' +
+      r.items.slice().sort(function (a, b) { return b.rank - a.rank || a.pct - b.pct; }).slice(0, 12).map(function (it) {
+        return '<tr class="vm-row vm-' + it.zone + '" data-action="App.openAiSystem" data-id="' + esc(it.id) + '"><th scope="row"><button class="lnk" data-action="App.openAiSystem" data-id="' + esc(it.id) + '">' + esc(it.name) + '</button><span class="src">' + esc(it.tier + ' tier' + (it.vendor ? ' · ' + it.vendor : '')) + '</span></th>' +
+          r.checks.map(function (k) { return vmCell(k, it.checks[k.key]); }).join('') +
+          '<td><span class="vm-bar"><i class="vm-' + it.zone + '" style="width:' + it.pct + '%"></i></span><b>' + it.pct + '%</b></td></tr>';
+      }).join('') + '</tbody></table></div>';
+    var cardsAi = vmCardsHtml(r.items.slice().sort(function (a, b) { return b.rank - a.rank || a.pct - b.pct; }).slice(0, 12).map(function (it) {
+      return { id: it.id, name: it.name, sub: it.tier + ' tier' + (it.vendor ? ' · ' + it.vendor : ''), zone: it.zone === 'focus' ? 'focus' : it.zone === 'check' ? 'check' : 'done', time: it.pct + '% assurance',
+        marks: r.checks.map(function (k) { return { k: k, c: it.checks[k.key] }; }) };
+    }), 'App.openAiSystem');
+    var zkey = function (z) { return '<span><i class="vm-k vm-' + z + '"></i>' + ZONE[z] + ' (' + r.counts[z] + ')</span>'; };
+    var nextHtml = !r.next.length ? '' : '<h4 class="vm-sub">What to do next</h4><ol class="cr-list vt-list">' + r.next.slice(0, 6).map(function (it) {
+      return '<li class="' + (it.zone === 'focus' ? 'cr-late' : '') + '"><i></i><b>' + esc(it.name) + '</b><span>' + esc(it.next) + '</span><em>' + esc(it.tier) + '</em></li>';
+    }).join('') + '</ol>';
+    return '<p class="vm-line">' + esc(r.line) + '</p>' +
+      '<div class="vm-wrap"><div>' + svg + '<div class="vm-legend">' + zkey('focus') + zkey('check') + zkey('assured') + zkey('fine') + '</div></div>' +
+      '<div>' + grid + cardsAi + vmChecksKey() + '</div></div>' + nextHtml;
+  }
+  function renderAiPicture() {
+    var el = document.getElementById('aiPicture');
+    if (!el) return;
+    el.innerHTML = aiPictureHtml(window.CheckpointLib.aiSystemInsights(S.aiSystems || [], window.CheckpointLib.todayStr()));
+    initSvgTooltip(el);
+  }
   function renderVendorsDashboard() {
     var kpiEl = document.getElementById('vendorKpiRow');
     if (kpiEl) {
@@ -12842,8 +12900,7 @@ function showModal(opts) {
           title: 'Show only these systems in the table below' });
       runCountUps(kpiEl);
     }
-    var chartEl = document.getElementById('aiTierChart');
-    if (chartEl) chartEl.innerHTML = RC.stackedBars(onScreen(aiRiskTierBreakdown()), onScreen(AI_IMPACT_LEGEND), { palette: 'app', showValues: true, scaleByCount: true });
+    renderAiPicture();
   }
 
   /* Which ISO 42001 controls a given AI system currently evidences —

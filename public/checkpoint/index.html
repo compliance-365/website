@@ -921,11 +921,10 @@
       <div class="vhead"><div class="rule"></div><h1>AI systems</h1><p>Every AI system in use, its impact assessment status, and the ISO 42001 controls it evidences — the register ISO 42001 certification is actually built on, not a slide deck assembled the week before audit. EU AI Act risk tiers (Prohibited/High/Limited/Minimal) drive how much scrutiny each system gets.</p></div>
       <div class="grid kpis reg-strip" id="aiKpiRow" style="margin-bottom:16px"></div>
       <div id="aiAuPractices"></div>
-      <div class="card" style="margin-bottom:16px">
-        <h3>Impact assessment status by risk tier</h3>
-        <p style="font-size:12.5px;color:var(--paper-dim);margin:2px 0 10px">A Prohibited or High-tier system with no impact assessment started is the one an assessor asks about first.</p>
-        <div id="aiTierChart" style="max-width:820px"></div>
-      </div>
+      <details class="card reg-charts" id="aiPictureCard" open>
+        <summary><h3>AI systems at a glance</h3><span class="src">Which AI systems you have, how risky each is and how well its impact assessment stands up (ISO 42001 AI.5.2 to AI.5.5). Start with anything in the shaded box.</span></summary>
+        <div id="aiPicture"></div>
+      </details>
       <div id="aiCandidatesWrap" style="margin-bottom:16px"></div>
       <div style="margin-bottom:14px"><button class="btn sm" data-action="App.toggleAddAiSystem">+ Add AI system</button></div>
       <div class="card" id="addAiSystemPanel" style="margin-bottom:16px;display:none">

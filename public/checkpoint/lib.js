@@ -3987,6 +3987,91 @@
       checks: INCIDENT_CHECKS, line: line, openDays: INCIDENT_OPEN_DAYS };
   }
 
+  /* 1.309.0: the AI systems picture. Pure read of the AI systems register
+     (never writes). ISO 42001 AI.5.2 to AI.5.5 (impact assessment process,
+     its documentation, impact on people, impact on society) and clause 9.1.
+     Same grammar as supplierAssurance(): each system gets a few checks
+     (met, soon, gap, does not apply), an assurance percentage (met = 1,
+     soon = half, does not apply left out) and a zone. Tier is the system's
+     own riskTier; nothing is re-rated here. */
+  var AI_TIER_RANK = { Minimal: 1, Limited: 2, High: 3, Prohibited: 4 };
+  var AI_CHECKS = [
+    { key: 'assessed', label: 'Assessed', clause: 'AI.5.2' },
+    { key: 'documented', label: 'Documented', clause: 'AI.5.3' },
+    { key: 'people', label: 'People', clause: 'AI.5.4' },
+    { key: 'society', label: 'Society', clause: 'AI.5.5' },
+    { key: 'indate', label: 'In date', clause: 'AI.5.2' },
+    { key: 'oversight', label: 'Oversight', clause: 'AI.6.2.6' }
+  ];
+  function aiSystemInsights(systems, today) {
+    var list = (systems || []).filter(function (a) { return a && a.id; });
+    var items = list.map(function (a) {
+      var tier = AI_TIER_RANK[a.riskTier] ? a.riskTier : 'Limited';
+      var rank = AI_TIER_RANK[tier];
+      var sum = aiImpactSummary(a, today);
+      var ia = a.impactAssessment || null;
+      var status = a.impactAssessmentStatus || 'Not started';
+      var done = status === 'Completed';
+      var started = status !== 'Not started';
+      var severe = rank >= 3;
+      var c = {};
+      c.assessed = done ? { state: 'ok', note: 'Impact assessment completed' }
+        : started ? { state: 'due', note: 'Impact assessment in progress' }
+        : { state: severe ? 'gap' : 'due', note: 'Impact assessment not started' };
+      c.documented = (ia && ia.assessedBy && ia.assessedOn && ia.decision && ia.decisionBy) ? { state: 'ok', note: 'Assessed, decided and signed off' }
+        : started ? { state: 'due', note: ia ? 'No documented decision and sign-off yet' : 'Status recorded, no structured assessment' }
+        : { state: 'na', note: 'Nothing to document until it is started' };
+      var hasEntries = !!(ia && (ia.entries || []).some(function (e) { return e && (e.harm || e.benefit || e.party); }));
+      c.people = sum.controls.indexOf('AI.5.4') > -1 ? { state: 'ok', note: 'Impact on individuals or groups considered' }
+        : started && hasEntries ? { state: 'due', note: 'No impact on individuals or groups considered' }
+        : { state: 'na', note: 'Not assessed yet' };
+      c.society = sum.controls.indexOf('AI.5.5') > -1 ? { state: 'ok', note: 'Societal or environmental impact considered' }
+        : started && hasEntries ? { state: 'due', note: 'No societal or environmental impact considered' }
+        : { state: 'na', note: 'Not assessed yet' };
+      var nextDue = (ia && ia.nextDue) || '';
+      var dd = nextDue ? daysBetweenDateStr(today, nextDue) : null;
+      c.indate = !done ? { state: 'na', note: 'Applies once an assessment is complete' }
+        : dd === null ? { state: 'due', note: 'No next reassessment date set' }
+        : dd < 0 ? { state: 'gap', note: 'Reassessment overdue by ' + (-dd) + ' day' + (dd === -1 ? '' : 's') }
+        : dd <= 30 ? { state: 'due', note: 'Reassessment due in ' + dd + ' day' + (dd === 1 ? '' : 's') }
+        : { state: 'ok', note: 'Next reassessment ' + nextDue };
+      c.oversight = String(a.humanOversight || '').trim() ? { state: 'ok', note: 'Human oversight described' }
+        : { state: severe ? 'gap' : 'due', note: 'No human oversight described' };
+      var keys = Object.keys(c).filter(function (k) { return c[k].state !== 'na'; });
+      var score = keys.reduce(function (s, k) { return s + (c[k].state === 'ok' ? 1 : c[k].state === 'due' ? 0.5 : 0); }, 0);
+      var pct = keys.length ? Math.round(score / keys.length * 100) : 0;
+      var gaps = Object.keys(c).filter(function (k) { return c[k].state === 'gap'; }).map(function (k) { return c[k].note; });
+      var zone = (severe && (pct < 60 || rank === 4)) ? 'focus' : pct >= 80 ? 'assured' : pct >= 60 && !severe ? 'fine' : 'check';
+      if (zone === 'assured' && !severe) zone = 'fine';
+      /* The one thing to do next, most important first. */
+      var next = '';
+      var order = ['assessed', 'indate', 'oversight', 'documented', 'people', 'society'];
+      for (var i = 0; i < order.length && !next; i++) {
+        var k = order[i];
+        if (c[k].state === 'gap' || c[k].state === 'due') next = c[k].note;
+      }
+      return { id: a.id, name: a.name || a.id, vendor: a.vendor || '', tier: tier, rank: rank, status: status, pct: pct,
+        checks: c, gaps: gaps, zone: zone, next: next, nextDue: nextDue };
+    });
+    var counts = { focus: 0, check: 0, assured: 0, fine: 0 };
+    items.forEach(function (i) { counts[i.zone]++; });
+    var needing = items.filter(function (i) { return i.next; }).sort(function (a, b) {
+      var za = a.zone === 'focus' ? 0 : 1, zb = b.zone === 'focus' ? 0 : 1;
+      return za - zb || b.rank - a.rank || a.pct - b.pct || a.id.localeCompare(b.id);
+    });
+    var tiers = { Prohibited: 0, High: 0, Limited: 0, Minimal: 0 };
+    items.forEach(function (i) { tiers[i.tier]++; });
+    var plural = function (n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); };
+    var line;
+    if (!items.length) line = 'No AI systems recorded yet. Add each AI tool the organisation uses, including ones staff signed up to themselves.';
+    else {
+      var assessedN = items.filter(function (i) { return i.status === 'Completed'; }).length;
+      line = plural(items.length, 'AI system') + ' recorded. ' + assessedN + ' ' + (assessedN === 1 ? 'has' : 'have') + ' a completed impact assessment. ' +
+        (counts.focus ? counts.focus + ' ' + (counts.focus === 1 ? 'is' : 'are') + ' high risk with gaps, so start there.' : needing.length ? 'Nothing urgent. ' + plural(needing.length, 'system') + ' with a next step.' : 'Nothing needs doing now.');
+    }
+    return { items: items, counts: counts, tiers: tiers, checks: AI_CHECKS, next: needing, line: line, total: items.length };
+  }
+
   /* Suggested vendor criticality from the data-access categories ticked
      on its record (VENDOR_DATA_CATEGORIES in store.js). A suggestion,
      never an override — the practitioner can always set criticality
@@ -20842,7 +20927,7 @@
     suggestedExclusions: suggestedExclusions, suggestedJustification: suggestedJustification, exclusionConflicts: exclusionConflicts, exclusionsStatement: exclusionsStatement,
     ASSET_RETIRE_REASONS: ASSET_RETIRE_REASONS, ASSET_DISPOSAL_METHODS: ASSET_DISPOSAL_METHODS,
     retirementGaps: retirementGaps, retiredAssets: retiredAssets, parseRetirement: parseRetirement,
-    departedOwners: departedOwners, registerReviewQueue: registerReviewQueue, recordHistory: recordHistory, evidenceTargets: evidenceTargets, evidenceCheckIssues: evidenceCheckIssues, isSharePointUrl: isSharePointUrl, seededPick: seededPick, mockAudit: mockAudit, riskTreatmentProgress: riskTreatmentProgress, riskHeatPair: riskHeatPair, riskJourney: riskJourney, cellSpread: cellSpread, controlMap: controlMap, certRoad: certRoad, incidentInsights: incidentInsights,  INCIDENT_CHECKS: INCIDENT_CHECKS, supplierAssurance: supplierAssurance, supplierTimeline: supplierTimeline, SUPPLIER_CHECKS: SUPPLIER_CHECKS, frameworkPortfolio: frameworkPortfolio, evidenceFreshness: evidenceFreshness, FRESH_BANDS: FRESH_BANDS, actionsAtAGlance: actionsAtAGlance, riskTarget: riskTarget, riskRerateProposal: riskRerateProposal, actionOwnerLoad: actionOwnerLoad, riskNeedsReassessment: riskNeedsReassessment, registerTidy: registerTidy, vendorHandlesPersonalData: vendorHandlesPersonalData, vendorCriticalityFromTier: vendorCriticalityFromTier, VENDOR_REVIEW_MONTHS: VENDOR_REVIEW_MONTHS, vendorNextReview: vendorNextReview, normaliseVendorName: normaliseVendorName, vendorCandidates: vendorCandidates, matchOwners: matchOwners, fuzzyOwnerMatch: fuzzyOwnerMatch, BUSINESS_RISKS: BUSINESS_RISKS, BUSINESS_RISK_OF: BUSINESS_RISK_OF, businessRiskKeyFor: businessRiskKeyFor, businessRiskDef: businessRiskDef, isBusinessRisk: isBusinessRisk, riskFindings: riskFindings, groupProposals: groupProposals, groupExistingRisks: groupExistingRisks, registerSizeAfterGrouping: registerSizeAfterGrouping, checkHeadline: checkHeadline, scanFixFirst: scanFixFirst,
+    departedOwners: departedOwners, registerReviewQueue: registerReviewQueue, recordHistory: recordHistory, evidenceTargets: evidenceTargets, evidenceCheckIssues: evidenceCheckIssues, isSharePointUrl: isSharePointUrl, seededPick: seededPick, mockAudit: mockAudit, riskTreatmentProgress: riskTreatmentProgress, riskHeatPair: riskHeatPair, riskJourney: riskJourney, cellSpread: cellSpread, controlMap: controlMap, certRoad: certRoad, incidentInsights: incidentInsights, aiSystemInsights: aiSystemInsights, AI_CHECKS: AI_CHECKS, INCIDENT_CHECKS: INCIDENT_CHECKS, supplierAssurance: supplierAssurance, supplierTimeline: supplierTimeline, SUPPLIER_CHECKS: SUPPLIER_CHECKS, frameworkPortfolio: frameworkPortfolio, evidenceFreshness: evidenceFreshness, FRESH_BANDS: FRESH_BANDS, actionsAtAGlance: actionsAtAGlance, riskTarget: riskTarget, riskRerateProposal: riskRerateProposal, actionOwnerLoad: actionOwnerLoad, riskNeedsReassessment: riskNeedsReassessment, registerTidy: registerTidy, vendorHandlesPersonalData: vendorHandlesPersonalData, vendorCriticalityFromTier: vendorCriticalityFromTier, VENDOR_REVIEW_MONTHS: VENDOR_REVIEW_MONTHS, vendorNextReview: vendorNextReview, normaliseVendorName: normaliseVendorName, vendorCandidates: vendorCandidates, matchOwners: matchOwners, fuzzyOwnerMatch: fuzzyOwnerMatch, BUSINESS_RISKS: BUSINESS_RISKS, BUSINESS_RISK_OF: BUSINESS_RISK_OF, businessRiskKeyFor: businessRiskKeyFor, businessRiskDef: businessRiskDef, isBusinessRisk: isBusinessRisk, riskFindings: riskFindings, groupProposals: groupProposals, groupExistingRisks: groupExistingRisks, registerSizeAfterGrouping: registerSizeAfterGrouping, checkHeadline: checkHeadline, scanFixFirst: scanFixFirst,
     isRetryableGraphStatus: isRetryableGraphStatus, graphRetryDelayMs: graphRetryDelayMs,
     parseReviewInputs: parseReviewInputs, serializeReviewInputs: serializeReviewInputs,
     isDevBypassActive: isDevBypassActive,

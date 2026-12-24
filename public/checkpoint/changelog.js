@@ -17,7 +17,8 @@ window.CHECKPOINT_CHANGELOG = [
     entries: [
       'New Incident picture above the Incident register. It shows the last 12 months on a timeline (zoomed to the last 3 or 6 months when that is all there is), with the serious ones shaded, open incidents ringed and any that involve personal information marked. Beside it, each incident is checked for follow-through: contained, root cause, lessons, an action raised, a risk linked and, only where it applies, the privacy breach assessment. Anything open and serious, open for more than 30 days or past its privacy assessment date is flagged to look at first.',
       'The Incident picture is honest about small numbers. With only a few incidents it shows counts and the actual days each took to close, and says so. A typical time to close appears once three have closed, and a repeat is only pointed out once the same kind of incident has happened twice among at least three. It never draws a trend from a handful.',
-      'The picture only reads your register. It never changes an incident. The Supplier risk map is unchanged.'
+      'New AI systems at a glance on the AI systems page, replacing the Impact assessment status by risk tier bars. It uses the same map as Supplier risk: how risky each AI system is across, how well its impact assessment stands up (assessed, documented, people, society, in date, human oversight) up, and a short list of what to do next, highest risk first. It reads well with one system or twenty. On a phone each system becomes a small card.',
+      'Both pictures only read your registers. They never change an incident or an AI system. The Supplier risk map is unchanged. The AI systems page is only shown to clients who hold ISO 42001.'
     ]
   },
   {
