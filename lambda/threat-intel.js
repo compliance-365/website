@@ -50,7 +50,7 @@
 
 const KEV_URL = 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json';
 const MAX_AGE_DAYS = 180;
-const MAX_ITEMS = 40;
+const MAX_ITEMS = 80;
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // a warm container re-serves this from memory instead of re-fetching CISA on every page load across every tenant
 
 /* Vendors an M365-centric SMB/mid-market IT stack is actually likely to
@@ -67,7 +67,14 @@ const VENDOR_ALLOWLIST = [
   'mozilla', 'adobe', 'oracle', 'atlassian', 'zoho', 'progress software',
   'progress', 'fortra', 'accellion', 'qnap', 'synology', 'schneider electric',
   'siemens', 'rockwell automation', 'd-link', 'netgear', 'draytek', 'zyxel',
-  'watchguard', 'sophos', 'pulse secure', 'sap', 'ibm', 'veeam', 'zimbra'
+  'watchguard', 'sophos', 'pulse secure', 'sap', 'ibm', 'veeam', 'zimbra',
+  /* Added 1.308.2. A comparison with CISA's own list found most recent
+     entries were being hidden: remote-support and IT-management tools, backup
+     and phone-system vendors that small and mid-sized organisations and their
+     managed service providers run. */
+  'connectwise', 'kaseya', 'solarwinds', 'servicenow', 'mitel', 'acronis', 'trend micro',
+  'dell', 'hewlett packard', 'commvault', 'teamviewer', '3cx', 'wordpress', 'gitlab',
+  'jenkins', 'splunk', 'red hat', 'openssl', 'samsung'
 ];
 
 /* Topic tags, matched against "<vendorProject> <product>" lowercased.
