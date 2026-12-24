@@ -4142,7 +4142,8 @@ window.SpStore = (function () {
   }
   function incidentFields(n) {
     return {
-      Title: n.id, RefId: n.id, Category: n.category || 'Other', Severity: n.severity || 'Medium',
+      /* The title the person typed (1.307.7). It was never saved: this line wrote the ID, so a reload listed every incident by its ID. */
+      Title: String(n.title || n.id).slice(0, window.CheckpointLib.INCIDENT_TITLE_MAX), RefId: n.id, Category: n.category || 'Other', Severity: n.severity || 'Medium',
       DetectedDate: n.detected || '', OccurredDate: n.occurred || '', ReportedBy: n.reportedBy || '', DiscoveredVia: n.discoveredVia || '',
       Description: n.description || '', AffectedSystems: n.affectedSystems || '', Status: n.status || 'Open',
       ContainmentActions: n.containmentActions || '', RootCause: n.rootCause || '', LessonsLearned: n.lessonsLearned || '',
@@ -4342,7 +4343,7 @@ window.SpStore = (function () {
         incidents: incItems.map(function (i) {
           var f = i.fields;
           return {
-            _sp: i.id, id: f.RefId, title: f.Title, category: f.Category || 'Other', severity: f.Severity || 'Medium',
+            _sp: i.id, id: f.RefId, title: f.Title || f.RefId, category: f.Category || 'Other', severity: f.Severity || 'Medium',
             detected: f.DetectedDate || '', occurred: f.OccurredDate || '', reportedBy: f.ReportedBy || '', discoveredVia: f.DiscoveredVia || '',
             description: f.Description || '', affectedSystems: f.AffectedSystems || '', status: f.Status || 'Open',
             containmentActions: f.ContainmentActions || '', rootCause: f.RootCause || '', lessonsLearned: f.LessonsLearned || '',
@@ -4521,6 +4522,11 @@ window.SpStore = (function () {
         S.settings[f.SettingKey] = f.SettingValue;
         settingsRowId[f.SettingKey] = i.id;
       });
+      /* Incidents saved before 1.307.7 hold only their ID as the title. Show the title from the "Incident logged" audit line, in memory
+         only: nothing is written on open. titleFromHistory marks the row so the next save of it writes the title and logs that (app.js
+         saveIncidentRow). An ID with no such line, or two different ones, stays as the ID. */
+      var restoredTitles = window.CheckpointLib.incidentTitlesFromAudit(S.incidents, S.auditLog);
+      S.incidents.forEach(function (n) { if (restoredTitles[n.id]) { n.title = restoredTitles[n.id]; n.titleFromHistory = true; } });
       /* Numbers of records that were deleted still count (1.307.2). */
       window.CheckpointLib.retiredIdFloors(logItems.map(function (i) { return { targetId: i.fields && i.fields.TargetId }; }), S.actionUpdates, S.settings, idFloors);
       /* When each record was created, for the duplicate-ID repair. */
@@ -4577,7 +4583,13 @@ window.SpStore = (function () {
         ActionRefs: csv(r.actions), TplId: r.tpl || '', AiAssisted: !!r.aiAssisted, AiReviewer: r.aiReviewer || '',
         Cia: csv(r.cia || []), LastReviewed: r.lastReviewed || '', LastReviewedBy: r.lastReviewedBy || '',
         AssetRefs: csv(r.assetRefs || []), Threat: r.threat || '', Vulnerability: r.vulnerability || '', Consequence: r.consequence || '',
-        RiskType: r.type === 'Opportunity' ? 'Opportunity' : 'Threat', Findings: csv(r.findings || [])
+        RiskType: r.type === 'Opportunity' ? 'Opportunity' : 'Threat', Findings: csv(r.findings || []),
+        /* The target rating typed on the Add risk form was dropped here (the form logged "Risk target set" but only an
+           edit saved it), and so was any residual rating or financial override a risk is created with (1.307.7). */
+        TargetL: (typeof r.tgtL === 'number' ? r.tgtL : null), TargetI: (typeof r.tgtI === 'number' ? r.tgtI : null),
+        ResidualL: (typeof r.resL === 'number' ? r.resL : null), ResidualI: (typeof r.resI === 'number' ? r.resI : null),
+        ResidualBy: r.resBy || '', ResidualDate: r.resDate || '',
+        FinancialOverride: (r.finOverride && Object.keys(r.finOverride).length) ? JSON.stringify(r.finOverride) : ''
       });
       (r.type === 'Opportunity' ? (S.opportunities = S.opportunities || []) : S.risks).push(r);
     },
@@ -5008,6 +5020,16 @@ window.SpStore = (function () {
     },
     updateIncident: async function (n) {
       await patchItem('Incidents', n._sp, incidentFields(n));
+      /* An incident saved before 1.307.7 held only its ID as the title; the title shown came from the audit log. This save wrote it. */
+      if (n.titleFromHistory) {
+        delete n.titleFromHistory;
+        var acc = (typeof Graph !== 'undefined' && Graph.getAccount && Graph.getAccount()) || null;
+        try {
+          await this.appendAudit({ actor: (acc && (acc.name || acc.username)) || 'Practitioner', actorId: (acc && (acc.homeAccountId || acc.localAccountId)) || '',
+            action: 'Incident title saved', targetType: 'Incident', targetId: String(n.id), before: n.id, after: String(n.title || '').slice(0, 255),
+            entryDateTime: new Date().toISOString() });
+        } catch (e) { console.warn('Incident title audit entry not written', e); }
+      }
     },
     addReview: async function (r) {
       r._sp = await addItem('Reviews', {
