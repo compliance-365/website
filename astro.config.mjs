@@ -113,6 +113,9 @@ export default defineConfig({
     // indexed neither (Search Console: crawled, currently not indexed), so
     // the post now points at the guide, which covers everything it said.
     '/blog/asd-essentials-published/': '/resources/asd-essentials-framework/',
+    // Only /lp/<slug>/ pages exist. Google tried the bare folder (Search
+    // Console 404, first seen 22 Dec 2026), so send it to the home page.
+    '/lp/': '/',
   },
   // No code blocks on the site; Shiki's inline styles conflict with the CSP.
   markdown: { syntaxHighlight: false },
