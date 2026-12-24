@@ -12,7 +12,7 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
-    version: '1.307.3',
+    version: '1.307.4',
     date: '2026-12-24',
     entries: [
       'An action made from the Add risk form, then deleted or edited before the page was reloaded, was logged as \u201cundefined: its title\u201d. It now reads \u201cAction: its title\u201d. Only the wording of the audit line was wrong; the action itself was always saved as an Action. Lines already written stay as they are, because the audit log is never rewritten.',

@@ -4587,7 +4587,7 @@ window.SpStore = (function () {
       /* Actions made from the Add risk form and a few other places carry no
          type. SharePoint always stored 'Action' for them, but until the next
          load this copy said undefined, and that word went into the audit
-         line when the action was deleted or edited (1.307.3). */
+         line when the action was deleted or edited (1.307.4). */
       if (!a.type) a.type = 'Action';
       a._sp = await addItem('Actions', {
         Title: a.title, RefId: a.id, RiskRef: a.risk, Control: a.control, Priority: a.pr,

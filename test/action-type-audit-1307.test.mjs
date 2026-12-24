@@ -1,4 +1,4 @@
-// 1.307.3: an action made without a type (the Add risk form, and a few
+// 1.307.4: an action made without a type (the Add risk form, and a few
 // other places, do not set one) was logged as "undefined: <title>" when it
 // was deleted or edited before the page was reloaded. SharePoint always
 // held 'Action'; only this window's copy said undefined, and the word went
