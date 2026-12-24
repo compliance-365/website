@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.307.3',
+    date: '2026-12-24',
+    entries: [
+      'IS18 annual return readiness report: controls that are not yet fully in place are now called gaps, not departures. In IS18 a departure is something the accountable officer has approved after a risk assessment, so a new agency no longer sees every unfinished control listed as a departure. The report explains the difference.',
+      'The same report now says that the Queensland data breach notification line (IS18.5.4) comes from the Information Privacy Act, not from the IS18 policy, and that the control codes are Checkpoint\u2019s own references. It also says the percentages count Checkpoint\u2019s controls and are not how the Cyber Security Unit rates the return.',
+      'Only clients who hold IS18 see any change. No register or saved record is changed.'
+    ]
+  },
+  {
     version: '1.307.0',
     date: '2026-12-24',
     entries: [
