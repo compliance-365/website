@@ -2876,7 +2876,7 @@ window.SpStore = (function () {
       { name: 'AssessmentComplete', boolean: {} },
       { name: 'NotifiedRegulator', boolean: {} }, { name: 'NotifiedRegulatorDate', text: {} },
       { name: 'NotifiedIndividuals', boolean: {} }, { name: 'NotifiedIndividualsDate', text: {} },
-      { name: 'ClosedDate', text: {} }
+      { name: 'ClosedDate', text: {} }, { name: 'ContainedDate', text: {} }
     ],
     Audits: [
       { name: 'RefId', text: {} }, { name: 'Framework', text: {} }, { name: 'Scope', text: {} },
@@ -3576,7 +3576,9 @@ window.SpStore = (function () {
     /* Retirement: the disposal record (A.7.14). */
     Assets: ['Retirement', 'Scope'],
     /* Method and QuizLog: training formats and per-question effectiveness. */
-    Training: ['Method', 'QuizLog']
+    Training: ['Method', 'QuizLog'],
+    /* ContainedDate: when the incident was first contained (A.5.26). */
+    Incidents: ['ContainedDate']
   };
   /* Every column in every list's DEFS, not just COLUMN_RECONCILE's
      subset. The subset kept missing columns (PublicListed on Vendors was
@@ -4152,7 +4154,7 @@ window.SpStore = (function () {
       AssessmentComplete: !!n.assessmentComplete,
       NotifiedRegulator: !!n.notifiedRegulator, NotifiedRegulatorDate: n.notifiedRegulatorDate || '',
       NotifiedIndividuals: !!n.notifiedIndividuals, NotifiedIndividualsDate: n.notifiedIndividualsDate || '',
-      ClosedDate: n.closedDate || ''
+      ClosedDate: n.closedDate || '', ContainedDate: n.containedDate || ''
     };
   }
 
@@ -4352,7 +4354,7 @@ window.SpStore = (function () {
             assessmentComplete: !!f.AssessmentComplete,
             notifiedRegulator: !!f.NotifiedRegulator, notifiedRegulatorDate: f.NotifiedRegulatorDate || '',
             notifiedIndividuals: !!f.NotifiedIndividuals, notifiedIndividualsDate: f.NotifiedIndividualsDate || '',
-            closedDate: f.ClosedDate || ''
+            closedDate: f.ClosedDate || '', containedDate: f.ContainedDate || ''
           };
         }).sort(function (a, b) { return (b.detected || '').localeCompare(a.detected || ''); }),
         reviews: revItems.map(function (i) {

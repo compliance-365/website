@@ -666,7 +666,7 @@ function independentReviewResult(audits, today, cadenceDays) {
 }
 
 function incidentLessonsResult(incidents) {
-  const list = (incidents || []).filter(n => n);
+  const list = (incidents || []).filter(n => n && n.status !== 'Not an incident');
   const closed = list.filter(n => n.status === 'Closed');
   if (!closed.length) {
     return { result: 'manual', note: list.length ? list.length + ' incident(s) recorded, none closed out yet — this scores once at least one is.' : 'No incidents recorded in Checkpoint\'s incident register — nothing to review yet.' };
@@ -3084,7 +3084,7 @@ async function buildScheduledReviewPack(g, gAll, context, siteId, optional, toda
     posture: { score: typeof score === 'number' ? score : null, prev: typeof prevScore === 'number' ? prevScore : null, failing: null, failingTop: ((extra && extra.failingTop) || []).slice(0, 3) },
     actions: { open: open.length, overdue: overdue.length, closedSince: 0, overdueList: overdue.slice(0, 8).map(short), prior: [],
       stuck: extra && extra.lastHeld ? overdue.filter(a => a.due < extra.lastHeld).slice(0, 6).map(short) : [] },
-    incidents: { since: inc.slice(0, 8).map(n => ({ id: n.id, title: n.title, severity: n.severity, status: n.status, risks: n.risks })), count: inc.length, unlinked: inc.filter(n => !n.risks.length).length, open: incidents.filter(n => n.status !== 'Closed').length },
+    incidents: { since: inc.slice(0, 8).map(n => ({ id: n.id, title: n.title, severity: n.severity, status: n.status, risks: n.risks })), count: inc.length, unlinked: inc.filter(n => !n.risks.length).length, open: incidents.filter(n => n.status !== 'Closed' && n.status !== 'Not an incident').length },
     risks: { open: risks.length, aboveAppetite: null, aboveList: [], added: 0, changed: 0 },
     certification: { readiness: controls.length ? Math.round(controls.filter(c => c.Status === 'Implemented').length / controls.length * 100) : null, docsAwaiting: docs.filter(d => d.status && d.status !== 'Approved').length, nextAudit: '', certified: !!(extra && extra.certified) },
     people: { handovers: 0, retired: 0, vendorsAdded: 0, certsExpiring: vendors.filter(v => v.CertExpiryDate && v.CertExpiryDate >= today && v.CertExpiryDate <= soon).map(v => v.Title).slice(0, 6),
