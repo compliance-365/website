@@ -165,7 +165,22 @@ function showModal(opts) {
       var values = {};
       Object.keys(inputs).forEach(function (id) { values[id] = inputs[id].type === 'checkbox' ? (inputs[id].checked ? 'yes' : '') : inputs[id].type === 'file' ? ((inputs[id].files && inputs[id].files[0]) || null) : inputs[id].value.trim(); });
       var err = opts.validate ? opts.validate(values) : null;
-      if (err) { errorEl.textContent = err; errorEl.classList.add('show'); return; }
+      Object.keys(inputs).forEach(function (id) { inputs[id].removeAttribute('aria-invalid'); });
+      if (err) {
+        /* 1.306.0: a validator may return { field, message } to put the message beside that field and
+           focus it. A plain string stays at the bottom, but is always scrolled into view: in a tall dialog
+           it used to appear off screen, so Save looked like it did nothing. */
+        var msg = typeof err === 'object' ? err.message : err;
+        var bad = typeof err === 'object' && err.field ? inputs[err.field] : null;
+        if (bad) { bad.parentNode.appendChild(errorEl); bad.setAttribute('aria-invalid', 'true'); bad.setAttribute('aria-describedby', 'modalErr'); }
+        else if (errorEl.parentNode !== box) box.insertBefore(errorEl, btnRow);
+        errorEl.id = 'modalErr';
+        errorEl.textContent = msg; errorEl.classList.add('show');
+        if (bad) bad.focus();
+        if (errorEl.scrollIntoView) errorEl.scrollIntoView({ block: 'nearest' });
+        return;
+      }
+      errorEl.classList.remove('show');
       close(hasFields ? values : true);
     }
     function onKey(e) {
@@ -7489,7 +7504,7 @@ function showModal(opts) {
     var CHIP = { none: 'st-Notstarted', early: 'st-Open', building: 'st-Intreatment', close: 'st-Inprogress', clear: 'st-Implemented' };
     var tabs = '<div class="ar-tabs" role="tablist">' + fws.map(function (f) {
       var x = all[f];
-      return '<button type="button" role="tab" class="btn ' + (f === fw ? '' : 'ghost ') + 'sm" aria-selected="' + (f === fw ? 'true' : 'false') + '" data-action="App.setAuditReadyFw" data-id="' + esc(f) + '">' + esc(fwName(f)) + (x ? ' <span class="src" style="color:inherit;opacity:.8">' + (x.applicable && !x.noScore ? x.pct + '%' : '\u2014') + '</span>' : '') + '</button>';
+      return '<button type="button" role="tab" class="btn ' + (f === fw ? '' : 'ghost ') + 'sm" aria-selected="' + (f === fw ? 'true' : 'false') + '" data-action="App.setAuditReadyFw" data-id="' + esc(f) + '">' + esc(fwName(f)) + (x ? ' <span class="src" style="color:inherit">' + (x.applicable && !x.noScore ? x.pct + '%' : '\u2014') + '</span>' : '') + '</button>';
     }).join('') + '</div>';
     var ctlLine = r.implemented + ' of ' + r.applicable + ' applicable controls Implemented, ' + r.withEvidence + ' with evidence linked' + (r.draftEvidence ? ' (' + r.draftEvidence + ' to a draft nobody has approved)' : '');
     var head = '<div class="card ar-head" style="padding:16px 18px">' +
@@ -8427,8 +8442,21 @@ function showModal(opts) {
     var tile = function (value, label, sub, tone, action, id) {
       return '<button class="dh-tile" data-action="' + action + '"' + (id ? ' data-id="' + id + '"' : '') + '><b' + (tone ? ' style="color:' + tone + '"' : '') + '>' + value + '</b><span>' + esc(label) + '</span><span class="src">' + esc(sub) + '</span></button>';
     };
-    el.innerHTML =
-      tile(ready == null ? '—' : ready + '<small>%</small>', 'Ready for ' + (fw ? fwName(fw) : 'certification'), 'Controls Implemented', '', 'App.goSoaFw', fw || '') +
+    /* The lead card (1.306.0). The percentage is the same count the Audit ready? screen and the
+       Statement of Applicability use (applicable controls marked Implemented), so it is labelled as
+       that, never as a forecast of the audit. The next step is the first milestone on the road to
+       certification that is not done, so it follows the client's own plan and dates. */
+    var counts = null;
+    if (fw) { var rowsFw = frameworkAppRows(fw).filter(function (c) { return c.app; }); counts = { n: rowsFw.filter(function (c) { return c.st === 'Implemented'; }).length, of: rowsFw.length }; }
+    var nextStep = '';
+    try { var rd = certRoadData(today).road; if (rd && rd.next) nextStep = rd.next.label + (rd.next.state === 'late' ? ', late (was due ' + fmtDate(rd.next.date) + ')' : ', due ' + fmtDate(rd.next.date)); } catch (e1) { /* plan not loaded yet: no next step line */ }
+    var hero = '<div class="dh-tile dh-hero"><button class="dh-hero-main" data-action="App.goSoaFw" data-id="' + (fw || '') + '">' +
+      '<span class="dh-hero-k">' + (fw ? esc(fwName(fw)) + ' controls in place' : 'Controls in place') + '</span>' +
+      '<b>' + (ready == null ? '—' : ready + '<small>%</small>') + '</b>' +
+      '<span class="src">' + (counts ? counts.n + ' of ' + counts.of + ' applicable controls are marked Implemented. This is not a forecast of the audit result.' : 'Controls marked Implemented') + '</span></button>' +
+      (nextStep ? '<p class="dh-next"><span>Next</span> ' + esc(nextStep) + '</p>' : '') +
+      '<div class="dh-hero-b">' + (nextStep ? '<button class="btn sm" data-action="App.openBuild">Open the plan</button> ' : '') + '<button class="btn ghost sm" data-action="App.go" data-id="auditready">Audit ready?</button></div></div>';
+    el.innerHTML = hero +
       tile(health ? health.score + '<small>/100</small>' : '—', 'Security programme health', health && health.factors[0] ? health.factors[0].label : 'Nothing is overdue', health ? (health.band === 'good' ? 'var(--pass)' : health.band === 'watch' ? 'var(--warn)' : 'var(--fail)') : '', 'App.go', 'clauses') +
       tile(na ? L.daysBetweenDateStr(today, na.date) + '<small> days</small>' : '—', 'Next audit', na ? na.label + ', ' + fmtDate(na.date) : 'None booked', '', 'App.go', 'audits') +
       tile(String(mine), 'Waiting on you', mine ? 'In My tasks' : 'Nothing assigned to you', mine ? 'var(--warn)' : '', 'App.go', 'mytasks');
@@ -8822,20 +8850,24 @@ function showModal(opts) {
     if (!g) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.className = 'page-guide'; head.appendChild(el); }
     var guides = window.CheckpointLib.howTosFor(v);
-    var body = '<p><b>What this page is:</b> ' + esc(g.what) + '<br><b>What you do here:</b> ' + esc(g.you) +
+    var body = '<p><b>What you do here:</b> ' + esc(g.you) +
       (guides.length ? ' <span class="pg-howto"><b>How to:</b> ' + howToLinksHtml(guides) + '</span>' : '') + '</p>';
     var terms = g.terms.length ? '<details class="pg-terms"><summary>Words used on this page</summary><dl>' + g.terms.map(function (t) { return '<dt>' + esc(t.term) + '</dt><dd>' + esc(t.def) + '</dd>'; }).join('') + '</dl></details>' : '';
-    var folded = _guideSeenAtStart.indexOf(v) !== -1;
+    /* 1.306.0: every visit shows the one-line summary under the heading and keeps the rest (what you do
+       here, how-to, words used, the longer intro) behind "About this page", opened in a click. */
+    var folded = true;
     var keepOpen = el.querySelector('.pg-about[open]');
     el.classList.toggle('pg-folded', folded);
     /* Seen before: the intro paragraph under the heading folds into
        About this page too, so the page's content starts higher. */
     head.classList.toggle('vh-folded', folded);
     var intro = head.querySelector(':scope > p');
-    if (folded && intro) body = '<p>' + esc(intro.textContent.replace(/\s+/g, ' ').trim()) + '</p>' + body;
+    var introText = intro ? intro.textContent.replace(/\s+/g, ' ').trim() : '';
+    if (folded && introText && introText !== g.what) body = '<p>' + esc(introText) + '</p>' + body;
+    var lede = '<p class="pg-lede">' + esc(g.what) + '</p>';
     /* The terms toggle (or, folded, the About line) and the Next step
        bar share one row, so the help takes as little height as it can. */
-    el.innerHTML = folded ? '<div class="pg-foot"><details class="pg-about"' + (keepOpen ? ' open' : '') + '><summary>About this page</summary>' + body + terms + '</details></div>'
+    el.innerHTML = folded ? lede + '<div class="pg-foot"><details class="pg-about"' + (keepOpen ? ' open' : '') + '><summary>About this page</summary>' + body + terms + '</details></div>'
       : body + '<div class="pg-foot">' + terms + '</div>';
     markPageGuideSeen(v);
   }
@@ -26964,7 +26996,16 @@ function showModal(opts) {
           { id: 'date', label: 'Date determined', type: 'date', value: st.ismDeterminedDate || '' },
           { id: 'basis', label: 'Basis for the determination', type: 'textarea', value: st.ismDeterminationBasis || '' }
         ],
-        confirmText: 'Save'
+        confirmText: 'Save',
+        /* All blank clears the record, so a mistake can be undone. A partly filled one says what is missing. */
+        validate: function (x) {
+          var by = String(x.by || '').trim(), date = String(x.date || '').trim(), basis = String(x.basis || '').trim();
+          if (!by && !date && !basis) return null;
+          if (!by) return { field: 'by', message: 'Add who determined it, or clear all three boxes to remove the record.' };
+          if (!date) return { field: 'date', message: 'Add the date, or clear all three boxes to remove the record.' };
+          if (!basis) return { field: 'basis', message: 'Add the basis for the determination, or clear all three boxes to remove the record.' };
+          return null;
+        }
       });
       if (!v) return;
       var next = { ismDeterminedBy: String(v.by || '').trim().slice(0, 200), ismDeterminedDate: String(v.date || '').trim().slice(0, 10), ismDeterminationBasis: String(v.basis || '').trim().slice(0, 2000) };
@@ -26972,7 +27013,7 @@ function showModal(opts) {
       for (var k in next) { if (next[k] !== String(st[k] || '')) changed = true; }
       if (!changed) return;
       var before = [st.ismDeterminedBy, st.ismDeterminedDate].filter(Boolean).join(', ') || '(none)';
-      try { for (var k2 in next) await Store.setSetting(k2, next[k2]); } catch (e) { warn(e); toast('Could not save. Try again.'); return; }
+      try { for (var k2 in next) await Store.setSetting(k2, next[k2]); } catch (e) { warn(e); toast('Could not save. Nothing was changed. Try again.', 'error'); return; }
       audit('ISM determination recorded', 'Setting', 'ismDetermination', before, [next.ismDeterminedBy, next.ismDeterminedDate].filter(Boolean).join(', ') || '(none)');
       renderSoa();
       toast('Recorded');
@@ -30363,7 +30404,7 @@ function showModal(opts) {
           { id: 'note', label: 'Note', type: 'textarea', value: r.note || '' }
         ],
         confirmText: editing ? 'Save record' : 'Retire',
-        validate: function (x) { return !x.date ? 'Enter the date it was retired.' : (x.evidenceUrl && !isSafeUrl(x.evidenceUrl.trim()) ? 'The evidence link must start with https://' : null); }
+        validate: function (x) { return !x.date ? { field: 'date', message: 'Enter the date it was retired.' } : (x.evidenceUrl && !isSafeUrl(x.evidenceUrl.trim()) ? { field: 'evidenceUrl', message: 'The evidence link must start with https://' } : null); }
       });
       if (!v) return;
       busy(true);
@@ -33132,8 +33173,8 @@ function showModal(opts) {
           ],
           confirmText: 'Complete',
           validate: function (v) {
-            if (v.url && !isSafeUrl(v.url)) return 'The evidence link must start with https://';
-            if (!v.url && v.mark === 'implemented') return 'Add the evidence link to mark the controls Implemented, or choose “Partly in place”.';
+            if (v.url && !isSafeUrl(v.url)) return { field: 'url', message: 'The evidence link must start with https://' };
+            if (!v.url && v.mark === 'implemented') return { field: 'url', message: 'Add the evidence link to mark the controls Implemented, or choose “Partly in place”.' };
             return null;
           }
         });

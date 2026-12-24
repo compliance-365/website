@@ -23,9 +23,10 @@ test('the search box keeps a usable width and buttons stay on one line on wide s
 
 const app = readFileSync(new URL('../public/checkpoint/app.js', import.meta.url), 'utf8');
 
-test('page help folds to one line once seen in an earlier session', () => {
+test('page help is one line with the rest behind About this page (1.306.0; before, only after a first visit)', () => {
   assert.match(app, /var PAGE_GUIDE_SEEN_KEY = 'cpGuideSeen';/);
-  assert.match(app, /var folded = _guideSeenAtStart\.indexOf\(v\) !== -1;/, 'judged from the session start, so a first visit stays open');
+  assert.match(app, /var folded = true;/, 'every visit, a first one included, shows the one-line summary and folds the rest');
+  assert.match(app, /<p class="pg-lede">/);
   assert.match(app, /<summary>About this page<\/summary>/);
   assert.match(css, /\.next-step-bar\.in-guide\{margin:4px 0 0;flex:1 1 auto\}/, 'the Next step bar sits left, filling the row');
 });

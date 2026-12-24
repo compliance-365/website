@@ -125,8 +125,12 @@ describe('in the browser', { skip: skipReason || false }, () => {
     assert.ok(await page.evaluate(() => Object.keys(localStorage).some((k) => k.indexOf('cpWelcomeSeen') === 0)), 'remembered once seen');
     assert.equal(await page.locator('.nav-help').count(), 1, 'How this works brings it back');
     // Every page says what it is.
-    assert.match(await page.locator('#v-dash .page-guide').innerText(), /What this page is:[\s\S]*What you do here:/);
+    // 1.306.0: one line under the heading; what you do here is behind "About this page".
+    assert.match(await page.locator('#v-dash .pg-lede').innerText(), /The overview/);
+    await page.locator('#v-dash .pg-about > summary').click();
+    assert.match(await page.locator('#v-dash .page-guide').innerText(), /What you do here:/);
     await page.evaluate(() => window.App.go('soa'));
+    await page.locator('#v-soa .pg-about > summary').click();
     await page.locator('#v-soa .pg-terms summary').click();
     assert.match(await page.locator('#v-soa .pg-terms').innerText(), /Statement of Applicability[\s\S]*Annex A/);
     // Next for you, at the top of My tasks.
