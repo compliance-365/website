@@ -4914,11 +4914,14 @@ function showModal(opts) {
       var e8 = rows.filter(function (c) { return /^IS18\.4\.[1-8]$/.test(c.id); });
       var e8Impl = e8.filter(function (c) { return c.app && c.st === 'Implemented'; }).length;
       var openActions = function (c) { return S.actions.filter(function (a) { return a.control === c.id && a.status !== 'Done'; }).length; };
-      var now = new Date();
-      var due = new Date(now.getFullYear(), 8, 30);
-      if (now > due) due = new Date(now.getFullYear() + 1, 8, 30);
-      var days = Math.ceil((due - now) / 86400000);
-      var dueLabel = due.toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' });
+      /* Whole calendar days from today's date (the person's own time zone) to 30 September.
+         It used to compare clock times, which read one day short, and on 30 September itself
+         (the due date) it jumped straight to next year's return. */
+      var today = window.CheckpointLib.todayStr();
+      var dueYear = +today.slice(0, 4);
+      if (today > dueYear + '-09-30') dueYear += 1;
+      var days = window.CheckpointLib.daysBetweenDateStr(today, dueYear + '-09-30');
+      var dueLabel = new Date(dueYear, 8, 30).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' });
       var evCell = function (c) { return c.evidenceUrl ? 'Linked' : (c.st === 'Implemented' ? '<b style="color:#b91c1c">None</b>' : '—'); };
 
       var sections = [];
@@ -4963,7 +4966,7 @@ function showModal(opts) {
         fw: fw,
         title: 'IS18 annual return readiness',
         dashboard: {
-          intro: '<b>' + pct + '% of ' + app.length + ' applicable IS18 controls are implemented.</b> ' + (gaps.length + excluded.length) + ' gap' + (gaps.length + excluded.length === 1 ? '' : 's') + ' or exclusion' + (gaps.length + excluded.length === 1 ? '' : 's') + ' to review before the accountable officer endorses the return, and ' + unevidenced.length + ' implemented control' + (unevidenced.length === 1 ? '' : 's') + ' without linked evidence. The return is due ' + dueLabel + ' (' + days + ' day' + (days === 1 ? '' : 's') + ').',
+          intro: '<b>' + pct + '% of ' + app.length + ' applicable IS18 controls are implemented.</b> ' + (gaps.length + excluded.length) + ' gap' + (gaps.length + excluded.length === 1 ? '' : 's') + ' or exclusion' + (gaps.length + excluded.length === 1 ? '' : 's') + ' to review before the accountable officer endorses the return, and ' + unevidenced.length + ' implemented control' + (unevidenced.length === 1 ? '' : 's') + ' without linked evidence. The return is due ' + dueLabel + (days === 0 ? ' (today).' : ' (' + days + ' day' + (days === 1 ? '' : 's') + ').'),
           charts: [
             { figure: 1, title: 'Key metrics', caption: 'Snapshot as at this report’s date.', svg: RC.kpiStrip([
               { value: pct + '%', label: 'Controls implemented' },

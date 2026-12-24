@@ -32,8 +32,10 @@ if (!skipReason) {
 }
 after(async () => { if (browser) await browser.close(); if (server) server.close(); });
 
-async function build(ents) {
-  const page = await browser.newPage();
+async function build(ents, when) {
+  const ctx = await browser.newContext({ timezoneId: 'Australia/Brisbane' });
+  const page = await ctx.newPage();
+  if (when) await page.clock.setFixedTime(new Date(when));
   page.setDefaultTimeout(10000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -96,6 +98,26 @@ describe('IS18 annual return readiness report wording', { skip: skipReason || fa
     assert.equal(r.untouched, true);
     assert.deepEqual(errors, []);
     await page.close();
+  });
+  test('days to 30 September are whole Brisbane calendar days, and the due date itself still counts to this year', async () => {
+    const cases = [
+      ['2027-09-28T09:00:00+10:00', 2, '30 September 2027'],
+      ['2027-09-29T09:00:00+10:00', 1, '30 September 2027'],
+      ['2027-09-29T23:30:00+10:00', 1, '30 September 2027'],
+      ['2027-09-30T00:10:00+10:00', 0, '30 September 2027'],
+      ['2027-09-30T17:00:00+10:00', 0, '30 September 2027'],
+      ['2027-10-01T08:00:00+10:00', 365, '30 September 2028']
+    ];
+    for (const [when, days, label] of cases) {
+      const { page, errors, r } = await build({ iso27001: true, is18: true }, when);
+      const intro = r.rep.dashboard.intro;
+      assert.ok(intro.includes(label), when + ' ' + intro);
+      if (days === 0) assert.ok(intro.includes('(today)'), when + ' ' + intro);
+      else assert.ok(intro.includes('(' + days + ' day'), when + ' ' + intro);
+      assert.ok(r.rep.dashboard.charts[0].svg.includes('>' + days + '<'), when + ' kpi');
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
   });
   test('a tenant without IS18 gets an empty report and no error', async () => {
     const { page, errors, r } = await build({ iso27001: true });
