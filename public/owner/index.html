@@ -48,6 +48,18 @@ body.msp-mode .msp-only{display:block}
 .load-notice{margin:14px 30px 0;padding:10px 14px;border:1px solid var(--warn);border-radius:var(--r-xs);font-size:12.5px;color:var(--paper)}
 .load-notice[hidden]{display:none}
 .demo-badge{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--gold-light);border:1px solid var(--gold);border-radius:999px;padding:4px 10px}
+/* Wide tables (1.0.1): the shared stylesheet lets a table card spill past
+   its edge from 1400px up, which suits the client app but left the Delivery
+   and Module matrix tables hanging out of their cards here. The console's
+   tables scroll inside their card instead, and the views get more room. */
+#appShell .view{max-width:1680px}
+#ov-delivery .card:has(table),#ov-matrix .card:has(table){overflow-x:auto;min-width:0}
+#ov-delivery .card:has(table) thead th,#ov-matrix .card:has(table) thead th{position:static}
+#deliveryTable td:nth-last-child(2){min-width:230px}
+.console-foot{padding:10px 36px 36px;font-size:12px;color:var(--paper-faint)}
+.console-foot summary{cursor:pointer;display:inline-block}
+.console-foot ul{margin:10px 0 0;padding-left:18px;max-width:70ch;color:var(--paper-dim);line-height:1.6}
+.console-foot li b{color:var(--paper)}
 /* Phones (1.228.0): the header, the summary pills and the two-column
    dashboard were wider than the screen, so "Back to client console" sat
    off the right edge and every tab scrolled sideways. Wrap the header,
@@ -273,6 +285,7 @@ body.msp-mode .msp-only{display:block}
       </table>
     </div>
   </section>
+  <footer class="console-foot" id="consoleFoot"></footer>
 </div>
 
 <div class="overlay" id="overlay" data-action="OwnerApp.closeDrawer"></div>

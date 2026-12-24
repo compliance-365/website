@@ -170,6 +170,15 @@ function showModal(opts) {
 (function () {
   var CONFIG = window.CHECKPOINT_CONFIG;
   var ENTITLEMENT_STATE = null;
+  /* The console's own version, apart from the Checkpoint app's. Fixes and
+     polish move the last number; a real new feature moves the middle one.
+     Add the newest entry first and change CONSOLE_VERSION to match (a test
+     checks they agree). Shown at the foot of every page. */
+  var CONSOLE_VERSION = '1.1.0';
+  var CONSOLE_CHANGELOG = [
+    { v: '1.1.0', d: '2026-12-24', t: 'The console now has its own version number and this list of changes. Fixed the Readiness trend column on Client health (it was blank for every client). The Delivery and Module matrix tables now stay inside their cards and scroll sideways when they are wider than the screen. The Attention column on Delivery is wide enough to read. The dashboard list is now headed "Look at these first".' },
+    { v: '1.0.0', d: '2026-12-24', t: 'Everything up to this date: the client roster and Sync all, Needs attention, Delivery board, Module matrix, Client health, MSP mode and the sample-data demo.' }
+  ];
   /* Which console this is (lib ownerConsoleMode): 'full' for a partner
      activation, 'msp' for a managed service provider's. MSP mode shows
      the MSP's own clients and delivery, and none of Compliance365's
@@ -1295,7 +1304,7 @@ function showModal(opts) {
     }).join('') : '<p class="src">No posture scores synced yet.</p>';
     return '<div class="grid dash-2 cc-msp" id="ccClientHealth" style="margin-bottom:20px">' +
       '<div class="card cc-card"><h3>Client health</h3>' + bar + stageHtml + '</div>' +
-      '<div class="card cc-card"><h3>Lowest posture scores <span class="src">worst health first</span></h3>' + list + '</div>' +
+      '<div class="card cc-card"><h3>Look at these first <span class="src">worst health first, then lowest score</span></h3>' + list + '</div>' +
       '</div>';
   }
 
@@ -1419,7 +1428,10 @@ function showModal(opts) {
     });
   }
   /* Up to 26 synced points as a tiny line: Annex A % over time. */
-  function sparkline(hist, key) {
+  /* Progress sparkline for the Delivery board. Named apart from sparkline()
+     above: two functions with one name meant this one won everywhere, and the
+     Client health tab's Readiness trend column was blank for every client. */
+  function progressSparkline(hist, key) {
     var pts = (hist || []).filter(function (h) { return typeof h[key] === 'number'; });
     if (pts.length < 2) return '';
     var w = 80, h = 20;
@@ -1510,9 +1522,9 @@ function showModal(opts) {
           return '<tr data-client="' + esc(r.c._sp) + '">' +
             '<td class="id-t"><button class="lnk" data-action="OwnerApp.partnerOpenClientDrawer" data-id="' + esc(r.c._sp) + '" style="font-weight:700">' + esc(r.c.name) + '</button>' + (moved ? '<div class="src">moved ' + esc(fmtDate(moved)) + '</div>' : '') + '</td>' +
             '<td style="font-size:12.5px">' + esc(r.stage) + '</td>' +
-            '<td style="white-space:nowrap">' + (r.head ? pct(r.head.path) + sparkline(r.c.progressHistory, 'path') : pct(null)) + '</td>' +
+            '<td style="white-space:nowrap">' + (r.head ? pct(r.head.path) + progressSparkline(r.c.progressHistory, 'path') : pct(null)) + '</td>' +
             '<td>' + pct(r.head && r.head.clauses) + '</td>' +
-            '<td style="white-space:nowrap">' + pct(r.head && r.head.annexA) + sparkline(r.c.progressHistory, 'annexA') + '</td>' +
+            '<td style="white-space:nowrap">' + pct(r.head && r.head.annexA) + progressSparkline(r.c.progressHistory, 'annexA') + '</td>' +
             '<td style="font-size:12.5px">' + (plan ? 'Week ' + esc(String(plan.week)) + (plan.behind ? ', <span style="color:var(--warn)">' + esc(String(plan.behind)) + ' behind</span>' : ', on plan') + (plan.target && r.stage !== 'Certified' ? '<div class="src">' + (plan.atRisk ? '<span style="color:var(--fail)">Stage 1 target ' + esc(fmtDate(plan.target)) + ' at risk</span>' : 'Stage 1 target ' + esc(fmtDate(plan.target))) + '</div>' : plan.readyBy && r.stage !== 'Certified' ? '<div class="src">ready ' + esc(fmtDate(plan.readyBy)) + '</div>' : '') : '—') + '</td>' +
             '<td style="font-size:12.5px">' + ([b.stage1 ? 'S1 ' + esc(fmtDate(b.stage1)) : '', b.stage2 ? 'S2 ' + esc(fmtDate(b.stage2)) : ''].filter(Boolean).join('<br>') || '—') + '</td>' +
             '<td style="font-size:12.5px">' + internalAuditCell(r) + '</td>' +
@@ -1774,7 +1786,7 @@ function showModal(opts) {
       if (d.lastActivity) html += kv('Last activity in Checkpoint', esc(fmtDate(d.lastActivity)));
     }
     var hist = c.progressHistory || [];
-    if (hist.length > 1) html += kv('Trend', esc('Path ' + hist[0].path + '% → ' + hist[hist.length - 1].path + '% since ' + fmtDate(hist[0].d)) + sparkline(hist, 'path'));
+    if (hist.length > 1) html += kv('Trend', esc('Path ' + hist[0].path + '% → ' + hist[hist.length - 1].path + '% since ' + fmtDate(hist[0].d)) + progressSparkline(hist, 'path'));
     html += kv('Documents', esc(p.docs.approved + ' approved of ' + p.docs.generated + ' generated'));
     html += kv('Assets', esc(p.registers.assets + (p.registers.assetsNoOwner ? ', ' + p.registers.assetsNoOwner + ' without an owner' : '')));
     html += kv('Open risks', esc(String(p.registers.openRisks)));
@@ -2797,6 +2809,13 @@ function showModal(opts) {
     return out;
   }
 
+  /* Foot of every page: the console's version and what changed. */
+  function renderConsoleFoot() {
+    var el = document.getElementById('consoleFoot');
+    if (!el) return;
+    el.innerHTML = '<details><summary>' + (isMsp() ? 'MSP' : 'Owner') + ' console version ' + esc(CONSOLE_VERSION) + ' · Checkpoint app ' + esc(window.CHECKPOINT_VERSION || '—') + ' · what changed</summary><ul>' +
+      CONSOLE_CHANGELOG.map(function (c) { return '<li><b>' + esc(c.v) + '</b> (' + esc(fmtDateY(c.d)) + '): ' + esc(c.t) + '</li>'; }).join('') + '</ul></details>';
+  }
   /* ================= bootstrap ================= */
   /* Shows or hides what only Compliance365's own console has. Elements
      marked data-full-only in index.html are hidden by CSS in MSP mode. */
@@ -2806,6 +2825,7 @@ function showModal(opts) {
     if (label) label.textContent = isMsp() ? 'MSP Console' : 'Owner Console';
     var badge = document.getElementById('demoBadge');
     if (badge) badge.hidden = !DEMO;
+    renderConsoleFoot();
     document.title = (isMsp() ? 'Checkpoint MSP Console' : 'Checkpoint Owner Console') + (DEMO ? ' (sample data)' : '') + ' — Compliance365';
     /* A tab hidden in this mode must not stay selected. */
     var on = document.querySelector('.owner-tab.on');
