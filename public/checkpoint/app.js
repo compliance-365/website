@@ -1854,7 +1854,9 @@ function showModal(opts) {
         { key: 'Likelihood', aliases: ['L', 'Inherent likelihood'], required: true, validate: scale1to5('Likelihood') },
         { key: 'Impact', aliases: ['I', 'Inherent impact'], required: true, validate: scale1to5('Impact') },
         { key: 'Owner', aliases: ['Risk owner'] },
-        { key: 'Treatment', aliases: ['Treat'], validate: oneOf('Treatment', RISK_TREATMENTS.concat(LEGACY_TREATMENT_TERMS)) }
+        { key: 'Treatment', aliases: ['Treat'], validate: oneOf('Treatment', RISK_TREATMENTS.concat(LEGACY_TREATMENT_TERMS)) },
+        /* 1.308.2: optional. A file without it imports as before. */
+        { key: 'CIA', aliases: ['Threatens', 'C/I/A'] }
       ],
       maxId: function () { return regMax(S.risks, 'R-'); },
       /* Mirrors addManualRisk() exactly, minus the DOM: same ID scheme,
@@ -1869,7 +1871,7 @@ function showModal(opts) {
           src: 'CSV import',
           L: parseInt(rec.Likelihood, 10),
           I: parseInt(rec.Impact, 10),
-          controls: [], owner: rec.Owner || 'Unassigned', status: 'Open',
+          controls: [], cia: normaliseCia(rec.CIA), owner: rec.Owner || 'Unassigned', status: 'Open',
           treat: normalizeTreatment(rec.Treatment), actions: []
         };
         await Store.addRisk(r);
@@ -24527,6 +24529,18 @@ function showModal(opts) {
     addManualRisk: async function () {
       var title = document.getElementById('nrTitle').value.trim();
       if (!title) { toast('Enter a risk statement first'); return; }
+      /* 1.308.2: a risk with no confidentiality / integrity /
+         availability ticked shows a dash in the register, and ISO 27001
+         6.1.2 c) 1) expects it. Ask once, per risk statement; a second
+         press saves it as it is. */
+      if (!['C', 'I', 'A'].some(function (k) { var el = document.getElementById('nrCia' + k); return el && el.checked; }) && window._nrCiaAsked !== title) {
+        window._nrCiaAsked = title;
+        var ciaErr = document.getElementById('nrPlanError');
+        var ciaMsg = 'Tick which of confidentiality, integrity or availability this risk threatens. Press Add risk again to save it without.';
+        if (ciaErr) ciaErr.textContent = ciaMsg;
+        toast(esc(ciaMsg));
+        return;
+      }
       /* 1.221.0: the form always produces a treatment plan. Treat,
          Transfer and Terminate need an action; Tolerate goes on to the
          owner's acceptance once the risk is saved (see the end). */
@@ -26289,7 +26303,7 @@ function showModal(opts) {
       var rid = nextRegId(S.risks, 'R-');
       var owner = a.owner && a.owner !== 'Unassigned' ? a.owner : ((Graph.getAccount() && Graph.getAccount().name) || 'Practitioner');
       var iaControl = e.scope === 'society' || e.scope === 'environment' ? 'AI.5.5' : 'AI.5.4';
-      var r = { id: rid, title: a.name + ': ' + (area ? area.label.toLowerCase() : 'AI impact') + (e.party ? ' for ' + e.party : ''), cat: 'AI Governance', cia: [], src: 'AI impact assessment',
+      var r = { id: rid, title: a.name + ': ' + (area ? area.label.toLowerCase() : 'AI impact') + (e.party ? ' for ' + e.party : ''), cat: 'AI Governance', cia: L.aiImpactAreaCia(e.area), src: 'AI impact assessment',
         L: Number(e.L) || 3, I: Number(e.I) || 3, controls: [iaControl, 'AI.5.2'],
         owner: owner, status: 'Open', treat: 'Treat', actions: [], threat: '', vulnerability: '', consequence: e.harm || '', type: 'Threat' };
       if (e.rL && e.rI) { r.resL = Number(e.rL); r.resI = Number(e.rI); }
