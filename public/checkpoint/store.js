@@ -184,7 +184,7 @@ window.FRAMEWORKS = {
   privacyact: {
     id: "privacyact", name: "Privacy Act (APPs)", tag: "AU Privacy",
     edition: "Privacy Act 1988 and the APPs, as amended in 2024",
-    blurb: "Privacy Act 1988 (Cth) — the 13 Australian Privacy Principles broken into their operative requirements, plus the Notifiable Data Breaches duties, as amended in 2024. Mapped to ISO 27001 so the ISMS evidences APP 11, and scored live where Microsoft 365 can show it.",
+    blurb: "Privacy Act 1988 (Cth) — the 13 Australian Privacy Principles broken into their operative requirements, plus the Notifiable Data Breaches duties, as amended in 2024. Mapped to ISO 27001 so the ISMS evidences APP 11, and shows a live scan signal beside the few requirements Microsoft 365 can speak to (it does not score them).",
     /* Full control set ships as an encrypted content pack (checkpoint-content/privacyact.json -> dist/checkpoint/packs/) -- merged in at runtime by mergeLicensedPacks() in app.js once a verified activation licenses this module. Empty here for the same reason as every other premium framework. */
     controls: []
   },
@@ -1053,6 +1053,9 @@ window.DEFAULT_SETTINGS = {
      (window.DISP_ISM_CONTROLS) is added to the DISP/IRAP register and shown
      on the SoA alongside the DISP membership controls. */
   dispIrapIsm: 'off',
+  ismDeterminedBy: '',
+  ismDeterminedDate: '',
+  ismDeterminationBasis: '',
   /* SOC 2 optional Trust Services categories in this client's report
      scope, comma-separated from A (Availability), C (Confidentiality),
      PI (Processing Integrity) and P (Privacy). Security (the Common
@@ -1236,6 +1239,7 @@ window.DEFAULT_SETTINGS = {
   orgClimateRelevant: '',
   orgClimatePartyReqs: '',
   orgPiiRole: '',
+  orgPrivacyActApplies: '',
   /* Comma-separated ids into window.TECH_STACK_OPTIONS (templates.js) —
      which of a short, self-declared list of technology categories this
      tenant actually runs. Drives the "relevant to you" sort in the
@@ -3756,7 +3760,13 @@ window.SpStore = (function () {
     if (onStatus) onStatus('Setting up default risk appetite & features…');
     var DEFAULT_SETTINGS = window.DEFAULT_SETTINGS;
     for (var key in DEFAULT_SETTINGS) {
-      var id = await addItem('Settings', { Title: key, SettingKey: key, SettingValue: DEFAULT_SETTINGS[key] });
+      /* A brand-new client starts with SOC 2 scoped to Security only and adds
+         Availability, Confidentiality, Processing Integrity or Privacy as they
+         take them on. 'none' rather than an empty value, because SharePoint
+         hands an empty text value back as missing and a missing value means
+         "all four" (what clients set up before this change keep). */
+      var seedValue = key === 'soc2Categories' ? 'none' : DEFAULT_SETTINGS[key];
+      var id = await addItem('Settings', { Title: key, SettingKey: key, SettingValue: seedValue });
       settingsRowId[key] = id;
     }
   }

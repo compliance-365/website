@@ -188,8 +188,10 @@ async function wireWindow(page, T, name, realScan) {
    clicking, so their first clicks land before their data has loaded. */
 export async function openRobotWindows(browser, baseUrl, opts) {
   opts = opts || {};
-  const T = fakeTenant({ realClock: true });
-  T.drive = fakeDrive();
+  /* opts.tenant: open more windows, perhaps on another build of
+     Checkpoint, on a tenant an earlier call already filled. */
+  const T = opts.tenant || fakeTenant({ realClock: true });
+  if (!T.drive) T.drive = fakeDrive();
   const names = ['Ekin', 'Agent browser', 'Cem'].slice(0, opts.count || 3);
   const pages = [];
   for (const name of names) {

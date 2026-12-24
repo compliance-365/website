@@ -54,6 +54,11 @@ describe('Outside view in the browser', { skip: skipReason || false }, () => {
     assert.match(text, /expires in 11 days/);
     assert.match(text, /northwlnd\.example\.com\.au/);
     assert.match(text, /staging\.northwind/);
+    // 1.307.0: Azure group and old DNS records
+    assert.match(text, /Azure: Northwind production/);
+    assert.match(text, /remote desktop \(3389\)/);
+    assert.match(text, /northwind-portal\.azurewebsites\.net/);
+    assert.match(text, /ISO 27001 A\.8\.20/);
     assert.match(text, /not a test of your defences|Nothing is logged in to/i);
     const before = await page.evaluate(() => window.App && document.querySelectorAll('[data-action="App.outsideViewRaise"]').length);
     assert.ok(before >= 4, 'findings can be raised: ' + before);
@@ -86,6 +91,13 @@ describe('Outside view in the browser', { skip: skipReason || false }, () => {
     await page.evaluate(() => window.App.toggleEntitlement('outsideview'));
     await page.waitForFunction(() => document.querySelector('.nav-item[data-v="outsideview"]').style.display === 'none');
     assert.equal(await shown(), false);
+    // Typing the screen in still says why it is empty, offers no Check now, and running it does nothing.
+    await page.evaluate(() => window.App.go('outsideview'));
+    assert.match(await page.textContent('#ovHead'), /add-on that is not switched on/);
+    assert.equal(await page.$('[data-action="App.outsideViewRun"]'), null);
+    await page.evaluate(() => window.App.outsideViewRun());
+    assert.equal((await page.textContent('#ovBody')).trim(), '');
+    assert.doesNotMatch(await page.textContent('#ovHead'), /Last checked/);
     // The Frameworks page does not list it either (demo still lists it as a toggle, so check the real-tenant rule in the code).
     assert.deepEqual(errors, []);
     await page.close();

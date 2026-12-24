@@ -223,8 +223,9 @@ jobs:
           git worktree add --detach "$live" "$sha"
           # Today's exchange rates, the premium content and its keys, as above.
           cp public/checkpoint/fx-rates.json "$live/public/checkpoint/fx-rates.json"
-          ln -s "$GITHUB_WORKSPACE/checkpoint-content" "$live/checkpoint-content"
           if [ -f tools/module-keys.json ]; then cp tools/module-keys.json "$live/tools/module-keys.json"; fi
+          # Leaves out only a module added after the live version (it has no key there yet).
+          node scripts/content-for-live.mjs checkpoint-content "$live" tools/module-keys.json
           (cd "$live" && npm ci --include=dev && npm run build)
           echo "Live Checkpoint $(cat "$live/public/checkpoint/VERSION") built from $sha"
           echo "dir=$live/dist" >> "$GITHUB_OUTPUT"

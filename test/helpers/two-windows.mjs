@@ -19,9 +19,9 @@ import { fileURLToPath } from 'node:url';
 const PUBLIC_DIR = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json' };
 
-export async function startStaticServer() {
+export async function startStaticServer(dir) {
   const server = createServer(async (req, res) => {
-    const root = resolve(PUBLIC_DIR);
+    const root = resolve(dir || PUBLIC_DIR);
     const filePath = resolve(root, '.' + decodeURIComponent(req.url.split('?')[0]));
     if (!filePath.startsWith(root + sep)) { res.writeHead(403); res.end(); return; }
     const st = await stat(filePath).catch(() => null);

@@ -112,8 +112,8 @@ describe('evidenceFreshness', () => {
     assert.equal(f.noEvidence, 4);
   });
   test('summary line', () => {
-    assert.equal(f.line, '5 controls in place. 1 checked in the last 30 days, 1 not checked for over 90 days, 1 never checked. Your re-check interval is 90 days: 2 due now, 1 more in the next 30 days.');
-    assert.equal(Lib.evidenceFreshness([], TODAY).line, 'No controls in place yet, so nothing to keep fresh.');
+    assert.equal(f.line, '5 controls Implemented. 1 checked in the last 30 days, 1 not checked for over 90 days, 1 never checked. Your re-check interval is 90 days: 2 due now, 1 more in the next 30 days.');
+    assert.equal(Lib.evidenceFreshness([], TODAY).line, 'No controls Implemented yet, so nothing to keep fresh.');
   });
 });
 

@@ -12,6 +12,64 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.307.1',
+    date: '2026-12-24',
+    entries: [
+      'Sixteen screens still opened with a paragraph of three to seven lines (Board view, Cross-framework mapping, Financial risk analysis, AI systems, Threat intel, Outside view, Frameworks, Auditor guide, Shared evidence, Privacy registers, Security questionnaires, Audit log, Self-test, Trust Center, Auditor pack and AI tools). Each now has one line under its heading, with the rest behind "About this page". A warning or limit stays on the page itself, for example that the financial figures are an estimate, that publishing the Trust Center is your decision, and that the Outside view never means "secure" when it finds nothing. A test now checks every screen in the menu.',
+      'Outside view now says clearly when the add-on is not switched on for your organisation, instead of showing a Check now button that did nothing.',
+      'ISM: Record who determined the controls. A partly filled record now names every box that is missing, not only the first.',
+      'Actions register: on a 1280px laptop screen the table no longer scrolls sideways, a full name such as "Matt Nicholas" reads in the Owner box, and the Complete button is on screen. Priority sits under the type, and the evidence link and Complete share one column. A completed or closed action now has a Reopen button (it saves exactly as changing the status in Edit does, and nothing is deleted).',
+    ],
+  },
+  {
+    version: '1.307.0',
+    date: '2026-12-24',
+    entries: [
+      'Outside view now also reads your Azure subscriptions, using the same read-only Azure connection as the Posture scan (no new permission). It flags network rules that let the internet reach remote-access, database or file-sharing ports, SQL servers open to every address, storage accounts that allow public files, web apps that still accept plain HTTP, key vaults open to any network, and lists your public IP addresses so you can confirm each one is needed.',
+      'Outside view also checks for old DNS records: a subdomain that still points at a cloud service that has been deleted, which someone else could claim.',
+      'Anything Outside view cannot read shows as "Not checked", never as fine. Each finding names its ISO 27001 control and can be raised as an action. If Azure is not connected, Outside view says so and skips it.',
+      'The Azure checks follow Microsoft\u2019s published examples but have not yet been run against a real Azure subscription. Treat their first results as unconfirmed.',
+    ],
+  },
+  {
+    version: '1.306.0',
+    date: '2026-12-24',
+    entries: [
+      'Dashboard: the first card is now one larger card. It shows the share of applicable controls marked Implemented (the same count as the Statement of Applicability and the Audit ready? screen), says plainly that it is not a forecast of the audit, names the next milestone on your own plan with its date, and has buttons for the plan and for Audit ready?. The other three numbers sit beside it.',
+      'Every screen now shows one line under its heading saying what the page is. What you do here, the how-to guides, the words used and the longer introduction are behind "About this page", one click away. Before, a first visit showed a boxed paragraph before any content.',
+      'Actions register: on a normal laptop screen the Owner box and the Status list were squeezed to empty boxes, so you could not see who owned an action or its status without clicking. They now show their text and the table fits its card.',
+      'Dialogs: when a box in a dialog needs fixing (for example an evidence link that does not start with https://), the message now sits beside that box, the box is marked, and the message scrolls into view. Before, it could appear below the edge of the window, so Save looked like it did nothing.',
+      'ISM: Record who determined the controls. Clearing all three boxes now saves, so a mistake can be undone. A partly filled record says which box is missing. If saving fails, the message now says nothing was changed.',
+      'Audit ready?: the percentage on the selected framework tab is easier to read.',
+    ],
+  },
+  {
+    version: '1.305.0',
+    date: '2026-12-23',
+    entries: [
+      'The short "What this page is" help under each heading now puts each part on its own line, so it reads as three short lines instead of one run-on paragraph.',
+      'On Start here and in the Guided build, the "Top management decides" tag is now a small tag beside the item instead of a long empty outline stretched across the row.',
+    ],
+  },
+  {
+    version: '1.304.0',
+    date: '2026-12-23',
+    entries: [
+      'New screen, Audit ready?, under Audits & reviews. For each framework you hold it shows what the audit, assessment or review ends in, what it will ask for, what is done, what is missing and who has the work. ISO standards lead to a certificate, SOC 2 to an auditor\u2019s report, Essential Eight, DISP and IRAP to an assessment with no pass mark, and CPS 234 and the Privacy Act to a regulator\u2019s review.',
+      'It reads the same records as the Statement of Applicability and the certification checks, so its numbers match theirs. It never says you are ready while anything an assessor would stop on is open, and it says plainly that it cannot judge whether your evidence would satisfy the auditor. Evidence that is a draft nobody has approved does not count as evidence.',
+      'Road to certification: when steps show as late because the plan started long ago, "Re-plan from today" dates the remaining steps from today. It never moves your set-up date, a booked audit or the calendar, a Stage 1 target that has already passed is cleared, and the change is recorded in the audit log.',
+      'The "Next step" bar is now one short line on most screens; click it to open it. Start here and the Dashboard still show the next step in full.',
+      'Generating a policy now tells you first how many controls it will link the draft to and move to In progress, and asks you to confirm. What it does is unchanged.',
+      'Privacy Act: a new question in the scope and context questions asks whether the Act is likely to apply to you, using the OAIC\u2019s published tests. It is a screening question, not legal advice, it suggests getting advice when the answer is unclear, and it never switches anything off. The answer shows as a banner on the Privacy Act register.',
+      'SOC 2: new clients start with Security only and tick Availability, Confidentiality, Processing Integrity and Privacy in Settings when those are in their report. Existing clients keep their choice. Unticking every optional category is now remembered.',
+      'Easier to read and use: the top bar keeps the client name on tablets, and small labels and charts are easier to read on the dark theme.',
+      'DISP / IRAP: record who determined which ISM controls apply, when and why. The system security plan and assessor pack now show that record, the reason for each control determined not applicable, and the residual risks the authorising officer accepted, flagging any whose rating has changed since.',
+      'IS18 and Right Fit For Risk now have documents to generate: five for IS18 and four for RFFR, offered only to organisations that hold that scheme. Each links to the controls it supports.',
+      'One word for one idea: a control with the status Implemented is now called "Implemented" everywhere on the Dashboard and in the registers, instead of sometimes "in place". The public Trust Center keeps its own wording. Stored statuses and exports are unchanged.',
+      'Scan suggestions: when every check behind a suggestion passed, Checkpoint no longer offers to move that control backwards. This now covers every framework, and ISO 27001 controls that mix full and partial checks, such as A.5.15 and A.8.7. A check that says Review or Fail still raises it.',
+    ],
+  },
+  {
     version: '1.303.1',
     date: '2026-12-24',
     entries: [
