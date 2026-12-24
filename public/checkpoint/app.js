@@ -20432,14 +20432,16 @@ function showModal(opts) {
     dns: [{ domain: 'northwind.example.com.au', spf: ['v=spf1 include:spf.protection.outlook.com ~all'], dmarc: ['v=DMARC1; p=none; rua=mailto:dmarc@northwind.example.com.au'], selector1: true, selector2: true }],
     sites: { 'northwind.example.com.au': { requestedHost: 'northwind.example.com.au', host: 'www.northwind.example.com.au', https: { reachable: true, authorized: true, protocol: 'TLSv1.3', daysLeft: 11, issuer: 'Example CA', validTo: '2026-12-12T00:00:00.000Z', keyType: 'RSA', keyBits: 2048 }, httpRedirect: { reachable: true, toHttps: true }, hsts: { present: false } } },
     lookalikes: { 'northwind.example.com.au': { tried: 60, rows: [{ domain: 'northwlnd.example.com.au', exists: true, hasMx: true }, { domain: 'northwind.example.net.au', exists: true, hasMx: false }] } },
-    subdomains: { 'northwind.example.com.au': ['staging.northwind.example.com.au', 'vpn.northwind.example.com.au', 'old-portal.northwind.example.com.au'] }
+    subdomains: { 'northwind.example.com.au': ['staging.northwind.example.com.au', 'vpn.northwind.example.com.au', 'old-portal.northwind.example.com.au'] },
+    dangling: { 'northwind.example.com.au': { checked: 3, rows: [{ name: 'old-portal.northwind.example.com.au', target: 'northwind-portal.azurewebsites.net', gone: true }] } },
+    azure: [{ name: 'Northwind production', ports: ['nsg-app: remote desktop (3389) by rule allow-rdp-any'], ips: [{ name: 'pip-gateway', ip: '203.0.113.20', used: true }, { name: 'pip-old-test', ip: '203.0.113.44', used: false }], storage: ['northwindexports'], sql: [{ name: 'northwind-sql', state: 'azure' }], kv: [{ name: 'northwind-kv', state: 'open' }], web: { total: 2, http: ['northwind-intranet'] } }]
   };
 
   function ovFindings(st) {
     var run = st.last;
     if (!run) return [];
     var L = window.CheckpointLib;
-    return L.outsideViewFindings({ domains: run.domains, email: L.outsideEmailFindings(run.dns || []), sites: run.sites, lookalikes: run.lookalikes, subdomains: run.subdomains }, st.known);
+    return L.outsideViewFindings({ domains: run.domains, email: L.outsideEmailFindings(run.dns || []), sites: run.sites, lookalikes: run.lookalikes, subdomains: run.subdomains, dangling: run.dangling, azure: run.azure, azureNote: run.azureNote }, st.known);
   }
 
   async function ovDoh(name, type) {
@@ -20481,7 +20483,7 @@ function showModal(opts) {
     var info = null;
     try { info = await Graph.tenantInfo(); } catch (e) { info = null; }
     var pick = L.outsideViewDomains((info && info.verifiedDomains) || []);
-    var run = { at: new Date().toISOString(), domains: pick.domains, skipped: pick.skipped, dns: [], sites: {}, lookalikes: {}, subdomains: {} };
+    var run = { at: new Date().toISOString(), domains: pick.domains, skipped: pick.skipped, dns: [], sites: {}, lookalikes: {}, subdomains: {}, dangling: {}, azure: [] };
     function progress(t) { var el = document.getElementById('ovStatus'); if (el) el.textContent = t; }
     for (var i = 0; i < pick.domains.length; i++) {
       var d = pick.domains[i], tag = d + ' (' + (i + 1) + ' of ' + pick.domains.length + '): ';
@@ -20503,7 +20505,29 @@ function showModal(opts) {
       progress(tag + 'public subdomains');
       var names = await ovSubdomains(d);
       run.subdomains[d] = names === null ? null : names.slice(0, 150);
+      /* 1.307.0: old DNS records. Names with a CNAME whose target no longer exists. */
+      if (names === null) { run.dangling[d] = null; }
+      else {
+        progress(tag + 'old DNS records');
+        var dn = run.subdomains[d].slice(0, 80);
+        var dr = await ovPool(dn, 6, async function (n) {
+          var c = ovTxt(await ovDoh(n, 'CNAME'), 5);
+          if (!c || !c.length) return null;
+          var target = String(c[0]).replace(/\.$/, '').toLowerCase();
+          var t = await ovDoh(target, 'A');
+          return { name: n, target: target, gone: t ? t.status === 3 : null };
+        });
+        run.dangling[d] = { checked: dn.length, rows: dr.filter(function (x) { return x && x.gone === true; }) };
+      }
     }
+    /* 1.307.0: Azure, with the scanning person's own Reader role. Same connection as the posture scan. */
+    if (S.settings && S.settings.azureConnected === 'true') {
+      progress('Azure resources');
+      var az = null;
+      try { az = await Graph.azureExposure(); } catch (e) { az = null; }
+      if (az) run.azure = az.map(function (raw) { return L.outsideAzureDigest(raw); });
+      else run.azure = [{ name: 'Azure', ports: null, ips: null, storage: null, sql: null, web: null, kv: null }];
+    } else run.azureNote = 'not-connected';
     return run;
   }
 
@@ -20533,7 +20557,7 @@ function showModal(opts) {
       var rows = groups[g].slice().sort(function (a, b) { return order[a.status] - order[b.status]; }).map(function (f) {
         var act = ovRaised(st, f);
         var names = (f.names || []).map(function (n) {
-          return '<li><code>' + esc(n.name) + '</code>' + (n.mail ? ' <span class="src">can receive email</span>' : '') + (READONLY ? '' : ' <button class="lnk" data-action="App.outsideViewKnown" data-id="' + esc(f.area + '|' + n.name) + '">Mark as known</button>') + '</li>';
+          return '<li><code>' + esc(n.name) + '</code>' + (n.mail ? ' <span class="src">can receive email</span>' : '') + (READONLY ? '' : ' <button class="lnk" data-action="App.outsideViewKnown" data-id="' + esc(f.area + '|' + (n.key || n.name)) + '">Mark as known</button>') + '</li>';
         }).join('');
         return '<tr><td style="white-space:nowrap;vertical-align:top"><b style="color:' + OV_STATUS_COLOUR[f.status] + '">' + OV_STATUS_LABEL[f.status] + '</b></td>' +
           '<td><b>' + esc(f.label) + '</b> <span class="src">' + esc(f.control ? 'ISO 27001 ' + f.control : '') + '</span><div>' + esc(f.headline) + '</div>' +
@@ -20545,7 +20569,7 @@ function showModal(opts) {
       }).join('');
       return '<div class="card" style="padding:0 10px;margin-bottom:14px"><h3 style="margin:14px 4px 6px">' + esc(g) + '</h3><table><tbody>' + rows + '</tbody></table></div>';
     }).join('') +
-      '<p class="src">Public information only: DNS records, the website\u2019s certificate, and public certificate records. Nothing is logged in to, probed or tested. It does not replace an independent penetration test. Staff emails in known breaches and services open to the internet are not checked yet.</p>';
+      '<p class="src">Public information only: DNS records, the website\u2019s certificate, and public certificate records. Nothing is logged in to, probed or tested. It does not replace an independent penetration test. Azure is read with the Reader access of the person who runs the check. Staff emails in known breaches and services running outside Microsoft 365 and Azure are not checked yet.</p>';
   }
 
   /* Raises (or finds) the action for one finding; never a second one. */

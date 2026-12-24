@@ -197,6 +197,47 @@ window.Graph = (function () {
     if (!msalApp || !account || !CONFIG.scopesAzure) return null;
     try { return (await msalApp.acquireTokenSilent({ scopes: CONFIG.scopesAzure, account: account })).accessToken; } catch (e) { return null; }
   }
+
+  /* 1.307.0. Read-only Azure reads for Outside view, with the signed-in person's own Azure
+     role (Reader is enough; the same connection the posture scan uses). One value list per
+     resource type and subscription, null where that read failed on its own. Follows nextLink
+     (at most 10 pages). Returns null when Azure has no sign-in available. */
+  async function azureExposure() {
+    var tok = await azureTokenSilent();
+    if (!tok) return null;
+    async function all(path) {
+      var url = 'https://management.azure.com' + path, out = [], pages = 0;
+      while (url && pages++ < 10) {
+        var res = await fetch(url, { headers: { Authorization: 'Bearer ' + tok } });
+        if (!res.ok) { var err = new Error('Azure ' + res.status); err.status = res.status; throw err; }
+        var j = await res.json();
+        out = out.concat(j.value || []);
+        url = j.nextLink || '';
+      }
+      return out;
+    }
+    async function tryAll(path) { try { return await all(path); } catch (e) { return null; } }
+    var subs = (await all('/subscriptions?api-version=2022-12-01')).filter(function (x) { return x.state === 'Enabled'; }).slice(0, 20);
+    return Promise.all(subs.map(async function (sub) {
+      var base = '/subscriptions/' + sub.subscriptionId + '/providers/';
+      var r = await Promise.all([
+        tryAll(base + 'Microsoft.Network/publicIPAddresses?api-version=2023-09-01'),
+        tryAll(base + 'Microsoft.Network/networkSecurityGroups?api-version=2023-09-01'),
+        tryAll(base + 'Microsoft.Storage/storageAccounts?api-version=2023-05-01'),
+        tryAll(base + 'Microsoft.Sql/servers?api-version=2021-11-01'),
+        tryAll(base + 'Microsoft.Web/sites?api-version=2023-12-01'),
+        tryAll(base + 'Microsoft.KeyVault/vaults?api-version=2023-07-01')
+      ]);
+      var sql = null;
+      if (r[3]) {
+        sql = await Promise.all(r[3].slice(0, 25).map(async function (sv) {
+          var rules = await tryAll(sv.id + '/firewallRules?api-version=2021-11-01');
+          return { name: sv.name, publicNetworkAccess: sv.properties && sv.properties.publicNetworkAccess, rules: rules };
+        }));
+      }
+      return { name: sub.displayName || sub.subscriptionId, publicIps: r[0], nsgs: r[1], storage: r[2], sql: sql, web: r[4], kv: r[5] };
+    }));
+  }
   /* One-click monitor setup (1.207.0). Permissions used only while a
      Global Administrator sets the monitor up, asked for in a pop-up at
      that moment and never part of everyday sign-in: AppRoleAssignment.
@@ -3101,7 +3142,7 @@ window.Graph = (function () {
     init: init, signIn: signIn, signOut: signOut, getAccount: getAccount, takeGraphFailures: takeGraphFailures,
     rememberLogin: rememberLogin, redirectError: redirectError,
     freshCapabilities: freshCapabilities, capabilitiesRefreshing: capabilitiesRefreshing,
-    g: g, gAll: gAll, runPostureChecks: runPostureChecks, connectAzure: connectAzure, monitorSetupGraphToken: monitorSetupGraphToken, azureTokenForSetup: azureTokenForSetup, armRequest: armRequest, graphWithToken: graphWithToken, tenantName: tenantName, tenantInfo: tenantInfo,
+    g: g, gAll: gAll, runPostureChecks: runPostureChecks, connectAzure: connectAzure, azureExposure: azureExposure, monitorSetupGraphToken: monitorSetupGraphToken, azureTokenForSetup: azureTokenForSetup, armRequest: armRequest, graphWithToken: graphWithToken, tenantName: tenantName, tenantInfo: tenantInfo,
     uploadSmallFile: uploadSmallFile, uploadSmallFileTo: uploadSmallFileTo, uploadFileToPath: uploadFileToPath, listDriveFiles: listDriveFiles,
     batch: graphBatch, grantedScopes: grantedScopes, ensureFolderPath: ensureFolderPath, listChildFolders: listChildFolders, createChildFolders: createChildFolders, listChildrenMany: listChildrenMany,
     setDriveItemFields: setDriveItemFields, fetchSharedItemField: fetchSharedItemField, fetchDownloadUrl: fetchDownloadUrl, sendMail: sendMail,
