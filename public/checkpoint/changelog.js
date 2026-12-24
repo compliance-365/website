@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.305.0',
+    date: '2026-12-23',
+    entries: [
+      'The short "What this page is" help under each heading now puts each part on its own line, so it reads as three short lines instead of one run-on paragraph.',
+      'On Start here and in the Guided build, the "Top management decides" tag is now a small tag beside the item instead of a long empty outline stretched across the row.',
+    ],
+  },
+  {
     version: '1.304.0',
     date: '2026-12-23',
     entries: [
