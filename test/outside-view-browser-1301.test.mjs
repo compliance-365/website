@@ -91,6 +91,13 @@ describe('Outside view in the browser', { skip: skipReason || false }, () => {
     await page.evaluate(() => window.App.toggleEntitlement('outsideview'));
     await page.waitForFunction(() => document.querySelector('.nav-item[data-v="outsideview"]').style.display === 'none');
     assert.equal(await shown(), false);
+    // Typing the screen in still says why it is empty, offers no Check now, and running it does nothing.
+    await page.evaluate(() => window.App.go('outsideview'));
+    assert.match(await page.textContent('#ovHead'), /add-on that is not switched on/);
+    assert.equal(await page.$('[data-action="App.outsideViewRun"]'), null);
+    await page.evaluate(() => window.App.outsideViewRun());
+    assert.equal((await page.textContent('#ovBody')).trim(), '');
+    assert.doesNotMatch(await page.textContent('#ovHead'), /Last checked/);
     // The Frameworks page does not list it either (demo still lists it as a toggle, so check the real-tenant rule in the code).
     assert.deepEqual(errors, []);
     await page.close();
