@@ -757,7 +757,7 @@ td{padding:14px;border-bottom:1px solid var(--line);font-size:var(--fs-2);color:
    needed to overflow) takes it from there with a normal horizontal
    scrollbar — the same pattern the Statement of Applicability's much
    wider table already relies on. */
-.act-title{min-width:240px}
+.act-title{min-width:200px}
 tr:last-child td{border-bottom:none}
 tbody tr{transition:background .15s var(--ease)}
 tbody tr:hover{background:var(--surface-hover);cursor:pointer}
@@ -2003,14 +2003,24 @@ tr.asset-retired td { opacity: .85; }
 .cg-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--warn); }
 .cg-fail .cg-dot { background: var(--fail); }
 /* Dashboard: headline, Do next, compact path, role card */
-.dash-headline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.dash-headline { display: grid; grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
 .dh-tile { text-align: left; background: var(--surface, rgba(var(--paper-rgb),.03)); border: 1px solid var(--line); border-radius:var(--r-md); padding: 14px 16px; color: var(--paper); cursor: pointer; display: flex; flex-direction: column; gap: 3px; font: inherit; }
 .dh-tile:hover { background: var(--surface-hover); }
 .dh-tile b { font-size: 28px; line-height: 1.1; font-weight: 700; }
 .dh-tile b small { font-size:var(--fs-2); color: var(--paper-dim); font-weight: 500; margin-left: 2px; }
 .dh-tile > span:not(.src) { font-size:var(--fs-2); font-weight: 600; }
 .dh-tile .src { font-size:var(--fs-1); }
-@media (max-width: 900px) { .dash-headline { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dh-hero { cursor: default; gap: 8px; padding: 18px 20px; background: linear-gradient(135deg, rgba(var(--gold-rgb), .20), rgba(var(--gold-rgb), .04) 70%), var(--surface, transparent); }
+.dh-hero:hover { background: linear-gradient(135deg, rgba(var(--gold-rgb), .20), rgba(var(--gold-rgb), .04) 70%), var(--surface, transparent); }
+.dh-hero-main { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+.dh-hero-main:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 3px; border-radius: var(--r-sm); }
+.dh-hero-k { font-size: var(--fs-1); letter-spacing: .08em; text-transform: uppercase; color: var(--gold-light); font-weight: 600; }
+.dh-hero-main b { font-size: 52px; line-height: 1; }
+.dh-hero-main b small { font-size: var(--fs-3); }
+.dh-next { margin: 0; font-size: var(--fs-2); color: var(--paper); }
+.dh-next span { color: var(--paper-dim); text-transform: uppercase; letter-spacing: .06em; font-size: var(--fs-1); margin-right: 4px; }
+.dh-hero-b { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+@media (max-width: 900px) { .dash-headline { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dh-hero { grid-column: 1 / -1; } }
 .dn-row { display: grid; grid-template-columns: 10px 1fr auto; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
 .dn-row:first-child { border-top: 0; }
 .dn-dot { width: 8px; height: 8px; border-radius: 50%; }
@@ -2232,6 +2242,8 @@ tr.asset-retired td { opacity: .85; }
 .next-step-bar .btn.sm{padding:4px 10px}
 /* Folded help: no box, one line; the intro moves inside About. */
 .vh-folded > p{display:none}
+.pg-lede{margin:0;color:var(--paper-dim);font-size:var(--fs-2);line-height:1.5;max-width:70ch}
+.page-guide.pg-folded .pg-lede{margin-bottom:6px}
 .page-guide.pg-folded{border:none;padding:0;margin-top:6px}
 .page-guide.pg-folded .pg-foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
 .pg-about > summary{cursor:pointer;color:var(--paper-dim);font-size:var(--fs-1)}
@@ -3150,3 +3162,10 @@ button.cm-tile:hover,button.cm-tile:focus-visible{outline:2px solid var(--gold-l
 /* Heatmap cell text on the light theme: the pale cell colours need darker text (WCAG AA, 1.303.0 accessibility pass). */
 :root[data-theme="light"] .ess-hm-NE{color:#8f3535}
 :root[data-theme="light"] .ess-hm-FE{color:#2f6a3c}
+.dash-headline .dh-tile:not(.dh-hero) { justify-content: center; }
+.ar-tabs .btn[aria-selected="true"] .src { color: #fff; }
+/* 1.306.0: the Owner box and Status list on the Actions register were squeezed to an empty box on a normal laptop screen. */
+#v-actions table input.inline-edit[list] { min-width: 6em; }
+#v-actions table td .chip { white-space: normal; }
+#v-actions table select.inline-edit { min-width: 7.6em; }
+@media (max-width: 900px) { .dash-headline .dh-tile:last-child:nth-child(even) { grid-column: 1 / -1; } }
