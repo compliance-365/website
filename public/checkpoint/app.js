@@ -12549,6 +12549,111 @@ function showModal(opts) {
         return '<li class="' + (p.overdue ? 'cr-late' : p.days <= 30 ? 'cr-next' : '') + '"><i></i><b>' + esc(fmtDate(p.date)) + '</b><span>' + esc(p.name + ': ' + p.label.toLowerCase()) + '</span><em>' + (p.overdue ? (-p.days) + ' days overdue' : 'in ' + p.days + ' days') + '</em></li>';
       }).join('') + '</ol>';
   }
+  /* ===== 1.309.0: Incident picture and AI systems picture =====
+     Display only: both read the registers through CheckpointLib and write
+     nothing. They share the supplier risk map's look (vm-* classes). */
+  var VM_MARK = { ok: '✓', due: '!', gap: '✕', na: '–' };
+  function vmChecksKey() {
+    var key = function (cls, label) { return '<span><i class="vm-c vm-c-' + cls + '">' + VM_MARK[cls] + '</i>' + label + '</span>'; };
+    return '<div class="vm-legend">' + key('ok', 'Met') + key('due', 'Needs attention') + key('gap', 'Gap') + key('na', 'Does not apply yet') + '</div>';
+  }
+  function vmCell(k, c) {
+    return '<td><span class="vm-c vm-c-' + c.state + '" data-tip="' + esc(k.label + ' (' + k.clause + '): ' + c.note) + '" title="' + esc(c.note) + '">' + VM_MARK[c.state] + '</span></td>';
+  }
+  /* Phone layout: the check grid becomes one small card per record. */
+  function vmCardsHtml(rows, action) {
+    return '<div class="pic-cards">' + rows.map(function (x) {
+      return '<div class="pic-card pic-' + x.zone + '" data-action="' + action + '" data-id="' + esc(x.id) + '"><button class="lnk" data-action="' + action + '" data-id="' + esc(x.id) + '">' + esc(x.name) + '</button>' +
+        '<span class="src">' + esc(x.sub) + '</span><div class="pic-marks">' + x.marks.filter(function (m) { return m.c.state !== 'na'; }).map(function (m) {
+          return '<span class="pic-m" title="' + esc(m.c.note) + '"><i class="vm-c vm-c-' + m.c.state + '">' + VM_MARK[m.c.state] + '</i>' + esc(m.k.label) + '</span>';
+        }).join('') + '</div><b class="pic-time">' + esc(x.time) + '</b></div>';
+    }).join('') + '</div>';
+  }
+  function incidentPictureHtml(r) {
+    if (!r.items.length) {
+      return '<p class="vm-line">' + esc(r.line) + '</p><p class="src">The picture fills in as incidents are logged. Use <b>+ Log incident</b> above.</p>';
+    }
+    var W = 460, H = 262, L0 = 56, R0 = 14, T0 = 12, B0 = 34;
+    /* Zoom to what is there: 3, 6 or 12 months, so a few recent incidents are not squeezed into a corner. */
+    var oldest = r.windowItems.reduce(function (m, i) { return Math.max(m, i.ageDays || 0); }, 0);
+    var span = oldest <= 85 ? 91 : oldest <= 175 ? 182 : 365, spanLabel = span === 91 ? '3 months' : span === 182 ? '6 months' : '12 months', pw = W - L0 - R0, ph = H - T0 - B0, rows = ['Critical', 'High', 'Medium', 'Low'], rh = ph / 4;
+    var xOf = function (d) { var n = Math.max(0, Math.min(span, span + window.CheckpointLib.daysBetweenDateStr(r.today, d))); return L0 + n / span * pw; };
+    var rowY = function (sev) { return T0 + rows.indexOf(sev) * rh + rh / 2; };
+    var svg = '<svg class="vm-svg" viewBox="0 0 ' + W + ' ' + H + '" role="group" aria-label="Incident timeline: the last ' + spanLabel + ', severity up the side">' +
+      '<rect class="vm-zone vm-z-focus" x="' + L0 + '" y="' + T0 + '" width="' + pw + '" height="' + (2 * rh) + '"/>' +
+      '<text class="vm-zt vm-zt-focus" x="' + (L0 + 8) + '" y="' + (T0 + 15) + '">Serious</text>';
+    rows.forEach(function (s, i) {
+      svg += '<line class="vm-grid" x1="' + L0 + '" x2="' + (W - R0) + '" y1="' + (T0 + (i + 1) * rh) + '" y2="' + (T0 + (i + 1) * rh) + '"/>' +
+        '<text class="vm-ax" x="' + (L0 - 8) + '" y="' + (rowY(s) + 4) + '" text-anchor="end">' + s + '</text>';
+    });
+    var ticks = (span === 91 ? [[91, '3 months ago'], [61, '2 months'], [30, '1 month'], [0, 'Today']]
+      : span === 182 ? [[182, '6 months ago'], [137, ''], [91, '3 months'], [46, ''], [0, 'Today']]
+      : [[365, '12 months ago'], [273, ''], [182, '6 months'], [91, ''], [0, 'Today']]);
+    ticks.forEach(function (t) {
+      var x = L0 + (span - t[0]) / span * pw;
+      svg += '<line class="vm-grid" x1="' + x + '" x2="' + x + '" y1="' + T0 + '" y2="' + (T0 + ph) + '"/>' +
+        '<text class="vm-ax" x="' + x + '" y="' + (H - B0 + 16) + '" text-anchor="' + (t[0] === span ? 'start' : t[0] === 0 ? 'end' : 'middle') + '">' + t[1] + '</text>';
+    });
+    svg += '<line class="im-today" x1="' + (L0 + pw) + '" x2="' + (L0 + pw) + '" y1="' + T0 + '" y2="' + (T0 + ph) + '"/>';
+    var lanes = {};
+    var tails = '', dots = '';
+    r.windowItems.forEach(function (it) {
+      var x = xOf(it.detected), lane = lanes[it.severity] = lanes[it.severity] || [];
+      var slot = 0; while (lane.some(function (p) { return p.slot === slot && Math.abs(p.x - x) < 22; })) slot++;
+      lane.push({ x: x, slot: slot });
+      var y = rowY(it.severity) + (slot ? (slot % 2 ? 1 : -1) * Math.ceil(slot / 2) * 17 : 0);
+      var endX = it.isOpen ? L0 + pw : it.closed ? xOf(it.closed) : x;
+      if (endX > x + 4) tails += '<line class="im-tail im-' + it.zone + (it.isOpen ? ' im-opentail' : '') + '" x1="' + x.toFixed(1) + '" x2="' + endX.toFixed(1) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '"/>' +
+        (!it.isOpen ? '<line class="im-end im-' + it.zone + '" x1="' + endX.toFixed(1) + '" x2="' + endX.toFixed(1) + '" y1="' + (y - 5).toFixed(1) + '" y2="' + (y + 5).toFixed(1) + '"/>' : '');
+      var tip = it.id + ' ' + it.title + ' (' + it.severity + ', ' + it.category + '): ' + (it.isOpen ? 'open ' + it.ageDays + ' days' : it.daysToClose != null ? 'closed in ' + it.daysToClose + ' days' : 'closed') +
+        (it.gaps.length ? '. Gaps: ' + it.gaps.map(function (g) { return it.checks[g].note; }).join('; ') : '');
+      dots += '<g class="vm-dot im-dot vm-' + (it.zone === 'focus' ? 'focus' : it.zone === 'check' ? 'check' : 'assured') + (it.isOpen ? ' im-open' : '') + '" tabindex="0" role="button" data-action="App.openIncident" data-id="' + esc(it.id) + '" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">' +
+        (it.isOpen ? '<circle class="im-ring" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="14"/>' : '') +
+        '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="9"/>' +
+        '<text x="' + x.toFixed(1) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="middle">' + esc(String(it.id).replace(/^INC-0*/, '')) + '</text>' +
+        (it.isPrivacy ? '<rect class="im-priv" x="' + (x + 6).toFixed(1) + '" y="' + (y - 13).toFixed(1) + '" width="8" height="8" transform="rotate(45 ' + (x + 10).toFixed(1) + ' ' + (y - 9).toFixed(1) + ')"/>' : '') + '</g>';
+    });
+    svg += tails + dots + '</svg>';
+    var checks = r.checks.filter(function (k) { return !k.onlyPrivacy || r.privacy.length; });
+    var grid = '<div class="vm-grid-wrap" tabindex="0" role="region" aria-label="Incident follow-through checks"><table class="vm-table"><thead><tr><th scope="col">Incident</th>' +
+      checks.map(function (k) { return '<th scope="col" title="' + esc(k.clause) + '">' + esc(k.label) + '</th>'; }).join('') + '<th scope="col">Time</th></tr></thead><tbody>' +
+      r.items.slice().sort(function (a, b) { return (b.detected || '').localeCompare(a.detected || ''); }).slice(0, 12).map(function (it) {
+        var z = it.zone === 'done' ? 'assured' : it.zone;
+        var time = '<b>' + esc(it.isOpen ? 'Open ' + (it.ageDays == null ? '?' : it.ageDays) + ' d' : it.daysToClose != null ? 'Closed in ' + it.daysToClose + ' d' : 'Closed') + '</b>';
+        return '<tr class="vm-row vm-' + z + '" data-action="App.openIncident" data-id="' + esc(it.id) + '"><th scope="row"><button class="lnk" data-action="App.openIncident" data-id="' + esc(it.id) + '">' + esc(it.id) + '</button><span class="src">' + esc(it.title) + '</span></th>' +
+          checks.map(function (k) { return vmCell(k, it.checks[k.key]); }).join('') + '<td>' + time + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+    var cardsInc = vmCardsHtml(r.items.slice().sort(function (a, b) { return (b.detected || '').localeCompare(a.detected || ''); }).slice(0, 12).map(function (it) {
+      return { id: it.id, name: it.id, sub: it.title, zone: it.zone, time: it.isOpen ? 'Open ' + (it.ageDays == null ? '?' : it.ageDays) + ' days' : it.daysToClose != null ? 'Closed in ' + it.daysToClose + ' days' : 'Closed',
+        marks: checks.map(function (k) { return { k: k, c: it.checks[k.key] }; }) };
+    }), 'App.openIncident');
+    var facts = [];
+    if (r.categories.length) facts.push('<div class="im-chips" aria-label="Incidents by category">' + r.categories.map(function (c) { return '<span class="im-chip"><b>' + c.count + '</b> ' + esc(c.name) + '</span>'; }).join('') + '</div>');
+    var notes = [];
+    if (r.repeat) notes.push(r.repeat.count + ' of ' + r.windowItems.length + ' were ' + esc(r.repeat.name) + ' incidents. Worth asking whether the same cause is behind them.');
+    if (r.median !== null) notes.push('Closed incidents took a median of ' + r.median + ' days from detection to close.');
+    else if (r.closedTimes.length) notes.push('Closed in ' + r.closedTimes.join(', ') + ' days. A typical time is shown once three have closed.');
+    if (r.windowItems.length < 5) notes.push('Too few incidents to show a trend, so this shows counts only.');
+    var priv = r.privacy.filter(function (i) { return i.privacyState === 'overdue' || i.privacyState === 'due' || i.privacyState === 'open' || i.privacyState === 'none'; });
+    var privHtml = !priv.length ? '' : '<h4 class="vm-sub">Privacy breach assessments</h4><ol class="cr-list vt-list">' + priv.map(function (i) {
+      var late = i.privacyState === 'overdue', soon = i.privacyState === 'due';
+      return '<li class="' + (late ? 'cr-late' : soon ? 'cr-next' : '') + '"><i></i><b>' + (i.assessmentDue ? esc(fmtDate(i.assessmentDue)) : 'No date') + '</b><span>' + esc(i.id + ': ' + i.title) + '</span><em>' +
+        (i.privacyState === 'none' ? 'set a due date' : late ? (-i.privacyDays) + ' days overdue' : 'in ' + i.privacyDays + ' days') + '</em></li>';
+    }).join('') + '</ol>';
+    var zkey = function (z, label) { return '<span><i class="vm-k vm-' + z + '"></i>' + label + '</span>'; };
+    return '<p class="vm-line">' + esc(r.line) + '</p>' +
+      '<div class="vm-wrap"><div>' + svg + '<div class="vm-legend">' + zkey('focus', 'Look at first (' + r.counts.focus + ')') + zkey('check', 'Follow-up needed (' + r.counts.check + ')') + zkey('assured', 'Complete (' + r.counts.done + ')') +
+      '<span><i class="im-key-priv"></i>Personal information</span></div></div>' +
+      '<div>' + grid + cardsInc + vmChecksKey() + '</div></div>' +
+      (facts.length || notes.length ? '<div class="im-facts">' + facts.join('') + notes.map(function (t) { return '<p class="src">' + t + '</p>'; }).join('') + '</div>' : '') + privHtml;
+  }
+  function renderIncidentPicture() {
+    var el = document.getElementById('incidentPicture');
+    if (!el) return;
+    var r = window.CheckpointLib.incidentInsights(S.incidents || [], S.actions || [], window.CheckpointLib.todayStr());
+    el.innerHTML = incidentPictureHtml(r);
+    initSvgTooltip(el);
+  }
   function renderVendorsDashboard() {
     var kpiEl = document.getElementById('vendorKpiRow');
     if (kpiEl) {
@@ -18316,6 +18421,7 @@ function showModal(opts) {
         meter: { value: assessPending.length, max: incidents.length },
         sub: assessPending.length ? 'a notifiable-breach clock may be running' : 'none outstanding' });
     runCountUps(el);
+    renderIncidentPicture();
   }
   function renderReviewsDashboard() {
     var el = document.getElementById('reviewKpiRow');

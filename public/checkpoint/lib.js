@@ -3886,6 +3886,107 @@
     return out;
   }
 
+  /* 1.309.0: the Incident picture. Pure read of the incident register
+     (never writes). One pass so the card, its tooltips and the tests
+     agree. ISO 27001 A.5.24 to A.5.27 and clause 9.1.
+     Honest with tiny numbers: a median is only given from 3 closed
+     incidents, a repeat is only called from 2 of the same category in a
+     register of at least 3, and nothing is called a trend. */
+  var INCIDENT_SEV = { Low: 1, Medium: 2, High: 3, Critical: 4 };
+  var INCIDENT_OPEN_DAYS = 30;          /* same figure mockAudit uses for A.5.26 */
+  var INCIDENT_WINDOW_DAYS = 365;
+  var INCIDENT_CHECKS = [
+    { key: 'contained', label: 'Contained', clause: 'A.5.26' },
+    { key: 'root', label: 'Root cause', clause: 'A.5.27' },
+    { key: 'lessons', label: 'Lessons', clause: 'A.5.27' },
+    { key: 'action', label: 'Action raised', clause: 'A.5.27' },
+    { key: 'risk', label: 'Risk linked', clause: 'A.5.25' },
+    { key: 'privacy', label: 'Privacy', clause: 'A.5.34 (privacy assessment)', onlyPrivacy: true }
+  ];
+  function incidentTitleOf(n) {
+    var t = String(n.title || '').trim();
+    /* Titles were once saved as the ID; show the description instead of "INC-0003". */
+    if (!t || t === n.id) { t = String(n.description || '').trim().split(/(?<=[.!?])\s/)[0] || n.id; }
+    return t.length > 70 ? t.slice(0, 69) + '\u2026' : t;
+  }
+  function incidentInsights(incidents, actions, today) {
+    /* "Not an incident" (1.308.1) is an event assessed and ruled out: kept out of every count and chart. */
+    var ruledOut = (incidents || []).filter(function (n) { return n && n.id && n.status === 'Not an incident'; }).length;
+    var list = (incidents || []).filter(function (n) { return n && n.id && n.status !== 'Not an incident'; });
+    var from = addDaysToDateStr(today, -INCIDENT_WINDOW_DAYS);
+    var actionIds = {};
+    (actions || []).forEach(function (a) { if (a && a.id) actionIds[a.id] = true; });
+    var items = list.map(function (n) {
+      var detected = String(n.detected || n.occurred || '').slice(0, 10);
+      var isOpen = n.status !== 'Closed';
+      var closed = !isOpen ? String(n.closedDate || '').slice(0, 10) : '';
+      var ageDays = detected ? Math.max(0, daysBetweenDateStr(detected, today)) : null;
+      var daysToClose = (!isOpen && detected && closed) ? Math.max(0, daysBetweenDateStr(detected, closed)) : null;
+      /* ContainedDate (1.308.1) is empty on older incidents: blank means unknown, never zero days. */
+      var contained = String(n.containedDate || '').slice(0, 10);
+      var daysToContain = (contained && detected) ? Math.max(0, daysBetweenDateStr(detected, contained)) : null;
+      var has = function (v) { return !!String(v || '').trim(); };
+      var linked = (n.actionRefs || []).filter(function (r) { return actionIds[r]; });
+      var pa = incidentAssessmentState(n, today);
+      var c = {};
+      c.contained = (has(n.containmentActions) || contained) ? { state: 'ok', note: 'Containment recorded' }
+        : isOpen ? { state: 'due', note: 'No containment recorded yet' } : { state: 'gap', note: 'Closed with no containment recorded' };
+      c.root = has(n.rootCause) ? { state: 'ok', note: 'Root cause recorded' }
+        : isOpen ? { state: 'na', note: 'Expected by the time it is closed' } : { state: 'gap', note: 'Closed with no root cause' };
+      c.lessons = has(n.lessonsLearned) ? { state: 'ok', note: 'Lessons recorded' }
+        : isOpen ? { state: 'na', note: 'Expected by the time it is closed' } : { state: 'gap', note: 'Closed with no lessons learned' };
+      c.action = linked.length ? { state: 'ok', note: linked.length + ' action' + (linked.length > 1 ? 's' : '') + ' raised from it' }
+        : { state: 'na', note: 'No action linked. Fine if nothing needed to change.' };
+      c.risk = (n.riskRefs || []).length ? { state: 'ok', note: 'Linked to ' + n.riskRefs.join(', ') }
+        : { state: 'due', note: 'Not linked to a risk yet' };
+      if (n.isPrivacyBreach) {
+        c.privacy = pa.state === 'closed' ? { state: 'ok', note: 'Assessment complete' }
+          : pa.state === 'overdue' ? { state: 'gap', note: 'Assessment overdue by ' + (-pa.days) + ' day' + (pa.days === -1 ? '' : 's') }
+          : pa.state === 'due' ? { state: 'due', note: 'Assessment due in ' + pa.days + ' day' + (pa.days === 1 ? '' : 's') }
+          : pa.state === 'open' ? { state: 'ok', note: 'Assessment due in ' + pa.days + ' days' }
+          : { state: 'due', note: 'No assessment date set' };
+      } else c.privacy = { state: 'na', note: 'Does not involve personal information' };
+      var sev = INCIDENT_SEV[n.severity] ? n.severity : 'Medium';
+      var severeOpen = isOpen && INCIDENT_SEV[sev] >= 3;
+      var staleOpen = isOpen && ageDays != null && ageDays > INCIDENT_OPEN_DAYS;
+      var gaps = Object.keys(c).filter(function (k) { return c[k].state === 'gap'; });
+      var due = Object.keys(c).filter(function (k) { return c[k].state === 'due'; });
+      var zone = (severeOpen || staleOpen || pa.state === 'overdue') ? 'focus'
+        : (isOpen || gaps.length || due.length) ? 'check' : 'done';
+      return { id: n.id, title: incidentTitleOf(n), category: n.category || 'Other', severity: sev, sevRank: INCIDENT_SEV[sev],
+        detected: detected, closed: closed, isOpen: isOpen, ageDays: ageDays, daysToClose: daysToClose, daysToContain: daysToContain,
+        isPrivacy: !!n.isPrivacyBreach, privacyState: pa.state, privacyDays: pa.days, assessmentDue: n.assessmentDueDate || '',
+        checks: c, gaps: gaps, zone: zone, inWindow: !!detected && detected >= from, actionCount: linked.length };
+    }).sort(function (a, b) { return (a.detected || '').localeCompare(b.detected || ''); });
+    var win = items.filter(function (i) { return i.inWindow; });
+    var open = items.filter(function (i) { return i.isOpen; });
+    var closed = items.filter(function (i) { return !i.isOpen; });
+    var cats = {};
+    win.forEach(function (i) { cats[i.category] = (cats[i.category] || 0) + 1; });
+    var categories = Object.keys(cats).map(function (k) { return { name: k, count: cats[k] }; })
+      .sort(function (a, b) { return b.count - a.count || a.name.localeCompare(b.name); });
+    var repeat = (win.length >= 3 && categories.length && categories[0].count >= 2) ? categories[0] : null;
+    var times = closed.filter(function (i) { return i.daysToClose != null; }).map(function (i) { return i.daysToClose; }).sort(function (a, b) { return a - b; });
+    var median = null;
+    if (times.length >= 3) median = times.length % 2 ? times[(times.length - 1) / 2] : Math.round((times[times.length / 2 - 1] + times[times.length / 2]) / 2);
+    var learned = closed.filter(function (i) { return i.checks.root.state === 'ok' && i.checks.lessons.state === 'ok'; }).length;
+    var counts = { focus: 0, check: 0, done: 0 };
+    items.forEach(function (i) { counts[i.zone]++; });
+    var privacy = items.filter(function (i) { return i.isPrivacy; });
+    var plural = function (n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); };
+    var line;
+    if (!items.length) line = 'No incidents recorded. That is not the same as none happening: near misses and small events count too.';
+    else {
+      line = plural(win.length, 'incident') + ' in the last 12 months' + (items.length > win.length ? ' (' + (items.length - win.length) + ' older)' : '') + '. ';
+      line += open.length ? open.length + ' still open' + (counts.focus ? ', ' + counts.focus + ' to look at first' : '') + '. ' : 'All closed. ';
+      if (closed.length) line += learned === closed.length ? (closed.length === 1 ? 'The closed one has' : 'All ' + closed.length + ' closed have') + ' a root cause and lessons recorded.'
+        : plural(closed.length - learned, 'closed incident') + ' still ' + (closed.length - learned === 1 ? 'needs' : 'need') + ' a root cause or lessons.';
+    }
+    return { items: items, windowItems: win, windowFrom: from, today: today, total: items.length, open: open.length, closed: closed.length,
+      ruledOut: ruledOut, categories: categories, repeat: repeat, median: median, closedTimes: times, learned: learned, counts: counts, privacy: privacy,
+      checks: INCIDENT_CHECKS, line: line, openDays: INCIDENT_OPEN_DAYS };
+  }
+
   /* Suggested vendor criticality from the data-access categories ticked
      on its record (VENDOR_DATA_CATEGORIES in store.js). A suggestion,
      never an override — the practitioner can always set criticality
@@ -20741,7 +20842,7 @@
     suggestedExclusions: suggestedExclusions, suggestedJustification: suggestedJustification, exclusionConflicts: exclusionConflicts, exclusionsStatement: exclusionsStatement,
     ASSET_RETIRE_REASONS: ASSET_RETIRE_REASONS, ASSET_DISPOSAL_METHODS: ASSET_DISPOSAL_METHODS,
     retirementGaps: retirementGaps, retiredAssets: retiredAssets, parseRetirement: parseRetirement,
-    departedOwners: departedOwners, registerReviewQueue: registerReviewQueue, recordHistory: recordHistory, evidenceTargets: evidenceTargets, evidenceCheckIssues: evidenceCheckIssues, isSharePointUrl: isSharePointUrl, seededPick: seededPick, mockAudit: mockAudit, riskTreatmentProgress: riskTreatmentProgress, riskHeatPair: riskHeatPair, riskJourney: riskJourney, cellSpread: cellSpread, controlMap: controlMap, certRoad: certRoad, supplierAssurance: supplierAssurance, supplierTimeline: supplierTimeline, SUPPLIER_CHECKS: SUPPLIER_CHECKS, frameworkPortfolio: frameworkPortfolio, evidenceFreshness: evidenceFreshness, FRESH_BANDS: FRESH_BANDS, actionsAtAGlance: actionsAtAGlance, riskTarget: riskTarget, riskRerateProposal: riskRerateProposal, actionOwnerLoad: actionOwnerLoad, riskNeedsReassessment: riskNeedsReassessment, registerTidy: registerTidy, vendorHandlesPersonalData: vendorHandlesPersonalData, vendorCriticalityFromTier: vendorCriticalityFromTier, VENDOR_REVIEW_MONTHS: VENDOR_REVIEW_MONTHS, vendorNextReview: vendorNextReview, normaliseVendorName: normaliseVendorName, vendorCandidates: vendorCandidates, matchOwners: matchOwners, fuzzyOwnerMatch: fuzzyOwnerMatch, BUSINESS_RISKS: BUSINESS_RISKS, BUSINESS_RISK_OF: BUSINESS_RISK_OF, businessRiskKeyFor: businessRiskKeyFor, businessRiskDef: businessRiskDef, isBusinessRisk: isBusinessRisk, riskFindings: riskFindings, groupProposals: groupProposals, groupExistingRisks: groupExistingRisks, registerSizeAfterGrouping: registerSizeAfterGrouping, checkHeadline: checkHeadline, scanFixFirst: scanFixFirst,
+    departedOwners: departedOwners, registerReviewQueue: registerReviewQueue, recordHistory: recordHistory, evidenceTargets: evidenceTargets, evidenceCheckIssues: evidenceCheckIssues, isSharePointUrl: isSharePointUrl, seededPick: seededPick, mockAudit: mockAudit, riskTreatmentProgress: riskTreatmentProgress, riskHeatPair: riskHeatPair, riskJourney: riskJourney, cellSpread: cellSpread, controlMap: controlMap, certRoad: certRoad, incidentInsights: incidentInsights,  INCIDENT_CHECKS: INCIDENT_CHECKS, supplierAssurance: supplierAssurance, supplierTimeline: supplierTimeline, SUPPLIER_CHECKS: SUPPLIER_CHECKS, frameworkPortfolio: frameworkPortfolio, evidenceFreshness: evidenceFreshness, FRESH_BANDS: FRESH_BANDS, actionsAtAGlance: actionsAtAGlance, riskTarget: riskTarget, riskRerateProposal: riskRerateProposal, actionOwnerLoad: actionOwnerLoad, riskNeedsReassessment: riskNeedsReassessment, registerTidy: registerTidy, vendorHandlesPersonalData: vendorHandlesPersonalData, vendorCriticalityFromTier: vendorCriticalityFromTier, VENDOR_REVIEW_MONTHS: VENDOR_REVIEW_MONTHS, vendorNextReview: vendorNextReview, normaliseVendorName: normaliseVendorName, vendorCandidates: vendorCandidates, matchOwners: matchOwners, fuzzyOwnerMatch: fuzzyOwnerMatch, BUSINESS_RISKS: BUSINESS_RISKS, BUSINESS_RISK_OF: BUSINESS_RISK_OF, businessRiskKeyFor: businessRiskKeyFor, businessRiskDef: businessRiskDef, isBusinessRisk: isBusinessRisk, riskFindings: riskFindings, groupProposals: groupProposals, groupExistingRisks: groupExistingRisks, registerSizeAfterGrouping: registerSizeAfterGrouping, checkHeadline: checkHeadline, scanFixFirst: scanFixFirst,
     isRetryableGraphStatus: isRetryableGraphStatus, graphRetryDelayMs: graphRetryDelayMs,
     parseReviewInputs: parseReviewInputs, serializeReviewInputs: serializeReviewInputs,
     isDevBypassActive: isDevBypassActive,
