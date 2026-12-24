@@ -170,6 +170,15 @@ function showModal(opts) {
 (function () {
   var CONFIG = window.CHECKPOINT_CONFIG;
   var ENTITLEMENT_STATE = null;
+  /* The console's own version, apart from the Checkpoint app's. Fixes and
+     polish move the last number; a real new feature moves the middle one.
+     Add the newest entry first and change CONSOLE_VERSION to match (a test
+     checks they agree). Shown at the foot of every page. */
+  var CONSOLE_VERSION = '1.1.0';
+  var CONSOLE_CHANGELOG = [
+    { v: '1.1.0', d: '2026-12-24', t: 'The console now has its own version number and this list of changes. Fixed the Readiness trend column on Client health (it was blank for every client). The Delivery and Module matrix tables now stay inside their cards and scroll sideways when they are wider than the screen. The Attention column on Delivery is wide enough to read. The dashboard list is now headed "Look at these first". In the sample console, clients now show a current Checkpoint version, a sample sync is credited to "MSP account manager" (not "Demo user"), and the licence card, with its "remove licence" button, is hidden. Wording reads naturally ("4 steps", not "4 step(s)"; "17 Feb 2027", not "2027-02-17"), and the Delivery Plan column has room.' },
+    { v: '1.0.0', d: '2026-12-24', t: 'Everything up to this date: the client roster and Sync all, Needs attention, Delivery board, Module matrix, Client health, MSP mode and the sample-data demo.' }
+  ];
   /* Which console this is (lib ownerConsoleMode): 'full' for a partner
      activation, 'msp' for a managed service provider's. MSP mode shows
      the MSP's own clients and delivery, and none of Compliance365's
@@ -207,6 +216,16 @@ function showModal(opts) {
 
   /* ================= small DOM helpers (same shapes as app.js's) ================= */
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  /* Plain wording for text the shared library writes: "4 step(s)" becomes
+     "4 steps" (and "1 step"), and a date such as 2027-02-17 reads 17 Feb 2027.
+     Done here, at the point of display, so the client app's own wording is
+     not touched. */
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function plain(t) {
+    return String(t == null ? '' : t)
+      .replace(/(\d+) ([A-Za-z][A-Za-z ]*?)\(s\)/g, function (m, n, w) { return n + ' ' + w + (Number(n) === 1 ? '' : 's'); })
+      .replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, function (m, y, mo, d) { return MONTHS[Number(mo) - 1] ? Number(d) + ' ' + MONTHS[Number(mo) - 1] + ' ' + y : m; });
+  }
   /* 'T00:00' forces local midnight instead of UTC, but only parses when
      `d` is already date-only — see normaliseDateInput()'s comment for
      the Invalid Date this used to print for every synced client. */
@@ -1295,7 +1314,7 @@ function showModal(opts) {
     }).join('') : '<p class="src">No posture scores synced yet.</p>';
     return '<div class="grid dash-2 cc-msp" id="ccClientHealth" style="margin-bottom:20px">' +
       '<div class="card cc-card"><h3>Client health</h3>' + bar + stageHtml + '</div>' +
-      '<div class="card cc-card"><h3>Lowest posture scores <span class="src">worst health first</span></h3>' + list + '</div>' +
+      '<div class="card cc-card"><h3>Look at these first <span class="src">worst health first, then lowest score</span></h3>' + list + '</div>' +
       '</div>';
   }
 
@@ -1330,7 +1349,7 @@ function showModal(opts) {
           return '<tr>' +
             '<td class="id-t"><button class="lnk" data-action="OwnerApp.partnerOpenClientDrawer" data-id="' + esc(r.c._sp) + '" style="font-weight:700">' + esc(r.c.name) + '</button></td>' +
             '<td><i class="dot" style="background:' + HEALTH_COLOR_VAR[r.health.color] + ';vertical-align:middle"></i></td>' +
-            '<td style="font-size:12.5px;color:var(--paper-dim)">' + esc(r.health.reason) + '</td>' +
+            '<td style="font-size:12.5px;color:var(--paper-dim)">' + esc(plain(r.health.reason)) + '</td>' +
             '<td style="white-space:nowrap"><button class="btn ghost sm" data-action="OwnerApp.partnerOpenClientDrawer" data-id="' + esc(r.c._sp) + '">Open</button></td>' +
             '</tr>';
         }).join('') + '</tbody></table></div>' + overflowNote(atRisk)
@@ -1403,7 +1422,7 @@ function showModal(opts) {
   var FLAG_RANK = { red: 0, amber: 1, info: 2 };
   function flagList(flags) {
     if (!flags.length) return '<span style="color:var(--pass);font-size:12.5px">On track</span>';
-    return flags.map(function (f) { return '<div style="font-size:12.5px;line-height:1.5"><i class="dot" style="background:' + FLAG_COLOR[f.level] + ';margin-right:6px;vertical-align:middle"></i>' + esc(f.text) + '</div>'; }).join('');
+    return flags.map(function (f) { return '<div style="font-size:12.5px;line-height:1.5"><i class="dot" style="background:' + FLAG_COLOR[f.level] + ';margin-right:6px;vertical-align:middle"></i>' + esc(plain(f.text)) + '</div>'; }).join('');
   }
   function deliveryRows() {
     var today = todayStr();
@@ -1419,7 +1438,10 @@ function showModal(opts) {
     });
   }
   /* Up to 26 synced points as a tiny line: Annex A % over time. */
-  function sparkline(hist, key) {
+  /* Progress sparkline for the Delivery board. Named apart from sparkline()
+     above: two functions with one name meant this one won everywhere, and the
+     Client health tab's Readiness trend column was blank for every client. */
+  function progressSparkline(hist, key) {
     var pts = (hist || []).filter(function (h) { return typeof h[key] === 'number'; });
     if (pts.length < 2) return '';
     var w = 80, h = 20;
@@ -1455,7 +1477,7 @@ function showModal(opts) {
       '<h2>Clients</h2><table><thead><tr><th>Client</th><th>Stage</th><th>Path</th><th>Annex A</th>' + (anyEss ? '<th>ASD Essentials</th>' : '') + '<th>Last sync</th><th>Needs attention</th></tr></thead><tbody>' +
       sorted.map(function (r) {
         return '<tr><td><b>' + e(r.c.name) + '</b></td><td>' + e(r.stage) + '</td><td>' + pct(r.head && r.head.path) + '</td><td>' + pct(r.head && r.head.annexA) + '</td>' + (anyEss ? '<td>' + (essOf(r.c) ? e(essOf(r.c).pct + '% effective, ' + essOf(r.c).assessed + ' of ' + essOf(r.c).cells + ' rated') : '\u2014') + '</td>' : '') + '<td>' + e(r.c.lastSynced ? String(r.c.lastSynced).slice(0, 10) : 'Never') + '</td><td>' +
-          (r.flags.length ? r.flags.slice(0, 4).map(function (f) { return '<span class="flag ' + (f.level === 'red' ? 'red' : f.level === 'amber' ? 'amber' : '') + '">' + e(f.text) + '</span>'; }).join('') : '<span class="muted">Nothing</span>') + '</td></tr>';
+          (r.flags.length ? r.flags.slice(0, 4).map(function (f) { return '<span class="flag ' + (f.level === 'red' ? 'red' : f.level === 'amber' ? 'amber' : '') + '">' + e(plain(f.text)) + '</span>'; }).join('') : '<span class="muted">Nothing</span>') + '</td></tr>';
       }).join('') + '</tbody></table>' +
       '<h2>Status notes to send</h2><p class="muted noprint">Drafted from each client’s records. Read each one before sending: the link opens it as an email draft in your mail app.</p>' +
       sorted.map(function (r) {
@@ -1510,9 +1532,9 @@ function showModal(opts) {
           return '<tr data-client="' + esc(r.c._sp) + '">' +
             '<td class="id-t"><button class="lnk" data-action="OwnerApp.partnerOpenClientDrawer" data-id="' + esc(r.c._sp) + '" style="font-weight:700">' + esc(r.c.name) + '</button>' + (moved ? '<div class="src">moved ' + esc(fmtDate(moved)) + '</div>' : '') + '</td>' +
             '<td style="font-size:12.5px">' + esc(r.stage) + '</td>' +
-            '<td style="white-space:nowrap">' + (r.head ? pct(r.head.path) + sparkline(r.c.progressHistory, 'path') : pct(null)) + '</td>' +
+            '<td style="white-space:nowrap">' + (r.head ? pct(r.head.path) + progressSparkline(r.c.progressHistory, 'path') : pct(null)) + '</td>' +
             '<td>' + pct(r.head && r.head.clauses) + '</td>' +
-            '<td style="white-space:nowrap">' + pct(r.head && r.head.annexA) + sparkline(r.c.progressHistory, 'annexA') + '</td>' +
+            '<td style="white-space:nowrap">' + pct(r.head && r.head.annexA) + progressSparkline(r.c.progressHistory, 'annexA') + '</td>' +
             '<td style="font-size:12.5px">' + (plan ? 'Week ' + esc(String(plan.week)) + (plan.behind ? ', <span style="color:var(--warn)">' + esc(String(plan.behind)) + ' behind</span>' : ', on plan') + (plan.target && r.stage !== 'Certified' ? '<div class="src">' + (plan.atRisk ? '<span style="color:var(--fail)">Stage 1 target ' + esc(fmtDate(plan.target)) + ' at risk</span>' : 'Stage 1 target ' + esc(fmtDate(plan.target))) + '</div>' : plan.readyBy && r.stage !== 'Certified' ? '<div class="src">ready ' + esc(fmtDate(plan.readyBy)) + '</div>' : '') : '—') + '</td>' +
             '<td style="font-size:12.5px">' + ([b.stage1 ? 'S1 ' + esc(fmtDate(b.stage1)) : '', b.stage2 ? 'S2 ' + esc(fmtDate(b.stage2)) : ''].filter(Boolean).join('<br>') || '—') + '</td>' +
             '<td style="font-size:12.5px">' + internalAuditCell(r) + '</td>' +
@@ -1599,7 +1621,7 @@ function showModal(opts) {
   function syncCell(r) {
     var c = r.c, sy = r.sync;
     var okLine = '<span title="' + esc(sy.succeededAt ? fmtDateTime(sy.succeededAt) : '') + '">' + esc(sy.lines[0]) + '</span>';
-    return '<i class="dot" style="background:' + HEALTH_COLOR_VAR[r.health.color] + ';margin-right:6px;vertical-align:middle" title="' + esc(r.health.reason) + '"></i>' + okLine +
+    return '<i class="dot" style="background:' + HEALTH_COLOR_VAR[r.health.color] + ';margin-right:6px;vertical-align:middle" title="' + esc(plain(r.health.reason)) + '"></i>' + okLine +
       (sy.failed ? '<div class="src" style="color:var(--fail)" title="' + esc(sy.attemptedAt ? fmtDateTime(sy.attemptedAt) : '') + '">' + esc(sy.lines[1]) + ': ' + esc(sy.error) + '</div>' : '') +
       (!sy.failed && c.lastSyncedBy && sy.succeededAt ? '<div class="src">by ' + esc(c.lastSyncedBy) + '</div>' : '') + setupLine(c);
   }
@@ -1702,7 +1724,7 @@ function showModal(opts) {
             : '<button class="btn ghost sm" data-action="OwnerApp.partnerOpenClientDrawer" data-id="' + esc(i.clientId) + '">Open</button>';
           return '<tr><td class="id-t"><i class="dot" style="background:' + (i.level === 'red' ? 'var(--fail)' : 'var(--warn)') + ';margin-right:8px;vertical-align:middle" title="' + (i.level === 'red' ? 'Act now' : 'Keep an eye on it') + '"></i>' +
             (i.clientId ? '<button class="lnk" data-action="OwnerApp.partnerOpenClientDrawer" data-id="' + esc(i.clientId) + '" style="font-weight:700">' + esc(i.name) + '</button>' : '<b>' + esc(i.name) + '</b>') + '</td>' +
-            '<td>' + esc(L.ATTENTION_KIND_LABEL[i.kind]) + '</td><td style="font-size:12.5px;color:var(--paper-dim)">' + esc(i.text) + '</td>' +
+            '<td>' + esc(L.ATTENTION_KIND_LABEL[i.kind]) + '</td><td style="font-size:12.5px;color:var(--paper-dim)">' + esc(plain(i.text)) + '</td>' +
             '<td style="white-space:nowrap">' + open + '</td></tr>';
         }).join('') + '</tbody></table></div>' +
         (list.length > shown.length ? '<div style="margin-top:10px"><span class="src">Showing ' + shown.length + ' of ' + list.length + '. </span><button class="btn ghost sm" data-action="OwnerApp.attentionMore">Show more</button></div>' : '');
@@ -1763,7 +1785,7 @@ function showModal(opts) {
     });
     var d = p.delivery;
     if (d) {
-      if (d.plan) html += kv('Plan', esc('Week ' + d.plan.week + (d.plan.behind ? ', ' + d.plan.behind + ' step(s) behind' : ', on plan') + (d.plan.target ? ', Stage 1 target ' + fmtDate(d.plan.target) + (d.plan.atRisk ? ' (at risk' + (d.plan.milestonesLate && d.plan.milestonesLate.length ? ': ' + d.plan.milestonesLate.join(', ') + ' late' : '') + ')' : '') : d.plan.readyBy ? ', ready for Stage 1 by ' + fmtDate(d.plan.readyBy) : '')));
+      if (d.plan) html += kv('Plan', esc('Week ' + d.plan.week + (d.plan.behind ? ', ' + d.plan.behind + ' ' + (d.plan.behind === 1 ? 'step' : 'steps') + ' behind' : ', on plan') + (d.plan.target ? ', Stage 1 target ' + fmtDate(d.plan.target) + (d.plan.atRisk ? ' (at risk' + (d.plan.milestonesLate && d.plan.milestonesLate.length ? ': ' + d.plan.milestonesLate.join(', ') + ' late' : '') + ')' : '') : d.plan.readyBy ? ', ready for Stage 1 by ' + fmtDate(d.plan.readyBy) : '')));
       if (d.bookings && (d.bookings.stage1 || d.bookings.stage2)) html += kv('Audits booked', esc([d.bookings.stage1 ? 'Stage 1 ' + fmtDate(d.bookings.stage1) : '', d.bookings.stage2 ? 'Stage 2 ' + fmtDate(d.bookings.stage2) : ''].filter(Boolean).join(', ')));
       Object.keys(d.certs || {}).forEach(function (fw) {
         var ce = d.certs[fw];
@@ -1774,7 +1796,7 @@ function showModal(opts) {
       if (d.lastActivity) html += kv('Last activity in Checkpoint', esc(fmtDate(d.lastActivity)));
     }
     var hist = c.progressHistory || [];
-    if (hist.length > 1) html += kv('Trend', esc('Path ' + hist[0].path + '% → ' + hist[hist.length - 1].path + '% since ' + fmtDate(hist[0].d)) + sparkline(hist, 'path'));
+    if (hist.length > 1) html += kv('Trend', esc('Path ' + hist[0].path + '% → ' + hist[hist.length - 1].path + '% since ' + fmtDate(hist[0].d)) + progressSparkline(hist, 'path'));
     html += kv('Documents', esc(p.docs.approved + ' approved of ' + p.docs.generated + ' generated'));
     html += kv('Assets', esc(p.registers.assets + (p.registers.assetsNoOwner ? ', ' + p.registers.assetsNoOwner + ' without an owner' : '')));
     html += kv('Open risks', esc(String(p.registers.openRisks)));
@@ -2007,7 +2029,7 @@ function showModal(opts) {
       rows.map(function (r) {
         return '<tr>' +
           '<td class="id-t"><button class="lnk" data-action="OwnerApp.partnerOpenClientDrawer" data-id="' + esc(r.c._sp) + '" style="font-weight:700">' + esc(r.c.name) + '</button></td>' +
-          '<td><i class="dot" style="background:' + HEALTH_COLOR_VAR[r.health.color] + ';margin-right:6px;vertical-align:middle"></i>' + esc(r.health.reason) + '</td>' +
+          '<td><i class="dot" style="background:' + HEALTH_COLOR_VAR[r.health.color] + ';margin-right:6px;vertical-align:middle"></i>' + esc(plain(r.health.reason)) + '</td>' +
           '<td>' + sparkline(r.c.scoreHistory) + '</td>' +
           '<td>' + (r.c.lastScanDate ? esc(fmtDate(r.c.lastScanDate)) : (r.c.lastSynced ? 'Never scanned' : 'Never synced')) + '</td>' +
           '<td style="' + ((r.c.driftAlerts || 0) > 0 ? 'color:var(--fail);font-weight:700' : '') + '">' + (r.c.lastSynced ? (r.c.driftAlerts || 0) : '—') + '</td>' +
@@ -2499,7 +2521,7 @@ function showModal(opts) {
     /* Demo: no tenant to sign in to. Says so rather than pretending. */
     if (DEMO) {
       await new Promise(function (r) { setTimeout(r, 120); });
-      c.lastSynced = c.lastAttempted = new Date().toISOString(); c.lastSyncedBy = 'Demo user'; c.syncError = '';
+      c.lastSynced = c.lastAttempted = new Date().toISOString(); c.lastSyncedBy = 'MSP account manager'; c.syncError = '';
       return { ok: true, id: c._sp, name: c.name, demo: true };
     }
     try {
@@ -2797,15 +2819,26 @@ function showModal(opts) {
     return out;
   }
 
+  /* Foot of every page: the console's version and what changed. */
+  function renderConsoleFoot() {
+    var el = document.getElementById('consoleFoot');
+    if (!el) return;
+    var app = String(window.CHECKPOINT_VERSION || ''); /* the build fills this in; never show the raw placeholder */
+    if (/^_/.test(app)) app = '';
+    el.innerHTML = '<details><summary>' + (isMsp() ? 'MSP' : 'Owner') + ' console version ' + esc(CONSOLE_VERSION) + (app ? ' · Checkpoint app ' + esc(app) : '') + ' · what changed</summary><ul>' +
+      CONSOLE_CHANGELOG.map(function (c) { return '<li><b>' + esc(c.v) + '</b> (' + esc(fmtDateY(c.d)) + '): ' + esc(c.t) + '</li>'; }).join('') + '</ul></details>';
+  }
   /* ================= bootstrap ================= */
   /* Shows or hides what only Compliance365's own console has. Elements
      marked data-full-only in index.html are hidden by CSS in MSP mode. */
   function applyMode() {
     document.body.classList.toggle('msp-mode', isMsp());
+    document.body.classList.toggle('demo-mode', DEMO);
     var label = document.getElementById('ownerProdLabel');
     if (label) label.textContent = isMsp() ? 'MSP Console' : 'Owner Console';
     var badge = document.getElementById('demoBadge');
     if (badge) badge.hidden = !DEMO;
+    renderConsoleFoot();
     document.title = (isMsp() ? 'Checkpoint MSP Console' : 'Checkpoint Owner Console') + (DEMO ? ' (sample data)' : '') + ' — Compliance365';
     /* A tab hidden in this mode must not stay selected. */
     var on = document.querySelector('.owner-tab.on');
@@ -2824,13 +2857,23 @@ function showModal(opts) {
     };
     window.Graph.g = stub;
     window.Graph.gAll = function () { return stub('', {}); };
-    window.Graph.getAccount = function () { return { name: 'Demo user', username: 'demo' }; };
+    window.Graph.getAccount = function () { return { name: 'MSP account manager', username: 'demo' }; };
+  }
+  /* The sample portfolio, showing the Checkpoint version clients really run
+     (the shared builder still says 1.198.0, which made the demo look years
+     old). Kept here so the client app's code and version are untouched. */
+  var DEMO_CLIENT_APP_VERSION = '1.281.1';
+  function demoPortfolio() {
+    var d = window.CheckpointLib.buildMspDemoPortfolio(todayStr());
+    (d.clients || []).forEach(function (c) { if (c.appVersion) c.appVersion = DEMO_CLIENT_APP_VERSION; });
+    (d.health || []).forEach(function (h) { if (h.appVersion) h.appVersion = DEMO_CLIENT_APP_VERSION; });
+    return d;
   }
   function startDemo() {
     installDemoGraph();
     MODE = 'msp';
     ENTITLEMENT_STATE = { status: 'valid', type: 'msp', frameworks: ['iso27001'], tenantId: 'Sample MSP (demo)', issuedAt: todayStr(), expiry: addDaysLocal(todayStr(), 365) };
-    PARTNER_DATA = window.CheckpointLib.buildMspDemoPortfolio(todayStr());
+    PARTNER_DATA = demoPortfolio();
     applyMode();
     renderLicensePanel();
     showScreen('appShell');
@@ -3012,7 +3055,7 @@ function showModal(opts) {
     },
 
     partnerRefresh: async function () {
-      if (DEMO) { PARTNER_DATA = window.CheckpointLib.buildMspDemoPortfolio(todayStr()); refreshInsightViews(); toast('Sample data reloaded'); return; }
+      if (DEMO) { PARTNER_DATA = demoPortfolio(); refreshInsightViews(); toast('Sample data reloaded'); return; }
       PARTNER_DATA = null; await renderConsole();
     },
 
