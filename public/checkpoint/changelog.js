@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.307.6',
+    date: '2026-12-24',
+    entries: [
+      'The CIA column on the Risk register was showing blank for every risk. The risks already held their confidentiality, integrity and availability, and it also showed in the risk\u2019s own panel and in the exports. The register simply was not drawing it. It now shows the letters, or a dash where a risk has genuinely not been classified. Nothing saved was changed. The Objectives screen is unaffected.',
+    ],
+  },
+  {
     version: '1.307.5',
     date: '2026-12-24',
     entries: [
