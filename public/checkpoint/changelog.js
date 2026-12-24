@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.307.5',
+    date: '2026-12-24',
+    entries: [
+      'Checks for a framework you do not hold no longer appear for you. The Statement of Applicability (and its export) no longer lists the Essential Eight administrator checks or the ISO 42001 AI checks as monitoring your controls, and the Integrations page no longer counts them. Nothing about your scan, scores, risks or saved records changes.',
+    ],
+  },
+  {
     version: '1.307.4',
     date: '2026-12-24',
     entries: [

@@ -8183,7 +8183,7 @@ function showModal(opts) {
     var tenantId = (acc && acc.tenantId) || '';
     var host = (Store.getSiteHostname && Store.getSiteHostname()) || '';
     var path = typeof CONFIG !== 'undefined' && CONFIG.site && CONFIG.site !== 'root' ? CONFIG.site : '';
-    var checks = function (prefix) { return (window.CHECK_DEFS || []).filter(function (c) { return prefix ? String(c.id).indexOf(prefix) === 0 : !/^(aws|gh|az)-/.test(c.id); }).length; };
+    var checks = function (prefix) { return (window.CHECK_DEFS || []).filter(function (c) { if (c.requiresModule && !(S.entitlements && S.entitlements[c.requiresModule])) return false; return prefix ? String(c.id).indexOf(prefix) === 0 : !/^(aws|gh|az)-/.test(c.id); }).length; };
     var status = function (date, staleDays) {
       if (!date) return { cls: 'off', text: 'Not set up' };
       var age = window.CheckpointLib.daysBetweenDateStr(date, today);
@@ -13318,6 +13318,9 @@ function showModal(opts) {
     if (_assuranceIndex) return _assuranceIndex;
     var idx = {};
     (window.CHECK_DEFS || []).forEach(function (def) {
+      /* A check tied to a framework this tenant does not hold (Essential Eight, ISO 42001) is not monitoring
+         anything for them, so it must not appear in the SoA reasons or its export (1.307.5). */
+      if (def.requiresModule && !(S && S.entitlements && S.entitlements[def.requiresModule])) return;
       var controls = [];
       try { controls = controlsForCheck(def.id) || []; } catch (e) { controls = []; }
       controls.forEach(function (c) {
