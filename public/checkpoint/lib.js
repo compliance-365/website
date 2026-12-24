@@ -19675,7 +19675,13 @@
     redirect:  { label: 'Sending visitors to the secure site', control: 'A.8.9', risk: 'biz-data-exposure' },
     hsts:      { label: 'HSTS',                          control: 'A.8.9',  risk: 'biz-data-exposure' },
     lookalike: { label: 'Lookalike domains',             control: 'A.5.7',  risk: 'biz-account-takeover' },
-    subdomain: { label: 'Public subdomains',             control: 'A.5.9',  risk: 'biz-attack-undetected' }
+    subdomain: { label: 'Public subdomains',             control: 'A.5.9',  risk: 'biz-attack-undetected' },
+    dangling:  { label: 'Old DNS records',               control: 'A.8.9',  risk: 'biz-account-takeover' },
+    'az-ports':    { label: 'Azure network rules',        control: 'A.8.20', risk: 'biz-data-exposure' },
+    'az-sql':      { label: 'Azure SQL access',           control: 'A.8.20', risk: 'biz-data-exposure' },
+    'az-storage':  { label: 'Azure storage',              control: 'A.8.3',  risk: 'biz-data-exposure' },
+    'az-web':      { label: 'Azure web apps',             control: 'A.8.24', risk: 'biz-data-exposure' },
+    'az-publicip': { label: 'Azure public addresses',     control: 'A.8.20', risk: 'biz-data-exposure' }
   };
   var OUTSIDE_VIEW_DUE_DAYS = { fail: 14, warn: 30 };
 
@@ -19787,6 +19793,154 @@
     });
   }
 
+  /* 1.307.0. Old DNS records. A subdomain whose record still points at a
+     cloud service that has since been deleted can be claimed by someone
+     else, who then serves content under the organisation's own name.
+     rows: [{ name, target, gone }] for names (from public certificate
+     records) that have a CNAME; gone is true when the target no longer
+     exists, false when it does, null when it could not be told.
+     checked: how many names were looked at. null = not run. */
+  var OUTSIDE_TAKEOVER_SUFFIXES = ['azurewebsites.net', 'cloudapp.azure.com', 'cloudapp.net', 'trafficmanager.net', 'azureedge.net', 'azurefd.net', 'blob.core.windows.net', 'azurecontainer.io', 'azure-api.net', 'elasticbeanstalk.com'];
+  function outsideTakeoverProne(target) {
+    var t = String(target || '').toLowerCase().replace(/\.$/, '');
+    return OUTSIDE_TAKEOVER_SUFFIXES.some(function (s) { return t === s || t.slice(-(s.length + 1)) === '.' + s; });
+  }
+  function outsideDanglingResult(domain, checked, rows, known) {
+    var base = { area: 'dangling', domain: domain };
+    if (checked === null || checked === undefined) return Object.assign(base, { status: 'unknown', headline: 'Old DNS records could not be checked.', detail: 'This check works from the list of public subdomains, which was not available. Run it again later.' });
+    var kn = known || {};
+    var gone = (rows || []).filter(function (r) { return r && r.gone === true && !kn['dangling|' + r.name]; });
+    var scope = 'Checked ' + checked + ' name' + (checked === 1 ? '' : 's') + ' from public certificate records. Names that never had a certificate are not seen. Services such as GitHub Pages stay online when unclaimed, so they cannot be told apart from DNS alone.';
+    if (!gone.length) return Object.assign(base, { status: 'pass', headline: checked ? 'No subdomain points at a service that no longer exists.' : 'No subdomains to check.', detail: scope });
+    var risky = gone.filter(function (r) { return outsideTakeoverProne(r.target); });
+    return Object.assign(base, {
+      status: risky.length ? 'fail' : 'warn',
+      headline: gone.length + ' subdomain' + (gone.length === 1 ? ' points' : 's point') + ' at a name that no longer exists.',
+      detail: (risky.length ? risky.length + ' of them ' + (risky.length === 1 ? 'is' : 'are') + ' on a cloud service where someone else can register the same name and take the subdomain over. ' : '') + scope,
+      fix: 'Delete each DNS record that is no longer used, or point it at something you own. If you still need the name, recreate the service first.',
+      names: gone.slice(0, 50).map(function (r) { return { name: r.name + ' \u2192 ' + String(r.target || '').replace(/\.$/, ''), key: r.name }; })
+    });
+  }
+
+  /* 1.307.0. Azure resources the internet can reach, read with the scanning
+     person's own Azure Reader role (the connection the posture scan already
+     uses). Nothing is logged in to or probed: these are settings on the
+     Azure side. Every list may be null, meaning it could not be read. */
+  var OUTSIDE_RISKY_PORTS = [
+    { port: 22, label: 'SSH (22)' }, { port: 3389, label: 'remote desktop (3389)' }, { port: 23, label: 'Telnet (23)' },
+    { port: 5985, label: 'remote management (5985)' }, { port: 5986, label: 'remote management (5986)' }, { port: 445, label: 'file sharing (445)' },
+    { port: 1433, label: 'SQL Server (1433)' }, { port: 3306, label: 'MySQL (3306)' }, { port: 5432, label: 'PostgreSQL (5432)' },
+    { port: 1521, label: 'Oracle (1521)' }, { port: 27017, label: 'MongoDB (27017)' }, { port: 6379, label: 'Redis (6379)' }, { port: 9200, label: 'Elasticsearch (9200)' }
+  ];
+  /* nsgs: value list of Microsoft.Network/networkSecurityGroups. For each risky port, the first inbound
+     rule (lowest priority number) that applies to any internet source decides: allow = open, deny = closed. */
+  function outsideNsgExposure(nsgs) {
+    var ANY = { '*': 1, 'internet': 1, 'any': 1, '0.0.0.0/0': 1, '0.0.0.0': 1 };
+    function covers(spec, port) {
+      spec = String(spec == null ? '' : spec).trim();
+      if (spec === '*') return true;
+      var m = /^(\d+)-(\d+)$/.exec(spec);
+      if (m) return port >= Number(m[1]) && port <= Number(m[2]);
+      return Number(spec) === port;
+    }
+    var out = [];
+    (Array.isArray(nsgs) ? nsgs : []).forEach(function (n) {
+      var rules = (((n && n.properties && n.properties.securityRules) || []).map(function (r) { return r && r.properties ? { name: r.name, p: r.properties } : null; }))
+        .filter(function (r) {
+          if (!r || String(r.p.direction).toLowerCase() !== 'inbound') return false;
+          var proto = String(r.p.protocol || '*').toLowerCase();
+          if (proto !== '*' && proto !== 'tcp') return false;
+          var srcs = [].concat(r.p.sourceAddressPrefix || [], r.p.sourceAddressPrefixes || []);
+          return srcs.some(function (x) { return ANY[String(x).toLowerCase()]; });
+        })
+        .sort(function (a, b) { return (a.p.priority || 0) - (b.p.priority || 0); });
+      function decide(port) {
+        for (var i = 0; i < rules.length; i++) {
+          var ports = [].concat(rules[i].p.destinationPortRange || [], rules[i].p.destinationPortRanges || []);
+          if (ports.some(function (sp) { return covers(sp, port); })) {
+            return String(rules[i].p.access).toLowerCase() === 'allow' ? rules[i].name || 'unnamed' : null;
+          }
+        }
+        return null;
+      }
+      var nm = (n && n.name) || 'network group';
+      var wide = rules.filter(function (r) { return String(r.p.access).toLowerCase() === 'allow' && [].concat(r.p.destinationPortRange || [], r.p.destinationPortRanges || []).some(function (sp) { return String(sp).trim() === '*'; }); })[0];
+      if (wide && decide(1) === (wide.name || 'unnamed')) { out.push(nm + ': rule ' + (wide.name || 'unnamed') + ' lets the internet reach every port'); return; }
+      var hits = [];
+      OUTSIDE_RISKY_PORTS.forEach(function (rp) { var r = decide(rp.port); if (r) hits.push(rp.label + ' by rule ' + r); });
+      if (hits.length) out.push(nm + ': ' + hits.join(', '));
+    });
+    return out;
+  }
+  /* raw: { name, publicIps, nsgs, storage, sql: [{ name, publicNetworkAccess, rules }], web } with the Azure value lists
+     (any of them null when unreadable). Returns the small digest that is kept with the run. */
+  function outsideAzureDigest(raw) {
+    raw = raw || {};
+    function cap(a) { return a.slice(0, 40); }
+    var d = { name: String(raw.name || 'Azure subscription'), ports: null, ips: null, storage: null, sql: null, web: null };
+    if (Array.isArray(raw.nsgs)) d.ports = cap(outsideNsgExposure(raw.nsgs));
+    if (Array.isArray(raw.publicIps)) d.ips = cap(raw.publicIps.map(function (x) { var p = (x && x.properties) || {}; return { name: (x && x.name) || 'unnamed', ip: p.ipAddress || '', used: !!(p.ipConfiguration || p.natGateway) }; }));
+    if (Array.isArray(raw.storage)) d.storage = cap(raw.storage.filter(function (x) { return x && x.properties && x.properties.allowBlobPublicAccess === true; }).map(function (x) { return x.name || 'unnamed'; }));
+    if (Array.isArray(raw.sql)) {
+      d.sql = cap(raw.sql.map(function (s) {
+        var pna = String(s.publicNetworkAccess || 'Enabled');
+        var st;
+        if (pna.toLowerCase() !== 'enabled') st = 'closed';
+        else if (!Array.isArray(s.rules)) st = 'unknown';
+        else {
+          var rs = s.rules.map(function (r) { return (r && r.properties) || {}; });
+          if (rs.some(function (r) { return r.startIpAddress === '0.0.0.0' && r.endIpAddress === '255.255.255.255'; })) st = 'internet';
+          else if (rs.some(function (r) { return r.startIpAddress === '0.0.0.0' && r.endIpAddress === '0.0.0.0'; })) st = 'azure';
+          else st = 'listed';
+        }
+        return { name: s.name || 'unnamed', state: st };
+      }));
+    }
+    if (Array.isArray(raw.web)) d.web = { total: raw.web.length, http: cap(raw.web.filter(function (x) { return x && x.properties && x.properties.httpsOnly === false; }).map(function (x) { return x.name || 'unnamed'; })) };
+    return d;
+  }
+  function outsideAzureFindings(digest, known) {
+    var kn = known || {}, out = [];
+    if (!digest) return out;
+    var dom = 'Azure: ' + digest.name;
+    function row(area, status, headline, detail, fix, extra) { out.push(Object.assign({ area: area, domain: dom, status: status, headline: headline, detail: detail || '', fix: fix || undefined }, extra || {})); }
+    if (!digest.ports && !digest.ips && !digest.storage && !digest.sql && !digest.web) {
+      row('az-ports', 'unknown', 'This Azure subscription could not be read.', 'The person running the check needs the Reader role on it. Nothing was checked.');
+      return out;
+    }
+    var scope = 'Read from Azure settings with the signed-in person\u2019s own access. Nothing is probed.';
+    if (digest.ports === null) row('az-ports', 'unknown', 'Network rules could not be read.', scope);
+    else if (digest.ports.length) row('az-ports', 'fail', digest.ports.length + ' network security group' + (digest.ports.length === 1 ? ' lets' : 's let') + ' the internet reach a management, database or file-sharing port.', digest.ports.join('; ') + '. A group that is not attached to anything is harmless, but this cannot be seen from here. ' + scope, 'Remove the rule, or limit its source to your office address or a VPN. Use Azure Bastion for remote access.');
+    else row('az-ports', 'pass', 'No network rule lets the internet reach a management, database or file-sharing port.', 'Checked ' + OUTSIDE_RISKY_PORTS.length + ' common ports against the rules in order of priority. ' + scope);
+    if (digest.sql === null) row('az-sql', 'unknown', 'Azure SQL servers could not be read.', scope);
+    else if (digest.sql.length) {
+      var wide = digest.sql.filter(function (s) { return s.state === 'internet'; }), az = digest.sql.filter(function (s) { return s.state === 'azure'; }), unk = digest.sql.filter(function (s) { return s.state === 'unknown'; });
+      if (wide.length) row('az-sql', 'fail', wide.length + ' Azure SQL server' + (wide.length === 1 ? ' accepts' : 's accept') + ' connections from any address on the internet.', wide.map(function (s) { return s.name; }).join(', ') + '. ' + scope, 'Remove the firewall rule that allows every address, or turn off public network access and use a private endpoint.');
+      else if (az.length) row('az-sql', 'warn', az.length + ' Azure SQL server' + (az.length === 1 ? ' allows' : 's allow') + ' any Azure service to connect.', az.map(function (s) { return s.name; }).join(', ') + '. The "Allow Azure services" setting includes other customers\u2019 Azure resources. ' + scope, 'Turn off "Allow Azure services and resources to access this server" and allow only the addresses or private endpoints you use.');
+      else if (unk.length) row('az-sql', 'unknown', 'Firewall rules could not be read for ' + unk.length + ' Azure SQL server' + (unk.length === 1 ? '' : 's') + '.', unk.map(function (s) { return s.name; }).join(', ') + '. ' + scope);
+      else row('az-sql', 'pass', 'No Azure SQL server accepts connections from the whole internet.', digest.sql.length + ' server' + (digest.sql.length === 1 ? '' : 's') + ' checked. ' + scope);
+    }
+    if (digest.storage === null) row('az-storage', 'unknown', 'Storage accounts could not be read.', scope);
+    else if (digest.storage.length) row('az-storage', 'warn', digest.storage.length + ' storage account' + (digest.storage.length === 1 ? ' allows' : 's allow') + ' files to be made public.', digest.storage.join(', ') + '. This does not mean files are public, only that someone could make them so. ' + scope, 'Turn off "Allow blob anonymous access" on each account unless a public website needs it.');
+    else row('az-storage', 'pass', 'No storage account allows files to be made public.', scope);
+    if (digest.web && digest.web.total) {
+      if (digest.web.http.length) row('az-web', 'warn', digest.web.http.length + ' web app' + (digest.web.http.length === 1 ? ' still accepts' : 's still accept') + ' plain HTTP.', digest.web.http.join(', ') + '. ' + scope, 'Turn on "HTTPS only" for each web app.');
+      else row('az-web', 'pass', 'All ' + digest.web.total + ' web app' + (digest.web.total === 1 ? '' : 's') + ' only accept HTTPS.', scope);
+    } else if (digest.web === null) row('az-web', 'unknown', 'Web apps could not be read.', scope);
+    if (digest.ips === null) row('az-publicip', 'unknown', 'Public IP addresses could not be read.', scope);
+    else if (digest.ips.length) {
+      var open = digest.ips.filter(function (x) { return !kn['az-publicip|' + digest.name + '/' + x.name]; });
+      var base = 'Each public address is a door onto the internet. ' + scope;
+      if (!open.length) row('az-publicip', 'pass', 'All ' + digest.ips.length + ' public IP address' + (digest.ips.length === 1 ? ' is' : 'es are') + ' confirmed as needed.', base);
+      else row('az-publicip', 'warn', open.length + ' public IP address' + (open.length === 1 ? '' : 'es') + ' in use to confirm.', base + ' An address not attached to anything can be deleted.', 'Check each address is still needed. Delete the ones that are not, then mark the rest as known.',
+        { names: open.map(function (x) { return { name: x.name + (x.ip ? ' (' + x.ip + ')' : '') + (x.used ? '' : ' not attached'), key: digest.name + '/' + x.name }; }) });
+    }
+    return out;
+  }
+  function outsideAzureNotConnected() {
+    return { area: 'az-ports', domain: 'Azure', status: 'info', headline: 'Azure was not checked.', detail: 'Azure is not connected to Checkpoint, so cloud resources were not looked at.', fix: 'Connect Azure under Integrations (it needs only the Reader role) and run the check again.' };
+  }
+
   /* facts: the JSON the free domain-check Lambda returns. Mirrors checkWebsite()
      in public/domain-check.js (same words, same thresholds). */
   function outsideWebsiteResult(facts, domain) {
@@ -19856,6 +20010,8 @@
       list.push(f);
     }
     (run.email || []).forEach(push);
+    if (run.azureNote) push(outsideAzureNotConnected());
+    (run.azure || []).forEach(function (dg) { outsideAzureFindings(dg, kn).forEach(push); });
     (run.domains || []).forEach(function (d) {
       var site = (run.sites || {})[d];
       if (site === undefined) { /* the website check was not run */ }
@@ -19865,6 +20021,8 @@
       if (lk) push(outsideLookalikeResult(d, lk.tried, lk.rows, kn));
       var sub = (run.subdomains || {})[d];
       if (sub !== undefined) push(outsideSubdomainResult(d, sub, kn));
+      var dg2 = (run.dangling || {})[d];
+      if (dg2 !== undefined) push(outsideDanglingResult(d, dg2 === null ? null : dg2.checked, dg2 === null ? [] : dg2.rows, kn));
     });
     return list;
   }
@@ -20437,7 +20595,7 @@
   return {
     normaliseDateInput: normaliseDateInput,
     MONITOR_SETUP_ROLES: MONITOR_SETUP_ROLES, MONITOR_REGIONS: MONITOR_REGIONS, monitorAppName: monitorAppName, monitorAppNameOk: monitorAppNameOk, monitorPackageUrl: monitorPackageUrl, monitorDeployParameters: monitorDeployParameters, monitorRolesToAssign: monitorRolesToAssign,
-    emailSpfResult: emailSpfResult, emailDmarcResult: emailDmarcResult, emailDkimResult: emailDkimResult, outsideViewDomains: outsideViewDomains, lookalikeDomains: lookalikeDomains, outsideLookalikeResult: outsideLookalikeResult, outsideSubdomainNames: outsideSubdomainNames, outsideSubdomainResult: outsideSubdomainResult, outsideWebsiteResult: outsideWebsiteResult, outsideEmailFindings: outsideEmailFindings, outsideViewFindings: outsideViewFindings, outsideViewSummary: outsideViewSummary, outsideViewActionDraft: outsideViewActionDraft, OUTSIDE_VIEW_AREAS: OUTSIDE_VIEW_AREAS, OUTSIDE_VIEW_MAX_DOMAINS: OUTSIDE_VIEW_MAX_DOMAINS, appCredentialResult: appCredentialResult,
+    emailSpfResult: emailSpfResult, emailDmarcResult: emailDmarcResult, emailDkimResult: emailDkimResult, outsideViewDomains: outsideViewDomains, lookalikeDomains: lookalikeDomains, outsideLookalikeResult: outsideLookalikeResult, outsideSubdomainNames: outsideSubdomainNames, outsideSubdomainResult: outsideSubdomainResult, outsideWebsiteResult: outsideWebsiteResult, outsideEmailFindings: outsideEmailFindings, outsideViewFindings: outsideViewFindings, outsideDanglingResult: outsideDanglingResult, outsideTakeoverProne: outsideTakeoverProne, outsideNsgExposure: outsideNsgExposure, outsideAzureDigest: outsideAzureDigest, outsideAzureFindings: outsideAzureFindings, outsideAzureNotConnected: outsideAzureNotConnected, outsideViewSummary: outsideViewSummary, outsideViewActionDraft: outsideViewActionDraft, OUTSIDE_VIEW_AREAS: OUTSIDE_VIEW_AREAS, OUTSIDE_VIEW_MAX_DOMAINS: OUTSIDE_VIEW_MAX_DOMAINS, appCredentialResult: appCredentialResult,
     passwordExpiryResult: passwordExpiryResult, azureDefenderResult: azureDefenderResult, ssprRegistrationResult: ssprRegistrationResult, breakGlassResult: breakGlassResult,
     themeModeOf: themeModeOf, themeModeIsLight: themeModeIsLight, menuLayoutOf: menuLayoutOf, areaTabs: areaTabs,
     ringArcs: ringArcs, readinessParts: readinessParts, scoreSparkline: scoreSparkline, riskGrid: riskGrid, upcomingTimeline: upcomingTimeline, clientHealthBars: clientHealthBars,
