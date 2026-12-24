@@ -19904,7 +19904,8 @@
         if (!pr) st = 'unknown';
         else if (String(pr.publicNetworkAccess || 'enabled').toLowerCase() === 'disabled') st = 'closed';
         else if (pr.networkAcls && String(pr.networkAcls.defaultAction).toLowerCase() === 'deny') st = 'restricted';
-        else st = 'open';
+        else if (pr.networkAcls && String(pr.networkAcls.defaultAction).toLowerCase() === 'allow') st = 'open';
+        else st = 'unknown'; /* neither setting came back: say so, do not guess */
         return { name: (v && v.name) || 'unnamed', state: st };
       }));
     }

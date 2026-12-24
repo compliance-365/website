@@ -18,6 +18,7 @@ window.CHECKPOINT_CHANGELOG = [
       'Outside view now also reads your Azure subscriptions, using the same read-only Azure connection as the Posture scan (no new permission). It flags network rules that let the internet reach remote-access, database or file-sharing ports, SQL servers open to every address, storage accounts that allow public files, web apps that still accept plain HTTP, key vaults open to any network, and lists your public IP addresses so you can confirm each one is needed.',
       'Outside view also checks for old DNS records: a subdomain that still points at a cloud service that has been deleted, which someone else could claim.',
       'Anything Outside view cannot read shows as "Not checked", never as fine. Each finding names its ISO 27001 control and can be raised as an action. If Azure is not connected, Outside view says so and skips it.',
+      'The Azure checks follow Microsoft\u2019s published examples but have not yet been run against a real Azure subscription. Treat their first results as unconfirmed.',
     ],
   },
   {

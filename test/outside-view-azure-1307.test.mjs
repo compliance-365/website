@@ -89,7 +89,7 @@ test('findings: clean Azure passes, SQL "Allow Azure services" is only a warning
 
 test('key vaults: open to any network warns, selected networks and disabled pass, missing properties are not "fine"', () => {
   const kv = (name, properties) => ({ name, properties });
-  const d = lib.outsideAzureDigest({ name: 'P', kv: [kv('open1', { vaultUri: 'x' }), kv('open2', { publicNetworkAccess: 'Enabled', networkAcls: { defaultAction: 'Allow' } }), kv('sel', { networkAcls: { defaultAction: 'Deny' } }), kv('off', { publicNetworkAccess: 'Disabled' }), { name: 'bare' }] });
+  const d = lib.outsideAzureDigest({ name: 'P', kv: [kv('open1', { networkAcls: { defaultAction: 'Allow' } }), kv('open2', { publicNetworkAccess: 'Enabled', networkAcls: { defaultAction: 'Allow' } }), kv('sel', { networkAcls: { defaultAction: 'Deny' } }), kv('off', { publicNetworkAccess: 'Disabled' }), { name: 'bare' }] });
   assert.deepEqual(d.kv.map((x) => x.state), ['open', 'open', 'restricted', 'closed', 'unknown']);
   const f = lib.outsideAzureFindings(d, {});
   assert.equal(statusOf(f, 'az-kv'), 'warn');
@@ -148,4 +148,27 @@ test('Azure reads: only GET, only these resource types, the same Reader connecti
   assert.ok(body.includes('azureTokenSilent'));
   const cfg = readFileSync(new URL('../public/checkpoint/config.js', import.meta.url), 'utf8');
   assert.match(cfg, /scopesAzure:\s*\['https:\/\/management\.azure\.com\/user_impersonation'\]/, 'no new Azure permission');
+});
+
+// Shapes copied from the examples in Microsoft's REST API reference (learn.microsoft.com/rest/api, read 24 Dec 2026).
+// They are documentation examples, not a real subscription: the Azure checks have not yet been run against one.
+test('Microsoft example responses: read as the reference describes', () => {
+  // Network security groups: the example has empty securityRules and only the built-in defaultSecurityRules.
+  const nsgSample = { name: 'nsg1', properties: { defaultSecurityRules: [
+    { name: 'AllowVnetInBound', properties: { access: 'Allow', destinationPortRange: '*', direction: 'Inbound', priority: 65000, sourceAddressPrefix: 'VirtualNetwork', protocol: '*' } },
+    { name: 'DenyAllInBound', properties: { access: 'Deny', destinationPortRange: '*', direction: 'Inbound', priority: 65500, sourceAddressPrefix: '*', protocol: '*' } }], securityRules: [] } };
+  assert.deepEqual(lib.outsideNsgExposure([nsgSample]), [], 'built-in rules never count');
+  // Key vault list example: neither publicNetworkAccess nor networkAcls is shown, so it must not be called open or closed.
+  const kvSample = { id: 'x', name: 'sample-vault', type: 'Microsoft.KeyVault/vaults', location: 'westus', properties: { sku: { family: 'A', name: 'premium' }, vaultUri: 'https://sample-vault.vault.azure.net/', enableSoftDelete: true, provisioningState: 'Succeeded' } };
+  assert.equal(lib.outsideAzureDigest({ name: 'P', kv: [kvSample] }).kv[0].state, 'unknown');
+  // SQL firewall rules example: single addresses (0.0.0.0 to 0.0.0.0 is the "Allow Azure services" rule).
+  const fw = ['0.0.0.0', '0.0.0.1', '0.0.0.3'].map((a, i) => ({ name: 'r' + i, type: 'Microsoft.Sql/servers/firewallRules', properties: { endIpAddress: a, startIpAddress: a } }));
+  assert.equal(lib.outsideAzureDigest({ name: 'P', sql: [{ name: 's', publicNetworkAccess: 'Enabled', rules: fw }] }).sql[0].state, 'azure');
+  assert.equal(lib.outsideAzureDigest({ name: 'P', sql: [{ name: 's', publicNetworkAccess: 'Enabled', rules: fw.slice(1) }] }).sql[0].state, 'listed');
+  // Web apps list example: httpsOnly false, kind app.
+  const web = { name: 'sitef6141', type: 'Microsoft.Web/sites', kind: 'app', properties: { defaultHostName: 'sitef6141.azurewebsites.net', httpsOnly: false } };
+  assert.deepEqual(lib.outsideAzureDigest({ name: 'P', web: [web] }).web, { total: 1, http: ['sitef6141'] });
+  // Public IP example: an address attached to a load balancer front end.
+  const ip = { name: 'testlb-ip', properties: { ipAddress: '40.85.154.247', ipConfiguration: { id: '/subscriptions/x/providers/Microsoft.Network/loadBalancers/testLb/frontendIPConfigurations/LoadBalancerFrontEnd' } } };
+  assert.deepEqual(lib.outsideAzureDigest({ name: 'P', publicIps: [ip] }).ips, [{ name: 'testlb-ip', ip: '40.85.154.247', used: true }]);
 });
