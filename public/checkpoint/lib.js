@@ -19681,7 +19681,8 @@
     'az-sql':      { label: 'Azure SQL access',           control: 'A.8.20', risk: 'biz-data-exposure' },
     'az-storage':  { label: 'Azure storage',              control: 'A.8.3',  risk: 'biz-data-exposure' },
     'az-web':      { label: 'Azure web apps',             control: 'A.8.24', risk: 'biz-data-exposure' },
-    'az-publicip': { label: 'Azure public addresses',     control: 'A.8.20', risk: 'biz-data-exposure' }
+    'az-publicip': { label: 'Azure public addresses',     control: 'A.8.20', risk: 'biz-data-exposure' },
+    'az-kv':       { label: 'Azure key vaults',           control: 'A.8.20', risk: 'biz-data-exposure' }
   };
   var OUTSIDE_VIEW_DUE_DAYS = { fail: 14, warn: 30 };
 
@@ -19877,7 +19878,7 @@
   function outsideAzureDigest(raw) {
     raw = raw || {};
     function cap(a) { return a.slice(0, 40); }
-    var d = { name: String(raw.name || 'Azure subscription'), ports: null, ips: null, storage: null, sql: null, web: null };
+    var d = { name: String(raw.name || 'Azure subscription'), ports: null, ips: null, storage: null, sql: null, web: null, kv: null };
     if (Array.isArray(raw.nsgs)) d.ports = cap(outsideNsgExposure(raw.nsgs));
     if (Array.isArray(raw.publicIps)) d.ips = cap(raw.publicIps.map(function (x) { var p = (x && x.properties) || {}; return { name: (x && x.name) || 'unnamed', ip: p.ipAddress || '', used: !!(p.ipConfiguration || p.natGateway) }; }));
     if (Array.isArray(raw.storage)) d.storage = cap(raw.storage.filter(function (x) { return x && x.properties && x.properties.allowBlobPublicAccess === true; }).map(function (x) { return x.name || 'unnamed'; }));
@@ -19896,6 +19897,17 @@
         return { name: s.name || 'unnamed', state: st };
       }));
     }
+    if (Array.isArray(raw.kv)) {
+      d.kv = cap(raw.kv.map(function (v) {
+        var pr = v && v.properties;
+        var st;
+        if (!pr) st = 'unknown';
+        else if (String(pr.publicNetworkAccess || 'enabled').toLowerCase() === 'disabled') st = 'closed';
+        else if (pr.networkAcls && String(pr.networkAcls.defaultAction).toLowerCase() === 'deny') st = 'restricted';
+        else st = 'open';
+        return { name: (v && v.name) || 'unnamed', state: st };
+      }));
+    }
     if (Array.isArray(raw.web)) d.web = { total: raw.web.length, http: cap(raw.web.filter(function (x) { return x && x.properties && x.properties.httpsOnly === false; }).map(function (x) { return x.name || 'unnamed'; })) };
     return d;
   }
@@ -19904,7 +19916,7 @@
     if (!digest) return out;
     var dom = 'Azure: ' + digest.name;
     function row(area, status, headline, detail, fix, extra) { out.push(Object.assign({ area: area, domain: dom, status: status, headline: headline, detail: detail || '', fix: fix || undefined }, extra || {})); }
-    if (!digest.ports && !digest.ips && !digest.storage && !digest.sql && !digest.web) {
+    if (!digest.ports && !digest.ips && !digest.storage && !digest.sql && !digest.web && !digest.kv) {
       row('az-ports', 'unknown', 'This Azure subscription could not be read.', 'The person running the check needs the Reader role on it. Nothing was checked.');
       return out;
     }
@@ -19927,6 +19939,13 @@
       if (digest.web.http.length) row('az-web', 'warn', digest.web.http.length + ' web app' + (digest.web.http.length === 1 ? ' still accepts' : 's still accept') + ' plain HTTP.', digest.web.http.join(', ') + '. ' + scope, 'Turn on "HTTPS only" for each web app.');
       else row('az-web', 'pass', 'All ' + digest.web.total + ' web app' + (digest.web.total === 1 ? '' : 's') + ' only accept HTTPS.', scope);
     } else if (digest.web === null) row('az-web', 'unknown', 'Web apps could not be read.', scope);
+    if (digest.kv === null) row('az-kv', 'unknown', 'Key vaults could not be read.', scope);
+    else if (digest.kv && digest.kv.length) {
+      var kopen = digest.kv.filter(function (v) { return v.state === 'open'; }), kunk = digest.kv.filter(function (v) { return v.state === 'unknown'; });
+      if (kopen.length) row('az-kv', 'warn', kopen.length + ' key vault' + (kopen.length === 1 ? ' is' : 's are') + ' reachable from any network.', kopen.map(function (v) { return v.name; }).join(', ') + '. Anyone still has to sign in, but the vault holds passwords, keys and certificates, so it should not be open to the whole internet. ' + scope, 'In each key vault, under Networking, choose "Selected networks" or private endpoints only, and allow just the networks that need it.');
+      else if (kunk.length) row('az-kv', 'unknown', 'Network settings could not be read for ' + kunk.length + ' key vault' + (kunk.length === 1 ? '' : 's') + '.', kunk.map(function (v) { return v.name; }).join(', ') + '. ' + scope);
+      else row('az-kv', 'pass', 'No key vault is open to the whole internet.', digest.kv.length + ' key vault' + (digest.kv.length === 1 ? '' : 's') + ' checked. ' + scope);
+    }
     if (digest.ips === null) row('az-publicip', 'unknown', 'Public IP addresses could not be read.', scope);
     else if (digest.ips.length) {
       var open = digest.ips.filter(function (x) { return !kn['az-publicip|' + digest.name + '/' + x.name]; });

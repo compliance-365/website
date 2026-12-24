@@ -225,7 +225,8 @@ window.Graph = (function () {
         tryAll(base + 'Microsoft.Network/networkSecurityGroups?api-version=2023-09-01'),
         tryAll(base + 'Microsoft.Storage/storageAccounts?api-version=2023-05-01'),
         tryAll(base + 'Microsoft.Sql/servers?api-version=2021-11-01'),
-        tryAll(base + 'Microsoft.Web/sites?api-version=2023-12-01')
+        tryAll(base + 'Microsoft.Web/sites?api-version=2023-12-01'),
+        tryAll(base + 'Microsoft.KeyVault/vaults?api-version=2023-07-01')
       ]);
       var sql = null;
       if (r[3]) {
@@ -234,7 +235,7 @@ window.Graph = (function () {
           return { name: sv.name, publicNetworkAccess: sv.properties && sv.properties.publicNetworkAccess, rules: rules };
         }));
       }
-      return { name: sub.displayName || sub.subscriptionId, publicIps: r[0], nsgs: r[1], storage: r[2], sql: sql, web: r[4] };
+      return { name: sub.displayName || sub.subscriptionId, publicIps: r[0], nsgs: r[1], storage: r[2], sql: sql, web: r[4], kv: r[5] };
     }));
   }
   /* One-click monitor setup (1.207.0). Permissions used only while a

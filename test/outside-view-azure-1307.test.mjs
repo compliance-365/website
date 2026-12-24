@@ -87,6 +87,19 @@ test('findings: clean Azure passes, SQL "Allow Azure services" is only a warning
   assert.equal(lib.outsideAzureNotConnected().status, 'info');
 });
 
+test('key vaults: open to any network warns, selected networks and disabled pass, missing properties are not "fine"', () => {
+  const kv = (name, properties) => ({ name, properties });
+  const d = lib.outsideAzureDigest({ name: 'P', kv: [kv('open1', { vaultUri: 'x' }), kv('open2', { publicNetworkAccess: 'Enabled', networkAcls: { defaultAction: 'Allow' } }), kv('sel', { networkAcls: { defaultAction: 'Deny' } }), kv('off', { publicNetworkAccess: 'Disabled' }), { name: 'bare' }] });
+  assert.deepEqual(d.kv.map((x) => x.state), ['open', 'open', 'restricted', 'closed', 'unknown']);
+  const f = lib.outsideAzureFindings(d, {});
+  assert.equal(statusOf(f, 'az-kv'), 'warn');
+  assert.equal(lib.outsideViewFindings({ domains: [], azure: [d] }, {}).find((x) => x.area === 'az-kv').control, 'A.8.20');
+  const ok = lib.outsideAzureFindings(lib.outsideAzureDigest({ name: 'P', kv: [kv('sel', { networkAcls: { defaultAction: 'Deny' } })] }), {});
+  assert.equal(statusOf(ok, 'az-kv'), 'pass');
+  assert.equal(statusOf(lib.outsideAzureFindings(lib.outsideAzureDigest({ name: 'P', kv: [{ name: 'bare' }] }), {}), 'az-kv'), 'unknown');
+  assert.equal(statusOf(lib.outsideAzureFindings(lib.outsideAzureDigest({ name: 'P', kv: null, nsgs: [] }), {}), 'az-kv'), 'unknown');
+});
+
 test('old DNS: a record pointing at a deleted cloud service fails, other gone names warn, none passes', () => {
   assert.equal(lib.outsideTakeoverProne('app.azurewebsites.net.'), true);
   assert.equal(lib.outsideTakeoverProne('evilazurewebsites.net'), false);
@@ -131,7 +144,7 @@ test('Azure reads: only GET, only these resource types, the same Reader connecti
   assert.ok(body.length > 500);
   assert.doesNotMatch(body, /method:\s*'(POST|PUT|PATCH|DELETE)'/);
   assert.doesNotMatch(body, /listKeys|listConnectionStrings|listAccountSas|listCredentials|\/list\b/i, 'no call that returns secrets');
-  for (const t of ['Microsoft.Network/publicIPAddresses', 'Microsoft.Network/networkSecurityGroups', 'Microsoft.Storage/storageAccounts', 'Microsoft.Sql/servers', 'Microsoft.Web/sites', 'firewallRules']) assert.ok(body.includes(t), t);
+  for (const t of ['Microsoft.Network/publicIPAddresses', 'Microsoft.Network/networkSecurityGroups', 'Microsoft.Storage/storageAccounts', 'Microsoft.Sql/servers', 'Microsoft.Web/sites', 'Microsoft.KeyVault/vaults', 'firewallRules']) assert.ok(body.includes(t), t);
   assert.ok(body.includes('azureTokenSilent'));
   const cfg = readFileSync(new URL('../public/checkpoint/config.js', import.meta.url), 'utf8');
   assert.match(cfg, /scopesAzure:\s*\['https:\/\/management\.azure\.com\/user_impersonation'\]/, 'no new Azure permission');

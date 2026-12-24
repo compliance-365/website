@@ -20402,7 +20402,7 @@ function showModal(opts) {
     lookalikes: { 'northwind.example.com.au': { tried: 60, rows: [{ domain: 'northwlnd.example.com.au', exists: true, hasMx: true }, { domain: 'northwind.example.net.au', exists: true, hasMx: false }] } },
     subdomains: { 'northwind.example.com.au': ['staging.northwind.example.com.au', 'vpn.northwind.example.com.au', 'old-portal.northwind.example.com.au'] },
     dangling: { 'northwind.example.com.au': { checked: 3, rows: [{ name: 'old-portal.northwind.example.com.au', target: 'northwind-portal.azurewebsites.net', gone: true }] } },
-    azure: [{ name: 'Northwind production', ports: ['nsg-app: remote desktop (3389) by rule allow-rdp-any'], ips: [{ name: 'pip-gateway', ip: '203.0.113.20', used: true }, { name: 'pip-old-test', ip: '203.0.113.44', used: false }], storage: ['northwindexports'], sql: [{ name: 'northwind-sql', state: 'azure' }], web: { total: 2, http: ['northwind-intranet'] } }]
+    azure: [{ name: 'Northwind production', ports: ['nsg-app: remote desktop (3389) by rule allow-rdp-any'], ips: [{ name: 'pip-gateway', ip: '203.0.113.20', used: true }, { name: 'pip-old-test', ip: '203.0.113.44', used: false }], storage: ['northwindexports'], sql: [{ name: 'northwind-sql', state: 'azure' }], kv: [{ name: 'northwind-kv', state: 'open' }], web: { total: 2, http: ['northwind-intranet'] } }]
   };
 
   function ovFindings(st) {
@@ -20494,7 +20494,7 @@ function showModal(opts) {
       var az = null;
       try { az = await Graph.azureExposure(); } catch (e) { az = null; }
       if (az) run.azure = az.map(function (raw) { return L.outsideAzureDigest(raw); });
-      else run.azure = [{ name: 'Azure', ports: null, ips: null, storage: null, sql: null, web: null }];
+      else run.azure = [{ name: 'Azure', ports: null, ips: null, storage: null, sql: null, web: null, kv: null }];
     } else run.azureNote = 'not-connected';
     return run;
   }
