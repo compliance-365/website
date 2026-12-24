@@ -18398,7 +18398,7 @@ function showModal(opts) {
     _objectiveSyncBusy = false;
   }
 
-  function ciaChips(tags) {
+  function objectiveCiaChips(tags) {
     var names = { C: 'Confidentiality', I: 'Integrity', A: 'Availability' };
     return (tags || []).length ? '<div class="cia-row">' + tags.map(function (x) { return '<span class="cia-chip ' + x.toLowerCase() + '" title="' + names[x] + '">' + x + '</span>'; }).join('') + '<span class="src">' + tags.map(function (x) { return names[x]; }).join(', ') + '</span></div>' : '';
   }
@@ -18454,7 +18454,7 @@ function showModal(opts) {
       var m = objectiveMeasure(o);
       return '<tr><td style="color:var(--paper)"><span class="src obj-id">' + esc(o.id) + '</span> ' + esc(o.title) + (o.metric ? '<div class="src">' + esc(o.metric) + (o.target ? ' — ' + esc(o.target) : '') + '</div>' : '') +
         (m ? '<div class="src" style="color:' + (m.met ? 'var(--pass)' : 'var(--warn)') + '">Measured by Checkpoint: ' + esc(m.display) + '</div>' : '') +
-        ciaChips(window.CheckpointLib.objectiveCia(o)) +
+        objectiveCiaChips(window.CheckpointLib.objectiveCia(o)) +
         (o.resources ? '<div class="src">Resources: ' + esc(o.resources) + '</div>' : '<div class="src" style="color:var(--warn)">No resources recorded (Clause 6.2)</div>') + '</td>' +
         '<td>' + esc(o.owner || '—') + '</td>' +
         '<td style="color:' + (overdue ? 'var(--fail)' : 'inherit') + '">' + fmtDate(o.due) + (overdue ? ' ' + icon('flag') : '') + '</td>' +
