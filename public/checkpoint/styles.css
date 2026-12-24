@@ -3214,3 +3214,9 @@ button.cm-tile:hover,button.cm-tile:focus-visible{outline:2px solid var(--gold-l
   .pic-m .vm-c{width:16px;height:16px}
   .pic-time{font-size:var(--fs-2);color:var(--paper)}
 }
+.pic-num{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;font-style:normal;font-size:var(--fs-1);font-weight:800;color:var(--surface);margin-right:8px;vertical-align:middle}
+.pic-num.vm-focus{background:var(--fail)}.pic-num.vm-check{background:var(--warn)}.pic-num.vm-assured{background:var(--pass)}
+#aiPicture .vm-table th[scope=row]{min-width:150px}
+#aiPicture .vm-table th[scope=row] .src{padding-left:26px}
+.im-score,.im-cap{margin:10px 0 0;line-height:1.5}
+#incidentPicture .vm-sub,#aiPicture .vm-sub{margin-top:18px}

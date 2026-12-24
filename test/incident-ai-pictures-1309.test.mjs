@@ -44,6 +44,16 @@ describe('incidentInsights', () => {
     const r = Lib.incidentInsights([inc({ status: 'Closed', closedDate: day(-1), actionRefs: ['ACT-9'] })], [], TODAY);
     assert.equal(r.items[0].checks.action.state, 'na');
   });
+  test('a privacy assessment still due is in progress, never ticked as met', () => {
+    const r = Lib.incidentInsights([inc({ isPrivacyBreach: true, assessmentDueDate: day(21) })], [], TODAY);
+    assert.equal(r.items[0].checks.privacy.state, 'due'); assert.match(r.items[0].checks.privacy.note, /in progress, due in 21 days/);
+    const done = Lib.incidentInsights([inc({ isPrivacyBreach: true, assessmentDueDate: day(21), assessmentComplete: true })], [], TODAY);
+    assert.equal(done.items[0].checks.privacy.state, 'ok');
+  });
+  test('wording: both closed ones', () => {
+    const two = [1, 2].map((n) => inc({ id: 'INC-000' + n, status: 'Closed', detected: day(-10), closedDate: day(-5), containmentActions: 'c', rootCause: 'r', lessonsLearned: 'l', riskRefs: ['R'] }));
+    assert.match(Lib.incidentInsights(two, [], TODAY).line, /Both closed ones have a root cause and lessons recorded/);
+  });
   test('privacy checks apply only to privacy breaches, with the deadline in days', () => {
     const r = Lib.incidentInsights([inc({ id: 'INC-0001', isPrivacyBreach: true, assessmentDueDate: day(-3) }), inc({ id: 'INC-0002', isPrivacyBreach: true, assessmentDueDate: day(5) }), inc({ id: 'INC-0003' })], [], TODAY);
     const by = Object.fromEntries(r.items.map((i) => [i.id, i]));
@@ -112,6 +122,16 @@ describe('aiSystemInsights', () => {
     assert.equal(by['AI-002'].zone, 'focus'); assert.equal(by['AI-002'].checks.assessed.state, 'gap');
     assert.notEqual(by['AI-003'].zone, 'focus'); assert.equal(by['AI-003'].checks.assessed.state, 'due');
     assert.equal(r.next[0].id, 'AI-002', 'the high-risk system is listed first');
+  });
+  test('nothing looks assured before its impact assessment is complete', () => {
+    const inProg = Object.assign({}, full, { id: 'AI-020', riskTier: 'High', impactAssessmentStatus: 'In progress' });
+    const notStarted = { id: 'AI-021', name: 'Copy tool', riskTier: 'Minimal', impactAssessmentStatus: 'Not started', humanOversight: 'Reviewed' };
+    const r = Lib.aiSystemInsights([inProg, notStarted], TODAY);
+    const by = Object.fromEntries(r.items.map((i) => [i.id, i]));
+    assert.ok(by['AI-020'].pct <= 50); assert.equal(by['AI-020'].zone, 'focus', 'a high-tier system still being assessed is the focus');
+    assert.ok(by['AI-021'].pct <= 25); assert.notEqual(by['AI-021'].zone, 'assured');
+    assert.match(r.line, /1 high-risk system needs work first/);
+    assert.doesNotMatch(r.line, /Nothing urgent/);
   });
   test('a prohibited system is always the focus', () => {
     const r = Lib.aiSystemInsights([Object.assign({}, full, { id: 'AI-009', riskTier: 'Prohibited' })], TODAY);

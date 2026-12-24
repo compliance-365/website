@@ -3943,7 +3943,7 @@
         c.privacy = pa.state === 'closed' ? { state: 'ok', note: 'Assessment complete' }
           : pa.state === 'overdue' ? { state: 'gap', note: 'Assessment overdue by ' + (-pa.days) + ' day' + (pa.days === -1 ? '' : 's') }
           : pa.state === 'due' ? { state: 'due', note: 'Assessment due in ' + pa.days + ' day' + (pa.days === 1 ? '' : 's') }
-          : pa.state === 'open' ? { state: 'ok', note: 'Assessment due in ' + pa.days + ' days' }
+          : pa.state === 'open' ? { state: 'due', note: 'Assessment in progress, due in ' + pa.days + ' days' }
           : { state: 'due', note: 'No assessment date set' };
       } else c.privacy = { state: 'na', note: 'Does not involve personal information' };
       var sev = INCIDENT_SEV[n.severity] ? n.severity : 'Medium';
@@ -3979,7 +3979,7 @@
     else {
       line = plural(win.length, 'incident') + ' in the last 12 months' + (items.length > win.length ? ' (' + (items.length - win.length) + ' older)' : '') + '. ';
       line += open.length ? open.length + ' still open' + (counts.focus ? ', ' + counts.focus + ' to look at first' : '') + '. ' : 'All closed. ';
-      if (closed.length) line += learned === closed.length ? (closed.length === 1 ? 'The closed one has' : 'All ' + closed.length + ' closed have') + ' a root cause and lessons recorded.'
+      if (closed.length) line += learned === closed.length ? (closed.length === 1 ? 'The closed one has' : closed.length === 2 ? 'Both closed ones have' : 'All ' + closed.length + ' closed ones have') + ' a root cause and lessons recorded.'
         : plural(closed.length - learned, 'closed incident') + ' still ' + (closed.length - learned === 1 ? 'needs' : 'need') + ' a root cause or lessons.';
     }
     return { items: items, windowItems: win, windowFrom: from, today: today, total: items.length, open: open.length, closed: closed.length,
@@ -3997,7 +3997,7 @@
   var AI_TIER_RANK = { Minimal: 1, Limited: 2, High: 3, Prohibited: 4 };
   var AI_CHECKS = [
     { key: 'assessed', label: 'Assessed', clause: 'AI.5.2' },
-    { key: 'documented', label: 'Documented', clause: 'AI.5.3' },
+    { key: 'documented', label: 'Recorded', clause: 'AI.5.3 (documented)' },
     { key: 'people', label: 'People', clause: 'AI.5.4' },
     { key: 'society', label: 'Society', clause: 'AI.5.5' },
     { key: 'indate', label: 'In date', clause: 'AI.5.2' },
@@ -4041,8 +4041,9 @@
       var score = keys.reduce(function (s, k) { return s + (c[k].state === 'ok' ? 1 : c[k].state === 'due' ? 0.5 : 0); }, 0);
       var pct = keys.length ? Math.round(score / keys.length * 100) : 0;
       var gaps = Object.keys(c).filter(function (k) { return c[k].state === 'gap'; }).map(function (k) { return c[k].note; });
-      var zone = (severe && (pct < 60 || rank === 4)) ? 'focus' : pct >= 80 ? 'assured' : pct >= 60 && !severe ? 'fine' : 'check';
-      if (zone === 'assured' && !severe) zone = 'fine';
+      /* Nothing looks assured before its impact assessment is complete: the other checks rest on it. */
+      if (!done) pct = Math.min(pct, started ? 50 : 25);
+      var zone = (severe && (pct < 60 || rank === 4)) ? 'focus' : (pct >= 80 && done) ? 'assured' : 'check';
       /* The one thing to do next, most important first. */
       var next = '';
       var order = ['assessed', 'indate', 'oversight', 'documented', 'people', 'society'];
@@ -4053,7 +4054,7 @@
       return { id: a.id, name: a.name || a.id, vendor: a.vendor || '', tier: tier, rank: rank, status: status, pct: pct,
         checks: c, gaps: gaps, zone: zone, next: next, nextDue: nextDue };
     });
-    var counts = { focus: 0, check: 0, assured: 0, fine: 0 };
+    var counts = { focus: 0, check: 0, assured: 0 };
     items.forEach(function (i) { counts[i.zone]++; });
     var needing = items.filter(function (i) { return i.next; }).sort(function (a, b) {
       var za = a.zone === 'focus' ? 0 : 1, zb = b.zone === 'focus' ? 0 : 1;
@@ -4067,7 +4068,7 @@
     else {
       var assessedN = items.filter(function (i) { return i.status === 'Completed'; }).length;
       line = plural(items.length, 'AI system') + ' recorded. ' + assessedN + ' ' + (assessedN === 1 ? 'has' : 'have') + ' a completed impact assessment. ' +
-        (counts.focus ? counts.focus + ' ' + (counts.focus === 1 ? 'is' : 'are') + ' high risk with gaps, so start there.' : needing.length ? 'Nothing urgent. ' + plural(needing.length, 'system') + ' with a next step.' : 'Nothing needs doing now.');
+        (counts.focus ? counts.focus + ' high-risk ' + (counts.focus === 1 ? 'system needs' : 'systems need') + ' work first, so start there.' : needing.length ? 'None is high risk with gaps. ' + plural(needing.length, 'system') + ' with a next step.' : 'Nothing needs doing now.');
     }
     return { items: items, counts: counts, tiers: tiers, checks: AI_CHECKS, next: needing, line: line, total: items.length };
   }

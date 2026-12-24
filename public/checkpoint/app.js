@@ -12555,7 +12555,7 @@ function showModal(opts) {
   var VM_MARK = { ok: '✓', due: '!', gap: '✕', na: '–' };
   function vmChecksKey() {
     var key = function (cls, label) { return '<span><i class="vm-c vm-c-' + cls + '">' + VM_MARK[cls] + '</i>' + label + '</span>'; };
-    return '<div class="vm-legend">' + key('ok', 'Met') + key('due', 'Needs attention') + key('gap', 'Gap') + key('na', 'Does not apply yet') + '</div>';
+    return '<div class="vm-legend">' + key('ok', 'Met') + key('due', 'In progress or needs attention') + key('gap', 'Gap') + key('na', 'Does not apply yet') + '</div>';
   }
   function vmCell(k, c) {
     return '<td><span class="vm-c vm-c-' + c.state + '" data-tip="' + esc(k.label + ' (' + k.clause + '): ' + c.note) + '" title="' + esc(c.note) + '">' + VM_MARK[c.state] + '</span></td>';
@@ -12599,10 +12599,11 @@ function showModal(opts) {
     var tails = '', dots = '';
     r.windowItems.forEach(function (it) {
       var x = xOf(it.detected), lane = lanes[it.severity] = lanes[it.severity] || [];
-      var slot = 0; while (lane.some(function (p) { return p.slot === slot && Math.abs(p.x - x) < 22; })) slot++;
-      lane.push({ x: x, slot: slot });
-      var y = rowY(it.severity) + (slot ? (slot % 2 ? 1 : -1) * Math.ceil(slot / 2) * 17 : 0);
       var endX = it.isOpen ? L0 + pw : it.closed ? xOf(it.closed) : x;
+      /* A marker, with its line to the close date (or to today if still open), never sits on top of another's. */
+      var slot = 0; while (lane.some(function (p) { return p.slot === slot && x - 14 < p.end + 6 && endX + 14 > p.x - 6; })) slot++;
+      lane.push({ x: x, end: endX, slot: slot });
+      var y = rowY(it.severity) + (slot ? (slot % 2 ? 1 : -1) * Math.ceil(slot / 2) * 17 : 0);
       if (endX > x + 4) tails += '<line class="im-tail im-' + it.zone + (it.isOpen ? ' im-opentail' : '') + '" x1="' + x.toFixed(1) + '" x2="' + endX.toFixed(1) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '"/>' +
         (!it.isOpen ? '<line class="im-end im-' + it.zone + '" x1="' + endX.toFixed(1) + '" x2="' + endX.toFixed(1) + '" y1="' + (y - 5).toFixed(1) + '" y2="' + (y + 5).toFixed(1) + '"/>' : '');
       var tip = it.id + ' ' + it.title + ' (' + it.severity + ', ' + it.category + '): ' + (it.isOpen ? 'open ' + it.ageDays + ' days' : it.daysToClose != null ? 'closed in ' + it.daysToClose + ' days' : 'closed') +
@@ -12627,12 +12628,17 @@ function showModal(opts) {
       return { id: it.id, name: it.id, sub: it.title, zone: it.zone, time: it.isOpen ? 'Open ' + (it.ageDays == null ? '?' : it.ageDays) + ' days' : it.daysToClose != null ? 'Closed in ' + it.daysToClose + ' days' : 'Closed',
         marks: checks.map(function (k) { return { k: k, c: it.checks[k.key] }; }) };
     }), 'App.openIncident');
+    var caption = span < 365 ? '<p class="src im-cap">Showing the last ' + spanLabel + ', which covers ' + (r.windowItems.length === 1 ? 'the incident' : r.windowItems.length === 2 ? 'both incidents' : 'all ' + r.windowItems.length + ' incidents') + ' in the last 12 months.</p>' : '';
     var facts = [];
     if (r.categories.length) facts.push('<div class="im-chips" aria-label="Incidents by category">' + r.categories.map(function (c) { return '<span class="im-chip"><b>' + c.count + '</b> ' + esc(c.name) + '</span>'; }).join('') + '</div>');
     var notes = [];
     if (r.repeat) notes.push(r.repeat.count + ' of ' + r.windowItems.length + ' were ' + esc(r.repeat.name) + ' incidents. Worth asking whether the same cause is behind them.');
     if (r.median !== null) notes.push('Closed incidents took a median of ' + r.median + ' days from detection to close.');
-    else if (r.closedTimes.length) notes.push('Closed in ' + r.closedTimes.join(', ') + ' days. A typical time is shown once three have closed.');
+    else if (r.closedTimes.length) {
+      var ct = r.closedTimes, same = ct.every(function (d) { return d === ct[0]; });
+      var dayWord = function (d) { return d + (d === 1 ? ' day' : ' days'); };
+      notes.push((ct.length === 1 ? 'The closed one took ' + dayWord(ct[0]) + ' to close.' : same ? 'Each of the ' + ct.length + ' closed took ' + dayWord(ct[0]) + ' to close.' : 'The closed ones took ' + ct.slice(0, -1).join(', ') + ' and ' + dayWord(ct[ct.length - 1]) + ' to close.') + ' A typical time is shown once three have closed.');
+    }
     if (r.windowItems.length < 5) notes.push('Too few incidents to show a trend, so this shows counts only.');
     var priv = r.privacy.filter(function (i) { return i.privacyState === 'overdue' || i.privacyState === 'due' || i.privacyState === 'open' || i.privacyState === 'none'; });
     var privHtml = !priv.length ? '' : '<h4 class="vm-sub">Privacy breach assessments</h4><ol class="cr-list vt-list">' + priv.map(function (i) {
@@ -12643,9 +12649,9 @@ function showModal(opts) {
     var zkey = function (z, label) { return '<span><i class="vm-k vm-' + z + '"></i>' + label + '</span>'; };
     return '<p class="vm-line">' + esc(r.line) + '</p>' +
       '<div class="vm-wrap"><div>' + svg + '<div class="vm-legend">' + zkey('focus', 'Look at first (' + r.counts.focus + ')') + zkey('check', 'Follow-up needed (' + r.counts.check + ')') + zkey('assured', 'Complete (' + r.counts.done + ')') +
-      '<span><i class="im-key-priv"></i>Personal information</span></div></div>' +
-      '<div>' + grid + cardsInc + vmChecksKey() + '</div></div>' +
-      (facts.length || notes.length ? '<div class="im-facts">' + facts.join('') + notes.map(function (t) { return '<p class="src">' + t + '</p>'; }).join('') + '</div>' : '') + privHtml;
+      '<span><i class="im-key-priv"></i>Personal information</span></div>' + caption + '</div>' +
+      '<div>' + grid + cardsInc + vmChecksKey() + privHtml + '</div></div>' +
+      (facts.length || notes.length ? '<div class="im-facts">' + facts.join('') + notes.map(function (t) { return '<p class="src">' + t + '</p>'; }).join('') + '</div>' : '');
   }
   function renderIncidentPicture() {
     var el = document.getElementById('incidentPicture');
@@ -12661,13 +12667,13 @@ function showModal(opts) {
     var xOf = function (rank) { return L0 + (rank - 0.5) * cw; };
     var yOf = function (pct) { return T0 + (1 - pct / 100) * ph; };
     var COLS = ['Minimal', 'Limited', 'High', 'Prohibited'];
-    var ZONE = { focus: 'Focus here', assured: 'Well assured', check: 'Worth checking', fine: 'Fine for now' };
+    var ZONE = { focus: 'Focus here', check: 'Worth checking', assured: 'In good shape' };
     var svg = '<svg class="vm-svg" viewBox="0 0 ' + W + ' ' + H + '" role="group" aria-label="AI systems map: risk tier across, assurance up">' +
       '<rect class="vm-zone vm-z-focus" x="' + (L0 + 2 * cw) + '" y="' + yOf(60) + '" width="' + (2 * cw) + '" height="' + (yOf(0) - yOf(60)) + '"/>' +
       '<rect class="vm-zone vm-z-assured" x="' + (L0 + 2 * cw) + '" y="' + T0 + '" width="' + (2 * cw) + '" height="' + (yOf(60) - T0) + '"/>' +
       '<rect class="vm-zone vm-z-low" x="' + L0 + '" y="' + T0 + '" width="' + (2 * cw) + '" height="' + ph + '"/>' +
       '<text class="vm-zt vm-zt-focus" x="' + (W - R0 - 8) + '" y="' + (yOf(0) - 8) + '" text-anchor="end">Focus here</text>' +
-      '<text class="vm-zt" x="' + (W - R0 - 8) + '" y="' + (T0 + 16) + '" text-anchor="end">Well assured</text>' +
+      '<text class="vm-zt" x="' + (W - R0 - 8) + '" y="' + (T0 + 16) + '" text-anchor="end">In good shape</text>' +
       [0, 25, 50, 75, 100].map(function (p) { return '<line class="vm-grid" x1="' + L0 + '" x2="' + (W - R0) + '" y1="' + yOf(p) + '" y2="' + yOf(p) + '"/><text class="vm-ax" x="' + (L0 - 6) + '" y="' + (yOf(p) + 4) + '" text-anchor="end">' + p + '%</text>'; }).join('') +
       '<line class="vm-sixty" x1="' + L0 + '" x2="' + (W - R0) + '" y1="' + yOf(60) + '" y2="' + yOf(60) + '"/>' +
       COLS.map(function (c, i) { return '<text class="vm-ax" x="' + xOf(i + 1) + '" y="' + (H - B0 + 16) + '" text-anchor="middle">' + c + '</text>'; }).join('') +
@@ -12690,12 +12696,12 @@ function showModal(opts) {
     var grid = '<div class="vm-grid-wrap" tabindex="0" role="region" aria-label="AI impact assessment checks"><table class="vm-table"><thead><tr><th scope="col">AI system</th>' +
       r.checks.map(function (k) { return '<th scope="col" title="' + esc(k.clause) + '">' + esc(k.label) + '</th>'; }).join('') + '<th scope="col">Assurance</th></tr></thead><tbody>' +
       r.items.slice().sort(function (a, b) { return b.rank - a.rank || a.pct - b.pct; }).slice(0, 12).map(function (it) {
-        return '<tr class="vm-row vm-' + it.zone + '" data-action="App.openAiSystem" data-id="' + esc(it.id) + '"><th scope="row"><button class="lnk" data-action="App.openAiSystem" data-id="' + esc(it.id) + '">' + esc(it.name) + '</button><span class="src">' + esc(it.tier + ' tier' + (it.vendor ? ' · ' + it.vendor : '')) + '</span></th>' +
+        return '<tr class="vm-row vm-' + it.zone + '" data-action="App.openAiSystem" data-id="' + esc(it.id) + '"><th scope="row"><i class="pic-num vm-' + it.zone + '">' + esc(String(it.id).replace(/^AI-0*/, '')) + '</i><button class="lnk" data-action="App.openAiSystem" data-id="' + esc(it.id) + '">' + esc(it.name) + '</button><span class="src">' + esc(it.tier + ' tier' + (it.vendor ? ' · ' + it.vendor : '')) + '</span></th>' +
           r.checks.map(function (k) { return vmCell(k, it.checks[k.key]); }).join('') +
-          '<td><span class="vm-bar"><i class="vm-' + it.zone + '" style="width:' + it.pct + '%"></i></span><b>' + it.pct + '%</b></td></tr>';
+          '<td><b>' + it.pct + '%</b></td></tr>';
       }).join('') + '</tbody></table></div>';
     var cardsAi = vmCardsHtml(r.items.slice().sort(function (a, b) { return b.rank - a.rank || a.pct - b.pct; }).slice(0, 12).map(function (it) {
-      return { id: it.id, name: it.name, sub: it.tier + ' tier' + (it.vendor ? ' · ' + it.vendor : ''), zone: it.zone === 'focus' ? 'focus' : it.zone === 'check' ? 'check' : 'done', time: it.pct + '% assurance',
+      return { id: it.id, name: it.name, sub: it.tier + ' tier' + (it.vendor ? ' · ' + it.vendor : ''), zone: it.zone === 'assured' ? 'done' : it.zone, time: it.pct + '% assurance',
         marks: r.checks.map(function (k) { return { k: k, c: it.checks[k.key] }; }) };
     }), 'App.openAiSystem');
     var zkey = function (z) { return '<span><i class="vm-k vm-' + z + '"></i>' + ZONE[z] + ' (' + r.counts[z] + ')</span>'; };
@@ -12703,8 +12709,8 @@ function showModal(opts) {
       return '<li class="' + (it.zone === 'focus' ? 'cr-late' : '') + '"><i></i><b>' + esc(it.name) + '</b><span>' + esc(it.next) + '</span><em>' + esc(it.tier) + '</em></li>';
     }).join('') + '</ol>';
     return '<p class="vm-line">' + esc(r.line) + '</p>' +
-      '<div class="vm-wrap"><div>' + svg + '<div class="vm-legend">' + zkey('focus') + zkey('check') + zkey('assured') + zkey('fine') + '</div></div>' +
-      '<div>' + grid + cardsAi + vmChecksKey() + '</div></div>' + nextHtml;
+      '<div class="vm-wrap"><div>' + svg + '<div class="vm-legend">' + zkey('focus') + zkey('check') + zkey('assured') + '</div></div>' +
+      '<div>' + grid + cardsAi + vmChecksKey() + '<p class="src im-score">Assurance is the share of the six checks met, counting “in progress” as half. It is held at 50% until the impact assessment is completed, and at 25% if it has not been started, because the other checks rest on it.</p>' + nextHtml + '</div></div>';
   }
   function renderAiPicture() {
     var el = document.getElementById('aiPicture');
