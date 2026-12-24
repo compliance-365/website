@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.307.2',
+    date: '2026-12-24',
+    entries: [
+      'A number is never handed out twice. Before, deleting the newest action (say ACT-011) meant the next action you added was also called ACT-011, so the audit log held lines about two different actions under one ID. The same happened in every register (risks, suppliers, assets, incidents, audits and the rest). Now a deleted record\u2019s number is kept, so the next one carries on after it. Nothing is renumbered and no existing record changes.',
+      'Progress notes of a deleted action stay as history, and can no longer show up under a different action that would have reused its number.',
+    ],
+  },
+  {
     version: '1.307.1',
     date: '2026-12-24',
     entries: [
