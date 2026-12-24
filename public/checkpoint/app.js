@@ -20534,6 +20534,12 @@ function showModal(opts) {
   function renderOutsideView() {
     var head = document.getElementById('ovHead'), body = document.getElementById('ovBody');
     if (!head || !body) return;
+    /* Not licensed: say so, show nothing else. The menu item is already hidden; this closes the typed-in route. */
+    if (!outsideOn()) {
+      head.innerHTML = '<b>Outside view is an add-on that is not switched on for this organisation.</b><div class="src" style="margin-top:4px">Ask Compliance365 to add it to your licence. Until then nothing here is checked.</div>';
+      body.innerHTML = '';
+      return;
+    }
     var L = window.CheckpointLib, st = ovState();
     var run = st.last;
     var findings = ovFindings(st);
@@ -28594,7 +28600,8 @@ function showModal(opts) {
        remediation action against A.8.8, due by CISA's fix-by date when
        that is still ahead, else in 14 days. */
     outsideViewRun: async function () {
-      if (_ovRunning || !outsideOn()) return;
+      if (!outsideOn()) { toast('Outside view is an add-on that is not switched on for this organisation.'); return; }
+      if (_ovRunning) return;
       _ovRunning = true;
       renderOutsideView();
       var st = ovState();
@@ -28611,6 +28618,7 @@ function showModal(opts) {
       renderOutsideView();
     },
     outsideViewRaise: async function (id) {
+      if (!outsideOn()) return;
       var st = ovState();
       var f = ovFindings(st).find(function (x) { return x.id === id; });
       if (!f) return;
@@ -28624,6 +28632,7 @@ function showModal(opts) {
       renderNavCounts();
     },
     outsideViewRaiseAll: async function () {
+      if (!outsideOn()) return;
       var st = ovState(), today = window.CheckpointLib.todayStr(), made = [];
       var todo = ovFindings(st).filter(function (f) { return (f.status === 'fail' || f.status === 'warn') && !ovRaised(st, f); });
       if (!todo.length) return;
@@ -28638,6 +28647,7 @@ function showModal(opts) {
       renderNavCounts();
     },
     outsideViewKnown: async function (key) {
+      if (!outsideOn()) return;
       var st = ovState();
       st.known[String(key).slice(0, 200)] = window.CheckpointLib.todayStr();
       try { await ovSave(st); audit('Outside view name confirmed', 'Outside view', String(key).split('|')[1] || '', '', 'Marked as known'); } catch (e) { warn(e); }
