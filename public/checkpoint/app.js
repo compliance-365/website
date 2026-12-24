@@ -1053,7 +1053,7 @@ function showModal(opts) {
     'outsideViewRun', 'outsideViewRaise', 'outsideViewRaiseAll', 'outsideViewKnown',
     'saveEssentialsRating', 'saveEssentialsRatingNext', 'essRaiseAction', 'essScheduleReassessment', 'setEssReviewMonths',
     'approve', 'dismiss', 'complete', 'addActionUpdate', 'addManualAction', 'setActionEvidence',
-    'editAction', 'deleteAction', 'recordCapa', 'editRisk', 'acceptRisk', 'addTreatmentAction', 'approveSoa',
+    'editAction', 'reopenAction', 'deleteAction', 'recordCapa', 'editRisk', 'acceptRisk', 'addTreatmentAction', 'approveSoa',
     'closeRisk', 'reopenRisk', 'deleteRisk', 'addOpportunity', 'editOpportunity', 'reviewOpportunity', 'deleteOpportunity', 'editRiskFinancials', 'setFinancialScale', 'markRiskReviewed', 'recordAssessedResidual', 'confirmTargetResidual',
     'saveVendor', 'sendVendorQuestionnaire', 'recordVendorQuestionnaire', 'requestVendorQuestionnaireLink', 'markVendorReviewed', 'toggleVendorPublicListed',
     'saveAiSystem', 'advanceAiImpactStatus', 'toggleSoc2Pack', 'addSubservice', 'editSubservice', 'editCuecs', 'editSoc2Description', 'soc2BridgeLetter', 'addRopa', 'editRopa', 'openRopa', 'openPia', 'piaAddRow', 'piaRemoveRow', 'savePia', 'piaReport', 'addPrivacyRequest', 'editPrivacyRequest', 'openAiImpact', 'aiIaAddRow', 'aiIaRemoveRow', 'saveAiImpact', 'aiIaRaiseRisk', 'aiImpactReport', 'addAiCandidate', 'dismissAiCandidate',
@@ -11975,7 +11975,7 @@ function showModal(opts) {
         '<td style="color:' + (od ? 'var(--fail)' : 'inherit') + '">' + fmtDate(a.due) + (od ? ' ' + icon('flag') + ' ' + days + 'd' : '') + '</td>' +
         '<td><span class="chip st-' + a.status.replace(/ /g, '') + '">' + esc(actionStatusLabel(a.status)) + '</span></td>';
     }
-    return '<td><input class="mini inline-edit" list="peopleList" value="' + esc(a.owner || '') + '" aria-label="Owner of ' + esc(a.id) + '" data-change-action="App.setActionField" data-id="' + esc(a.id) + '|owner"></td>' +
+    return '<td><input class="mini inline-edit" list="peopleList" value="' + esc(a.owner || '') + '" title="' + esc(a.owner || '') + '" aria-label="Owner of ' + esc(a.id) + '" data-change-action="App.setActionField" data-id="' + esc(a.id) + '|owner"></td>' +
       '<td><input class="mini inline-edit" type="date" value="' + esc(a.due || '') + '" aria-label="Due date of ' + esc(a.id) + '" data-change-action="App.setActionField" data-id="' + esc(a.id) + '|due"' + (od ? ' style="color:var(--fail);border-color:var(--fail)"' : '') + '>' + (od ? '<div class="src" style="color:var(--fail)">' + days + 'd overdue</div>' : '') + '</td>' +
       '<td><select class="mini inline-edit" aria-label="Status of ' + esc(a.id) + '" data-change-action="App.setActionField" data-id="' + esc(a.id) + '|status">' +
       ACTION_STATUS_SELECT.map(function (o) { return '<option value="' + o.value + '"' + (o.value === a.status ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('') + '</select></td>';
@@ -12040,7 +12040,7 @@ function showModal(opts) {
            only the single most-reached-for action stays inline; the rest
            are one click into the drawer, not gone. */
         '<div style="white-space:nowrap;margin-top:6px">' +
-        (a.status !== 'Done' && a.status !== 'Cancelled' ? '<button class="btn sm" data-action="App.complete" data-id="' + a.id + '">Complete</button>' : '<span class="src">' + esc(actionStatusLabel(a.status)) + ' ' + icon('check') + '</span>') +
+        (a.status !== 'Done' && a.status !== 'Cancelled' ? '<button class="btn sm" data-action="App.complete" data-id="' + a.id + '">Complete</button>' : '<span class="src">' + esc(actionStatusLabel(a.status)) + ' ' + icon('check') + '</span> <button class="btn ghost sm" data-action="App.reopenAction" data-id="' + a.id + '">Reopen</button>') +
         '</div></td></tr>';
     });
     var rows = actionGroupRows(actList, rowStrs);
@@ -25363,6 +25363,26 @@ function showModal(opts) {
         if (r) { recomputeRiskStatus(r); await Store.updateRisk(r); }
         audit('Action updated', 'Action', a.id, prevStatus, a.status + ' · ' + a.type + (a.risk ? ' · risk ' + a.risk : '') + (a.pr ? ' · ' + a.pr : ''));
         toast('<b>' + a.id + '</b> updated');
+      } catch (e) { warn(e); }
+      busy(false);
+      renderAll();
+    },
+
+    /* Puts a completed or closed action back to Open. The same save, risk
+       recompute and audit entry as changing its status in Edit (1.307.1);
+       nothing about it is deleted, and its progress history stays. */
+    reopenAction: async function (id) {
+      var a = S.actions.find(function (x) { return x.id === id; });
+      if (!a || (a.status !== 'Done' && a.status !== 'Cancelled')) return;
+      var prevStatus = a.status;
+      busy(true);
+      try {
+        a.status = 'Open';
+        await Store.updateAction(a);
+        var r = risk(a.risk);
+        if (r) { recomputeRiskStatus(r); await Store.updateRisk(r); }
+        audit('Action updated', 'Action', a.id, prevStatus, a.status + ' · ' + a.type + (a.risk ? ' · risk ' + a.risk : '') + (a.pr ? ' · ' + a.pr : ''));
+        toast('<b>' + a.id + '</b> reopened');
       } catch (e) { warn(e); }
       busy(false);
       renderAll();

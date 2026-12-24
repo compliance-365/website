@@ -161,6 +161,17 @@ for (const ver of Object.keys(OLD)) {
       const d2 = diffRows(snap2, rows(robot));
       assert.ok(d2.length >= 1 && d2.every((x) => x.startsWith('ACT-104.')), 'only ACT-104 changed: ' + d2.join('; '));
       assert.deepEqual(del.deletes, [], 'nothing was deleted');
+      // Reopen with the button: one field, one audit entry, nothing deleted.
+      const snapR = rows(robot);
+      await a.locator('#actRows tr[data-id="ACT-104"] button[data-action="App.reopenAction"]').click();
+      await until(() => rows(robot)['ACT-104'].Status === 'Open');
+      assert.deepEqual(diffRows(snapR, rows(robot)), ['ACT-104.Status: "Done" -> "Open"']);
+      const reopenedRows = () => robot.items('AuditLog').filter((e) => e.TargetId === 'ACT-104' && e.Action === 'Action updated');
+      await until(() => reopenedRows().length > 0);
+      const reopened = reopenedRows();
+      assert.equal(reopened.length, 1, 'one audit line for the reopen: ' + JSON.stringify(robot.items('AuditLog').slice(-4).map((e) => [e.Action, e.TargetId, e.After])));
+      assert.match(reopened[0].After, /^Open/);
+      assert.deepEqual(del.deletes, []);
       // Delete: cancel first (nothing happens), then confirm.
       const snap3 = rows(robot);
       await a.evaluate(() => { window.App.deleteAction('ACT-105'); });

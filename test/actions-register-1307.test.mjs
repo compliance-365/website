@@ -248,6 +248,42 @@ describe('Actions register', { skip: skipReason || false }, () => {
   });
 });
 
+describe('Actions register, realistic names', { skip: skipReason || false }, () => {
+  test('a full name reads in full in the Owner box, and Complete / Reopen stay on screen, at 1280px and 1440px', async () => {
+    for (const w of [1280, 1440]) {
+      const page = await open(w);
+      await allFilter(page);
+      const m = await page.evaluate(() => {
+        document.querySelectorAll('#actRows input[aria-label^="Owner of"]').forEach((i) => { i.value = 'Matt Nicholas'; });
+        document.querySelectorAll('#actRows .act-title').forEach((t) => { t.textContent = 'Review every supplier contract for security, privacy and breach-notification clauses and report exceptions to the ISMS manager'; });
+        const t = document.querySelector('#v-actions table');
+        const o = t.querySelector('input[aria-label^="Owner of"]');
+        const btns = [...t.querySelectorAll('button[data-action="App.complete"],button[data-action="App.reopenAction"]')].map((b) => b.getBoundingClientRect().right);
+        return { clip: o.scrollWidth - o.clientWidth, table: t.getBoundingClientRect().width, card: t.closest('.card').getBoundingClientRect().width, btn: Math.max(...btns), vw: innerWidth, page: document.documentElement.scrollWidth };
+      });
+      assert.ok(m.clip <= 1, w + 'px: "Matt Nicholas" is cut off by ' + m.clip + 'px');
+      assert.ok(m.table <= m.card + 1 && m.btn <= m.vw && m.page <= m.vw, w + 'px: the table fits and the buttons are on screen ' + JSON.stringify(m));
+      await close(page);
+    }
+  });
+  test('a completed action has a Reopen button, not a status box', async () => {
+    const page = await open(1280);
+    await row(page, 'ACT-006').locator('button[data-action="App.complete"]').click();
+    await modalOk(page, 'Complete');
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('checkpoint-demo-v8')).actions.find((a) => a.id === 'ACT-006').status === 'Done');
+    // Finishing a risk's last action offers to close the risk; leave it.
+    await page.waitForTimeout(400);
+    if (await page.locator('#modalBox.open').count()) await page.locator('#modalBox .m-btns .btn.ghost').first().click();
+    await allFilter(page);
+    assert.equal(await row(page, 'ACT-006').locator('button[data-action="App.reopenAction"]').count(), 1);
+    await row(page, 'ACT-006').locator('button[data-action="App.reopenAction"]').click();
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('checkpoint-demo-v8')).actions.find((a) => a.id === 'ACT-006').status === 'Open');
+    assert.equal((await lastAudit(page))[0].action, 'Action updated');
+    assert.equal(await row(page, 'ACT-006').locator('button[data-action="App.complete"]').count(), 1, 'it can be completed again');
+    await close(page);
+  });
+});
+
 describe('Actions register, two windows on one tenant', { skip: skipReason || false }, () => {
   test('one window sets the owner and the other the due date and status: both changes survive, only changed fields are sent', async () => {
     const t = await openTwoWindows(browser, srv.baseUrl);
