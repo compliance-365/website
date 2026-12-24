@@ -1090,7 +1090,7 @@ function showModal(opts) {
     /* bulk equivalents of the per-row actions above — same writes, same
        gating, so a Viewer can't reach them either */
     'editTrainingProfile', 'recordToolboxTalk', 'assignRefresher',
-    'setAiAdditionalControls', 'setupSecurityReview', 'sendNextSecReviewInvite', 'markSecReviewBooked', 'srSuggestOutcome', 'srPasteRecap', 'prepareSecurityReview', 'sendSecurityReview', 'recordSecurityReview', 'srRiskDecision', 'treatSupplierGaps', 'linkIncidentRisk', 'saveSecurityReviewMinutes', 'sendSecurityReviewMinutes', 'srMoveItem', 'srSkipItem', 'srRestoreItems', 'srAddItem', 'srAddDecision', 'srEscalate', 'fileSecYear', 'setMyNotifyPref', 'securityReviewWalkthrough', 'planRiskAudits', 'acceptVendorRenewal', 'sendChairSummary', 'sendPolicyForAck', 'fileWhoDoes', 'assessThreat', 'fileThreatIntel', 'agreeRiskAppetite', 'setStage1Target', 'topMgmtInterview', 'markClauseImplemented', 'backupNow', 'setBackupEnabled', 'setAckChase', 'setPremises', 'applyExclusionSuggestion', 'dismissExclusionSuggestion', 'retireAsset', 'keepAsset', 'restoreAsset', 'handOver', 'registerReviewKeep', 'registerReviewChange', 'registerReviewRetire', 'checkEvidence', 'runMockAudit', 'requestApproval', 'approveRequested', 'addAuditRequest', 'answerAuditRequest', 'closeAuditRequest', 'draftNdbNotice', 'requestReview', 'reviewRequested', 'recordDocReview', 'setDocReviewLevel', 'toggleRiskAcceptSecond', 'requestRiskAcceptance', 'acceptRequestedRisk', 'setActionField', 'applyTicketSync', 'linkTicket', 'matchOwners', 'reviewNoChange', 'discoverVendors', 'addDiscoveredVendor', 'dismissVendorCandidate', 'vendorTierChanged', 'approveAllProposed', 'approveCriticalProposed', 'dismissGroup', 'groupExistingRisks', 'dismissAllProposed', 'confirmAllSuggestions', 'dismissAllSuggestions',
+    'recordIsmDetermination', 'setAiAdditionalControls', 'setupSecurityReview', 'sendNextSecReviewInvite', 'markSecReviewBooked', 'srSuggestOutcome', 'srPasteRecap', 'prepareSecurityReview', 'sendSecurityReview', 'recordSecurityReview', 'srRiskDecision', 'treatSupplierGaps', 'linkIncidentRisk', 'saveSecurityReviewMinutes', 'sendSecurityReviewMinutes', 'srMoveItem', 'srSkipItem', 'srRestoreItems', 'srAddItem', 'srAddDecision', 'srEscalate', 'fileSecYear', 'setMyNotifyPref', 'securityReviewWalkthrough', 'planRiskAudits', 'acceptVendorRenewal', 'sendChairSummary', 'sendPolicyForAck', 'fileWhoDoes', 'assessThreat', 'fileThreatIntel', 'agreeRiskAppetite', 'setStage1Target', 'replanFromToday', 'topMgmtInterview', 'markClauseImplemented', 'backupNow', 'setBackupEnabled', 'setAckChase', 'setPremises', 'applyExclusionSuggestion', 'dismissExclusionSuggestion', 'retireAsset', 'keepAsset', 'restoreAsset', 'handOver', 'registerReviewKeep', 'registerReviewChange', 'registerReviewRetire', 'checkEvidence', 'runMockAudit', 'requestApproval', 'approveRequested', 'addAuditRequest', 'answerAuditRequest', 'closeAuditRequest', 'draftNdbNotice', 'requestReview', 'reviewRequested', 'recordDocReview', 'setDocReviewLevel', 'toggleRiskAcceptSecond', 'requestRiskAcceptance', 'acceptRequestedRisk', 'setActionField', 'applyTicketSync', 'linkTicket', 'matchOwners', 'reviewNoChange', 'discoverVendors', 'addDiscoveredVendor', 'dismissVendorCandidate', 'vendorTierChanged', 'approveAllProposed', 'approveCriticalProposed', 'dismissGroup', 'groupExistingRisks', 'dismissAllProposed', 'confirmAllSuggestions', 'dismissAllSuggestions',
     'reset', 'rerunSetup',
     'setReportClassification', 'setDocGuidanceNotes', 'uploadClientLogo', 'clearClientLogo',
     'aiSaveConfig', 'addManualRisk',
@@ -3659,7 +3659,7 @@ function showModal(opts) {
     soc2sysdesc: function () {
       var p = soc2PackData(), st = S.settings || {}, org = orgProfileValue('orgLegalName') || 'The organisation';
       var start = st.soc2ObservationStart || '', today = window.CheckpointLib.todayStr();
-      var ctrls = (S.controls || []).filter(function (c) { return c.fw === 'soc2' && c.app; });
+      var ctrls = (S.controls || []).filter(function (c) { return c.fw === 'soc2' && c.app && isControlVisible(c); });
       var cats = {}; ctrls.forEach(function (c) { var k = (window.FRAMEWORKS.soc2.controls.find(function (x) { return x.code === c.id; }) || {}).cat || 'CC'; cats[k] = true; });
       var catName = { CC: 'Security (common criteria)', A: 'Availability', C: 'Confidentiality', PI: 'Processing integrity', P: 'Privacy' };
       var assets = S.assets || [];
@@ -4731,6 +4731,31 @@ function showModal(opts) {
           '</tbody></table><p class="rpt-plain">The ISM expects a system security plan to describe the system (its purpose, its boundary and how it is managed) and to have an annex of the controls that apply. ' +
           (sysOpen ? '<b>' + sysOpen + ' of ' + sysKeys.length + ' system questions are still unanswered</b>; answer them in Settings, Scope &amp; context. ' : 'The system questions are all answered. ') +
           'The authorising officer approves the plan. The IRAP assessor must be someone who did not help prepare the system or this plan.</p>' });
+
+      /* 1.304.0: who determined which controls apply, the reasons for any that do not, and the residual risks accepted. */
+      var sspSet = S.settings || {};
+      var sspDet = window.CheckpointLib.irapDeterminations(rows, defs, S.auditLog || [], { by: sspSet.ismDeterminedBy, date: sspSet.ismDeterminedDate, basis: sspSet.ismDeterminationBasis });
+      var sspAcc = window.CheckpointLib.irapAcceptedRisks(S.risks || [], orgProfileValue('orgSysAO'), S.actions || []);
+      if (ismOn && rows.length) {
+        var dsum = sspDet.summary;
+        sections.push({ heading: 'How the applicable controls were determined', pageBreak: true,
+          html: '<table class="rpt-table"><tbody>' +
+            '<tr><td style="width:32%"><b>Determined by</b></td><td>' + (dsum.by ? esc(dsum.by) : '<i>[To be completed: who determined which ISM controls apply]</i>') + '</td></tr>' +
+            '<tr><td><b>Date</b></td><td>' + (dsum.date ? esc(dsum.date) : '<i>[To be completed: date]</i>') + '</td></tr>' +
+            '<tr><td><b>Basis</b></td><td>' + (dsum.basis ? esc(dsum.basis).replace(/\n/g, '<br>') : '<i>[To be completed: the system classification and function the determination rests on]</i>') + '</td></tr>' +
+            '<tr><td><b>Result</b></td><td>' + dsum.applicable + ' controls determined as applicable; ' + dsum.notApplicable + ' determined not applicable.</td></tr></tbody></table>' +
+            (dsum.notApplicable
+              ? '<table class="rpt-table"><thead><tr><th>ISM control</th><th>Requirement</th><th>Reason it does not apply</th><th>Recorded by</th><th>Date</th></tr></thead><tbody>' +
+                sspDet.csv.slice(1).map(function (r) { return '<tr><td class="rpt-idc">' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td><td>' + esc(r[3]) + '</td><td>' + esc(r[4]) + '</td><td>' + esc(r[5]) + '</td></tr>'; }).join('') + '</tbody></table>'
+              : '') +
+            '<p class="rpt-plain">This records a decision. It is not an assessment of whether the controls are implemented. The IRAP assessor tests that.</p>' });
+        sections.push({ heading: 'Residual risks accepted', pageBreak: false,
+          html: sspAcc.count
+            ? '<table class="rpt-table"><thead><tr><th>Risk</th><th>Title</th><th>Rating when accepted</th><th>Rating now</th><th>Accepted by</th><th>Date</th><th>Still covers the risk?</th></tr></thead><tbody>' +
+              sspAcc.csv.slice(1).map(function (r) { return '<tr><td class="rpt-idc">' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td><td>' + esc(r[2]) + '</td><td>' + esc(r[3]) + '</td><td>' + esc(r[4]) + '</td><td>' + esc(r[5]) + '</td><td>' + esc(r[7]) + '</td></tr>'; }).join('') + '</tbody></table>' +
+              '<p class="rpt-plain">The authorising officer' + (orgProfileValue('orgSysAO') ? ' (' + esc(orgProfileValue('orgSysAO')) + ')' : '') + ' decides whether to accept residual risk. This table shows what was recorded in the risk register.</p>'
+            : '<p class="rpt-intro">No residual risk acceptances are recorded in the risk register yet.</p>' });
+      }
 
       if (!ismOn || !rows.length) {
         sections.push({ heading: 'ISM controls', pageBreak: false,
@@ -6406,6 +6431,24 @@ function showModal(opts) {
      "Not started" default moves to "In progress". Never "Implemented":
      for a control, a written policy is usually necessary but not
      sufficient, so that stays the practitioner's call at approval. */
+  /* What saving a generated draft will change, worked out the same way linkTemplateControls() and
+     applyClauseDocumentUpdates() will do it, so the message matches what happens. */
+  function generateEffect(t, filename) {
+    var ex = (window._docs || []).find(function (x) { return x.name === filename; });
+    var url = ex && ex.url ? ex.url : '';
+    var linked = 0, bumped = 0, clauses = 0;
+    templateControlsPresent(t.controls).forEach(function (c) {
+      if (c.evidenceUrl && c.evidenceUrl !== url) return;
+      if (!c.evidenceUrl) linked++;
+      if (c.st === 'Not started') bumped++;
+    });
+    var mapping = (window.CLAUSE_DOCUMENT_MAP || {})[t.id];
+    if (mapping) { try { clauses = window.CheckpointLib.clauseUpdatesForDocument(mapping, S.clauses, url || 'https://pending.invalid/draft', 'generated').length; } catch (e) { clauses = 0; } }
+    var lines = [];
+    if (linked || bumped) lines.push('Saving it will link the draft as evidence on ' + linked + ' control' + (linked === 1 ? '' : 's') + (bumped ? ' and move ' + bumped + ' control' + (bumped === 1 ? '' : 's') + ' from Not started to In progress' : '') + '.');
+    if (clauses) lines.push('It will also update ' + clauses + ' management system clause' + (clauses === 1 ? '' : 's') + '.');
+    return { linked: linked, bumped: bumped, clauses: clauses, lines: lines };
+  }
   function linkTemplateControls(t, docUrl) {
     if (!docUrl) return '';
     var linked = 0, bumped = 0;
@@ -7277,6 +7320,7 @@ function showModal(opts) {
     var v = currentView();
     if (v === 'start') renderStart();
     if (v === 'build') renderBuild();
+    if (v === 'auditready') renderAuditReady();
     applyGuidedNav();
     renderNextStepBar();
   }
@@ -7397,6 +7441,87 @@ function showModal(opts) {
   function certStateChip(m) {
     var cls = m.state === 'done' ? 'st-Implemented' : m.state === 'overdue' ? 'st-Open' : m.state === 'due-soon' ? 'st-Inprogress' : 'st-Notstarted';
     return '<span class="chip ' + cls + '">' + CERT_STATE_LABEL[m.state] + '</span>';
+  }
+
+  /* ===== Audit ready? (1.304.0) =====
+     One screen per framework: what the audit will ask for, what is done,
+     what is missing and who owns it. Built by CheckpointLib.auditReadiness
+     from the same rows, plan and booking checks the other screens use. */
+  function auditReadyData(fw) {
+    var L = window.CheckpointLib, today = L.todayStr();
+    var isIso = fw === 'iso27001' || fw === 'iso27701' || fw === 'iso42001';
+    var draftUrls = {};
+    (window._docs || []).forEach(function (x) { if (x && x.url && docStatusOf(x) === 'Draft') draftUrls[x.url] = true; });
+    var rows = frameworkVisibleRows(fw).map(function (c) { return c.evidenceUrl && draftUrls[c.evidenceUrl] ? Object.assign({}, c, { evidenceIsDraft: true }) : c; });
+    var d = { fw: fw, today: today, rows: rows, plan: annexPlanFor(fw), docsPending: window.CheckpointLib.documentRegisterState(Store.kind, window._docs, !!window._docsLoadFailed) !== 'ready',
+      assetCount: (S.assets || []).filter(function (x) { return x.status !== 'Retired' && x.status !== 'Not in scope'; }).length, reviews: S.reviews || [], sys: fw === 'dispirap' && ((S.settings && S.settings.dispIrapIsm) || 'off') === 'protected' ? ['orgSysName', 'orgSysClassification', 'orgSysPurpose', 'orgSysBoundary', 'orgSysUsers', 'orgSysArchitecture', 'orgSysDataFlows', 'orgSysOwner', 'orgSysAO'].filter(function (k) { return !orgProfileValue(k); }).length : null,
+      risks: S.risks || [], actions: S.actions || [],
+      audits: (S.audits || []).filter(function (a) { return (a.fw || 'iso27001') === fw; }),
+      evidenceIssues: evidenceCheckState() ? (evidenceCheckState().issues || []).length : undefined };
+    if (isIso) {
+      d.gate = bookingReadinessFor(fw);
+      var rec = certRecords()[fw];
+      if (rec && rec.issued) { var cyc = L.certificationCycle(rec, today); d.cert = { issued: rec.issued, next: cyc.next || null, expires: cyc.expires }; }
+    }
+    if (fw === 'privacyact') d.privacyActApplies = orgProfileValue('orgPrivacyActApplies');
+    if (fw === 'soc2') { var sp = soc2PackData(); d.soc2 = { status: sp.status, periodSet: !!(S.settings && S.settings.soc2ObservationStart) }; }
+    if (fw === 'essential8') {
+      var byCode = {};
+      (S.controls || []).forEach(function (c) { if (c.fw === 'essential8') byCode[c.id] = c; });
+      d.e8 = { target: e8Lvl(S.settings && S.settings.e8TargetLevel), strategies: ((window.FRAMEWORKS.essential8 || {}).controls || []).filter(function (c) { return !c.lvl; })
+        .slice().sort(function (a, b) { return parseInt(a.code.split('.')[1], 10) - parseInt(b.code.split('.')[1], 10); })
+        .map(function (c) { return { code: c.code, title: c.t || c.title || c.code, assessed: e8AssessedMaturity(c.code, byCode) }; }) };
+    }
+    return d;
+  }
+  function auditReadyFor(fw) { return window.CheckpointLib.auditReadiness(auditReadyData(fw)); }
+  function renderAuditReady() {
+    var el = document.getElementById('auditReadyBody');
+    if (!el) return;
+    var fws = entitledFrameworks();
+    if (!fws.length) { el.innerHTML = '<div class="card"><p class="src" style="margin:0">No framework is switched on for this organisation yet.</p></div>'; return; }
+    if (fws.indexOf(window._arFw) === -1) window._arFw = fws.indexOf('iso27001') !== -1 ? 'iso27001' : fws[0];
+    var fw = window._arFw, ro = !!READONLY;
+    var all = {};
+    fws.forEach(function (f) { try { all[f] = auditReadyFor(f); } catch (e) { warn(e); } });
+    var r = all[fw];
+    if (!r) { el.innerHTML = ''; return; }
+    var CHIP = { none: 'st-Notstarted', early: 'st-Open', building: 'st-Intreatment', close: 'st-Inprogress', clear: 'st-Implemented' };
+    var tabs = '<div class="ar-tabs" role="tablist">' + fws.map(function (f) {
+      var x = all[f];
+      return '<button type="button" role="tab" class="btn ' + (f === fw ? '' : 'ghost ') + 'sm" aria-selected="' + (f === fw ? 'true' : 'false') + '" data-action="App.setAuditReadyFw" data-id="' + esc(f) + '">' + esc(fwName(f)) + (x ? ' <span class="src" style="color:inherit;opacity:.8">' + (x.applicable && !x.noScore ? x.pct + '%' : '\u2014') + '</span>' : '') + '</button>';
+    }).join('') + '</div>';
+    var ctlLine = r.implemented + ' of ' + r.applicable + ' applicable controls Implemented, ' + r.withEvidence + ' with evidence linked' + (r.draftEvidence ? ' (' + r.draftEvidence + ' to a draft nobody has approved)' : '');
+    var head = '<div class="card ar-head" style="padding:16px 18px">' +
+      '<div style="display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap;align-items:flex-start">' +
+      '<div style="flex:1 1 320px"><h3 style="margin:0 0 4px">' + esc(fwName(fw)) + ' <span class="chip ' + CHIP[r.state] + '">' + esc(r.stateWord) + '</span></h3>' +
+      '<p style="margin:0 0 6px"><b>This ends in:</b> ' + esc(r.ends) + '</p>' +
+      '<p class="src" style="margin:0">' + esc(r.decides) + '</p></div>' +
+      (r.noScore ? '<div style="flex:0 0 auto;text-align:right"><div style="font-size:34px;font-weight:700;line-height:1">\u2014</div><div class="src">not a readiness score</div></div></div>' :
+      '<div style="flex:0 0 auto;text-align:right"><div style="font-size:34px;font-weight:700;line-height:1">' + r.pct + '<small>%</small></div><div class="src">controls Implemented</div>' +
+      '<div class="src" style="margin-top:4px">' + r.checksDone + ' of ' + r.checksTotal + ' checks pass</div></div></div>') +
+      (r.scoreNote ? '<p class="src" style="margin:10px 0 0">' + esc(r.scoreNote) + '</p>' : '') +
+      '<p class="src" style="margin:10px 0 0">' + esc(ctlLine) + (r.blockers.length ? '. ' + r.blockers.length + ' thing' + (r.blockers.length === 1 ? '' : 's') + ' an assessor would stop on.' : '.') + '</p>' +
+      '<p class="src" style="margin:6px 0 0"><i>' + esc(r.caveat) + '</i></p></div>';
+    var rowHtml = function (c) {
+      var st = c.state === 'done' ? 'ok' : c.state === 'open' ? 'no' : 'warn';
+      return '<li class="gate-' + st + '"><span class="gate-ic" aria-hidden="true">' + (c.state === 'done' ? icon('check') : c.state === 'open' ? '✕' : '!') + '</span>' +
+        '<div class="gate-t"><span>' + esc(c.label) + '<span class="sr-only">: ' + (c.state === 'done' ? 'done' : c.state === 'open' ? 'not done' : 'advice') + '</span></span>' + (c.detail ? '<span class="src">' + esc(c.detail) + '</span>' : '') + '</div>' +
+        (c.fix && !ro ? '<button class="btn ghost sm" data-action="' + esc(c.fix.action) + '"' + (c.fix.id ? ' data-id="' + esc(c.fix.id) + '"' : '') + '>' + esc(c.fix.label) + '</button>' : '') + '</li>';
+    };
+    var next = r.next.length ? '<div class="card" style="padding:14px 16px;margin-top:12px"><h3 style="margin:0 0 6px">What to do first</h3><ul class="gate-list">' + r.next.map(rowHtml).join('') + '</ul></div>' : '';
+    var secs = r.sections.map(function (s) {
+      var done = s.items.filter(function (i) { return i.state === 'done'; }).length;
+      return '<div class="card" style="padding:14px 16px;margin-top:12px"><h3 style="margin:0 0 2px">' + esc(s.title) + ' <span class="src">' + done + ' of ' + s.items.length + '</span></h3>' +
+        (s.note ? '<p class="src" style="margin:0 0 6px">' + esc(s.note) + '</p>' : '') + '<ul class="gate-list">' + s.items.map(rowHtml).join('') + '</ul></div>';
+    }).join('');
+    var owners = r.owners.length ? '<div class="card" style="padding:14px 16px;margin-top:12px"><h3 style="margin:0 0 6px">Who has work open</h3><table class="tbl"><thead><tr><th>Owner</th><th>Controls with a next step</th></tr></thead><tbody>' +
+      r.owners.map(function (o) { return '<tr><td>' + esc(o.owner) + '<div class="src">' + esc(o.ids.join(', ') + (o.n > o.ids.length ? ' and ' + (o.n - o.ids.length) + ' more' : '')) + '</div></td><td>' + o.n + '</td></tr>'; }).join('') +
+      '</tbody></table></div>' : '';
+    var links = '<p style="margin:14px 0 0;display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost sm" data-action="App.goSoaFw" data-id="' + esc(fw) + '">Open the register</button>' +
+      '<button class="btn ghost sm" data-action="App.go" data-id="reports">Audit reports</button>' +
+      (fw === 'iso27001' || fw === 'iso27701' || fw === 'iso42001' ? '<button class="btn ghost sm" data-action="App.go" data-id="certification">Certification</button>' : '') + '</p>';
+    el.innerHTML = tabs + head + next + secs + owners + links;
   }
 
   function renderCertification() {
@@ -7573,10 +7698,19 @@ function showModal(opts) {
     (S.calendar || []).forEach(function (c) { if (/cert:iso27001:stage1/.test(c.notes || '') && c.nextDue && window.CheckpointLib.calendarItemLive(c)) booked = String(c.nextDue).slice(0, 10); });
     return booked;
   }
+  /* The day the dated plan counts from when someone re-planned from today (1.304.0); empty otherwise,
+     so the plan counts from the set-up date as before. */
+  function planStartDate() {
+    var v = (S.settings && S.settings.planStartDate) || '';
+    return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
+  }
+  function certPlanIsLate() {
+    try { var cp = certPlan(); return cp.ms.milestones.some(function (m) { return m.lateDays > 0; }) || (cp.ms.target && cp.ms.daysToTarget < 0); } catch (e) { return false; }
+  }
   function certPlan(steps) {
     var today = window.CheckpointLib.todayStr();
     steps = steps || gettingStartedSteps();
-    var start = (S.settings && S.settings.onboardedDate) || ((S.scans || [])[0] || {}).date || today;
+    var start = planStartDate() || (S.settings && S.settings.onboardedDate) || ((S.scans || [])[0] || {}).date || today;
     var plan = window.CheckpointLib.onboardingSchedule(steps, String(start).slice(0, 10), today, stage1Target());
     return { steps: steps, plan: plan, ms: window.CheckpointLib.certificationMilestones(plan, today) };
   }
@@ -7706,7 +7840,7 @@ function showModal(opts) {
     var readyBy = plan.target || plan.steps[plan.steps.length - 1].target;
     var lateMs = ms.milestones.filter(function (m) { return m.lateDays > 0; });
     var msHtml = '<div class="gs-ms"><div class="gs-ms-head"><b>' + (plan.target ? 'Working back from Stage 1 on ' + fmtDate(plan.target) : 'No Stage 1 target date yet: the plan assumes about 90 days') + '</b>' +
-      (READONLY ? '' : '<button class="btn ghost sm" data-action="App.setStage1Target">' + (plan.target ? 'Change the date' : 'Set a target date') + '</button>') + '</div>' +
+      (READONLY ? '' : '<span style="display:inline-flex;gap:6px;flex-wrap:wrap"><button class="btn ghost sm" data-action="App.setStage1Target">' + (plan.target ? 'Change the date' : 'Set a target date') + '</button>' + (lateMs.length || ms.warnings.some(function (w) { return /passed/.test(w); }) ? '<button class="btn sm" data-action="App.replanFromToday">Re-plan from today</button>' : '') + '</span>') + '</div>' +
       ms.warnings.map(function (w) { return '<p class="src gs-ms-warn">' + esc(w) + '</p>'; }).join('') +
       '<ol class="gs-ms-list">' + ms.milestones.map(function (m) {
         var st = m.done ? 'done' : m.lateDays ? 'late' : 'open';
@@ -7985,7 +8119,7 @@ function showModal(opts) {
         '<span class="src">GitHub opens with the name and permissions filled in, all read-only, no webhook. Click <b>Create GitHub App</b>, then <b>Generate a private key</b> (a .pem file downloads) and <b>Install App</b> on the organisation (all repositories, or just those in scope). Note the App ID at the top of its settings page.</span>' + perms + '</li>' +
       '<li><b>Let it write results to Checkpoint.</b> <span class="src">If you run Checkpoint’s nightly monitor, reuse its app registration: it already has write access to this site, so enter its client ID and skip the rest of this step. Otherwise, in Entra admin centre → App registrations, register a new app, create a client secret, add the Microsoft Graph application permission <b>Sites.Selected</b> and grant admin consent; then a SharePoint or Global admin sends the request below once, from <a class="evidence-link" href="https://developer.microsoft.com/graph/graph-explorer" target="_blank" rel="noopener">Graph Explorer</a>. It grants that app write access to this one site only.</span>' +
         '<div style="margin:8px 0">Client ID: ' + input('clientId', clientId, 'Application (client) ID', 'App registration client ID') + '</div>' +
-        '<pre id="ghGrant" class="integ-code">' + esc(L.monitorGrantSnippet(siteId || '<your Checkpoint site ID, filled in when signed in to your tenant>', clientId, 'Checkpoint GitHub Collector')) + '</pre><button class="btn ghost sm" data-action="App.copyEl" data-id="ghGrant">Copy request</button></li>' +
+        '<pre id="ghGrant" class="integ-code" tabindex="0">' + esc(L.monitorGrantSnippet(siteId || '<your Checkpoint site ID, filled in when signed in to your tenant>', clientId, 'Checkpoint GitHub Collector')) + '</pre><button class="btn ghost sm" data-action="App.copyEl" data-id="ghGrant">Copy request</button></li>' +
       '<li><b>Add the collector to a private repository.</b> GitHub App ID (optional, so it is written in for you): ' + input('appId', g.appId, 'e.g. 1234567', 'GitHub App ID') +
         '<div style="margin:8px 0"><button class="btn sm" data-action="App.downloadGithubCollector">Download the collector (.zip)</button></div>' +
         '<span class="src">Its workflow already holds this tenant’s settings. Unzip it into a new private repository in the organisation (for example <code>checkpoint-collector</code>) and push. Then add two repository secrets (Settings → Secrets and variables → Actions): <code>CHECKPOINT_GH_APP_PRIVATE_KEY</code> (the whole .pem file) and <code>CHECKPOINT_CLIENT_SECRET</code> (the app registration’s secret)' + (missingVars.length ? ', and repository variable' + (missingVars.length > 1 ? 's ' : ' ') + missingVars.map(function (v) { return '<code>' + v + '</code>'; }).join(' and ') + ' (enter ' + (missingVars.length > 1 ? 'them' : 'it') + ' above to have ' + (missingVars.length > 1 ? 'them' : 'it') + ' written in instead)' : '') + '.</span></li>' +
@@ -8009,7 +8143,7 @@ function showModal(opts) {
     return '<ol class="integ-steps">' +
       '<li><b>Let it write results to Checkpoint.</b> <span class="src">If you run Checkpoint’s nightly monitor, reuse its app registration: it already has write access to this site, so enter its client ID and skip the rest of this step. Otherwise, in Entra admin centre → App registrations, register a new app, create a client secret, add the Microsoft Graph application permission <b>Sites.Selected</b> and grant admin consent; then a SharePoint or Global admin sends the request below once, from <a class="evidence-link" href="https://developer.microsoft.com/graph/graph-explorer" target="_blank" rel="noopener">Graph Explorer</a>. It grants that app write access to this one site only.</span>' +
         '<div style="margin:8px 0">Client ID: <input type="text" class="mini" value="' + esc(clientId) + '" placeholder="Application (client) ID" aria-label="App registration client ID" data-change-action="App.setAwsSetup" data-id="clientId" style="min-width:240px"></div>' +
-        '<pre id="awsGrant" class="integ-code">' + esc(L.monitorGrantSnippet(siteId || '<your Checkpoint site ID, filled in when signed in to your tenant>', clientId, 'Checkpoint AWS Collector')) + '</pre><button class="btn ghost sm" data-action="App.copyEl" data-id="awsGrant">Copy request</button></li>' +
+        '<pre id="awsGrant" class="integ-code" tabindex="0">' + esc(L.monitorGrantSnippet(siteId || '<your Checkpoint site ID, filled in when signed in to your tenant>', clientId, 'Checkpoint AWS Collector')) + '</pre><button class="btn ghost sm" data-action="App.copyEl" data-id="awsGrant">Copy request</button></li>' +
       '<li><b>Download the collector.</b> AWS region to run it in: ' + regionPick +
         '<div style="margin:8px 0"><button class="btn sm" data-action="App.downloadAwsCollector"' + (clientId ? '' : ' disabled title="Enter the client ID in step 1 first"') + '>Download the collector (.zip)</button></div>' +
         '<span class="src">It holds this tenant’s settings, the read-only IAM policy, and a set-up script. No secret is in it.</span></li>' +
@@ -8037,7 +8171,7 @@ function showModal(opts) {
       var age = window.CheckpointLib.daysBetweenDateStr(date, today);
       return age > staleDays ? { cls: 'stale', text: 'Last reported ' + fmtDate(date) + ' (' + age + ' days ago)' } : { cls: 'on', text: 'Reporting · last ' + fmtDate(date) };
     };
-    var code = function (id, text) { return '<pre id="' + id + '" class="integ-code">' + esc(text) + '</pre><button class="btn ghost sm" data-action="App.copyEl" data-id="' + id + '">Copy</button>'; };
+    var code = function (id, text) { return '<pre id="' + id + '" class="integ-code" tabindex="0">' + esc(text) + '</pre><button class="btn ghost sm" data-action="App.copyEl" data-id="' + id + '">Copy</button>'; };
     var envTable = function (rows) { return '<table class="integ-env"><tbody>' + rows.map(function (r) { return '<tr><td><code>' + esc(r[0]) + '</code></td><td>' + (r[1] ? '<code>' + esc(r[1]) + '</code>' : '<span class="src">' + esc(r[2] || '') + '</span>') + '</td></tr>'; }).join('') + '</tbody></table>'; };
     var card = function (o) {
       return '<div class="card integ-card"><div class="integ-head"><div><h3>' + esc(o.name) + '</h3><p class="src">' + esc(o.what) + '</p></div><span class="integ-st integ-' + o.st.cls + '">' + esc(o.st.text) + '</span></div>' +
@@ -8169,7 +8303,7 @@ function showModal(opts) {
     var parts = L.readinessParts(frameworkAppRows(fw));
     var C = 2 * Math.PI * 34;
     var arcs = L.ringArcs([{ key: 'inPlace', pct: parts.pct.inPlace }, { key: 'inProgress', pct: parts.pct.inProgress }], C);
-    var ring = '<svg class="cc-ring" viewBox="0 0 84 84" role="img" aria-label="' + esc(fwName(fw)) + ': ' + parts.pct.inPlace + '% of controls in place">' +
+    var ring = '<svg class="cc-ring" viewBox="0 0 84 84" role="img" aria-label="' + esc(fwName(fw)) + ': ' + parts.pct.inPlace + '% of controls Implemented">' +
       '<circle cx="42" cy="42" r="34" fill="none" class="cc-ring-track" stroke-width="9"/>' +
       arcs.map(function (a) { return a.dash ? '<circle cx="42" cy="42" r="34" fill="none" class="cc-arc-' + a.key + '" stroke-width="9" stroke-dasharray="' + a.dash + ' ' + (C - a.dash).toFixed(2) + '" stroke-dashoffset="' + a.offset + '" transform="rotate(-90 42 42)"/>' : ''; }).join('') +
       '<text x="42" y="47" text-anchor="middle" class="cc-ring-num">' + parts.pct.inPlace + '%</text></svg>';
@@ -8180,9 +8314,9 @@ function showModal(opts) {
       ent.forEach(function (f) { stats[f] = { pct: L.readinessPct(frameworkAppRows(f)) }; });
       others = L.pursuedFrameworks(ent, stats, targets).filter(function (f) { return f !== fw; }).slice(0, 3).map(function (f) { return { fw: f, pct: stats[f].pct }; });
     } catch (e) { warn(e); }
-    var card1 = '<button type="button" class="card cc-card" data-action="App.goSoaFw" data-id="' + esc(fw) + '"><h3>Controls in place</h3>' +
+    var card1 = '<button type="button" class="card cc-card" data-action="App.goSoaFw" data-id="' + esc(fw) + '"><h3>Controls Implemented</h3>' +
       '<div class="cc-ring-row">' + ring + '<div class="cc-legend">' +
-      '<div><i class="cc-key cc-key-inPlace"></i>' + parts.inPlace + ' in place</div>' +
+      '<div><i class="cc-key cc-key-inPlace"></i>' + parts.inPlace + ' Implemented</div>' +
       '<div><i class="cc-key cc-key-inProgress"></i>' + parts.inProgress + ' in progress</div>' +
       '<div><i class="cc-key cc-key-notStarted"></i>' + parts.notStarted + ' not started</div>' +
       '<div class="src">' + esc(fwName(fw)) + ', ' + parts.total + ' applicable</div></div></div>' +
@@ -8271,7 +8405,7 @@ function showModal(opts) {
     }).join('') + '</ol>';
     var btn = road.mode === 'certified'
       ? '<button class="btn ghost sm" data-action="App.go" data-id="certification">Open certification</button>'
-      : '<button class="btn ghost sm" data-action="App.openBuild">Open the plan</button>';
+      : '<button class="btn ghost sm" data-action="App.openBuild">Open the plan</button>' + (!READONLY && road.points.some(function (p) { return p.state === 'late'; }) ? ' <button class="btn sm" data-action="App.replanFromToday">Re-plan from today</button>' : '');
     return '<div class="card cc-card cc-wide cr-card"><h3>' + esc(title) + ' <span class="src">' + esc(road.line) + '</span></h3>' + track + list + '<div>' + btn + '</div></div>';
   }
 
@@ -8294,7 +8428,7 @@ function showModal(opts) {
       return '<button class="dh-tile" data-action="' + action + '"' + (id ? ' data-id="' + id + '"' : '') + '><b' + (tone ? ' style="color:' + tone + '"' : '') + '>' + value + '</b><span>' + esc(label) + '</span><span class="src">' + esc(sub) + '</span></button>';
     };
     el.innerHTML =
-      tile(ready == null ? '—' : ready + '<small>%</small>', 'Ready for ' + (fw ? fwName(fw) : 'certification'), 'Controls in place', '', 'App.goSoaFw', fw || '') +
+      tile(ready == null ? '—' : ready + '<small>%</small>', 'Ready for ' + (fw ? fwName(fw) : 'certification'), 'Controls Implemented', '', 'App.goSoaFw', fw || '') +
       tile(health ? health.score + '<small>/100</small>' : '—', 'Security programme health', health && health.factors[0] ? health.factors[0].label : 'Nothing is overdue', health ? (health.band === 'good' ? 'var(--pass)' : health.band === 'watch' ? 'var(--warn)' : 'var(--fail)') : '', 'App.go', 'clauses') +
       tile(na ? L.daysBetweenDateStr(today, na.date) + '<small> days</small>' : '—', 'Next audit', na ? na.label + ', ' + fmtDate(na.date) : 'None booked', '', 'App.go', 'audits') +
       tile(String(mine), 'Waiting on you', mine ? 'In My tasks' : 'Nothing assigned to you', mine ? 'var(--warn)' : '', 'App.go', 'mytasks');
@@ -8593,10 +8727,19 @@ function showModal(opts) {
     var it = h.next;
     var a = BUILD_ITEM_ACTIONS[it.id] || PATH_STEP_ACTIONS[it.id] || {};
     var here = !a.action && a.view === v;
+    /* 1.304.0: collapsed to one line on every screen but Start here and the Dashboard (which show the
+       next step in full); one click opens it, and it stays open for the rest of the visit. */
+    if (!window._nsbOpen) {
+      bar.classList.add('nsb-collapsed');
+      bar.innerHTML = '<button type="button" class="lnk nsb-toggle" data-action="App.toggleNextStepBar" aria-expanded="false" title="' + esc(it.label) + '"><span class="nsb-k">Next step · ' + h.n + ' of ' + h.of + '</span> <span aria-hidden="true">\u25B8</span></button>';
+      return;
+    }
+    bar.classList.remove('nsb-collapsed');
     bar.innerHTML = '<span class="nsb-k">Next step · ' + h.n + ' of ' + h.of + '</span>' +
       '<span class="nsb-t">' + esc(it.label) + (here ? ' <span class="src">You are in the right place for this.</span>' : '') + '</span>' +
       '<span class="nsb-b">' + (here ? '' : buildItemButton(it, true)) +
       '<button class="lnk" data-action="App.go" data-id="start">Start here</button>' +
+      '<button class="lnk src" data-action="App.toggleNextStepBar" aria-label="Collapse the Next step bar">Collapse</button>' +
       '<button class="lnk src" data-action="App.hideNextStep" aria-label="Hide the Next step bar">Hide</button></span>';
   }
 
@@ -12313,7 +12456,7 @@ function showModal(opts) {
     var yOf = function (pct) { return T0 + (1 - pct / 100) * ph; };
     var COLS = ['Low', 'Medium', 'High', 'Critical'];
     var ZONE = { focus: 'Focus here', assured: 'Well assured', check: 'Worth checking', fine: 'Fine for now' };
-    var svg = '<svg class="vm-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Supplier risk map: criticality across, assurance up">' +
+    var svg = '<svg class="vm-svg" viewBox="0 0 ' + W + ' ' + H + '" role="group" aria-label="Supplier risk map: criticality across, assurance up">' +
       '<rect class="vm-zone vm-z-focus" x="' + (L0 + 2 * cw) + '" y="' + yOf(60) + '" width="' + (2 * cw) + '" height="' + (yOf(0) - yOf(60)) + '"/>' +
       '<rect class="vm-zone vm-z-assured" x="' + (L0 + 2 * cw) + '" y="' + T0 + '" width="' + (2 * cw) + '" height="' + (yOf(60) - T0) + '"/>' +
       '<rect class="vm-zone vm-z-low" x="' + L0 + '" y="' + T0 + '" width="' + (2 * cw) + '" height="' + ph + '"/>' +
@@ -12983,7 +13126,7 @@ function showModal(opts) {
   function soc2CategoriesInScope() {
     var v = S.settings && S.settings.soc2Categories;
     if (v === undefined || v === null) return ['A', 'C', 'PI', 'P'];
-    return String(v).split(',').filter(Boolean);
+    return String(v).split(',').filter(function (k) { return SOC2_OPTIONAL.some(function (o) { return o[0] === k; }); });
   }
   function frameworkVisibleRows(fw) {
     return S.controls.filter(function (c) { return c.fw === fw && isControlVisible(c); });
@@ -15606,10 +15749,18 @@ function showModal(opts) {
       (txt ? '<div style="white-space:pre-wrap;font-size:var(--fs-2);color:var(--paper-dim)">' + esc(txt) + '</div>' : '<p class="src" style="margin:0"><i>Not recorded yet.</i></p>') +
       (READONLY ? '' : '<p style="margin:10px 0 0"><button class="btn ghost sm" data-action="App.setAiAdditionalControls">' + (txt ? 'Edit' : 'Record it') + '</button></p>') + '</div>';
   }
+  /* Privacy Act: does it apply? A banner on the register, never hiding or switching anything off. */
+  function privacyActBanner(fw) {
+    if (fw !== 'privacyact') return '';
+    var pa = window.CheckpointLib.privacyActApplicability(orgProfileValue('orgPrivacyActApplies'));
+    return '<div class="card" style="padding:12px 16px;margin:12px 0' + (pa.askAdvice || !pa.answered ? ';border-color:var(--warn)' : '') + '"><b>Does the Privacy Act apply to you? ' + esc(pa.word) + '</b>' +
+      '<p class="src" style="margin:4px 0 0">' + esc(pa.text) + '</p>' +
+      (READONLY ? '' : '<p style="margin:8px 0 0"><button class="btn ghost sm" data-action="App.orgProfileWizard">' + (pa.answered ? 'Change the answer' : 'Answer it') + '</button></p>') + '</div>';
+  }
   function renderAnnexPlan(fw) {
     var el = document.getElementById('soaAnnexPlan');
     if (!el) return;
-    var copied = copiedEvidenceNotice(fw);
+    var copied = copiedEvidenceNotice(fw) + privacyActBanner(fw);
     var app = frameworkAppRows(fw);
     var isIso = fw === 'iso27001' || fw === 'iso42001' || fw === 'iso27701';
     var name = isIso ? 'Annex A' : fwName(fw) + ' controls';
@@ -21103,18 +21254,18 @@ function showModal(opts) {
       var head = '<div class="fp-head"><div><b>' + esc(t.name) + '</b><span class="fw-admin-tag">' + esc(t.tag) + '</span></div>' + toggle(t) + '</div>';
       if (t.on) {
         return '<div class="fp-tile fp-on' + (p.closest && p.closest.fw === t.fw ? ' fp-best' : '') + '">' + head +
-          '<div class="fp-body">' + fwRingSvg(t.pct, t.pctProgress, t.name + ': ' + t.pct + '% of applicable controls in place') +
-          '<div class="fp-stats"><div><i class="cc-key cc-key-inPlace"></i>' + t.done + ' in place</div><div><i class="cc-key cc-key-inProgress"></i>' + t.progress + ' in progress</div><div><i class="cc-key cc-key-notStarted"></i>' + t.todo + ' not started</div><div class="src">' + t.applicable + ' applicable</div></div></div>' +
+          '<div class="fp-body">' + fwRingSvg(t.pct, t.pctProgress, t.name + ': ' + t.pct + '% of applicable controls Implemented') +
+          '<div class="fp-stats"><div><i class="cc-key cc-key-inPlace"></i>' + t.done + ' Implemented</div><div><i class="cc-key cc-key-inProgress"></i>' + t.progress + ' in progress</div><div><i class="cc-key cc-key-notStarted"></i>' + t.todo + ' not started</div><div class="src">' + t.applicable + ' applicable</div></div></div>' +
           '<button class="btn ghost sm" data-action="App.goSoaFw" data-id="' + esc(t.fw) + '">Open its controls</button></div>';
       }
       return '<div class="fp-tile fp-off' + (p.nextBest && p.nextBest.fw === t.fw ? ' fp-next' : '') + '">' + head +
         (t.covered && t.headStart !== null ? '<p class="fp-hs"><b>' + t.headStart + '%</b> head start</p><span class="cm-bar fp-hsbar"><i style="width:' + t.headStart + '%"></i></span>' +
-          '<p class="src">' + t.covered + ' of its ' + t.total + ' controls are already covered by controls you have in place.</p>'
-          : t.covered ? '<p class="fp-hs"><b>' + t.covered + '</b> controls covered</p><p class="src">Controls you have in place already map to ' + t.covered + ' of its controls.</p>'
+          '<p class="src">' + t.covered + ' of its ' + t.total + ' controls are already covered by controls you have already Implemented.</p>'
+          : t.covered ? '<p class="fp-hs"><b>' + t.covered + '</b> controls covered</p><p class="src">Controls you have already Implemented map to ' + t.covered + ' of its controls.</p>'
           : '<p class="src">' + (t.total ? t.total + ' controls. ' : '') + 'No cross-mapped work yet.</p>') + '</div>';
     };
     el.innerHTML = '<p class="cm-line">' + esc(p.line) + '</p>' +
-      '<div class="fp-legend cm-legend"><span><i class="cc-key cc-key-inPlace"></i>In place</span><span><i class="cc-key cc-key-inProgress"></i>In progress</span><span><i class="cc-key cc-key-notStarted"></i>Not started</span></div>' +
+      '<div class="fp-legend cm-legend"><span><i class="cc-key cc-key-inPlace"></i>Implemented</span><span><i class="cc-key cc-key-inProgress"></i>In progress</span><span><i class="cc-key cc-key-notStarted"></i>Not started</span></div>' +
       '<div class="fp-grid">' + onTiles.map(tile).join('') + '</div>' +
       (offTiles.length ? '<h4 class="fp-sub">Not switched on</h4><p class="src" style="margin:0 0 10px">The head start is the share of a framework’s controls that your controls already in place map to. ' + (demo ? 'Switch one on to add its controls.' : 'Ask Compliance365 to add one to your licence.') + '</p><div class="fp-grid">' + offTiles.map(tile).join('') + '</div>' : '');
   }
@@ -21454,6 +21605,7 @@ function showModal(opts) {
         '<option value="protected"' + (dispIsmOn ? ' selected' : '') + '>On: ISM at PROTECTED</option>' +
         '</select>' +
         '<div style="flex-basis:100%;display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px">' +
+        '<button class="btn ghost sm" data-action="App.recordIsmDetermination">Record who determined the controls</button>' +
         '<button class="btn ghost sm" data-action="App.raiseIrapFinding">Record IRAP assessor finding</button>' +
         '<button class="btn ghost sm" data-action="App.report" data-id="ssp">Draft system security plan</button>' +
         '<button class="btn ghost sm" data-action="App.irapAssessorPack">Assessor pack (zip)</button>' +
@@ -21643,6 +21795,7 @@ function showModal(opts) {
     attestations: renderAttestations,
     training: renderTraining,
     certification: renderCertification,
+    auditready: renderAuditReady,
     audits: renderAudits,
     reviews: renderReviews,
     objectives: renderObjectives,
@@ -22238,6 +22391,7 @@ function showModal(opts) {
       applyGuidedNav(); renderNextStepBar(); renderFrameworksAdmin();
       toast(on ? 'Guided mode on: Start here, the Next step bar and the shorter menu.' : 'Guided mode off.');
     },
+    toggleNextStepBar: function () { window._nsbOpen = !window._nsbOpen; renderNextStepBar(); },
     hideNextStep: function () {
       try { localStorage.setItem(NEXT_STEP_HIDE_KEY, '1'); } catch (e) { /* private browsing: hidden for this page only */ }
       document.querySelectorAll('.next-step-bar').forEach(function (x) { x.remove(); });
@@ -22577,9 +22731,7 @@ function showModal(opts) {
         Object.keys(byChild).forEach(function (childCode) {
           var entry = byChild[childCode];
           var ctrl = S.controls.find(function (c) { return c.fw === 'essential8' && c.id === childCode; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
-          /* A partial pass never offers to lower a level a person has confirmed as Implemented. */
-          if (entry.partialPassOnly && ctrl.st === 'Implemented') return;
+          if (!ctrl || !ctrl.app || !window.CheckpointLib.scanMayOffer(ctrl.st, entry.st, entry.allPassed)) return;
           S.e8Proposed.push({ checkLabel: entry.labels.join(' · '), code: childCode, from: ctrl.st, to: entry.st });
         });
       }
@@ -22601,7 +22753,7 @@ function showModal(opts) {
         Object.keys(is18By).forEach(function (code) {
           var entry = is18By[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'is18' && c.id === code; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          if (!ctrl || !ctrl.app || !window.CheckpointLib.scanMayOffer(ctrl.st, entry.st, entry.allPassed)) return;
           S.is18Proposed.push({ checkLabel: entry.labels.join(' \u00b7 '), code: code, from: ctrl.st, to: entry.st });
         });
       }
@@ -22624,7 +22776,7 @@ function showModal(opts) {
         Object.keys(rffrBy).forEach(function (code) {
           var entry = rffrBy[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'rffr' && c.id === code; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          if (!ctrl || !ctrl.app || !window.CheckpointLib.scanMayOffer(ctrl.st, entry.st, entry.allPassed)) return;
           S.rffrProposed.push({ checkLabel: entry.labels.join(' \u00b7 '), code: code, from: ctrl.st, to: entry.st });
         });
       }
@@ -22653,7 +22805,7 @@ function showModal(opts) {
         Object.keys(byIso42001).forEach(function (code) {
           var entry = byIso42001[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'iso42001' && c.id === code; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          if (!ctrl || !ctrl.app || !window.CheckpointLib.scanMayOffer(ctrl.st, entry.st, entry.allPassed)) return;
           S.iso42001Proposed.push({ checkLabel: entry.labels.join(' · '), code: code, from: ctrl.st, to: entry.st });
         });
       }
@@ -22678,7 +22830,7 @@ function showModal(opts) {
         Object.keys(iso27701By).forEach(function (code) {
           var entry = iso27701By[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'iso27701' && c.id === code; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          if (!ctrl || !ctrl.app || !window.CheckpointLib.scanMayOffer(ctrl.st, entry.st, entry.allPassed)) return;
           S.iso27701Proposed.push({ checkLabel: entry.labels.join(' · '), code: code, from: ctrl.st, to: entry.st });
         });
       }
@@ -22698,7 +22850,7 @@ function showModal(opts) {
         Object.keys(dispBy).forEach(function (code) {
           var entry = dispBy[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'dispirap' && c.id === code; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          if (!ctrl || !ctrl.app || !window.CheckpointLib.scanMayOffer(ctrl.st, entry.st, entry.allPassed)) return;
           S.dispirapProposed.push({ checkLabel: entry.labels.join(' \u00b7 '), code: code, from: ctrl.st, to: entry.st });
         });
       }
@@ -22725,7 +22877,7 @@ function showModal(opts) {
         Object.keys(soc2By).forEach(function (code) {
           var entry = soc2By[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'soc2' && c.id === code; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          if (!ctrl || !ctrl.app || !window.CheckpointLib.scanMayOffer(ctrl.st, entry.st, entry.allPassed)) return;
           S.soc2Proposed.push({ checkLabel: entry.labels.join(' · '), code: code, from: ctrl.st, to: entry.st });
         });
       }
@@ -22745,7 +22897,7 @@ function showModal(opts) {
         Object.keys(nistcsfBy).forEach(function (code) {
           var entry = nistcsfBy[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'nistcsf' && c.id === code; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.st) return;
+          if (!ctrl || !ctrl.app || !window.CheckpointLib.scanMayOffer(ctrl.st, entry.st, entry.allPassed)) return;
           S.nistcsfProposed.push({ checkLabel: entry.labels.join(' \u00b7 '), code: code, from: ctrl.st, to: entry.st });
         });
       }
@@ -22781,17 +22933,16 @@ function showModal(opts) {
           var passedInPart = suggestedSt === 'Implemented' && !!(window.CHECK_CONTROLS_PARTIAL || {})[checkId];
           if (passedInPart) suggestedSt = 'In progress';
           window.CHECK_CONTROLS[checkId].forEach(function (code) {
-            var entry = byIso27001[code] || (byIso27001[code] = { suggestedSt: suggestedSt, checkLabels: [], partialPassOnly: true });
+            var entry = byIso27001[code] || (byIso27001[code] = { suggestedSt: suggestedSt, checkLabels: [], allPassed: true });
             if (ISO27001_ST_RANK[suggestedSt] < ISO27001_ST_RANK[entry.suggestedSt]) entry.suggestedSt = suggestedSt;
-            if (!passedInPart) entry.partialPassOnly = false;
+            if (r !== 'pass') entry.allPassed = false;
             entry.checkLabels.push(def.label);
           });
         });
         Object.keys(byIso27001).forEach(function (code) {
           var entry = byIso27001[code];
           var ctrl = S.controls.find(function (c) { return c.fw === 'iso27001' && c.id === code; });
-          if (!ctrl || !ctrl.app || ctrl.st === entry.suggestedSt) return;
-          if (entry.partialPassOnly && ctrl.st === 'Implemented') return;
+          if (!ctrl || !ctrl.app || !window.CheckpointLib.scanMayOffer(ctrl.st, entry.suggestedSt, entry.allPassed)) return;
           S.iso27001Proposed.push({ checkLabel: entry.checkLabels.join(' · '), code: code, from: ctrl.st, to: entry.suggestedSt });
         });
       }
@@ -24223,6 +24374,7 @@ function showModal(opts) {
        visible view. */
     goRisksSeverity: function (sev) { window._riskF = sev; window._riskCellFilter = null; renderRisks(); App.go('risks'); },
     goActionsFilter: function (f) { window._actF = f; window._actTypeF = 'All'; renderActions(); App.go('actions'); },
+    setAuditReadyFw: function (fw) { window._arFw = fw; renderAuditReady(); },
     goSoaFw: function (fw) { window._soaFw = fw; window._soaCat = 'All'; renderSoa(); App.go('soa'); },
     filterActType: function (t) { window._actTypeF = t; renderActions(); },
     filterVendorCrit: function (f) { window._vendorCritF = f; renderVendors(); },
@@ -26800,6 +26952,31 @@ function showModal(opts) {
       toast(done ? '<b>' + done + '</b> value' + (done === 1 ? '' : 's') + ' restored from the audit log.' + (failed ? ' ' + failed + ' could not be saved; try again.' : '') : 'Nothing was restored.');
     },
 
+    /* 1.304.0: who determined which ISM controls apply, when, and on what basis. Held as three settings
+       and written to the audit log. Wording is "determined as applicable"; this records a decision, not a pass. */
+    recordIsmDetermination: async function () {
+      var st = S.settings || {};
+      var v = await showModal({
+        title: 'Who determined which ISM controls apply',
+        message: 'Record who decided which ISM controls apply to this system, when, and on what basis (for example the system classification and what the system does). Controls you mark not applicable keep their own reason on the register. This is a record of a decision. It is not an assessment and not a pass.',
+        fields: [
+          { id: 'by', label: 'Determined by (name and role)', type: 'text', value: st.ismDeterminedBy || '' },
+          { id: 'date', label: 'Date determined', type: 'date', value: st.ismDeterminedDate || '' },
+          { id: 'basis', label: 'Basis for the determination', type: 'textarea', value: st.ismDeterminationBasis || '' }
+        ],
+        confirmText: 'Save'
+      });
+      if (!v) return;
+      var next = { ismDeterminedBy: String(v.by || '').trim().slice(0, 200), ismDeterminedDate: String(v.date || '').trim().slice(0, 10), ismDeterminationBasis: String(v.basis || '').trim().slice(0, 2000) };
+      var changed = false;
+      for (var k in next) { if (next[k] !== String(st[k] || '')) changed = true; }
+      if (!changed) return;
+      var before = [st.ismDeterminedBy, st.ismDeterminedDate].filter(Boolean).join(', ') || '(none)';
+      try { for (var k2 in next) await Store.setSetting(k2, next[k2]); } catch (e) { warn(e); toast('Could not save. Try again.'); return; }
+      audit('ISM determination recorded', 'Setting', 'ismDetermination', before, [next.ismDeterminedBy, next.ismDeterminedDate].filter(Boolean).join(', ') || '(none)');
+      renderSoa();
+      toast('Recorded');
+    },
     setAiAdditionalControls: async function () {
       var cur = String((S.settings && S.settings.aiAdditionalControls) || '');
       var v = await showModal({
@@ -28471,6 +28648,26 @@ function showModal(opts) {
       try { localStorage.setItem(welcomeSeenKey(), window.CheckpointLib.todayStr()); } catch (e) { /* remembered for this visit only */ }
     },
     /* The Stage 1 date the plan works back from. Blank clears it. */
+    replanFromToday: async function () {
+      var L = window.CheckpointLib, today = L.todayStr();
+      var booked = '';
+      (S.calendar || []).forEach(function (c) { if (/cert:iso27001:stage1/.test(c.notes || '') && c.nextDue && L.calendarItemLive(c)) booked = String(c.nextDue).slice(0, 10); });
+      var r = L.replanFromToday({ today: today, target: (S.settings && S.settings.stage1TargetDate) || '', booked: booked });
+      var ok = await showModal({ title: 'Re-plan from today?', message: r.lines.join(' '), confirmText: 'Re-plan from today' });
+      if (!ok) return;
+      var beforeStart = (S.settings && S.settings.planStartDate) || (S.settings && S.settings.onboardedDate) || '';
+      S.settings.planStartDate = r.planStart;
+      try { await Store.setSetting('planStartDate', r.planStart); } catch (e) { warn(e); }
+      audit('Plan re-planned from today', 'Setting', 'planStartDate', beforeStart || '(none)', r.planStart);
+      if (r.clearTarget) {
+        var beforeT = S.settings.stage1TargetDate;
+        S.settings.stage1TargetDate = '';
+        try { await Store.setSetting('stage1TargetDate', ''); } catch (e) { warn(e); }
+        audit('Setting changed', 'Setting', 'stage1TargetDate', beforeT, '(none)');
+      }
+      toast('Plan re-dated from today. Booked audits were not changed.');
+      renderGettingStarted(); renderDash(); scheduleProgressSnapshot();
+    },
     setStage1Target: async function () {
       var cur = (S.settings && S.settings.stage1TargetDate) || stage1Target();
       var v = await showModal({
@@ -29121,6 +29318,12 @@ function showModal(opts) {
       if (Store.kind === 'demo') {
         toast('Generated for preview — sign in to a real tenant to save it to Documents.');
         return;
+      }
+      /* 1.304.0: say what saving the draft will do to the registers before it does it. */
+      var eff = generateEffect(t, filename);
+      if (eff.lines.length) {
+        var go = await showModal({ title: 'Save this draft to Documents?', message: eff.lines.join('\n\n') + '\n\nThe draft stays marked DRAFT until someone approves it. Controls are not marked Implemented by this.', confirmText: 'Save the draft', cancelText: 'Do not save' });
+        if (!go) { toast('Not saved. The preview was not added to Documents.'); return; }
       }
       var doc;
       try {
@@ -31611,7 +31814,7 @@ function showModal(opts) {
       document.getElementById('drawer').innerHTML = '<div class="d-sec"><h2>Give someone access to Checkpoint</h2>' +
         '<p>Checkpoint gives each person a role from their membership of two Microsoft Entra groups, found by name:</p>' +
         '<ul><li><b>Checkpoint Practitioners</b>: full access.</li><li><b>Checkpoint Viewers</b>: read-only.</li></ul>' +
-        '<p>Anyone in neither group gets full access only if they hold an Entra admin role. Everyone else sees only Policy attestation and Training.</p>' +
+        '<p>Anyone in neither group gets full access only if they hold an Entra admin role. Everyone else sees only Policy attestation and Training.</p><p class="src">These roles change what Checkpoint shows on screen. What each person can actually read or change is set by the permissions on the SharePoint site, so give people only the site access they need.</p>' +
         '<h4>1. Add them to the group</h4><p>The first time, create it in Entra as a <b>Security</b> group named exactly <i>Checkpoint Practitioners</i> (and <i>Checkpoint Viewers</i> if you need read-only users), and add yourself as well as them. <a href="https://entra.microsoft.com/#view/Microsoft_AAD_IAM/GroupsManagementMenuBlade/~/AllGroups" target="_blank" rel="noopener">Open Groups in the Entra admin centre</a>.</p>' +
         '<h4>2. Let the groups use the Checkpoint site (once)</h4><p>On the SharePoint site Checkpoint uses, open Site access and add <i>Checkpoint Practitioners</i> with <b>Edit</b> and <i>Checkpoint Viewers</i> with <b>Read</b>.' + (site ? ' <a href="' + esc(site) + '/_layouts/15/user.aspx" target="_blank" rel="noopener">Open the site permissions</a>.' : '') + ' From then on, adding someone to a group is all it takes.</p>' +
         '<p>They sign in at this same address with their work account. Settings, Setup health shows who is in each group.</p>' +
@@ -33340,7 +33543,7 @@ function showModal(opts) {
       if (!el || !SOC2_OPTIONAL.some(function (o) { return o[0] === cat; })) return;
       var prev = soc2CategoriesInScope();
       var next = SOC2_OPTIONAL.map(function (o) { return o[0]; }).filter(function (k) { return k === cat ? el.checked : prev.indexOf(k) !== -1; });
-      S.settings.soc2Categories = next.join(',');
+      S.settings.soc2Categories = next.length ? next.join(',') : 'none'; /* 'none' = Security only; an empty value reads back as missing, which means all four */
       try { await Store.setSetting('soc2Categories', S.settings.soc2Categories); } catch (e) { warn(e); }
       audit('Setting changed', 'Setting', 'soc2Categories', prev.join(','), S.settings.soc2Categories);
       toast('SOC 2 scope: Security' + next.map(function (k) { return ', ' + SOC2_OPTIONAL.find(function (o) { return o[0] === k; })[1]; }).join(''));
@@ -35116,16 +35319,23 @@ function showModal(opts) {
       var release = L.ismReleaseLabel(window.DISP_ISM_VERSION);
       var annex = L.irapControlsMatrix(rows, defs, scanByCode, true);
       var withdrawn = rows.filter(function (c) { return defs[c.id] && defs[c.id].withdrawn; }).length;
+      var detSet = S.settings || {};
+      var det = L.irapDeterminations(rows, defs, S.auditLog || [], { by: detSet.ismDeterminedBy, date: detSet.ismDeterminedDate, basis: detSet.ismDeterminationBasis });
+      var acc = L.irapAcceptedRisks(S.risks || [], orgProfileValue('orgSysAO'), S.actions || []);
       var files = [
         { name: 'irap-system-security-plan-annex.xlsx', bytes: L.buildSspAnnexXlsx(annex, 'Controls - ' + release) },
         { name: 'irap-controls-matrix.csv', content: L.toCsv(L.irapControlsMatrix(rows, defs, scanByCode)) },
         { name: 'irap-evidence-index.csv', content: L.toCsv(L.irapEvidenceIndex(rows, defs, scanByCode)) },
         { name: 'irap-plan-of-action-and-milestones.csv', content: L.toCsv(L.irapPoam(irapFindings())) },
+        { name: 'irap-applicability-determination.csv', content: L.toCsv(det.csv) },
+        { name: 'irap-accepted-risks.csv', content: L.toCsv(acc.csv) },
         { name: 'README.txt', content: 'IRAP assessor pack, ' + day + '\r\nISM release: ' + (window.DISP_ISM_VERSION || 'current') + '\r\n\r\n' +
           'The system security plan annex follows ASD\u2019s annex template for the ' + release + ' ISM: the same columns A to Q, in the same order, with ASD\u2019s own drop-down words. Columns after Q are Checkpoint\u2019s and can be hidden.\r\n' +
           'What is filled in: the control details, which classifications it applies to, and Implementation Status (Implemented only where the client has marked it implemented, Not Applicable where the client has excluded it, otherwise Not Determined). Responsibility and Implementation Source are left Not Determined for the system owner to complete. Assessment Outcome and Assessment Comments are the assessor\u2019s and are left Not Assessed and blank.\r\n' +
           'The evidence index rates each implemented control by ASD\u2019s four levels of evidence quality (Excellent, Good, Fair, Poor). Checkpoint rates conservatively: a document or written statement is Poor, because it shows a control exists and not that it works. Checkpoint never awards Good or Excellent. The assessor decides.\r\n' +
           (withdrawn ? withdrawn + ' control(s) held in Checkpoint were withdrawn from the ISM in December 2026. They are left out of the annex, the controls matrix and the evidence index, and Checkpoint\u2019s Statement of Applicability marks them withdrawn and does not count them. That is why Checkpoint holds more ISM rows than these files.\r\n' : '') +
+          'Applicability determination: ' + (det.summary.by ? 'recorded by ' + det.summary.by + (det.summary.date ? ' on ' + det.summary.date : '') : 'nobody has recorded who determined which controls apply') + '. ' + det.summary.applicable + ' control(s) determined as applicable; ' + det.summary.notApplicable + ' not applicable, each with its reason, who recorded it and when, in irap-applicability-determination.csv.\r\n' +
+          'Accepted risks: ' + acc.count + ' open risk(s) carry an acceptance record (irap-accepted-risks.csv). ' + (acc.changed ? acc.changed + ' now rate differently from when they were accepted, so that acceptance no longer covers them. ' : '') + 'The authorising officer decides whether to accept residual risk; Checkpoint records what was entered.\r\n' +
           '\r\nDrawn only from the Checkpoint register. A blank cell means nothing is recorded. This is not an assessment and not evidence of compliance. The IRAP assessor decides what is tested and writes the report. The assessor must not have helped prepare the system.\r\n' }
       ];
       downloadBlob('irap-assessor-pack-' + day + '.zip', new Blob([L.buildZip(files)], { type: 'application/zip' }));

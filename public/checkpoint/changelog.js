@@ -12,6 +12,24 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.304.0',
+    date: '2026-12-23',
+    entries: [
+      'New screen, Audit ready?, under Audits & reviews. For each framework you hold it shows what the audit, assessment or review ends in, what it will ask for, what is done, what is missing and who has the work. ISO standards lead to a certificate, SOC 2 to an auditor\u2019s report, Essential Eight, DISP and IRAP to an assessment with no pass mark, and CPS 234 and the Privacy Act to a regulator\u2019s review.',
+      'It reads the same records as the Statement of Applicability and the certification checks, so its numbers match theirs. It never says you are ready while anything an assessor would stop on is open, and it says plainly that it cannot judge whether your evidence would satisfy the auditor. Evidence that is a draft nobody has approved does not count as evidence.',
+      'Road to certification: when steps show as late because the plan started long ago, "Re-plan from today" dates the remaining steps from today. It never moves your set-up date, a booked audit or the calendar, a Stage 1 target that has already passed is cleared, and the change is recorded in the audit log.',
+      'The "Next step" bar is now one short line on most screens; click it to open it. Start here and the Dashboard still show the next step in full.',
+      'Generating a policy now tells you first how many controls it will link the draft to and move to In progress, and asks you to confirm. What it does is unchanged.',
+      'Privacy Act: a new question in the scope and context questions asks whether the Act is likely to apply to you, using the OAIC\u2019s published tests. It is a screening question, not legal advice, it suggests getting advice when the answer is unclear, and it never switches anything off. The answer shows as a banner on the Privacy Act register.',
+      'SOC 2: new clients start with Security only and tick Availability, Confidentiality, Processing Integrity and Privacy in Settings when those are in their report. Existing clients keep their choice. Unticking every optional category is now remembered.',
+      'Easier to read and use: the top bar keeps the client name on tablets, and small labels and charts are easier to read on the dark theme.',
+      'DISP / IRAP: record who determined which ISM controls apply, when and why. The system security plan and assessor pack now show that record, the reason for each control determined not applicable, and the residual risks the authorising officer accepted, flagging any whose rating has changed since.',
+      'IS18 and Right Fit For Risk now have documents to generate: five for IS18 and four for RFFR, offered only to organisations that hold that scheme. Each links to the controls it supports.',
+      'One word for one idea: a control with the status Implemented is now called "Implemented" everywhere on the Dashboard and in the registers, instead of sometimes "in place". The public Trust Center keeps its own wording. Stored statuses and exports are unchanged.',
+      'Scan suggestions: when every check behind a suggestion passed, Checkpoint no longer offers to move that control backwards. This now covers every framework, and ISO 27001 controls that mix full and partial checks, such as A.5.15 and A.8.7. A check that says Review or Fail still raises it.',
+    ],
+  },
+  {
     version: '1.303.1',
     date: '2026-12-24',
     entries: [

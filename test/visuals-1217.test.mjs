@@ -83,7 +83,7 @@ describe('controlMap', () => {
     assert.equal(m.groups[0].pct, 67);
     assert.equal(m.groups[1].pct, 0);
     assert.equal(m.groups[1].applicable, 1);
-    assert.equal(m.line, '2 of 4 applicable controls in place (50%). Furthest behind: Technological (0%). 1 in place with no evidence linked yet.');
+    assert.equal(m.line, '2 of 4 applicable controls Implemented (50%). Furthest behind: Technological (0%). 1 Implemented with no evidence linked yet.');
   });
   test('no rows', () => assert.equal(Lib.controlMap([], () => 'x').line, 'No applicable controls yet.'));
 });
