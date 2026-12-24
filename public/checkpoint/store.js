@@ -2444,7 +2444,7 @@ window.DemoStore = (function () {
       S.opportunities = (S.opportunities || []).filter(keep);
       persist();
     },
-    addAction: async function (a) { S.actions.push(a); persist(); },
+    addAction: async function (a) { if (!a.type) a.type = 'Action'; S.actions.push(a); persist(); },
     updateAction: async function () { persist(); },
     deleteAction: async function (a) { S.actions = S.actions.filter(function (x) { return x !== a && x._sp !== a._sp && x.id !== a.id; }); persist(); },
     /* Append-only — no update/delete counterpart, same immutability the
@@ -2485,7 +2485,11 @@ window.DemoStore = (function () {
     /* One browser's demo: there is no other window's SharePoint to read. */
     syncIds: async function () { return {}; },
     syncIdsSoon: function () { },
-    idFloor: function () { return 0; },
+    /* Deleted records' numbers still count in the demo (1.307.2). */
+    idFloor: function (prefix) {
+      var f = window.CheckpointLib.retiredIdFloors(S && S.auditLog, S && S.actionUpdates, S && S.settings, {});
+      return f[prefix] || 0;
+    },
     idFloors: function () { return {}; },
     renumberRecord: async function (key, rec, newId) { rec.id = newId; persist(); },
     relinkActionUpdate: async function (u, actionId) { u.action = actionId; persist(); },
@@ -3941,8 +3945,25 @@ window.SpStore = (function () {
     cols.forEach(function (f) { if (Object.prototype.hasOwnProperty.call(base, f)) send[f] = base[f]; });
     await refuseStaleWrite(k, itemId, base, send, what, 'deleted');
   }
+  /* A deleted record's number is never given out again (1.307.2). Before
+     the row goes, its number is written as a setting of its own
+     (idRetired:ACT-011), so even a window that opens later, with the audit
+     log entry not yet written, counts it. One setting per number: two
+     windows deleting at once each add their own and cannot overwrite each
+     other. A note that cannot be saved does not stop the delete: the audit
+     log and the progress rows still hold the number. */
+  async function retireNumber(k, itemId) {
+    var base = rawBase[k + '|' + itemId];
+    var refId = base && base.RefId;
+    var key = refId && window.CheckpointLib.retiredKey(refId);
+    if (!key || !window.SpStore || !window.SpStore.setSetting) return;
+    window.CheckpointLib.idFloorsFrom([refId], idFloors);
+    if (S.settings && S.settings[key]) return;
+    try { await window.SpStore.setSetting(key, '1'); } catch (e) { /* the audit log is the second record of it */ }
+  }
   async function deleteRow(k, itemId, what) {
     await refuseStaleDelete(k, itemId, what);
+    if (GUARDED_LISTS[k]) await retireNumber(k, itemId);
     await Graph.g('/sites/' + siteId + '/lists/' + lists[k] + '/items/' + itemId, { method: 'DELETE', scopes: CONFIG.scopesProvision });
     delete rawBase[k + '|' + itemId];
   }
@@ -4500,6 +4521,8 @@ window.SpStore = (function () {
         S.settings[f.SettingKey] = f.SettingValue;
         settingsRowId[f.SettingKey] = i.id;
       });
+      /* Numbers of records that were deleted still count (1.307.2). */
+      window.CheckpointLib.retiredIdFloors(logItems.map(function (i) { return { targetId: i.fields && i.fields.TargetId }; }), S.actionUpdates, S.settings, idFloors);
       /* When each record was created, for the duplicate-ID repair. */
       Object.keys(ID_LISTS).concat(['ticketLinks']).forEach(function (key) {
         var listKey = key === 'ticketLinks' ? 'TicketLinks' : ID_LISTS[key].list;
@@ -4584,6 +4607,11 @@ window.SpStore = (function () {
     },
     addAction: async function (a) {
       fitTitleOf(a);
+      /* Actions made from the Add risk form and a few other places carry no
+         type. SharePoint always stored 'Action' for them, but until the next
+         load this copy said undefined, and that word went into the audit
+         line when the action was deleted or edited (1.307.4). */
+      if (!a.type) a.type = 'Action';
       a._sp = await addItem('Actions', {
         Title: a.title, RefId: a.id, RiskRef: a.risk, Control: a.control, Priority: a.pr,
         Owner: a.owner, DueDate: a.due, Status: a.status, Evidence: a.evidence || '', Source: a.src,

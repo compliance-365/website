@@ -197,7 +197,7 @@ describe('Delivery tab in the browser', { skip: skipReason || false }, () => {
     const board = page.locator('#deliveryTable');
     await board.waitFor();
     assert.equal(await board.locator('tbody tr').count(), 2);
-    assert.match(await board.locator('tbody tr').first().innerText(), /MineGuard[\s\S]*5 step\(s\) behind plan/);
+    assert.match(await board.locator('tbody tr').first().innerText(), /MineGuard[\s\S]*5 steps behind plan/);
     assert.match(await page.locator('#deliveryBoardWrap').innerText(), /ISO 42001 OPPORTUNITIES|ISO 42001 opportunities/i);
     await page.selectOption('#deliveryFilter', 'upsell');
     assert.equal(await page.locator('#deliveryTable tbody tr').count(), 1);

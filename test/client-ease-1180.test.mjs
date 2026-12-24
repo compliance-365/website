@@ -170,7 +170,7 @@ describe('in the demo', { skip: skipReason || false }, () => {
     const t = await rep.locator('body').innerText();
     assert.match(t, /Portfolio report:/);
     assert.match(t, /1\s*Active clients/);
-    assert.match(t, /Acme[\s\S]*2 step\(s\) behind plan/);
+    assert.match(t, /Acme[\s\S]*2 steps behind plan/);
     assert.match(t, /Status notes to send[\s\S]*Hi Ann/);
     assert.equal(await rep.locator('a[href^="mailto:ann%40acme.example"]').count(), 1);
     assert.deepEqual(errors, []);
