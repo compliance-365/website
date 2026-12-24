@@ -176,7 +176,7 @@ function showModal(opts) {
      checks they agree). Shown at the foot of every page. */
   var CONSOLE_VERSION = '1.1.0';
   var CONSOLE_CHANGELOG = [
-    { v: '1.1.0', d: '2026-12-24', t: 'The console now has its own version number and this list of changes. Fixed the Readiness trend column on Client health (it was blank for every client). The Delivery and Module matrix tables now stay inside their cards and scroll sideways when they are wider than the screen. The Attention column on Delivery is wide enough to read. The dashboard list is now headed "Look at these first". In the sample console, clients now show a current Checkpoint version, a sample sync is credited to "MSP account manager" (not "Demo user"), and the licence card, with its "remove licence" button, is hidden.' },
+    { v: '1.1.0', d: '2026-12-24', t: 'The console now has its own version number and this list of changes. Fixed the Readiness trend column on Client health (it was blank for every client). The Delivery and Module matrix tables now stay inside their cards and scroll sideways when they are wider than the screen. The Attention column on Delivery is wide enough to read. The dashboard list is now headed "Look at these first". In the sample console, clients now show a current Checkpoint version, a sample sync is credited to "MSP account manager" (not "Demo user"), and the licence card, with its "remove licence" button, is hidden. Wording reads naturally ("4 steps", not "4 step(s)"; "17 Feb 2027", not "2027-02-17"), and the Delivery Plan column has room.' },
     { v: '1.0.0', d: '2026-12-24', t: 'Everything up to this date: the client roster and Sync all, Needs attention, Delivery board, Module matrix, Client health, MSP mode and the sample-data demo.' }
   ];
   /* Which console this is (lib ownerConsoleMode): 'full' for a partner
@@ -216,6 +216,16 @@ function showModal(opts) {
 
   /* ================= small DOM helpers (same shapes as app.js's) ================= */
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  /* Plain wording for text the shared library writes: "4 step(s)" becomes
+     "4 steps" (and "1 step"), and a date such as 2027-02-17 reads 17 Feb 2027.
+     Done here, at the point of display, so the client app's own wording is
+     not touched. */
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function plain(t) {
+    return String(t == null ? '' : t)
+      .replace(/(\d+) ([A-Za-z][A-Za-z ]*?)\(s\)/g, function (m, n, w) { return n + ' ' + w + (Number(n) === 1 ? '' : 's'); })
+      .replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, function (m, y, mo, d) { return MONTHS[Number(mo) - 1] ? Number(d) + ' ' + MONTHS[Number(mo) - 1] + ' ' + y : m; });
+  }
   /* 'T00:00' forces local midnight instead of UTC, but only parses when
      `d` is already date-only — see normaliseDateInput()'s comment for
      the Invalid Date this used to print for every synced client. */
@@ -1339,7 +1349,7 @@ function showModal(opts) {
           return '<tr>' +
             '<td class="id-t"><button class="lnk" data-action="OwnerApp.partnerOpenClientDrawer" data-id="' + esc(r.c._sp) + '" style="font-weight:700">' + esc(r.c.name) + '</button></td>' +
             '<td><i class="dot" style="background:' + HEALTH_COLOR_VAR[r.health.color] + ';vertical-align:middle"></i></td>' +
-            '<td style="font-size:12.5px;color:var(--paper-dim)">' + esc(r.health.reason) + '</td>' +
+            '<td style="font-size:12.5px;color:var(--paper-dim)">' + esc(plain(r.health.reason)) + '</td>' +
             '<td style="white-space:nowrap"><button class="btn ghost sm" data-action="OwnerApp.partnerOpenClientDrawer" data-id="' + esc(r.c._sp) + '">Open</button></td>' +
             '</tr>';
         }).join('') + '</tbody></table></div>' + overflowNote(atRisk)
@@ -1412,7 +1422,7 @@ function showModal(opts) {
   var FLAG_RANK = { red: 0, amber: 1, info: 2 };
   function flagList(flags) {
     if (!flags.length) return '<span style="color:var(--pass);font-size:12.5px">On track</span>';
-    return flags.map(function (f) { return '<div style="font-size:12.5px;line-height:1.5"><i class="dot" style="background:' + FLAG_COLOR[f.level] + ';margin-right:6px;vertical-align:middle"></i>' + esc(f.text) + '</div>'; }).join('');
+    return flags.map(function (f) { return '<div style="font-size:12.5px;line-height:1.5"><i class="dot" style="background:' + FLAG_COLOR[f.level] + ';margin-right:6px;vertical-align:middle"></i>' + esc(plain(f.text)) + '</div>'; }).join('');
   }
   function deliveryRows() {
     var today = todayStr();
@@ -1467,7 +1477,7 @@ function showModal(opts) {
       '<h2>Clients</h2><table><thead><tr><th>Client</th><th>Stage</th><th>Path</th><th>Annex A</th>' + (anyEss ? '<th>ASD Essentials</th>' : '') + '<th>Last sync</th><th>Needs attention</th></tr></thead><tbody>' +
       sorted.map(function (r) {
         return '<tr><td><b>' + e(r.c.name) + '</b></td><td>' + e(r.stage) + '</td><td>' + pct(r.head && r.head.path) + '</td><td>' + pct(r.head && r.head.annexA) + '</td>' + (anyEss ? '<td>' + (essOf(r.c) ? e(essOf(r.c).pct + '% effective, ' + essOf(r.c).assessed + ' of ' + essOf(r.c).cells + ' rated') : '\u2014') + '</td>' : '') + '<td>' + e(r.c.lastSynced ? String(r.c.lastSynced).slice(0, 10) : 'Never') + '</td><td>' +
-          (r.flags.length ? r.flags.slice(0, 4).map(function (f) { return '<span class="flag ' + (f.level === 'red' ? 'red' : f.level === 'amber' ? 'amber' : '') + '">' + e(f.text) + '</span>'; }).join('') : '<span class="muted">Nothing</span>') + '</td></tr>';
+          (r.flags.length ? r.flags.slice(0, 4).map(function (f) { return '<span class="flag ' + (f.level === 'red' ? 'red' : f.level === 'amber' ? 'amber' : '') + '">' + e(plain(f.text)) + '</span>'; }).join('') : '<span class="muted">Nothing</span>') + '</td></tr>';
       }).join('') + '</tbody></table>' +
       '<h2>Status notes to send</h2><p class="muted noprint">Drafted from each client’s records. Read each one before sending: the link opens it as an email draft in your mail app.</p>' +
       sorted.map(function (r) {
@@ -1611,7 +1621,7 @@ function showModal(opts) {
   function syncCell(r) {
     var c = r.c, sy = r.sync;
     var okLine = '<span title="' + esc(sy.succeededAt ? fmtDateTime(sy.succeededAt) : '') + '">' + esc(sy.lines[0]) + '</span>';
-    return '<i class="dot" style="background:' + HEALTH_COLOR_VAR[r.health.color] + ';margin-right:6px;vertical-align:middle" title="' + esc(r.health.reason) + '"></i>' + okLine +
+    return '<i class="dot" style="background:' + HEALTH_COLOR_VAR[r.health.color] + ';margin-right:6px;vertical-align:middle" title="' + esc(plain(r.health.reason)) + '"></i>' + okLine +
       (sy.failed ? '<div class="src" style="color:var(--fail)" title="' + esc(sy.attemptedAt ? fmtDateTime(sy.attemptedAt) : '') + '">' + esc(sy.lines[1]) + ': ' + esc(sy.error) + '</div>' : '') +
       (!sy.failed && c.lastSyncedBy && sy.succeededAt ? '<div class="src">by ' + esc(c.lastSyncedBy) + '</div>' : '') + setupLine(c);
   }
@@ -1714,7 +1724,7 @@ function showModal(opts) {
             : '<button class="btn ghost sm" data-action="OwnerApp.partnerOpenClientDrawer" data-id="' + esc(i.clientId) + '">Open</button>';
           return '<tr><td class="id-t"><i class="dot" style="background:' + (i.level === 'red' ? 'var(--fail)' : 'var(--warn)') + ';margin-right:8px;vertical-align:middle" title="' + (i.level === 'red' ? 'Act now' : 'Keep an eye on it') + '"></i>' +
             (i.clientId ? '<button class="lnk" data-action="OwnerApp.partnerOpenClientDrawer" data-id="' + esc(i.clientId) + '" style="font-weight:700">' + esc(i.name) + '</button>' : '<b>' + esc(i.name) + '</b>') + '</td>' +
-            '<td>' + esc(L.ATTENTION_KIND_LABEL[i.kind]) + '</td><td style="font-size:12.5px;color:var(--paper-dim)">' + esc(i.text) + '</td>' +
+            '<td>' + esc(L.ATTENTION_KIND_LABEL[i.kind]) + '</td><td style="font-size:12.5px;color:var(--paper-dim)">' + esc(plain(i.text)) + '</td>' +
             '<td style="white-space:nowrap">' + open + '</td></tr>';
         }).join('') + '</tbody></table></div>' +
         (list.length > shown.length ? '<div style="margin-top:10px"><span class="src">Showing ' + shown.length + ' of ' + list.length + '. </span><button class="btn ghost sm" data-action="OwnerApp.attentionMore">Show more</button></div>' : '');
@@ -1775,7 +1785,7 @@ function showModal(opts) {
     });
     var d = p.delivery;
     if (d) {
-      if (d.plan) html += kv('Plan', esc('Week ' + d.plan.week + (d.plan.behind ? ', ' + d.plan.behind + ' step(s) behind' : ', on plan') + (d.plan.target ? ', Stage 1 target ' + fmtDate(d.plan.target) + (d.plan.atRisk ? ' (at risk' + (d.plan.milestonesLate && d.plan.milestonesLate.length ? ': ' + d.plan.milestonesLate.join(', ') + ' late' : '') + ')' : '') : d.plan.readyBy ? ', ready for Stage 1 by ' + fmtDate(d.plan.readyBy) : '')));
+      if (d.plan) html += kv('Plan', esc('Week ' + d.plan.week + (d.plan.behind ? ', ' + d.plan.behind + ' ' + (d.plan.behind === 1 ? 'step' : 'steps') + ' behind' : ', on plan') + (d.plan.target ? ', Stage 1 target ' + fmtDate(d.plan.target) + (d.plan.atRisk ? ' (at risk' + (d.plan.milestonesLate && d.plan.milestonesLate.length ? ': ' + d.plan.milestonesLate.join(', ') + ' late' : '') + ')' : '') : d.plan.readyBy ? ', ready for Stage 1 by ' + fmtDate(d.plan.readyBy) : '')));
       if (d.bookings && (d.bookings.stage1 || d.bookings.stage2)) html += kv('Audits booked', esc([d.bookings.stage1 ? 'Stage 1 ' + fmtDate(d.bookings.stage1) : '', d.bookings.stage2 ? 'Stage 2 ' + fmtDate(d.bookings.stage2) : ''].filter(Boolean).join(', ')));
       Object.keys(d.certs || {}).forEach(function (fw) {
         var ce = d.certs[fw];
@@ -2019,7 +2029,7 @@ function showModal(opts) {
       rows.map(function (r) {
         return '<tr>' +
           '<td class="id-t"><button class="lnk" data-action="OwnerApp.partnerOpenClientDrawer" data-id="' + esc(r.c._sp) + '" style="font-weight:700">' + esc(r.c.name) + '</button></td>' +
-          '<td><i class="dot" style="background:' + HEALTH_COLOR_VAR[r.health.color] + ';margin-right:6px;vertical-align:middle"></i>' + esc(r.health.reason) + '</td>' +
+          '<td><i class="dot" style="background:' + HEALTH_COLOR_VAR[r.health.color] + ';margin-right:6px;vertical-align:middle"></i>' + esc(plain(r.health.reason)) + '</td>' +
           '<td>' + sparkline(r.c.scoreHistory) + '</td>' +
           '<td>' + (r.c.lastScanDate ? esc(fmtDate(r.c.lastScanDate)) : (r.c.lastSynced ? 'Never scanned' : 'Never synced')) + '</td>' +
           '<td style="' + ((r.c.driftAlerts || 0) > 0 ? 'color:var(--fail);font-weight:700' : '') + '">' + (r.c.lastSynced ? (r.c.driftAlerts || 0) : '—') + '</td>' +
@@ -2813,7 +2823,9 @@ function showModal(opts) {
   function renderConsoleFoot() {
     var el = document.getElementById('consoleFoot');
     if (!el) return;
-    el.innerHTML = '<details><summary>' + (isMsp() ? 'MSP' : 'Owner') + ' console version ' + esc(CONSOLE_VERSION) + ' · Checkpoint app ' + esc(window.CHECKPOINT_VERSION || '—') + ' · what changed</summary><ul>' +
+    var app = String(window.CHECKPOINT_VERSION || ''); /* the build fills this in; never show the raw placeholder */
+    if (/^_/.test(app)) app = '';
+    el.innerHTML = '<details><summary>' + (isMsp() ? 'MSP' : 'Owner') + ' console version ' + esc(CONSOLE_VERSION) + (app ? ' · Checkpoint app ' + esc(app) : '') + ' · what changed</summary><ul>' +
       CONSOLE_CHANGELOG.map(function (c) { return '<li><b>' + esc(c.v) + '</b> (' + esc(fmtDateY(c.d)) + '): ' + esc(c.t) + '</li>'; }).join('') + '</ul></details>';
   }
   /* ================= bootstrap ================= */

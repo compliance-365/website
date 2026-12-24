@@ -5,7 +5,9 @@ import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile, readdir } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, cpSync, mkdirSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,6 +15,24 @@ const owner = readFileSync(new URL('../public/owner/owner.js', import.meta.url),
 const html = readFileSync(new URL('../public/owner/index.html', import.meta.url), 'utf8');
 
 describe('console version', () => {
+  test('the real build fills the Checkpoint version into the file /owner/ loads', () => {
+    const work = mkdtempSync(join(tmpdir(), 'owner-build-'));
+    try {
+      const pub = fileURLToPath(new URL('../public/', import.meta.url));
+      cpSync(join(pub, 'checkpoint'), join(work, 'dist', 'checkpoint'), { recursive: true });
+      cpSync(join(pub, 'owner'), join(work, 'dist', 'owner'), { recursive: true });
+      mkdirSync(join(work, 'public', 'checkpoint'), { recursive: true });
+      cpSync(join(pub, 'checkpoint', 'VERSION'), join(work, 'public', 'checkpoint', 'VERSION'));
+      execFileSync(process.execPath, [fileURLToPath(new URL('../scripts/hash-checkpoint-assets.mjs', import.meta.url))], { cwd: work, stdio: 'pipe' });
+      const page = readFileSync(join(work, 'dist', 'owner', 'index.html'), 'utf8');
+      const ref = page.match(/src="\.\.\/(checkpoint\/version[^"]*\.js)"/);
+      assert.ok(ref, 'the owner page still loads version.js');
+      const built = readFileSync(join(work, 'dist', ref[1]), 'utf8');
+      const want = readFileSync(join(pub, 'checkpoint', 'VERSION'), 'utf8').trim();
+      assert.ok(built.includes("window.CHECKPOINT_VERSION = '" + want + "'"));
+      assert.doesNotMatch(built, /CHECKPOINT_VERSION = '__/);
+    } finally { rmSync(work, { recursive: true, force: true }); }
+  });
   test('CONSOLE_VERSION is the newest changelog entry, and entries run newest first', () => {
     const v = owner.match(/var CONSOLE_VERSION = '([\d.]+)'/)[1];
     const entries = [...owner.matchAll(/\{ v: '([\d.]+)', d: '(\d{4}-\d{2}-\d{2})'/g)];
@@ -89,6 +109,13 @@ describe('the console in the browser (sample data)', () => {
         return { overflowX: getComputedStyle(card).overflowX, fits: card.scrollWidth <= card.clientWidth || getComputedStyle(card).overflowX === 'auto' };
       }, id);
       assert.equal(r.overflowX, 'auto', id + ' table scrolls inside its card');
+    }
+    for (const id of ['dashboard', 'attention', 'delivery', 'health']) {
+      await page.click('.owner-tab[data-ov="' + id + '"]');
+      await page.waitForTimeout(300);
+      const text = await page.locator('#ov-' + id).innerText();
+      assert.doesNotMatch(text, /\(s\)/, id + ' has no "(s)" plurals');
+      assert.doesNotMatch(text, /\b\d{4}-\d{2}-\d{2}\b/, id + ' has no raw ISO dates');
     }
     assert.deepEqual(errors, []);
     await page.close();
