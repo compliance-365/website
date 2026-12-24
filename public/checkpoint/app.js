@@ -25328,7 +25328,7 @@ function showModal(opts) {
         }
         log('<b>' + a.id + '</b> (' + esc(a.type) + ') added from ' + esc(a.src) + ': ' + esc(a.title) + (linkedRisk ? ' — linked to ' + esc(linkedRisk) : ''));
         toast('<b>' + a.id + '</b> added');
-        audit('Action added', 'Action', a.id, '', a.type + ': ' + a.title + (linkedRisk ? ' (risk ' + linkedRisk + ')' : ''));
+        audit('Action added', 'Action', a.id, '', (a.type || 'Action') + ': ' + a.title + (linkedRisk ? ' (risk ' + linkedRisk + ')' : ''));
       } catch (e) { warn(e); }
       busy(false);
       App.toggleAddAction();
@@ -25364,7 +25364,7 @@ function showModal(opts) {
         await Store.updateAction(a);
         var r = risk(a.risk);
         if (r) { recomputeRiskStatus(r); await Store.updateRisk(r); }
-        audit('Action updated', 'Action', a.id, prevStatus, a.status + ' · ' + a.type + (a.risk ? ' · risk ' + a.risk : '') + (a.pr ? ' · ' + a.pr : ''));
+        audit('Action updated', 'Action', a.id, prevStatus, a.status + ' · ' + (a.type || 'Action') + (a.risk ? ' · risk ' + a.risk : '') + (a.pr ? ' · ' + a.pr : ''));
         toast('<b>' + a.id + '</b> updated');
       } catch (e) { warn(e); }
       busy(false);
@@ -25384,7 +25384,7 @@ function showModal(opts) {
         await Store.updateAction(a);
         var r = risk(a.risk);
         if (r) { recomputeRiskStatus(r); await Store.updateRisk(r); }
-        audit('Action updated', 'Action', a.id, prevStatus, a.status + ' · ' + a.type + (a.risk ? ' · risk ' + a.risk : '') + (a.pr ? ' · ' + a.pr : ''));
+        audit('Action updated', 'Action', a.id, prevStatus, a.status + ' · ' + (a.type || 'Action') + (a.risk ? ' · risk ' + a.risk : '') + (a.pr ? ' · ' + a.pr : ''));
         toast('<b>' + a.id + '</b> reopened');
       } catch (e) { warn(e); }
       busy(false);
@@ -25407,7 +25407,7 @@ function showModal(opts) {
           recomputeRiskStatus(r);
           try { await Store.updateRisk(r); } catch (e) { warn(e); }
         }
-        audit('Action deleted', 'Action', id, a.type + ': ' + a.title, '');
+        audit('Action deleted', 'Action', id, (a.type || 'Action') + ': ' + a.title, '');
         toast('<b>' + id + '</b> deleted');
       } catch (e) { warn(e); }
       busy(false);

@@ -64,7 +64,7 @@ describe('fitActionTitle', () => {
 
 describe('the store fits action titles before saving', () => {
   test('addAction and updateAction both fit the title first', () => {
-    assert.match(store, /addAction: async function \(a\) \{\s*fitTitleOf\(a\);\s*a\._sp = await addItem\('Actions'/);
+    assert.match(store, /addAction: async function \(a\) \{\s*fitTitleOf\(a\);\s*(?:\/\*[\s\S]*?\*\/\s*if \(!a\.type\) a\.type = 'Action';\s*)?a\._sp = await addItem\('Actions'/);
     assert.match(store, /updateAction: async function \(a\) \{\s*fitTitleOf\(a\);\s*await patchItem\('Actions'/);
     assert.match(store, /if \(f\.cut\) \{ a\.title = f\.title; a\.evidence = f\.notes; \}/);
   });

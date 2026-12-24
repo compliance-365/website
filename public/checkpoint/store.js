@@ -2444,7 +2444,7 @@ window.DemoStore = (function () {
       S.opportunities = (S.opportunities || []).filter(keep);
       persist();
     },
-    addAction: async function (a) { S.actions.push(a); persist(); },
+    addAction: async function (a) { if (!a.type) a.type = 'Action'; S.actions.push(a); persist(); },
     updateAction: async function () { persist(); },
     deleteAction: async function (a) { S.actions = S.actions.filter(function (x) { return x !== a && x._sp !== a._sp && x.id !== a.id; }); persist(); },
     /* Append-only — no update/delete counterpart, same immutability the
@@ -4607,6 +4607,11 @@ window.SpStore = (function () {
     },
     addAction: async function (a) {
       fitTitleOf(a);
+      /* Actions made from the Add risk form and a few other places carry no
+         type. SharePoint always stored 'Action' for them, but until the next
+         load this copy said undefined, and that word went into the audit
+         line when the action was deleted or edited (1.307.4). */
+      if (!a.type) a.type = 'Action';
       a._sp = await addItem('Actions', {
         Title: a.title, RefId: a.id, RiskRef: a.risk, Control: a.control, Priority: a.pr,
         Owner: a.owner, DueDate: a.due, Status: a.status, Evidence: a.evidence || '', Source: a.src,
