@@ -33,7 +33,28 @@ window.CHECKPOINT_CHANGELOG = [
       'Easier to read and use: the top bar keeps the client name on tablets, and small labels and charts are easier to read on the dark theme.',
       'DISP / IRAP: record who determined which ISM controls apply, when and why. The system security plan and assessor pack now show that record, the reason for each control determined not applicable, and the residual risks the authorising officer accepted, flagging any whose rating has changed since.',
       'IS18 and Right Fit For Risk now have documents to generate: five for IS18 and four for RFFR, offered only to organisations that hold that scheme. Each links to the controls it supports.',
-      'One word for one idea: a control with the status Implemented is now called "Implemented" everywhere on the Dashboard and in the registers, instead of sometimes "in place". The public Trust Center keeps its own wording. Stored statuses and exports are unchanged.'
+      'One word for one idea: a control with the status Implemented is now called "Implemented" everywhere on the Dashboard and in the registers, instead of sometimes "in place". The public Trust Center keeps its own wording. Stored statuses and exports are unchanged.',
+      'Scan suggestions: when every check behind a suggestion passed, Checkpoint no longer offers to move that control backwards. This now covers every framework, and ISO 27001 controls that mix full and partial checks, such as A.5.15 and A.8.7. A check that says Review or Fail still raises it.',
+    ],
+  },
+  {
+    version: '1.303.1',
+    date: '2026-12-24',
+    entries: [
+      'Office and PDF reader attack surface reduction rules: when Microsoft Defender has no vulnerability management data for your tenant, the check now says so and where to look, instead of "could not be read". The result is still Manual.',
+      'Book certification audit: the checklist in the booking window now shows the note beside a finished check, as the Certification page already did. When your scope answers are in but the ISMS scope document is not yet generated and approved, it says so next to "ISMS scope statement written".'
+    ]
+  },
+  {
+    version: '1.303.0',
+    date: '2026-12-23',
+    entries: [
+      'New add-on, Outside view: what someone outside your organisation can see of your domains, from public information only. It checks the domains your Microsoft 365 tenant has verified (your proof they are yours), up to five. Only organisations that hold the add-on see it, under More.',
+      'It looks at four things: whether fake email can be sent as you (SPF, DMARC and DKIM), your website certificate and HTTPS, registered names that look like yours (for example a swapped or missing letter, or a different ending), and public subdomains seen in certificate records that may be forgotten.',
+      'Each finding says what was found, what to do, and the ISO 27001 control it belongs to. One press raises an action under an open risk you already hold (account takeover, data exposure or undetected attack), due before a certificate expires. Nothing is raised twice, and no new risks are added.',
+      'Lookalike names and subdomains can be marked as known once you have looked at them, so they stop showing. A check that could not be completed says so and is never shown as a pass.',
+      'It reads public records only. It logs in to nothing, probes nothing and tests no defences, and it is not a penetration test. Staff emails in known breaches and services open to the internet are not checked yet.',
+      'ISO 27001-only organisations see no change: the add-on does not appear in the menu or on the Frameworks page unless it is held.'
     ]
   },
   {

@@ -41,7 +41,7 @@
      embed Bricolage and Manrope as data: URLs so a downloaded page needs
      no font files. With 'self' only, the preview fell back to system
      fonts. A data: font cannot run script or send data anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' https://graph.microsoft.com https://login.microsoftonline.com https://*.openai.azure.com https://*.cognitiveservices.azure.com https://chlzljct24.execute-api.ap-southeast-2.amazonaws.com https://ef6k1tyuhi.execute-api.ap-southeast-2.amazonaws.com https://h1bocfvysl.execute-api.ap-southeast-2.amazonaws.com https://nwz245iqz4.execute-api.ap-southeast-2.amazonaws.com https://rha5tsq48h.execute-api.ap-southeast-2.amazonaws.com https://zzb9g575zh.execute-api.ap-southeast-2.amazonaws.com https://cloudflare-dns.com https://management.azure.com; object-src 'none'; base-uri 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' https://graph.microsoft.com https://login.microsoftonline.com https://*.openai.azure.com https://*.cognitiveservices.azure.com https://chlzljct24.execute-api.ap-southeast-2.amazonaws.com https://ef6k1tyuhi.execute-api.ap-southeast-2.amazonaws.com https://h1bocfvysl.execute-api.ap-southeast-2.amazonaws.com https://nwz245iqz4.execute-api.ap-southeast-2.amazonaws.com https://up3izt5pnk.execute-api.ap-southeast-2.amazonaws.com https://rha5tsq48h.execute-api.ap-southeast-2.amazonaws.com https://zzb9g575zh.execute-api.ap-southeast-2.amazonaws.com https://cloudflare-dns.com https://management.azure.com; object-src 'none'; base-uri 'self'">
 <title>Checkpoint — Compliance365 Console</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg?v=4" id="faviconLink">
 <link rel="stylesheet" href="styles.css">
@@ -420,6 +420,7 @@
         <button class="nav-item" data-v="board">Board view</button>
         <button class="nav-item" data-v="constellation">Cross-framework mapping</button>
         <button class="nav-item" data-v="threatintel">Threat intel</button>
+        <button class="nav-item" data-v="outsideview" style="display:none">Outside view</button>
         <button class="nav-item" data-v="auditor">Auditor guide</button>
         <button class="nav-item" data-v="auditlog">Audit log</button>
         <button class="nav-item" data-v="reports">Audit reports</button>
@@ -966,6 +967,13 @@
       <div class="grid kpis reg-strip" id="tiKpiRow" style="margin-bottom:14px"></div>
       <div class="card" style="margin-bottom:14px" id="tiStackPanel"></div>
       <div id="tiListWrap"></div>
+    </section>
+
+    <!-- OUTSIDE VIEW (add-on) -->
+    <section class="view" id="v-outsideview">
+      <div class="vhead"><div class="rule"></div><h1>Outside view</h1><p>What someone outside your organisation can see of your domains, from public information only: whether fake email can be sent as you, your website certificate and HTTPS, registered names that look like yours, and public subdomains you may have forgotten. It checks only the domains your Microsoft 365 tenant has verified, which is your proof they are yours. Each finding becomes an action under a risk you already hold, tied to its ISO 27001 control. It shows what we could see from outside. It is not a test of your defences, and "nothing found" never means "secure".</p></div>
+      <div class="card" id="ovHead" style="margin-bottom:14px"></div>
+      <div id="ovBody"></div>
     </section>
 
     <!-- FRAMEWORKS (admin — entitlements) -->
