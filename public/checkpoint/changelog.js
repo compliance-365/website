@@ -22,6 +22,18 @@ window.CHECKPOINT_CHANGELOG = [
     ],
   },
   {
+    version: '1.306.0',
+    date: '2026-12-24',
+    entries: [
+      'Dashboard: the first card is now one larger card. It shows the share of applicable controls marked Implemented (the same count as the Statement of Applicability and the Audit ready? screen), says plainly that it is not a forecast of the audit, names the next milestone on your own plan with its date, and has buttons for the plan and for Audit ready?. The other three numbers sit beside it.',
+      'Every screen now shows one line under its heading saying what the page is. What you do here, the how-to guides, the words used and the longer introduction are behind "About this page", one click away. Before, a first visit showed a boxed paragraph before any content.',
+      'Actions register: on a normal laptop screen the Owner box and the Status list were squeezed to empty boxes, so you could not see who owned an action or its status without clicking. They now show their text and the table fits its card.',
+      'Dialogs: when a box in a dialog needs fixing (for example an evidence link that does not start with https://), the message now sits beside that box, the box is marked, and the message scrolls into view. Before, it could appear below the edge of the window, so Save looked like it did nothing.',
+      'ISM: Record who determined the controls. Clearing all three boxes now saves, so a mistake can be undone. A partly filled record says which box is missing. If saving fails, the message now says nothing was changed.',
+      'Audit ready?: the percentage on the selected framework tab is easier to read.',
+    ],
+  },
+  {
     version: '1.305.0',
     date: '2026-12-23',
     entries: [

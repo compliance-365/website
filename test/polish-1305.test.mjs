@@ -20,9 +20,10 @@ describe('polish 1.305.0', { skip: skipReason || false }, () => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.goto(baseUrl + '/checkpoint/index.html?demo=1&view=risks', { waitUntil: 'networkidle' });
-    await page.waitForSelector('#v-risks .page-guide b');
+    await page.waitForSelector('#v-risks .pg-about > summary');
+    await page.click('#v-risks .pg-about > summary');
     const tops = await page.$$eval('#v-risks .page-guide p b', (els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-    assert.ok(tops.length >= 2, 'at least the "What this page is" and "What you do here" labels');
+    assert.ok(tops.length >= 2, 'the "What you do here" and "How to" labels');
     assert.equal(new Set(tops).size, tops.length, 'every label starts its own line');
     await page.evaluate(() => window.App.go('start'));
     await page.waitForSelector('.gb-top');

@@ -11364,6 +11364,7 @@
     settings: { what: 'How Checkpoint is set up for this organisation.', you: 'Fix anything the setup health check flags; most settings are set once.', terms: [] },
     integrations: { what: 'Where Checkpoint gets its evidence from, and whether each source is reporting.', you: 'Set up the sources you use; each card has the steps.', terms: [] },
     build: { what: 'The management system built one stage at a time, in the order it is actually done, with the clauses each stage completes.', you: 'Work through the current stage; each item has the button that does it.', top: 'Items marked Top management decides are yours; the rest are done for you.', terms: ['ISMS', 'Clause', 'Annex A', 'Risk appetite'] },
+    outsideview: { what: 'What an outsider can see of your domains and, if Azure is connected, of your Azure resources: public information only.', you: 'Press Check now, then raise an action for anything marked Fix or Look at.', terms: [] },
     whodoes: { what: 'Who is responsible for what in the management system.', you: 'Check every area has an owner; reassign anything held by someone who has left.', top: 'Everyone’s part at a glance.', terms: ['ISMS'] }
   };
   function pageGuide(view, role) {

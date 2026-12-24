@@ -36,7 +36,9 @@ describe('plain words on the Dashboard', () => {
     assert.match(html, /<h1>Dashboard<\/h1><p>Where you are with certification and what to do next\./);
     assert.doesNotMatch(html, /Live assurance position/);
     assert.match(html, />Your next steps, most important first\.<\/p>/);
-    assert.match(app, /'Controls Implemented', '', 'App\.goSoaFw'/);
+    /* 1.306.0: the lead card says what the percentage counts and that it is not an audit forecast. */
+    assert.match(app, /applicable controls are marked Implemented\. This is not a forecast of the audit result\./);
+    assert.match(app, /data-action="App\.goSoaFw" data-id="' \+ \(fw \|\| ''\)/);
     assert.match(app, /'Security programme health', health && health\.factors\[0\] \? health\.factors\[0\]\.label : 'Nothing is overdue'/);
     assert.match(app, /<span>Controls due for a re-check<\/span><div class="sub">In place, but not checked again on schedule/);
     assert.match(app, /<span>Controls left out with no reason given<\/span><div class="sub">An auditor checks this first/);
