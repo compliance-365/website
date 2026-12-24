@@ -128,6 +128,61 @@ describe('Every register keeps every field through SharePoint', { skip: skipReas
     await robot.close();
   });
 
+  test('settings, documents and policy drafts keep what a person typed, through SharePoint', async () => {
+    const robot = await openRobotWindows(browser, srv.baseUrl, { count: 2 });
+    const [a, b] = robot.pages;
+    await robot.open(a); await robot.ready(a);
+    const r = await a.evaluate(async () => {
+      const SP = window.SpStore; const lost = [], problems = [];
+      const canon = (v) => JSON.stringify(v);
+      const want = (what, o, m) => { if (canon(o) !== canon(m)) lost.push(what + ': ' + canon(o).slice(0, 80) + ' -> ' + canon(m).slice(0, 80)); };
+      // Settings: every setting the app has, changed to a typed value of the same kind, then read back.
+      const D = window.DEFAULT_SETTINGS; const sent = {};
+      for (const k of Object.keys(D)) {
+        const d = D[k]; let v;
+        if (typeof d === 'number') v = d + 7; else if (typeof d === 'boolean') v = !d; else if (Array.isArray(d)) v = d.concat(['typed ' + k]);
+        else if (d && typeof d === 'object') v = Object.assign({}, d, { typedKey: 'typed ' + k }); else v = 'Typed ' + k + ' é ü "quotes" & <tags>';
+        sent[k] = v;
+        try { await SP.setSetting(k, v); } catch (e) { problems.push('setting ' + k + ': ' + String(e.message || e).slice(0, 80)); }
+      }
+      const L1 = await SP.load();
+      for (const k of Object.keys(sent)) want('setting ' + k, sent[k], L1.settings[k]);
+      // A second change to the same setting is a change, not a second row.
+      await SP.setSetting('orgName', 'Second name');
+      const L1b = await SP.load(); want('setting orgName (changed again)', 'Second name', L1b.settings.orgName);
+      // Policy drafts: a new one, then an edit to it.
+      const content = { sections: [{ h: 'Purpose', body: 'Typed "text" with é, & <b>markup</b>\nand a second line' }], inputs: { owner: 'Pat' }, n: 3 };
+      await SP.savePolicyDraft({ docName: 'Access Control Policy', tplId: 'access', content, updatedBy: 'Pat Owner', updatedDate: '2026-12-24' });
+      const P1 = (await SP.load()).policyDrafts.find((d) => d.docName === 'Access Control Policy');
+      if (!P1) lost.push('policy draft not read back'); else { want('draft content', content, P1.content); want('draft tplId', 'access', P1.tplId); want('draft updatedBy', 'Pat Owner', P1.updatedBy); want('draft updatedDate', '2026-12-24', P1.updatedDate); }
+      const content2 = { sections: [{ h: 'Purpose', body: 'Edited' }], inputs: { owner: 'Sam' }, n: 4 };
+      await SP.savePolicyDraft(Object.assign({}, P1, { content: content2, updatedBy: 'Sam Reviewer', updatedDate: '2026-12-25' }));
+      const all = (await SP.load()).policyDrafts.filter((d) => d.docName === 'Access Control Policy');
+      if (all.length !== 1) lost.push('policy draft: ' + all.length + ' copies after an edit'); else { want('edited draft content', content2, all[0].content); want('edited draft updatedBy', 'Sam Reviewer', all[0].updatedBy); }
+      // Documents: upload with every document-control field, then a partial update (approval) that must leave the rest alone.
+      const meta = { owner: 'Pat Owner', version: '1.2', status: 'Draft', approvedBy: '', approvalDate: '', nextReview: '2027-12-24', classification: 'Internal', frameworks: 'iso27001,iso27701', tplId: 'access', origin: 'generated', cadences: '{"review":"annual"}', inputs: '{"owner":"Pat"}' };
+      const doc = await SP.uploadDocument(new File(['x'], 'Access Control Policy.docx'), 'Policies & Procedures', meta);
+      if (doc.metaError) problems.push('document details: ' + doc.metaError);
+      const d1 = (await SP.listDocuments()).find((d) => d.id === doc.id);
+      if (!d1) lost.push('document not listed'); else for (const k of Object.keys(meta)) want('document ' + k, meta[k], d1[k]);
+      await SP.updateDocumentMeta(doc.id, { status: 'Approved', approvedBy: 'Cem Boss', approvalDate: '2026-12-24' });
+      const d2 = (await SP.listDocuments()).find((d) => d.id === doc.id);
+      const after = Object.assign({}, meta, { status: 'Approved', approvedBy: 'Cem Boss', approvalDate: '2026-12-24' });
+      if (!d2) lost.push('document not listed after approval'); else for (const k of Object.keys(after)) want('document after approval ' + k, after[k], d2[k]);
+      return { lost, problems, settings: Object.keys(sent).length };
+    });
+    assert.deepEqual(r.problems, [], 'a save was refused');
+    assert.deepEqual(r.lost, [], 'did not come back: ' + r.lost.join(' | '));
+    assert.ok(r.settings > 20, 'there were settings to test');
+    // A second window sees the same.
+    await robot.open(b); await robot.ready(b);
+    const seen = await b.evaluate(async () => { const L = await window.SpStore.load(); return { n: L.policyDrafts.length, org: L.settings.orgName }; });
+    assert.equal(seen.n, 1); assert.equal(seen.org, 'Second name');
+    assert.deepEqual(robot.T.problems, [], 'a write went to a column that does not exist');
+    assert.deepEqual(a._errors, []);
+    await robot.close();
+  });
+
   test('the Add risk form keeps the target rating typed on it', async () => {
     const robot = await openRobotWindows(browser, srv.baseUrl, { count: 2 });
     const [a, b] = robot.pages;
