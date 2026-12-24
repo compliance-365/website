@@ -12,6 +12,7 @@
 // with the reason, so a new gap cannot hide among them.
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { startStaticServer } from './helpers/two-windows.mjs';
 import { openRobotWindows } from './helpers/robot-user.mjs';
 
@@ -181,6 +182,19 @@ describe('Every register keeps every field through SharePoint', { skip: skipReas
     assert.deepEqual(robot.T.problems, [], 'a write went to a column that does not exist');
     assert.deepEqual(a._errors, []);
     await robot.close();
+  });
+
+  test('every document column the app writes is in the library column list that existing tenants are upgraded from', () => {
+    const store = readFileSync(new URL('../public/checkpoint/store.js', import.meta.url), 'utf8');
+    const app = readFileSync(new URL('../public/checkpoint/app.js', import.meta.url), 'utf8');
+    const listed = new Set([...store.match(/window\.DOC_META_COLUMNS = \[([\s\S]*?)\n\];/)[1].matchAll(/name: '(Doc\w+)'/g)].map((m) => m[1]));
+    const mapBlock = store.match(/var DOC_FIELD_MAP = \{([\s\S]*?)\};/)[1];
+    const written = new Set([...mapBlock.matchAll(/: '(Doc\w+)'/g)].map((m) => m[1]));
+    for (const m of app.matchAll(/uploadDocument\([^;]*?\{\s*(Doc\w+):/g)) written.add(m[1]);
+    assert.ok(written.size >= 12 && written.has('DocEvidenceJson') && written.has('DocOwner'), 'found the document columns the app writes: ' + [...written].join(', '));
+    const missing = [...written].filter((n) => !listed.has(n));
+    assert.deepEqual(missing, [], 'written but not in DOC_META_COLUMNS, so an existing tenant would never get the column: ' + missing.join(', '));
+    assert.match(store, /ensureDocColumns\(onStatus\)/, 'the column list is applied to existing libraries on load');
   });
 
   test('the Add risk form keeps the target rating typed on it', async () => {
