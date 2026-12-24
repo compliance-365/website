@@ -176,7 +176,7 @@ function showModal(opts) {
      checks they agree). Shown at the foot of every page. */
   var CONSOLE_VERSION = '1.1.0';
   var CONSOLE_CHANGELOG = [
-    { v: '1.1.0', d: '2026-12-24', t: 'The console now has its own version number and this list of changes. Fixed the Readiness trend column on Client health (it was blank for every client). The Delivery and Module matrix tables now stay inside their cards and scroll sideways when they are wider than the screen. The Attention column on Delivery is wide enough to read. The dashboard list is now headed "Look at these first".' },
+    { v: '1.1.0', d: '2026-12-24', t: 'The console now has its own version number and this list of changes. Fixed the Readiness trend column on Client health (it was blank for every client). The Delivery and Module matrix tables now stay inside their cards and scroll sideways when they are wider than the screen. The Attention column on Delivery is wide enough to read. The dashboard list is now headed "Look at these first". In the sample console, clients now show a current Checkpoint version, a sample sync is credited to "MSP account manager" (not "Demo user"), and the licence card, with its "remove licence" button, is hidden.' },
     { v: '1.0.0', d: '2026-12-24', t: 'Everything up to this date: the client roster and Sync all, Needs attention, Delivery board, Module matrix, Client health, MSP mode and the sample-data demo.' }
   ];
   /* Which console this is (lib ownerConsoleMode): 'full' for a partner
@@ -2511,7 +2511,7 @@ function showModal(opts) {
     /* Demo: no tenant to sign in to. Says so rather than pretending. */
     if (DEMO) {
       await new Promise(function (r) { setTimeout(r, 120); });
-      c.lastSynced = c.lastAttempted = new Date().toISOString(); c.lastSyncedBy = 'Demo user'; c.syncError = '';
+      c.lastSynced = c.lastAttempted = new Date().toISOString(); c.lastSyncedBy = 'MSP account manager'; c.syncError = '';
       return { ok: true, id: c._sp, name: c.name, demo: true };
     }
     try {
@@ -2821,6 +2821,7 @@ function showModal(opts) {
      marked data-full-only in index.html are hidden by CSS in MSP mode. */
   function applyMode() {
     document.body.classList.toggle('msp-mode', isMsp());
+    document.body.classList.toggle('demo-mode', DEMO);
     var label = document.getElementById('ownerProdLabel');
     if (label) label.textContent = isMsp() ? 'MSP Console' : 'Owner Console';
     var badge = document.getElementById('demoBadge');
@@ -2844,13 +2845,23 @@ function showModal(opts) {
     };
     window.Graph.g = stub;
     window.Graph.gAll = function () { return stub('', {}); };
-    window.Graph.getAccount = function () { return { name: 'Demo user', username: 'demo' }; };
+    window.Graph.getAccount = function () { return { name: 'MSP account manager', username: 'demo' }; };
+  }
+  /* The sample portfolio, showing the Checkpoint version clients really run
+     (the shared builder still says 1.198.0, which made the demo look years
+     old). Kept here so the client app's code and version are untouched. */
+  var DEMO_CLIENT_APP_VERSION = '1.281.1';
+  function demoPortfolio() {
+    var d = window.CheckpointLib.buildMspDemoPortfolio(todayStr());
+    (d.clients || []).forEach(function (c) { if (c.appVersion) c.appVersion = DEMO_CLIENT_APP_VERSION; });
+    (d.health || []).forEach(function (h) { if (h.appVersion) h.appVersion = DEMO_CLIENT_APP_VERSION; });
+    return d;
   }
   function startDemo() {
     installDemoGraph();
     MODE = 'msp';
     ENTITLEMENT_STATE = { status: 'valid', type: 'msp', frameworks: ['iso27001'], tenantId: 'Sample MSP (demo)', issuedAt: todayStr(), expiry: addDaysLocal(todayStr(), 365) };
-    PARTNER_DATA = window.CheckpointLib.buildMspDemoPortfolio(todayStr());
+    PARTNER_DATA = demoPortfolio();
     applyMode();
     renderLicensePanel();
     showScreen('appShell');
@@ -3032,7 +3043,7 @@ function showModal(opts) {
     },
 
     partnerRefresh: async function () {
-      if (DEMO) { PARTNER_DATA = window.CheckpointLib.buildMspDemoPortfolio(todayStr()); refreshInsightViews(); toast('Sample data reloaded'); return; }
+      if (DEMO) { PARTNER_DATA = demoPortfolio(); refreshInsightViews(); toast('Sample data reloaded'); return; }
       PARTNER_DATA = null; await renderConsole();
     },
 

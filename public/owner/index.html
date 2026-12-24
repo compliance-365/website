@@ -56,6 +56,8 @@ body.msp-mode .msp-only{display:block}
 #ov-delivery .card:has(table),#ov-matrix .card:has(table){overflow-x:auto;min-width:0}
 #ov-delivery .card:has(table) thead th,#ov-matrix .card:has(table) thead th{position:static}
 #deliveryTable td:nth-last-child(2){min-width:230px}
+/* The sample console is not a real licence, so its licence card (with a "remove licence" button) only confuses a prospect. */
+body.demo-mode #ownLicenceCard{display:none}
 .console-foot{padding:10px 36px 36px;font-size:12px;color:var(--paper-faint)}
 .console-foot summary{cursor:pointer;display:inline-block}
 .console-foot ul{margin:10px 0 0;padding-left:18px;max-width:70ch;color:var(--paper-dim);line-height:1.6}
@@ -193,7 +195,7 @@ body.msp-mode .msp-only{display:block}
   <section class="view" id="ov-roster">
     <div class="vhead"><div class="rule"></div><h1>Clients</h1><p>A view across every client tenant you manage — not tied to whichever tenant you're currently signed into. <b>The client roster and sync summaries live only as SharePoint lists in your own tenant</b> — client name, tenant ID, licensed modules, and the last-synced summary numbers (posture score, readiness %, drift alerts). No risk, action or control records are ever copied here; syncing a client signs you into <i>their</i> tenant separately and reads their live Checkpoint summary on the spot, in their own SharePoint.</p></div>
 
-    <div class="card" style="max-width:680px;margin-bottom:18px">
+    <div class="card" id="ownLicenceCard" style="max-width:680px;margin-bottom:18px">
       <h3>This tenant's own licence</h3>
       <p style="font-size:12.5px;color:var(--paper-dim);margin:0 0 10px">The partner or MSP activation that unlocks this console. Stored the same dual-store way as the client app's own Licence panel — this browser's local storage, and (if this tenant also runs the client app) its Settings list.</p>
       <div id="licensePanel" style="font-size:12.5px;color:var(--paper-dim)"></div>

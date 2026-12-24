@@ -74,7 +74,7 @@ describe('the console in the browser (sample data)', () => {
     await page.locator('#appShell').waitFor({ state: 'visible' });
     await page.locator('#ownerDashboardWrap .kpi').first().waitFor();
     const v = owner.match(/var CONSOLE_VERSION = '([\d.]+)'/)[1];
-    assert.match(await page.locator('#consoleFoot summary').innerText(), new RegExp('MSP console version ' + v.replace(/\./g, '\\.')));
+    assert.ok((await page.locator('#consoleFoot summary').innerText()).includes('MSP console version ' + v));
 
     await page.click('.owner-tab[data-ov="health"]');
     await page.locator('#clientHealthStripWrap tbody tr').first().waitFor();
