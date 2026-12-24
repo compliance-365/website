@@ -20424,6 +20424,33 @@
     });
     return out;
   }
+  /* Numbers that were used and then taken away (1.307.2). A record that is
+     deleted leaves its number in three places that deleting cannot touch:
+     the audit log (every entry names its record), a progress row of an
+     action (ActionRef), and a "retired" note the delete writes first, one
+     setting per number (key idRetired:ACT-011). The next number must count
+     them, or the highest record deleted is handed out again and the audit
+     log then holds lines about two different records under one ID. One
+     setting per number, never one shared value, so two windows deleting at
+     the same moment cannot overwrite each other's note. `settings` is the
+     settings map (or a list of its keys). Raises `into` (prefix -> number)
+     and returns it. */
+  var RETIRED_KEY = /^idRetired:(.+)$/;
+  function retiredIdFloors(auditLog, actionUpdates, settings, into) {
+    var out = into || {};
+    var raise = function (id) { idFloorsFrom([id], out); };
+    (auditLog || []).forEach(function (e) { if (e) raise(e.targetId); });
+    (actionUpdates || []).forEach(function (u) { if (u) raise(u.action); });
+    (Array.isArray(settings) ? settings : Object.keys(settings || {})).forEach(function (k) {
+      var m = RETIRED_KEY.exec(String(k)); if (m) raise(m[1]);
+    });
+    return out;
+  }
+  /* The setting key that remembers a deleted record's number. */
+  function retiredKey(refId) {
+    var p = refIdParts(refId);
+    return p ? 'idRetired:' + p.prefix + String(p.num).padStart(p.width, '0') : null;
+  }
   /* The highest number in a register, counting the floor SharePoint
      reported as well as the records this window holds. */
   function maxRefNum(list, floor) {
@@ -20764,7 +20791,7 @@
     changedFields: changedFields, AUDIT_RESTORE_FIELDS: AUDIT_RESTORE_FIELDS, auditRestoreCandidates: auditRestoreCandidates,
     describeWindowError: describeWindowError, foreignScriptOrigins: foreignScriptOrigins, firstReportOf: firstReportOf,
     TITLE_LIMIT: TITLE_LIMIT, fitActionTitle: fitActionTitle,
-    refIdParts: refIdParts, idFloorsFrom: idFloorsFrom, maxRefNum: maxRefNum, DUP_REGISTERS: DUP_REGISTERS, DUP_REFS: DUP_REFS,
+    refIdParts: refIdParts, idFloorsFrom: idFloorsFrom, retiredIdFloors: retiredIdFloors, retiredKey: retiredKey, maxRefNum: maxRefNum, DUP_REGISTERS: DUP_REGISTERS, DUP_REFS: DUP_REFS,
     findDuplicateIds: findDuplicateIds, duplicateRepairPlan: duplicateRepairPlan, mergeSettingValue: mergeSettingValue,
     todayInZone: todayInZone,
     refIdRaceLost: refIdRaceLost,
