@@ -45,18 +45,20 @@ describe('dashboard lead card 1.306.0', { skip: skipReason || false }, () => {
     await page.close();
   });
 
-  test('the Actions register shows the owner and status on a laptop screen, and the table fits its card', async () => {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  test('the Actions register shows the owner and status on a 1280px laptop screen, the table fits its card and Complete is reachable', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await page.goto(baseUrl + '/checkpoint/index.html?demo=1&view=actions', { waitUntil: 'networkidle' });
     await page.waitForSelector('#v-actions table tbody tr');
     const m = await page.evaluate(() => {
       const t = document.querySelector('#v-actions table');
       const own = t.querySelector('input[aria-label^="Owner of"]');
       const st = t.querySelector('select[aria-label^="Status of"]');
-      return { owner: own.getBoundingClientRect().width, status: st.getBoundingClientRect().width, table: t.getBoundingClientRect().width, card: t.closest('.card').getBoundingClientRect().width };
+      const cb = t.querySelector('button[data-action="App.complete"]').getBoundingClientRect();
+      return { completeRight: cb.right, vw: window.innerWidth, owner: own.getBoundingClientRect().width, status: st.getBoundingClientRect().width, table: t.getBoundingClientRect().width, card: t.closest('.card').getBoundingClientRect().width };
     });
     assert.ok(m.owner >= 70, 'owner box is wide enough to read a name (' + m.owner + 'px)');
     assert.ok(m.status >= 85, 'status list shows its word (' + m.status + 'px)');
+    assert.ok(m.completeRight <= m.vw, 'the Complete button is on screen without scrolling sideways (' + Math.round(m.completeRight) + ' of ' + m.vw + ')');
     assert.ok(m.table <= m.card + 1, 'the table fits inside its card (' + m.table + ' in ' + m.card + ')');
     await page.close();
   });
@@ -94,7 +96,7 @@ describe('dashboard lead card 1.306.0', { skip: skipReason || false }, () => {
     await open();
     await page.fill('#modalBox input[type=text]', '');
     await save();
-    assert.match(await page.locator('#modalBox .m-error.show').innerText(), /Add who determined it/);
+    assert.match(await page.locator('#modalBox .m-error.show').innerText(), /Still to add: who determined it\b/);
     assert.equal(await page.locator('#modalBox.open').count(), 1, 'stays open and says why');
     await page.fill('#modalBox input[type=date]', ''); await page.fill('#modalBox textarea', '');
     await save(); await page.waitForTimeout(300);
