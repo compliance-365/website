@@ -1855,7 +1855,7 @@ function showModal(opts) {
         { key: 'Impact', aliases: ['I', 'Inherent impact'], required: true, validate: scale1to5('Impact') },
         { key: 'Owner', aliases: ['Risk owner'] },
         { key: 'Treatment', aliases: ['Treat'], validate: oneOf('Treatment', RISK_TREATMENTS.concat(LEGACY_TREATMENT_TERMS)) },
-        /* 1.308.2: optional. A file without it imports as before. */
+        /* 1.308.4: optional. A file without it imports as before. */
         { key: 'CIA', aliases: ['Threatens', 'C/I/A'] }
       ],
       maxId: function () { return regMax(S.risks, 'R-'); },
@@ -24529,7 +24529,7 @@ function showModal(opts) {
     addManualRisk: async function () {
       var title = document.getElementById('nrTitle').value.trim();
       if (!title) { toast('Enter a risk statement first'); return; }
-      /* 1.308.2: a risk with no confidentiality / integrity /
+      /* 1.308.4: a risk with no confidentiality / integrity /
          availability ticked shows a dash in the register, and ISO 27001
          6.1.2 c) 1) expects it. Ask once, per risk statement; a second
          press saves it as it is. */

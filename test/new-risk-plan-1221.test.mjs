@@ -173,7 +173,7 @@ describe('in the demo', { skip: skipReason || false }, () => {
     await page.goto(baseUrl + '/checkpoint/index.html?demo=1&view=risks', { waitUntil: 'networkidle' });
     await page.evaluate(() => App.toggleAddRisk());
     await page.fill('#nrTitle', 'Finance files cannot be restored after ransomware');
-    await page.check('#nrCiaA'); // 1.308.2: Add risk asks once when none of C / I / A is ticked (see risk-cia-1308)
+    await page.check('#nrCiaA'); // 1.308.4: Add risk asks once when none of C / I / A is ticked (see risk-cia-1308)
     await page.click('[data-action="App.addManualRisk"]');
     await page.waitForFunction(() => /treatment action/.test(document.getElementById('nrPlanError').textContent));
     assert.equal(await page.locator('#addRiskPanel').isVisible(), true, 'the form stays open');

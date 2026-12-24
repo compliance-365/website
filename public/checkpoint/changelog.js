@@ -12,7 +12,7 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
-    version: '1.308.2',
+    version: '1.308.4',
     date: '2026-12-24',
     entries: [
       'Risks raised from an AI impact assessment now start with a sensible confidentiality, integrity or availability tick for the area of harm (for example privacy starts as confidentiality, fairness as integrity). It is only a starting point: open the risk and change it if it does not fit. Environmental harm is not a confidentiality, integrity or availability matter, so it starts blank.',

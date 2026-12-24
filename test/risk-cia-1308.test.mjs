@@ -1,4 +1,4 @@
-// Checkpoint 1.308.2: three ways a risk used to be created with no CIA.
+// Checkpoint 1.308.4: three ways a risk used to be created with no CIA.
 //  - a risk raised from an AI impact assessment starts with a CIA for its area;
 //  - Add risk asks once when none of C / I / A is ticked;
 //  - the Risks CSV import accepts an optional CIA column, and a file
