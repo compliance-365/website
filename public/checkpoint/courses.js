@@ -726,6 +726,824 @@ window.TRAINING_ART = {
   });
 })();
 
+/* ============================================================
+   MORE COURSES (1.308.0)
+   Seven additions. Existing courses are untouched: completion
+   records are version-specific, so editing a course that people
+   have already completed would make their records look out of
+   date. New content is a new course with its own id.
+
+   These carry everything the reader needs inline (illustrations,
+   take-aways, scenarios, quick version, toolbox talk), so the
+   block above that decorates the first three courses skips them.
+
+   Wording is our own. Nothing says what a client's policy
+   commits to beyond what every client's policy must say.
+   Frequencies and time limits are not stated as numbers except
+   where a law sets one (marked with a jurisdiction).
+   ============================================================ */
+(function () {
+  function sc(setup, a, b, c) {
+    return { setup: setup, choices: [a, b, c].map(function (x) { return { t: x[0], ok: x[1], why: x[2] }; }) };
+  }
+  function Q(id, q, options, answer, why) { return { id: id, q: q, options: options, answer: answer, why: why }; }
+  function M(heading, intro, points, callout, art, key, local, scenario, jurisdiction) {
+    var m = { heading: heading, intro: intro, points: points, art: art, key: key, local: local || [], scenario: scenario };
+    if (callout) m.callout = callout;
+    if (jurisdiction) m.jurisdiction = jurisdiction;
+    return m;
+  }
+  var ALL_SEC = ['iso27001', 'iso27701', 'soc2', 'essential8', 'nistcsf', 'is18', 'dispirap'];
+
+  window.TRAINING_COURSES.push(
+
+  /* ==========================================================
+     4. YOUR PART IN THE SECURITY PROGRAMME — Clause 7.3
+        (awareness): the policy, your contribution, and what
+        happens if it is not followed. A.5.1, A.6.3, A.6.4.
+     ========================================================== */
+  {
+    id: 'your-part-security',
+    title: 'Your Part in the Security Programme',
+    version: '1.0',
+    audience: 'Everyone, at induction and when the policy changes',
+    duration: 10,
+    frameworks: ALL_SEC,
+    controls: ['A.5.1', 'A.6.3', 'A.6.4'],
+    clauses: 'ISO 27001 Clause 7.3 (awareness: the policy, your contribution and the effect of not following it)',
+    purpose: 'Security works when every person knows what the organisation has promised, what that asks of them, and what is at stake if it is not done. This short course covers exactly those three things: the information security policy, your own contribution, and what happens when the rules are not followed.',
+    modules: [
+      M('The policy, and why it exists',
+        'The information security policy is a short statement of what this organisation has committed to do to protect information. Everything else, from passwords to supplier checks, hangs off it.',
+        [
+          'The policy is approved by the organisation\'s leaders, not written by IT alone. It is their promise to customers, regulators and staff.',
+          'Behind the policy sit shorter rules for specific things, such as using devices, handling information and reporting problems. You are asked to read the ones that apply to your role.',
+          'Policies are meant to describe what the organisation really does. If what you see in everyday work does not match what a policy says, that is useful to know: tell your manager or the security contact so one of them can be fixed.',
+          'Reading a policy and acknowledging it is a record that you were told. It is how the organisation shows, to an auditor or a customer, that people knew the rules.'
+        ],
+        { kind: 'do', text: 'Find out where the policies are kept and open the information security policy once. It is shorter than most people expect.' },
+        'report',
+        ['The policy is the organisation\'s promise on protecting information.', 'Shorter rules sit behind it. Read the ones for your role.', 'If practice and policy differ, say so: one of them needs fixing.'],
+        ['Here, ask {{reportTo}} where the policies are kept.'],
+        sc('You are asked to acknowledge a new policy. You are busy and it is long.',
+          ['Click acknowledge without reading, everyone does', false, 'An acknowledgement says you were told the rules. Clicking blind makes the record meaningless and leaves you not knowing what you agreed to.'],
+          ['Read it, acknowledge it, and raise anything that does not match how you work', true, 'That is exactly what the record is for, and mismatches are how policies get better.'],
+          ['Ignore it until someone chases', false, 'Unacknowledged policies are a gap an auditor will find, and the rules still apply to you.'])),
+      M('Your contribution, day to day',
+        'There is no part of the programme that runs without people. Most of your contribution is small habits, done consistently.',
+        [
+          'Follow the rules that apply to your role, including the ones that feel slow. Controls that are worked around stop protecting anyone.',
+          'Protect your own sign-in: your own password, your own approvals, nothing shared.',
+          'Handle information according to how sensitive it is. If you are unsure how to treat something, ask before you share it.',
+          'Report problems, mistakes and near-misses early. A report is the most valuable thing any individual contributes.',
+          'Complete the training you are given, and tell your manager when your work changes: a new tool, a new supplier, a new kind of data, a new role. Each one changes the risk.'
+        ],
+        { kind: 'note', text: 'Nobody expects you to be a security expert. They expect you to know your own part and to ask when you are not sure.' },
+        'person',
+        ['Follow the rules for your role, even the slow ones.', 'Protect your sign-in and handle information by its sensitivity.', 'Report early, and say when your work changes.'],
+        [],
+        sc('You start using a free online tool to speed up your work. It would be handy if the whole team used it too.',
+          ['Share it with the team: it is free so it must be fine', false, 'Free tools often have terms nobody has read. A new tool changes the risk and needs to be raised first.'],
+          ['Tell your manager and the security contact before any work information goes in', true, 'Telling them is your contribution. They can check it, approve it, or suggest an alternative.'],
+          ['Use it quietly for now and mention it if asked', false, 'Information that goes in cannot be taken back, and the organisation cannot protect what it does not know about.'])),
+      M('How your work connects to the objectives',
+        'The organisation sets security objectives, which are specific, owned and measured. They are about three things, and you affect all of them.',
+        [
+          'Confidentiality means only the right people see information. You protect it by sharing carefully and locking your screen.',
+          'Integrity means information is accurate and not changed by accident or by someone who should not. You protect it by checking before you act on a payment or change request.',
+          'Availability means systems and information are there when needed. You protect it by reporting outages and strange behaviour, and by saving work where it is backed up.',
+          'Objectives only work if somebody owns them and somebody checks the result. Ask your manager which ones relate to your team.'
+        ],
+        null,
+        'target',
+        ['Confidentiality: the right people only.', 'Integrity: accurate and not tampered with.', 'Availability: there when it is needed.'],
+        [],
+        sc('A colleague asks you to save an important spreadsheet on your desktop "so it is quicker to open".',
+          ['Save it on the desktop: it is quicker', false, 'A desktop copy is not backed up and may not be protected if the device is lost. That risks availability and confidentiality.'],
+          ['Keep it in the approved shared location that is backed up', true, 'It stays available, protected and recoverable, and everyone works on the same version.'],
+          ['Email it to your personal address as a backup', false, 'That moves work information outside the organisation\'s protection altogether.'])),
+      M('What happens if the rules are not followed',
+        'This is the part people avoid saying. It matters, because the rules only work if everyone understands what is at stake.',
+        [
+          'For the organisation, a breach can mean harm to customers or staff, loss of contracts, regulatory action, and loss of certification or trust that took years to build.',
+          'For you, deliberately ignoring the rules, or helping someone else do so, can lead to the organisation\'s disciplinary process. Your organisation\'s policy sets out how it works; ask your manager if you would like to read it.',
+          'An honest mistake, reported quickly, is a different thing from knowingly breaking a rule. The organisation wants to hear about mistakes, because early reports are what make them recoverable.',
+          'Your duties can continue after you change roles or leave. Confidentiality of what you learned here does not end when your access does.',
+          'If you see someone else ignoring the rules in a way that puts people or information at risk, say so. Raising it protects the organisation and, often, the other person.'
+        ],
+        { kind: 'avoid', text: 'Never hide a mistake because you are worried about the consequences. Hidden mistakes become larger ones, and the concealment is usually what makes it serious.' },
+        'scales',
+        ['Breaches harm people and cost trust, contracts and sometimes certification.', 'Knowingly ignoring the rules can lead to the disciplinary process. Honest mistakes should be reported, not hidden.', 'Your confidentiality duties continue after you leave.'],
+        ['Here, report a mistake or concern to {{reportTo}}.'],
+        sc('You notice you have been sending customer details to your own home email to work on them in the evenings. Nobody has said anything.',
+          ['Carry on: nobody has complained', false, 'The rule applies whether or not anyone has noticed, and the data is outside every protection.'],
+          ['Stop, tell your manager honestly, and ask how to do it properly', true, 'Raising it yourself is the right route. It lets the copies be dealt with, and shows good faith.'],
+          ['Delete the emails and say nothing', false, 'The data may still exist elsewhere, and hiding it will look worse than the mistake did.']))
+    ],
+    quiz: [
+      Q('yp-01', 'What is the information security policy?', ['A technical guide for the IT team', 'The organisation\'s approved statement of how it will protect information', 'A list of banned websites', 'A contract with each supplier'], 1, 'It is the leaders\' commitment, and everything else in the programme supports it.'),
+      Q('yp-02', 'You notice a policy says one thing but the team does another. What helps most?', ['Say nothing; policies are only for auditors', 'Tell your manager or the security contact so one of them can be fixed', 'Quietly follow the policy and ignore the team', 'Rewrite the policy yourself'], 1, 'A mismatch means either the practice or the policy is wrong. Both are worth fixing, and only people notice.'),
+      Q('yp-03', 'Which of these is part of your contribution to the programme?', ['Leaving it all to the IT team', 'Following the rules for your role and reporting problems early', 'Only worrying about security at audit time', 'Avoiding training so you are not distracted'], 1, 'Habits and early reports from everyone are what make the programme work.'),
+      Q('yp-04', 'Why should you tell your manager when you start using a new tool?', ['It is only a courtesy', 'A new tool changes the risk, and it should be checked before information goes in', 'So they can approve your expenses', 'It is never necessary'], 1, 'Information cannot be taken back once it has gone in, so the check comes first.'),
+      Q('yp-05', 'Checking a payment request before you act on it mainly protects which of the three objectives?', ['Availability', 'Integrity', 'Confidentiality only', 'None of them'], 1, 'Integrity is about information and instructions being accurate and not tampered with.'),
+      Q('yp-06', 'Keeping a spreadsheet in the approved shared location, not on your desktop, protects:', ['Only the IT team\'s time', 'Availability and confidentiality, because it is backed up and protected', 'Nothing, it is just tidier', 'Only the file name'], 1, 'Approved locations are protected and recoverable. A desktop copy is neither.'),
+      Q('yp-07', 'What is the difference between a mistake and breaking a rule on purpose?', ['None, both are treated the same', 'An honest mistake reported quickly is what the organisation wants to hear about; knowingly ignoring rules can lead to the disciplinary process', 'Mistakes are always punished', 'Breaking rules is fine if nobody notices'], 1, 'The organisation wants to learn from honest mistakes. Deliberately ignoring the rules is what the disciplinary process is for.'),
+      Q('yp-08', 'Which of these can be an effect of a serious breach on the organisation?', ['Nothing, breaches are normal', 'Harm to people, loss of contracts, regulatory action and loss of trust', 'Only a small IT cost', 'A free security upgrade'], 1, 'The consequences reach customers, staff and the organisation\'s standing, not just IT.'),
+      Q('yp-09', 'You leave the organisation. Which statement is right?', ['Confidentiality ends the moment your access does', 'Your duty to keep information confidential continues', 'You may keep a copy of anything you worked on', 'Only managers have continuing duties'], 1, 'What you learned here stays confidential after you go.'),
+      Q('yp-10', 'You see a colleague regularly bypassing a control in a way that puts customer data at risk. What should you do?', ['Ignore it; it is not your job', 'Raise it with your manager or the security contact', 'Copy what they are doing', 'Post it in a public group chat'], 1, 'Raising it protects the information and gives the person a chance to put it right.')
+    ],
+    quizDraw: 5,
+    passMark: 4,
+    essentials: { duration: 5, quizDraw: 3, passMark: 2, intro: 'Your part in the security programme in five minutes: the policy, what is asked of you, and what happens if the rules are not followed.' },
+    talk: {
+      minutes: 15,
+      opener: 'Ask the group: if a customer asked "how do you protect my information?", what would you say? Write down the answers. They show how well the policy is understood.',
+      segments: [
+        { minutes: 3, heading: 'The policy', say: ['It is the organisation\'s promise, approved by its leaders.', 'Shorter rules sit behind it. Read the ones for your role.'], ask: 'Does anyone know where the policies are kept?' },
+        { minutes: 4, heading: 'Your part', say: ['Follow the rules, protect your sign-in, handle information by sensitivity.', 'Report early, and say when your work changes.'], ask: 'What is one habit in this team that helps, and one that does not?' },
+        { minutes: 3, heading: 'The three objectives', say: ['Confidentiality, integrity and availability.', 'Every habit protects at least one of them.'], ask: 'Which of the three matters most to our work?' },
+        { minutes: 3, heading: 'If it goes wrong', say: ['Honest mistakes should be reported, not hidden.', 'Knowingly ignoring the rules can lead to the disciplinary process.'], ask: 'What would make it easier for you to report something?' }
+      ],
+      close: 'Confirm who the security contact is, and ask each person to sign the attendance sheet.'
+    }
+  }
+  ,
+  /* ==========================================================
+     5. MANAGERS AND LEADERS — Clause 5.1, A.5.4, A.6.1, A.6.5,
+        A.5.18.
+     ========================================================== */
+  {
+    id: 'managers-leaders',
+    title: 'Security for Managers and Leaders',
+    version: '1.0',
+    audience: 'Managers, team leaders, directors and anyone who approves access, spending or exceptions',
+    duration: 15,
+    frameworks: ['iso27001', 'soc2', 'nistcsf', 'is18', 'dispirap'],
+    controls: ['A.5.4', 'A.6.1', 'A.6.5', 'A.5.18'],
+    clauses: 'ISO 27001 Clause 5.1 (leadership and commitment)',
+    purpose: 'People copy what their leaders do. This course covers what security asks of you as a manager: setting the tone, handling people joining, moving and leaving, deciding on exceptions and risk, and responding well when someone in your team reports a problem.',
+    modules: [
+      M('Setting the tone',
+        'Staff watch what leaders do, not what policies say. A manager who skips a control teaches the whole team that the control is optional.',
+        [
+          'Follow the rules yourself, visibly. If you ask for an exception because you are busy, your team learns that busy is a good reason.',
+          'Give people the time to do what is asked of them, including training and reading policies. A rule nobody has time for will not be followed.',
+          'Never ask someone to bypass a control to get something done. If a control is genuinely in the way, change the control properly.',
+          'Know who the security contact is and how your team reports a problem, and say so in team meetings.',
+          'Leaders carry the accountability. You can delegate tasks, but not responsibility for what happens in your area.'
+        ],
+        { kind: 'do', text: 'Mention security in your next team meeting, in one sentence and one example from your own work. Leaders who talk about it make it normal.' },
+        'person',
+        ['Staff copy what leaders do.', 'Give people time to follow the rules, and never ask them to bypass a control.', 'You can delegate tasks but not accountability.'],
+        ['Here, your team reports concerns to {{reportTo}}.'],
+        sc('A deadline is tight. A team member asks if they can skip the usual approval step this once.',
+          ['Say yes: the deadline matters most', false, 'Once is how it becomes normal, and an unrecorded exception is a gap an auditor will find.'],
+          ['Ask what is slowing them down, and use the proper exception route if one is genuinely needed', true, 'The control may need fixing, or the exception recorded and approved. Either way it is visible.'],
+          ['Say yes but ask them not to mention it', false, 'Secrecy turns a shortcut into concealment, and leaves you answerable for it.'])),
+      M('People joining, moving and leaving',
+        'Many of the most serious access problems come from people changing roles, not from outsiders. You are usually the one who knows first.',
+        [
+          'Before someone starts, the right checks should be done for their role and they should know the rules. Access follows the role, not a colleague\'s old account.',
+          'When someone moves teams, their old access should be removed, not added to. People who have moved around for years often hold access nobody remembers granting.',
+          'When someone leaves, tell the right people before their last day so access, devices and accounts are dealt with promptly. A departed person\'s account is a quiet way in.',
+          'Make sure company devices, keys and information are returned, and that the person knows their confidentiality duties continue after they go.',
+          'Approving access is a decision. Approve what the role needs, and no more.'
+        ],
+        null,
+        'door',
+        ['Access follows the role, not a colleague\'s old account.', 'When someone moves, remove the old access.', 'Tell the right people early when someone is leaving.'],
+        [],
+        sc('A long-serving colleague moves from finance to sales. Their finance system access is still on.',
+          ['Leave it: they may be asked to help', false, 'Old access builds up over the years. If they are asked to help, access can be granted again for that.'],
+          ['Ask for the finance access to be removed and the sales access added', true, 'Access follows the new role. Anything else is a risk nobody decided to take.'],
+          ['Wait until the next access review', false, 'Waiting leaves access in place that nobody needs, and reviews should not be the first time it is noticed.'])),
+      M('Handling mistakes and concerns well',
+        'The way you respond the first time someone tells you about a problem decides whether you hear about the next one.',
+        [
+          'Thank the person first. They did the hard part. A person who is made to feel stupid will not report again.',
+          'Pass it on straight away to the security contact. Do not try to fix it quietly yourself and do not wait to see if it is serious.',
+          'Do not guess or speculate who is to blame. Facts first, and let the process handle the rest.',
+          'If it points to a pattern, such as the same control that people keep working around, that is useful information about the control.',
+          'Where a rule was knowingly ignored, work with HR and the organisation\'s disciplinary process. Do not decide the consequence on your own.'
+        ],
+        { kind: 'avoid', text: 'Never respond to a reported mistake with anger. It is the quickest way to make sure the next one is not reported.' },
+        'report',
+        ['Thank the person who reports.', 'Pass it straight to the security contact; do not fix it quietly.', 'Look for the pattern behind it.'],
+        ['Here, pass reports to {{reportTo}} the same day.'],
+        sc('A team member tells you they clicked a link and entered their password, then adds "I am so sorry, I know I should not have".',
+          ['Tell them off so it does not happen again', false, 'It will happen again, and next time it will not be reported.'],
+          ['Thank them, and get it to the security contact now so the password and sessions can be dealt with', true, 'Speed is what limits the harm. The thanks keeps the reports coming.'],
+          ['Tell them to change their password and keep it between you', false, 'Without the security contact, nobody checks what else the attacker did.'])),
+      M('Decisions, risk and exceptions',
+        'Leaders decide what risk the organisation will live with. That is a real responsibility, and a recorded one.',
+        [
+          'You own the risks in your area. If a risk will not be fixed, accepting it is a decision and should be recorded with your name against it.',
+          'An exception is a recorded decision that something will be done differently, for a reason, for a period. Without the record it is simply a rule being broken.',
+          'Bring security in early when you start a project or buy something. It costs very little at the start and a great deal to bolt on later.',
+          'Ask for the objectives and the results that relate to your area, and take them seriously. Management reviews are where leaders look at the whole programme.',
+          'Do not sign off on things you have not read. Acceptance and approval are the leaders\' controls on the programme.'
+        ],
+        { kind: 'note', text: 'A recorded, reasoned decision to accept a risk is a sign of a mature organisation. An unrecorded one is a finding.' },
+        'scales',
+        ['You own the risks in your area.', 'Exceptions and risk acceptances are recorded decisions with a reason and a time limit.', 'Involve security at the start of a project, not the end.'],
+        [],
+        sc('A project you sponsor wants to launch before a supplier check has finished.',
+          ['Approve it: the supplier looks fine', false, 'You have been asked to decide without the information the check would give you.'],
+          ['Ask what the check might find, and either wait or record a time-limited decision with the risk understood', true, 'That is leadership: a decision made knowingly and written down.'],
+          ['Leave it to the project team to decide', false, 'Accountability cannot be delegated. If it goes wrong, it is yours.']))
+    ],
+    quiz: [
+      Q('ml-01', 'A manager regularly skips a control because they are busy. What does the team learn?', ['Nothing', 'That the control is optional when you are busy', 'That the manager is efficient', 'That controls are reviewed by managers'], 1, 'Staff follow what leaders do. Visible shortcuts become the norm.'),
+      Q('ml-02', 'Someone changes teams. What should happen to their old access?', ['It stays; they might need it', 'It is removed and replaced with access for the new role', 'It is copied to the new team', 'Nothing until they leave'], 1, 'Access follows the role. Keeping the old access builds up risk nobody chose.'),
+      Q('ml-03', 'A team member reports a mistake. Your first response should be to:', ['Find out who is to blame', 'Thank them and pass it to the security contact', 'Fix it yourself quietly', 'Wait and see if it matters'], 1, 'Thanks keeps the reports coming; passing it on straight away is what limits the harm.'),
+      Q('ml-04', 'What is an exception to a security rule?', ['A rule that no longer applies', 'A recorded decision, with a reason and a time limit, to do something differently', 'An informal agreement between colleagues', 'A rule for senior staff only'], 1, 'Without the record and the limit it is just a rule being broken.'),
+      Q('ml-05', 'When should you involve security in a new project?', ['At the end, before launch', 'At the start', 'Only if it handles customer data', 'Only after an incident'], 1, 'Early involvement is cheap. Fixing a design after launch is not.'),
+      Q('ml-06', 'Who is accountable for the security risks in your area?', ['The IT team', 'You, as the leader of that area', 'The auditor', 'Nobody in particular'], 1, 'Tasks can be delegated. Accountability cannot.'),
+      Q('ml-07', 'Why tell the right people before a team member\'s last day?', ['It is polite', 'So access, devices and accounts can be dealt with promptly', 'To plan their farewell', 'It is not necessary'], 1, 'A departed person\'s account left open is a quiet way in.'),
+      Q('ml-08', 'A rule is clearly being knowingly ignored by one person. What should you do?', ['Decide the consequence yourself', 'Work with HR and the organisation\'s disciplinary process', 'Ignore it', 'Tell the whole team'], 1, 'The process exists so the response is fair, consistent and recorded.'),
+      Q('ml-09', 'A control keeps getting worked around by different people. What does that suggest?', ['They are all careless', 'The control may be unworkable and need fixing', 'The control is working', 'Nothing'], 1, 'A pattern points to a design problem. Raise it so the control can be improved.'),
+      Q('ml-10', 'You are asked to sign off a risk acceptance. What should you do?', ['Sign it, you trust the team', 'Read it, ask what the risk is, and sign knowingly if you accept it', 'Send it back without reading', 'Delegate the signing'], 1, 'The sign-off is the leaders\' control. Signing blind defeats it.')
+    ],
+    quizDraw: 5,
+    passMark: 4,
+    essentials: { duration: 5, quizDraw: 3, passMark: 2, intro: 'What security asks of a manager, in five minutes: set the tone, manage people moving, handle reports well and record decisions.' },
+    talk: {
+      minutes: 15,
+      opener: 'Ask the leaders in the room: when did you last see a rule bent for a good reason, and what did the team take from it?',
+      segments: [
+        { minutes: 3, heading: 'The tone', say: ['People copy what leaders do.', 'Give people time to follow the rules, and never ask them to bypass a control.'], ask: 'Where in our work do we bend the rules most?' },
+        { minutes: 4, heading: 'Joiners, movers, leavers', say: ['Access follows the role.', 'Tell the right people early when someone moves or leaves.'], ask: 'Who in our team has access they no longer need?' },
+        { minutes: 4, heading: 'When someone reports', say: ['Thank them first, then pass it on straight away.', 'Look for the pattern.'], ask: 'How did we last respond to a mistake, and what did people learn from it?' },
+        { minutes: 2, heading: 'Decisions on record', say: ['Accepting a risk is a decision with your name on it.', 'Exceptions need a reason and a time limit.'], ask: 'Which open exception should be closed or renewed?' }
+      ],
+      close: 'Agree who in the group will check one team member\'s access this week, and ask each person to sign the attendance sheet.'
+    }
+  }
+  ,
+  /* ==========================================================
+     6. BUYING AND MANAGING SUPPLIERS — A.5.19 to A.5.23.
+     ========================================================== */
+  {
+    id: 'suppliers-buying',
+    title: 'Buying and Managing Suppliers',
+    version: '1.0',
+    audience: 'Anyone who chooses, buys, renews or manages a supplier, cloud service or software tool',
+    duration: 15,
+    frameworks: ['iso27001', 'soc2', 'nistcsf', 'is18', 'dispirap'],
+    controls: ['A.5.19', 'A.5.20', 'A.5.22', 'A.5.23'],
+    clauses: '',
+    purpose: 'Every supplier that touches our information or systems becomes part of our own security. This course covers what to ask before you buy, what to put in the agreement, how to keep an eye on a supplier once they are in, and how to end the relationship cleanly.',
+    modules: [
+      M('Why suppliers are your risk too',
+        'When a supplier is breached, the people affected are our customers, and they will ask us what happened. We remain accountable for information we hand over.',
+        [
+          'A supplier is anyone outside the organisation who handles our information or supports our systems: software and cloud services, contractors, advisers, even a cleaner with a key.',
+          'Handing information to a supplier does not hand over the responsibility. Customers and regulators hold us to account.',
+          'Small, quiet purchases count. A free trial of an online tool, signed up for with a work email, is a supplier.',
+          'How much care a supplier needs depends on what they can reach and how much we depend on them, not on the size of the invoice.'
+        ],
+        { kind: 'note', text: 'The question to ask first: if this supplier were breached or went offline tomorrow, what would happen to us and to our customers?' },
+        'share',
+        ['A supplier is anyone outside who touches our information or systems.', 'Handing over information does not hand over responsibility.', 'Care depends on what they can reach, not what they cost.'],
+        [],
+        sc('A colleague has started a free trial of an online design tool and uploaded a customer logo pack and a client contact list.',
+          ['It is a free trial, it does not count', false, 'A free trial holds our information and is a supplier like any other.'],
+          ['Raise it so it can be checked, and stop uploading until then', true, 'A quick check of what the tool does with the data, before more goes in, is the right step.'],
+          ['Delete the account and say nothing', false, 'Deleting the account may not delete the data, and nobody can assess what was shared.'])),
+      M('Before you buy',
+        'The time to ask the hard questions is before the contract is signed and before any information goes in. After that your leverage is gone.',
+        [
+          'Work out what the supplier will see or do: what information, how sensitive, and how much we would be stuck without them.',
+          'Ask for evidence of their own security, such as a recognised certification or an independent report. Check what the certificate actually covers and that it is still current. A certificate for another part of the business proves little.',
+          'Ask what they do with our information, where it is kept, who else can see it, and whether any other companies they use will handle it.',
+          'If personal information is involved, the privacy contact needs to see it before you sign. A data processing agreement may be needed.',
+          'Make sure the supplier is on the register before any real information goes in, so someone owns the relationship and its reviews.'
+        ],
+        { kind: 'do', text: 'Ask the supplier how they would tell you about a breach on their side, and how quickly. The answer shows how seriously they take it.' },
+        'filter',
+        ['Work out what they will see and how much we would depend on them.', 'Ask for evidence, and check what it covers and that it is current.', 'Get them on the register before real information goes in.'],
+        [],
+        sc('A supplier says "we are certified" but cannot say what the certificate covers.',
+          ['Accept it; the logo is on their website', false, 'A certificate for another part of the business, or an out-of-date one, proves very little.'],
+          ['Ask for the certificate, check its scope and expiry, and make a note of the date', true, 'The scope and date are what show whether it covers the service you are buying.'],
+          ['Ask them to promise in an email that they are secure', false, 'A promise is not evidence. Evidence is something a third party has checked.'])),
+      M('What the agreement should say',
+        'The agreement is your only real protection if something goes wrong. A handshake and a friendly salesperson are not.',
+        [
+          'It should say what the supplier may do with our information, and that they may not use it for anything else.',
+          'It should require them to tell us promptly if they have a breach that might affect us, so we can meet our own duties.',
+          'It should cover who else they can pass our information to, and that we will be told about changes.',
+          'It should say what happens at the end: our information returned or deleted, and confirmed in writing.',
+          'Do not sign anything that you do not understand. The legal and security contacts can help before you commit, not after.'
+        ],
+        null,
+        'archive',
+        ['Say what they may do with our information, and nothing else.', 'Require prompt notice of a breach.', 'Say what happens at the end: return or deletion, confirmed.'],
+        [],
+        sc('The supplier\'s standard terms say nothing about telling you if they are breached.',
+          ['Sign it: standard terms are standard', false, 'Without a duty to tell you, you may learn about it from the news.'],
+          ['Ask for a breach notice clause, or involve the legal and security contacts before signing', true, 'It is the cheapest time to ask. After signing, the supplier has no reason to change.'],
+          ['Sign it and hope', false, 'Hope is not a control.'])),
+      M('Keeping watch, and ending cleanly',
+        'A supplier that was fine at signing may not be fine a year later. And a supplier you stopped using is still holding your information.',
+        [
+          'Review suppliers at the interval the organisation has set. The more they can reach, the closer the review should be.',
+          'Watch for changes: a new owner, a new location, a breach notice, a certificate that has expired, or a service that has changed what it does.',
+          'For cloud services, know how you would get your information out and keep working if the supplier failed or you decided to leave. Write it down before you need it.',
+          'Keep access to the minimum. Remove the accounts and connections of anyone who no longer needs them.',
+          'When a supplier is finished, end their access, get your information returned or deleted and confirmed in writing, and keep that evidence.'
+        ],
+        { kind: 'avoid', text: 'Do not just stop paying and walk away. A supplier you stopped using still holds your information, and its access may still be switched on.' },
+        'eye',
+        ['Review at the set interval and watch for changes.', 'Know how you would get out of a cloud service before you need to.', 'When it ends: end access, get information returned or deleted, keep the evidence.'],
+        [],
+        sc('You stop using an online tool. The subscription lapses.',
+          ['That is enough, it has ended', false, 'The data may still be held, and any connected accounts may still work.'],
+          ['End access, ask for the data to be returned or deleted, get it confirmed, and keep the confirmation', true, 'That closes the relationship and gives you evidence.'],
+          ['Delete the app from your laptop', false, 'That removes the app from your laptop, not the information from the supplier.']))
+    ],
+    quiz: [
+      Q('su-01', 'A team starts a free trial of an online tool and uploads client contact details. Is the tool a supplier?', ['No, it is free', 'Yes, it holds our information', 'Only if it costs money later', 'Only after the trial ends'], 1, 'Cost is not the test. Holding our information is.'),
+      Q('su-02', 'What decides how much care a supplier needs?', ['The size of the invoice', 'What they can reach and how much we depend on them', 'How well known they are', 'How friendly the salesperson is'], 1, 'A cheap tool with access to sensitive data can matter more than an expensive one that cannot.'),
+      Q('su-03', 'A supplier says they are certified. What should you do?', ['Accept it', 'Check what the certificate covers and that it is current', 'Ask for their staff list', 'Ask them for a discount'], 1, 'Scope and expiry show whether the certificate covers what you are buying.'),
+      Q('su-04', 'When should the supplier be recorded on the register?', ['At the first review', 'Before real information goes in', 'After the first invoice', 'Only if asked by an auditor'], 1, 'Someone must own the relationship from the start.'),
+      Q('su-05', 'Why should the agreement require prompt notice of a supplier breach?', ['It is a formality', 'So we can meet our own duties to customers and regulators', 'So we can claim a refund', 'So the supplier can stop working with us'], 1, 'We may have to assess and report the breach ourselves, and every day of delay counts.'),
+      Q('su-06', 'What should the agreement say about the end of the relationship?', ['Nothing', 'Our information is returned or deleted, and confirmed in writing', 'The supplier keeps a copy', 'The supplier decides'], 1, 'Otherwise information can stay with a supplier indefinitely.'),
+      Q('su-07', 'Which of these is a good reason to review a supplier early?', ['A new owner, a breach notice or an expired certificate', 'A birthday', 'A new logo', 'The end of the financial year'], 0, 'Those are signs the risk may have changed since you last looked.'),
+      Q('su-08', 'Why plan how to leave a cloud service before you need to?', ['It is required for every supplier', 'So you can get your information out and keep working if the supplier fails or you leave', 'To save money', 'It is not worth doing'], 1, 'Working out how to leave when you are already in difficulty is too late.'),
+      Q('su-09', 'A subscription to a tool has lapsed. What is still needed?', ['Nothing', 'Ending access and getting the information returned or deleted and confirmed', 'Telling the finance team', 'Uninstalling the app'], 1, 'The supplier still holds the information and access may still work.'),
+      Q('su-10', 'A supplier will handle personal information. Who should see it before you sign?', ['Nobody', 'The privacy contact', 'The marketing team', 'The supplier\'s competitor'], 1, 'Personal information brings extra duties, and an agreement may be needed before you go ahead.')
+    ],
+    quizDraw: 5,
+    passMark: 4,
+    essentials: { duration: 5, quizDraw: 3, passMark: 2, intro: 'Buying and managing suppliers in five minutes: what to ask first, what the agreement says, and how to end it.' },
+    talk: {
+      minutes: 15,
+      opener: 'Ask the group: which online tools or services does this team use that were not bought through the usual process? List them. This is your first look at the real list of suppliers.',
+      segments: [
+        { minutes: 3, heading: 'What counts as a supplier', say: ['Anyone outside who touches our information or systems.', 'Free trials count.'], ask: 'Which of the tools on our list are not on the register?' },
+        { minutes: 4, heading: 'Before you buy', say: ['Work out what they will see.', 'Ask for evidence and check what it covers.'], ask: 'What would we do if this supplier were breached tomorrow?' },
+        { minutes: 4, heading: 'The agreement', say: ['What they may do with our information.', 'Prompt breach notice, and return or deletion at the end.'], ask: 'Has anyone signed terms they did not read?' },
+        { minutes: 2, heading: 'Keeping watch and ending', say: ['Review at the set interval.', 'When it ends, end access and get deletion confirmed.'], ask: 'Which supplier should we stop using and close properly?' }
+      ],
+      close: 'Hand the list of tools to the person who keeps the supplier register, and ask each person to sign the attendance sheet.'
+    }
+  }
+  ,
+  /* ==========================================================
+     7. REPORTING AND FIRST RESPONSE — A.5.24, A.5.26, A.5.28,
+        A.6.8.
+     ========================================================== */
+  {
+    id: 'incident-reporting',
+    title: 'Reporting an Incident and What to Do First',
+    version: '1.0',
+    audience: 'Everyone',
+    duration: 10,
+    frameworks: ALL_SEC,
+    controls: ['A.5.24', 'A.5.26', 'A.5.28', 'A.6.8'],
+    clauses: '',
+    purpose: 'Security Awareness tells you to report. This course covers the next step: what counts as something worth reporting, what to do and not do in the first few minutes, how to keep evidence, and what happens after you have spoken up.',
+    modules: [
+      M('What to report',
+        'If you are asking yourself whether something is worth reporting, it is. The person who receives the report would much rather hear about ten false alarms than miss one real one.',
+        [
+          'An event is anything odd: a strange email, an unexpected prompt, a file in the wrong place. An incident is an event that harms, or could harm, information or systems. Someone else decides which it is. You only need to report it.',
+          'Report the obvious: a lost or stolen device, an email sent to the wrong person, a link clicked and a password entered, malware warnings, an account behaving oddly.',
+          'Report the quiet things too: a door left open that should be locked, a visitor without a badge, a document left in a printer, a supplier telling you about a problem on their side.',
+          'Report near-misses. Something you spotted and avoided tells the organisation about a gap that will catch somebody less lucky.',
+          'Report it even if you are the one who caused it. Early reports turn incidents into small ones.'
+        ],
+        { kind: 'do', text: 'Save the reporting contact in your phone today, so that you are never searching for it when it matters.' },
+        'siren',
+        ['If you wonder whether to report it, report it.', 'Include near-misses, physical problems and supplier news.', 'Report your own mistakes, quickly.'],
+        ['Here, report to {{reportTo}}.'],
+        sc('You get a message from a supplier saying "we have had a security issue, details to follow". It looks genuine but you are not sure it concerns us.',
+          ['Wait for the details to arrive', false, 'Our data may be affected, and the time to start assessing is now, not when the details arrive.'],
+          ['Pass it to the reporting contact straight away', true, 'Supplier news is a report like any other, and the organisation may have duties of its own.'],
+          ['Delete it: it is probably spam', false, 'If it is genuine, you have destroyed the first notice of a problem.'])),
+      M('The first few minutes',
+        'You will not be expected to fix anything. What you do, and do not do, in the first minutes is mostly about not making it worse.',
+        [
+          'Tell the reporting contact first, and tell them what you know: what you saw, when, and what you clicked or did. Use the phone if it is urgent.',
+          'If you think a device is infected, disconnect it from the network by turning off Wi-Fi or unplugging the cable, but do not switch it off unless you are told to. Switching off can lose information that helps the investigation.',
+          'Do not try to clean it up, delete things, or log in to other systems from a device you suspect.',
+          'Do not confront anyone or contact the other party yourself, whether that is a suspected attacker, a person who received the wrong email or the person the incident is about.',
+          'Do what the person responding asks. They may ask you to change passwords, give up the device, or leave things exactly as they are.'
+        ],
+        { kind: 'avoid', text: 'Never "tidy up" before reporting. Deleting the email, closing the window or wiping the folder removes exactly what the responder needs.' },
+        'hook',
+        ['Tell the reporting contact first, with what you know.', 'Disconnect from the network but do not switch off unless told.', 'Do not clean up, delete or contact the other party yourself.'],
+        [],
+        sc('You clicked a link in a suspicious email and a strange page appeared. Your laptop now seems slow.',
+          ['Restart the laptop and see if it clears', false, 'Restarting can erase the clues, and it may not stop anything running.'],
+          ['Turn off Wi-Fi, leave the laptop on, and report it straight away', true, 'That stops it talking to the outside while keeping what the responder needs.'],
+          ['Run a clean-up tool you downloaded', false, 'An unapproved tool may do more harm and will change what the responder can see.'])),
+      M('Keeping the evidence',
+        'Evidence is what lets the organisation find out what happened, put it right and, if needed, show it handled things properly.',
+        [
+          'Keep the original. Do not delete the suspicious email, and do not forward it unless you are asked to. The responder may need the original with its hidden details.',
+          'Take a screenshot or a photo of anything on screen, including the time, if it is easy to do. An error message that disappears is gone for good.',
+          'Write down what happened in your own words while it is fresh: times, what you saw, what you did, who else was there.',
+          'Do not change files, logs or settings you suspect are involved. If you must touch something to stop harm, note exactly what you did.',
+          'Hand over devices, papers and notes to the responder, not to anyone else, and ask for a note of who has them.'
+        ],
+        null,
+        'archive',
+        ['Keep the original email or file.', 'Screenshot and write it down while it is fresh.', 'Do not change things you suspect are involved.'],
+        [],
+        sc('You get an odd email from an executive asking for a payment. You report it, then want to clear your inbox.',
+          ['Delete it now: it is a risk', false, 'The responder needs the original, and the same email may have gone to others.'],
+          ['Leave it where it is and tell the responder you have not touched it', true, 'The original, as received, is the best evidence.'],
+          ['Forward it to everyone so they can watch for it', false, 'That spreads the risk and may alter the details the responder needs.'])),
+      M('After you have reported',
+        'What happens next is usually calmer than people fear. It is a process, not a trial.',
+        [
+          'The responder will look at what you reported, decide how serious it is, and start putting it right. You may be asked questions, so keep your notes handy.',
+          'If personal information may be involved, say so when you report. It starts separate checks with their own time limits and the privacy contact needs to know straight away.',
+          'Do not discuss it on social media, with the press, or with customers unless you have been asked to. Communication is handled deliberately, by the people who know the whole picture.',
+          'Afterwards the organisation looks at what to learn. That might be a control that needs strengthening, not someone to blame.',
+          'Tell the contact if anything else comes up, or if you remember something later. Updates are welcome.'
+        ],
+        { kind: 'note', text: 'The lessons from an incident are only useful if people keep reporting. How you are treated this time decides whether the next person speaks up.' },
+        'check',
+        ['The responder triages, puts it right and may ask you questions.', 'Say if personal information is involved: it starts separate checks.', 'Do not talk about it publicly. Updates to the contact are always welcome.'],
+        ['Here, if personal information may be involved, tell {{privacyTo}} as well.'],
+        sc('A journalist rings and asks whether you have had a data breach, because they have heard a rumour.',
+          ['Confirm it, so they print the correct version', false, 'You may not know the full picture, and communication is handled deliberately.'],
+          ['Say you cannot comment, take their details and tell the right person at once', true, 'The organisation decides what is said and who says it.'],
+          ['Say there is no breach, to be safe', false, 'If that turns out to be untrue, it is far worse than saying nothing.']))
+    ],
+    quiz: [
+      Q('ir-01', 'You are not sure whether something is worth reporting. What should you do?', ['Wait and see', 'Report it', 'Ask a colleague whether they think it is a problem', 'Ignore it'], 1, 'The responder would rather have ten false alarms than miss one real one.'),
+      Q('ir-02', 'You suspect your laptop is infected. What is the best first step?', ['Switch it off and put it in a drawer', 'Turn off Wi-Fi, leave it on, and report it', 'Keep working', 'Run a download from the internet to clean it'], 1, 'Disconnecting stops outside contact while keeping what the responder needs.'),
+      Q('ir-03', 'You have emailed a file to the wrong person. What now?', ['Ask them to delete it and say nothing', 'Report it straight away', 'Delete your sent copy', 'Wait until Monday'], 1, 'Early reports are what make misdirected information containable.'),
+      Q('ir-04', 'Why keep the original suspicious email rather than deleting it?', ['It might be funny later', 'The responder may need the original with its hidden details', 'It is a legal requirement for every email', 'To show your manager'], 1, 'The original carries details that are lost when forwarded or deleted.'),
+      Q('ir-05', 'A near-miss is something you spotted and avoided. Should you report it?', ['No, nothing happened', 'Yes, it shows a gap that might catch someone else', 'Only if you were nearly harmed', 'Only if you are asked'], 1, 'Near-misses are the cheapest warnings the organisation ever gets.'),
+      Q('ir-06', 'Which of these should you NOT do in the first few minutes?', ['Write down what happened', 'Contact the suspected attacker yourself', 'Take a screenshot', 'Tell the reporting contact'], 1, 'Contacting the other party can make things worse and is for the responders to decide.'),
+      Q('ir-07', 'Why say if personal information may be involved?', ['It makes the report look more serious', 'It starts separate checks that have their own time limits', 'It is only a formality', 'It is only for managers'], 1, 'The privacy contact needs to start assessing at once.'),
+      Q('ir-08', 'A customer asks you on social media whether there has been a breach. You should:', ['Confirm or deny it, whichever you think is true', 'Not comment, and tell the right person straight away', 'Ignore it completely', 'Post a general reassurance'], 1, 'What is said, and by whom, is decided deliberately by people who have the whole picture.'),
+      Q('ir-09', 'After an incident, the organisation looks at what to learn. What does this usually mean?', ['Finding someone to blame', 'Seeing which control or habit needs strengthening', 'Closing the matter quickly', 'Nothing is done'], 1, 'The aim is to prevent a repeat, and that depends on people continuing to report.'),
+      Q('ir-10', 'You remember a detail a day after you reported. What should you do?', ['Keep it to yourself', 'Tell the contact', 'Wait to be asked', 'Add it to a group chat'], 1, 'Updates are welcome and can change how the response goes.')
+    ],
+    quizDraw: 5,
+    passMark: 4,
+    essentials: { duration: 5, quizDraw: 3, passMark: 2, intro: 'What to report, what to do first and how to keep the evidence, in five minutes.' },
+    talk: {
+      minutes: 15,
+      opener: 'Ask the group: if you saw something strange on your screen right now, who would you tell, and how? Check everyone gives the same answer.',
+      segments: [
+        { minutes: 3, heading: 'What to report', say: ['If you wonder, report it.', 'Include near-misses and physical problems.'], ask: 'Has anyone seen something and not reported it? What stopped them?' },
+        { minutes: 4, heading: 'The first minutes', say: ['Tell the contact first.', 'Disconnect, do not switch off, do not clean up.'], ask: 'Where is the reporting contact saved on your phone?' },
+        { minutes: 3, heading: 'Evidence', say: ['Keep the original.', 'Write it down while it is fresh.'], ask: 'What would you want to have kept if it were your incident?' },
+        { minutes: 3, heading: 'After', say: ['Say if personal information is involved.', 'Do not discuss it publicly.'], ask: 'What would make it easier to report?' }
+      ],
+      close: 'Confirm the reporting contact and number with the group, and ask each person to sign the attendance sheet.'
+    }
+  }
+  ,
+  /* ==========================================================
+     8. IT ADMINISTRATORS — A.8.2, A.5.18, A.8.15, Clause 7.2.
+     ========================================================== */
+  {
+    id: 'it-administrators',
+    title: 'IT Administrators and Privileged Access',
+    version: '1.0',
+    audience: 'Anyone with administrator rights, including managed service provider staff working in our systems',
+    duration: 15,
+    frameworks: ['iso27001', 'soc2', 'essential8', 'nistcsf', 'is18', 'dispirap'],
+    controls: ['A.8.2', 'A.5.18', 'A.8.15', 'A.8.32'],
+    clauses: 'ISO 27001 Clause 7.2 (competence)',
+    purpose: 'An administrator account can do almost anything, so it is what an attacker most wants. This course covers how to hold privileged access safely, how access is granted and removed, why logs matter, and how to keep your own skills and habits at the level the role needs.',
+    modules: [
+      M('Holding privileged access safely',
+        'Administrator accounts are the keys to everything. Protecting them is the single most useful thing an administrator does.',
+        [
+          'Use a separate account for administration. Your everyday account for email and browsing should never hold administrator rights.',
+          'Use the strongest sign-in available on administrator accounts: phishing-resistant methods such as passkeys or security keys where possible.',
+          'Take only the rights you need, for as long as you need them. Where the tools allow it, elevate for the task and let the rights expire.',
+          'Keep a small number of emergency "break-glass" accounts, protect them carefully, and make sure any use of them raises an alert and is explained afterwards.',
+          'Never share an administrator account or credential, and never save one in a document, a chat or a ticket.'
+        ],
+        { kind: 'avoid', text: 'Never read email or browse the web from an account with administrator rights. That is how a single click becomes a full compromise.' },
+        'key',
+        ['Use a separate administrator account.', 'Strongest sign-in, rights only when needed.', 'Break-glass accounts are protected and any use is explained.'],
+        [],
+        sc('You are logged in as an administrator and a message arrives with a link to "review a policy change".',
+          ['Click it: it looks like part of your job', false, 'An administrator session is the most valuable thing an attacker can reach.'],
+          ['Open it from a normal account, or check it another way, and report it if it looks wrong', true, 'Keep the risky activities away from the privileged account.'],
+          ['Click it then sign out', false, 'The harm can happen with one click, before you sign out.'])),
+      M('Granting, reviewing and removing access',
+        'Access builds up quietly. Every extra account, role and permission is another way in, and most are forgotten.',
+        [
+          'Grant access only on approval, in line with the role. Record who approved it and why.',
+          'Review access at the interval the organisation has set, and take it seriously. Removing something that is not needed is a good outcome.',
+          'Remove access promptly when someone leaves or moves. Check licences, roles, group membership and any connected apps.',
+          'Look after the accounts that are not people: service accounts, app registrations and automation. Each needs an owner and a reason, and its secrets need to expire and be replaced.',
+          'Be careful with consent. Granting an application wide permissions on behalf of everyone can hand it more reach than any one administrator should have.'
+        ],
+        null,
+        'door',
+        ['Grant on approval, record why.', 'Review at the set interval, and remove what is not needed.', 'Service accounts and app permissions need an owner too.'],
+        [],
+        sc('During a review, you find an old service account with administrator rights and nobody knows what uses it.',
+          ['Leave it: it might break something', false, 'An unowned, privileged account is the exact thing an attacker hopes for.'],
+          ['Find out what uses it, and reduce or disable it in a controlled way, recording what you did', true, 'It reduces the risk and keeps the change safe and evidenced.'],
+          ['Delete it immediately', false, 'It may be needed by something, and an unplanned deletion could cause an outage.'])),
+      M('Logging and evidence',
+        'Logs are how anyone, including an auditor and you, can show what happened. They are only useful if they exist, are kept, and cannot be altered by the people they record.',
+        [
+          'Make sure logging is turned on for sign-ins, administrator actions and changes to important systems. Check it is still on after changes.',
+          'Keep logs for the period the organisation has set, and protect them. People with administrator rights should not be able to quietly delete their own trail.',
+          'Know where the alerts go, and who is looking at them. An alert nobody reads does not help.',
+          'Remember that everything you do as an administrator is logged. That protects you as well: it shows what you did and did not do.',
+          'If you spot something odd in the logs, report it. Do not investigate alone or clear anything.'
+        ],
+        { kind: 'note', text: 'If it is not logged, you cannot show it happened. If the log can be edited, you cannot show it was not edited.' },
+        'eye',
+        ['Logging on, kept for the set period and protected.', 'Know who reads the alerts.', 'Your actions are logged, which protects you too.'],
+        [],
+        sc('You turn off a noisy log source to cut the amount of alerts.',
+          ['Fine: it was noise', false, 'You may have switched off the evidence an auditor or responder would need.'],
+          ['Tune the alert instead, keep the log, and record the change', true, 'You get fewer alerts and keep the evidence.'],
+          ['Turn it off and tell nobody', false, 'An unlogged change to logging is itself a finding.'])),
+      M('Changes, mistakes and keeping your skills current',
+        'Administrators make the most consequential mistakes, and are the people best placed to catch them early.',
+        [
+          'Follow the change process. Test where you can, have a way back, and record what you changed and why. Changes made in a hurry are the ones that cause outages and gaps.',
+          'Take a backup, or confirm one exists, before a risky change.',
+          'If you make a mistake, say so quickly. An administrator mistake reported in minutes is usually easy to contain.',
+          'Be careful with outside help. Give a supplier or contractor the least access that does the job, for a limited time, and watch what they do.',
+          'Keep your skills current and keep a record of your learning. The organisation must be able to show that the people running its systems are competent for the role.'
+        ],
+        { kind: 'do', text: 'Add the training you do this year to your own record. It is evidence of competence for you and for the organisation.' },
+        'laptop',
+        ['Follow the change process and have a way back.', 'Report your own mistakes in minutes.', 'Give outside help the least access for the shortest time.'],
+        ['Here, report a mistake or concern to {{reportTo}}.'],
+        sc('A supplier asks for permanent administrator access "to make support quicker".',
+          ['Agree: it is easier', false, 'Permanent broad access to a supplier\'s staff is a standing risk.'],
+          ['Offer access limited to the task and a time limit, and review what they did', true, 'It does the job with the least exposure.'],
+          ['Share your own administrator login with them', false, 'Shared credentials mean nobody can show who did what.']))
+    ],
+    quiz: [
+      Q('ia-01', 'Why use a separate account for administration?', ['It looks tidier', 'Your everyday account is exposed to email and browsing, so it should hold no special rights', 'It is cheaper', 'It is faster'], 1, 'Email and web use are how accounts get compromised.'),
+      Q('ia-02', 'Which sign-in method is best for administrator accounts?', ['A long password', 'A phishing-resistant method such as a passkey or security key', 'A text message code', 'A shared password'], 1, 'It cannot be typed into a fake page.'),
+      Q('ia-03', 'What should happen when a break-glass account is used?', ['Nothing', 'It raises an alert and the use is explained afterwards', 'It is deleted', 'It is shared with the team'], 1, 'These accounts are powerful and rarely used, so any use should stand out.'),
+      Q('ia-04', 'During an access review you find rights nobody needs. What is the right result?', ['Leave them, in case', 'Remove them and record it', 'Add more', 'Ignore it'], 1, 'Removing unneeded access is the point of the review.'),
+      Q('ia-05', 'Who should own a service account?', ['Nobody, it is automatic', 'A named person or team who knows why it exists', 'The supplier', 'The most recent administrator'], 1, 'Unowned accounts are not reviewed and often not noticed.'),
+      Q('ia-06', 'Why should administrators not be able to quietly delete logs?', ['They are not trusted', 'So the record of what happened cannot be altered by the people it records', 'It saves disk space', 'Logs are not important'], 1, 'The value of a log depends on its not being editable.'),
+      Q('ia-07', 'An alert source is very noisy. What is the best action?', ['Turn it off', 'Tune the alert and keep the log', 'Ignore the alerts', 'Delete old logs'], 1, 'Keep the evidence and reduce the noise.'),
+      Q('ia-08', 'You make a mistake in a live change. What helps most?', ['Fix it quietly', 'Say so quickly, and say what you changed', 'Wait for someone to notice', 'Blame the tool'], 1, 'A mistake reported in minutes is usually easy to contain.'),
+      Q('ia-09', 'A supplier needs access to fix a fault. What should you give?', ['Permanent administrator access', 'The least access that does the job, for a limited time', 'Your own login', 'Nothing, and let them guess'], 1, 'Limit the access and the time, and watch what they do.'),
+      Q('ia-10', 'Why keep a record of your own training as an administrator?', ['It is not needed', 'The organisation must be able to show the people running its systems are competent', 'It is only for HR', 'It is a prize'], 1, 'Competence needs evidence, and training is part of it.')
+    ],
+    quizDraw: 5,
+    passMark: 4,
+    essentials: { duration: 5, quizDraw: 3, passMark: 2, intro: 'Privileged access in five minutes: a separate account, access that is reviewed and removed, logs that stay on, and changes that can be undone.' },
+    talk: {
+      minutes: 15,
+      opener: 'Ask the group: who here has administrator rights, and which of those rights did you use last month? The gap is where rights can be removed.',
+      segments: [
+        { minutes: 4, heading: 'Holding access safely', say: ['A separate administrator account.', 'Rights only for as long as you need them.'], ask: 'Does anyone read email from an administrator account?' },
+        { minutes: 4, heading: 'Reviewing access', say: ['Grant on approval, review at the set interval.', 'Service accounts need an owner.'], ask: 'Which account do we not know the owner of?' },
+        { minutes: 3, heading: 'Logs', say: ['On, kept and protected.', 'Your actions are logged, which protects you.'], ask: 'Who reads the alerts?' },
+        { minutes: 2, heading: 'Changes and outside help', say: ['Test, have a way back, record it.', 'Least access, shortest time.'], ask: 'Which supplier has more access than they need?' }
+      ],
+      close: 'Agree who will remove one unneeded right this week, and ask each person to sign the attendance sheet.'
+    }
+  }
+  ,
+  /* ==========================================================
+     9. ADOPTING AND OVERSEEING AI SYSTEMS — ISO 42001 only.
+        A separate course so Using AI Safely (version 1.0) and
+        its completion records stay exactly as they are.
+     ========================================================== */
+  {
+    id: 'ai-governance-owners',
+    title: 'Adopting and Overseeing AI Systems',
+    version: '1.0',
+    audience: 'Anyone who chooses, approves, builds or owns an AI system, and the people who oversee its results',
+    duration: 15,
+    frameworks: ['iso42001'],
+    controls: ['AI.5.2', 'AI.4.2', 'AI.6.2.6', 'AI.9.2', 'AI.3.3', 'AI.8.4'],
+    clauses: 'ISO 42001 Clause 7.2 (competence) and 7.3 (awareness)',
+    purpose: 'Using AI Safely is for everyone. This course is for the people who decide which AI systems the organisation uses and who answer for them. It covers recording a system, assessing its effect on people, choosing suppliers and data, running it with real oversight, and handling concerns and incidents.',
+    modules: [
+      M('Record it and assess who it affects',
+        'You cannot govern a system nobody knows about. And you cannot judge its risk without asking who is affected when it is wrong.',
+        [
+          'Every AI system the organisation uses or builds goes on the register: what it is, what it is for, who owns it, what data it uses and who it affects. This includes AI features inside tools you already use.',
+          'Before it goes live, assess its effect on people, inside and outside the organisation. Ask what happens to a real person when it is wrong, whether they would know, and whether they could challenge it.',
+          'The level of care follows the consequence. A tool that tidies meeting notes needs little. A system that influences who gets a service, a job or a payment needs a lot.',
+          'Write down what you decided and why, and who approved it. If someone asks later, the record is the answer.',
+          'Name one owner for each system. Shared ownership means nobody is accountable.'
+        ],
+        { kind: 'note', text: 'The record is not paperwork for its own sake. It is how the organisation knows what it is answerable for.' },
+        'ai',
+        ['Everything goes on the register, including AI built into other tools.', 'Assess who is affected, and whether they could challenge the result.', 'One named owner per system.'],
+        ['Here, the approved AI tools are: {{aiTools}}.'],
+        sc('A supplier has added an AI summary feature to a system we already use. It switches on by default next week.',
+          ['Nothing to do: it is the same system', false, 'It is a new AI use, handling our data in a new way, and it needs recording and a decision.'],
+          ['Add it to the register, check what it does with our data, and decide before it goes live', true, 'New AI features in old tools still need governing.'],
+          ['Let it run for a month and see', false, 'Data is already going through it by then.'])),
+      M('Suppliers, data and what goes in',
+        'An AI system is only as good, and as safe, as the model behind it and the data in front of it.',
+        [
+          'Ask the supplier what happens to our data: whether it is used to train their models, where it is processed, who can see it and how long it is kept. Get the answer in writing.',
+          'Find out what the system was trained on and tested on, and what it is known to do badly. A supplier who cannot say is a risk in itself.',
+          'Check the data you feed in. Poor, out-of-date or unrepresentative data produces poor results, and the people affected pay for it.',
+          'Know where the data came from and that you may use it for this purpose. Personal information needs the privacy contact involved from the start.',
+          'Be clear on who is responsible for what: the supplier for the model, and you for how you use it and what you decide as a result.'
+        ],
+        null,
+        'upload',
+        ['Get in writing what happens to our data, including training.', 'Ask what it was tested on and where it fails.', 'The supplier is responsible for the model, we are for how we use it.'],
+        [],
+        sc('A vendor says their model is "highly accurate" but cannot say how it performs on the kinds of people we serve.',
+          ['Accept it: highly accurate is good enough', false, 'Accuracy averaged across everyone hides poor results for particular groups.'],
+          ['Ask for results for groups like ours, and test it ourselves before relying on it', true, 'That shows whether it works for the people who will actually be affected.'],
+          ['Buy it and fix problems as they appear', false, 'Problems appear as harm to real people before you notice them.'])),
+      M('Running it: purpose, oversight and monitoring',
+        'Putting a system in place is the start. Most of the risk comes from how it is used and how it changes.',
+        [
+          'Define its intended use and its limits, and tell the people who use it. Using a system for something it was not built for is where many failures begin.',
+          'Make oversight real. A person who reviews an AI decision must be able to understand it, challenge it and overrule it, and must have the time to do so.',
+          'Monitor results. Watch accuracy, complaints and strange outcomes, and look for drift as data and circumstances change.',
+          'Keep records of what the system did, so a decision can be explained and a fault traced. Keep them for the period the organisation has set.',
+          'Review the system when anything important changes: a new version, new data, a new use, or a new group of people affected.'
+        ],
+        { kind: 'avoid', text: 'Do not count a person clicking "approve" on every output as oversight. If they could not defend the decision themselves, it is not oversight.' },
+        'eye',
+        ['Define the intended use and limits, and tell users.', 'Oversight means a person who can understand, challenge and overrule.', 'Monitor, keep records, and review when things change.'],
+        [],
+        sc('A reviewer is expected to check 300 AI recommendations an hour. They approve nearly all of them.',
+          ['Fine: the AI is mostly right', false, 'At that pace the review is nominal. The control is on paper only.'],
+          ['Reduce the volume or change the process so a real review is possible', true, 'Oversight only counts if the person has the time and information to do it properly.'],
+          ['Add a second approver who also clicks approve', false, 'Two nominal reviews do not make one real one.'])),
+      M('Concerns, incidents and telling people',
+        'Things will go wrong with AI systems. How quickly they come to light, and how openly they are handled, decides how much harm they do.',
+        [
+          'Make it easy for anyone to raise a concern about an AI system: staff, customers and the people affected. Tell them how.',
+          'Treat an AI failure like any other incident: report it straight away, contain it, work out what happened, and keep the evidence.',
+          'Decide who needs to be told when it goes wrong: affected people, customers, regulators and the board. Do not leave that to be worked out in the middle of the problem.',
+          'Be open with people when they are dealing with an AI system or when it contributes to a decision about them. They should be able to find out and ask for a person to look again.',
+          'Look at patterns. A series of small complaints about the same behaviour is a defect, not a coincidence.'
+        ],
+        { kind: 'do', text: 'Make sure the people who use your AI system know exactly who to tell if it seems wrong, and that they will be thanked for it.' },
+        'siren',
+        ['Make raising concerns easy and tell people how.', 'Handle AI failures as incidents, and decide in advance who must be told.', 'Be open when AI contributes to a decision about someone.'],
+        [],
+        sc('Three customers complain that an AI assistant gives wrong answers about their entitlements.',
+          ['Treat each one as a one-off and correct the answers', false, 'Three complaints about the same thing is a pattern. Fixing answers one by one leaves the fault.'],
+          ['Raise it as an incident, look at the pattern, and decide who needs to be told', true, 'It is a possible system fault with real people affected.'],
+          ['Wait for more complaints before deciding', false, 'More people are affected in the meantime.']))
+    ],
+    quiz: [
+      Q('ag-01', 'A supplier adds an AI feature to a tool we already use. What should happen?', ['Nothing', 'It is added to the register and assessed before use', 'Staff are told to avoid it', 'It is ignored until a problem arises'], 1, 'New AI uses need governing even inside familiar tools.'),
+      Q('ag-02', 'What is the key question when assessing an AI system\'s effect?', ['How clever is it?', 'What happens to a real person if it is wrong?', 'How much did it cost?', 'Who built it?'], 1, 'Risk follows the consequence for people, not the sophistication of the system.'),
+      Q('ag-03', 'Why name one owner for each AI system?', ['It is a formality', 'Shared ownership means nobody is accountable', 'To simplify the register', 'It is required for every IT system'], 1, 'Someone has to answer for how it is used and what it does.'),
+      Q('ag-04', 'What should you ask a supplier about our data?', ['Nothing, it is their system', 'Whether it is used to train their models, where it is processed and how long it is kept', 'Only about the price', 'Whether it is encrypted in transit only'], 1, 'These answers decide what happens to information once it is submitted.'),
+      Q('ag-05', 'A vendor says their model is "highly accurate". What follow-up matters most?', ['How the results look for people like those we serve', 'The colour of their logo', 'How many staff they have', 'Nothing more'], 0, 'A high average can hide poor results for particular groups.'),
+      Q('ag-06', 'Which of these is real oversight of an AI decision?', ['A person clicking approve on every item', 'A reviewer who understands the result, can challenge it and has time to', 'A second automated check', 'A log that nobody reads'], 1, 'Oversight depends on understanding, ability to challenge and time.'),
+      Q('ag-07', 'Why monitor an AI system after launch?', ['It is not necessary once it is tested', 'Results can drift as data and circumstances change', 'To satisfy the supplier', 'To reduce its cost'], 1, 'A system that was good at launch can be poor later.'),
+      Q('ag-08', 'Several users complain about the same strange AI behaviour. What is this?', ['A coincidence', 'A pattern that may be a defect, to be raised as an incident', 'A training problem', 'Nothing to do with the system'], 1, 'Patterns are how defects show themselves.'),
+      Q('ag-09', 'Who should know when AI contributes to a decision about them?', ['Nobody', 'The affected person, who should be able to ask for a person to look again', 'Only regulators', 'Only the supplier'], 1, 'Openness and a route to human review are what governance is meant to protect.'),
+      Q('ag-10', 'Who is responsible for how an AI system is used and what is decided as a result?', ['The supplier', 'The organisation using it', 'The AI itself', 'Nobody'], 1, 'Accountability cannot be passed to a supplier or a system.')
+    ],
+    quizDraw: 5,
+    passMark: 4,
+    essentials: { duration: 5, quizDraw: 3, passMark: 2, intro: 'Adopting and overseeing AI in five minutes: record it, assess who is affected, keep real oversight and handle concerns openly.' },
+    talk: {
+      minutes: 15,
+      opener: 'Ask the group: which AI systems do we use or build? Include features inside other tools. Compare the list with the register.',
+      segments: [
+        { minutes: 4, heading: 'Record and assess', say: ['Everything goes on the register.', 'Ask what happens to a person if it is wrong.'], ask: 'Which system on our list is not on the register?' },
+        { minutes: 4, heading: 'Suppliers and data', say: ['Get in writing what happens to our data.', 'Ask where it fails.'], ask: 'Do we know whether any supplier trains on our data?' },
+        { minutes: 3, heading: 'Real oversight', say: ['A reviewer must understand, challenge and have time.', 'Monitor and keep records.'], ask: 'Where do we review AI results, and could the reviewer overrule them?' },
+        { minutes: 2, heading: 'Concerns', say: ['Make raising concerns easy.', 'Patterns are defects.'], ask: 'Who would a user tell if the system seemed wrong?' }
+      ],
+      close: 'Give the list of systems to the ISMS owner so the AI register can be checked, and ask each person to sign the attendance sheet.'
+    }
+  }
+  ,
+  /* ==========================================================
+     10. PRIVACY: NEW PROJECTS, REQUESTS AND BREACHES — ISO 27701
+         and the Privacy Act. Extends Privacy & Personal
+         Information (left unchanged, so completions stand).
+         Module 4 is Australian law and flagged so it can be
+         swapped for another jurisdiction.
+     ========================================================== */
+  {
+    id: 'privacy-requests-projects',
+    title: 'Privacy: New Projects, Requests and Breaches',
+    version: '1.0',
+    audience: 'Privacy contacts, team leaders, project owners and anyone who answers questions about personal information',
+    duration: 15,
+    frameworks: ['iso27701', 'privacyact'],
+    controls: ['A.1.2.6', 'A.1.3.7', 'A.1.3.10', 'A.1.3.11', 'A.1.4.2', 'APP12.4', 'NDB.26WH'],
+    clauses: 'ISO 27701 Clause 7.3 (awareness)',
+    purpose: 'Privacy & Personal Information is for everyone. This course is for the people who start things, answer people and handle it when something goes wrong. It covers building privacy in from the start, requests from individuals, decisions made by software, and breaches, including the Australian rules.',
+    modules: [
+      M('Start with privacy, not end with it',
+        'Fixing privacy after launch is slow and expensive. Asking three questions at the start costs almost nothing.',
+        [
+          'Before you start something that uses personal information, ask what you are collecting, why, and whether you could do it with less.',
+          'For anything new, large or sensitive, do a short privacy impact assessment. It asks who is affected, what could go wrong for them, and what you will do about it.',
+          'Collect only what you need and keep it only as long as you need it. Information you never collected cannot be breached.',
+          'Tell people at the time of collection what you are doing with their information. A surprise is a sign you got it wrong.',
+          'Involve the privacy contact before launch, not after.'
+        ],
+        { kind: 'do', text: 'Before your next project begins, write down in one sentence why each piece of personal information is needed. If you cannot, do not collect it.' },
+        'filter',
+        ['Ask what, why, and whether you could do it with less.', 'A short impact assessment for anything new, large or sensitive.', 'Involve the privacy contact before launch.'],
+        ['Here, bring new projects to {{privacyTo}} before they start.'],
+        sc('A project plans to collect date of birth and home address "in case it is useful later".',
+          ['Collect it: more data is better', false, 'Extra data is extra risk, and you cannot use it for a purpose people were not told about.'],
+          ['Collect only what the project needs now, and record the reason for each item', true, 'Less data, lower risk, and a clear answer if anyone asks.'],
+          ['Collect it and decide later', false, 'You have now taken on the risk with no purpose.'])),
+      M('Requests from individuals',
+        'People can ask to see what you hold about them, to have it corrected, and in some cases deleted or limited. A request does not have to be formal to count.',
+        [
+          'A request may arrive by phone, chat, email or in person, and it does not need to use any particular words. "What do you have on me?" is a request.',
+          'Pass it to the privacy contact the same day. Deadlines start when it arrives, not when it reaches the right person.',
+          'Check who is asking. Giving information to the wrong person is itself a breach, so confirm identity before sharing anything.',
+          'Do not promise an outcome. Some requests can be refused for good reasons, but that decision, and the explanation, belong to the privacy contact.',
+          'Keep a record of the request, what was decided and when you answered. It is your evidence that you handled it properly.'
+        ],
+        { kind: 'avoid', text: 'Never answer an access request from what is on your screen. You may miss information held elsewhere, or show something you should not.' },
+        'person',
+        ['A request counts however it arrives.', 'Pass it to the privacy contact the same day.', 'Confirm identity first, and keep a record.'],
+        [],
+        sc('Someone emails asking you to delete everything you hold about them and says they are the customer. Their email address does not match your records.',
+          ['Delete it straight away', false, 'You have not confirmed who they are, and deletion cannot be undone.'],
+          ['Pass it to the privacy contact today so identity can be checked and the request handled', true, 'Valid requests are answered, but the right person decides and confirms identity first.'],
+          ['Ignore it: you cannot be sure', false, 'It is a possible request. Ignoring it starts the clock against you.'])),
+      M('Decisions made by software',
+        'Software and AI increasingly make or shape decisions about people: who gets contacted, approved, flagged or refused.',
+        [
+          'If a program makes, or does most of the work of making, a decision that significantly affects someone, people have a right to be told in plain words that this happens.',
+          'Check that a person can review the outcome and change it. A decision that nobody can explain or reverse is a risk to the individual and to us.',
+          'Test for unfair patterns before you rely on a system, and keep looking after you have started.',
+          'When you buy a tool that scores, ranks or filters people, ask the supplier how it works. "The system decided" is not an explanation.',
+          'Bring it to the privacy contact. The privacy notice may need to say so.'
+        ],
+        null,
+        'scales',
+        ['Tell people in plain words when software makes or shapes a decision about them.', 'A person must be able to review and change it.', 'Test, and keep looking for unfair patterns.'],
+        [],
+        sc('A new tool will automatically reject job applications that do not meet a score.',
+          ['Switch it on: it saves time', false, 'It makes a significant decision about people with no explanation or review.'],
+          ['Check how it scores, make sure a person can review rejections, and raise it with the privacy contact', true, 'People are affected, so explanation, review and transparency need to be in place first.'],
+          ['Use it but do not tell applicants', false, 'People have the right to know when software makes a decision about them.'])),
+      M('Australian law: reasonable time, breaches and automated decisions',
+        'This module covers rules that apply under the Privacy Act 1988. If your organisation operates somewhere else, this is the module to replace.',
+        [
+          'Under the Australian Privacy Principles, requests to see or correct personal information must be answered within a reasonable period. A response within 30 days is commonly treated as reasonable, so pass requests on at once. If a request is refused, the person is entitled to written reasons.',
+          'A data breach is notifiable if it is likely to cause serious harm to a person and the harm cannot be prevented. When there are reasonable grounds to suspect one, the organisation must assess it quickly, and in any case within 30 days.',
+          'If it is an eligible data breach, the Office of the Australian Information Commissioner and the affected people must be told as soon as practicable. That decision belongs to the people leading the response, not to the person who found it.',
+          'The 30 days is the outer limit for assessing, not a target. Report on suspicion, because the time starts when someone has reasonable grounds to suspect.',
+          'From 10 December 2026, an organisation\'s privacy policy must also explain when substantially automated decisions are made that significantly affect people\'s rights or interests. If you use or plan such a system, tell the privacy contact.'
+        ],
+        { kind: 'note', text: 'This is a general summary, not legal advice. Where a matter may be notifiable, the privacy contact will take advice.' },
+        'globe',
+        ['Requests are answered within a reasonable period, commonly treated as 30 days.', 'A suspected eligible breach is assessed quickly, within 30 days at most.', 'From 10 December 2026, the privacy policy must explain significant automated decisions.'],
+        ['Here, report a suspected breach to {{privacyTo}}.'],
+        sc('You notice that a spreadsheet of customer details was shared with the wrong external group three weeks ago and nobody has said anything.',
+          ['It has been three weeks, so it is too late to matter', false, 'Time spent unaware does not remove the duty to assess, and further delay makes it worse.'],
+          ['Report it now so it can be assessed, and keep the evidence', true, 'Reporting on suspicion is exactly what the time limit relies on.'],
+          ['Ask the group to delete it and treat it as closed', false, 'Deletion on request does not replace an assessment of the harm.']),
+        'AU')
+    ],
+    quiz: [
+      Q('pr-01', 'When should a privacy impact assessment be considered?', ['After launch', 'For anything new, large or sensitive, before it starts', 'Never', 'Only after a complaint'], 1, 'It is cheap at the start and expensive at the end.'),
+      Q('pr-02', 'Why record the reason for each piece of personal information you collect?', ['It is only for auditors', 'It stops you collecting what you do not need and answers any later question', 'It makes forms longer', 'It is not necessary'], 1, 'If there is no reason, it should not be collected.'),
+      Q('pr-03', 'A customer in chat says "What do you hold on me?". What is that?', ['A casual question', 'A valid request that goes to the privacy contact the same day', 'A complaint', 'A sales lead'], 1, 'It does not need formal words to count.'),
+      Q('pr-04', 'Why confirm identity before answering a request?', ['It is polite', 'Giving information to the wrong person is itself a breach', 'It slows things down', 'It is only for managers'], 1, 'The risk of disclosing to an impostor is real.'),
+      Q('pr-05', 'Who decides whether to refuse a request?', ['The first person to see it', 'The privacy contact', 'The customer', 'The supplier'], 1, 'Refusals need a proper basis and written reasons.'),
+      Q('pr-06', 'A tool automatically ranks job applicants. What is needed before use?', ['Nothing', 'Explanation, human review of outcomes, and a check of how it scores', 'A bigger server', 'A new logo'], 1, 'Significant decisions about people need to be understandable and reviewable.'),
+      Q('pr-07', 'Under Australian law, when should you report a suspected data breach?', ['Once you are certain', 'On suspicion', 'After 30 days', 'Only when someone complains'], 1, 'The time to assess starts when there are reasonable grounds to suspect.'),
+      Q('pr-08', 'What is the 30-day period for a suspected eligible data breach?', ['A target for finishing', 'The outer limit for completing the assessment', 'The time to notify the individual', 'The time to delete the information'], 1, 'The assessment should be as quick as possible and no later than that.'),
+      Q('pr-09', 'Who decides whether the OAIC and affected people must be notified?', ['Whoever found the breach', 'The people leading the response, with advice where needed', 'The supplier', 'Nobody'], 1, 'It needs the whole picture and often legal advice.'),
+      Q('pr-10', 'A supplier tells us a system used to filter customers makes automated decisions. What should you do?', ['Nothing', 'Tell the privacy contact, because the privacy policy may need to say so', 'Ask the supplier to stop', 'Wait for an audit'], 1, 'From 10 December 2026 the privacy policy must explain significant automated decisions.')
+    ],
+    quizDraw: 5,
+    passMark: 4,
+    essentials: { duration: 5, quizDraw: 3, passMark: 2, intro: 'Privacy for new projects, requests and breaches in five minutes, with the Australian rules.' },
+    talk: {
+      minutes: 15,
+      opener: 'Ask the group: what is the next thing we plan to build or buy that uses personal information? Does the privacy contact know?',
+      segments: [
+        { minutes: 3, heading: 'Start with privacy', say: ['What, why, and could we do it with less?', 'Involve the privacy contact early.'], ask: 'Which upcoming project needs an impact assessment?' },
+        { minutes: 4, heading: 'Requests', say: ['Any request counts.', 'Pass it on the same day and confirm identity.'], ask: 'How would a request reach this team?' },
+        { minutes: 3, heading: 'Decisions by software', say: ['Tell people when software shapes a decision about them.', 'A person must be able to review it.'], ask: 'Does any tool we use score or filter people?' },
+        { minutes: 3, heading: 'Breaches (Australia)', say: ['Report on suspicion.', 'Assessment is quick, 30 days at most.'], ask: 'Who do we report to, and how quickly?' }
+      ],
+      close: 'Confirm the privacy contact with the group, and ask each person to sign the attendance sheet.'
+    }
+  }
+  );
+})();
+
 /* Monthly refreshers: three minutes, one habit, one question. A fixed
    rotation (CheckpointLib.refresherForMonth) covers every topic once a
    year; each month also carries the client's own recent signal
