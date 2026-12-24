@@ -8864,7 +8864,9 @@ function showModal(opts) {
     var intro = head.querySelector(':scope > p');
     var introText = intro ? intro.textContent.replace(/\s+/g, ' ').trim() : '';
     if (folded && introText && introText !== g.what) body = '<p>' + esc(introText) + '</p>' + body;
-    var lede = '<p class="pg-lede">' + esc(g.what) + '</p>';
+    /* A warning or limit the person must see stays on the page (g.note); a back link stays too (g.back). */
+    var lede = '<p class="pg-lede">' + (g.back ? '<button class="lnk" data-action="App.go" data-id="' + esc(g.back.view) + '">' + esc(g.back.label) + '</button> · ' : '') + esc(g.what) + '</p>' +
+      (g.note ? '<p class="pg-note">' + esc(g.note) + '</p>' : '');
     /* The terms toggle (or, folded, the About line) and the Next step
        bar share one row, so the help takes as little height as it can. */
     el.innerHTML = folded ? lede + '<div class="pg-foot"><details class="pg-about"' + (keepOpen ? ' open' : '') + '><summary>About this page</summary>' + body + terms + '</details></div>'
@@ -11958,7 +11960,7 @@ function showModal(opts) {
         var inGroup = list.filter(function (x) { return actionGroupKey(x) === k; });
         var od = inGroup.filter(overdue).length;
         var r = _actGroup === 'risk' && a.risk ? risk(a.risk) : null;
-        out += '<tr class="grp-row"><td colspan="10"><b>' + esc(k) + '</b>' + (r ? ' <span class="src">' + esc(r.title) + '</span>' : '') + ' <span class="src">· ' + inGroup.length + (od ? ', <span style="color:var(--fail)">' + od + ' overdue</span>' : '') + '</span></td></tr>';
+        out += '<tr class="grp-row"><td colspan="8"><b>' + esc(k) + '</b>' + (r ? ' <span class="src">' + esc(r.title) + '</span>' : '') + ' <span class="src">· ' + inGroup.length + (od ? ', <span style="color:var(--fail)">' + od + ' overdue</span>' : '') + '</span></td></tr>';
         last = k;
       }
       out += rowStrs[i];
@@ -12024,11 +12026,11 @@ function showModal(opts) {
         (updCount ? '<div class="src">' + updCount + ' update' + (updCount > 1 ? 's' : '') + '</div>' : '') +
         (tickets[a.id] ? '<div class="tk-row">' + ticketChipHtml(tickets[a.id]) + '</div>' : '') +
         '</td><td class="act-title" style="color:var(--paper)">' + esc(a.title) + '</td>' +
-        '<td><span class="chip ' + typeCls(type) + '">' + esc(type) + '</span>' + capaBadge(a) + '</td>' +
+        /* 1.307.1: priority sits under the type, and the evidence link and Complete share one cell, so the table fits a 1280px screen. */
+        '<td><span class="chip ' + typeCls(type) + '">' + esc(type) + '</span>' + capaBadge(a) + '<div class="act-pr"><span class="chip sev-' + (a.pr === 'Critical' ? 'Critical' : a.pr) + '">' + a.pr + '</span></div></td>' +
         '<td class="id-t">' + (a.risk ? esc(a.risk) : '—') + '<div class="src">' + esc(a.control || '') + '</div></td>' +
-        '<td><span class="chip sev-' + (a.pr === 'Critical' ? 'Critical' : a.pr) + '">' + a.pr + '</span></td>' +
         actionInlineCells(a, od, days) +
-        '<td>' + evidenceCell + '</td>' +
+        '<td class="act-ev"><div>' + evidenceCell + '</div>' +
         /* Was up to four buttons wide (Complete, Corrective action, Edit,
            Delete) — the biggest single reason this table couldn't fit a
            normal screen without horizontal scroll. The row itself already
@@ -12037,15 +12039,15 @@ function showModal(opts) {
            openAction()) plus Delete, added there for exactly this — so
            only the single most-reached-for action stays inline; the rest
            are one click into the drawer, not gone. */
-        '<td style="white-space:nowrap">' +
+        '<div style="white-space:nowrap;margin-top:6px">' +
         (a.status !== 'Done' && a.status !== 'Cancelled' ? '<button class="btn sm" data-action="App.complete" data-id="' + a.id + '">Complete</button>' : '<span class="src">' + esc(actionStatusLabel(a.status)) + ' ' + icon('check') + '</span>') +
-        '</td></tr>';
+        '</div></td></tr>';
     });
     var rows = actionGroupRows(actList, rowStrs);
     var actRowsEl = document.getElementById('actRows');
     /* Runs after the rows exist, because it reads them to know what is
        currently selectable. */
-    actRowsEl.innerHTML = rows || emptyState({ kind: 'shield', asRow: true, colspan: 10, text: 'Nothing here. Actions are created when scan findings are approved, risks are treated, or added manually above.', cta: { label: '+ Add action / finding', action: 'App.toggleAddAction' } });
+    actRowsEl.innerHTML = rows || emptyState({ kind: 'shield', asRow: true, colspan: 8, text: 'Nothing here. Actions are created when scan findings are approved, risks are treated, or added manually above.', cta: { label: '+ Add action / finding', action: 'App.toggleAddAction' } });
     renderActBulkBar();
     revealRows(actRowsEl);
   }
@@ -27025,9 +27027,11 @@ function showModal(opts) {
         validate: function (x) {
           var by = String(x.by || '').trim(), date = String(x.date || '').trim(), basis = String(x.basis || '').trim();
           if (!by && !date && !basis) return null;
-          if (!by) return { field: 'by', message: 'Add who determined it, or clear all three boxes to remove the record.' };
-          if (!date) return { field: 'date', message: 'Add the date, or clear all three boxes to remove the record.' };
-          if (!basis) return { field: 'basis', message: 'Add the basis for the determination, or clear all three boxes to remove the record.' };
+          var missing = [];
+          if (!by) missing.push({ f: 'by', t: 'who determined it' });
+          if (!date) missing.push({ f: 'date', t: 'the date' });
+          if (!basis) missing.push({ f: 'basis', t: 'the basis for the determination' });
+          if (missing.length) return { field: missing[0].f, message: 'Still to add: ' + missing.map(function (m) { return m.t; }).join(', ').replace(/, ([^,]*)$/, ' and $1') + '. Or clear all three boxes to remove the record.' };
           return null;
         }
       });

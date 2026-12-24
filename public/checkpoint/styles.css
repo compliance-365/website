@@ -757,7 +757,7 @@ td{padding:14px;border-bottom:1px solid var(--line);font-size:var(--fs-2);color:
    needed to overflow) takes it from there with a normal horizontal
    scrollbar — the same pattern the Statement of Applicability's much
    wider table already relies on. */
-.act-title{min-width:200px}
+.act-title{min-width:170px}
 tr:last-child td{border-bottom:none}
 tbody tr{transition:background .15s var(--ease)}
 tbody tr:hover{background:var(--surface-hover);cursor:pointer}
@@ -3167,5 +3167,6 @@ button.cm-tile:hover,button.cm-tile:focus-visible{outline:2px solid var(--gold-l
 /* 1.306.0: the Owner box and Status list on the Actions register were squeezed to an empty box on a normal laptop screen. */
 #v-actions table input.inline-edit[list] { min-width: 6em; }
 #v-actions table td .chip { white-space: normal; }
-#v-actions table select.inline-edit { min-width: 7.6em; }
+#v-actions table select.inline-edit { min-width: 8.6em; }
 @media (max-width: 900px) { .dash-headline .dh-tile:last-child:nth-child(even) { grid-column: 1 / -1; } }
+.pg-note{margin:2px 0 6px;font-size:var(--fs-2);color:var(--paper);max-width:70ch;line-height:1.5}
