@@ -4902,7 +4902,7 @@ function showModal(opts) {
       if (!S.entitlements || !S.entitlements[fw]) return { fw: fw, title: 'IS18 annual return readiness', sections: [] };
       var reg = {};
       (window.FRAMEWORKS[fw].controls || []).forEach(function (c) { reg[c.code] = c; });
-      var titleOf = function (c) { return (reg[c.id] && reg[c.id].t) || c.t; };
+      var titleOf = function (c) { var t = (reg[c.id] && reg[c.id].t) || c.t; /* IS18.5.4 comes from Queensland privacy law, not from the IS18 policy: say so wherever it is listed */ return c.id === 'IS18.5.4' ? t + ' (added by Checkpoint: this comes from the Information Privacy Act 2009, not from the IS18 policy)' : t; };
       var catOf = function (c) { return reg[c.id] && reg[c.id].cat; };
       var rows = frameworkVisibleRows(fw);
       var app = rows.filter(function (c) { return c.app; });
@@ -4914,11 +4914,14 @@ function showModal(opts) {
       var e8 = rows.filter(function (c) { return /^IS18\.4\.[1-8]$/.test(c.id); });
       var e8Impl = e8.filter(function (c) { return c.app && c.st === 'Implemented'; }).length;
       var openActions = function (c) { return S.actions.filter(function (a) { return a.control === c.id && a.status !== 'Done'; }).length; };
-      var now = new Date();
-      var due = new Date(now.getFullYear(), 8, 30);
-      if (now > due) due = new Date(now.getFullYear() + 1, 8, 30);
-      var days = Math.ceil((due - now) / 86400000);
-      var dueLabel = due.toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' });
+      /* Whole calendar days from today's date (the person's own time zone) to 30 September.
+         It used to compare clock times, which read one day short, and on 30 September itself
+         (the due date) it jumped straight to next year's return. */
+      var today = window.CheckpointLib.todayStr();
+      var dueYear = +today.slice(0, 4);
+      if (today > dueYear + '-09-30') dueYear += 1;
+      var days = window.CheckpointLib.daysBetweenDateStr(today, dueYear + '-09-30');
+      var dueLabel = new Date(dueYear, 8, 30).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' });
       var evCell = function (c) { return c.evidenceUrl ? 'Linked' : (c.st === 'Implemented' ? '<b style="color:#b91c1c">None</b>' : '—'); };
 
       var sections = [];
@@ -4937,13 +4940,13 @@ function showModal(opts) {
           rep.map(function (c) { return '<tr><td class="rpt-idc">' + esc(c.id) + '</td><td>' + esc(titleOf(c)) + '</td><td>' + esc(c.app ? c.st : 'Not applicable') + '</td><td>' + esc(c.own || '—') + '</td><td>' + evCell(c) + '</td></tr>'; }).join('') + '</tbody></table>' });
 
       var depHtml = (gaps.length || excluded.length)
-        ? '<p class="rpt-intro">Every requirement not yet met, and every control marked not applicable, for the accountable officer to review before endorsing the return. For each, record the reason, any compensating controls, an owner and a review date. A departure from a single control is signed off by the accountable officer; a departure from a whole requirement needs a QGEA exception (IS18.7.5).</p>' +
+        ? '<p class="rpt-intro">Every control not yet fully in place, and every control marked not applicable, for the accountable officer to review before endorsing the return. These are gaps, not departures. A gap closes through the operational maturity uplift plan. It becomes a departure only when the accountable officer approves it after a documented risk assessment: a departure from a single control is signed off by the accountable officer, and a departure from a whole requirement needs a QGEA exception (IS18.7.5). For each, record the reason, any compensating controls, an owner and a review date.</p>' +
           '<table class="rpt-table"><thead><tr><th>Control</th><th>Requirement</th><th>Status</th><th>Owner</th><th>Open actions</th><th>Reason recorded</th></tr></thead><tbody>' +
           gaps.concat(excluded).map(function (c) {
             return '<tr><td class="rpt-idc">' + esc(c.id) + '</td><td>' + esc(titleOf(c)) + '</td><td>' + esc(c.app ? c.st : 'Not applicable') + '</td><td>' + esc(c.own || '—') + '</td><td>' + openActions(c) + '</td><td>' + (c.just ? esc(c.just) : '<b style="color:#b91c1c">None</b>') + '</td></tr>';
           }).join('') + '</tbody></table>'
         : '<p class="rpt-intro">None. Every applicable IS18 control is marked Implemented and none is excluded.</p>';
-      sections.push({ heading: 'Departures for the attestation (' + (gaps.length + excluded.length) + ')', html: depHtml, pageBreak: true });
+      sections.push({ heading: 'Gaps and exclusions for the attestation (' + (gaps.length + excluded.length) + ')', html: depHtml, pageBreak: true });
 
       sections.push({ heading: 'Essential Eight (' + e8Impl + '/' + e8.filter(function (c) { return c.app; }).length + ' implemented)', pageBreak: false,
         html: '<p class="rpt-intro">IS18 requires the Essential Eight, with Maturity Level targets selected using the QGEA Essential Eight guideline and the agency\u2019s risk appetite (IS18.4.9). This lists where each strategy stands in the IS18 register; the maturity assessment itself is in the Essential Eight module if the agency uses it.</p><table class="rpt-table"><thead><tr><th>Control</th><th>Strategy</th><th>Status</th><th>Evidence</th></tr></thead><tbody>' +
@@ -4956,18 +4959,18 @@ function showModal(opts) {
       }
 
       sections.push({ heading: 'About this pack', pageBreak: false,
-        html: '<p class="rpt-plain">This pack prepares the annual information security return; it is not the return. The return is completed on the template the Queensland Government Cyber Security Unit issues, endorsed by the accountable officer and lodged by 30 September. The register follows IS18 v10.0.0 (issued 17 June 2026): its five policy requirements and its four reporting requirements.</p>' });
+        html: '<p class="rpt-plain">This pack prepares the annual information security return; it is not the return. The return is completed on the template the Queensland Government Cyber Security Unit issues, endorsed by the accountable officer and lodged by 30 September. The register follows IS18 v10.0.0 (issued 17 June 2026): its five policy requirements and its four reporting requirements.</p><p class="rpt-plain">The control codes (IS18.1.1, IS18.7.1 and so on) are Checkpoint\u2019s own references. They are not the policy\u2019s numbering, so do not look for them in the policy. The percentages here count Checkpoint\u2019s own controls. The Cyber Security Unit does not rate the agency on them: the return is rated on the template\u2019s own tabs (ISMS audit, cyber risk, QGEA frameworks, Essential Eight and governance context).</p>' });
 
       var counts = controlStatusCounts(rows);
       return {
         fw: fw,
         title: 'IS18 annual return readiness',
         dashboard: {
-          intro: '<b>' + pct + '% of ' + app.length + ' applicable IS18 controls are implemented.</b> ' + (gaps.length + excluded.length) + ' departure' + (gaps.length + excluded.length === 1 ? '' : 's') + ' to review before the accountable officer endorses the return, and ' + unevidenced.length + ' implemented control' + (unevidenced.length === 1 ? '' : 's') + ' without linked evidence. The return is due ' + dueLabel + ' (' + days + ' day' + (days === 1 ? '' : 's') + ').',
+          intro: '<b>' + pct + '% of ' + app.length + ' applicable IS18 controls are implemented.</b> ' + (gaps.length + excluded.length) + ' gap' + (gaps.length + excluded.length === 1 ? '' : 's') + ' or exclusion' + (gaps.length + excluded.length === 1 ? '' : 's') + ' to review before the accountable officer endorses the return, and ' + unevidenced.length + ' implemented control' + (unevidenced.length === 1 ? '' : 's') + ' without linked evidence. The return is due ' + dueLabel + (days === 0 ? ' (today).' : ' (' + days + ' day' + (days === 1 ? '' : 's') + ').'),
           charts: [
             { figure: 1, title: 'Key metrics', caption: 'Snapshot as at this report’s date.', svg: RC.kpiStrip([
               { value: pct + '%', label: 'Controls implemented' },
-              { value: String(gaps.length + excluded.length), label: 'Departures to review' },
+              { value: String(gaps.length + excluded.length), label: 'Gaps to review' },
               { value: String(unevidenced.length), label: 'Implemented, no evidence' },
               { value: String(days), label: 'Days to 30 September' }
             ]) },
