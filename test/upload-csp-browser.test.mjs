@@ -9,8 +9,8 @@
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
-import { join, extname, resolve, sep } from 'node:path';
+import { readFile, readdir } from 'node:fs/promises';
+import { join, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PUBLIC_DIR = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', 'public');
@@ -19,13 +19,21 @@ let chromium = null, skipReason = null;
 try { ({ chromium } = await import('playwright')); } catch (e) { skipReason = 'playwright is not installed'; }
 let server = null, baseUrl = '', browser = null;
 if (!skipReason) {
+  // Serve only files found by walking public/checkpoint ourselves: the request path is only ever
+  // looked up in this list, never joined into a file path.
+  const files = new Map();
+  const walk = async (dir, url) => {
+    for (const e of await readdir(dir, { withFileTypes: true })) {
+      if (e.isDirectory()) await walk(join(dir, e.name), url + e.name + '/');
+      else files.set(url + e.name, join(dir, e.name));
+    }
+  };
+  await walk(join(PUBLIC_DIR, 'checkpoint'), '/checkpoint/');
+  files.set('/checkpoint/', files.get('/checkpoint/index.html'));
   server = createServer(async (req, res) => {
     try {
-      let fp = resolve(PUBLIC_DIR, '.' + sep + decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, ''));
-      if (fp !== PUBLIC_DIR && !fp.startsWith(PUBLIC_DIR + sep)) { res.writeHead(403); res.end('Forbidden'); return; }
-      let st = await stat(fp).catch(() => null);
-      if (st && st.isDirectory()) { fp = join(fp, 'index.html'); st = await stat(fp).catch(() => null); }
-      if (!st) { res.writeHead(404); res.end('Not found'); return; }
+      const fp = files.get(req.url.split('?')[0]);
+      if (!fp) { res.writeHead(404); res.end('Not found'); return; }
       res.writeHead(200, { 'Content-Type': MIME[extname(fp)] || 'application/octet-stream' });
       res.end(await readFile(fp));
     } catch (e) { res.writeHead(500); res.end('error'); }
