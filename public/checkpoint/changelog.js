@@ -24,21 +24,21 @@ window.CHECKPOINT_CHANGELOG = [
     ]
   },
   {
-    version: '1.309.14',
-    date: '2026-12-25',
-    entries: [
-      'Fixed: five ISO 27001 to NIST CSF "Related controls" links that NIST does not list are corrected. A.5.1 no longer points at GV.OC or GV.RM. A.5.30 and A.5.27 no longer point at RC.CO. A.5.27 now points at ID.IM, and A.8.1 now points at PR.PS.',
-      'Your records are protected: Checkpoint changes a link only if the text is exactly what Checkpoint wrote itself. If anyone has edited a control\'s Related controls, it is left alone. No status, owner, note or evidence is ever changed.',
-      'Every correction is written to the audit log with the exact text before and after, so it can be put back.'
-    ]
-  },
-  {
     version: '1.309.15',
     date: '2026-12-25',
     entries: [
       'New: a short narrated video for the three original courses, Security Awareness, Privacy & Personal Information and Using AI Safely and Responsibly. Each tells one short story in pictures, with captions under the picture. They carry a "Video" label in the course list.',
       'The seven videos from 1.309.8 are replaced with the same story style, one different short story for each, so every course now has a video. The old files are replaced, not kept beside the new ones.',
       'Nothing about the courses themselves changed. The lessons, the questions and the course versions are exactly as before, so completion records already saved stay valid. Watching a video records nothing.'
+    ]
+  },
+  {
+    version: '1.309.14',
+    date: '2026-12-25',
+    entries: [
+      'Fixed: five ISO 27001 to NIST CSF "Related controls" links that NIST does not list are corrected. A.5.1 no longer points at GV.OC or GV.RM. A.5.30 and A.5.27 no longer point at RC.CO. A.5.27 now points at ID.IM, and A.8.1 now points at PR.PS.',
+      'Your records are protected: Checkpoint changes a link only if the text is exactly what Checkpoint wrote itself. If anyone has edited a control\'s Related controls, it is left alone. No status, owner, note or evidence is ever changed.',
+      'Every correction is written to the audit log with the exact text before and after, so it can be put back.'
     ]
   },
   {
