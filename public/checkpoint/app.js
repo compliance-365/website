@@ -10826,7 +10826,10 @@ function showModal(opts) {
   function ciaChips(r) {
     var v = (r.cia || []).filter(Boolean);
     if (!v.length) return '<span class="src" title="Not yet classified against confidentiality / integrity / availability">—</span>';
-    return '<span style="display:inline-flex;gap:4px">' + v.map(function (x) { return '<span class="chip">' + esc(x) + '</span>'; }).join('') + '</span>';
+    /* 1.308.4: the letters sit one above the next, small, so the column
+       stays narrow and a short title's row does not grow taller. */
+    var full = { C: 'Confidentiality', I: 'Integrity', A: 'Availability' };
+    return '<span class="cia-stack" role="img" aria-label="' + esc(v.map(function (x) { return full[x] || x; }).join(', ')) + '" title="' + esc(v.map(function (x) { return full[x] || x; }).join(', ')) + '">' + v.map(function (x) { return '<span class="cia-l" aria-hidden="true">' + esc(x) + '</span>'; }).join('') + '</span>';
   }
 
   /* The risk scenario (ISO/IEC 27005:2022): what is at stake, from what,

@@ -69,7 +69,7 @@ async function addAction(robot, page, title) {
   await page.evaluate(() => { window.App.go('actions'); });
   await page.waitForSelector('#actRows tr[data-id]');
   const before = ids(robot, 'Actions');
-  await page.click('button[data-action="App.toggleAddAction"]');
+  await page.click('#v-actions button[data-action="App.toggleAddAction"]:visible');
   await page.fill('#naTitle', title);
   await page.fill('#naOwner', 'Sam Okafor');
   await page.fill('#naDue', '2027-03-01');
@@ -172,7 +172,10 @@ describe('two deletes at the same moment', { skip: skipReason || false }, () => 
     const [top, second] = [sorted[sorted.length - 1], sorted[sorted.length - 2]];
     await a.evaluate(([f, x]) => { window.App[f](x); }, ['deleteAction', top]);
     await b.evaluate(([f, x]) => { window.App[f](x); }, ['deleteAction', second]);
-    await a.locator('#modalBox.open').waitFor(); await b.locator('#modalBox.open').waitFor();
+    /* Wait for each window's own confirm box (its title names the action), not just any open
+       box: a slow window can still be showing something else when the other is ready. */
+    await a.locator('#modalBox.open h3', { hasText: 'Delete ' + top + '?' }).waitFor();
+    await b.locator('#modalBox.open h3', { hasText: 'Delete ' + second + '?' }).waitFor();
     await Promise.all([
       a.locator('#modalBox .m-btns .btn:not(.ghost)', { hasText: 'Delete' }).click(),
       b.locator('#modalBox .m-btns .btn:not(.ghost)', { hasText: 'Delete' }).click()
@@ -222,7 +225,7 @@ describe('the demo keeps the same rule', { skip: skipReason || false }, () => {
     const top = highest((await state()).actions.map((x) => x.id));
     await confirmDelete(page, 'deleteAction', top);
     await page.waitForFunction((id) => !JSON.parse(localStorage.getItem('checkpoint-demo-v8')).actions.some((a) => a.id === id), top);
-    await page.click('button[data-action="App.toggleAddAction"]');
+    await page.click('#v-actions button[data-action="App.toggleAddAction"]:visible');
     await page.fill('#naTitle', 'Added in the demo after a delete');
     await page.fill('#naOwner', 'Zed'); await page.fill('#naDue', '2027-02-01');
     await page.click('#addActionPanel button[data-action="App.addManualAction"]');
