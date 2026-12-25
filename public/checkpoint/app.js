@@ -5240,13 +5240,13 @@ function showModal(opts) {
               { value: String(critExec), label: 'High/critical risks open' }
             ]) },
             { figure: 2, title: 'Readiness — ' + fwLabel, caption: pctExec + '% of applicable controls implemented.', svg: RC.donut(controlStatusCounts(fwControls)) },
-            { figure: 3, title: 'Posture score trend', caption: lastSc ? ('Latest scan: ' + lastSc.score + '/100.') : 'No posture scans recorded yet.', svg: RC.trend(scanTrendData(), REPORT_TARGET_SCORE) },
-            { figure: 4, title: 'Top-risk heatmap', caption: critExec + ' risk(s) currently score High or Critical residual.', svg: RC.riskHeatmap(openResidualPairs()) }
+            { figure: 3, title: 'Posture score trend', caption: (lastSc ? ('Latest scan: ' + lastSc.score + '/100.') : 'No posture scans recorded yet.') + (entitledExec.length > 1 ? ' Covers all frameworks.' : ''), svg: RC.trend(scanTrendData(), REPORT_TARGET_SCORE) },
+            { figure: 4, title: 'Top-risk heatmap', caption: critExec + ' risk(s) currently score High or Critical residual' + (entitledExec.length > 1 ? ', across all frameworks' : '') + '.', svg: RC.riskHeatmap(openResidualPairs()) }
           ]
         },
         sections: [
           { heading: 'Next milestone', html: '<p class="rpt-intro" style="font-size:15px">' + esc(nextPhase) + '</p>', pageBreak: true },
-          { heading: 'Top risks', html: topRisks3.length ? ('<table class="rpt-table"><thead><tr><th>Risk</th><th>Residual</th><th>Owner</th></tr></thead><tbody>' +
+          { heading: 'Top risks' + (entitledExec.length > 1 ? ' (all frameworks)' : ''), html: topRisks3.length ? ('<table class="rpt-table"><thead><tr><th>Risk</th><th>Residual</th><th>Owner</th></tr></thead><tbody>' +
             topRisks3.map(function (r) { var q = residual(r); return '<tr><td>' + esc(r.title) + '</td><td><b>' + band(q.L * q.I) + '</b></td><td>' + esc(r.owner) + '</td></tr>'; }).join('') + '</tbody></table>') : '<p class="rpt-intro">No open risks.</p>', pageBreak: false },
           { heading: 'Frameworks in scope', html: '<p class="rpt-intro">' + entitledExec.map(fwName).join(', ') + '</p>', pageBreak: false }
         ]
@@ -9421,8 +9421,7 @@ function showModal(opts) {
     var entitled = entitledFrameworks();
     if (!entitled.length) { card.style.display = 'none'; return; }
     card.style.display = '';
-    if (!window._fpFw || entitled.indexOf(window._fpFw) === -1) window._fpFw = entitled.indexOf('iso27001') > -1 ? 'iso27001' : entitled[0];
-    var activeFw = window._fpFw;
+    var activeFw = boardFw();
 
     var tabsEl = document.getElementById('fpTabs');
     if (tabsEl) {
@@ -9479,9 +9478,9 @@ function showModal(opts) {
     return Object.keys(latest).map(function (id) { return latest[id]; });
   }
 
-  function certificationJourneyData() {
+  function certificationJourneyData(forFw) {
     var entitled = entitledFrameworks();
-    var primaryFw = entitled.indexOf('iso27001') > -1 ? 'iso27001' : entitled[0];
+    var primaryFw = forFw && entitled.indexOf(forFw) > -1 ? forFw : (entitled.indexOf('iso27001') > -1 ? 'iso27001' : entitled[0]);
     if (!primaryFw) return null;
     var pApp = frameworkAppRows(primaryFw);
     var pImpl = pApp.filter(function (c) { return c.st === 'Implemented'; });
@@ -9495,7 +9494,11 @@ function showModal(opts) {
     var gapAnalysisDate = firstRiskEntry ? String(firstRiskEntry.entryDateTime || '').slice(0, 10) : null;
 
     var plannedAudits = (S.audits || []).filter(function (a) { return a.status === 'Planned'; }).sort(function (a, b) { return (a.planned || '').localeCompare(b.planned || ''); });
-    var nextAudit = plannedAudits.filter(function (a) { return a.fw === primaryFw; })[0] || plannedAudits[0];
+    /* Asked for a framework (the Board deck), show only that framework's
+       audit, or one that covers them all; never another framework's. */
+    var nextAudit = forFw && entitled.length > 1
+      ? window.CheckpointLib.nextPlannedAudit(plannedAudits, primaryFw, true)
+      : (plannedAudits.filter(function (a) { return a.fw === primaryFw; })[0] || plannedAudits[0]);
     var nextInternalAuditDate = nextAudit ? nextAudit.planned : null;
 
     var externalAuditItem = (S.calendar || []).filter(function (c) { return window.CheckpointLib.calendarItemLive(c) && /audit/i.test(c.category || ''); })
@@ -9529,7 +9532,7 @@ function showModal(opts) {
     if (!on) return;
     var svgWrap = document.getElementById('journeySvgWrap');
     var noteEl = document.getElementById('journeyNote');
-    var data = certificationJourneyData();
+    var data = certificationJourneyData(boardFw());
     if (!data) {
       if (svgWrap) svgWrap.innerHTML = '';
       if (noteEl) noteEl.textContent = 'Enable a framework to see its certification journey.';
@@ -20050,8 +20053,7 @@ function showModal(opts) {
   }
 
   function boardroomSlideFingerprint() {
-    var entitled = entitledFrameworks();
-    var primaryFw = entitled.indexOf('iso27001') > -1 ? 'iso27001' : entitled[0];
+    var primaryFw = boardFw();
     var clientLabel = clientDisplayLabel('This tenant');
     if (!primaryFw) return '<h2>' + esc(clientLabel) + '</h2><p class="bd-sub">Enable a framework to see readiness.</p>';
     var data = window.CheckpointLib.fingerprintFromRows(fingerprintRowsFor(primaryFw));
@@ -20067,11 +20069,12 @@ function showModal(opts) {
     var numHtml = last
       ? '<div class="bd-num" data-count="' + last.score + '">' + last.score + '<small>/100</small></div>'
       : '<div class="bd-num">—</div>';
-    return '<h2>Posture score trend</h2>' + numHtml + '<div class="bd-chart" style="max-width:820px">' + svg + '</div>';
+    return '<h2>Posture score trend' + bdShared() + '</h2>' + numHtml + '<div class="bd-chart" style="max-width:820px">' + svg + '</div>';
   }
 
+  function bdShared() { return entitledFrameworks().length > 1 ? BOARD_SHARED : ''; }
   function boardroomSlideJourney() {
-    var data = certificationJourneyData();
+    var data = certificationJourneyData(boardFw());
     if (!data) return '<h2>Certification journey</h2><p class="bd-sub">Enable a framework to see its certification journey.</p>';
     var svg = window.ReportEngine.charts.journey(data.milestones, { interactive: true, palette: 'app' });
     var p = data.projection;
@@ -20086,7 +20089,7 @@ function showModal(opts) {
   function boardroomSlideRisks() {
     var openRisks = S.risks.filter(function (r) { return r.status !== 'Closed'; });
     var top3 = openRisks.slice().sort(function (a, b) { var qa = residual(a), qb = residual(b); return (qb.L * qb.I) - (qa.L * qa.I); }).slice(0, 3);
-    if (!top3.length) return '<h2>Top risks</h2><p class="bd-sub">No open risks.</p>';
+    if (!top3.length) return '<h2>Top risks' + bdShared() + '</h2><p class="bd-sub">No open risks.</p>';
     var riskInputs = top3.map(function (r) { var q = residual(r); return { id: r.id, L: q.L, I: q.I }; });
     var layout = window.CheckpointLib.riskBubbleLayout(riskInputs, { size: 340 });
     var byId = {};
@@ -20097,25 +20100,23 @@ function showModal(opts) {
       var q = residual(r), rb = band(q.L * q.I);
       return '<div class="d-kv"><span>' + esc(r.title) + '</span><b><span class="chip sev-' + rb + '">' + rb + '</span></b></div>';
     }).join('');
-    return '<h2>Top risks</h2><div class="bd-chart" style="max-width:360px">' + svg + '</div><div class="bd-sub" style="text-align:left">' + list + '</div>';
+    return '<h2>Top risks' + bdShared() + '</h2><div class="bd-chart" style="max-width:360px">' + svg + '</div><div class="bd-sub" style="text-align:left">' + list + '</div>';
   }
 
   function boardroomSlideActions() {
     var throughput = actionThroughputByMonth();
     var svg = window.ReportEngine.charts.stackedBars(throughput, onScreen(THROUGHPUT_LEGEND), { palette: 'app' });
     var od = S.actions.filter(overdue).length;
-    return '<h2>Action throughput</h2><div class="bd-chart" style="max-width:820px">' + svg + '</div>' +
+    return '<h2>Action throughput' + bdShared() + '</h2><div class="bd-chart" style="max-width:820px">' + svg + '</div>' +
       '<div class="bd-num" data-count="' + od + '" style="font-size:6vw;color:' + (od ? 'var(--fail)' : 'var(--gold-light)') + '">' + od + '<small> overdue action' + (od === 1 ? '' : 's') + '</small></div>';
   }
 
   function boardroomSlideMilestones() {
-    var nextAudit = (S.audits || []).filter(function (a) { return a.status === 'Planned'; }).sort(function (a, b) { return (a.planned || '').localeCompare(b.planned || ''); })[0];
-    var lastReview = (S.reviews || [])[S.reviews.length - 1];
-    var upcomingCal = (S.calendar || []).filter(function (c) { return window.CheckpointLib.calendarItemLive(c); }).sort(function (a, b) { return (a.nextDue || '').localeCompare(b.nextDue || ''); })[0];
+    var m = boardModel(boardFw()), nextAudit = m.nextAudit, lastReview = m.lastReview, upcomingCal = m.upcomingCal, sh = m.multi ? BOARD_SHARED : '';
     var rows = [
       ['Next internal audit', nextAudit ? fmtDate(nextAudit.planned) + ' — ' + esc(nextAudit.scope) : 'None scheduled'],
-      ['Next management review', lastReview && lastReview.nextDue ? fmtDate(lastReview.nextDue) : 'Not set'],
-      ['Next ISMS activity', upcomingCal ? fmtDate(upcomingCal.nextDue) + ' — ' + esc(upcomingCal.title) : 'None scheduled']
+      ['Next management review' + sh, lastReview && lastReview.nextDue ? fmtDate(lastReview.nextDue) : 'Not set'],
+      ['Next ISMS activity' + sh, upcomingCal ? fmtDate(upcomingCal.nextDue) + ' — ' + esc(upcomingCal.title) : 'None scheduled']
     ];
     return '<h2>Upcoming milestones</h2><div class="bd-sub" style="text-align:left;max-width:52ch">' +
       rows.map(function (r) { return '<div class="d-kv"><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>';
@@ -20946,47 +20947,91 @@ function showModal(opts) {
     return act;
   }
 
+  /* Board view: the one framework it speaks for. It follows the same
+     tenant-wide active framework the Statement of Applicability and the
+     reports use (window._soaFw), so picking ISO 42001 anywhere carries
+     here. A single-framework client never sees a switcher and gets the
+     same figures as before. */
+  function boardFw() {
+    var entitled = entitledFrameworks();
+    if (!entitled.length) return null;
+    if (window._soaFw && entitled.indexOf(window._soaFw) > -1) return window._soaFw;
+    return entitled.indexOf('iso27001') > -1 ? 'iso27001' : entitled[0];
+  }
+  /* Everything the Board view, the status email and the Boardroom deck
+     say, worked out once so the three can never disagree. Posture score,
+     risks, actions, management reviews and the compliance calendar belong
+     to the whole organisation, not to one framework, so they are the same
+     whichever framework is picked and are labelled "all frameworks" when
+     the client holds more than one. Readiness, the roadmap and the next
+     internal audit follow the framework. */
+  function boardModel(fw) {
+    var multi = entitledFrameworks().length > 1;
+    var app = fw ? frameworkAppRows(fw) : [];
+    var impl = app.filter(function (c) { return c.st === 'Implemented'; });
+    var evidenced = impl.filter(function (c) { return c.verified || c.evidenceUrl; }).length;
+    var reviews = S.reviews || [];
+    return {
+      fw: fw, multi: multi,
+      last: S.scans[S.scans.length - 1], prevScan: S.scans[S.scans.length - 2],
+      readyPct: window.CheckpointLib.readinessPct(app),
+      evidencedPct: app.length ? Math.round(evidenced / app.length * 100) : 0,
+      crit: S.risks.filter(function (r) { if (r.status === 'Closed') return false; var q = residual(r); return band(q.L * q.I) === 'Critical' || band(q.L * q.I) === 'High'; }).length,
+      od: S.actions.filter(overdue).length,
+      topRisks: S.risks.filter(function (r) { return r.status !== 'Closed'; }).slice()
+        .sort(function (a, b) { var qa = residual(a), qb = residual(b); return (qb.L * qb.I) - (qa.L * qa.I); }).slice(0, 3),
+      nextAudit: window.CheckpointLib.nextPlannedAudit(S.audits, fw, multi) || undefined,
+      lastReview: reviews[reviews.length - 1],
+      upcomingCal: (S.calendar || []).filter(function (c) { return window.CheckpointLib.calendarItemLive(c); }).sort(function (a, b) { return (a.nextDue || '').localeCompare(b.nextDue || ''); })[0]
+    };
+  }
+  var BOARD_SHARED = ' (all frameworks)';
+
   function renderBoard() {
     var heroEl = document.getElementById('boardHero');
     if (!heroEl) return;
-    var last = S.scans[S.scans.length - 1];
-    var prevScan = S.scans[S.scans.length - 2];
-    var entitled = entitledFrameworks();
-    var primaryFw = entitled.indexOf('iso27001') > -1 ? 'iso27001' : entitled[0];
-    var pApp = primaryFw ? frameworkAppRows(primaryFw) : [];
-    var implCount = pApp.filter(function (c) { return c.st === 'Implemented'; }).length;
-    var readyPct = window.CheckpointLib.readinessPct(pApp);
-    var crit = S.risks.filter(function (r) { if (r.status === 'Closed') return false; var q = residual(r); return band(q.L * q.I) === 'Critical' || band(q.L * q.I) === 'High'; }).length;
-    var od = S.actions.filter(overdue).length;
+    var primaryFw = boardFw();
+    var m = boardModel(primaryFw);
+    var last = m.last, prevScan = m.prevScan, readyPct = m.readyPct, crit = m.crit, od = m.od;
     var scoreTrend = last && prevScan ? trendBadge(last.score, prevScan.score, true) : '';
+    var shared = m.multi ? '<small class="board-shared">All frameworks</small>' : '';
+
+    var tabsEl = document.getElementById('boardFwTabs');
+    if (tabsEl) {
+      var entitled = entitledFrameworks();
+      tabsEl.hidden = !m.multi;
+      tabsEl.innerHTML = m.multi ? entitled.map(function (fw) {
+        return '<button class="f-pill' + (fw === primaryFw ? ' on' : '') + '" aria-pressed="' + (fw === primaryFw ? 'true' : 'false') + '" data-action="App.setBoardFw" data-id="' + esc(fw) + '">' + esc(fwName(fw)) + '</button>';
+      }).join('') : '';
+    }
 
     heroEl.innerHTML =
-      '<div class="card board-tile" data-action="App.go" data-id="scan"><b' + (last ? ' data-count="' + last.score + '"' : '') + '>' + (last ? last.score : '—') + '<small>/100</small> ' + scoreTrend + '</b><span>Posture score</span></div>' +
+      '<div class="card board-tile" data-action="App.go" data-id="scan"><b' + (last ? ' data-count="' + last.score + '"' : '') + '>' + (last ? last.score : '—') + '<small>/100</small> ' + scoreTrend + '</b><span>Posture score</span>' + shared + '</div>' +
       (primaryFw ? '<div class="card board-tile" data-action="App.goSoaFw" data-id="' + primaryFw + '">' : '<div class="card board-tile">') + '<b data-count="' + readyPct + '">' + readyPct + '<small>%</small></b><span>' + (primaryFw ? esc(fwName(primaryFw)) : 'No framework') + ' readiness</span></div>' +
-      '<div class="card board-tile" data-action="App.goRisksSeverity" data-id="HighCritical"><b data-count="' + crit + '" style="color:' + (crit ? 'var(--fail)' : 'var(--gold-light)') + '">' + crit + '</b><span>High / critical risks</span></div>' +
-      '<div class="card board-tile" data-action="App.goActionsFilter" data-id="Overdue"><b data-count="' + od + '" style="color:' + (od ? 'var(--fail)' : 'var(--gold-light)') + '">' + od + '</b><span>Overdue actions</span></div>';
+      '<div class="card board-tile" data-action="App.goRisksSeverity" data-id="HighCritical"><b data-count="' + crit + '" style="color:' + (crit ? 'var(--fail)' : 'var(--gold-light)') + '">' + crit + '</b><span>High / critical risks</span>' + shared + '</div>' +
+      '<div class="card board-tile" data-action="App.goActionsFilter" data-id="Overdue"><b data-count="' + od + '" style="color:' + (od ? 'var(--fail)' : 'var(--gold-light)') + '">' + od + '</b><span>Overdue actions</span>' + shared + '</div>';
     runCountUps(heroEl);
 
     var roadmapEl = document.getElementById('boardRoadmap');
+    var roadHead = document.getElementById('boardRoadmapHead');
+    if (roadHead) roadHead.textContent = 'Certification roadmap' + (m.multi && primaryFw ? ' — ' + fwName(primaryFw) : '');
     if (roadmapEl) {
       if (!primaryFw) {
         roadmapEl.innerHTML = '<p style="color:var(--paper-faint);font-size:var(--fs-2)">Enable a framework to see its certification roadmap.</p>';
       } else {
-        var evidencedCount = pApp.filter(function (c) { return c.st === 'Implemented' && (c.verified || c.evidenceUrl); }).length;
-        var evidencedPct = pApp.length ? Math.round(evidencedCount / pApp.length * 100) : 0;
-        var certifyPct = (readyPct === 100 && evidencedPct === 100) ? 100 : 0;
-        var phases = [{ name: 'Assess', pct: 100 }, { name: 'Implement', pct: readyPct }, { name: 'Evidence', pct: evidencedPct }, { name: 'Certify', pct: certifyPct }];
+        var certifyPct = (readyPct === 100 && m.evidencedPct === 100) ? 100 : 0;
+        var phases = [{ name: 'Assess', pct: 100 }, { name: 'Implement', pct: readyPct }, { name: 'Evidence', pct: m.evidencedPct }, { name: 'Certify', pct: certifyPct }];
         roadmapEl.innerHTML = '<div class="roadmap-track">' + phases.map(function (p, i) {
           return '<div class="roadmap-phase' + (p.pct === 100 ? ' done' : p.pct > 0 ? ' active' : '') + '"><div class="roadmap-fill" style="width:' + p.pct + '%"></div><span>' + (i + 1) + '. ' + p.name + '</span><b>' + p.pct + '%</b></div>';
         }).join('') + '</div>';
       }
     }
 
+    var risksHead = document.getElementById('boardRisksHead');
+    if (risksHead) risksHead.textContent = 'Top risks' + (m.multi ? BOARD_SHARED : '');
     var risksEl = document.getElementById('boardRisks');
     if (risksEl) {
-      var topRisks = S.risks.filter(function (r) { return r.status !== 'Closed'; }).slice()
-        .sort(function (a, b) { var qa = residual(a), qb = residual(b); return (qb.L * qb.I) - (qa.L * qa.I); }).slice(0, 3);
-      risksEl.innerHTML = topRisks.length ? topRisks.map(function (r) {
+      risksEl.innerHTML = m.topRisks.length ? m.topRisks.map(function (r) {
         var q = residual(r), rb = band(q.L * q.I);
         return '<div class="d-kv clickable" data-action="App.openRisk" data-id="' + r.id + '"><span>' + esc(r.title) + '</span><b><span class="chip sev-' + rb + '">' + rb + '</span></b></div>';
       }).join('') : '<p style="color:var(--paper-faint);font-size:var(--fs-2)">No open risks.</p>';
@@ -20994,14 +21039,11 @@ function showModal(opts) {
 
     var msEl = document.getElementById('boardMilestones');
     if (msEl) {
-      var today = window.CheckpointLib.todayStr();
-      var nextAudit = (S.audits || []).filter(function (a) { return a.status === 'Planned'; }).sort(function (a, b) { return (a.planned || '').localeCompare(b.planned || ''); })[0];
-      var lastReview = (S.reviews || [])[S.reviews.length - 1];
-      var upcomingCal = (S.calendar || []).filter(function (c) { return window.CheckpointLib.calendarItemLive(c); }).sort(function (a, b) { return (a.nextDue || '').localeCompare(b.nextDue || ''); })[0];
+      var sh = m.multi ? BOARD_SHARED : '';
       msEl.innerHTML =
-        '<div class="d-kv clickable" data-action="App.go" data-id="audits"><span>Next internal audit</span><b>' + (nextAudit ? fmtDate(nextAudit.planned) + ' — ' + esc(nextAudit.scope) : 'None scheduled') + '</b></div>' +
-        '<div class="d-kv clickable" data-action="App.go" data-id="reviews"><span>Next management review</span><b>' + (lastReview && lastReview.nextDue ? fmtDate(lastReview.nextDue) : 'Not set') + '</b></div>' +
-        '<div class="d-kv clickable" data-action="App.go" data-id="calendar"><span>Next ISMS activity</span><b>' + (upcomingCal ? fmtDate(upcomingCal.nextDue) + ' — ' + esc(upcomingCal.title) : 'None scheduled') + '</b></div>';
+        '<div class="d-kv clickable" data-action="App.go" data-id="audits"><span>Next internal audit</span><b>' + (m.nextAudit ? fmtDate(m.nextAudit.planned) + ' — ' + esc(m.nextAudit.scope) : 'None scheduled') + '</b></div>' +
+        '<div class="d-kv clickable" data-action="App.go" data-id="reviews"><span>Next management review' + sh + '</span><b>' + (m.lastReview && m.lastReview.nextDue ? fmtDate(m.lastReview.nextDue) : 'Not set') + '</b></div>' +
+        '<div class="d-kv clickable" data-action="App.go" data-id="calendar"><span>Next ISMS activity' + sh + '</span><b>' + (m.upcomingCal ? fmtDate(m.upcomingCal.nextDue) + ' — ' + esc(m.upcomingCal.title) : 'None scheduled') + '</b></div>';
     }
   }
 
@@ -24740,7 +24782,24 @@ function showModal(opts) {
       if (tiles && tiles.contains(document.activeElement)) { var card = document.getElementById('scanChecksCard'); if (card && card.scrollIntoView) card.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' }); }
     },
 
-    setFingerprintFw: function (fw) { window._fpFw = fw; renderComplianceFingerprint(); },
+    /* The Dashboard's framework tabs set the same tenant-wide active
+       framework as the Board view and the SoA, and the journey card under
+       them follows it, so one page never shows two frameworks. */
+    setFingerprintFw: function (fw) {
+      if (!S.entitlements || !S.entitlements[fw]) return;
+      window._soaFw = fw; window._soaCat = 'All'; window._soaFocus = '';
+      renderComplianceFingerprint(); renderCertificationJourney();
+    },
+    /* Board view switcher. Same tenant-wide active framework as the SoA
+       and the reports (window._soaFw), so the Board view, the status
+       email, the Boardroom deck and the Executive summary all speak for
+       the same framework. */
+    setBoardFw: function (fw) {
+      if (!S.entitlements || !S.entitlements[fw]) return;
+      window._soaFw = fw; window._soaCat = 'All'; window._soaFocus = '';
+      renderBoard();
+      if (window._bd && window._bd.active) boardroomBuildSlide(window._bd.index);
+    },
 
     setRiskView: function (v) { window._riskView = v; renderRiskLandscapeCard(); },
     clearFeedWeekFilter: function () { window._feedWeekFilter = null; renderActivityFeed(); },
@@ -30182,19 +30241,10 @@ function showModal(opts) {
       var to = toVals.to;
       busy(true);
       try {
-        var last = S.scans[S.scans.length - 1];
-        var entitled = entitledFrameworks();
-        var primaryFw = entitled.indexOf('iso27001') > -1 ? 'iso27001' : entitled[0];
-        var pApp = primaryFw ? frameworkAppRows(primaryFw) : [];
-        var implCount = pApp.filter(function (c) { return c.st === 'Implemented'; }).length;
-        var readyPct = window.CheckpointLib.readinessPct(pApp);
-        var crit = S.risks.filter(function (r) { if (r.status === 'Closed') return false; var q = residual(r); return band(q.L * q.I) === 'Critical' || band(q.L * q.I) === 'High'; }).length;
-        var od = S.actions.filter(overdue).length;
-        var topRisks = S.risks.filter(function (r) { return r.status !== 'Closed'; }).slice()
-          .sort(function (a, b) { var qa = residual(a), qb = residual(b); return (qb.L * qb.I) - (qa.L * qa.I); }).slice(0, 3);
-        var nextAudit = (S.audits || []).filter(function (a) { return a.status === 'Planned'; }).sort(function (a, b) { return (a.planned || '').localeCompare(b.planned || ''); })[0];
-        var lastReview = (S.reviews || [])[S.reviews.length - 1];
-        var upcomingCal = (S.calendar || []).filter(function (c) { return window.CheckpointLib.calendarItemLive(c); }).sort(function (a, b) { return (a.nextDue || '').localeCompare(b.nextDue || ''); })[0];
+        var primaryFw = boardFw();
+        var m = boardModel(primaryFw);
+        var last = m.last, readyPct = m.readyPct, crit = m.crit, od = m.od, topRisks = m.topRisks, nextAudit = m.nextAudit, lastReview = m.lastReview, upcomingCal = m.upcomingCal;
+        var sh = m.multi ? BOARD_SHARED : '';
         var clientLabel = clientDisplayLabel();
         var today = new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -30202,16 +30252,16 @@ function showModal(opts) {
           '<h2 style="margin-bottom:4px">Checkpoint status update — ' + esc(clientLabel) + '</h2>' +
           '<p style="color:#666;font-size:12px;margin-top:0">' + today + '</p>' +
           '<table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px">' +
-          '<tr><td style="padding:8px;border:1px solid #ddd"><b>Posture score</b></td><td style="padding:8px;border:1px solid #ddd">' + (last ? last.score + '/100' : 'No scan yet') + '</td></tr>' +
+          '<tr><td style="padding:8px;border:1px solid #ddd"><b>Posture score' + sh + '</b></td><td style="padding:8px;border:1px solid #ddd">' + (last ? last.score + '/100' : 'No scan yet') + '</td></tr>' +
           '<tr><td style="padding:8px;border:1px solid #ddd"><b>' + (primaryFw ? esc(fwName(primaryFw)) : 'Framework') + ' readiness</b></td><td style="padding:8px;border:1px solid #ddd">' + readyPct + '%</td></tr>' +
-          '<tr><td style="padding:8px;border:1px solid #ddd"><b>High/critical risks</b></td><td style="padding:8px;border:1px solid #ddd">' + crit + '</td></tr>' +
-          '<tr><td style="padding:8px;border:1px solid #ddd"><b>Overdue actions</b></td><td style="padding:8px;border:1px solid #ddd">' + od + '</td></tr>' +
+          '<tr><td style="padding:8px;border:1px solid #ddd"><b>High/critical risks' + sh + '</b></td><td style="padding:8px;border:1px solid #ddd">' + crit + '</td></tr>' +
+          '<tr><td style="padding:8px;border:1px solid #ddd"><b>Overdue actions' + sh + '</b></td><td style="padding:8px;border:1px solid #ddd">' + od + '</td></tr>' +
           '</table>' +
-          '<h3 style="font-size:14px">Top risks</h3><ul style="font-size:13px">' + (topRisks.length ? topRisks.map(function (r) { var q = residual(r); return '<li>' + esc(r.title) + ' — <b>' + band(q.L * q.I) + '</b></li>'; }).join('') : '<li>No open risks</li>') + '</ul>' +
+          '<h3 style="font-size:14px">Top risks' + sh + '</h3><ul style="font-size:13px">' + (topRisks.length ? topRisks.map(function (r) { var q = residual(r); return '<li>' + esc(r.title) + ' — <b>' + band(q.L * q.I) + '</b></li>'; }).join('') : '<li>No open risks</li>') + '</ul>' +
           '<h3 style="font-size:14px">Upcoming milestones</h3><ul style="font-size:13px">' +
           '<li>Next internal audit: ' + (nextAudit ? fmtDate(nextAudit.planned) + ' — ' + esc(nextAudit.scope) : 'None scheduled') + '</li>' +
-          '<li>Next management review: ' + (lastReview && lastReview.nextDue ? fmtDate(lastReview.nextDue) : 'Not set') + '</li>' +
-          '<li>Next ISMS activity: ' + (upcomingCal ? fmtDate(upcomingCal.nextDue) + ' — ' + esc(upcomingCal.title) : 'None scheduled') + '</li>' +
+          '<li>Next management review' + sh + ': ' + (lastReview && lastReview.nextDue ? fmtDate(lastReview.nextDue) : 'Not set') + '</li>' +
+          '<li>Next ISMS activity' + sh + ': ' + (upcomingCal ? fmtDate(upcomingCal.nextDue) + ' — ' + esc(upcomingCal.title) : 'None scheduled') + '</li>' +
           '</ul>' +
           '<p style="color:#999;font-size:11px;margin-top:24px">Sent from Checkpoint by Compliance365.</p>' +
           '</div>';

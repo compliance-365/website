@@ -616,11 +616,12 @@
     <!-- BOARD VIEW -->
     <section class="view" id="v-board">
       <div class="vhead"><div class="rule"></div><h1>Board view</h1><p>A live, presentation-ready summary — pull this up instead of screen-sharing the full console. Nothing here is editable; it always reflects the current data.</p></div>
+      <div class="filters" id="boardFwTabs" role="group" aria-label="Choose a framework" hidden></div>
       <div style="margin-bottom:14px;display:flex;gap:10px"><button class="btn sm" data-action="App.emailStatusUpdate">Email status update</button><button class="btn ghost sm" data-action="App.enterBoardroom">Present</button></div>
       <div class="grid board-hero" id="boardHero"></div>
-      <div class="card" style="margin-top:16px"><h3>Certification roadmap</h3><div id="boardRoadmap"></div></div>
+      <div class="card" style="margin-top:16px"><h3 id="boardRoadmapHead">Certification roadmap</h3><div id="boardRoadmap"></div></div>
       <div class="grid dash-2" style="margin-top:16px">
-        <div class="card"><h3>Top risks</h3><div id="boardRisks"></div></div>
+        <div class="card"><h3 id="boardRisksHead">Top risks</h3><div id="boardRisks"></div></div>
         <div class="card"><h3>Upcoming milestones</h3><div id="boardMilestones"></div></div>
       </div>
     </section>

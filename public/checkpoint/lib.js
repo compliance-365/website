@@ -3157,6 +3157,16 @@
      Closed and Retired are not, so they drop out of everything that
      counts what is due. */
   var CALENDAR_STATUSES = [{ value: 'Active', label: 'Active' }, { value: 'Done', label: 'Completed' }, { value: 'Closed', label: 'Closed' }, { value: 'Retired', label: 'Retired (no longer done)' }];
+  /* The next planned internal audit for a framework. A client that holds
+     one framework gets the earliest planned audit, as always. One that
+     holds several gets the earliest audit for that framework or one that
+     covers them all (no framework recorded), never another framework's
+     audit under this framework's name. */
+  function nextPlannedAudit(audits, fw, multi) {
+    return (audits || []).filter(function (a) {
+      return a.status === 'Planned' && (!multi || !a.fw || a.fw === fw);
+    }).sort(function (a, b) { return (a.planned || '').localeCompare(b.planned || ''); })[0] || null;
+  }
   function calendarItemLive(c) {
     return !!c && ['Done', 'Closed', 'Retired', 'Inactive'].indexOf(c.status) === -1;
   }
@@ -21510,6 +21520,7 @@
     refIdRaceLost: refIdRaceLost,
     normFieldValue: normFieldValue, fieldConflicts: fieldConflicts, UNLOGGED_FIELDS: UNLOGGED_FIELDS, unloggedFieldChanges: unloggedFieldChanges, actionsCreatedText: actionsCreatedText, actionsPartialText: actionsPartialText,
     scanEvidenceGroups: scanEvidenceGroups, suggestionBasis: suggestionBasis,
-    parseMapRefs: parseMapRefs, crossMappedControls: crossMappedControls
+    parseMapRefs: parseMapRefs, crossMappedControls: crossMappedControls,
+    nextPlannedAudit: nextPlannedAudit
   };
 });
