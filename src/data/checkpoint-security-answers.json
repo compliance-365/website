@@ -37,6 +37,13 @@
       "control": "Only when the visitor presses Send"
     },
     {
+      "what": "Large file upload to your SharePoint",
+      "when": "Only when a backup or briefing file is over about 4 MB and is saved to your own Documents library",
+      "sends": "The file itself, in pieces, to the upload address your own Microsoft 365 gives the app for that one file. Nothing goes to Compliance365.",
+      "to": "Your own SharePoint (your organisation's sharepoint.com address, upload path only)",
+      "control": "Fixed in the app: the page may reach only the SharePoint upload path, not SharePoint pages or other sites"
+    },
+    {
       "what": "Email security check",
       "when": "During a posture scan",
       "sends": "The names of your verified email domains (never onmicrosoft.com), to look up their public SPF, DMARC and DKIM records. The same records any mail server on the internet reads.",

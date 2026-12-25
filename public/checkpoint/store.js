@@ -984,6 +984,14 @@ window.THRESHOLD_DEFS = [
      Essential Eight's two-week patching window (see E8.2/E8.6 below),
      and the rest step out from there. */
   { key: 'remediationDaysCritical', label: 'Remediation window — Critical (days)', desc: 'Default due date for a newly-raised Critical action, counted from the day it is raised. Every date stays editable; this is the starting point. The Risk Management Framework and the Vulnerability & Patch Management Policy state this window, so regenerate them after changing it.', def: '7' },
+  /* Supplier review intervals (1.308.3), in months, by criticality.
+     ISO 27001 A.5.22 wants suppliers monitored and reviewed but names no
+     interval, so the organisation sets its own. These were fixed in code
+     at 12, 12, 24 and 36. */
+  { key: 'supplierReviewMonthsCritical', label: 'Supplier review interval — Critical (months)', desc: 'How often a Critical supplier is reviewed. The next review date for a supplier is worked out from its last review using this interval. A certificate expiring sooner brings the date forward.', def: '12' },
+  { key: 'supplierReviewMonthsHigh', label: 'Supplier review interval — High (months)', desc: 'How often a High criticality supplier is reviewed.', def: '12' },
+  { key: 'supplierReviewMonthsMedium', label: 'Supplier review interval — Medium (months)', desc: 'How often a Medium criticality supplier is reviewed.', def: '24' },
+  { key: 'supplierReviewMonthsLow', label: 'Supplier review interval — Low (months)', desc: 'How often a Low criticality supplier is reviewed.', def: '36' },
   { key: 'remediationDaysHigh', label: 'Remediation window — High (days)', desc: 'Default due date for a newly-raised High action. The 14-day default matches ASD Essential Eight\'s two-week patching window.', def: '14' },
   { key: 'remediationDaysMedium', label: 'Remediation window — Medium (days)', desc: 'Default due date for a newly-raised Medium action. Also the fallback for an action whose priority is missing or unrecognised — an unclassified action should not silently become the most urgent thing in the register.', def: '30' },
   { key: 'remediationDaysLow', label: 'Remediation window — Low (days)', desc: 'Default due date for a newly-raised Low action.', def: '60' },
@@ -2876,7 +2884,9 @@ window.SpStore = (function () {
       { name: 'AssessmentComplete', boolean: {} },
       { name: 'NotifiedRegulator', boolean: {} }, { name: 'NotifiedRegulatorDate', text: {} },
       { name: 'NotifiedIndividuals', boolean: {} }, { name: 'NotifiedIndividualsDate', text: {} },
-      { name: 'ClosedDate', text: {} }, { name: 'ContainedDate', text: {} }
+      { name: 'ClosedDate', text: {} }, { name: 'ContainedDate', text: {} },
+      // 1.308.3: the supplier (VEN-nnn) involved in the incident, if any.
+      { name: 'SupplierRef', text: {} }
     ],
     Audits: [
       { name: 'RefId', text: {} }, { name: 'Framework', text: {} }, { name: 'Scope', text: {} },
@@ -3042,7 +3052,9 @@ window.SpStore = (function () {
       // in the SOC 2 report ('Carved out' or 'Inclusive'), and the
       // complementary subservice organisation controls (CSOCs) relied on.
       { name: 'Subservice', text: {} }, { name: 'Csocs', text: { allowMultipleLines: true } },
-      { name: 'Apps', text: { allowMultipleLines: true } }
+      { name: 'Apps', text: { allowMultipleLines: true } },
+      // 1.308.3: JSON holding the exit plan and, once a supplier is ended, the end date, access, data and reason. Blank on every existing row.
+      { name: 'Exit', text: { allowMultipleLines: true } }
     ],
     /* AI Governance (ISO 42001) — only shown/populated while iso42001 is
        entitled (app.js gates the nav item, the register view, and the
@@ -3069,6 +3081,8 @@ window.SpStore = (function () {
       { name: 'RefId', text: {} }, { name: 'Campaign', text: {} },
       { name: 'DocName', text: {} }, { name: 'DocVersion', text: {} }, { name: 'DocUrl', text: {} },
       { name: 'UserUpn', text: {} }, { name: 'UserName', text: {} },
+      /* The person's Microsoft account ID when assigned, so a later change of sign-in name or alias cannot lose their record. */
+      { name: 'UserId', text: {} },
       { name: 'AssignedDate', text: {} }, { name: 'AcknowledgedDate', text: {} },
       { name: 'Status', text: {} }, { name: 'Note', text: { allowMultipleLines: true } }
     ],
@@ -3097,6 +3111,8 @@ window.SpStore = (function () {
       { name: 'RefId', text: {} }, { name: 'Campaign', text: {} },
       { name: 'CourseId', text: {} }, { name: 'CourseTitle', text: {} }, { name: 'CourseVersion', text: {} },
       { name: 'UserUpn', text: {} }, { name: 'UserName', text: {} },
+      /* The person's Microsoft account ID when assigned (see Attestations). */
+      { name: 'UserId', text: {} },
       { name: 'AssignedDate', text: {} }, { name: 'DueDate', text: {} }, { name: 'CompletedDate', text: {} },
       { name: 'Status', text: {} }, { name: 'Score', text: {} }, { name: 'Attempts', number: {} },
       { name: 'Source', text: {} }, { name: 'Note', text: { allowMultipleLines: true } },
@@ -3565,7 +3581,7 @@ window.SpStore = (function () {
        provisioned before either existed has a Vendors list missing
        them, same "Field not recognized" failure class as the others in
        this map. */
-    Vendors: ['CertExpiryDate', 'QuestionnaireAnswers', 'QuestionnaireReceivedDate', 'Tier', 'ContractInPlace', 'DpaInPlace', 'Apps', 'PublicListed', 'DataCategories', 'CalRef', 'Subservice', 'Csocs'],
+    Vendors: ['CertExpiryDate', 'QuestionnaireAnswers', 'QuestionnaireReceivedDate', 'Tier', 'ContractInPlace', 'DpaInPlace', 'Apps', 'PublicListed', 'DataCategories', 'CalRef', 'Subservice', 'Csocs', 'Exit'],
     /* Requirements added with the clause requirement checklists. */
     Clauses: ['Requirements'],
     /* Results added with in-app internal audits: each workpack line's
@@ -3576,9 +3592,11 @@ window.SpStore = (function () {
     /* Retirement: the disposal record (A.7.14). */
     Assets: ['Retirement', 'Scope'],
     /* Method and QuizLog: training formats and per-question effectiveness. */
-    Training: ['Method', 'QuizLog'],
+    Training: ['Method', 'QuizLog', 'UserId'],
+    /* UserId: the person's Microsoft account ID, written when assigned. */
+    Attestations: ['UserId'],
     /* ContainedDate: when the incident was first contained (A.5.26). */
-    Incidents: ['ContainedDate']
+    Incidents: ['ContainedDate', 'SupplierRef']
   };
   /* Every column in every list's DEFS, not just COLUMN_RECONCILE's
      subset. The subset kept missing columns (PublicListed on Vendors was
@@ -4154,7 +4172,7 @@ window.SpStore = (function () {
       AssessmentComplete: !!n.assessmentComplete,
       NotifiedRegulator: !!n.notifiedRegulator, NotifiedRegulatorDate: n.notifiedRegulatorDate || '',
       NotifiedIndividuals: !!n.notifiedIndividuals, NotifiedIndividualsDate: n.notifiedIndividualsDate || '',
-      ClosedDate: n.closedDate || '', ContainedDate: n.containedDate || ''
+      ClosedDate: n.closedDate || '', ContainedDate: n.containedDate || '', SupplierRef: n.supplierRef || ''
     };
   }
 
@@ -4354,7 +4372,7 @@ window.SpStore = (function () {
             assessmentComplete: !!f.AssessmentComplete,
             notifiedRegulator: !!f.NotifiedRegulator, notifiedRegulatorDate: f.NotifiedRegulatorDate || '',
             notifiedIndividuals: !!f.NotifiedIndividuals, notifiedIndividualsDate: f.NotifiedIndividualsDate || '',
-            closedDate: f.ClosedDate || '', containedDate: f.ContainedDate || ''
+            closedDate: f.ClosedDate || '', containedDate: f.ContainedDate || '', supplierRef: f.SupplierRef || ''
           };
         }).sort(function (a, b) { return (b.detected || '').localeCompare(a.detected || ''); }),
         reviews: revItems.map(function (i) {
@@ -4417,7 +4435,8 @@ window.SpStore = (function () {
             questionnaireAnswers: questionnaireAnswers, questionnaireReceivedDate: f.QuestionnaireReceivedDate || '',
             calRef: f.CalRef || '', publicListed: !!f.PublicListed, dataCategories: uncsv(f.DataCategories),
             certExpiryDate: f.CertExpiryDate || '', tier: parseTier(f.Tier),
-            contract: !!f.ContractInPlace, dpa: !!f.DpaInPlace, apps: uncsv(f.Apps), subservice: f.Subservice || '', csocs: f.Csocs || ''
+            contract: !!f.ContractInPlace, dpa: !!f.DpaInPlace, apps: uncsv(f.Apps), subservice: f.Subservice || '', csocs: f.Csocs || '',
+            exit: window.CheckpointLib.supplierExit(f.Exit)
           };
         }).sort(function (a, b) { return (a.id || '').localeCompare(b.id || ''); }),
         aiSystems: aiItems.map(function (i) {
@@ -4462,7 +4481,7 @@ window.SpStore = (function () {
           return {
             _sp: i.id, id: f.RefId, campaign: f.Campaign || '', courseId: f.CourseId || '',
             courseTitle: f.CourseTitle || '', courseVersion: f.CourseVersion || '',
-            upn: f.UserUpn || '', userName: f.UserName || '',
+            upn: f.UserUpn || '', userName: f.UserName || '', userId: f.UserId || '',
             assigned: f.AssignedDate || '', due: f.DueDate || '', completed: f.CompletedDate || '',
             status: f.Status || 'Assigned', score: f.Score || '', attempts: f.Attempts || 0,
             source: f.Source || 'campaign', note: f.Note || '', method: f.Method || '', quizLog: f.QuizLog || ''
@@ -4473,7 +4492,7 @@ window.SpStore = (function () {
           return {
             _sp: i.id, id: f.RefId, campaign: f.Campaign || '', docName: f.DocName || '',
             docVersion: f.DocVersion || '', docUrl: f.DocUrl || '',
-            upn: f.UserUpn || '', userName: f.UserName || '',
+            upn: f.UserUpn || '', userName: f.UserName || '', userId: f.UserId || '',
             assigned: f.AssignedDate || '', acknowledged: f.AcknowledgedDate || '',
             status: f.Status || 'Assigned', note: f.Note || ''
           };
@@ -4717,7 +4736,8 @@ window.SpStore = (function () {
         QuestionnaireAnswers: JSON.stringify(v.questionnaireAnswers || {}), QuestionnaireReceivedDate: v.questionnaireReceivedDate || '',
         CalRef: v.calRef || '', PublicListed: !!v.publicListed, DataCategories: csv(v.dataCategories),
         CertExpiryDate: v.certExpiryDate || '', Tier: v.tier ? JSON.stringify(v.tier) : '',
-        ContractInPlace: !!v.contract, DpaInPlace: !!v.dpa, Apps: csv(v.apps || []), Subservice: v.subservice || '', Csocs: v.csocs || ''
+        ContractInPlace: !!v.contract, DpaInPlace: !!v.dpa, Apps: csv(v.apps || []), Subservice: v.subservice || '', Csocs: v.csocs || '',
+        Exit: window.CheckpointLib.supplierExitJson(v.exit)
       });
       S.vendors.push(v);
     },
@@ -4731,7 +4751,8 @@ window.SpStore = (function () {
         QuestionnaireAnswers: JSON.stringify(v.questionnaireAnswers || {}), QuestionnaireReceivedDate: v.questionnaireReceivedDate || '',
         CalRef: v.calRef || '', PublicListed: !!v.publicListed, DataCategories: csv(v.dataCategories),
         CertExpiryDate: v.certExpiryDate || '', Tier: v.tier ? JSON.stringify(v.tier) : '',
-        ContractInPlace: !!v.contract, DpaInPlace: !!v.dpa, Apps: csv(v.apps || []), Subservice: v.subservice || '', Csocs: v.csocs || ''
+        ContractInPlace: !!v.contract, DpaInPlace: !!v.dpa, Apps: csv(v.apps || []), Subservice: v.subservice || '', Csocs: v.csocs || '',
+        Exit: window.CheckpointLib.supplierExitJson(v.exit)
       });
     },
     addAiSystem: async function (a) {
@@ -4987,7 +5008,7 @@ window.SpStore = (function () {
         a._sp = await addItem('Attestations', {
           Title: a.id, RefId: a.id, Campaign: a.campaign, DocName: a.docName,
           DocVersion: a.docVersion || '', DocUrl: a.docUrl || '',
-          UserUpn: a.upn, UserName: a.userName || '',
+          UserUpn: a.upn, UserName: a.userName || '', UserId: a.userId || '',
           AssignedDate: a.assigned, AcknowledgedDate: a.acknowledged || '',
           Status: a.status || 'Assigned', Note: a.note || ''
         });
@@ -5007,7 +5028,7 @@ window.SpStore = (function () {
         t._sp = await addItem('Training', {
           Title: t.id, RefId: t.id, Campaign: t.campaign,
           CourseId: t.courseId, CourseTitle: t.courseTitle, CourseVersion: t.courseVersion,
-          UserUpn: t.upn, UserName: t.userName || '',
+          UserUpn: t.upn, UserName: t.userName || '', UserId: t.userId || '',
           AssignedDate: t.assigned, DueDate: t.due || '', CompletedDate: t.completed || '',
           Status: t.status || 'Assigned', Score: t.score || '', Attempts: t.attempts || 0,
           Source: t.source || 'campaign', Note: t.note || ''
@@ -5125,7 +5146,12 @@ window.SpStore = (function () {
       var src = state || S || {};
       var jobs = [];
       (src.controls || []).forEach(function (c) { if (c._sp) jobs.push({ list: 'Controls', id: c._sp, key: (c.fw || 'iso27001') + '|' + c.id, kind: 'Control', title: c.t || '' }); });
-      (src.clauses || []).forEach(function (c) { if (c._sp) jobs.push({ list: 'Clauses', id: c._sp, key: (c.fw && c.fw !== 'iso27001' ? c.fw + ' ' : '') + 'Clause ' + c.id, kind: 'Clause', title: c.t || '' }); });
+      /* The audit log names a clause the way the screen does, with the
+         framework's own name ("ISO 42001 Clause 9.2"), while the record key
+         here uses the framework id ("iso42001 Clause 9.2"). auditKey is the
+         audit log's spelling, so the check finds the entry (1.308.5). */
+      var fwLabel = function (fw) { return ((window.FRAMEWORKS || {})[fw] || {}).name || (window.ADDON_MODULE_NAMES || {})[fw] || fw; };
+      (src.clauses || []).forEach(function (c) { if (c._sp) jobs.push({ list: 'Clauses', id: c._sp, key: (c.fw && c.fw !== 'iso27001' ? c.fw + ' ' : '') + 'Clause ' + c.id, auditKey: (c.fw && c.fw !== 'iso27001' ? fwLabel(c.fw) + ' ' : '') + 'Clause ' + c.id, kind: 'Clause', title: c.t || '' }); });
       var out = [], unreadable = [], next = 0, done = 0;
       async function one(j) {
         var base = '/sites/' + siteId + '/lists/' + lists[j.list] + '/items/' + j.id + '/versions';
@@ -5145,7 +5171,7 @@ window.SpStore = (function () {
       async function worker() {
         while (next < jobs.length) {
           var j = jobs[next++];
-          try { out.push({ key: j.key, kind: j.kind, title: j.title, versions: await one(j) }); }
+          try { out.push({ key: j.key, auditKey: j.auditKey || j.key, kind: j.kind, title: j.title, versions: await one(j) }); }
           catch (e) { unreadable.push(j.key); }
           done++;
           if (onProgress) onProgress(done, jobs.length);

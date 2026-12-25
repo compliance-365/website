@@ -18,3 +18,11 @@ for (const page of ['public/checkpoint/index.html', 'public/owner/index.html']) 
     for (const h of hosts) assert.ok(allowed.includes(h), h + ' missing from ' + page);
   });
 }
+
+test('Checkpoint allows the SharePoint upload API path for large uploads, and nothing wider on sharepoint.com', () => {
+  const allowed = connectSrc(policy(read('public/checkpoint/index.html')));
+  const sp = allowed.filter((h) => /sharepoint/.test(h));
+  assert.deepEqual(sp, ['https://*.sharepoint.com/_api/v2.0/drives/']);
+  const owner = connectSrc(policy(read('public/owner/index.html')));
+  assert.ok(!owner.some((h) => /sharepoint/.test(h)), 'the owner console uploads nothing to SharePoint');
+});

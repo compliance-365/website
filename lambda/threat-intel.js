@@ -51,6 +51,7 @@
 const KEV_URL = 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json';
 const MAX_AGE_DAYS = 180;
 const MAX_ITEMS = 40;
+const WIDE_MAX_ITEMS = 80;
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // a warm container re-serves this from memory instead of re-fetching CISA on every page load across every tenant
 
 /* Vendors an M365-centric SMB/mid-market IT stack is actually likely to
@@ -68,6 +69,19 @@ const VENDOR_ALLOWLIST = [
   'progress', 'fortra', 'accellion', 'qnap', 'synology', 'schneider electric',
   'siemens', 'rockwell automation', 'd-link', 'netgear', 'draytek', 'zyxel',
   'watchguard', 'sophos', 'pulse secure', 'sap', 'ibm', 'veeam', 'zimbra'
+];
+
+/* The wider feed (1.309.7). Only a request that asks for it (?feed=wide, which
+   Checkpoint 1.309.7 and later send) gets these extra vendors and the larger cap.
+   Every other request, including every older Checkpoint, gets exactly the reply
+   it always had: the vendor list above and the newest 40. A comparison with
+   CISA's own list found most recent entries were being hidden: remote-support
+   and IT-management tools, backup and phone-system vendors that small and
+   mid-sized organisations and their managed service providers run. */
+const WIDE_EXTRA_VENDORS = [
+  'connectwise', 'kaseya', 'solarwinds', 'servicenow', 'mitel', 'acronis', 'trend micro',
+  'dell', 'hewlett packard', 'commvault', 'teamviewer', '3cx', 'wordpress', 'gitlab',
+  'jenkins', 'splunk', 'red hat', 'openssl', 'samsung'
 ];
 
 /* Topic tags, matched against "<vendorProject> <product>" lowercased.
@@ -111,9 +125,9 @@ export function tagEntry(vendorProject, product) {
   return tags.length ? tags : ['general'];
 }
 
-function isAllowedVendor(vendorProject) {
+function isAllowedVendor(vendorProject, wide) {
   const v = String(vendorProject || '').toLowerCase();
-  return VENDOR_ALLOWLIST.some((allowed) => v.indexOf(allowed) !== -1);
+  return (wide ? VENDOR_ALLOWLIST.concat(WIDE_EXTRA_VENDORS) : VENDOR_ALLOWLIST).some((allowed) => v.indexOf(allowed) !== -1);
 }
 
 /* Pure — the entire "what does CISA's raw feed become for this app"
@@ -125,7 +139,7 @@ function isAllowedVendor(vendorProject) {
 export function shapeKevResponse(raw, opts) {
   opts = opts || {};
   const maxAgeDays = opts.maxAgeDays || MAX_AGE_DAYS;
-  const maxItems = opts.maxItems || MAX_ITEMS;
+  const maxItems = opts.maxItems || (opts.wide ? WIDE_MAX_ITEMS : MAX_ITEMS);
   const now = opts.now ? new Date(opts.now) : new Date();
   const cutoff = new Date(now.getTime() - maxAgeDays * 24 * 60 * 60 * 1000);
 
@@ -133,7 +147,7 @@ export function shapeKevResponse(raw, opts) {
   const items = [];
   for (const v of vulns) {
     if (!v || typeof v !== 'object') continue;
-    if (!isAllowedVendor(v.vendorProject)) continue;
+    if (!isAllowedVendor(v.vendorProject, opts.wide)) continue;
     const added = new Date(v.dateAdded);
     if (isNaN(added.getTime()) || added < cutoff) continue;
     items.push({
@@ -154,15 +168,29 @@ export function shapeKevResponse(raw, opts) {
   return items.slice(0, maxItems);
 }
 
-let cache = { at: 0, items: [] };
+/* Two caches, one for each kind of reply, so a wide reply can never be served to
+   a request that did not ask for it, or the other way round. */
+const caches = { standard: { at: 0, items: [] }, wide: { at: 0, items: [] } };
+let rawCache = { at: 0, raw: null };
 
-async function loadItems() {
+export function feedKind(event) {
+  const q = (event && event.queryStringParameters) || {};
+  return String(q.feed || '').toLowerCase() === 'wide' ? 'wide' : 'standard';
+}
+
+async function loadItems(kind) {
+  const cache = caches[kind];
   if (Date.now() - cache.at < CACHE_TTL_MS && cache.items.length) return cache.items;
-  const res = await fetch(KEV_URL);
-  if (!res.ok) throw new Error('CISA KEV fetch failed: ' + res.status);
-  const raw = await res.json();
-  const items = shapeKevResponse(raw);
-  cache = { at: Date.now(), items };
+  let raw;
+  if (rawCache.raw && Date.now() - rawCache.at < CACHE_TTL_MS) raw = rawCache.raw;
+  else {
+    const res = await fetch(KEV_URL);
+    if (!res.ok) throw new Error('CISA KEV fetch failed: ' + res.status);
+    raw = await res.json();
+    rawCache = { at: Date.now(), raw };
+  }
+  const items = shapeKevResponse(raw, { wide: kind === 'wide' });
+  caches[kind] = { at: Date.now(), items };
   return items;
 }
 
@@ -184,7 +212,9 @@ export const handler = async (event) => {
   }
 
   try {
-    const items = await loadItems();
+    const kind = feedKind(event);
+    const items = await loadItems(kind);
+    const cache = caches[kind];
     return { statusCode: 200, headers: corsHeaders, body: JSON.stringify({ updatedAt: new Date(cache.at).toISOString(), items }) };
   } catch (e) {
     // Serve whatever's cached, even if stale, rather than an error — this
@@ -192,6 +222,7 @@ export const handler = async (event) => {
     // depends on (the "manual is never a failure" design note that runs
     // through this whole app applies here too: a feed outage degrades to
     // stale or empty, never to a broken view).
+    const cache = caches[feedKind(event)];
     if (cache.items.length) {
       return { statusCode: 200, headers: corsHeaders, body: JSON.stringify({ updatedAt: new Date(cache.at).toISOString(), items: cache.items, stale: true }) };
     }

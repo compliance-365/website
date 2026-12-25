@@ -5,7 +5,7 @@
 // the line". These tests run the whole app against a fake SharePoint
 // (test/helpers/robot-user.mjs) and compare every field of every action as
 // SharePoint holds it:
-//   1. Upgrade: a register written by live 1.281.1 and by 1.307.0 is opened
+//   1. Upgrade: a register written by live 1.281.1, by 1.307.0 and by 1.309.1 is opened
 //      in this build. Nothing is written just by opening it, and every
 //      field reads the same.
 //   2. One edit changes one field of one action and nothing else.
@@ -37,7 +37,7 @@ if (!skipReason) {
 }
 const nowBuild = skipReason ? null : await serve();
 /* Older builds, from git. */
-const OLD = { '1.281.1': 'ac87ab1a', '1.307.0': 'fb4af87b' };
+const OLD = { '1.281.1': 'ac87ab1a', '1.307.0': 'fb4af87b', '1.309.1': '006c173a' };
 const oldBase = {};
 if (!skipReason) {
   for (const [ver, ref] of Object.entries(OLD)) {

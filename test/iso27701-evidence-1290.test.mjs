@@ -43,14 +43,14 @@ describe('privacy process controls take no scan evidence', { skip: !have }, () =
     const { all } = controlsWith701();
     ['A.5.14', 'A.5.19', 'A.8.10', 'A.8.15', 'A.8.24', 'A.5.34'].forEach((code) => {
       const src = all.find((c) => c.fw === 'iso27001' && c.id === code);
-      const out = L.crossFrameworkStatusSuggestions(Object.assign({}, src, { st: 'Implemented', evidenceUrl: 'https://x.example/e' }), { controls: all, entitlements: { iso27001: true, iso27701: true } });
+      const out = L.crossFrameworkStatusSuggestions(Object.assign({}, src, { st: 'Implemented', evidenceUrl: 'https://x.example/e' }), { controls: all, entitlements: { iso27001: true, iso27701: true }, sameLinks: all.flatMap((a) => L.parseMapTokens(a.map).map((r) => a.fw + '|' + a.id + '~' + r.fw + '|' + r.code)) });
       out.forEach((o) => assert.ok(!(o.fw === 'iso27701' && /^A\.[12]\./.test(o.code)), code + ' -> ' + o.code));
     });
   });
   test('a privacy process control never proposes onto others', () => {
     const { all } = controlsWith701();
     const src = all.find((c) => c.id === 'A.1.5.5');
-    assert.deepEqual(L.crossFrameworkStatusSuggestions(Object.assign({}, src, { st: 'Implemented', evidenceUrl: 'https://x.example/e' }), { controls: all, entitlements: { iso27001: true, iso27701: true } }), []);
+    assert.deepEqual(L.crossFrameworkStatusSuggestions(Object.assign({}, src, { st: 'Implemented', evidenceUrl: 'https://x.example/e' }), { controls: all, entitlements: { iso27001: true, iso27701: true }, sameLinks: all.flatMap((a) => L.parseMapTokens(a.map).map((r) => a.fw + '|' + a.id + '~' + r.fw + '|' + r.code)) }), []);
   });
   test('ISO 27001 only: the same checks reach the same ISO 27001 controls', () => {
     const { base } = controlsWith701();
