@@ -131,3 +131,43 @@ describe('the Risk register in the browser', { skip: skipReason || false }, () =
     await page.close();
   });
 });
+
+describe('the register\u2019s CIA letters are stacked (1.308.4)', { skip: skipReason || false }, () => {
+  test('on a desktop the letters sit one above the next, the CIA column is narrow, and the table fits its card', async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(baseUrl + '/checkpoint/index.html?demo=1&view=risks', { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => getComputedStyle(document.getElementById('appShell')).display !== 'none');
+    await page.waitForTimeout(300);
+    const m = await page.evaluate(() => {
+      const t = document.getElementById('riskRows').closest('table');
+      const th = Array.from(t.querySelectorAll('th')).map((h) => h.getBoundingClientRect().width);
+      const stacks = Array.from(document.querySelectorAll('#riskRows .cia-stack'));
+      const two = stacks.find((s) => s.children.length >= 2);
+      const r = two ? Array.from(two.children).map((c) => c.getBoundingClientRect()) : [];
+      return { th, tableW: t.getBoundingClientRect().width, cardW: t.parentElement.getBoundingClientRect().width, n: stacks.length, below: r.length ? r[1].top >= r[0].bottom - 1 : null, sameLeft: r.length ? Math.abs(r[1].left - r[0].left) < 1 : null, label: two && two.getAttribute('aria-label') };
+    });
+    assert.ok(m.n > 0, 'letters are drawn');
+    assert.equal(m.below, true, 'the second letter is below the first');
+    assert.equal(m.sameLeft, true);
+    assert.ok(/Integrity|Confidentiality|Availability/.test(m.label), 'screen readers get the full words');
+    assert.ok(m.th[3] <= 50, 'the CIA column is narrow: ' + m.th[3]);
+    assert.ok(m.th[1] >= 160, 'the Risk column keeps its room (it was 125 before 1.308.4): ' + m.th[1]);
+    assert.ok(m.tableW <= m.cardW + 1, 'the table fits inside its card at 1440 px: ' + m.tableW + ' vs ' + m.cardW);
+    await page.close();
+  });
+  test('on a phone each card shows the letters side by side', async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.goto(baseUrl + '/checkpoint/index.html?demo=1&view=risks', { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => getComputedStyle(document.getElementById('appShell')).display !== 'none');
+    await page.waitForFunction(() => document.getElementById('riskRows').closest('table').classList.contains('stack-tbl'));
+    await page.waitForTimeout(600);
+    const same = await page.evaluate(() => {
+      const two = Array.from(document.querySelectorAll('#riskRows .cia-stack')).find((s) => s.children.length >= 2);
+      if (!two) return null;
+      const r = Array.from(two.children).map((c) => c.getBoundingClientRect());
+      return Math.abs(r[1].top - r[0].top) < 1;
+    });
+    assert.equal(same, true);
+    await page.close();
+  });
+});
