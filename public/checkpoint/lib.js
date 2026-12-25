@@ -2474,6 +2474,280 @@
     }).filter(function (s) { return s.length > 3; });
   }
 
+  /* ===== The customer's own questionnaire workbook (.xlsx) =====
+     Reads a buyer's Excel file (CAIQ, SIG or their own form), finds the
+     question, number, answer and comment columns, and writes answers back
+     into THAT file. Only the answer cells are changed: every other part
+     of the file (questions, formatting, merged cells, drop-downs, other
+     sheets) is copied byte for byte. Strings only, no formulas. Works on
+     the file's own ZIP and XML, so there is no library to trust and
+     nothing leaves the browser. */
+  function xlsxStream(kind, bytes) {
+    var s = new Blob([bytes]).stream().pipeThrough(kind === 'inflate' ? new DecompressionStream('deflate-raw') : new CompressionStream('deflate-raw'));
+    return new Response(s).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+  }
+  function zipRead(bytes) {
+    var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    var eocd = -1;
+    for (var i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) { if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
+    if (eocd < 0) throw new Error('This is not an Excel (.xlsx) file.');
+    var count = dv.getUint16(eocd + 10, true), cdOff = dv.getUint32(eocd + 16, true), cdSize = dv.getUint32(eocd + 12, true);
+    var dec = new TextDecoder(), entries = [], p = cdOff;
+    for (var n = 0; n < count; n++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('This Excel file looks damaged.');
+      var nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+      entries.push({
+        name: dec.decode(bytes.subarray(p + 46, p + 46 + nl)), flags: dv.getUint16(p + 8, true), method: dv.getUint16(p + 10, true),
+        crc: dv.getUint32(p + 16, true), csize: dv.getUint32(p + 20, true), usize: dv.getUint32(p + 24, true),
+        localOffset: dv.getUint32(p + 42, true), central: bytes.slice(p, p + 46 + nl + el + cl)
+      });
+      p += 46 + nl + el + cl;
+    }
+    var sorted = entries.slice().sort(function (a, b) { return a.localOffset - b.localOffset; });
+    sorted.forEach(function (e, k) { e.localEnd = k + 1 < sorted.length ? sorted[k + 1].localOffset : cdOff; });
+    return { entries: entries, cdOff: cdOff, cdSize: cdSize, bytes: bytes, dv: dv };
+  }
+  async function zipText(zip, name) {
+    var e = zip.entries.find(function (x) { return x.name === name; });
+    if (!e) return null;
+    var dv = zip.dv, o = e.localOffset, start = o + 30 + dv.getUint16(o + 26, true) + dv.getUint16(o + 28, true);
+    var raw = zip.bytes.subarray(start, start + e.csize);
+    var data = e.method === 8 ? await xlsxStream('inflate', raw) : e.method === 0 ? raw : null;
+    if (!data) throw new Error('This Excel file uses a compression Checkpoint cannot read.');
+    return new TextDecoder().decode(data);
+  }
+  /* Rebuilds the ZIP with some parts replaced; every other part's bytes are copied as they were. */
+  async function zipRewrite(zip, changed) {
+    var enc = new TextEncoder(), parts = [], central = [], offset = 0, bytes = zip.bytes;
+    var order = zip.entries.slice().sort(function (a, b) { return a.localOffset - b.localOffset; });
+    for (var i = 0; i < order.length; i++) {
+      var e = order[i], block, cen = e.central.slice();
+      if (changed[e.name] != null) {
+        var data = enc.encode(changed[e.name]), comp = await xlsxStream('deflate', data), crc = crc32(data), nameBytes = enc.encode(e.name);
+        var useComp = comp.length < data.length;
+        var payload = useComp ? comp : data, method = useComp ? 8 : 0;
+        var lh = [].concat(u32(0x04034b50), u16(20), u16(e.flags & 0x0800), u16(method), u16(0), u16(0x21), u32(crc), u32(payload.length), u32(data.length), u16(nameBytes.length), u16(0));
+        block = Uint8Array.from(lh.concat(Array.from(nameBytes), Array.from(payload)));
+        var cdv = new DataView(cen.buffer);
+        cdv.setUint16(8, e.flags & 0x0800, true); cdv.setUint16(10, method, true); cdv.setUint32(16, crc, true); cdv.setUint32(20, payload.length, true); cdv.setUint32(24, data.length, true);
+      } else {
+        block = bytes.subarray(e.localOffset, e.localEnd);
+      }
+      new DataView(cen.buffer).setUint32(42, offset, true);
+      parts.push(block); central.push(cen); offset += block.length;
+    }
+    var cdLen = central.reduce(function (s, c) { return s + c.length; }, 0);
+    var eocd = Uint8Array.from([].concat(u32(0x06054b50), u16(0), u16(0), u16(order.length), u16(order.length), u32(cdLen), u32(offset), u16(0)));
+    var out = new Uint8Array(offset + cdLen + eocd.length), pos = 0;
+    parts.concat(central, [eocd]).forEach(function (b) { out.set(b, pos); pos += b.length; });
+    return out;
+  }
+  function xmlUnesc(s) {
+    return String(s).replace(/&#x([0-9a-f]+);/gi, function (m, h) { return String.fromCodePoint(parseInt(h, 16)); }).replace(/&#(\d+);/g, function (m, d) { return String.fromCodePoint(parseInt(d, 10)); })
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+  }
+  function xmlAttr(tag, name) { var m = new RegExp('\\s' + name + '="([^"]*)"').exec(tag); return m ? xmlUnesc(m[1]) : ''; }
+  function xmlTextOf(inner) {
+    var out = '', re = /<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g, m;
+    inner = inner.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '');
+    while ((m = re.exec(inner))) out += xmlUnesc(m[1]);
+    return out;
+  }
+  function colNum(letters) { var n = 0; for (var i = 0; i < letters.length; i++) n = n * 26 + (letters.charCodeAt(i) - 64); return n - 1; }
+  function cellRef(ref) { var m = /^\$?([A-Z]+)\$?(\d+)$/.exec(ref); return m ? { col: colNum(m[1]), row: parseInt(m[2], 10) } : null; }
+  function rangeOf(ref) { var p = String(ref).split(':'), a = cellRef(p[0]), b = cellRef(p[1] || p[0]); return a && b ? { c1: a.col, r1: a.row, c2: b.col, r2: b.row } : null; }
+
+  /* Reads the workbook into plain grids. async: needs to inflate the XML parts. */
+  async function readQuestionnaireWorkbook(bytes) {
+    var zip = zipRead(bytes);
+    var wb = await zipText(zip, 'xl/workbook.xml'), rels = await zipText(zip, 'xl/_rels/workbook.xml.rels');
+    if (!wb || !rels) throw new Error('This is not an Excel (.xlsx) file.');
+    var shared = [], ss = await zipText(zip, 'xl/sharedStrings.xml');
+    if (ss) (ss.match(/<si\b[\s\S]*?<\/si>/g) || []).forEach(function (si) { shared.push(xmlTextOf(si)); });
+    var target = {};
+    (rels.match(/<Relationship\b[^>]*>/g) || []).forEach(function (t) { var tg = xmlAttr(t, 'Target'); target[xmlAttr(t, 'Id')] = tg.charAt(0) === '/' ? tg.slice(1) : 'xl/' + tg; });
+    var sheets = [];
+    (wb.match(/<sheet\b[^>]*>/g) || []).forEach(function (t) {
+      var rid = xmlAttr(t, 'r:id');
+      sheets.push({ name: xmlAttr(t, 'name'), hidden: /^(hidden|veryHidden)$/.test(xmlAttr(t, 'state')), path: target[rid] });
+    });
+    var sheetOf = {};
+    for (var i = 0; i < sheets.length; i++) {
+      var sh = sheets[i];
+      sh.xml = sh.path ? await zipText(zip, sh.path) : null;
+      sh.cells = {}; sh.rows = {}; sh.merges = []; sh.lists = []; sh.maxRow = 0; sh.maxCol = 0; sh.protectedSheet = false;
+      if (!sh.xml) continue;
+      sh.protectedSheet = /<sheetProtection\b[^>]*\ssheet="(1|true)"/.test(sh.xml);
+      var re = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, m;
+      while ((m = re.exec(sh.xml))) {
+        var ref = xmlAttr(m[1], 'r'), rc = cellRef(ref); if (!rc) continue;
+        var t = xmlAttr(m[1], 't'), inner = m[2] || '', v = (/<v>([\s\S]*?)<\/v>/.exec(inner) || [])[1], text = '';
+        if (t === 's') text = shared[parseInt(v, 10)] || '';
+        else if (t === 'inlineStr') text = xmlTextOf(inner);
+        else if (v != null) text = xmlUnesc(v);
+        text = String(text).replace(/\r\n?/g, '\n').trim();
+        if (!sh.cells[rc.row]) sh.cells[rc.row] = {};
+        sh.cells[rc.row][rc.col] = text;
+        if (text) { if (rc.row > sh.maxRow) sh.maxRow = rc.row; if (rc.col > sh.maxCol) sh.maxCol = rc.col; }
+      }
+      (sh.xml.match(/<mergeCell\b[^>]*>/g) || []).forEach(function (t) { var r = rangeOf(xmlAttr(t, 'ref')); if (r) sh.merges.push(r); });
+      sheetOf[sh.name] = sh;
+    }
+    /* Drop-down lists: a typed list ("Yes,No,NA") or a range on any sheet. */
+    sheets.forEach(function (sh) {
+      if (!sh.xml) return;
+      (sh.xml.match(/<dataValidation\b[\s\S]*?<\/dataValidation>/g) || []).forEach(function (dv) {
+        if (xmlAttr(dv, 'type') !== 'list') return;
+        var f = (/<formula1>([\s\S]*?)<\/formula1>/.exec(dv) || [])[1]; if (f == null) return;
+        f = xmlUnesc(f); var values = null;
+        if (/^".*"$/.test(f)) values = f.slice(1, -1).split(',').map(function (x) { return x.trim(); });
+        else {
+          var rm = /^(?:'?([^'!]+)'?!)?(\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?)$/.exec(f);
+          var src = rm ? (rm[1] ? sheetOf[rm[1]] : sh) : null, rg = rm && rangeOf(rm[2]);
+          if (src && rg) { values = []; for (var r = rg.r1; r <= rg.r2; r++) for (var c = rg.c1; c <= rg.c2; c++) { var x = src.cells[r] && src.cells[r][c]; if (x) values.push(x); } }
+        }
+        if (!values || !values.length) return;
+        xmlAttr(dv, 'sqref').split(/\s+/).forEach(function (sq) { var rg = rangeOf(sq); if (rg) sh.lists.push({ c1: rg.c1, r1: rg.r1, c2: rg.c2, r2: rg.r2, values: values }); });
+      });
+    });
+    return { zip: zip, sheets: sheets, bytes: bytes };
+  }
+  function sheetCell(sh, r, c) { return (sh.cells[r] && sh.cells[r][c]) || ''; }
+  function cellMerge(sh, r, c) { for (var i = 0; i < sh.merges.length; i++) { var m = sh.merges[i]; if (r >= m.r1 && r <= m.r2 && c >= m.c1 && c <= m.c2) return m; } return null; }
+  function listAt(sh, r, c) { for (var i = 0; i < sh.lists.length; i++) { var l = sh.lists[i]; if (r >= l.r1 && r <= l.r2 && c >= l.c1 && c <= l.c2) return l.values; } return null; }
+
+  var QX_Q = /^(question|questions|question\s*\/\s*request|question text|control (question|specification|description|text)|requirement|requirements|query|security (question|requirement)s?|assessment question|request|description of (the )?(question|requirement))$/i;
+  var QX_ID = /^(question\s*(id|no\.?|number|ref)|id|ref\.?|reference|no\.?|number|control\s*id|item|item no\.?|#|q#|q no\.?)$/i;
+  var QX_ANS = /^((caiq|vendor|supplier|your|csp|company)\s+)?(response|answer|yes\s*\/\s*no.*|compliance|compliant\??(\s*\(.*\))?|implemented\??|in place\??|status)$/i;
+  var QX_COM = /(comment|additional (information|detail)s?|explanation|implementation (description|detail)|csp implementation|notes?|justification|supporting|further detail)/i;
+  /* Finds where the questions and answers are on one sheet. Returns null when it holds no questionnaire. */
+  function detectQuestionLayout(sh) {
+    var hdr = 0, cols = null, r, c;
+    for (r = 1; r <= Math.min(60, sh.maxRow); r++) {
+      var found = { q: -1, id: -1, ans: -1, com: -1 }, filled = 0;
+      for (c = 0; c <= sh.maxCol; c++) {
+        var t = sheetCell(sh, r, c).replace(/\s+/g, ' '); if (!t) continue; filled++;
+        if (t.length > 60) continue;
+        if (found.id < 0 && QX_ID.test(t)) found.id = c;
+        else if (found.q < 0 && (QX_Q.test(t) || /\bquestions?\b/i.test(t) && t.length < 30)) found.q = c;
+        else if (found.com < 0 && QX_COM.test(t) && !QX_ANS.test(t)) found.com = c;
+        else if (found.ans < 0 && QX_ANS.test(t)) found.ans = c;
+      }
+      if (found.q >= 0 && filled >= 2) { hdr = r; cols = found; break; }
+    }
+    if (!hdr) return null;
+    var items = [], answered = 0, rowsSeen = 0;
+    for (r = hdr + 1; r <= sh.maxRow; r++) {
+      var q = sheetCell(sh, r, cols.q), id = cols.id >= 0 ? sheetCell(sh, r, cols.id) : '';
+      if (!q || q.length < 4) continue;
+      var others = 0; for (c = 0; c <= sh.maxCol; c++) if (c !== cols.q && sheetCell(sh, r, c)) others++;
+      var mg = cellMerge(sh, r, cols.q);
+      if ((mg && mg.c2 > mg.c1 && !id && others === 0) || (!id && others === 0 && q.indexOf('?') < 0 && q.length < 70 && !/^(do|does|is|are|how|what|which|has|have|can|will|describe|please)\b/i.test(q))) continue; /* a section heading */
+      rowsSeen++;
+      var item = { row: r, id: id, question: q };
+      items.push(item);
+    }
+    if (!items.length) return null;
+    /* Answer cells: the drop-down column and the comment column. With only one answer-like column, a drop-down list makes it the Yes/No column, otherwise it takes the written answer. */
+    var sel = cols.ans, com = cols.com;
+    var listCol = function (col) { return col >= 0 && items.some(function (it) { return listAt(sh, it.row, col); }); };
+    if (sel >= 0 && !listCol(sel) && com < 0) { com = sel; sel = -1; }
+    if (sel < 0 && com < 0) { for (c = 0; c <= sh.maxCol + 2; c++) { if (c !== cols.q && c !== cols.id && items.every(function (it) { return !sheetCell(sh, it.row, c); })) { com = c; break; } } }
+    var note = [];
+    if (sh.protectedSheet) note.push('This sheet is protected, so the answer cells may be locked in Excel.');
+    items.forEach(function (it) {
+      var s = sel >= 0 ? sheetCell(sh, it.row, sel) : '', cm = com >= 0 ? sheetCell(sh, it.row, com) : '';
+      it.already = !!(s || cm); if (it.already) answered++;
+      it.options = sel >= 0 ? listAt(sh, it.row, sel) : null;
+    });
+    return { sheet: sh.name, headerRow: hdr, questionCol: cols.q, idCol: cols.id, selectCol: sel, commentCol: com, items: items, alreadyAnswered: answered, notes: note };
+  }
+  /* Every sheet in the workbook that holds a questionnaire. */
+  function questionnaireLayouts(book) {
+    var out = [];
+    book.sheets.forEach(function (sh) { if (sh.hidden || !sh.xml) return; var l = detectQuestionLayout(sh); if (l) out.push(l); });
+    return out;
+  }
+  function colLetters(n) { var s = ''; n++; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+  /* Chooses the drop-down word for an answer, only when the answer itself starts with it. */
+  function selectWordFor(answer, options) {
+    var a = String(answer || '').trim().toLowerCase(), want = /^yes\b/.test(a) ? 'yes' : /^no\b/.test(a) ? 'no' : /^(n\/a|na|not applicable)\b/.test(a) ? 'na' : '';
+    if (!want) return '';
+    var pick = function (re) { return (options || []).find(function (o) { return re.test(o); }); };
+    if (options && options.length) return pick(want === 'yes' ? /^yes$/i : want === 'no' ? /^no$/i : /^(n\/?a|not applicable)$/i) || '';
+    return want === 'yes' ? 'Yes' : want === 'no' ? 'No' : 'N/A';
+  }
+  /* Sets one cell's text in a sheet's XML, keeping its style, in the right place in its row. */
+  function setCellXml(xml, ref, text) {
+    var rc = cellRef(ref), esc = xmlEsc(String(text).slice(0, 32000));
+    var rowRe = new RegExp('<row\\b([^>]*?\\sr="' + rc.row + '"[^>]*?)(\\/>|>([\\s\\S]*?)<\\/row>)');
+    var rm = rowRe.exec(xml);
+    function cellXml(style) { return '<c r="' + ref + '"' + (style ? ' s="' + style + '"' : '') + ' t="inlineStr"><is><t xml:space="preserve">' + esc + '</t></is></c>'; }
+    if (!rm) {
+      var rows = xml.match(/<row\b[^>]*>/g) || [], before = null;
+      rows.forEach(function (t) { var n = parseInt(xmlAttr(t, 'r'), 10); if (n < rc.row) before = n; });
+      var newRow = '<row r="' + rc.row + '">' + cellXml('') + '</row>';
+      if (before == null) return xml.replace(/<sheetData\s*>/, function (m) { return m + newRow; }).replace(/<sheetData\s*\/>/, '<sheetData>' + newRow + '</sheetData>');
+      var prevRe = new RegExp('(<row\\b[^>]*?\\sr="' + before + '"[^>]*?(?:\\/>|>[\\s\\S]*?<\\/row>))');
+      return xml.replace(prevRe, function (m) { return m + newRow; });
+    }
+    var attrs = rm[1].replace(/\sspans="[^"]*"/, ''), body = rm[3] || '', cells = [], cre = /<c\b([^>]*?)(\/>|>[\s\S]*?<\/c>)/g, cm, done = false, out = '';
+    while ((cm = cre.exec(body))) cells.push({ col: cellRef(xmlAttr(cm[1], 'r')).col, xml: cm[0], attrs: cm[1] });
+    cells.forEach(function (c) {
+      if (c.col === rc.col) { out += cellXml(xmlAttr(c.attrs, 's')); done = true; }
+      else { if (!done && c.col > rc.col) { out += cellXml(''); done = true; } out += c.xml; }
+    });
+    if (!done) out += cellXml('');
+    var extra = body.replace(/<c\b[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g, '');
+    return xml.replace(rm[0], '<row' + attrs + '>' + out + extra + '</row>');
+  }
+  /* fills: [{ sheet, row, col, value }]. Returns the customer's workbook with only those cells changed. */
+  async function fillQuestionnaireWorkbook(book, fills) {
+    var bySheet = {};
+    fills.forEach(function (f) { (bySheet[f.sheet] = bySheet[f.sheet] || []).push(f); });
+    var changed = {};
+    Object.keys(bySheet).forEach(function (name) {
+      var sh = book.sheets.find(function (s) { return s.name === name; });
+      if (!sh || !sh.xml) throw new Error('The sheet "' + name + '" is not in the file.');
+      var xml = sh.xml;
+      bySheet[name].forEach(function (f) {
+        var mg = cellMerge(sh, f.row, f.col), r = mg ? mg.r1 : f.row, c = mg ? mg.c1 : f.col;
+        xml = setCellXml(xml, colLetters(c) + r, f.value);
+      });
+      changed[sh.path] = xml;
+    });
+    return zipRewrite(book.zip, changed);
+  }
+
+  /* A pasted table or a CSV, with the customer's question numbers kept. Reads comma, semicolon and tab separated text (Excel copies as tabs), quoted cells and line breaks inside a cell. Returns [{ id, question }]. */
+  function parseQuestionTable(text) {
+    text = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+    if (!text.trim()) return [];
+    var first = text.split('\n').filter(function (l) { return l.trim(); }).slice(0, 5);
+    var best = ',', bestN = 0;
+    [',', '\t', ';'].forEach(function (d) { var n = Math.min.apply(null, first.map(function (l) { return l.split(d).length - 1; })); if (n > bestN) { bestN = n; best = d; } });
+    if (!bestN) return parseQuestionnaireInput(text).map(function (q) { return { id: '', question: q }; });
+    var rows = [], row = [], cur = '', q = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (q) { if (ch === '"' && text[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+      else if (ch === '"' && cur === '') q = true;
+      else if (ch === best) { row.push(cur.trim()); cur = ''; }
+      else if (ch === '\n') { row.push(cur.trim()); cur = ''; if (row.some(Boolean)) rows.push(row); row = []; }
+      else cur += ch;
+    }
+    row.push(cur.trim()); if (row.some(Boolean)) rows.push(row);
+    var header = rows[0].map(function (h) { return h.toLowerCase(); });
+    var qc = header.findIndex(function (h) { return QX_Q.test(h) || /\bquestion|requirement|query\b/.test(h); }), idc = header.findIndex(function (h) { return QX_ID.test(h); });
+    var body = rows.slice(1);
+    if (qc < 0) {
+      var avg = header.map(function (_, k) { return rows.reduce(function (s, r) { return s + String(r[k] || '').length; }, 0) / rows.length; });
+      qc = avg.indexOf(Math.max.apply(null, avg)); body = rows;
+      if (idc < 0 && qc > 0 && rows.slice(0, 8).every(function (r) { return /^[A-Za-z]{0,6}[-. ]?\d+([.\-]\d+)*[a-z]?$/.test(r[qc - 1] || ''); })) idc = qc - 1;
+    }
+    return body.map(function (r) { return { id: idc >= 0 ? String(r[idc] || '') : '', question: String(r[qc] || '').replace(/\s+/g, ' ').trim() }; }).filter(function (x) { return x.question.length > 3; });
+  }
+
   /* Builds one question's evidence pack and verdict.
      ctx = {
        controls:   [{ id, t, app, st, evidenceUrl, verified }]  — ISO 27001 SoA rows
@@ -21410,7 +21684,7 @@
     FINANCIAL_CURRENCIES: FINANCIAL_CURRENCIES, financialCurrency: financialCurrency,
     parseFxRates: parseFxRates, fxRate: fxRate, fxConvert: fxConvert, ecbDailyXmlToRates: ecbDailyXmlToRates, parseFinancialThresholdsText: parseFinancialThresholdsText,
     financialThresholdsText: financialThresholdsText, riskFinancialGuidance: riskFinancialGuidance, frequencyOverrideLevel: frequencyOverrideLevel,
-    toCsv: toCsv, csvSafeRows: csvSafeRows, irapControlsMatrix: irapControlsMatrix, irapEvidenceIndex: irapEvidenceIndex, irapEvidenceQuality: irapEvidenceQuality, ismScanEvidence: ismScanEvidence, buildSspAnnexXlsx: buildSspAnnexXlsx, ismReleaseLabel: ismReleaseLabel, irapPoam: irapPoam, irapDeterminations: irapDeterminations, irapAcceptedRisks: irapAcceptedRisks, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
+    toCsv: toCsv, csvSafeRows: csvSafeRows, readQuestionnaireWorkbook: readQuestionnaireWorkbook, questionnaireLayouts: questionnaireLayouts, detectQuestionLayout: detectQuestionLayout, fillQuestionnaireWorkbook: fillQuestionnaireWorkbook, selectWordFor: selectWordFor, parseQuestionTable: parseQuestionTable, colLetters: colLetters, irapControlsMatrix: irapControlsMatrix, irapEvidenceIndex: irapEvidenceIndex, irapEvidenceQuality: irapEvidenceQuality, ismScanEvidence: ismScanEvidence, buildSspAnnexXlsx: buildSspAnnexXlsx, ismReleaseLabel: ismReleaseLabel, irapPoam: irapPoam, irapDeterminations: irapDeterminations, irapAcceptedRisks: irapAcceptedRisks, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
     canonicalJson: canonicalJson, base64ToBytes: base64ToBytes, bytesToBase64: bytesToBase64,
     verifyEntitlementSignature: verifyEntitlementSignature, signEntitlementPayload: signEntitlementPayload,
     evaluateEntitlement: evaluateEntitlement, reconcileActivationSources: reconcileActivationSources, addDaysToDateStr: addDaysToDateStr, todayStr: todayStr, textFingerprint: textFingerprint, inputTokensIn: inputTokensIn, restoreTemplateTokens: restoreTemplateTokens,
