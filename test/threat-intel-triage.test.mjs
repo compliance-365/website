@@ -34,7 +34,7 @@ describe('threat intel triage', () => {
   });
   test('assessments are joined, counted, sorted last; unknown statuses are ignored', () => {
     const v = L.threatIntelTriage(ranked(), { 'CVE-B': { status: 'affected', note: 'We run NetScaler', by: 'Sam', date: today, actionId: 'ACT-009' }, 'CVE-C': { status: 'bogus' } }, today);
-    assert.deepEqual(v.counts, { total: 3, relevant: 1, ransomware: 1, awaiting: 2, affected: 1, assessed: 1, pastDue: 1 });
+    assert.deepEqual(v.counts, { total: 3, offFeed: 0, relevant: 1, ransomware: 1, awaiting: 2, affected: 1, assessed: 1, pastDue: 1 });
     assert.equal(v.items[v.items.length - 1].cveId, 'CVE-B', 'assessed items move to the bottom');
     assert.equal(v.items.find((i) => i.cveId === 'CVE-B').assessment.label, 'Affects us');
     assert.equal(v.items.find((i) => i.cveId === 'CVE-C').assessment, null);

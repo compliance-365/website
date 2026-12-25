@@ -13478,8 +13478,14 @@
      CISA's fix-by date only when it is relevant to this organisation
      and still not assessed. */
   var THREAT_TRIAGE_LABELS = { affected: 'Affects us', na: 'Not applicable', patched: 'Already patched' };
-  function threatIntelTriage(ranked, triage, today) {
+  function threatIntelTriage(ranked, triage, today, actions) {
     var t = triage || {};
+    var actState = function (id) {
+      if (!id) return '';
+      var a = (Array.isArray(actions) ? actions : []).filter(function (x) { return x && x.id === id; })[0];
+      if (!a) return actions ? 'missing' : '';
+      return a.status === 'Done' || a.status === 'Cancelled' || a.status === 'Closed' ? 'closed' : 'open';
+    };
     var items = (Array.isArray(ranked) ? ranked : []).map(function (it) {
       var rec = t[it.cveId] && THREAT_TRIAGE_LABELS[t[it.cveId].status] ? t[it.cveId] : null;
       var relevant = !!(it.matchedStack || it.matchedIndustry);
@@ -13488,8 +13494,25 @@
       var out = {};
       for (var k in it) if (Object.prototype.hasOwnProperty.call(it, k)) out[k] = it[k];
       out.relevant = relevant; out.priority = priority; out.pastDue = pastDue;
-      out.assessment = rec ? { status: rec.status, label: THREAT_TRIAGE_LABELS[rec.status], note: rec.note || '', by: rec.by || '', date: rec.date || '', actionId: rec.actionId || '' } : null;
+      out.assessment = rec ? { status: rec.status, label: THREAT_TRIAGE_LABELS[rec.status], note: rec.note || '', by: rec.by || '', date: rec.date || '', actionId: rec.actionId || '', actionState: actState(rec.actionId) } : null;
       return out;
+    });
+    /* An assessment is a record the practitioner made. It stays in view when its advisory leaves the
+       feed (the feed only holds the newest entries and CISA's own list moves on), so an advisory
+       assessed as affecting us never disappears while its action may still be open. */
+    var inFeed = {};
+    items.forEach(function (it) { inFeed[it.cveId] = true; });
+    var feedCount = items.length;
+    Object.keys(t).forEach(function (id) {
+      var rec = t[id];
+      if (inFeed[id] || !rec || !THREAT_TRIAGE_LABELS[rec.status]) return;
+      var name = String(rec.title || '').trim();
+      items.push({
+        cveId: id, vendor: '', product: name, name: name || id, description: '', dateAdded: '', dueDate: '', requiredAction: '',
+        knownRansomwareUse: false, tags: [], url: /^CVE-\d{4}-\d+$/i.test(id) ? 'https://nvd.nist.gov/vuln/detail/' + id : '',
+        offFeed: true, relevant: false, priority: 'Monitor', pastDue: false, matchedStack: false, matchedIndustry: false,
+        assessment: { status: rec.status, label: THREAT_TRIAGE_LABELS[rec.status], note: rec.note || '', by: rec.by || '', date: rec.date || '', actionId: rec.actionId || '', actionState: actState(rec.actionId) }
+      });
     });
     var rank = { Critical: 0, High: 1, Monitor: 2 };
     items.sort(function (a, b) {
@@ -13502,7 +13525,8 @@
     return {
       items: items,
       counts: {
-        total: items.length,
+        total: feedCount,
+        offFeed: count(function (i) { return i.offFeed; }),
         relevant: count(function (i) { return i.relevant; }),
         ransomware: count(function (i) { return i.knownRansomwareUse; }),
         awaiting: count(function (i) { return !i.assessment; }),
@@ -13540,7 +13564,7 @@
       if (seen[id]) continue; seen[id] = 1;
       if (!known[id]) return fail(id + ' is not in the current list.');
       if (t[id] && THREAT_TRIAGE_LABELS[t[id].status]) return fail(id + ' has already been assessed. Change it on its own.');
-      records[id] = { status: outcome, note: ('Batch of ' + ids.length + ': ' + why).slice(0, 400), by: who || 'Unknown', date: today, actionId: '', batch: ids.length };
+      records[id] = { status: outcome, note: ('Batch of ' + ids.length + ': ' + why).slice(0, 400), by: who || 'Unknown', date: today, actionId: '', batch: ids.length, title: ((known[id].vendor ? known[id].vendor + ' ' : '') + (known[id].product || '')).trim().slice(0, 120) };
     }
     return { ok: true, error: '', records: records };
   }

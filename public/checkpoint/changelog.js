@@ -12,6 +12,16 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.309.7',
+    date: '2026-12-25',
+    entries: [
+      'Threat intel: an advisory you have assessed stays on the screen when it drops off the feed. "Affecting us" now counts your saved assessments, and an advisory marked "No longer on the feed" shows its decision, who made it and a link to its action, with a note when that action is open or closed.',
+      'Threat intel: changing the "Your technology" tick boxes is now written to the activity log with the old and new list. If the save fails, the box goes back and nothing is logged.',
+      'Threat intel: the app asks for the wider list of vendors and the newest 80 advisories. Older versions of Checkpoint keep getting the list they always had.',
+      'Each new assessment now keeps the product name, so it can still be read after the advisory leaves the feed.'
+    ]
+  },
+  {
     version: '1.308.3',
     date: '2026-12-24',
     entries: [
@@ -21,7 +31,7 @@ window.CHECKPOINT_CHANGELOG = [
       'Incidents: you can link an incident to the supplier involved (Update, then Supplier involved). The supplier record lists its incidents and the incident links back to the supplier.',
       'The Incidents export now includes the Contained date and the supplier involved, as two new columns at the end. The existing columns keep their order.',
       'For monitor users: reminders and checks for ended suppliers stop once the monitor package is updated to this version.',
-    ],
+    ]
   },
   {
     version: '1.308.2',
