@@ -1564,3 +1564,13 @@ window.TRAINING_REFRESHERS = [
   { id: 'ref-travel', title: 'Working away from the office', art: 'plane', points: ['Lock your screen whenever you step away.', 'Treat certificate warnings on public Wi-Fi as a reason to stop.', 'Keep devices with you, never in checked luggage.'], action: 'Set your screen to lock after a few minutes of inactivity.', check: { q: 'Public Wi-Fi shows a certificate warning. You:', options: ['Click through', 'Stop and use your phone hotspot instead', 'Try again later on the same network'], answer: 1, why: 'A certificate warning can mean someone is intercepting the connection.' } },
   { id: 'ref-near-miss', title: 'Report the near-miss too', art: 'report', points: ['Something you spotted and avoided still shows a gap.', 'Near-miss reports protect the next person who is less lucky.', 'Nobody is in trouble for reporting.'], action: 'Think of one suspicious thing you ignored this month, and report it.', check: { q: 'You spot a phishing email and delete it. Should you still report it?', options: ['No, it was deleted', 'Yes, so others can be warned', 'Only if you clicked'], answer: 1, why: 'Others may have received the same email. Your report protects them.' } }
 ];
+
+/* Training videos (1.308.x): one neutral, narrated, captioned video per course,
+   with no organisation's name or colours in the picture. Checkpoint puts the
+   client's own logo, name and colour around it as it plays. Kept apart from the
+   course objects so a course's content, and every completion record that
+   depends on it, never changes when a video is added. Paths are relative to
+   the Checkpoint page, so they work from /checkpoint/ and /checkpoint-next/. */
+window.TRAINING_VIDEOS = {
+  'managers-leaders': { src: 'media/training/managers-leaders.mp4', captions: 'media/training/managers-leaders.en-AU.vtt', minutes: 2 }
+};

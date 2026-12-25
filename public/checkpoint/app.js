@@ -17907,14 +17907,63 @@ function showModal(opts) {
     }
     return st.drawn;
   }
+  function courseVideo(c) { return (window.TRAINING_VIDEOS || {})[c.id] || null; }
+  /* The course opens on its video, with Compliance365's logo and colours
+     around it and the client's logo and name on the opening and closing cards.
+     The logos are drawn by Checkpoint, not baked into the picture, so one
+     video serves every client and the branding can change without remaking it. Fullscreen is taken on the whole
+     frame, so the branding stays on screen. "Read it instead" opens the written
+     lessons; the questions come after the video or the reading. Nothing is
+     recorded about watching: the check is the record. */
+  function renderCourseVideo(c, st, box) {
+    var v = courseVideo(c);
+    var org = clientDisplayLabel('your organisation');
+    var logo = (S.settings && S.settings.clientLogoUrl) || '';
+    /* The training is Compliance365's, in its own colours. The client's logo and
+       name appear on the opening and closing cards ("Prepared for ..."). */
+    var C365 = '<svg viewBox="0 0 200 200" aria-hidden="true"><path d="M176.2,56 A88,88 0 1,0 176.2,144" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round"/><circle cx="188" cy="100" r="12" fill="#BE4A1E"/></svg>';
+    var clientMark = logo && /^data:image\//.test(logo) ? '<img class="tr-vclient" src="' + esc(logo) + '" alt="">' : '';
+    var canFs = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+    var prepared = '<div class="tr-vprep">' + clientMark + '<span>Prepared for ' + esc(org) + '</span></div>';
+    box.innerHTML =
+      '<div class="tr-top"><button class="btn ghost sm" data-action="App.closeCourse">← Back to training</button></div>' +
+      '<h1 class="tr-title">' + esc(c.title) + '</h1>' +
+      '<div class="tr-vframe" id="trVideoFrame">' +
+        '<video id="trVideo" preload="metadata" playsinline controls controlsList="nofullscreen" aria-label="' + esc(c.title) + ' video">' +
+          '<source src="' + esc(v.src) + '" type="video/mp4">' +
+          (v.captions ? '<track kind="captions" srclang="en-AU" label="English" src="' + esc(v.captions) + '" default>' : '') +
+          'Your browser cannot play this video. Use Read it instead.</video>' +
+        '<div class="tr-vbadge">' + C365 + '<span>Compliance365</span></div>' +
+        (canFs ? '<button class="tr-vfs" data-action="App.courseVideoFullscreen" aria-label="Full screen">⛶</button>' : '') +
+        '<div class="tr-vcard" id="trVideoStart"><div class="tr-vlogo">' + C365 + '</div><div class="tr-vorg">Compliance365 staff training</div><div class="tr-vtitle">' + esc(c.title) + '</div>' +
+          prepared + '<div class="tr-vsub">About ' + (v.minutes || 2) + ' minutes · captions on</div>' +
+          '<button class="tr-vplay" data-action="App.courseVideoPlay">▶ Play the video</button></div>' +
+        '<div class="tr-vcard" id="trVideoEnd" hidden><div class="tr-vlogo">' + C365 + '</div><div class="tr-vorg">Compliance365 staff training</div><div class="tr-vtitle">Now take the short check</div>' +
+          prepared + '<button class="tr-vplay" data-action="App.courseVideoToCheck">Take the check</button></div>' +
+      '</div>' +
+      '<div class="tr-nav"><span></span><div class="tr-vactions"><button class="btn ghost" data-action="App.courseReadInstead">Read it instead</button> ' +
+        '<button class="btn" id="trVideoCheckBtn" data-action="App.courseVideoToCheck" hidden>Take the check</button></div></div>' +
+      '<p class="tr-vnote">The written lessons say the same thing, for anyone who cannot play or hear the video.</p>';
+    var vid = document.getElementById('trVideo');
+    vid.addEventListener('ended', function () {
+      document.getElementById('trVideoEnd').hidden = false;
+      document.getElementById('trVideoCheckBtn').hidden = false;
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
+    });
+    vid.addEventListener('play', function () { document.getElementById('trVideoEnd').hidden = true; document.getElementById('trVideoStart').hidden = true; });
+    window.scrollTo(0, 0);
+  }
   function renderCourseStep() {
     var st = window._courseState, c = courseById(st.id), box = document.getElementById('courseReader');
     if (!c || !box) return;
+    if (st.watch === undefined) st.watch = !!courseVideo(c) && st.mode !== 'essentials';
+    if (st.watch && courseVideo(c) && st.mode !== 'essentials') { renderCourseVideo(c, st, box); return; }
     var L = window.CheckpointLib, prof = trainingProfile();
     var steps = c.modules.length + 1, essentials = st.mode === 'essentials';
     var dots = '';
     for (var k = 0; k < steps; k++) dots += '<button class="tr-dot' + (k === st.step ? ' on' : k < st.step ? ' done' : '') + '" data-action="App.courseStep" data-id="' + k + '" aria-label="' + (k < c.modules.length ? 'Lesson ' + (k + 1) : 'Check') + '"></button>';
     var head = '<div class="tr-top"><button class="btn ghost sm" data-action="App.closeCourse">← Back to training</button>' +
+      (courseVideo(c) && !essentials ? '<button class="btn ghost sm" data-action="App.courseWatchVideo">▶ Watch the video</button>' : '') +
       (c.essentials ? '<div class="tr-mode" role="group" aria-label="Format"><button class="btn sm ' + (essentials ? 'ghost' : '') + '" data-action="App.courseMode" data-id="full">Full · ' + c.duration + ' min</button><button class="btn sm ' + (essentials ? '' : 'ghost') + '" data-action="App.courseMode" data-id="essentials">Quick · ' + c.essentials.duration + ' min</button></div>' : '') + '</div>' +
       '<h1 class="tr-title">' + esc(c.title) + '</h1>' +
       (st.step === 0 ? '<p class="tr-purpose">' + esc(essentials && c.essentials ? c.essentials.intro : c.purpose) + '</p>' : '') +
@@ -28135,6 +28184,30 @@ function showModal(opts) {
       st.answers = {}; st.submitted = false; st.recorded = undefined;
       st.seed = st.id + ':' + Date.now(); st.drawn = null;
       renderCourseStep();
+    },
+    courseVideoPlay: function () {
+      var v = document.getElementById('trVideo'); if (!v) return;
+      document.getElementById('trVideoStart').hidden = true;
+      var p = v.play(); if (p && p.catch) p.catch(function () { document.getElementById('trVideoStart').hidden = false; });
+    },
+    courseVideoFullscreen: function () {
+      var f = document.getElementById('trVideoFrame'); if (!f) return;
+      if (document.fullscreenElement || document.webkitFullscreenElement) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+      var rq = f.requestFullscreen || f.webkitRequestFullscreen; if (rq) { try { rq.call(f); } catch (e) { warn(e); } }
+    },
+    courseReadInstead: function () {
+      var st = window._courseState; if (!st) return;
+      var v = document.getElementById('trVideo'); if (v && v.pause) v.pause();
+      st.watch = false; st.step = 0; renderCourseStep();
+    },
+    courseVideoToCheck: function () {
+      var st = window._courseState; if (!st) return;
+      var c = courseById(st.id), v = document.getElementById('trVideo'); if (v && v.pause) v.pause();
+      st.watch = false; st.step = c.modules.length; renderCourseStep();
+    },
+    courseWatchVideo: function () {
+      var st = window._courseState; if (!st) return;
+      st.watch = true; st.step = 0; renderCourseStep();
     },
     courseStep: function (n) {
       var st = window._courseState;
