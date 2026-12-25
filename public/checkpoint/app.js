@@ -1101,7 +1101,7 @@ function showModal(opts) {
     /* Approving writes to the Answer library; AI drafting is gated for
        the same reason aiInterpretEvidence is. Matching evidence and
        exporting are read-only and open to a Viewer. */
-    'qrApprove', 'qrApproveAll', 'qrDraftWithAi', 'editAnswer', 'deleteAnswer',
+    'qrApprove', 'qrApproveAll', 'qrDraftWithAi', 'qrUseSuggestion', 'editAnswer', 'deleteAnswer',
     'addManualAsset', 'syncAssets', 'editAsset', 'seedLegalBaseline', 'addLegalReq', 'editLegalReq',
     'addIncident', 'updateIncidentDetails', 'recordIncidentAssessment', 'closeIncident',
     'addCalItem', 'completeCalItem', 'editCalItem', 'setupOperatingRhythm', 'regenerateForPractice', 'adoptSuggestedObjectives', 'adoptSuggestedOpportunities', 'planAuditProgramme', 'annexAcceptScanProven', 'setAuditResult', 'setAuditNote', 'fileReviewMinutes', 'fileAuditReport', 'fileClauseSnapshots', 'toggleOwnerDigest', 'sendOwnerRemindersNow', 'requestAnnexEvidence', 'bookCertificationAudit', 'grantAuditorAccess', 'removeAuditorAccess', 'setRiskAppetite', 'setScanCadence',
@@ -19422,11 +19422,22 @@ function showModal(opts) {
       if (r) results[c.id] = r;
     });
     var last = S.scans && S.scans[S.scans.length - 1];
+    /* A scan older than twice the organisation's own scan interval is
+       not evidence of how things are now: its results are left out and
+       the question says why (1.309.12). */
+    var today = window.CheckpointLib.todayStr();
+    var cadence = parseInt((S.settings && S.settings.scanCadenceDays) || '30', 10) || 30;
+    var scanDate = last ? last.date : '', scanStale = false, staleNote = '';
+    if (scanDate && scanDate < window.CheckpointLib.addDaysIso(today, -2 * cadence)) {
+      scanStale = true; results = {};
+      staleNote = 'Your latest scan is from ' + scanDate + ', older than twice your scan interval, so its results are not used. Run a scan.';
+    }
     return {
       controls: (S.controls || []).filter(function (c) { return (c.fw || 'iso27001') === 'iso27001'; }),
-      results: results, notes: S.lastNotes || {}, checkLabels: labels, scanDate: last ? last.date : '',
+      results: results, notes: S.lastNotes || {}, checkLabels: labels, scanDate: scanDate, scanStale: scanStale, staleNote: staleNote,
       registers: { risks: (S.risks || []).length, aiSystems: (S.aiSystems || []).length },
-      library: S.answers || []
+      library: S.answers || [], requireEvidence: true, today: today,
+      answerMaxAgeDays: 30 * (parseInt(S.settings && S.settings.documentReviewMonths, 10) || 12)
     };
   }
 
@@ -19436,7 +19447,8 @@ function showModal(opts) {
   function qrSourceLabel(it) {
     if (it.approvedId) return 'Approved to library as ' + it.approvedId;
     if (it.source === 'ai') return 'AI-assisted draft — review before use';
-    if (it.source === 'library') return 'Reused from library ' + it.libraryId + (it.evidenceChanged ? '. The evidence has changed since it was approved.' : '');
+    if (it.source === 'suggested') return 'Starting point from ' + it.suggestedFrom + '. Check every word before approving.';
+    if (it.source === 'library') return 'Same question as library ' + it.libraryId + (it.evidenceChanged ? '. The evidence has changed since it was approved.' : '');
     if (it.source === 'evidence') return 'Drafted from evidence';
     return 'Needs your answer';
   }
@@ -19446,10 +19458,43 @@ function showModal(opts) {
     renderAnswerLibrary();
   }
 
-  function renderQrWorkspace() {
+  /* The questionnaire in progress is kept in this browser tab only
+     (sessionStorage), never in SharePoint: it is the customer's
+     document, and the 4 MB save fault makes big new rows a risk. It
+     survives leaving the page and a reload, and goes when the tab closes
+     or on Clear. */
+  function qrDraftKey() {
+    var acc = (typeof Graph !== 'undefined' && Graph.getAccount && Graph.getAccount()) || null;
+    return 'cp.qr.draft.' + (Store.kind || '') + '.' + ((acc && (acc.tenantId || acc.homeAccountId)) || '');
+  }
+  function qrSaveDraft() {
+    try {
+      if (!_qr || !_qr.items.length) { sessionStorage.removeItem(qrDraftKey()); return; }
+      sessionStorage.setItem(qrDraftKey(), JSON.stringify(_qr));
+    } catch (e) { /* storage full or off: the draft stays in memory only */ }
+  }
+  function qrRestoreDraft() {
+    if (_qr) return;
+    try {
+      var raw = sessionStorage.getItem(qrDraftKey());
+      var d = raw && JSON.parse(raw);
+      if (d && Array.isArray(d.items) && d.items.length) {
+        _qr = d;
+        var name = document.getElementById('qrCustomer'); if (name && !name.value) name.value = d.customer || '';
+      }
+    } catch (e) { /* unreadable draft: start fresh */ }
+  }
+
+  /* noSync: the answers in _qr were just changed in code (a new
+     matching, a suggestion taken, AI drafts), so the boxes on screen are
+     the stale ones. Every other redraw keeps what is typed first. */
+  function renderQrWorkspace(noSync) {
     var el = document.getElementById('qrWorkspace');
     if (!el) return;
+    if (noSync !== true) qrSyncEdits();
+    qrRestoreDraft();
     if (!_qr || !_qr.items.length) { el.innerHTML = ''; return; }
+    qrSaveDraft();
     var items = _qr.items;
     var count = function (fn) { return items.filter(fn).length; };
     var aiReady = !!(S.entitlements && S.entitlements.ai) && (function () { var c = aiGetConfig(); return c.enabled && c.endpoint && c.deployment; })();
@@ -19476,8 +19521,11 @@ function showModal(opts) {
             (it.topics.length ? '<div class="src" style="margin-top:4px">' + esc(it.topics.join(' · ')) + '</div>' : '') + '</td>' +
           '<td><span class="chip ' + qrVerdictCls(it.verdict) + '">' + esc(it.verdict) + '</span>' +
             '<details style="margin-top:6px;font-size:var(--fs-2);color:var(--paper-dim)"><summary>Why</summary>' + detail + '</details></td>' +
-          '<td><textarea class="mini" id="qrAns-' + i + '" aria-label="Answer to question ' + (i + 1) + '" style="width:100%;min-height:74px;font-family:Manrope" placeholder="' + (it.verdict === 'Yes' ? '' : 'The evidence does not support a yes on its own. Write what is true.') + '">' + esc(it.answer || '') + '</textarea>' +
+          '<td><textarea class="mini" id="qrAns-' + i + '" aria-label="Answer to question ' + (i + 1) + '" style="width:100%;min-height:74px;font-family:Manrope"' + (it.approvedId ? ' readonly' : '') + ' placeholder="' + (it.verdict === 'Yes' ? '' : 'The evidence does not support a yes on its own. Write what is true.') + '">' + esc(it.answer || '') + '</textarea>' +
             '<div class="src" style="margin-top:4px' + (it.evidenceChanged && !it.approvedId ? ';color:var(--fail)' : '') + '">' + esc(qrSourceLabel(it)) + '</div>' +
+            (it.approvedId ? '<div class="src" style="margin-top:2px">Approved. To change it, edit it in the Answer library below.</div>' : '') +
+            (!it.approvedId ? (it.reuseWarnings || []).map(function (w) { return '<div class="src" style="margin-top:2px;color:var(--warn)">' + esc(w) + '</div>'; }).join('') : '') +
+            (!it.approvedId && it.suggestion ? '<div class="src" style="margin-top:6px;padding:8px;border:1px dashed var(--line);border-radius:6px">A similar question is in your library (' + esc(it.suggestion.id) + ': ' + esc(it.suggestion.question) + '). It may not mean the same thing, so it is not used for you. <button class="btn ghost sm" data-action="App.qrUseSuggestion" data-id="' + i + '">Use as a starting point</button></div>' : '') +
             it.cautions.map(function (c) { return '<div class="src" style="margin-top:2px;color:var(--warn)">' + esc(c) + '</div>'; }).join('') + '</td>' +
           '<td style="white-space:nowrap">' + (it.approvedId ? '' : '<button class="btn ghost sm" data-action="App.qrApprove" data-id="' + i + '">Approve</button>') + '</td>' +
         '</tr>';
@@ -19510,7 +19558,7 @@ function showModal(opts) {
     if (!_qr) return;
     _qr.items.forEach(function (it, i) {
       var t = document.getElementById('qrAns-' + i);
-      if (t && t.value !== (it.answer || '')) { it.answer = t.value; if (it.source !== 'ai') it.source = it.answer ? 'edited' : 'none'; }
+      if (t && !it.approvedId && t.value !== (it.answer || '')) { it.answer = t.value; if (it.source !== 'ai') it.source = it.answer ? 'edited' : 'none'; }
     });
   }
 
@@ -19526,12 +19574,18 @@ function showModal(opts) {
     var who = (function () { var acc = (typeof Graph !== 'undefined' && Graph.getAccount()) || null; return (acc && (acc.name || acc.username)) || (Store.kind === 'demo' ? 'Demo user' : 'Practitioner'); })();
     var today = window.CheckpointLib.todayStr();
     var existing = it.libraryId && (S.answers || []).find(function (a) { return a.id === it.libraryId; });
-    if (existing) {
-      var before = existing.verdict;
-      existing.answer = it.answer; existing.verdict = it.verdict; existing.approvedBy = who; existing.approvedDate = today;
-      existing.timesUsed = (existing.timesUsed || 0) + 1;
-      await Store.updateAnswer(existing);
-      audit('Questionnaire answer re-approved', 'Answer', existing.id, before, it.verdict + ' — ' + it.question);
+    /* An exact reuse with the wording unchanged only records that it was
+       confirmed again today (verdict, date, one more use). An existing
+       library answer's words are never replaced from here; changed words
+       become a new answer beside it, and the library's own Edit button
+       is the only way to change an old one. If the save fails the entry
+       goes back exactly as it was. */
+    if (existing && String(existing.answer || '').trim() === String(it.answer || '').trim()) {
+      var was = { verdict: existing.verdict, approvedBy: existing.approvedBy, approvedDate: existing.approvedDate, timesUsed: existing.timesUsed };
+      existing.verdict = it.verdict; existing.approvedBy = who; existing.approvedDate = today; existing.timesUsed = (existing.timesUsed || 0) + 1;
+      try { await Store.updateAnswer(existing); }
+      catch (e) { Object.assign(existing, was); throw e; }
+      audit('Questionnaire answer re-approved', 'Answer', existing.id, was.verdict, it.verdict + ' — ' + it.question);
       it.approvedId = existing.id;
       return;
     }
@@ -31543,21 +31597,33 @@ function showModal(opts) {
         items: questions.map(function (q) {
           var r = window.CheckpointLib.assessQuestion(q, ctx);
           r.answer = r.draft;
+          if (ctx.staleNote && window.CheckpointLib.matchQuestionTopics(q).some(function (t) { return t.checks.length; })) r.evidence.push(ctx.staleNote);
           return r;
         })
       };
       var yes = _qr.items.filter(function (i) { return i.verdict === 'Yes'; }).length;
       audit('Questionnaire matched to evidence', 'Questionnaire', _qr.customer || '', '', questions.length + ' question(s), ' + yes + ' evidenced');
-      renderQrWorkspace();
+      renderQrWorkspace(true);
       document.getElementById('qrWorkspace').scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
     },
 
     qrClear: function () {
       _qr = null;
+      try { sessionStorage.removeItem(qrDraftKey()); } catch (e) { /* ignore */ }
       document.getElementById('qrInput').value = '';
       document.getElementById('qrCustomer').value = '';
       var f = document.getElementById('qrFile'); if (f) f.value = '';
       renderQrWorkspace();
+    },
+
+    /* A similar (not identical) library answer, copied in only when the
+       practitioner asks. It becomes a new answer if approved. */
+    qrUseSuggestion: function (idx) {
+      qrSyncEdits();
+      var it = _qr && _qr.items[Number(idx)];
+      if (!it || !it.suggestion || it.approvedId) return;
+      it.answer = it.suggestion.answer; it.source = 'suggested'; it.suggestedFrom = it.suggestion.id; it.suggestion = null;
+      renderQrWorkspace(true);
     },
 
     qrApprove: async function (idx) {
@@ -31596,7 +31662,7 @@ function showModal(opts) {
         return [i + 1, it.question, it.answer || '', it.verdict, it.evidence.join(' | '), qrSourceLabel(it), it.cautions.join(' ')];
       }));
       var name = (_qr.customer || 'questionnaire').replace(/[^\w.-]+/g, '-').slice(0, 60) + '-answers.csv';
-      downloadTextFile(name, 'text/csv;charset=utf-8', window.CheckpointLib.toCsv(rows));
+      downloadTextFile(name, 'text/csv;charset=utf-8', window.CheckpointLib.toCsv(window.CheckpointLib.csvSafeRows(rows)));
       audit('Questionnaire answers exported (CSV)', 'Questionnaire', _qr.customer || '', '', _qr.items.length + ' question(s)');
       toast('<b>' + esc(name) + '</b> downloaded');
     },
@@ -31645,7 +31711,7 @@ function showModal(opts) {
       }
       audit('Questionnaire answers drafted with AI', 'Questionnaire', _qr.customer || '', '', done + ' drafted' + (failed ? ', ' + failed + ' failed' : ''));
       toast('<b>' + done + '</b> answer(s) drafted' + (failed ? ' · ' + failed + ' could not be drafted' : '') + ' — review before approving');
-      renderQrWorkspace();
+      renderQrWorkspace(true);
     },
 
     editAnswer: async function (id) {
@@ -31681,7 +31747,7 @@ function showModal(opts) {
       busy(true);
       try {
         await Store.deleteAnswer(a);
-        audit('Library answer deleted', 'Answer', a.id, a.question, '');
+        audit('Library answer deleted', 'Answer', a.id, a.question + ' — ' + a.answer, '');
         toast('<b>' + a.id + '</b> deleted');
       } catch (e) { warn(e); }
       busy(false);
@@ -38530,6 +38596,11 @@ function showModal(opts) {
     if (!el) return;
     var fn = resolvePath(el.dataset.mousedownAction);
     if (fn) runAction(fn, el.dataset.id);
+  });
+
+  /* Typed questionnaire answers are kept as they are typed (1.309.12). */
+  document.addEventListener('input', function (e) {
+    if (e.target && /^qrAns-\d+$/.test(e.target.id || '') && S) { qrSyncEdits(); qrSaveDraft(); }
   });
 
   document.addEventListener('change', function (e) {
