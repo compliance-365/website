@@ -15,7 +15,8 @@ window.CHECKPOINT_CHANGELOG = [
     version: '1.309.14',
     date: '2026-12-25',
     entries: [
-      'New: a short narrated video for each of the three original courses, Security Awareness, Privacy & Personal Information and Using AI Safely and Responsibly. Each tells one short story in pictures, with captions under the picture. They carry a "Video" label in the course list.',
+      'New: a short narrated video for the three original courses, Security Awareness, Privacy & Personal Information and Using AI Safely and Responsibly. Each tells one short story in pictures, with captions under the picture. They carry a "Video" label in the course list.',
+      'The seven videos from 1.309.8 are replaced with the same story style, one different short story for each, so every course now has a video. The old files are replaced, not kept beside the new ones.',
       'Nothing about the courses themselves changed. The lessons, the questions and the course versions are exactly as before, so completion records already saved stay valid. Watching a video records nothing.'
     ]
   },
