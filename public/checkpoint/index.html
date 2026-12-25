@@ -1638,15 +1638,14 @@
 
     <!-- SECURITY QUESTIONNAIRES -->
     <section class="view" id="v-questionnaires">
-      <div class="vhead"><div class="rule"></div><h1>Security questionnaires</h1><p>Answer a customer's security questionnaire from what you can actually show. Each question is matched to your Statement of Applicability, your latest posture scan and answers you have already approved. A draft is only written where the evidence says yes. Everything else shows its verdict and the facts behind it, so you can decide what to say.</p></div>
+      <div class="vhead"><div class="rule"></div><h1>Security questionnaires</h1><p>Load your customer's questionnaire. Checkpoint answers what your records can prove and leaves the rest to you.</p></div>
       <div class="card" style="max-width:920px;margin-bottom:16px">
-        <h3 style="margin-top:0">New questionnaire</h3>
         <div class="grid" style="grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px">
-          <input class="mini" id="qrCustomer" placeholder="Customer or questionnaire name (optional)" aria-label="Customer or questionnaire name">
-          <label class="mini" style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--paper-dim)">Load a .csv or .txt <input type="file" id="qrFile" accept=".csv,.txt,text/csv,text/plain" aria-label="Questionnaire file" data-change-action="App.qrLoadFile"></label>
+          <input class="mini" id="qrCustomer" placeholder="Customer name (optional)" aria-label="Customer name">
+          <label class="mini" style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--paper-dim)">Load their Excel, CSV or text file <input type="file" id="qrFile" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" aria-label="Questionnaire file" data-change-action="App.qrLoadFile"></label>
         </div>
-        <textarea class="mini" id="qrInput" style="width:100%;min-height:140px;font-family:Manrope" aria-label="Questions" placeholder="Paste questions, one per line, or a CSV with a Question column.&#10;Do you enforce MFA for all users?&#10;Is customer data encrypted at rest?&#10;How often are backups tested?"></textarea>
-        <p style="font-size:12px;color:var(--paper-faint);margin:8px 0 12px">Excel questionnaires: save the sheet as CSV first. Nothing you paste here leaves your browser unless you choose AI drafting, which goes only to your own Azure OpenAI resource.</p>
+        <textarea class="mini" id="qrInput" style="width:100%;min-height:110px;font-family:Manrope" aria-label="Questions" placeholder="Or paste the questions here, from Excel or one per line."></textarea>
+        <p style="font-size:12px;color:var(--paper-faint);margin:8px 0 12px">Nothing you load leaves your browser unless you choose AI drafting, which goes only to your own Azure OpenAI resource.</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
           <button class="btn sm" data-action="App.qrAnalyse">Match evidence</button>
           <button class="btn ghost sm" data-action="App.qrClear">Clear</button>

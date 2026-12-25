@@ -128,3 +128,81 @@ describe('pasted tables and CSV', () => {
     assert.deepEqual(L.parseQuestionTable('Do you enforce MFA?\nIs data encrypted at rest?').map((x) => x.question), ['Do you enforce MFA?', 'Is data encrypted at rest?']);
   });
 });
+
+/* ---- the whole journey in the app (demo): load their file, approve, download their file ---- */
+import { readFile } from 'node:fs/promises';
+import { startStaticServer } from './helpers/two-windows.mjs';
+let chromium = null, skipReason = null;
+try { ({ chromium } = await import('playwright')); } catch (e) { skipReason = 'playwright is not installed'; }
+let server, baseUrl, browser;
+if (!skipReason) {
+  ({ server, baseUrl } = await startStaticServer());
+  try { browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined }); } catch (e) { skipReason = 'Chromium not found'; }
+}
+import { after } from 'node:test';
+after(async () => { if (browser) await browser.close(); if (server) server.close(); });
+
+describe('the journey in the app (demo)', { skip: skipReason || false }, () => {
+  async function open(bytes, name) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+    page._errors = []; page.on('pageerror', (e) => page._errors.push(String(e)));
+    await page.goto(baseUrl + '/checkpoint/index.html?demo=1', { waitUntil: 'networkidle' });
+    await page.waitForTimeout(1500); await page.keyboard.press('Escape');
+    await page.evaluate(() => window.App.go('questionnaires')); await page.waitForSelector('#qrFile', { state: 'attached' });
+    await page.setInputFiles('#qrFile', { name, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(bytes) });
+    await page.waitForSelector('#qrWorkspace tbody tr');
+    return page;
+  }
+  test('CAIQ-style file: questions and numbers load, the customer\'s own answer is left alone, the page says where answers go', async () => {
+    const page = await open(caiqStyle(), 'Acme CAIQ.xlsx');
+    const text = await page.locator('#qrWorkspace').innerText();
+    assert.match(text, /CAIQv4: questions in column C, answers in D \(drop-down\) and F/);
+    assert.match(text, /1 already answered by the customer, left alone/);
+    assert.equal(await page.locator('#qrWorkspace tbody tr').count(), 7);
+    assert.match(text, /A&A-01\.1/);
+    assert.match(text, /Only you can say|Check this|Ready to send/);
+    assert.deepEqual(page._errors, []); await page.close();
+  });
+  test('only approved answers are written into their file, and the rest of the file is untouched', async () => {
+    const page = await open(caiqStyle(), 'Acme CAIQ.xlsx');
+    await page.fill('#qrAns-0', 'Yes. Audit policies are approved and reviewed every year.');
+    await page.fill('#qrAns-1', 'No. We have not had an independent audit yet.');
+    await page.fill('#qrAns-2', 'Draft answer I did not approve.');
+    await page.evaluate(() => { window.App.qrApprove(0); }); await page.waitForTimeout(300);
+    await page.evaluate(() => { window.App.qrApprove(1); }); await page.waitForTimeout(300);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => window.App.qrDownloadFilled())]);
+    assert.equal(dl.suggestedFilename(), 'Acme CAIQ - answered.xlsx');
+    const out = new Uint8Array(await readFile(await dl.path()));
+    const book = await L.readQuestionnaireWorkbook(out), sh = book.sheets.find((s) => s.name === 'CAIQv4');
+    assert.equal(sh.cells[2][3], 'Yes'); assert.equal(sh.cells[2][5], 'Yes. Audit policies are approved and reviewed every year.');
+    assert.equal(sh.cells[3][3], 'No');
+    assert.equal(sh.cells[4][3] || '', '', 'an answer that was not approved is not written');
+    assert.equal(sh.cells[2][2], 'Are audit and assurance policies, procedures and standards established, documented, approved, communicated, applied, evaluated and maintained?');
+    assert.equal(sh.cells[8][5], 'We already told you about logging in a previous review.');
+    assert.deepEqual(page._errors, []); await page.close();
+  });
+  test('go back with a loaded file: the answers and the file survive a reload, and the completed file still downloads', async () => {
+    const page = await open(sigStyle(), 'Acme SIG.xlsx');
+    await page.fill('#qrAns-0', 'Yes. We have one.');
+    await page.evaluate(() => window.App.qrApprove(0)); await page.waitForTimeout(300);
+    await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(1500); await page.keyboard.press('Escape');
+    await page.evaluate(() => window.App.go('questionnaires')); await page.waitForTimeout(800);
+    assert.equal(await page.inputValue('#qrAns-0'), 'Yes. We have one.');
+    assert.match(await page.locator('#qrWorkspace').innerText(), /A\. Risk Management: questions in column B/);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => window.App.qrDownloadFilled())]);
+    const book = await L.readQuestionnaireWorkbook(new Uint8Array(await readFile(await dl.path())));
+    assert.equal(book.sheets.find((s) => s.name === 'A. Risk Management').cells[6][2], 'Yes');
+    await page.close();
+  });
+  test('a pasted Excel table keeps the customer\'s numbers in the CSV', async () => {
+    const page = await browser.newPage({ acceptDownloads: true });
+    await page.goto(baseUrl + '/checkpoint/index.html?demo=1', { waitUntil: 'networkidle' }); await page.waitForTimeout(1500); await page.keyboard.press('Escape');
+    await page.evaluate(() => window.App.go('questionnaires'));
+    await page.evaluate(() => { document.getElementById('qrInput').value = 'Ref\tQuestion\tResponse\n7.1\tDo you enforce MFA for all users?\t\n7.2\tIs data encrypted at rest?\t'; window.App.qrAnalyse(); });
+    assert.match(await page.locator('#qrWorkspace').innerText(), /7\.1/);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => window.App.qrExport())]);
+    const csv = (await readFile(await dl.path(), 'utf8')).split('\r\n');
+    assert.match(csv[1], /^7\.1,Do you enforce MFA/); assert.match(csv[2], /^7\.2,/);
+    await page.close();
+  });
+});

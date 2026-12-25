@@ -1101,7 +1101,7 @@ function showModal(opts) {
     /* Approving writes to the Answer library; AI drafting is gated for
        the same reason aiInterpretEvidence is. Matching evidence and
        exporting are read-only and open to a Viewer. */
-    'qrApprove', 'qrApproveAll', 'qrDraftWithAi', 'qrUseSuggestion', 'editAnswer', 'deleteAnswer',
+    'qrApprove', 'qrApproveReady', 'qrDownloadFilled', 'qrPrepareReply', 'qrDraftWithAi', 'qrUseSuggestion', 'editAnswer', 'deleteAnswer',
     'addManualAsset', 'syncAssets', 'editAsset', 'seedLegalBaseline', 'addLegalReq', 'editLegalReq',
     'addIncident', 'updateIncidentDetails', 'recordIncidentAssessment', 'closeIncident',
     'addCalItem', 'completeCalItem', 'editCalItem', 'setupOperatingRhythm', 'regenerateForPractice', 'adoptSuggestedObjectives', 'adoptSuggestedOpportunities', 'planAuditProgramme', 'annexAcceptScanProven', 'setAuditResult', 'setAuditNote', 'fileReviewMinutes', 'fileAuditReport', 'fileClauseSnapshots', 'toggleOwnerDigest', 'sendOwnerRemindersNow', 'requestAnnexEvidence', 'bookCertificationAudit', 'grantAuditorAccess', 'removeAuditorAccess', 'setRiskAppetite', 'setScanCadence',
@@ -19461,6 +19461,7 @@ function showModal(opts) {
      customer's document, and what is worth keeping from it (approved
      answers) is saved to the Answer library as each one is approved.
      Export before leaving the page if the whole set is needed. */
+  var _qrBook = null; /* the customer's .xlsx in memory: { name, bytes, book, layouts, skipped } */
   var _qr = null; /* { customer, items: [assessQuestion() result + { answer, source, aiDraft, approvedId }] } */
 
   /* Everything assessQuestion() needs, read from S only — lib.js never
@@ -19516,14 +19517,38 @@ function showModal(opts) {
      document, and the 4 MB save fault makes big new rows a risk. It
      survives leaving the page and a reload, and goes when the tab closes
      or on Clear. */
+  /* Matches a list of { id, question, src } to the evidence and shows it. */
+  function qrStart(rows, customer) {
+    var ctx = qrContext();
+    _qr = {
+      customer: (document.getElementById('qrCustomer').value || customer || '').trim(),
+      items: rows.map(function (row) {
+        var r = window.CheckpointLib.assessQuestion(row.question, ctx);
+        r.answer = r.draft; r.id = row.id || ''; if (row.src) r.src = row.src;
+        if (ctx.staleNote && window.CheckpointLib.matchQuestionTopics(row.question).some(function (t) { return t.checks.length; })) r.evidence.push(ctx.staleNote);
+        return r;
+      })
+    };
+    var yes = _qr.items.filter(function (i) { return i.verdict === 'Yes'; }).length;
+    audit('Questionnaire matched to evidence', 'Questionnaire', _qr.customer || '', '', rows.length + ' question(s), ' + yes + ' evidenced');
+    renderQrWorkspace(true);
+    document.getElementById('qrWorkspace').scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+  }
+
   function qrDraftKey() {
     var acc = (typeof Graph !== 'undefined' && Graph.getAccount && Graph.getAccount()) || null;
     return 'cp.qr.draft.' + (Store.kind || '') + '.' + ((acc && (acc.tenantId || acc.homeAccountId)) || '');
   }
   function qrSaveDraft() {
     try {
-      if (!_qr || !_qr.items.length) { sessionStorage.removeItem(qrDraftKey()); return; }
+      if (!_qr || !_qr.items.length) { sessionStorage.removeItem(qrDraftKey()); sessionStorage.removeItem(qrDraftKey() + '.book'); return; }
       sessionStorage.setItem(qrDraftKey(), JSON.stringify(_qr));
+      if (_qrBook && !_qrBook.saved && _qrBook.bytes.length < 1500000) {
+        var bin = '', b = _qrBook.bytes;
+        for (var i = 0; i < b.length; i += 8192) bin += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+        sessionStorage.setItem(qrDraftKey() + '.book', JSON.stringify({ name: _qrBook.name, skipped: _qrBook.skipped, data: btoa(bin) }));
+        _qrBook.saved = true;
+      }
     } catch (e) { /* storage full or off: the draft stays in memory only */ }
   }
   function qrRestoreDraft() {
@@ -19534,6 +19559,15 @@ function showModal(opts) {
       if (d && Array.isArray(d.items) && d.items.length) {
         _qr = d;
         var name = document.getElementById('qrCustomer'); if (name && !name.value) name.value = d.customer || '';
+        var braw = sessionStorage.getItem(qrDraftKey() + '.book');
+        if (braw && !_qrBook) {
+          var bk = JSON.parse(braw), bin = atob(bk.data), bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          window.CheckpointLib.readQuestionnaireWorkbook(bytes).then(function (book) {
+            _qrBook = { name: bk.name, bytes: bytes, book: book, layouts: window.CheckpointLib.questionnaireLayouts(book), skipped: bk.skipped || 0, saved: true };
+            renderQrWorkspace(true);
+          }).catch(function () { /* the file is gone: answers stay, CSV still works */ });
+        }
       }
     } catch (e) { /* unreadable draft: start fresh */ }
   }
@@ -19549,40 +19583,85 @@ function showModal(opts) {
     if (!_qr || !_qr.items.length) { el.innerHTML = ''; return; }
     qrSaveDraft();
     var items = _qr.items;
-    var count = function (fn) { return items.filter(fn).length; };
-    var aiReady = !!(S.entitlements && S.entitlements.ai) && (function () { var c = aiGetConfig(); return c.enabled && c.endpoint && c.deployment; })();
-    var aiNote = (S.entitlements && S.entitlements.ai)
-      ? (aiReady ? '<button class="btn ghost sm" id="qrAiBtn" data-action="App.qrDraftWithAi">Draft with AI</button>' : '<span style="font-size:var(--fs-2);color:var(--paper-faint)">AI drafting is available once the AI assistant is configured (AI tools).</span>')
-      : '<span style="font-size:var(--fs-2);color:var(--paper-faint)">The AI add-on can draft prose for the remaining answers from this same evidence.</span>';
+    var n = { ready: 0, check: 0, you: 0, done: 0 };
+    items.forEach(function (it) { n[qrState(it)]++; });
+    var aiOn = !!(S.entitlements && S.entitlements.ai) && (function () { var c = aiGetConfig(); return c.enabled && c.endpoint && c.deployment; })();
+    var parts = [];
+    if (n.ready) parts.push(n.ready + ' ready to send');
+    if (n.check) parts.push(n.check + ' to check');
+    if (n.you) parts.push(n.you + ' only you can answer');
+    if (n.done) parts.push(n.done + ' approved');
+    var fileLabel = _qrBook ? 'Download the completed file' : 'Download answers (CSV)';
+    var primary = n.ready ? '<button class="btn" data-action="App.qrApproveReady">Approve the ' + n.ready + ' ready answer' + (n.ready === 1 ? '' : 's') + '</button>'
+      : (n.done && !n.check && !n.you) ? '<button class="btn" data-action="App.qrDownloadFilled">' + fileLabel + '</button>' : '';
+    var layoutNote = _qrBook && _qrBook.layouts.length ? '<div class="src" style="margin-top:4px">' + _qrBook.layouts.map(function (l) {
+      return esc(l.sheet) + ': questions in column ' + colLettersUi(l.questionCol) + ', answers in ' + [l.selectCol >= 0 ? colLettersUi(l.selectCol) + ' (drop-down)' : '', l.commentCol >= 0 ? colLettersUi(l.commentCol) : ''].filter(Boolean).join(' and ');
+    }).join(' · ') + (_qrBook.skipped ? ' · ' + _qrBook.skipped + ' already answered by the customer, left alone' : '') + '</div>' : '';
     el.innerHTML =
-      '<div class="grid kpis" style="margin:0 0 16px">' +
-        kpiTile({ value: items.length, label: 'Questions', sub: _qr.customer ? _qr.customer : 'this questionnaire' }) +
-        kpiTile({ value: count(function (i) { return i.verdict === 'Yes'; }), label: 'Evidenced', meter: { value: count(function (i) { return i.verdict === 'Yes'; }), max: items.length }, sub: 'evidence says yes' }) +
-        kpiTile({ value: count(function (i) { return i.verdict === 'Partial' || i.verdict === 'No'; }), label: 'Gaps to answer carefully', tone: 'warn', sub: 'partial or not in place' }) +
-        kpiTile({ value: count(function (i) { return i.source === 'library'; }), label: 'Reused answers', sub: count(function (i) { return i.evidenceChanged; }) ? count(function (i) { return i.evidenceChanged; }) + ' with changed evidence' : 'from the answer library' }) +
-      '</div>' +
+      '<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px"><div><b style="font-size:17px;color:var(--paper)">' + esc(_qr.customer || 'This questionnaire') + ' · ' + items.length + ' question' + (items.length === 1 ? '' : 's') + '</b>' +
+        '<div class="src" style="margin-top:4px">' + esc(parts.join(' · ')) + '</div>' + layoutNote + '</div>' + primary + '</div>' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">' +
-        '<button class="btn sm" data-action="App.qrApproveAll">Approve all answered</button>' +
-        '<button class="btn ghost sm" data-action="App.qrExport">Export answers (CSV)</button>' + aiNote +
+        (n.done ? '<button class="btn ghost sm" data-action="App.qrDownloadFilled">' + fileLabel + '</button><button class="btn ghost sm" data-action="App.qrPrepareReply">Prepare the reply</button>' : '') +
+        '<button class="btn ghost sm" data-action="App.qrExport">Answers as CSV</button>' +
+        (aiOn && (n.check + n.you) ? '<button class="btn ghost sm" id="qrAiBtn" data-action="App.qrDraftWithAi">Draft the rest with AI</button>' : '') +
       '</div>' +
-      '<div class="card" style="padding:0 10px;margin-bottom:8px"><table><thead><tr><th scope="col">#</th><th scope="col">Question</th><th scope="col">Evidence</th><th scope="col" style="min-width:320px">Answer</th><th scope="col"></th></tr></thead><tbody>' +
+      '<div class="card" style="padding:0 10px;margin-bottom:8px"><table><thead><tr><th scope="col">Question</th><th scope="col">Status</th><th scope="col" style="min-width:340px">Answer</th><th scope="col"></th></tr></thead><tbody>' +
       items.map(function (it, i) {
+        var st = qrState(it);
         var detail = (it.evidence.length ? '<ul style="margin:6px 0 0 16px;padding:0">' + it.evidence.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>' : '<div style="margin-top:6px">No matching control, check or register record.</div>');
         return '<tr>' +
-          '<td class="src">' + (i + 1) + '</td>' +
-          '<td style="color:var(--paper);max-width:320px">' + esc(it.question) +
-            (it.topics.length ? '<div class="src" style="margin-top:4px">' + esc(it.topics.join(' · ')) + '</div>' : '') + '</td>' +
-          '<td><span class="chip ' + qrVerdictCls(it.verdict) + '">' + esc(it.verdict) + '</span>' +
-            '<details style="margin-top:6px;font-size:var(--fs-2);color:var(--paper-dim)"><summary>Why</summary>' + detail + '</details></td>' +
-          '<td><textarea class="mini" id="qrAns-' + i + '" aria-label="Answer to question ' + (i + 1) + '" style="width:100%;min-height:74px;font-family:Manrope"' + (it.approvedId ? ' readonly' : '') + ' placeholder="' + (it.verdict === 'Yes' ? '' : 'The evidence does not support a yes on its own. Write what is true.') + '">' + esc(it.answer || '') + '</textarea>' +
-            '<div class="src" style="margin-top:4px' + (it.evidenceChanged && !it.approvedId ? ';color:var(--fail)' : '') + '">' + esc(qrSourceLabel(it)) + '</div>' +
+          '<td style="color:var(--paper);max-width:300px">' + (it.id ? '<span class="src">' + esc(it.id) + '</span> ' : '') + esc(it.question) + '</td>' +
+          '<td><span class="chip ' + QR_STATE_CHIP[st] + '">' + QR_STATE_LABEL[st] + '</span>' +
+            '<div class="src" style="margin-top:6px;max-width:230px">' + esc(qrReason(it, st)) + '</div>' +
+            '<details style="margin-top:6px;font-size:var(--fs-2);color:var(--paper-dim)"><summary>Show the evidence</summary>' + detail + '</details></td>' +
+          '<td><textarea class="mini" id="qrAns-' + i + '" aria-label="Answer to question ' + (i + 1) + '" style="width:100%;min-height:64px;font-family:Manrope"' + (it.approvedId ? ' readonly' : '') + ' placeholder="' + (it.verdict === 'Yes' ? '' : 'Write what is true. Nothing is drafted for you here.') + '">' + esc(it.answer || '') + '</textarea>' +
+            '<div class="src" style="margin-top:4px">' + esc(qrSourceLabel(it)) + '</div>' +
             (it.approvedId ? '<div class="src" style="margin-top:2px">Approved. To change it, edit it in the Answer library below.</div>' : '') +
-            (!it.approvedId ? (it.reuseWarnings || []).map(function (w) { return '<div class="src" style="margin-top:2px;color:var(--warn)">' + esc(w) + '</div>'; }).join('') : '') +
-            (!it.approvedId && it.suggestion ? '<div class="src" style="margin-top:6px;padding:8px;border:1px dashed var(--line);border-radius:6px">A similar question is in your library (' + esc(it.suggestion.id) + ': ' + esc(it.suggestion.question) + '). It may not mean the same thing, so it is not used for you. <button class="btn ghost sm" data-action="App.qrUseSuggestion" data-id="' + i + '">Use as a starting point</button></div>' : '') +
-            it.cautions.map(function (c) { return '<div class="src" style="margin-top:2px;color:var(--warn)">' + esc(c) + '</div>'; }).join('') + '</td>' +
+            (!it.approvedId && it.suggestion ? '<div class="src" style="margin-top:6px;padding:8px;border:1px dashed var(--line);border-radius:6px">A similar question is in your library (' + esc(it.suggestion.id) + ': ' + esc(it.suggestion.question) + '). It may not mean the same thing, so it is not used for you. <button class="btn ghost sm" data-action="App.qrUseSuggestion" data-id="' + i + '">Use as a starting point</button></div>' : '') + '</td>' +
           '<td style="white-space:nowrap">' + (it.approvedId ? '' : '<button class="btn ghost sm" data-action="App.qrApprove" data-id="' + i + '">Approve</button>') + '</td>' +
         '</tr>';
       }).join('') + '</tbody></table></div>';
+  }
+
+  /* Ready: the evidence says yes, or it is the identical approved question with nothing to doubt.
+     Check this: anything a person should read first. Only you can say: no answer to give. */
+  var QR_STATE_LABEL = { ready: 'Ready to send', check: 'Check this', you: 'Only you can say', done: 'Approved' };
+  var QR_STATE_CHIP = { ready: 'st-Implemented', check: 'st-Intreatment', you: 'st-Notstarted', done: 'st-Implemented' };
+  function qrState(it) {
+    if (it.approvedId) return 'done';
+    if (!String(it.answer || '').trim()) return 'you';
+    if (it.source === 'evidence' && it.verdict === 'Yes') return 'ready';
+    if (it.source === 'library' && it.verdict === 'Yes' && !it.evidenceChanged && !(it.reuseWarnings || []).length && it.answer === it.draft) return 'ready';
+    return 'check';
+  }
+  function qrReason(it, st) {
+    if (st === 'done') return 'Saved to your answer library.';
+    if (st === 'ready') return it.source === 'library' ? 'Same question you approved before. The evidence still says yes.' : 'Your records and scan say yes.';
+    if (st === 'you') return (it.cautions && it.cautions[0]) || (it.verdict === 'Partial' ? 'Only partly in place. Write what is true.' : 'Checkpoint cannot see this. Write what is true.');
+    if (it.evidenceChanged) return 'The evidence has changed since you approved this.';
+    if ((it.reuseWarnings || []).length) return it.reuseWarnings[0];
+    if (it.verdict !== 'Yes') return 'The evidence says ' + it.verdict + '. Read it before you approve.';
+    return 'Written or changed by you or AI. Read it before you approve.';
+  }
+  function colLettersUi(n) { return window.CheckpointLib.colLetters(n); }
+  /* Writes the approved answers into the customer's workbook. Only approved answers go in. A drop-down gets a word from the customer's own list, and only when the answer starts with it. */
+  async function qrBuildFilledFile() {
+    var L = window.CheckpointLib, fills = [], left = 0, filled = 0;
+    _qr.items.forEach(function (it) {
+      if (!it.src) return;
+      var lay = _qrBook.layouts.find(function (l) { return l.sheet === it.src.sheet; });
+      if (!lay || !it.approvedId || !String(it.answer || '').trim()) { left++; return; }
+      var wrote = false, item = lay.items.find(function (x) { return x.row === it.src.row; });
+      if (lay.selectCol >= 0) {
+        var word = L.selectWordFor(it.answer, item && item.options);
+        if (word) { fills.push({ sheet: lay.sheet, row: it.src.row, col: lay.selectCol, value: word }); wrote = true; }
+      }
+      if (lay.commentCol >= 0) { fills.push({ sheet: lay.sheet, row: it.src.row, col: lay.commentCol, value: it.answer }); wrote = true; }
+      if (wrote) filled++; else left++;
+    });
+    var bytes = await L.fillQuestionnaireWorkbook(_qrBook.book, fills);
+    var base = _qrBook.name.replace(/\.xlsx$/i, '');
+    return { name: base + ' - answered.xlsx', bytes: bytes, filled: filled, left: left };
   }
 
   function renderAnswerLibrary() {
@@ -31672,48 +31751,87 @@ function showModal(opts) {
     },
 
     /* ---------- Security questionnaires ---------- */
-    qrLoadFile: function () {
+    qrLoadFile: async function () {
       var input = document.getElementById('qrFile');
       var file = input && input.files && input.files[0];
       if (!file) return;
-      if (file.size > 2 * 1024 * 1024) { toast('That file is over 2 MB — save just the questions column as CSV'); input.value = ''; return; }
+      var name = document.getElementById('qrCustomer');
+      var label = file.name.replace(/\.(csv|txt|xlsx)$/i, '');
+      if (/\.xlsx$/i.test(file.name)) {
+        if (file.size > 10 * 1024 * 1024) { toast('That file is over 10 MB. Save a copy with just the questions.'); input.value = ''; return; }
+        busy(true);
+        try {
+          var bytes = new Uint8Array(await file.arrayBuffer());
+          var book = await window.CheckpointLib.readQuestionnaireWorkbook(bytes);
+          var layouts = window.CheckpointLib.questionnaireLayouts(book);
+          if (!layouts.length) { toast('Checkpoint could not find questions in <b>' + esc(file.name) + '</b>. Paste them into the box instead.'); input.value = ''; busy(false); return; }
+          var skipped = 0, list = [];
+          layouts.forEach(function (l) { l.items.forEach(function (it) { if (it.already) { skipped++; return; } list.push({ id: it.id, question: it.question, src: { sheet: l.sheet, row: it.row } }); }); });
+          if (!list.length) { toast('Every question in <b>' + esc(file.name) + '</b> already has an answer.'); input.value = ''; busy(false); return; }
+          _qrBook = { name: file.name, bytes: bytes, book: book, layouts: layouts, skipped: skipped, saved: false };
+          if (name && !name.value) name.value = label;
+          qrStart(list, label);
+        } catch (e) { toast(esc(e && e.message ? e.message : 'That file could not be read.')); }
+        busy(false);
+        return;
+      }
+      if (file.size > 2 * 1024 * 1024) { toast('That file is over 2 MB. Save just the questions column as CSV.'); input.value = ''; return; }
       var reader = new FileReader();
       reader.onload = function () {
+        _qrBook = null;
         document.getElementById('qrInput').value = String(reader.result || '');
-        var name = document.getElementById('qrCustomer');
-        if (name && !name.value) name.value = file.name.replace(/\.(csv|txt)$/i, '');
-        toast('<b>' + esc(file.name) + '</b> loaded — press Match evidence');
+        if (name && !name.value) name.value = label;
+        toast('<b>' + esc(file.name) + '</b> loaded. Press Match evidence.');
       };
       reader.readAsText(file);
     },
 
     qrAnalyse: function () {
-      var questions = window.CheckpointLib.parseQuestionnaireInput(document.getElementById('qrInput').value);
-      if (!questions.length) { toast('Paste at least one question first'); return; }
-      if (questions.length > 500) { toast('Only the first 500 questions were loaded'); questions = questions.slice(0, 500); }
-      var ctx = qrContext();
-      _qr = {
-        customer: (document.getElementById('qrCustomer').value || '').trim(),
-        items: questions.map(function (q) {
-          var r = window.CheckpointLib.assessQuestion(q, ctx);
-          r.answer = r.draft;
-          if (ctx.staleNote && window.CheckpointLib.matchQuestionTopics(q).some(function (t) { return t.checks.length; })) r.evidence.push(ctx.staleNote);
-          return r;
-        })
-      };
-      var yes = _qr.items.filter(function (i) { return i.verdict === 'Yes'; }).length;
-      audit('Questionnaire matched to evidence', 'Questionnaire', _qr.customer || '', '', questions.length + ' question(s), ' + yes + ' evidenced');
-      renderQrWorkspace(true);
-      document.getElementById('qrWorkspace').scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+      var rows = window.CheckpointLib.parseQuestionTable(document.getElementById('qrInput').value);
+      if (!rows.length) { toast('Paste at least one question first'); return; }
+      if (rows.length > 500) { toast('Only the first 500 questions were loaded'); rows = rows.slice(0, 500); }
+      _qrBook = null;
+      qrStart(rows, (document.getElementById('qrCustomer').value || '').trim());
     },
 
     qrClear: function () {
-      _qr = null;
-      try { sessionStorage.removeItem(qrDraftKey()); } catch (e) { /* ignore */ }
+      _qr = null; _qrBook = null;
+      try { sessionStorage.removeItem(qrDraftKey()); sessionStorage.removeItem(qrDraftKey() + '.book'); } catch (e) { /* ignore */ }
       document.getElementById('qrInput').value = '';
       document.getElementById('qrCustomer').value = '';
       var f = document.getElementById('qrFile'); if (f) f.value = '';
       renderQrWorkspace();
+    },
+
+    /* Approves only the answers marked Ready (the evidence says yes, or the identical question was approved before). */
+    qrApproveReady: async function () {
+      qrSyncEdits();
+      if (!_qr) return;
+      var todo = _qr.items.filter(function (it) { return qrState(it) === 'ready'; });
+      if (!todo.length) { toast('Nothing is marked ready'); return; }
+      var ok = await showModal({ title: 'Approve ' + todo.length + ' answer' + (todo.length === 1 ? '' : 's') + '?', message: 'These answers go to the customer as statements from your organisation. Each is saved to your answer library with today\'s evidence verdict. The ones marked Check this or Only you can say are not touched.', confirmText: 'Approve', cancelText: 'Cancel' });
+      if (!ok) return;
+      busy(true);
+      var done = 0;
+      for (var i = 0; i < todo.length; i++) { try { await qrApproveItem(todo[i]); done++; } catch (e) { warn(e); } }
+      busy(false);
+      toast('<b>' + done + '</b> answer(s) approved');
+      renderQuestionnaires();
+    },
+
+    /* The customer's own file with the approved answers written in, or a CSV when the questions were pasted. */
+    qrDownloadFilled: async function () {
+      qrSyncEdits();
+      if (!_qr) return;
+      if (!_qrBook) { App.qrExport(); return; }
+      busy(true);
+      try {
+        var res = await qrBuildFilledFile();
+        downloadBlob(res.name, new Blob([res.bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+        audit('Questionnaire file completed', 'Questionnaire', _qr.customer || '', '', res.name + ': ' + res.filled + ' answer(s) written, ' + res.left + ' left blank');
+        toast('<b>' + esc(res.name) + '</b> downloaded. ' + res.filled + ' answer' + (res.filled === 1 ? '' : 's') + ' written' + (res.left ? ', ' + res.left + ' left blank for you' : '') + '.');
+      } catch (e) { warn(e); }
+      busy(false);
     },
 
     /* A similar (not identical) library answer, copied in only when the
@@ -31737,29 +31855,11 @@ function showModal(opts) {
       renderQuestionnaires();
     },
 
-    qrApproveAll: async function () {
-      qrSyncEdits();
-      if (!_qr) return;
-      var todo = _qr.items.filter(function (it) { return !it.approvedId && String(it.answer || '').trim(); });
-      if (!todo.length) { toast('Nothing to approve — every answered question is already in the library'); return; }
-      var changed = todo.filter(function (it) { return it.evidenceChanged; }).length;
-      var ok = await showModal({ title: 'Approve ' + todo.length + ' answer(s)?', message: 'Each answer is saved to the answer library with today\'s evidence verdict, for reuse on future questionnaires.' + (changed ? ' ' + changed + ' of them reuse an answer whose evidence has changed since it was approved. Check those first.' : ''), confirmText: 'Approve', cancelText: 'Cancel' });
-      if (!ok) return;
-      busy(true);
-      var n = 0;
-      for (var i = 0; i < todo.length; i++) {
-        try { await qrApproveItem(todo[i]); n++; } catch (e) { warn(e); }
-      }
-      busy(false);
-      toast('<b>' + n + '</b> answer(s) approved to the library');
-      renderQuestionnaires();
-    },
-
     qrExport: function () {
       qrSyncEdits();
       if (!_qr) return;
-      var rows = [['#', 'Question', 'Answer', 'Evidence verdict', 'Evidence', 'Source', 'Needs confirming']].concat(_qr.items.map(function (it, i) {
-        return [i + 1, it.question, it.answer || '', it.verdict, it.evidence.join(' | '), qrSourceLabel(it), it.cautions.join(' ')];
+      var rows = [['Number', 'Question', 'Answer', 'Evidence verdict', 'Evidence', 'Source', 'Needs confirming']].concat(_qr.items.map(function (it, i) {
+        return [it.id || (i + 1), it.question, it.answer || '', it.verdict, it.evidence.join(' | '), qrSourceLabel(it), it.cautions.join(' ')];
       }));
       var name = (_qr.customer || 'questionnaire').replace(/[^\w.-]+/g, '-').slice(0, 60) + '-answers.csv';
       downloadTextFile(name, 'text/csv;charset=utf-8', window.CheckpointLib.toCsv(window.CheckpointLib.csvSafeRows(rows)));
