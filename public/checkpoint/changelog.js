@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.308.2',
+    date: '2026-12-24',
+    entries: [
+      'Threat intel: you can now assess several advisories together when they do not apply to you (ISO 27001 A.5.7). Tick the advisories, press Assess selected, choose "we do not run these" or "already patched", and write what you checked. The advisories are listed for you to review, you must tick a box to confirm you checked each one, and your reason is saved on every advisory and logged once for each. Anything that affects you is still assessed one at a time, so it gets its own remediation action. A batch is limited to 25.',
+      'Threat intel: the list of vendors the feed covers is wider, and the feed now holds up to 80 advisories instead of 40. Before, most recent entries on CISA\'s own list were hidden, including remote-support, IT-management, backup and phone-system products that small organisations and their IT providers run. The wider list takes effect once Compliance365 updates the feed service.',
+      'Fixed: if two people had Checkpoint open and each assessed a different threat advisory for the first time, one assessment could be lost. Both are now kept.',
+    ],
+  },
+  {
     version: '1.308.1',
     date: '2026-12-24',
     entries: [
