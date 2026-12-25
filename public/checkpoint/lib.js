@@ -14876,6 +14876,19 @@
     Requirements: { label: 'Requirement confirmations', fits: /requirement|restor/i }
   };
   var BULK_AUDIT = /owners matched|leaver hand.?over/i;
+  /* Same framework and same item, ignoring only capital letters and the
+     spaces between words: "ISO 42001 Clause 9.2" is "iso 42001 clause 9.2".
+     A record's auditKey carries the framework's own name as the audit log
+     spells it; nothing else is treated as the same, so "ISO 42001 Clause
+     9.2" never covers "ISO 27701 Clause 9.2" (1.308.5). */
+  /* The audit text for the actions created when a finding is approved into
+     a risk: names each action and the risk it is linked to, so the audit
+     log can be followed to the action rows (1.308.5). */
+  function actionsCreatedText(actIds, rid) {
+    var ids = (actIds || []).filter(Boolean);
+    return 'Open — ' + ids.length + ' action(s) created' + (ids.length ? ': ' + ids.join(', ') + ', linked to ' + rid : '');
+  }
+  function auditTargetKey(s) { return String(s == null ? '' : s).toLowerCase().replace(/\s+/g, ' ').trim(); }
   function unloggedFieldChanges(records, auditLog, opts) {
     opts = opts || {};
     var win = (opts.windowMinutes == null ? 15 : opts.windowMinutes) * 60000;
@@ -14887,7 +14900,7 @@
       if (isNaN(t)) return;
       var item = { t: t, action: String(e.action || '') };
       if (BULK_AUDIT.test(item.action)) bulk.push(item);
-      var k = String(e.targetId || '');
+      var k = auditTargetKey(e.targetId);
       (byTarget[k] = byTarget[k] || []).push(item);
     });
     var out = [];
@@ -14903,7 +14916,7 @@
           if (a === b) return;
           var def = UNLOGGED_FIELDS[f];
           var near = function (x) { return Math.abs(x.t - at) <= win; };
-          var logged = (byTarget[r.key] || []).some(function (x) { return near(x) && def.fits.test(x.action); }) ||
+          var logged = (byTarget[auditTargetKey(r.auditKey || r.key)] || []).some(function (x) { return near(x) && def.fits.test(x.action); }) ||
             (f === 'Owner' && bulk.some(near));
           if (logged) return;
           out.push({ key: r.key, kind: r.kind || 'Control', title: r.title || '', field: f, label: def.label, before: a, after: b, at: cur.at, by: cur.by || '' });
@@ -21317,7 +21330,7 @@
     findDuplicateIds: findDuplicateIds, duplicateRepairPlan: duplicateRepairPlan, mergeSettingValue: mergeSettingValue, settingMergeConflicts: settingMergeConflicts, settingDecisionClash: settingDecisionClash, DECISION_SETTING_KEYS: DECISION_SETTING_KEYS,
     todayInZone: todayInZone,
     refIdRaceLost: refIdRaceLost,
-    normFieldValue: normFieldValue, fieldConflicts: fieldConflicts, UNLOGGED_FIELDS: UNLOGGED_FIELDS, unloggedFieldChanges: unloggedFieldChanges,
+    normFieldValue: normFieldValue, fieldConflicts: fieldConflicts, UNLOGGED_FIELDS: UNLOGGED_FIELDS, unloggedFieldChanges: unloggedFieldChanges, actionsCreatedText: actionsCreatedText,
     scanEvidenceGroups: scanEvidenceGroups, suggestionBasis: suggestionBasis,
     parseMapRefs: parseMapRefs, crossMappedControls: crossMappedControls
   };

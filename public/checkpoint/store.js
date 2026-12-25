@@ -5140,7 +5140,12 @@ window.SpStore = (function () {
       var src = state || S || {};
       var jobs = [];
       (src.controls || []).forEach(function (c) { if (c._sp) jobs.push({ list: 'Controls', id: c._sp, key: (c.fw || 'iso27001') + '|' + c.id, kind: 'Control', title: c.t || '' }); });
-      (src.clauses || []).forEach(function (c) { if (c._sp) jobs.push({ list: 'Clauses', id: c._sp, key: (c.fw && c.fw !== 'iso27001' ? c.fw + ' ' : '') + 'Clause ' + c.id, kind: 'Clause', title: c.t || '' }); });
+      /* The audit log names a clause the way the screen does, with the
+         framework's own name ("ISO 42001 Clause 9.2"), while the record key
+         here uses the framework id ("iso42001 Clause 9.2"). auditKey is the
+         audit log's spelling, so the check finds the entry (1.308.5). */
+      var fwLabel = function (fw) { return ((window.FRAMEWORKS || {})[fw] || {}).name || (window.ADDON_MODULE_NAMES || {})[fw] || fw; };
+      (src.clauses || []).forEach(function (c) { if (c._sp) jobs.push({ list: 'Clauses', id: c._sp, key: (c.fw && c.fw !== 'iso27001' ? c.fw + ' ' : '') + 'Clause ' + c.id, auditKey: (c.fw && c.fw !== 'iso27001' ? fwLabel(c.fw) + ' ' : '') + 'Clause ' + c.id, kind: 'Clause', title: c.t || '' }); });
       var out = [], unreadable = [], next = 0, done = 0;
       async function one(j) {
         var base = '/sites/' + siteId + '/lists/' + lists[j.list] + '/items/' + j.id + '/versions';
@@ -5160,7 +5165,7 @@ window.SpStore = (function () {
       async function worker() {
         while (next < jobs.length) {
           var j = jobs[next++];
-          try { out.push({ key: j.key, kind: j.kind, title: j.title, versions: await one(j) }); }
+          try { out.push({ key: j.key, auditKey: j.auditKey || j.key, kind: j.kind, title: j.title, versions: await one(j) }); }
           catch (e) { unreadable.push(j.key); }
           done++;
           if (onProgress) onProgress(done, jobs.length);

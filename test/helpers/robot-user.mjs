@@ -297,7 +297,8 @@ export function inspect(robot) {
     if (NOT_AUDITED.test(short)) continue;
     // Controls and clauses: the app's own audit-gap check, field by field.
     if (short === 'Controls' || short === 'Clauses') {
-      const records = rows.map((it) => ({ key: rowKey(short, it.fields), kind: short === 'Controls' ? 'Control' : 'Clause', title: it.fields.Title, versions: (it.versions || []).map((v) => ({ at: v.lastModifiedDateTime, by: v.lastModifiedBy.user.displayName, fields: v.fields })) }));
+      const nameOf = (fw) => (robot.fwNames || {})[fw] || fw;
+      const records = rows.map((it) => ({ key: rowKey(short, it.fields), auditKey: short === 'Clauses' ? (it.fields.Framework && it.fields.Framework !== 'iso27001' ? nameOf(it.fields.Framework) + ' ' : '') + 'Clause ' + it.fields.Code : rowKey(short, it.fields), kind: short === 'Controls' ? 'Control' : 'Clause', title: it.fields.Title, versions: (it.versions || []).map((v) => ({ at: v.lastModifiedDateTime, by: v.lastModifiedBy.user.displayName, fields: v.fields })) }));
       out.unlogged.push(...CheckpointLib.unloggedFieldChanges(records, audit, {}).map((u) => short + ' ' + u.key + ' ' + u.label + ': "' + u.before.slice(0, 40) + '" -> "' + u.after.slice(0, 40) + '"'));
     }
     // Every register: a field that had a value and was emptied, and any
@@ -307,7 +308,8 @@ export function inspect(robot) {
       const vs = it.versions || [];
       for (let i = 1; i < vs.length; i++) {
         const prev = vs[i - 1].fields, cur = vs[i].fields, at = vs[i].lastModifiedDateTime;
-        const hasEntry = audit.some((e) => near(e.entryDateTime, at) && (e.targetId === k || (k && String(e.after || '').includes(k)) || (k && String(e.targetId || '').endsWith(k)))) ||
+        const ak = short === 'Clauses' && it.fields.Framework && it.fields.Framework !== 'iso27001' ? ((robot.fwNames || {})[it.fields.Framework] || it.fields.Framework) + ' Clause ' + it.fields.Code : k;
+        const hasEntry = audit.some((e) => near(e.entryDateTime, at) && (e.targetId === k || String(e.targetId || '').toLowerCase() === String(ak).toLowerCase() || (k && String(e.after || '').includes(k)) || (k && String(e.targetId || '').endsWith(k)))) ||
           // Recording a certificate or a certification audit retitles the
           // calendar entries it scheduled (syncCertCalendar). One audit
           // entry, "Certificate recorded" / "Certification audit
@@ -526,5 +528,8 @@ export async function runRobot(robot, opts) {
   // Let saves that are still in flight land.
   for (const p of opened) await p.waitForLoadState('networkidle').catch(() => {});
   await new Promise((res) => setTimeout(res, 1500));
+  /* The framework names as the screen spells them, so inspect() can match
+     a clause to the audit line written for it (1.308.5). */
+  robot.fwNames = await robot.pages[0].evaluate(() => Object.fromEntries(Object.entries(window.FRAMEWORKS || {}).map(([k, v]) => [k, (v && v.name) || k]))).catch(() => ({}));
   return trail;
 }

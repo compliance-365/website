@@ -10556,7 +10556,7 @@ function showModal(opts) {
       S.proposed = S.proposed.filter(function (p) { return p !== tpl; });
       delete _riskInsightCache[tpl];
       log('Risk <b>' + rid + '</b> approved into register from ' + (t.ctx ? 'the scope & context suggestions' : 'posture scan') + ', with ' + actIds.length + ' action(s) assigned.');
-      audit(t.ctx ? 'Risk approved from scope suggestion' : 'Risk approved from scan finding', 'Risk', rid, '(proposed finding: ' + tpl + ')', 'Open — ' + actIds.length + ' action(s) created');
+      audit(t.ctx ? 'Risk approved from scope suggestion' : 'Risk approved from scan finding', 'Risk', rid, '(proposed finding: ' + tpl + ')', window.CheckpointLib.actionsCreatedText(actIds, rid));
       return { rid: rid, actIds: actIds };
     } catch (e) { warn(e); return null; }
   }
@@ -10613,7 +10613,7 @@ function showModal(opts) {
         r = { id: rid, title: g.biz.title, cat: g.biz.cat, cia: g.cia.slice(), src: src, L: g.L, I: g.I, controls: g.controls.slice(), owner: owner, status: 'Open', treat: 'Treat',
           actions: actIds, tpl: g.key, findings: g.tpls.slice(), threat: g.biz.threat, consequence: g.biz.consequence, vulnerability: vuln + ' (' + today + ')' };
         await Store.addRisk(r);
-        audit('Business risk approved from findings', 'Risk', rid, '(proposed: ' + g.tpls.join(', ') + ')', 'Open — ' + actIds.length + ' action(s) created');
+        audit('Business risk approved from findings', 'Risk', rid, '(proposed: ' + g.tpls.join(', ') + ')', window.CheckpointLib.actionsCreatedText(actIds, rid));
       }
       for (var i = 0; i < acts.length; i++) {
         var a = acts[i];
@@ -14256,6 +14256,8 @@ function showModal(opts) {
     busy(true);
     try {
       await Store.addAction(act);
+      /* Logged as soon as the action is saved (1.308.5), before the saves that link it and can still fail. */
+      audit('Audit finding raised', 'Action', act.id, '', v.type + ' from ' + a.id + ': ' + v.title);
       if (v.risk) {
         await setActionRiskLink(act, v.risk);
         await Store.updateAction(act);
@@ -14264,7 +14266,6 @@ function showModal(opts) {
       }
       a.findingRefs = (a.findingRefs || []).concat([act.id]);
       await Store.updateAudit(a);
-      audit('Audit finding raised', 'Action', act.id, '', v.type + ' from ' + a.id + ': ' + v.title);
       toast('<b>' + act.id + '</b> (' + esc(v.type) + ') raised from ' + a.id);
     } catch (e) { warn(e); busy(false); return null; }
     busy(false);
@@ -25478,11 +25479,12 @@ function showModal(opts) {
       busy(true);
       try {
         await Store.addAction(a);
+        /* Logged as soon as the action is saved (1.308.5), before the risk save that can still fail. */
+        audit('Treatment action added', 'Action', a.id, '', a.title + ' (risk ' + r.id + ')');
         r.actions = r.actions || [];
         if (r.actions.indexOf(a.id) === -1) r.actions.push(a.id);
         recomputeRiskStatus(r);
         await Store.updateRisk(r);
-        audit('Treatment action added', 'Action', a.id, '', a.title + ' (risk ' + r.id + ')');
         toast('<b>' + a.id + '</b> added to ' + r.id);
       } catch (e) { warn(e); }
       busy(false);
@@ -25593,6 +25595,10 @@ function showModal(opts) {
       busy(true);
       try {
         await Store.addAction(a);
+        /* Logged as soon as the action itself is saved (1.308.5). The risk
+           link below is two more saves; if one of them fails the action is
+           still in SharePoint and must still be in the audit log, once. */
+        audit('Action added', 'Action', a.id, '', (a.type || 'Action') + ': ' + a.title + (linkedRisk ? ' (risk ' + linkedRisk + ')' : ''));
         /* Wire the bidirectional risk link (and promote the risk's status
            if needed) so a manually-added action is a first-class citizen
            of the residual-recalculation machinery, exactly like a
@@ -25605,7 +25611,6 @@ function showModal(opts) {
         }
         log('<b>' + a.id + '</b> (' + esc(a.type) + ') added from ' + esc(a.src) + ': ' + esc(a.title) + (linkedRisk ? ' — linked to ' + esc(linkedRisk) : ''));
         toast('<b>' + a.id + '</b> added');
-        audit('Action added', 'Action', a.id, '', (a.type || 'Action') + ': ' + a.title + (linkedRisk ? ' (risk ' + linkedRisk + ')' : ''));
       } catch (e) { warn(e); }
       busy(false);
       App.toggleAddAction();
