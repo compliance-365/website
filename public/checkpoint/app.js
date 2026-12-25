@@ -1441,7 +1441,7 @@ function showModal(opts) {
     },
     {
       key: 'controls', label: 'Controls (SoA)', filename: 'controls.csv',
-      header: ['Framework', 'Control ID', 'Title', 'Applicable', 'Status', 'Also satisfies', 'Owner', 'Verified date', 'Verified by', 'Evidence URL', 'Justification', 'Justification for inclusion'],
+      header: ['Framework', 'Control ID', 'Title', 'Applicable', 'Status', 'Related controls', 'Owner', 'Verified date', 'Verified by', 'Evidence URL', 'Justification', 'Justification for inclusion'],
       /* Unlike every other register above, this one is framework-scoped
          premium content (control titles, not just a client's own risk/
          action text), so it gets the one exception to "always reads
@@ -4256,7 +4256,7 @@ function showModal(opts) {
       var app = fwControls.filter(function (c) { return c.app; });
       var impl = app.filter(function (c) { return c.st === 'Implemented'; }).length;
       var pct = window.CheckpointLib.readinessPct(app);
-      var tableHtml = '<table class="rpt-table"><thead><tr><th>Control</th><th>Title</th><th>Applicable</th><th>Status</th><th>Also satisfies</th></tr></thead><tbody>' +
+      var tableHtml = '<table class="rpt-table"><thead><tr><th>Control</th><th>Title</th><th>Applicable</th><th>Status</th><th>Related controls</th></tr></thead><tbody>' +
         fwControls.map(function (c) { return '<tr><td class="rpt-idc">' + esc(c.id) + '</td><td>' + esc(c.t) + (!c.app && c.just ? '<div class="rpt-just">Exclusion justification: ' + esc(c.just) + '</div>' : '') + (ismWithdrawnNote(c) ? '<div class="rpt-just">' + esc(ismWithdrawnNote(c)) + '</div>' : '') + (c.app ? '<div class="rpt-just">Justification for inclusion: ' + esc(soaInclusionReasons(c).join('; ')) + '</div>' : '') + '</td><td>' + (c.app ? 'Yes' : 'No') + '</td><td>' + esc(c.st) + '</td><td>' + esc(c.map) + '</td></tr>'; }).join('') + '</tbody></table>';
       var statusCounts = controlStatusCounts(fwControls);
       return {
@@ -9698,179 +9698,68 @@ function showModal(opts) {
     });
   }
 
-  /* ================= Cross-framework mapping (formerly "Control
-     Constellation") =================
-     Was a radial SVG network graph — visually distinctive, but its
-     whole value proposition (which controls also satisfy another
-     framework) was hidden behind hovering individual unlabeled dots one
-     at a time, and rendered zero visible edges at all for the ordinary
-     case of a tenant with only one framework entitled (a cross-
-     framework link needs a second framework's control to point at).
-     Replaced with a plain, ranked table: same underlying node/edge data
-     (lib.js's constellationEdges()/constellationTableRows()), sorted so
-     the highest-leverage not-yet-implemented work surfaces at the top
-     with no interaction required at all. Row click opens the exact same
-     guidance drawer every other control view already uses
-     (App.openControlGuidance), matching the Statement of Applicability's
-     own "click the title" convention rather than inventing a new one. */
-  window._cxFwFilter = null; /* null = all entitled frameworks shown */
-
-  /* Builds (or returns the cached) node/edge set for every entitled
-     framework's visible controls — "visible", not just "applicable", so
-     not-applicable controls still appear (as N/A) rather than vanishing
-     from the picture entirely. */
-  function buildConstellation() {
-    var entitled = entitledFrameworks();
-    var nodes = [];
-    entitled.forEach(function (fw) {
-      frameworkVisibleRows(fw).forEach(function (c) {
-        nodes.push({ fw: fw, id: c.id, map: c.map, t: c.t, st: c.st, app: c.app, own: c.own, evidenceUrl: c.evidenceUrl });
-      });
+  /* ================= Cross-framework mapping =================
+     One question: where does work you do for one framework also help
+     another you hold? Rows are the anchor framework's controls (ISO 27001
+     when held), columns the other frameworks, cells the controls directly
+     linked (one step, both directions; lib.js crossMapView). Every link is
+     "related": it never copies a status or evidence on its own. Links NIST
+     lists for ISO 27001 carry a small "Listed by NIST" mark. The nav item is
+     hidden until two frameworks are held, and so is the Dashboard card. */
+  function renderConstellation() {
+    var bodyEl = document.getElementById('cxBody');
+    if (!bodyEl) return;
+    var v = window.CheckpointLib.crossMapView(S.controls.filter(function (c) { return isControlVisible(c); }), S.entitlements, window.FRAMEWORK_ORDER);
+    if (v.held.length < 2 || !v.rows.length) {
+      bodyEl.innerHTML = '<div class="card cx-empty"><h3>Nothing linked yet</h3><p>' +
+        (v.held.length < 2 ? 'This page needs two frameworks. ' : 'None of your controls link to a control in another framework you hold. ') +
+        '<a href="#" data-action="App.go" data-id="frameworks">Frameworks</a></p></div>';
+      return;
+    }
+    var sum = document.getElementById('cxSummary');
+    if (sum) sum.textContent = v.rows.length + ' of your ' + fwName(v.anchor) + ' controls link to controls in your other frameworks. ' + v.todo + ' still to do.';
+    var groups = [], byTheme = {};
+    v.rows.forEach(function (r) {
+      var t = window.CheckpointLib.constellationTheme(r.fw, r.id);
+      if (!byTheme[t]) { byTheme[t] = { theme: t, rows: [] }; groups.push(byTheme[t]); }
+      byTheme[t].rows.push(r);
     });
-    var edges = window.CheckpointLib.constellationEdges(nodes);
-    window._cx = { nodes: nodes, edges: edges };
-    return window._cx;
+    var head = '<tr><th scope="col">' + esc(fwName(v.anchor)) + '</th><th scope="col">Status</th>' +
+      v.columns.map(function (fw) { return '<th scope="col">' + esc(fwName(fw)) + '</th>'; }).join('') + '</tr>';
+    var body = groups.map(function (g) {
+      return g.rows.map(function (r) {
+        var key = r.fw + '|' + r.id;
+        return '<tr><td><button class="lnk" data-action="App.openControlGuidance" data-id="' + esc(key) + '"><b>' + esc(r.id) + '</b> ' + esc(r.t) + '</button></td>' +
+          '<td data-label="Status">' + constellationStatusHtml(r) + '</td>' +
+          v.columns.map(function (fw) {
+            var cell = r.cells[fw] || [];
+            return '<td class="' + (cell.length ? '' : 'cx-none') + '" data-label="' + esc(fwName(fw)) + '">' + (cell.length ? '<div class="fw-chips">' + cell.map(function (m) {
+              return '<span' + (m.listed ? ' class="cx-listed" title="' + esc(m.t) + ' (listed by NIST)"' : ' title="' + esc(m.t) + ' (related)"') + '>' + esc(m.code) + '</span>';
+            }).join('') + '</div>' : '<span class="src">·</span>') + '</td>';
+          }).join('') + '</tr>';
+      }).join('');
+    }).join('');
+    bodyEl.innerHTML = '<div class="card cx-m"><div class="cx-scroll"><table><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div></div>' +
+      '<p class="src cx-note">Related, not the same. A link tells you where to look, and each framework still needs its own evidence. A marked code is one NIST lists for ISO 27001; NIST does not test that its mappings mean the same control.</p>';
   }
 
-  /* Status reads down a whole column here, the same three or four values
-     over and over, so it uses the quiet dot treatment rather than a
-     bordered chip per row — see .status-quiet's own note in styles.css. */
+  /* The quiet status dot used down a column of the same few values. */
   function constellationStatusHtml(row) {
     if (!row.app) return '<span class="status-quiet sq-none"><i></i>Not applicable</span>';
     var cls = row.st === 'Implemented' ? 'sq-pass' : row.st === 'In progress' ? 'sq-warn' : 'sq-none';
     return '<span class="status-quiet ' + cls + '"><i></i>' + esc(row.st || 'Not started') + '</span>';
   }
 
-  /* `showFw` is false when every row on screen belongs to the same
-     framework — a column repeating one value down 93 rows is noise, so
-     the framework is stated once in the caption instead. */
-  function constellationRowHtml(row, showFw) {
-    var key = row.fw + '|' + row.id;
-    var mappedHtml = row.mappedTo.length
-      ? '<div class="fw-chips">' + row.mappedTo.map(function (m) { return '<span>' + esc(fwName(m.fw)) + ' ' + esc(m.id) + '</span>'; }).join('') + '</div>'
-      : '<span class="src">—</span>';
-    return '<tr>' +
-      '<td class="id-t"><button class="lnk" data-action="App.openControlGuidance" data-id="' + esc(key) + '">' + esc(row.id) + '</button></td>' +
-      '<td style="color:var(--paper)"><button class="lnk" data-action="App.openControlGuidance" data-id="' + esc(key) + '">' + esc(row.t) + '</button></td>' +
-      (showFw ? '<td>' + esc(fwName(row.fw)) + '</td>' : '') +
-      '<td>' + constellationStatusHtml(row) + '</td>' +
-      '<td>' + mappedHtml + '</td>' +
-      '<td>' + (row.evidenceUrl ? '<span class="status-quiet sq-pass"><i></i>Attached</span>' : '<span class="src">—</span>') + '</td>' +
-      '</tr>';
-  }
-
-  function constellationTableHtml(rows, showFw) {
-    return '<div class="card" style="padding:0 10px"><table><thead><tr>' +
-      '<th scope="col">Control</th><th scope="col">Title</th>' +
-      (showFw ? '<th scope="col">Framework</th>' : '') +
-      '<th scope="col">Status</th><th scope="col">Also satisfies</th><th scope="col">Evidence</th>' +
-      '</tr></thead><tbody>' + rows.map(function (r) { return constellationRowHtml(r, showFw); }).join('') + '</tbody></table></div>';
-  }
-
-  /* The full Cross-framework mapping view.
-
-     This view exists to answer one question — which controls earn credit
-     in more than one framework — so it now renders that answer rather
-     than the whole control set every time. With a single framework
-     entitled (much the commonest case) NOTHING can cross-map, and the
-     old table dutifully drew 93 rows whose "Also satisfies" cell read
-     "—" every time, under a caption that said "0 with cross-framework
-     value". That is a wall of nothing pretending to be data. Now:
-       no overlap at all -> an explanation and a way forward, no table;
-       some overlap      -> the controls that overlap, ranked, with the
-                            remainder tucked behind a disclosure. */
-  function renderConstellation() {
-    var bodyEl = document.getElementById('cxBody');
-    if (!bodyEl) return;
-    var entitled = entitledFrameworks();
-    var pillsEl = document.getElementById('cxFwPills');
-    var countEl = document.getElementById('cxCount');
-
-    function setToolbar(html) { if (pillsEl) pillsEl.innerHTML = html || ''; }
-    function setCount(text) { if (countEl) countEl.textContent = text || ''; }
-
-    if (!entitled.length) {
-      setToolbar(''); setCount('');
-      bodyEl.innerHTML = '<div class="card cx-empty"><h3>No frameworks yet</h3>' +
-        '<p>Cross-framework credit needs at least one purchased framework. Enable one from the ' +
-        '<a href="#" data-action="App.go" data-id="frameworks">Frameworks</a> view.</p></div>';
-      return;
-    }
-    if (window._cxFwFilter && entitled.indexOf(window._cxFwFilter) === -1) window._cxFwFilter = null;
-
-    var cx = buildConstellation();
-    var allRows = window.CheckpointLib.constellationTableRows(cx.nodes, cx.edges);
-    var rows = window._cxFwFilter ? allRows.filter(function (r) { return r.fw === window._cxFwFilter; }) : allRows;
-    var leveraged = rows.filter(function (r) { return r.leverageCount > 0; });
-    var rest = rows.filter(function (r) { return r.leverageCount === 0; });
-
-    /* One framework in view means the Framework column would repeat a
-       single value down every row — stated once below instead. */
-    var fwInView = {};
-    rows.forEach(function (r) { fwInView[r.fw] = true; });
-    var showFw = Object.keys(fwInView).length > 1;
-
-    /* The filter pills are themselves a constant when there is only one
-       framework to filter by, so they only appear once there are two. */
-    setToolbar(entitled.length > 1
-      ? '<button class="f-pill' + (!window._cxFwFilter ? ' on' : '') + '" aria-pressed="' + (!window._cxFwFilter ? 'true' : 'false') + '" data-action="App.filterConstellationFw" data-id="">All frameworks</button>' +
-        entitled.map(function (fw) {
-          return '<button class="f-pill' + (window._cxFwFilter === fw ? ' on' : '') + '" aria-pressed="' + (window._cxFwFilter === fw ? 'true' : 'false') + '" data-action="App.filterConstellationFw" data-id="' + esc(fw) + '">' + esc(fwName(fw)) + '</button>';
-        }).join('')
-      : '');
-
-    if (!leveraged.length) {
-      setCount('');
-      var only = entitled.length === 1 ? fwName(entitled[0]) : null;
-      bodyEl.innerHTML = '<div class="card cx-empty"><h3>Nothing to cross-map yet</h3>' +
-        '<p>' + (only
-          ? 'Every one of this tenant\'s ' + rows.length + ' ' + esc(only) + ' controls is the only place that requirement is tracked, because ' + esc(only) + ' is the only framework enabled.'
-          : 'None of the ' + rows.length + ' controls in view map onto a control in another enabled framework.') +
-        '</p>' +
-        '<p>A control implemented for one framework very often satisfies another — the same access-control evidence answers ISO 27001, SOC 2 and NIST CSF alike. Enable a second framework and this view becomes a worklist ranked by how much credit each piece of work earns.</p>' +
-        '<p><a href="#" class="btn sm" data-action="App.go" data-id="frameworks">Browse frameworks →</a></p></div>';
-      return;
-    }
-
-    var totalCredit = leveraged.reduce(function (sum, r) { return sum + r.leverageCount; }, 0);
-    var actionable = leveraged.filter(function (r) { return r.app && r.st !== 'Implemented'; }).length;
-    setCount(leveraged.length + ' of ' + rows.length + ' controls earn credit in more than one framework' +
-      (showFw ? '' : entitled.length === 1 ? ' · ' + fwName(entitled[0]) : '') +
-      ' · ' + totalCredit + ' cross-framework link' + (totalCredit === 1 ? '' : 's') +
-      (actionable ? ' · ' + actionable + ' still to implement' : ''));
-
-    bodyEl.innerHTML = constellationTableHtml(leveraged, showFw) +
-      (rest.length
-        ? '<details class="cx-rest"><summary>' + rest.length + ' control' + (rest.length === 1 ? '' : 's') +
-          ' with no cross-framework overlap</summary>' + constellationTableHtml(rest, showFw) + '</details>'
-        : '');
-  }
-
-  /* Small preview embedded in the Dashboard — the highest-leverage,
-     not-yet-implemented controls only (the actionable subset of the
-     full table), wrapped in a card that links through to the full
-     view. With a single framework entitled (the common case) there is
-     nothing to rank yet — shown as an explanation, not an empty list
-     that could read as broken. */
+  /* Dashboard card: one line and one way in, and only with two frameworks
+     held (a single-framework tenant sees nothing). */
   function renderConstellationThumb() {
     var card = document.getElementById('cxThumbCard');
     var listEl = document.getElementById('cxThumbList');
     if (!card || !listEl) return;
-    var entitled = entitledFrameworks();
-    if (!entitled.length) { card.style.display = 'none'; return; }
+    var v = window.CheckpointLib.crossMapView(S.controls.filter(function (c) { return isControlVisible(c); }), S.entitlements, window.FRAMEWORK_ORDER);
+    if (v.held.length < 2 || !v.rows.length) { card.style.display = 'none'; return; }
     card.style.display = '';
-    var cx = buildConstellation();
-    var rows = window.CheckpointLib.constellationTableRows(cx.nodes, cx.edges)
-      .filter(function (r) { return r.leverageCount > 0 && r.app && r.st !== 'Implemented'; })
-      .slice(0, 4);
-    listEl.innerHTML = rows.length
-      ? rows.map(function (r) {
-          /* Count frameworks, not mapped controls: one control can map to
-             several controls in the same framework. */
-          var fws = (r.mappedTo || []).reduce(function (acc, m) { if (m.fw !== r.fw && acc.indexOf(m.fw) === -1) acc.push(m.fw); return acc; }, []);
-          return '<div class="cx-row"><div><b>' + esc(r.id) + '</b> ' + esc(r.t || '') + '<div class="src">' + esc(r.st || 'Not started') + ' · also counts for ' + esc(fws.slice(0, 3).map(fwName).join(', ') + (fws.length > 3 ? ' and ' + (fws.length - 3) + ' more' : '')) + '</div></div><b class="cx-n">+' + fws.length + '</b></div>';
-        }).join('')
-      : '<p style="color:var(--paper-faint);font-size:var(--fs-2);margin:0">' + (entitled.length > 1 ? 'Every control with cross-framework value is already implemented.' : 'Enable a second framework to see which controls satisfy more than one.') + '</p>';
+    listEl.innerHTML = '<p class="cx-thumb-line">' + v.rows.length + ' of your ' + esc(fwName(v.anchor)) + ' controls link to your other frameworks.</p>';
   }
 
   /* One check's display state, shared by the row renderer and the
@@ -24224,7 +24113,7 @@ function showModal(opts) {
           : '—') +
           (READONLY ? '' : ' <button class="btn ghost sm" style="margin-left:4px" data-action="App.setControlEvidence" data-id="' + esc(key) + '">' + (c.evidenceUrl ? 'Edit' : 'Link evidence') + '</button>') + '</b></div>' +
           (c.app ? '<div class="d-kv"><span>Evidence folder</span><b style="font-weight:400">' + evidenceFolderLine(evidenceFolderFor('control', c.fw, c.id), 'App.addControlEvidenceFiles', key, isEvidenceFolderUrl(c.evidenceUrl)) + '</b></div>' : '') + '</div>' +
-        (maps.length ? '<div class="d-sec"><h4>Also satisfies</h4>' + maps.map(function (m) { return '<div class="d-kv"><span>' + esc(m) + '</span></div>'; }).join('') + (maps.some(function (m) { return /EU AI Act/.test(m); }) ? '<p class="src" style="margin-top:6px">' + esc(EU_AI_ACT_NOTE) + '</p>' : '') + '</div>' : '') +
+        (maps.length ? '<div class="d-sec"><h4>Related controls</h4>' + maps.map(function (m) { return '<div class="d-kv"><span>' + esc(m) + '</span></div>'; }).join('') + (maps.some(function (m) { return /EU AI Act/.test(m); }) ? '<p class="src" style="margin-top:6px">' + esc(EU_AI_ACT_NOTE) + '</p>' : '') + '</div>' : '') +
         linkedRisksHtml(c) +
         assuranceExceptionsHtml(c) +
         guidanceHtml + recordHistoryHtml('Control', [c.fw + '|' + c.id, c.id], 6);
@@ -24367,7 +24256,6 @@ function showModal(opts) {
       }
     },
 
-    filterConstellationFw: function (fw) { window._cxFwFilter = fw || null; renderConstellation(); },
 
     /* Posture scan's category dashboard — see _scanCatOpen/renderScanChecks
        above. A category with no entry yet defaults per its own RAG

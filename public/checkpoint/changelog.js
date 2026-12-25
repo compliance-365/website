@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.309.6',
+    date: '2026-12-25',
+    entries: [
+      'Cross-framework mapping is simpler. One table: your ISO 27001 controls down the side, each other framework you hold across the top, and the controls directly linked to each one. The ranked list, filter buttons and counts are gone. The page and its Dashboard card only appear when you hold two or more frameworks.',
+      'Links are now described as related, not the same. "Also satisfies" is now "Related controls" in the Statement of Applicability, its exports and the control panel, because a link tells you where to look and does not prove a control in another framework is met. Links that NIST lists for ISO 27001 carry a mark.',
+    ],
+  },
+  {
     version: '1.309.5',
     date: '2026-12-25',
     entries: [
