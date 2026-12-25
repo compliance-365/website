@@ -2517,7 +2517,7 @@
     return new TextDecoder().decode(data);
   }
   /* Rebuilds the ZIP with some parts replaced; every other part's bytes are copied as they were. */
-  async function zipRewrite(zip, changed) {
+  async function zipRewrite(zip, changed, added) {
     var enc = new TextEncoder(), parts = [], central = [], offset = 0, bytes = zip.bytes;
     var order = zip.entries.slice().sort(function (a, b) { return a.localOffset - b.localOffset; });
     for (var i = 0; i < order.length; i++) {
@@ -2536,8 +2536,19 @@
       new DataView(cen.buffer).setUint32(42, offset, true);
       parts.push(block); central.push(cen); offset += block.length;
     }
+    /* Parts the file did not have (a shared strings part), written after the others. */
+    var addedNames = Object.keys(added || {});
+    for (var k = 0; k < addedNames.length; k++) {
+      var an = addedNames[k], ad = enc.encode(added[an]), ac = await xlsxStream('deflate', ad), acrc = crc32(ad), anb = enc.encode(an);
+      var aUse = ac.length < ad.length, ap = aUse ? ac : ad, am = aUse ? 8 : 0;
+      var alh = [].concat(u32(0x04034b50), u16(20), u16(0x0800), u16(am), u16(0), u16(0x21), u32(acrc), u32(ap.length), u32(ad.length), u16(anb.length), u16(0));
+      var ablock = Uint8Array.from(alh.concat(Array.from(anb), Array.from(ap)));
+      var acen = Uint8Array.from([].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(am), u16(0), u16(0x21), u32(acrc), u32(ap.length), u32(ad.length), u16(anb.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset), Array.from(anb)));
+      parts.push(ablock); central.push(acen); offset += ablock.length;
+    }
+    var total = order.length + addedNames.length;
     var cdLen = central.reduce(function (s, c) { return s + c.length; }, 0);
-    var eocd = Uint8Array.from([].concat(u32(0x06054b50), u16(0), u16(0), u16(order.length), u16(order.length), u32(cdLen), u32(offset), u16(0)));
+    var eocd = Uint8Array.from([].concat(u32(0x06054b50), u16(0), u16(0), u16(total), u16(total), u32(cdLen), u32(offset), u16(0)));
     var out = new Uint8Array(offset + cdLen + eocd.length), pos = 0;
     parts.concat(central, [eocd]).forEach(function (b) { out.set(b, pos); pos += b.length; });
     return out;
@@ -2562,7 +2573,9 @@
     var zip = zipRead(bytes);
     var wb = await zipText(zip, 'xl/workbook.xml'), rels = await zipText(zip, 'xl/_rels/workbook.xml.rels');
     if (!wb || !rels) throw new Error('This is not an Excel (.xlsx) file.');
-    var shared = [], ss = await zipText(zip, 'xl/sharedStrings.xml');
+    var shared = [], sstPath = 'xl/sharedStrings.xml';
+    (rels.match(/<Relationship\b[^>]*>/g) || []).forEach(function (t) { if (/\/sharedStrings$/.test(xmlAttr(t, 'Type'))) { var tg = xmlAttr(t, 'Target'); sstPath = tg.charAt(0) === '/' ? tg.slice(1) : 'xl/' + tg; } });
+    var ss = await zipText(zip, sstPath);
     if (ss) (ss.match(/<si\b[\s\S]*?<\/si>/g) || []).forEach(function (si) { shared.push(xmlTextOf(si)); });
     var target = {};
     (rels.match(/<Relationship\b[^>]*>/g) || []).forEach(function (t) { var tg = xmlAttr(t, 'Target'); target[xmlAttr(t, 'Id')] = tg.charAt(0) === '/' ? tg.slice(1) : 'xl/' + tg; });
@@ -2610,7 +2623,7 @@
         xmlAttr(dv, 'sqref').split(/\s+/).forEach(function (sq) { var rg = rangeOf(sq); if (rg) sh.lists.push({ c1: rg.c1, r1: rg.r1, c2: rg.c2, r2: rg.r2, values: values }); });
       });
     });
-    return { zip: zip, sheets: sheets, bytes: bytes };
+    return { zip: zip, sheets: sheets, bytes: bytes, sstPath: ss ? sstPath : null, sstXml: ss || null };
   }
   function sheetCell(sh, r, c) { return (sh.cells[r] && sh.cells[r][c]) || ''; }
   function cellMerge(sh, r, c) { for (var i = 0; i < sh.merges.length; i++) { var m = sh.merges[i]; if (r >= m.r1 && r <= m.r2 && c >= m.c1 && c <= m.c2) return m; } return null; }
@@ -2678,11 +2691,11 @@
     return want === 'yes' ? 'Yes' : want === 'no' ? 'No' : 'N/A';
   }
   /* Sets one cell's text in a sheet's XML, keeping its style, in the right place in its row. */
-  function setCellXml(xml, ref, text) {
-    var rc = cellRef(ref), esc = xmlEsc(String(text).slice(0, 32000));
+  function setCellXml(xml, ref, cellFor) {
+    var rc = cellRef(ref);
     var rowRe = new RegExp('<row\\b([^>]*?\\sr="' + rc.row + '"[^>]*?)(\\/>|>([\\s\\S]*?)<\\/row>)');
     var rm = rowRe.exec(xml);
-    function cellXml(style) { return '<c r="' + ref + '"' + (style ? ' s="' + style + '"' : '') + ' t="inlineStr"><is><t xml:space="preserve">' + esc + '</t></is></c>'; }
+    function cellXml(style) { return cellFor(ref, style); }
     if (!rm) {
       var rows = xml.match(/<row\b[^>]*>/g) || [], before = null;
       rows.forEach(function (t) { var n = parseInt(xmlAttr(t, 'r'), 10); if (n < rc.row) before = n; });
@@ -2704,22 +2717,52 @@
     extra += body.slice(at);
     return xml.replace(rm[0], '<row' + attrs + '>' + out + extra + '</row>');
   }
-  /* fills: [{ sheet, row, col, value }]. Returns the customer's workbook with only those cells changed. */
+  /* fills: [{ sheet, row, col, value }]. Returns the customer's workbook with only those cells changed. Answers are written as shared strings,
+     the way Excel itself saves text, so every viewer (Outlook and Mac previews, phones, other tools) shows them; some of those cannot read
+     text held inside the cell. The file's own shared strings part grows by the new answers; where the file has none, one is added. */
   async function fillQuestionnaireWorkbook(book, fills) {
     var bySheet = {};
     fills.forEach(function (f) { (bySheet[f.sheet] = bySheet[f.sheet] || []).push(f); });
-    var changed = {};
+    var changed = {}, added = {}, texts = [], index = {}, uses = 0;
+    function sstIndex(text) {
+      var t = String(text).slice(0, 32000);
+      if (index[t] == null) { index[t] = texts.length; texts.push(t); }
+      uses++;
+      return index[t];
+    }
+    var sstPath = book.sstPath || 'xl/sharedStrings.xml', sstXml = book.sstXml || null, base = sstXml ? (sstXml.match(/<si\b/g) || []).length : 0;
+    function cellFor(value) {
+      return function (ref, style) { return '<c r="' + ref + '"' + (style ? ' s="' + style + '"' : '') + ' t="s"><v>' + (base + sstIndex(value)) + '</v></c>'; };
+    }
     Object.keys(bySheet).forEach(function (name) {
       var sh = book.sheets.find(function (s) { return s.name === name; });
       if (!sh || !sh.xml) throw new Error('The sheet "' + name + '" is not in the file.');
       var xml = sh.xml;
       bySheet[name].forEach(function (f) {
         var mg = cellMerge(sh, f.row, f.col), r = mg ? mg.r1 : f.row, c = mg ? mg.c1 : f.col;
-        xml = setCellXml(xml, colLetters(c) + r, f.value);
+        xml = setCellXml(xml, colLetters(c) + r, cellFor(f.value));
       });
       changed[sh.path] = xml;
     });
-    return zipRewrite(book.zip, changed);
+    if (texts.length) {
+      var sis = texts.map(function (t) { return '<si><t xml:space="preserve">' + xmlEsc(t) + '</t></si>'; }).join('');
+      if (sstXml) {
+        var open = /<sst\b[^>]*>/.exec(sstXml), tag = open[0];
+        var cnt = parseInt(xmlAttr(tag, 'count'), 10), uniq = parseInt(xmlAttr(tag, 'uniqueCount'), 10);
+        if (isNaN(uniq)) uniq = base;
+        var newTag = tag.replace(/\scount="[^"]*"/, '').replace(/\suniqueCount="[^"]*"/, '').replace(/^<sst/, '<sst count="' + ((isNaN(cnt) ? base : cnt) + uses) + '" uniqueCount="' + (uniq + texts.length) + '"');
+        if (/\/>$/.test(tag)) changed[sstPath] = sstXml.replace(tag, function () { return newTag.replace(/\s*\/>$/, '>') + sis + '</sst>'; });
+        else changed[sstPath] = sstXml.replace(tag, function () { return newTag; }).replace(/<\/sst>\s*$/, function () { return sis + '</sst>'; });
+      } else {
+        added[sstPath] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="' + uses + '" uniqueCount="' + texts.length + '">' + sis + '</sst>';
+        var ct = await zipText(book.zip, '[Content_Types].xml'), rels = await zipText(book.zip, 'xl/_rels/workbook.xml.rels');
+        if (!ct || !rels) throw new Error('This file cannot take answers safely.');
+        changed['[Content_Types].xml'] = ct.replace('</Types>', '<Override PartName="/' + sstPath + '" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>');
+        var n = 1; while (rels.indexOf('Id="rId' + n + '"') >= 0) n++;
+        changed['xl/_rels/workbook.xml.rels'] = rels.replace('</Relationships>', '<Relationship Id="rId' + n + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>');
+      }
+    }
+    return zipRewrite(book.zip, changed, added);
   }
 
   /* A pasted table or a CSV, with the customer's question numbers kept. Reads comma, semicolon and tab separated text (Excel copies as tabs), quoted cells and line breaks inside a cell. Returns [{ id, question }]. */

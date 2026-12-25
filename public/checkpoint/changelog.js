@@ -12,6 +12,16 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.310.1',
+    date: '2026-12-26',
+    entries: [
+      'Security questionnaires: answers in the completed Excel file now show in Outlook, Mac previews and other viewers that could not read them before. The customer\'s own questions, formatting and sheets are still unchanged.',
+      'Before you press Send, the screen now says how many questions are written and how many are still blank (the customer sees those blank). The size shown is the real size of the file that goes out.',
+      'A brand-new answer in your library no longer says "used 1x" the first time you approve it. The count starts when you reuse it.',
+      'After a reload, your questionnaire in progress comes back even while sign-in is still settling, and says so while a saved Excel file is read back in, so waiting is not mistaken for lost work.'
+    ]
+  },
+  {
     version: '1.310.0',
     date: '2026-12-25',
     entries: [

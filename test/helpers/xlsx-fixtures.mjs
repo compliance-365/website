@@ -109,3 +109,17 @@ export function governmentForm() {
   rows[6][2] = { v: 'Yes', inline: true, style: 6 }; rows[6][3] = { v: 'Certificate on file.', inline: true, style: 7 };
   return workbook([{ name: 'Requirements', rows, lists: [{ sqref: 'C4:C20', formula: '"Yes,No,Partial"' }], protect: true }]);
 }
+
+/* The smallest workbook some tools save: every text held inside its cell, no shared strings part (like the test file Matt received). */
+export function noSharedStrings() {
+  const cell = (r, c, t) => '<c r="' + col(c) + r + '" t="inlineStr"><is><t>' + X(t) + '</t></is></c>';
+  const qs = ['Do you enforce multi-factor authentication for all staff?', 'Do you have an incident response plan?', 'Do you encrypt data at rest?'];
+  const rows = '<row r="1">' + cell(1, 0, 'Question') + cell(1, 1, 'Answer') + '</row>' + qs.map((q, i) => '<row r="' + (i + 2) + '">' + cell(i + 2, 0, q) + '</row>').join('');
+  return zip([
+    { name: '[Content_Types].xml', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>' },
+    { name: '_rels/.rels', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { name: 'xl/workbook.xml', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+    { name: 'xl/_rels/workbook.xml.rels', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>' },
+    { name: 'xl/worksheets/sheet1.xml', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + rows + '</sheetData></worksheet>' }
+  ]);
+}

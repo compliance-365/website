@@ -19531,6 +19531,7 @@ function showModal(opts) {
      customer's document, and what is worth keeping from it (approved
      answers) is saved to the Answer library as each one is approved.
      Export before leaving the page if the whole set is needed. */
+  var _qrBookLoading = false; /* true while a saved file is being read back after a reload */
   var _qrBook = null; /* the customer's .xlsx in memory: { name, bytes, book, layouts, skipped } */
   var _qr = null; /* { customer, items: [assessQuestion() result + { answer, source, aiDraft, approvedId }] } */
 
@@ -19607,7 +19608,10 @@ function showModal(opts) {
 
   function qrDraftKey() {
     var acc = (typeof Graph !== 'undefined' && Graph.getAccount && Graph.getAccount()) || null;
-    return 'cp.qr.draft.' + (Store.kind || '') + '.' + ((acc && (acc.tenantId || acc.homeAccountId)) || '');
+    var id = acc && (acc.tenantId || acc.homeAccountId);
+    /* Just after a reload the sign-in can still be settling. Rather than look under the wrong name and show nothing, use the one questionnaire this tab is holding for this kind of tenant. */
+    if (!id) { try { var pre = 'cp.qr.draft.' + (Store.kind || '') + '.', found = []; for (var i = 0; i < sessionStorage.length; i++) { var k = sessionStorage.key(i); if (k && k.indexOf(pre) === 0 && !/\.book$/.test(k)) found.push(k); } if (found.length === 1) return found[0]; } catch (e) { /* storage off */ } }
+    return 'cp.qr.draft.' + (Store.kind || '') + '.' + (id || '');
   }
   function qrSaveDraft() {
     try {
@@ -19633,10 +19637,12 @@ function showModal(opts) {
         if (braw && !_qrBook) {
           var bk = JSON.parse(braw), bin = atob(bk.data), bytes = new Uint8Array(bin.length);
           for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          _qrBookLoading = true;
           window.CheckpointLib.readQuestionnaireWorkbook(bytes).then(function (book) {
             _qrBook = { name: bk.name, bytes: bytes, book: book, layouts: window.CheckpointLib.questionnaireLayouts(book), skipped: bk.skipped || 0, saved: true };
+            _qrBookLoading = false;
             renderQrWorkspace(true);
-          }).catch(function () { /* the file is gone: answers stay, CSV still works */ });
+          }).catch(function () { _qrBookLoading = false; renderQrWorkspace(true); /* the file is gone: answers stay, CSV still works */ });
         }
       }
     } catch (e) { /* unreadable draft: start fresh */ }
@@ -19669,7 +19675,7 @@ function showModal(opts) {
     }).join(' · ') + (_qrBook.skipped ? ' · ' + _qrBook.skipped + ' already answered by the customer, left alone' : '') + '</div>' : '';
     el.innerHTML =
       '<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px"><div><b style="font-size:17px;color:var(--paper)">' + esc(_qr.customer || 'This questionnaire') + ' · ' + items.length + ' question' + (items.length === 1 ? '' : 's') + '</b>' +
-        '<div class="src" style="margin-top:4px">' + esc(parts.join(' · ')) + (_qr.sentTo ? ' · reply sent to ' + esc(_qr.sentTo) : '') + '</div>' + layoutNote + '</div>' + primary + '</div>' +
+        '<div class="src" style="margin-top:4px">' + esc(parts.join(' · ')) + (_qr.sentTo ? ' · reply sent to ' + esc(_qr.sentTo) : '') + '</div>' + layoutNote + (_qrBookLoading ? '<div class="src" style="margin-top:4px">Reading your saved file back in. Your answers are safe and kept in this tab.</div>' : '') + '</div>' + primary + '</div>' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">' +
         (n.done ? '<button class="btn ghost sm" data-action="App.qrDownloadFilled">' + fileLabel + '</button><button class="btn ghost sm" data-action="App.qrPrepareReply">Send the reply</button><button class="btn ghost sm" data-action="App.qrCopyReply">Copy the reply text</button>' : '') +
         '<button class="btn ghost sm" data-action="App.qrExport">Answers as CSV</button>' +
@@ -19727,6 +19733,8 @@ function showModal(opts) {
     var text = '\uFEFF' + L.toCsv(L.csvSafeRows(rows));
     return { name: (_qr.customer || 'questionnaire').replace(/[^\w.-]+/g, '-').slice(0, 60) + '-answers.csv', bytes: new TextEncoder().encode(text), type: 'text/csv', filled: approved.length, left: _qr.items.length - approved.length };
   }
+  /* The size shown before Send is the real size of the file that goes out, in plain units. */
+  function qrSizeText(n) { return n < 1024 ? n + ' bytes' : n < 102400 ? (Math.round(n / 102.4) / 10) + ' KB' : Math.round(n / 1024).toLocaleString('en-AU') + ' KB'; }
   function qrWho() { var acc = (typeof Graph !== 'undefined' && Graph.getAccount && Graph.getAccount()) || null; return (acc && (acc.name || acc.username)) || (Store.kind === 'demo' ? 'Demo user' : 'Practitioner'); }
   function qrReplyDefaults(file) {
     var total = _qr.items.length;
@@ -19812,7 +19820,7 @@ function showModal(opts) {
       it.approvedId = existing.id;
       return;
     }
-    var a = { id: nextAnswerId(), question: it.question, answer: it.answer, verdict: it.verdict, topics: it.topics.join(', '), approvedBy: who, approvedDate: today, timesUsed: 1 };
+    var a = { id: nextAnswerId(), question: it.question, answer: it.answer, verdict: it.verdict, topics: it.topics.join(', '), approvedBy: who, approvedDate: today, timesUsed: 0 };
     await Store.addAnswer(a);
     audit('Questionnaire answer approved', 'Answer', a.id, '', it.verdict + ' — ' + it.question);
     it.approvedId = a.id;
@@ -32124,12 +32132,12 @@ function showModal(opts) {
       var file;
       try { file = await qrReplyFile(); } catch (e) { warn(e); busy(false); return; }
       busy(false);
-      var kb = Math.max(1, Math.round(file.bytes.length / 1024));
-      if (file.bytes.length > 2200000) { await showModal({ title: 'This file is too big to send from here', message: 'It is ' + kb + ' KB. Press "Copy the reply text": it downloads the file and copies the message, so you can attach it in Outlook yourself.', confirmText: 'OK' }); return; }
+      var kb = qrSizeText(file.bytes.length);
+      if (file.bytes.length > 2200000) { await showModal({ title: 'This file is too big to send from here', message: 'It is ' + kb + '. Press "Copy the reply text": it downloads the file and copies the message, so you can attach it in Outlook yourself.', confirmText: 'OK' }); return; }
       var v = await showModal({
         title: 'Check the reply, then send it',
-        message: 'It is sent from your own mailbox and you will find it in Sent Items. Only the ' + file.filled + ' approved answer' + (file.filled === 1 ? ' is' : 's are') + ' in the file.' + (file.left ? ' ' + file.left + ' are left blank.' : ''),
-        table: { header: ['Attachment', 'Size'], rows: [[file.name, kb + ' KB']] },
+        message: 'It is sent from your own mailbox and you will find it in Sent Items. ' + file.filled + ' answer' + (file.filled === 1 ? ' is' : 's are') + ' written in the file.' + (file.left ? ' ' + file.left + ' question' + (file.left === 1 ? ' is' : 's are') + ' still blank, and the customer will see them blank.' : ' No question is left blank.'),
+        table: { header: ['Attachment', 'Size'], rows: [[file.name, kb]] },
         fields: [
           { id: 'to', label: 'To (the customer\'s email address)', placeholder: 'name@customer.example' },
           { id: 'subject', label: 'Subject', value: 'Security questionnaire: ' + (_qr.customer || 'our responses') },
@@ -32161,12 +32169,12 @@ function showModal(opts) {
         var clock = new Date().toISOString().slice(11, 19).replace(/:/g, '');
         var stamp = today + ' ' + clock + ' ' + sha.slice(0, 6) + ' ' + (_qr.customer || 'questionnaire').replace(/[^\w.-]+/g, '-').slice(0, 40);
         await Store.uploadQuestionnaireCopy(stamp + ' - ' + file.name, new Blob([file.bytes], { type: file.type }));
-        await Store.uploadQuestionnaireCopy(stamp + ' - message.txt', new Blob(['To: ' + v.to.trim() + '\nSubject: ' + v.subject + '\nSent by: ' + who + ' on ' + today + '\nAttachment: ' + file.name + ' (' + kb + ' KB, SHA-256 ' + sha + ')\n\n' + v.body], { type: 'text/plain' }));
+        await Store.uploadQuestionnaireCopy(stamp + ' - message.txt', new Blob(['To: ' + v.to.trim() + '\nSubject: ' + v.subject + '\nSent by: ' + who + ' on ' + today + '\nAttachment: ' + file.name + ' (' + kb + ', SHA-256 ' + sha + ')\n\n' + v.body], { type: 'text/plain' }));
       } catch (e) {
         copyNote = 'copy NOT saved: ' + (e && e.message ? e.message : 'upload failed');
         downloadBlob(file.name, new Blob([file.bytes], { type: file.type }));
       }
-      audit('Questionnaire reply sent', 'Questionnaire', _qr.customer || '', '', 'Approved and sent by ' + who + ' to ' + v.to.trim() + '; subject "' + v.subject + '"; ' + file.name + ' (' + kb + ' KB, SHA-256 ' + sha + '); ' + file.filled + ' answers, ' + file.left + ' blank; ' + copyNote);
+      audit('Questionnaire reply sent', 'Questionnaire', _qr.customer || '', '', 'Approved and sent by ' + who + ' to ' + v.to.trim() + '; subject "' + v.subject + '"; ' + file.name + ' (' + kb + ', SHA-256 ' + sha + '); ' + file.filled + ' answers, ' + file.left + ' blank; ' + copyNote);
       _qr.sentTo = v.to.trim(); qrSaveDraft();
       busy(false);
       toast('Reply sent to <b>' + esc(v.to.trim()) + '</b>' + (copyNote === 'copy saved' ? '. A copy is in Documents, ' + esc(window.CheckpointLib.QUESTIONNAIRE_ROOT) + '.' : '. The copy could not be saved, so the file was downloaded for you to keep.'));
