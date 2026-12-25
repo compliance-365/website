@@ -13425,6 +13425,35 @@
   /* Threat intel for the leadership meeting's pack. view = the
      threatIntelTriage() result, or null when the feed is not loaded (the
      assessments recorded still count). actions = the Actions register. */
+  /* Assessing several advisories at once (A.5.7, A.8.8). This is for advisories
+     that do not apply: a product the organisation does not run, or one already
+     patched. It cannot say "affects us", because that needs its own remediation
+     action and owner. A person must choose the outcome and write a reason of
+     their own; the reason is kept on every advisory it covers and each one is
+     logged. Only advisories not yet assessed can be included, and there is a limit,
+     so a long list cannot be waved through with one click. */
+  var THREAT_BATCH_MAX = 25;
+  var THREAT_BATCH_MIN_REASON = 15;
+  function threatBatchPlan(items, ids, outcome, reason, triage, who, today) {
+    var t = triage || {};
+    var why = String(reason == null ? '' : reason).replace(/\s+/g, ' ').trim();
+    var fail = function (e) { return { ok: false, error: e, records: {} }; };
+    if (outcome !== 'na' && outcome !== 'patched') return fail('Choose "we do not run this" or "already patched". Anything that affects us is assessed one at a time.');
+    if (!Array.isArray(ids) || !ids.length) return fail('Select at least one advisory.');
+    if (ids.length > THREAT_BATCH_MAX) return fail('Select no more than ' + THREAT_BATCH_MAX + ' at a time.');
+    if (why.length < THREAT_BATCH_MIN_REASON) return fail('Write what you checked (at least ' + THREAT_BATCH_MIN_REASON + ' characters). The reason is kept on every advisory.');
+    var known = {};
+    (Array.isArray(items) ? items : []).forEach(function (it) { if (it && it.cveId) known[it.cveId] = it; });
+    var records = {}, seen = {};
+    for (var i = 0; i < ids.length; i++) {
+      var id = ids[i];
+      if (seen[id]) continue; seen[id] = 1;
+      if (!known[id]) return fail(id + ' is not in the current list.');
+      if (t[id] && THREAT_TRIAGE_LABELS[t[id].status]) return fail(id + ' has already been assessed. Change it on its own.');
+      records[id] = { status: outcome, note: ('Batch of ' + ids.length + ': ' + why).slice(0, 400), by: who || 'Unknown', date: today, actionId: '', batch: ids.length };
+    }
+    return { ok: true, error: '', records: records };
+  }
   function threatIntelPackSummary(view, triage, actions) {
     var t = triage || {}, acts = actions || [];
     var open = function (id) { var a = acts.filter(function (x) { return x.id === id; })[0]; return !!a && a.status !== 'Done' && a.status !== 'Cancelled' && a.status !== 'Closed'; };
@@ -20860,7 +20889,7 @@
     clauseFinishSteps: clauseFinishSteps, CLAUSE_EVIDENCE_EXPECT: CLAUSE_EVIDENCE_EXPECT, clauseEvidenceFit: clauseEvidenceFit,
     TOP_MGMT_QUESTIONS: TOP_MGMT_QUESTIONS, topManagementInterview: topManagementInterview,
     NEXT_KIND_GUIDE: NEXT_KIND_GUIDE, nextForYou: nextForYou, welcomeScreens: welcomeScreens, GLOSSARY: GLOSSARY, PAGE_GUIDE: PAGE_GUIDE, pageGuide: pageGuide, WHO_AREAS: WHO_AREAS, whoDoesWhat: whoDoesWhat, whoAreaText: whoAreaText, BUILD_STAGES: BUILD_STAGES, BUILD_TOP_ITEMS: BUILD_TOP_ITEMS, guidedBuild: guidedBuild, HOW_TOS: HOW_TOS, howTo: howTo, GUIDED_STAGE_VIEWS: GUIDED_STAGE_VIEWS, GUIDED_ALWAYS: GUIDED_ALWAYS, guidedNavViews: guidedNavViews, nextStepRecord: nextStepRecord, howTosFor: howTosFor, personInitials: personInitials, SAVED_VIEW_MAX: SAVED_VIEW_MAX, savedViewsParse: savedViewsParse, savedViewsSame: savedViewsSame, savedViewsUpsert: savedViewsUpsert, howTosForStage: howTosForStage, startHere: startHere,
-    srDate: srDate, threatIntelPackSummary: threatIntelPackSummary,
+    srDate: srDate, threatIntelPackSummary: threatIntelPackSummary, threatBatchPlan: threatBatchPlan, THREAT_BATCH_MAX: THREAT_BATCH_MAX, THREAT_BATCH_MIN_REASON: THREAT_BATCH_MIN_REASON,
     buildXlsx: buildXlsx, buildRegisterDocx: buildRegisterDocx,
     ticketSystemFromUrl: ticketSystemFromUrl, ticketStatusCategory: ticketStatusCategory, latestTicketLinks: latestTicketLinks, ticketSyncProposals: ticketSyncProposals,
     documentHistory: documentHistory, documentApprovalRecord: documentApprovalRecord, samePersonName: samePersonName, approvalSignatureText: approvalSignatureText,
