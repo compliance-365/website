@@ -65,6 +65,16 @@ describe('the reply', { skip: skipReason || false }, () => {
     assert.match(await page.locator('#qrWorkspace').innerText(), /reply sent to buyer@customer\.example/);
     assert.deepEqual(page._errors, []); await page.close();
   });
+  test('two replies sent one after the other are kept under different names (a later one never replaces an earlier copy)', async () => {
+    const page = await ready();
+    await fillAndSend(page, 'buyer@customer.example');
+    await page.waitForTimeout(1200);
+    await fillAndSend(page, 'buyer@customer.example');
+    const names = await page.evaluate(() => window.__copies);
+    assert.equal(names.length, 4); assert.equal(new Set(names).size, 4, names.join(' | '));
+    assert.match(names[0], /^\d{4}-\d{2}-\d{2} \d{6} [0-9a-f]{6} Acme-CAIQ - Acme CAIQ - answered\.xlsx$/);
+    await page.close();
+  });
   test('a failed send is never logged as sent and keeps no copy', async () => {
     const page = await ready();
     await page.evaluate(() => { window.__failSend = true; });

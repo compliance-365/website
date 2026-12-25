@@ -31899,7 +31899,9 @@ function showModal(opts) {
       var sha = await qrSha(file.bytes), who = qrWho(), today = window.CheckpointLib.todayStr();
       var copyNote = 'copy saved';
       try {
-        var stamp = today + ' ' + (_qr.customer || 'questionnaire').replace(/[^\w.-]+/g, '-').slice(0, 40);
+        /* Date, time and a piece of the file's fingerprint, so two replies never overwrite each other's saved copy. */
+        var clock = new Date().toISOString().slice(11, 19).replace(/:/g, '');
+        var stamp = today + ' ' + clock + ' ' + sha.slice(0, 6) + ' ' + (_qr.customer || 'questionnaire').replace(/[^\w.-]+/g, '-').slice(0, 40);
         await Store.uploadQuestionnaireCopy(stamp + ' - ' + file.name, new Blob([file.bytes], { type: file.type }));
         await Store.uploadQuestionnaireCopy(stamp + ' - message.txt', new Blob(['To: ' + v.to.trim() + '\nSubject: ' + v.subject + '\nSent by: ' + who + ' on ' + today + '\nAttachment: ' + file.name + ' (' + kb + ' KB, SHA-256 ' + sha + ')\n\n' + v.body], { type: 'text/plain' }));
       } catch (e) {

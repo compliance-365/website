@@ -12,6 +12,18 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.310.0',
+    date: '2026-12-25',
+    entries: [
+      'Security questionnaires: load your customer\'s own Excel file. Checkpoint finds their questions, question numbers, Yes/No drop-down and comment column on every sheet, and answers what your records can prove. Rows the customer already answered are left alone.',
+      'The completed file is their own workbook with only your approved answers written in. Their questions, formatting, merged cells, drop-downs and other sheets are unchanged. A drop-down gets Yes, No or NA only when your answer starts with that word and it is in their list.',
+      'Simpler screen: each question is marked Ready to send, Check this or Only you can say, with one reason. One button approves the ready answers. It also fits a phone.',
+      'Pasting from Excel, semicolon CSV files and cells with line breaks now work, and the customer\'s question numbers are kept in the answers you export.',
+      'Send the reply: Checkpoint prepares the email with the completed file attached. You read the recipient, message and file, then press Send. It goes from your own mailbox, using the same permission as the status update email. Nothing is sent without you, a failed send is never recorded as sent, and a copy of exactly what was sent is kept in Documents, Questionnaires sent. Large files, or if you prefer, use Copy the reply text.',
+      'The answer you are working on, and the customer\'s file, are kept in this browser tab if you reload the page.',
+    ],
+  },
+  {
     version: '1.309.13',
     date: '2026-12-25',
     entries: [
