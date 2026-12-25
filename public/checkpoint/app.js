@@ -375,8 +375,13 @@ function showModal(opts) {
   /* Only a screen with a menu item, and an item opened through the same
      action its own row uses, so a link can reach nothing the person
      could not reach by clicking. */
-  var DEEP_LINK_OPENERS = { actions: 'openAction', risks: 'openRisk', vendors: 'openVendor', scan: 'openCheck' };
-  function applyDeepLink() {
+  var DEEP_LINK_OPENERS = { actions: 'openAction', risks: 'openRisk', vendors: 'openVendor', scan: 'openCheck', training: 'openCourse' };
+  /* Staff with restricted access (Training and Policy attestation only)
+     follow links from their assignment emails, and only to those two
+     pages. A course opens only when it is outstanding for that person
+     themselves; any other link leaves them on My tasks. */
+  var RESTRICTED_LINK_VIEWS = { training: 1, attestations: 1 };
+  function applyDeepLink(restricted) {
     var raw = null;
     try { raw = sessionStorage.getItem(DEEP_LINK_KEY); sessionStorage.removeItem(DEEP_LINK_KEY); } catch (e) { return; }
     if (!raw) return;
@@ -384,6 +389,13 @@ function showModal(opts) {
     try { link = JSON.parse(raw); } catch (e) { return; }
     var view = String(link.view || '').replace(/[^a-z0-9-]/gi, '');
     var item = String(link.item || '').replace(/[^A-Za-z0-9|._-]/g, '').slice(0, 80);
+    if (restricted) {
+      if (!RESTRICTED_LINK_VIEWS[view] || !document.querySelector('.nav-item[data-v="' + view + '"]') || !document.getElementById('v-' + view)) return;
+      App.go(view);
+      if (view === 'training' && item && courseMine(item)) { try { App.openCourse(item); } catch (e) { warn(e); } }
+      try { history.replaceState(null, '', location.pathname); } catch (e) { /* cosmetic */ }
+      return;
+    }
     if (view === 'accessreview') { if (!READONLY) App.openAccessReview(); return; }
     if (!view || !document.querySelector('.nav-item[data-v="' + view + '"]') || !document.getElementById('v-' + view)) return;
     App.go(view);
@@ -15331,8 +15343,8 @@ function showModal(opts) {
     var me = String(myUpn() || '').toLowerCase();
     if (!me) return '';
     var rows = [];
-    (S.training || []).forEach(function (t) { if (String(t.upn || '').toLowerCase() === me && t.status === 'Completed' && t.completed) rows.push({ date: t.completed, kind: 'Training passed', title: (t.courseTitle || t.courseId) + (t.score ? ' · ' + t.score : '') }); });
-    (S.attestations || []).forEach(function (a) { if (String(a.upn || '').toLowerCase() === me && a.status === 'Acknowledged' && a.acknowledged) rows.push({ date: a.acknowledged, kind: 'Policy acknowledged', title: String(a.docName || '').replace(/\.(html|docx|pdf)$/i, '') + (a.docVersion ? ' v' + a.docVersion : '') }); });
+    (S.training || []).forEach(function (t) { if (isMineUpn(t.upn) && t.status === 'Completed' && t.completed) rows.push({ date: t.completed, kind: 'Training passed', title: (t.courseTitle || t.courseId) + (t.score ? ' · ' + t.score : '') }); });
+    (S.attestations || []).forEach(function (a) { if (isMineUpn(a.upn) && a.status === 'Acknowledged' && a.acknowledged) rows.push({ date: a.acknowledged, kind: 'Policy acknowledged', title: String(a.docName || '').replace(/\.(html|docx|pdf)$/i, '') + (a.docVersion ? ' v' + a.docVersion : '') }); });
     if (!rows.length) return '';
     rows.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
     return '<div class="card" style="padding:6px 16px;margin-top:16px"><h3 class="my-group">Done <span class="src">' + rows.length + '</span></h3>' +
@@ -17484,8 +17496,32 @@ function showModal(opts) {
     var acct = Graph.getAccount();
     return (acct && acct.name) || (Store.kind === 'demo' ? 'Demo user' : '');
   }
+  /* Every address that is this signed-in person's own: the name they
+     signed in with, plus their sign-in name, mail address and aliases in
+     the directory (loaded once at start-up). Only names an administrator
+     controls and that are unique in the tenant (sign-in name, mail,
+     proxy addresses): never the user-editable "other emails" or the
+     token's email claim, which could hold someone else's address. A person can sign in with one
+     of these while an assignment was stored under another (for example
+     the name ending .onmicrosoft.com), and the record must still be theirs.
+     Only this person's own addresses: addresses are unique in a tenant, so
+     nobody else's record can match. */
+  var MY_ADDRS = [];
+  function myAddresses() {
+    var out = [], seen = {};
+    function add(x) { x = String(x || '').trim().toLowerCase(); if (x && !seen[x]) { seen[x] = 1; out.push(x); } }
+    add(myUpn());
+    var acct = Graph.getAccount && Graph.getAccount();
+    if (acct) { add(acct.username); var c = acct.idTokenClaims || {}; add(c.preferred_username); add(c.upn); }
+    MY_ADDRS.forEach(add);
+    return out;
+  }
+  function isMineUpn(x) {
+    var u = String(x || '').trim().toLowerCase();
+    return !!u && myAddresses().indexOf(u) > -1;
+  }
   function myOutstandingAttestations() {
-    return window.CheckpointLib.outstandingAttestationsFor(S.attestations || [], myUpn());
+    return window.CheckpointLib.outstandingAttestationsFor(S.attestations || [], myAddresses());
   }
 
   function renderMyAttestations() {
@@ -17494,15 +17530,16 @@ function showModal(opts) {
     var mine = myOutstandingAttestations();
     var upn = myUpn();
     var done = (S.attestations || []).filter(function (r) {
-      return String(r.upn || '').toLowerCase() === String(upn).toLowerCase() && r.status === 'Acknowledged';
+      return isMineUpn(r.upn) && r.status === 'Acknowledged';
     });
     if (!upn) {
       box.innerHTML = '<p style="font-size:var(--fs-2);color:var(--paper-faint);margin:0">Sign in to see the policies assigned to you.</p>';
       return;
     }
     if (!mine.length) {
-      box.innerHTML = '<p style="font-size:var(--fs-2);color:var(--pass);margin:0">' + icon('check') + ' Nothing outstanding — you have acknowledged every policy assigned to you' +
-        (done.length ? ' (' + done.length + ' on record).' : '.') + '</p>';
+      box.innerHTML = done.length
+        ? '<p style="font-size:var(--fs-2);color:var(--pass);margin:0">' + icon('check') + ' Nothing outstanding — you have acknowledged every policy assigned to you (' + done.length + ' on record).</p>'
+        : '<p style="font-size:var(--fs-2);color:var(--paper-dim);margin:0">No policies have been assigned to you yet.</p>';
       return;
     }
     box.innerHTML = '<p style="font-size:var(--fs-2);color:var(--paper-dim);margin:0 0 12px">' + mine.length + ' polic' + (mine.length === 1 ? 'y needs' : 'ies need') +
@@ -17682,10 +17719,9 @@ function showModal(opts) {
   }
 
   function myOutstandingTraining() {
-    var want = String(myUpn() || '').toLowerCase();
-    if (!want) return [];
+    if (!myAddresses().length) return [];
     return (S.training || []).filter(function (t) {
-      return String(t.upn || '').toLowerCase() === want && t.status !== 'Completed' && t.status !== 'Exempt';
+      return isMineUpn(t.upn) && t.status !== 'Completed' && t.status !== 'Exempt';
     });
   }
 
@@ -17711,11 +17747,12 @@ function showModal(opts) {
     if (!upn) { box.innerHTML = '<p style="font-size:var(--fs-2);color:var(--paper-faint);margin:0">Sign in to see the training assigned to you.</p>'; return; }
     var mine = myOutstandingTraining();
     var done = (S.training || []).filter(function (t) {
-      return String(t.upn || '').toLowerCase() === String(upn).toLowerCase() && t.status === 'Completed';
+      return isMineUpn(t.upn) && t.status === 'Completed';
     });
     if (!mine.length) {
-      box.innerHTML = '<p style="font-size:var(--fs-2);color:var(--pass);margin:0">' + icon('check') + ' Nothing outstanding — you have completed every course assigned to you' +
-        (done.length ? ' (' + done.length + ' on record).' : '.') + '</p>';
+      box.innerHTML = done.length
+        ? '<p style="font-size:var(--fs-2);color:var(--pass);margin:0">' + icon('check') + ' Nothing outstanding — you have completed every course assigned to you (' + done.length + ' on record).</p>'
+        : '<p style="font-size:var(--fs-2);color:var(--paper-dim);margin:0">No courses have been assigned to you yet.</p>';
       return;
     }
     var today = window.CheckpointLib.todayStr();
@@ -18112,7 +18149,7 @@ function showModal(opts) {
   }
   function courseMine(courseId) {
     return (S.training || []).find(function (t) {
-      return t.courseId === courseId && String(t.upn || '').toLowerCase() === String(myUpn()).toLowerCase() && t.status !== 'Completed' && t.status !== 'Exempt';
+      return t.courseId === courseId && isMineUpn(t.upn) && t.status !== 'Completed' && t.status !== 'Exempt';
     });
   }
   function courseDraw(c, st) {
@@ -18321,7 +18358,7 @@ function showModal(opts) {
   }
 
   async function sendTrainingMail(rows, course, kind) {
-    var appUrl = location.origin + location.pathname;
+    var appUrl = window.CheckpointLib.assignmentLink(location.origin + location.pathname, 'training', course.id);
     var clientLabel = clientDisplayLabel('your organisation');
     var subject = (kind === 'reminder' ? 'Reminder: please complete ' : 'Training assigned: ') + course.title;
     var ok = 0, failed = 0;
@@ -18332,8 +18369,8 @@ function showModal(opts) {
         '<p>' + (kind === 'reminder' ? 'This is a reminder that you have not yet completed' : 'You have been assigned') +
         ' <b>' + esc(course.title) + '</b>' + (course.version ? ' (version ' + esc(course.version) + ')' : '') + ' for ' + esc(clientLabel) + '.' +
         (course.duration ? ' It takes about ' + course.duration + ' minutes and ends in a short comprehension check.' : '') + '</p>' +
-        (r.due ? '<p>Please complete it by <b>' + esc(r.due) + '</b>.</p>' : '') +
-        '<p>Open Checkpoint and go to <b>Training</b>:<br><a href="' + esc(appUrl) + '">' + esc(appUrl) + '</a></p>' +
+        (r.due ? '<p>Please complete it by <b>' + esc(window.CheckpointLib.dueDateAu(r.due)) + '</b>.</p>' : '') +
+        '<p><a href="' + esc(appUrl) + '">Open the course in Checkpoint</a><br><span style="color:#666;font-size:12px">If the button does not work, copy this address: ' + esc(appUrl) + '</span></p>' +
         '<p style="color:#666;font-size:12px">Your completion, score and date are recorded so we can evidence that awareness training was delivered and understood.</p>';
       try { await Graph.sendMail(r.upn, subject, body); ok++; } catch (e) { console.error(e); failed++; }
     }
@@ -18449,7 +18486,7 @@ function showModal(opts) {
   }
 
   async function sendAttestationMail(rows, doc, kind) {
-    var appUrl = location.origin + location.pathname;
+    var appUrl = window.CheckpointLib.assignmentLink(location.origin + location.pathname, 'attestations', '');
     var clientLabel = clientDisplayLabel('your organisation');
     var subject = (kind === 'reminder' ? 'Reminder: please acknowledge ' : 'Please read and acknowledge: ') + doc.name;
     var ok = 0, failed = 0;
@@ -28579,7 +28616,7 @@ function showModal(opts) {
       var passed = correct >= st.passMark;
 
       var rec = (S.training || []).find(function (t) {
-        return t.courseId === st.id && String(t.upn || '').toLowerCase() === String(myUpn()).toLowerCase() &&
+        return t.courseId === st.id && isMineUpn(t.upn) &&
           t.status !== 'Completed' && t.status !== 'Exempt';
       });
       if (!rec) { st.recorded = 'unassigned'; renderCourseQuiz(); return; }
@@ -28780,7 +28817,7 @@ function showModal(opts) {
         return t.campaign === campaignId && t.status !== 'Completed' && t.status !== 'Exempt';
       });
       if (!outstanding.length) { toast('Nothing outstanding on that campaign.'); return; }
-      var c = courseById(outstanding[0].courseId) || { title: outstanding[0].courseTitle, version: outstanding[0].courseVersion };
+      var c = courseById(outstanding[0].courseId) || { id: outstanding[0].courseId, title: outstanding[0].courseTitle, version: outstanding[0].courseVersion };
       var ok = await showModal({
         title: 'Send reminder',
         message: 'Email a reminder to the ' + outstanding.length + ' ' + (outstanding.length === 1 ? 'person' : 'people') + ' who have not yet completed ' + c.title + '?',
@@ -29230,7 +29267,7 @@ function showModal(opts) {
     acknowledgeAttestation: async function (refId) {
       var r = (S.attestations || []).find(function (x) { return x.id === refId; });
       if (!r) { toastError('That attestation record is no longer available — reload and try again.'); return; }
-      if (String(r.upn || '').toLowerCase() !== String(myUpn()).toLowerCase()) {
+      if (!isMineUpn(r.upn)) {
         toast('That policy is assigned to someone else — you can only acknowledge your own.');
         return;
       }
@@ -35310,6 +35347,7 @@ function showModal(opts) {
       restoreFullControlTitles();
       await detectAppCapabilities();
       await detectAppReadOnly();
+      if (Store.kind === 'sharepoint') { try { MY_ADDRS = await Graph.myAddresses(); } catch (e) { /* the sign-in name still works */ } }
       bootUi('Demo mode — sample data, stored only in this browser', S.client);
     },
 
@@ -36056,7 +36094,7 @@ function showModal(opts) {
        this file), but READONLY can also come from an expired
        activation, which says nothing about which view a restricted
        session should land on. */
-    if (RESTRICTED_ACCESS) App.go('mytasks');
+    if (RESTRICTED_ACCESS) { App.go('mytasks'); if (Store.kind === 'sharepoint') applyDeepLink(true); }
     else if (READONLY) App.go('board');
     /* Live tenants open on Start here until the build is done, so the
        person running it always sees where they are and what to do. */

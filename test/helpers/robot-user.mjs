@@ -165,7 +165,8 @@ async function wireWindow(page, T, name, realScan) {
       window.__robotInit = G.init().catch(() => false);
       G.tenantInfo = async () => ({ id: 't-robot', name: 'Contoso Robot', domain: 'contoso.com', displayName: 'Contoso Robot' });
       G.tenantName = async () => 'Contoso Robot';
-      G.detectRole = async () => ({ readOnly: false, detected: true, restricted: false, roles: ['Global Administrator'] });
+      G.myAddresses = async () => window.__robotAddrs || [];
+      G.detectRole = async () => ({ readOnly: false, detected: true, restricted: !!window.__robotRestricted, roles: ['Global Administrator'] });
       /* realScan: the real posture scan runs against the fake tenant,
          which answers its Graph calls with a client's probe data. */
       if (!opts.realScan) {
