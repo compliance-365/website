@@ -18,7 +18,7 @@
     {
       "what": "Client summary (only if you invite us)",
       "when": "When someone from Compliance365, or your MSP, runs a sync using a guest account you invited",
-      "sends": "Nothing is sent by Checkpoint. The guest reads a summary and our console keeps it: licensed frameworks, posture score and scan date, readiness and progress counts and percentages, key dates, your scope statement, the scope of your audits and the headlines of up to three open audit findings. No registers, evidence or documents.",
+      "sends": "Nothing is sent by Checkpoint. The guest reads a summary and our console keeps it: licensed frameworks, posture score and scan date, readiness and progress counts and percentages, key dates, and the app version. No scope statement, finding headlines or other wording of yours, and no registers, evidence or documents.",
       "to": "Compliance365's own SharePoint (or your MSP's, if they run the sync)",
       "control": "You decide whether to invite a guest. Remove the guest to stop it. We delete the summary on request"
     },
@@ -90,11 +90,11 @@
         },
         {
           "q": "Does Compliance365 have access to our data through Checkpoint?",
-          "a": "Checkpoint itself gives us no access: it runs in your browser as the signed-in user, reads and writes your tenant directly through Microsoft Graph, and sends us no registers, scans or documents. We have no standing access to your tenant. If you invite our staff as guests, for example as your consultants, or an MSP that manages Checkpoint for you does the same, that guest account can see what you give it access to, under your own MFA and Conditional Access, and you can remove it at any time. When we use it to sync your Checkpoint, our console keeps a short summary on our client list: your licensed frameworks, posture score and scan date, readiness and progress counts and percentages, plan, booking and certification dates, your scope statement, the scope of your audits, and the headlines of up to three open audit findings. It does not copy your registers, evidence or documents. On request we delete the summary: it goes to our SharePoint recycle bin, which Microsoft empties after up to 93 days."
+          "a": "Checkpoint itself gives us no access: it runs in your browser as the signed-in user, reads and writes your tenant directly through Microsoft Graph, and sends us no registers, scans or documents. We have no standing access to your tenant. If you invite our staff as guests, for example as your consultants, or an MSP that manages Checkpoint for you does the same, that guest account can see what you give it access to, under your own MFA and Conditional Access, and you can remove it at any time. When we use it to sync your Checkpoint, our console keeps a short summary on our client list: your licensed frameworks, posture score and scan date, readiness and progress counts and percentages, plan, booking and certification dates. It holds only numbers, percentages and dates: no scope statement, finding headlines or other wording of yours, and none of your registers, evidence or documents. On request we delete the summary: it goes to our SharePoint recycle bin, which Microsoft empties after up to 93 days."
         },
         {
           "q": "What data leaves our tenant?",
-          "a": "Checkpoint itself sends only what the table above lists: error reports, setup health flags (which you can turn off), activation transaction references and a request for a public threat feed. Nothing from your registers, scans or documents. Separately, if you invite our staff (or your MSP) as guests and a sync is run, a limited summary is read from your tenant and kept on our client list. The previous answer lists it, and it is the only content from your records that we keep."
+          "a": "Your compliance records never leave your Microsoft 365. Checkpoint sends us only a licence check and technical health reports, listed in the table above. A technical error report can occasionally name or quote a fragment of a record in its message. If you invite us in to help, we keep only scores, counts and key dates; the previous answer lists them."
         },
         {
           "q": "Who owns the data?",
