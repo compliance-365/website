@@ -110,7 +110,7 @@ describe('the group approval writes its line before the actions save', { skip: s
 describe('the manual risk form', { skip: skipReason || false, timeout: 120000 }, () => {
   const FORM = `(() => { window.App.go('risks'); window.App.toggleAddRisk(); const v = (id, x) => { const e = document.getElementById(id); if (e) e.value = x; };
     v('nrTitle', 'ZZ manual risk'); v('nrCategory', 'Test'); v('nrOwner', 'Ekin'); v('nrLikelihood', '3'); v('nrImpact', '3'); v('nrTreatment', 'Treat');
-    v('nrActions', 'ZZ do one\\nZZ do two\\nZZ do three'); return window.App.addManualRisk(); })`;
+    { const c = document.getElementById('nrCiaC'); if (c) c.checked = true; } v('nrActions', 'ZZ do one\\nZZ do two\\nZZ do three'); return window.App.addManualRisk(); })`;
   test('everything saves: logged once', async () => {
     const { robot, p } = await setup(null);
     await p.evaluate((src) => { window.__h = (new Function('return ' + src))()(); }, FORM);
@@ -214,7 +214,7 @@ const toastErr = (p) => p.evaluate(() => document.getElementById('toast').classL
 describe('messages when a save fails part-way', { skip: skipReason || false, timeout: 120000 }, () => {
   const FORM = `(() => { window.App.go('risks'); window.App.toggleAddRisk(); const v = (id, x) => { const e = document.getElementById(id); if (e) e.value = x; };
     v('nrTitle', 'ZZ manual risk'); v('nrCategory', 'Test'); v('nrOwner', 'Ekin'); v('nrLikelihood', '3'); v('nrImpact', '3'); v('nrTreatment', 'Treat');
-    v('nrActions', 'ZZ do one\\nZZ do two\\nZZ do three'); return window.App.addManualRisk(); })`;
+    { const c = document.getElementById('nrCiaC'); if (c) c.checked = true; } v('nrActions', 'ZZ do one\\nZZ do two\\nZZ do three'); return window.App.addManualRisk(); })`;
   test('manual risk: a later action fails, so the message says the risk saved and what to do, and Save again cannot add it twice', async () => {
     const { robot, p } = await setup((m, list, n) => list === 'Actions' && m === 'POST' && n === 1);
     await p.evaluate((src) => { window.__h = (new Function('return ' + src))()(); }, FORM);
