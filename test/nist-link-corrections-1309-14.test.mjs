@@ -219,6 +219,12 @@ async function buildClient(base, nist) {
     // GV.RM is only in the premium content pack, which the fake tenant has not merged: add it as the pack would have.
     if (!ctl(robot, 'nistcsf', 'GV.RM')) T.route('POST', SITE + '/lists/' + CL.id + '/items', { fields: { Title: 'Risk management strategy', Code: 'GV.RM', Framework: 'nistcsf', Applicable: true, Status: 'Not started', Owner: '', MapsTo: OLD.rm, Justification: '' } });
   }
+  // Where only this build is available (a shallow clone cannot find the older ones) the rows still hold the text the older builds wrote.
+  const oldText = { 'iso27001|A.5.27': OLD.a527, 'iso27001|A.8.1': OLD.a81, 'nistcsf|GV.OC': OLD.oc, 'nistcsf|GV.RM': OLD.rm, 'nistcsf|RC.CO': OLD.rcco };
+  for (const [k, map] of Object.entries(oldText)) {
+    const [fw, code] = k.split('|'), r = ctl(robot, fw, code);
+    if (r && (nist || fw === 'iso27001')) T.route('PATCH', SITE + '/lists/' + CL.id + '/items/' + r.id + '/fields', { MapsTo: map });
+  }
   // Live statuses, owners, notes and evidence on every row in question.
   for (const [fw, code] of [['iso27001', 'A.5.27'], ['iso27001', 'A.8.1'], ['iso27001', 'A.5.1'], ['nistcsf', 'GV.OC'], ['nistcsf', 'GV.RM'], ['nistcsf', 'RC.CO']]) {
     const r = ctl(robot, fw, code); if (!r) continue;
