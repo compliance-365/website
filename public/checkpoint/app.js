@@ -375,8 +375,13 @@ function showModal(opts) {
   /* Only a screen with a menu item, and an item opened through the same
      action its own row uses, so a link can reach nothing the person
      could not reach by clicking. */
-  var DEEP_LINK_OPENERS = { actions: 'openAction', risks: 'openRisk', vendors: 'openVendor', scan: 'openCheck' };
-  function applyDeepLink() {
+  var DEEP_LINK_OPENERS = { actions: 'openAction', risks: 'openRisk', vendors: 'openVendor', scan: 'openCheck', training: 'openCourse' };
+  /* Staff with restricted access (Training and Policy attestation only)
+     follow links from their assignment emails, and only to those two
+     pages. A course opens only when it is outstanding for that person
+     themselves; any other link leaves them on My tasks. */
+  var RESTRICTED_LINK_VIEWS = { training: 1, attestations: 1 };
+  function applyDeepLink(restricted) {
     var raw = null;
     try { raw = sessionStorage.getItem(DEEP_LINK_KEY); sessionStorage.removeItem(DEEP_LINK_KEY); } catch (e) { return; }
     if (!raw) return;
@@ -384,6 +389,13 @@ function showModal(opts) {
     try { link = JSON.parse(raw); } catch (e) { return; }
     var view = String(link.view || '').replace(/[^a-z0-9-]/gi, '');
     var item = String(link.item || '').replace(/[^A-Za-z0-9|._-]/g, '').slice(0, 80);
+    if (restricted) {
+      if (!RESTRICTED_LINK_VIEWS[view] || !document.querySelector('.nav-item[data-v="' + view + '"]') || !document.getElementById('v-' + view)) return;
+      App.go(view);
+      if (view === 'training' && item && courseMine(item)) { try { App.openCourse(item); } catch (e) { warn(e); } }
+      try { history.replaceState(null, '', location.pathname); } catch (e) { /* cosmetic */ }
+      return;
+    }
     if (view === 'accessreview') { if (!READONLY) App.openAccessReview(); return; }
     if (!view || !document.querySelector('.nav-item[data-v="' + view + '"]') || !document.getElementById('v-' + view)) return;
     App.go(view);
@@ -1854,7 +1866,9 @@ function showModal(opts) {
         { key: 'Likelihood', aliases: ['L', 'Inherent likelihood'], required: true, validate: scale1to5('Likelihood') },
         { key: 'Impact', aliases: ['I', 'Inherent impact'], required: true, validate: scale1to5('Impact') },
         { key: 'Owner', aliases: ['Risk owner'] },
-        { key: 'Treatment', aliases: ['Treat'], validate: oneOf('Treatment', RISK_TREATMENTS.concat(LEGACY_TREATMENT_TERMS)) }
+        { key: 'Treatment', aliases: ['Treat'], validate: oneOf('Treatment', RISK_TREATMENTS.concat(LEGACY_TREATMENT_TERMS)) },
+        /* 1.308.4: optional. A file without it imports as before. */
+        { key: 'CIA', aliases: ['Threatens', 'C/I/A'] }
       ],
       maxId: function () { return regMax(S.risks, 'R-'); },
       /* Mirrors addManualRisk() exactly, minus the DOM: same ID scheme,
@@ -1869,7 +1883,7 @@ function showModal(opts) {
           src: 'CSV import',
           L: parseInt(rec.Likelihood, 10),
           I: parseInt(rec.Impact, 10),
-          controls: [], owner: rec.Owner || 'Unassigned', status: 'Open',
+          controls: [], cia: normaliseCia(rec.CIA), owner: rec.Owner || 'Unassigned', status: 'Open',
           treat: normalizeTreatment(rec.Treatment), actions: []
         };
         await Store.addRisk(r);
@@ -10525,6 +10539,7 @@ function showModal(opts) {
     var rid = nextRegId(S.risks, 'R-');
     var owner = (Graph.getAccount() && Graph.getAccount().name) || 'Practitioner';
     var actIds = t.actions.map(function (_, i) { return 'ACT-' + String(maxA + 1 + i).padStart(3, '0'); });
+    var riskSaved = false, madeIds = [];
     try {
       /* The failed check is the vulnerability in the ISO/IEC 27005
          scenario — recorded as such, so a scan-raised risk starts with
@@ -10534,17 +10549,25 @@ function showModal(opts) {
       var newRisk = { id: rid, title: t.risk.title, cat: t.risk.cat, cia: (t.risk.cia || []).slice(), src: src, L: t.risk.L, I: t.risk.I, controls: t.risk.controls.slice(), owner: owner, status: 'Open', treat: 'Treat', actions: actIds, tpl: tpl,
         vulnerability: checkDef ? 'Posture scan check failed: ' + checkDef.label + ' (' + window.CheckpointLib.todayStr() + ')' : '' };
       await Store.addRisk(newRisk);
+      riskSaved = true;
       for (var i = 0; i < t.actions.length; i++) {
         var a = t.actions[i];
         await Store.addAction({ id: actIds[i], title: a.t, risk: rid, control: a.control, pr: a.pr, owner: owner, due: daysFrom(a.days), status: 'Open', src: src });
+        madeIds.push(actIds[i]);
       }
       S.handledTpl.push(tpl);
       S.proposed = S.proposed.filter(function (p) { return p !== tpl; });
       delete _riskInsightCache[tpl];
       log('Risk <b>' + rid + '</b> approved into register from ' + (t.ctx ? 'the scope & context suggestions' : 'posture scan') + ', with ' + actIds.length + ' action(s) assigned.');
-      audit(t.ctx ? 'Risk approved from scope suggestion' : 'Risk approved from scan finding', 'Risk', rid, '(proposed finding: ' + tpl + ')', 'Open — ' + actIds.length + ' action(s) created');
+      audit(t.ctx ? 'Risk approved from scope suggestion' : 'Risk approved from scan finding', 'Risk', rid, '(proposed finding: ' + tpl + ')', window.CheckpointLib.actionsCreatedText(actIds, rid));
       return { rid: rid, actIds: actIds };
-    } catch (e) { warn(e); return null; }
+    } catch (e) {
+      warn(e);
+      /* The risk, and some actions, may already be saved: the log says so, naming only
+         what exists (1.308.6). The saves themselves are unchanged. */
+      if (riskSaved) audit(t.ctx ? 'Risk approved from scope suggestion' : 'Risk approved from scan finding', 'Risk', rid, '(proposed finding: ' + tpl + ')', window.CheckpointLib.actionsPartialText(madeIds, actIds.length, rid));
+      return null;
+    }
   }
 
   /* The proposed findings, grouped under their business risk
@@ -10577,12 +10600,14 @@ function showModal(opts) {
     var today = window.CheckpointLib.todayStr();
     var vuln = g.tpls.map(function (tpl) { return findingLabel(tpl); }).join('; ');
     var src = g.tpls.every(function (tpl) { return TPL[tpl] && TPL[tpl].ctx; }) ? 'Scope & context' : 'Posture scan';
+    var newRiskLine = null;
     try {
       var r = g.target, rid;
       var known = {};
       if (r) (r.actions || []).forEach(function (aid) { var a = S.actions.find(function (x) { return x.id === aid; }); if (a) known[String(a.title).toLowerCase()] = true; });
       var acts = g.actions.filter(function (a) { return !known[String(a.t).toLowerCase()]; });
       var actIds = acts.map(function (_, i) { return 'ACT-' + String(maxA + 1 + i).padStart(3, '0'); });
+      var madeIds = [];
       if (r) {
         rid = r.id;
         var before = r.L + '×' + r.I;
@@ -10599,17 +10624,24 @@ function showModal(opts) {
         r = { id: rid, title: g.biz.title, cat: g.biz.cat, cia: g.cia.slice(), src: src, L: g.L, I: g.I, controls: g.controls.slice(), owner: owner, status: 'Open', treat: 'Treat',
           actions: actIds, tpl: g.key, findings: g.tpls.slice(), threat: g.biz.threat, consequence: g.biz.consequence, vulnerability: vuln + ' (' + today + ')' };
         await Store.addRisk(r);
-        audit('Business risk approved from findings', 'Risk', rid, '(proposed: ' + g.tpls.join(', ') + ')', 'Open — ' + actIds.length + ' action(s) created');
+        newRiskLine = function (text) { audit('Business risk approved from findings', 'Risk', rid, '(proposed: ' + g.tpls.join(', ') + ')', text); };
       }
       for (var i = 0; i < acts.length; i++) {
         var a = acts[i];
         await Store.addAction({ id: actIds[i], title: a.t, risk: rid, control: a.control, pr: a.pr, owner: owner, due: daysFrom(a.days), status: 'Open', src: src });
+        madeIds.push(actIds[i]);
       }
+      /* Logged once the actions are saved, so the line names only actions that exist (1.308.6). */
+      if (newRiskLine) newRiskLine(window.CheckpointLib.actionsCreatedText(actIds, rid));
       g.tpls.forEach(function (tpl) { S.handledTpl.push(tpl); delete _riskInsightCache[tpl]; });
       S.proposed = S.proposed.filter(function (p) { return g.tpls.indexOf(p) === -1; });
       log('Risk <b>' + esc(rid) + '</b> ' + (g.target ? 'updated with ' : 'approved from ') + g.tpls.length + ' finding(s), with ' + actIds.length + ' action(s) assigned.');
       return { rid: rid, actIds: actIds, added: !!g.target };
-    } catch (e) { warn(e); return null; }
+    } catch (e) {
+      warn(e);
+      if (newRiskLine) newRiskLine(window.CheckpointLib.actionsPartialText(madeIds, actIds.length, rid));
+      return null;
+    }
   }
   /* Bulk approve: one confirmation, one pass, one summary. */
   async function approveGroups(groups, label) {
@@ -10824,7 +10856,10 @@ function showModal(opts) {
   function ciaChips(r) {
     var v = (r.cia || []).filter(Boolean);
     if (!v.length) return '<span class="src" title="Not yet classified against confidentiality / integrity / availability">—</span>';
-    return '<span style="display:inline-flex;gap:4px">' + v.map(function (x) { return '<span class="chip">' + esc(x) + '</span>'; }).join('') + '</span>';
+    /* 1.308.4: the letters sit one above the next, small, so the column
+       stays narrow and a short title's row does not grow taller. */
+    var full = { C: 'Confidentiality', I: 'Integrity', A: 'Availability' };
+    return '<span class="cia-stack" role="img" aria-label="' + esc(v.map(function (x) { return full[x] || x; }).join(', ')) + '" title="' + esc(v.map(function (x) { return full[x] || x; }).join(', ')) + '">' + v.map(function (x) { return '<span class="cia-l" aria-hidden="true">' + esc(x) + '</span>'; }).join('') + '</span>';
   }
 
   /* The risk scenario (ISO/IEC 27005:2022): what is at stake, from what,
@@ -14237,8 +14272,12 @@ function showModal(opts) {
     if (!v) return null;
     var act = { id: nextRegId(S.actions, 'ACT-'), title: v.title, type: v.type, risk: '', control: v.control || '', pr: v.pr, owner: v.owner || 'Unassigned', due: v.due || daysFrom(auditFindingDays()), status: 'Open', evidenceUrl: '', src: 'Internal audit', evidence: preset.detail || '' };
     busy(true);
+    var findingSaved = false;
     try {
       await Store.addAction(act);
+      findingSaved = true;
+      /* Logged as soon as the action is saved (1.308.5), before the saves that link it and can still fail. */
+      audit('Audit finding raised', 'Action', act.id, '', v.type + ' from ' + a.id + ': ' + v.title);
       if (v.risk) {
         await setActionRiskLink(act, v.risk);
         await Store.updateAction(act);
@@ -14247,9 +14286,12 @@ function showModal(opts) {
       }
       a.findingRefs = (a.findingRefs || []).concat([act.id]);
       await Store.updateAudit(a);
-      audit('Audit finding raised', 'Action', act.id, '', v.type + ' from ' + a.id + ': ' + v.title);
       toast('<b>' + act.id + '</b> (' + esc(v.type) + ') raised from ' + a.id);
-    } catch (e) { warn(e); busy(false); return null; }
+    } catch (e) {
+      warn(e); busy(false);
+      if (findingSaved) toastError('<b>' + esc(act.id) + '</b> was raised in the Actions register, but a later save failed, so it may not be linked to the audit or risk. Do not raise it again: open ' + esc(act.id) + ' and check its links. <i>Sync issue: ' + esc((e && e.message) || e) + '</i>');
+      return null;
+    }
     busy(false);
     return act;
   }
@@ -15326,8 +15368,8 @@ function showModal(opts) {
     var me = String(myUpn() || '').toLowerCase();
     if (!me) return '';
     var rows = [];
-    (S.training || []).forEach(function (t) { if (String(t.upn || '').toLowerCase() === me && t.status === 'Completed' && t.completed) rows.push({ date: t.completed, kind: 'Training passed', title: (t.courseTitle || t.courseId) + (t.score ? ' · ' + t.score : '') }); });
-    (S.attestations || []).forEach(function (a) { if (String(a.upn || '').toLowerCase() === me && a.status === 'Acknowledged' && a.acknowledged) rows.push({ date: a.acknowledged, kind: 'Policy acknowledged', title: String(a.docName || '').replace(/\.(html|docx|pdf)$/i, '') + (a.docVersion ? ' v' + a.docVersion : '') }); });
+    (S.training || []).forEach(function (t) { if (isMineUpn(t.upn) && t.status === 'Completed' && t.completed) rows.push({ date: t.completed, kind: 'Training passed', title: (t.courseTitle || t.courseId) + (t.score ? ' · ' + t.score : '') }); });
+    (S.attestations || []).forEach(function (a) { if (isMineUpn(a.upn) && a.status === 'Acknowledged' && a.acknowledged) rows.push({ date: a.acknowledged, kind: 'Policy acknowledged', title: String(a.docName || '').replace(/\.(html|docx|pdf)$/i, '') + (a.docVersion ? ' v' + a.docVersion : '') }); });
     if (!rows.length) return '';
     rows.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
     return '<div class="card" style="padding:6px 16px;margin-top:16px"><h3 class="my-group">Done <span class="src">' + rows.length + '</span></h3>' +
@@ -16442,13 +16484,13 @@ function showModal(opts) {
     resultEl.innerHTML =
       '<div class="grid kpis" style="margin-bottom:18px">' +
       '<div class="card kpi"><div class="kpi-num"><b>1</b></div><span>Artefact</span></div>' +
-      '<div class="card kpi"><div class="kpi-num"><b>' + closure.length + '</b></div><span>Control' + (closure.length === 1 ? '' : 's') + ' satisfied</span></div>' +
+      '<div class="card kpi"><div class="kpi-num"><b>' + closure.length + '</b></div><span>Linked control' + (closure.length === 1 ? '' : 's') + ' (related)</span></div>' +
       '<div class="card kpi"><div class="kpi-num"><b>' + fwCount + '</b></div><span>Framework' + (fwCount === 1 ? '' : 's') + '</span></div>' +
       '</div>' +
       '<div class="card" style="max-width:720px;margin-bottom:16px">' +
       '<div class="d-kv" style="padding:0 0 10px"><span>Evidence URL (SharePoint/OneDrive link)</span></div>' +
       '<input class="mini" id="sharedEvidenceUrlInput" style="width:100%;margin-bottom:12px" value="' + esc(currentUrl) + '" placeholder="https://…" aria-label="Evidence URL (SharePoint/OneDrive link)">' +
-      '<button class="btn sm" data-action="App.applySharedEvidence">Apply to all ' + closure.length + ' control' + (closure.length === 1 ? '' : 's') + '</button>' +
+      '<button class="btn sm" data-action="App.applySharedEvidence">Review and apply to ' + closure.length + ' linked control' + (closure.length === 1 ? '' : 's') + '</button>' +
       '</div>' +
       byFw.map(function (g) {
         return '<div class="card" style="margin-bottom:12px"><h3>' + esc(fwName(g.fw)) + '</h3>' +
@@ -17479,8 +17521,32 @@ function showModal(opts) {
     var acct = Graph.getAccount();
     return (acct && acct.name) || (Store.kind === 'demo' ? 'Demo user' : '');
   }
+  /* Every address that is this signed-in person's own: the name they
+     signed in with, plus their sign-in name, mail address and aliases in
+     the directory (loaded once at start-up). Only names an administrator
+     controls and that are unique in the tenant (sign-in name, mail,
+     proxy addresses): never the user-editable "other emails" or the
+     token's email claim, which could hold someone else's address. A person can sign in with one
+     of these while an assignment was stored under another (for example
+     the name ending .onmicrosoft.com), and the record must still be theirs.
+     Only this person's own addresses: addresses are unique in a tenant, so
+     nobody else's record can match. */
+  var MY_ADDRS = [];
+  function myAddresses() {
+    var out = [], seen = {};
+    function add(x) { x = String(x || '').trim().toLowerCase(); if (x && !seen[x]) { seen[x] = 1; out.push(x); } }
+    add(myUpn());
+    var acct = Graph.getAccount && Graph.getAccount();
+    if (acct) { add(acct.username); var c = acct.idTokenClaims || {}; add(c.preferred_username); add(c.upn); }
+    MY_ADDRS.forEach(add);
+    return out;
+  }
+  function isMineUpn(x) {
+    var u = String(x || '').trim().toLowerCase();
+    return !!u && myAddresses().indexOf(u) > -1;
+  }
   function myOutstandingAttestations() {
-    return window.CheckpointLib.outstandingAttestationsFor(S.attestations || [], myUpn());
+    return window.CheckpointLib.outstandingAttestationsFor(S.attestations || [], myAddresses());
   }
 
   function renderMyAttestations() {
@@ -17489,15 +17555,16 @@ function showModal(opts) {
     var mine = myOutstandingAttestations();
     var upn = myUpn();
     var done = (S.attestations || []).filter(function (r) {
-      return String(r.upn || '').toLowerCase() === String(upn).toLowerCase() && r.status === 'Acknowledged';
+      return isMineUpn(r.upn) && r.status === 'Acknowledged';
     });
     if (!upn) {
       box.innerHTML = '<p style="font-size:var(--fs-2);color:var(--paper-faint);margin:0">Sign in to see the policies assigned to you.</p>';
       return;
     }
     if (!mine.length) {
-      box.innerHTML = '<p style="font-size:var(--fs-2);color:var(--pass);margin:0">' + icon('check') + ' Nothing outstanding — you have acknowledged every policy assigned to you' +
-        (done.length ? ' (' + done.length + ' on record).' : '.') + '</p>';
+      box.innerHTML = done.length
+        ? '<p style="font-size:var(--fs-2);color:var(--pass);margin:0">' + icon('check') + ' Nothing outstanding — you have acknowledged every policy assigned to you (' + done.length + ' on record).</p>'
+        : '<p style="font-size:var(--fs-2);color:var(--paper-dim);margin:0">No policies have been assigned to you yet.</p>';
       return;
     }
     box.innerHTML = '<p style="font-size:var(--fs-2);color:var(--paper-dim);margin:0 0 12px">' + mine.length + ' polic' + (mine.length === 1 ? 'y needs' : 'ies need') +
@@ -17677,10 +17744,9 @@ function showModal(opts) {
   }
 
   function myOutstandingTraining() {
-    var want = String(myUpn() || '').toLowerCase();
-    if (!want) return [];
+    if (!myAddresses().length) return [];
     return (S.training || []).filter(function (t) {
-      return String(t.upn || '').toLowerCase() === want && t.status !== 'Completed' && t.status !== 'Exempt';
+      return isMineUpn(t.upn) && t.status !== 'Completed' && t.status !== 'Exempt';
     });
   }
 
@@ -17706,11 +17772,12 @@ function showModal(opts) {
     if (!upn) { box.innerHTML = '<p style="font-size:var(--fs-2);color:var(--paper-faint);margin:0">Sign in to see the training assigned to you.</p>'; return; }
     var mine = myOutstandingTraining();
     var done = (S.training || []).filter(function (t) {
-      return String(t.upn || '').toLowerCase() === String(upn).toLowerCase() && t.status === 'Completed';
+      return isMineUpn(t.upn) && t.status === 'Completed';
     });
     if (!mine.length) {
-      box.innerHTML = '<p style="font-size:var(--fs-2);color:var(--pass);margin:0">' + icon('check') + ' Nothing outstanding — you have completed every course assigned to you' +
-        (done.length ? ' (' + done.length + ' on record).' : '.') + '</p>';
+      box.innerHTML = done.length
+        ? '<p style="font-size:var(--fs-2);color:var(--pass);margin:0">' + icon('check') + ' Nothing outstanding — you have completed every course assigned to you (' + done.length + ' on record).</p>'
+        : '<p style="font-size:var(--fs-2);color:var(--paper-dim);margin:0">No courses have been assigned to you yet.</p>';
       return;
     }
     var today = window.CheckpointLib.todayStr();
@@ -18107,7 +18174,7 @@ function showModal(opts) {
   }
   function courseMine(courseId) {
     return (S.training || []).find(function (t) {
-      return t.courseId === courseId && String(t.upn || '').toLowerCase() === String(myUpn()).toLowerCase() && t.status !== 'Completed' && t.status !== 'Exempt';
+      return t.courseId === courseId && isMineUpn(t.upn) && t.status !== 'Completed' && t.status !== 'Exempt';
     });
   }
   function courseDraw(c, st) {
@@ -18365,7 +18432,7 @@ function showModal(opts) {
   }
 
   async function sendTrainingMail(rows, course, kind) {
-    var appUrl = location.origin + location.pathname;
+    var appUrl = window.CheckpointLib.assignmentLink(location.origin + location.pathname, 'training', course.id);
     var clientLabel = clientDisplayLabel('your organisation');
     var subject = (kind === 'reminder' ? 'Reminder: please complete ' : 'Training assigned: ') + course.title;
     var ok = 0, failed = 0;
@@ -18376,8 +18443,8 @@ function showModal(opts) {
         '<p>' + (kind === 'reminder' ? 'This is a reminder that you have not yet completed' : 'You have been assigned') +
         ' <b>' + esc(course.title) + '</b>' + (course.version ? ' (version ' + esc(course.version) + ')' : '') + ' for ' + esc(clientLabel) + '.' +
         (course.duration ? ' It takes about ' + course.duration + ' minutes and ends in a short comprehension check.' : '') + '</p>' +
-        (r.due ? '<p>Please complete it by <b>' + esc(r.due) + '</b>.</p>' : '') +
-        '<p>Open Checkpoint and go to <b>Training</b>:<br><a href="' + esc(appUrl) + '">' + esc(appUrl) + '</a></p>' +
+        (r.due ? '<p>Please complete it by <b>' + esc(window.CheckpointLib.dueDateAu(r.due)) + '</b>.</p>' : '') +
+        '<p><a href="' + esc(appUrl) + '">Open the course in Checkpoint</a><br><span style="color:#666;font-size:12px">If the button does not work, copy this address: ' + esc(appUrl) + '</span></p>' +
         '<p style="color:#666;font-size:12px">Your completion, score and date are recorded so we can evidence that awareness training was delivered and understood.</p>';
       try { await Graph.sendMail(r.upn, subject, body); ok++; } catch (e) { console.error(e); failed++; }
     }
@@ -18493,7 +18560,7 @@ function showModal(opts) {
   }
 
   async function sendAttestationMail(rows, doc, kind) {
-    var appUrl = location.origin + location.pathname;
+    var appUrl = window.CheckpointLib.assignmentLink(location.origin + location.pathname, 'attestations', '');
     var clientLabel = clientDisplayLabel('your organisation');
     var subject = (kind === 'reminder' ? 'Reminder: please acknowledge ' : 'Please read and acknowledge: ') + doc.name;
     var ok = 0, failed = 0;
@@ -24796,6 +24863,18 @@ function showModal(opts) {
     addManualRisk: async function () {
       var title = document.getElementById('nrTitle').value.trim();
       if (!title) { toast('Enter a risk statement first'); return; }
+      /* 1.308.4: a risk with no confidentiality / integrity /
+         availability ticked shows a dash in the register, and ISO 27001
+         6.1.2 c) 1) expects it. Ask once, per risk statement; a second
+         press saves it as it is. */
+      if (!['C', 'I', 'A'].some(function (k) { var el = document.getElementById('nrCia' + k); return el && el.checked; }) && window._nrCiaAsked !== title) {
+        window._nrCiaAsked = title;
+        var ciaErr = document.getElementById('nrPlanError');
+        var ciaMsg = 'Tick which of confidentiality, integrity or availability this risk threatens. Press Add risk again to save it without.';
+        if (ciaErr) ciaErr.textContent = ciaMsg;
+        toast(esc(ciaMsg));
+        return;
+      }
       /* 1.221.0: the form always produces a treatment plan. Treat,
          Transfer and Terminate need an action; Tolerate goes on to the
          owner's acceptance once the risk is saved (see the end). */
@@ -24817,6 +24896,7 @@ function showModal(opts) {
       var aiAssisted = !!window._riskDraftFromAi;
       var reviewer = (Graph.getAccount() && Graph.getAccount().name) || (Store.kind === 'demo' ? 'Demo user' : 'Practitioner');
       busy(true);
+      var riskSaved = false, madeIds = [];
       try {
         var newRisk = {
           id: rid, title: title, cat: document.getElementById('nrCategory').value.trim() || 'Uncategorised', src: 'Manual entry',
@@ -24832,6 +24912,7 @@ function showModal(opts) {
         var libKey = window._riskLibraryKey || '';
         if (libKey && window.CheckpointLib.businessRiskDef(libKey)) { newRisk.tpl = libKey; newRisk.src = 'Risk library'; }
         await Store.addRisk(newRisk);
+        riskSaved = true;
         /* Treatment actions inherit the severity of the risk they treat,
            rather than everything landing on Medium/30 whatever the
            register says. The risk's own inherent band (L x I, the same
@@ -24842,12 +24923,28 @@ function showModal(opts) {
         var sev = band(newRisk.L * newRisk.I);
         for (var i = 0; i < actionLines.length; i++) {
           await Store.addAction({ id: actIds[i], title: actionLines[i].title, risk: rid, control: actionLines[i].control, pr: sev, owner: owner, due: dueForPriority(sev), status: 'Open', src: 'Manual entry', aiAssisted: aiAssisted, aiReviewer: aiAssisted ? reviewer : '' });
+          madeIds.push(actIds[i]);
         }
         log('<b>' + rid + '</b> added to risk register manually' + (aiAssisted ? ' (AI-drafted, reviewed by ' + esc(reviewer) + ')' : '') + ': ' + esc(title));
         toast('<b>' + rid + '</b> added');
         audit('Risk added manually', 'Risk', rid, '', (aiAssisted ? 'AI-assisted, reviewed by ' + reviewer + ' — ' : '') + title);
         if (plan.target) audit('Risk target set', 'Risk', rid, 'none', plan.target.L + '×' + plan.target.I);
-      } catch (e) { warn(e); busy(false); toastError('Could not add the risk.'); return; }
+      } catch (e) {
+        warn(e);
+        /* The risk may be saved with some of its actions: the log says what exists (1.308.6). */
+        if (riskSaved) audit('Risk added manually', 'Risk', rid, '', (aiAssisted ? 'AI-assisted, reviewed by ' + reviewer + ' — ' : '') + title + ' — ' + window.CheckpointLib.actionsPartialText(madeIds, actIds.length, rid));
+        busy(false);
+        if (!riskSaved) { toastError('<b>Nothing was saved.</b> The risk could not be added. Check the connection and press Add again.'); return; }
+        /* The risk is in the register. Close and empty the form so pressing Add again cannot
+           make a second copy, and say plainly what saved (1.308.6). */
+        var notSaved = actionLines.slice(madeIds.length).map(function (l) { return esc(l.title); }).join('; ');
+        var panel = document.getElementById('addRiskPanel');
+        document.getElementById('nrTitle').value = '';
+        if (panel && panel.style.display !== 'none') App.toggleAddRisk();
+        renderAll();
+        toastError('<b>' + esc(rid) + ' was saved, but only ' + madeIds.length + ' of ' + actIds.length + ' action' + (actIds.length === 1 ? '' : 's') + ' were.</b> Not saved: ' + notSaved + '. Do not add the risk again. Open ' + esc(rid) + ' and add the missing action' + (actIds.length - madeIds.length === 1 ? '' : 's') + '.');
+        return;
+      }
       busy(false);
       App.toggleAddRisk();
       renderAll();
@@ -25471,15 +25568,21 @@ function showModal(opts) {
       if (!v) return;
       var a = { id: nextRegId(S.actions, 'ACT-'), title: v.title, type: 'Action', risk: r.id, control: '', pr: v.pr, owner: v.owner || 'Unassigned', due: v.due || dueForPriority(v.pr), status: 'Open', evidenceUrl: '', src: 'Risk treatment' };
       busy(true);
+      var actionSaved = false;
       try {
         await Store.addAction(a);
+        actionSaved = true;
+        /* Logged as soon as the action is saved (1.308.5), before the risk save that can still fail. */
+        audit('Treatment action added', 'Action', a.id, '', a.title + ' (risk ' + r.id + ')');
         r.actions = r.actions || [];
         if (r.actions.indexOf(a.id) === -1) r.actions.push(a.id);
         recomputeRiskStatus(r);
         await Store.updateRisk(r);
-        audit('Treatment action added', 'Action', a.id, '', a.title + ' (risk ' + r.id + ')');
         toast('<b>' + a.id + '</b> added to ' + r.id);
-      } catch (e) { warn(e); }
+      } catch (e) {
+        warn(e);
+        if (actionSaved) toastError('<b>' + esc(a.id) + '</b> was added to the Actions register, but it is not yet linked to ' + esc(r.id) + '. Do not add it again: open the action and set its risk. <i>Sync issue: ' + esc((e && e.message) || e) + '</i>');
+      }
       busy(false);
       closeDrawerUi();
       renderAll();
@@ -25586,8 +25689,14 @@ function showModal(opts) {
         src: document.getElementById('naSource').value
       };
       busy(true);
+      var actionSaved = false;
       try {
         await Store.addAction(a);
+        actionSaved = true;
+        /* Logged as soon as the action itself is saved (1.308.5). The risk
+           link below is two more saves; if one of them fails the action is
+           still in SharePoint and must still be in the audit log, once. */
+        audit('Action added', 'Action', a.id, '', (a.type || 'Action') + ': ' + a.title + (linkedRisk ? ' (risk ' + linkedRisk + ')' : ''));
         /* Wire the bidirectional risk link (and promote the risk's status
            if needed) so a manually-added action is a first-class citizen
            of the residual-recalculation machinery, exactly like a
@@ -25600,8 +25709,10 @@ function showModal(opts) {
         }
         log('<b>' + a.id + '</b> (' + esc(a.type) + ') added from ' + esc(a.src) + ': ' + esc(a.title) + (linkedRisk ? ' — linked to ' + esc(linkedRisk) : ''));
         toast('<b>' + a.id + '</b> added');
-        audit('Action added', 'Action', a.id, '', (a.type || 'Action') + ': ' + a.title + (linkedRisk ? ' (risk ' + linkedRisk + ')' : ''));
-      } catch (e) { warn(e); }
+      } catch (e) {
+        warn(e);
+        if (actionSaved) toastError('<b>' + esc(a.id) + '</b> was added to the Actions register, but it is not yet linked to ' + esc(linkedRisk) + '. Do not add it again: open the action and set its risk. <i>Sync issue: ' + esc((e && e.message) || e) + '</i>');
+      }
       busy(false);
       App.toggleAddAction();
       renderAll();
@@ -26657,7 +26768,7 @@ function showModal(opts) {
       var rid = nextRegId(S.risks, 'R-');
       var owner = a.owner && a.owner !== 'Unassigned' ? a.owner : ((Graph.getAccount() && Graph.getAccount().name) || 'Practitioner');
       var iaControl = e.scope === 'society' || e.scope === 'environment' ? 'AI.5.5' : 'AI.5.4';
-      var r = { id: rid, title: a.name + ': ' + (area ? area.label.toLowerCase() : 'AI impact') + (e.party ? ' for ' + e.party : ''), cat: 'AI Governance', cia: [], src: 'AI impact assessment',
+      var r = { id: rid, title: a.name + ': ' + (area ? area.label.toLowerCase() : 'AI impact') + (e.party ? ' for ' + e.party : ''), cat: 'AI Governance', cia: L.aiImpactAreaCia(e.area), src: 'AI impact assessment',
         L: Number(e.L) || 3, I: Number(e.I) || 3, controls: [iaControl, 'AI.5.2'],
         owner: owner, status: 'Open', treat: 'Treat', actions: [], threat: '', vulnerability: '', consequence: e.harm || '', type: 'Threat' };
       if (e.rL && e.rI) { r.resL = Number(e.rL); r.resI = Number(e.rI); }
@@ -27761,36 +27872,38 @@ function showModal(opts) {
       if (!url) { toast('Enter an evidence URL first'); return; }
       if (!isSafeUrl(url)) { toast('Evidence link must start with http:// or https://'); return; }
 
-      var closure = sharedEvidenceClosure(start);
-      var frameworksTouched = {};
-      closure.forEach(function (c) { frameworksTouched[c.fw] = true; });
-      var fwCount = Object.keys(frameworksTouched).length;
-      /* an explicit, visible, one-time bulk action the practitioner
-         chose to run — unlike auto-capture's silent "only fill empty
-         ones", this deliberately overwrites whatever was there, same as
-         picking "Edit" on each row individually would */
+      /* The plan is worked out and SHOWN before anything is written. Only
+         an empty evidence slot is filled; a link the practitioner already
+         attached to a linked control is never replaced, and nothing is
+         stamped as verified on a control the practitioner did not review. */
+      var plan = window.CheckpointLib.sharedEvidencePlan(start, url, { controls: S.controls, entitlements: S.entitlements });
+      var rows = [];
+      plan.replace.forEach(function (r) { rows.push([r.fw + ' ' + r.id, 'Changes', r.from || '(none)', r.to]); });
+      plan.fill.forEach(function (c) { rows.push([c.fw + ' ' + c.id, 'Adds a link', '(none)', url]); });
+      plan.keep.forEach(function (c) { rows.push([c.fw + ' ' + c.id, 'Left as it is', c.evidenceUrl, c.evidenceUrl]); });
+      var changes = plan.replace.length + plan.fill.length;
+      if (!changes) { toast('Nothing to change: the linked controls already hold this link or their own'); return; }
       var proceed = await showModal({
-        title: 'Apply shared evidence?',
-        message: 'Apply this evidence to all ' + closure.length + ' control(s) across ' + fwCount + ' framework(s)? Any existing evidence link on those controls will be replaced.',
-        confirmText: 'Apply to all ' + closure.length
+        title: 'Apply this evidence link?',
+        message: 'It will be added to ' + changes + ' control' + (changes === 1 ? '' : 's') + '. These links are related controls, not proof the same requirement is met, and a link a control already has is never replaced.',
+        table: { caption: 'Exactly what changes', header: ['Control', 'What happens', 'Link now', 'Link after'], rows: rows },
+        confirmText: 'Apply to ' + changes
       });
       if (!proceed) return;
 
-      var attester = (typeof Graph !== 'undefined' && Graph.getAccount() && Graph.getAccount().name) || 'Practitioner';
-      var today = window.CheckpointLib.todayStr();
       busy(true);
-      for (var i = 0; i < closure.length; i++) {
-        var c = closure[i];
+      var targets = plan.fill.slice();
+      if (plan.replace.length) targets.unshift(start);
+      for (var i = 0; i < targets.length; i++) {
+        var c = targets[i];
         var prevUrl = c.evidenceUrl;
         c.evidenceUrl = url;
-        c.verifiedBy = attester;
-        c.verified = today;
-        try { await Store.updateControl(c); } catch (e) { warn(e); continue; }
+        try { await Store.updateControl(c); } catch (e) { warn(e); c.evidenceUrl = prevUrl; continue; }
         audit('Evidence link changed (shared evidence)', 'Control', c.fw + '|' + c.id, prevUrl || '(none)', url);
       }
       busy(false);
-      log('Shared evidence applied to <b>' + closure.length + '</b> control(s) across <b>' + fwCount + '</b> framework(s).');
-      toast('Evidence applied to <b>' + closure.length + '</b> control(s)');
+      log('Shared evidence link added to <b>' + targets.length + '</b> control(s).');
+      toast('Evidence link added to <b>' + targets.length + '</b> control(s)');
       renderSharedEvidence();
       renderSoa();
     },
@@ -28635,7 +28748,7 @@ function showModal(opts) {
       var passed = correct >= st.passMark;
 
       var rec = (S.training || []).find(function (t) {
-        return t.courseId === st.id && String(t.upn || '').toLowerCase() === String(myUpn()).toLowerCase() &&
+        return t.courseId === st.id && isMineUpn(t.upn) &&
           t.status !== 'Completed' && t.status !== 'Exempt';
       });
       if (!rec) { st.recorded = 'unassigned'; renderCourseQuiz(); return; }
@@ -28836,7 +28949,7 @@ function showModal(opts) {
         return t.campaign === campaignId && t.status !== 'Completed' && t.status !== 'Exempt';
       });
       if (!outstanding.length) { toast('Nothing outstanding on that campaign.'); return; }
-      var c = courseById(outstanding[0].courseId) || { title: outstanding[0].courseTitle, version: outstanding[0].courseVersion };
+      var c = courseById(outstanding[0].courseId) || { id: outstanding[0].courseId, title: outstanding[0].courseTitle, version: outstanding[0].courseVersion };
       var ok = await showModal({
         title: 'Send reminder',
         message: 'Email a reminder to the ' + outstanding.length + ' ' + (outstanding.length === 1 ? 'person' : 'people') + ' who have not yet completed ' + c.title + '?',
@@ -29286,7 +29399,7 @@ function showModal(opts) {
     acknowledgeAttestation: async function (refId) {
       var r = (S.attestations || []).find(function (x) { return x.id === refId; });
       if (!r) { toastError('That attestation record is no longer available — reload and try again.'); return; }
-      if (String(r.upn || '').toLowerCase() !== String(myUpn()).toLowerCase()) {
+      if (!isMineUpn(r.upn)) {
         toast('That policy is assigned to someone else — you can only acknowledge your own.');
         return;
       }
@@ -31250,11 +31363,16 @@ function showModal(opts) {
         owner: me || 'Unassigned', ownerEmail: u ? (u.mail || u.upn || '') : '', due: dueForPriority(pr), status: 'Open', evidenceUrl: '',
         src: 'ASD Essentials ' + key + (rec && rec.r ? ': rated ' + L.ESS_RATING_NAMES[rec.r].toLowerCase() : '') };
       try { await Store.addAction(act); } catch (e) { warn(e); toast('Could not add the action.'); return; }
+      /* Logged as soon as the action exists, before the rating is linked to it (1.308.6). */
+      audit('Action raised', 'Action', act.id, '', 'From ASD Essentials ' + key + ': ' + act.title);
       var all = essRatings(), cur = all[key] || { r: 'NA', by: me, on: essTodayIso() };
       cur.act = (cur.act || []).concat(act.id);
       all[key] = cur;
-      await saveSettingJson('essentialsRatings', all);
-      audit('Action raised', 'Action', act.id, '', 'From ASD Essentials ' + key + ': ' + act.title);
+      try { await saveSettingJson('essentialsRatings', all); } catch (e) {
+        warn(e);
+        toastError('<b>' + esc(act.id) + '</b> is already in the Actions register, but it could not be linked to this rating. Do not raise it again: find it in the Actions register. <i>Sync issue: ' + esc((e && e.message) || e) + '</i>');
+        return;
+      }
       toast('<b>' + esc(act.id) + '</b> added to the Actions register, due ' + esc(fmtDate(act.due)));
       renderEssentials(); renderEssentialsDash();
       essDrawer(key);
@@ -35366,6 +35484,7 @@ function showModal(opts) {
       restoreFullControlTitles();
       await detectAppCapabilities();
       await detectAppReadOnly();
+      if (Store.kind === 'sharepoint') { try { MY_ADDRS = await Graph.myAddresses(); } catch (e) { /* the sign-in name still works */ } }
       bootUi('Demo mode — sample data, stored only in this browser', S.client);
     },
 
@@ -36112,7 +36231,7 @@ function showModal(opts) {
        this file), but READONLY can also come from an expired
        activation, which says nothing about which view a restricted
        session should land on. */
-    if (RESTRICTED_ACCESS) App.go('mytasks');
+    if (RESTRICTED_ACCESS) { App.go('mytasks'); if (Store.kind === 'sharepoint') applyDeepLink(true); }
     else if (READONLY) App.go('board');
     /* Live tenants open on Start here until the build is done, so the
        person running it always sees where they are and what to do. */

@@ -118,6 +118,12 @@ window.Graph = (function () {
   }
 
   function getAccount() { return account; }
+  /* The signed-in person's own addresses (sign-in name, mail, proxy addresses),
+     lowercase, so an assignment stored under any of them is theirs. */
+  async function myAddresses() {
+    var me = await g('/me?$select=userPrincipalName,mail,proxyAddresses');
+    return window.CheckpointLib.ownAddressesFromProfile(me);
+  }
 
   /* scopes defaults to the read-only set. Any Graph scopes (read-only,
      scopesProvision, scopesMail) are all served by one Graph '.default'
@@ -3139,7 +3145,7 @@ window.Graph = (function () {
   }
 
   return {
-    init: init, signIn: signIn, signOut: signOut, getAccount: getAccount, takeGraphFailures: takeGraphFailures,
+    init: init, signIn: signIn, signOut: signOut, getAccount: getAccount, myAddresses: myAddresses, takeGraphFailures: takeGraphFailures,
     rememberLogin: rememberLogin, redirectError: redirectError,
     freshCapabilities: freshCapabilities, capabilitiesRefreshing: capabilitiesRefreshing,
     g: g, gAll: gAll, runPostureChecks: runPostureChecks, connectAzure: connectAzure, azureExposure: azureExposure, monitorSetupGraphToken: monitorSetupGraphToken, azureTokenForSetup: azureTokenForSetup, armRequest: armRequest, graphWithToken: graphWithToken, tenantName: tenantName, tenantInfo: tenantInfo,

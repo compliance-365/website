@@ -321,6 +321,32 @@ export function isOpaqueScriptError(report) {
   return report.source === 'window.onerror' && /^script error\.?$/i.test(String(report.message || '').trim());
 }
 
+/* An error thrown by code that is not one of Checkpoint's files: every
+   frame of the stack is "<anonymous>" (code typed into the console, or
+   a script an AI browser agent or extension ran inside the page) and
+   none names a file or web address. A Checkpoint error always carries
+   at least one frame in app.js, lib.js, store.js or graph.js. Seen on
+   25 Dec 2026: "at window.__upd (<anonymous>:1:1055)" on the SoA screen. */
+export function isInjectedCodeError(report) {
+  const stack = String((report && report.stack) || '');
+  const frames = stack.split('\n').filter((l) => /^\s*at\s/.test(l));
+  if (!frames.length) return false;
+  if (/\.m?js\b|https?:|file:|-extension:/i.test(stack)) return false;
+  return frames.every((l) => /<anonymous>|\beval\b|\bnative\b/.test(l));
+}
+
+/* Low priority and "probably an outside script": a bare "Script error."
+   or an error from injected code. Both are still emailed. */
+export function isOutsideScriptError(report) {
+  return isOpaqueScriptError(report) || isInjectedCodeError(report);
+}
+
+const INJECTED_EXPLANATION = {
+  seen: 'A script that is not part of Checkpoint (typed into the browser console, or run by an AI browser agent or extension) threw an error on this screen. Checkpoint itself did not throw it.',
+  likely: 'Probably an outside script. The stack names no Checkpoint file, only code run from the console or injected into the page.',
+  todo: 'Usually nothing to fix. If this client uses an AI browser agent, that is the likely source. Check their audit log only if you need to confirm nothing the script clicked was saved wrongly.'
+};
+
 /* What to say about an opaque "Script error." in the email. */
 const OPAQUE_EXPLANATION = {
   seen: 'The browser reported an error from a script Checkpoint does not serve, usually a browser extension, and hid the detail. Checkpoint itself most likely carried on.',
@@ -355,9 +381,10 @@ export function errorAlertEmail(report, client) {
   const c = client || {};
   const who = c.name || report.clientName || 'A client';
   const screen = screenName(report.context);
-  const opaque = isOpaqueScriptError(report);
-  const ex = opaque ? OPAQUE_EXPLANATION : explainError(report.message, report.source);
-  const stack = usefulStack(report.stack);
+  const injected = !isOpaqueScriptError(report) && isInjectedCodeError(report);
+  const opaque = isOpaqueScriptError(report) || injected;
+  const ex = injected ? INJECTED_EXPLANATION : opaque ? OPAQUE_EXPLANATION : explainError(report.message, report.source);
+  const stack = injected ? String(report.stack).split('\n').slice(0, 8).join('\n') : usefulStack(report.stack);
   const ctx = reportContext(report.context);
   const tabAge = tabAgeText(ctx.tabOpenMinutes);
   const outside = Array.isArray(ctx.otherScripts) ? ctx.otherScripts.map(String).slice(0, 10) : null;
@@ -379,7 +406,7 @@ export function errorAlertEmail(report, client) {
     '<pre style="margin:0;padding:10px 12px;background:#F4F1EA;border-radius:6px;font-size:12px;white-space:pre-wrap;word-break:break-word">' + esc(report.message) + (stack ? '\n\n' + esc(stack) : '') + '</pre>' +
     '<p style="margin:12px 0 0;font-size:12px;color:#6B6860">The same error from this client is not emailed again for 6 hours. Every report is listed in the owner console.</p>'
   );
-  return { subject: (opaque ? 'Low priority: ' : '') + who + ' hit an error in Checkpoint (' + screen + '): ' + (opaque ? 'Script error. (likely a browser extension)' : report.message.slice(0, 90)), html };
+  return { subject: (opaque ? 'Low priority: ' : '') + who + ' hit an error in Checkpoint (' + screen + '): ' + (injected ? report.message.slice(0, 90) + ' (probably an outside script)' : opaque ? 'Script error. (likely a browser extension)' : report.message.slice(0, 90)), html };
 }
 
 /* True when a tenant's setup health has just turned failing. */
