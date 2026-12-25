@@ -20627,6 +20627,44 @@
      list entries (matched by id when they have one) added, changed or
      removed here, and object keys changed here. A plain value is last
      write wins, as a person chose it. */
+  /* Single-value settings that record a decision or an approval, not a preference.
+     If another window changed one since this window read it, saving would
+     overwrite someone else's decision, so the save is refused. Preferences (a
+     theme, a number, a switch) stay last write wins. */
+  var DECISION_SETTING_KEYS = ['topManagementApprover', 'riskAppetite', 'riskAppetiteAgreed', 'regReviewed', 'sodEnforced', 'riskAcceptSecond'];
+  function settingDecisionClash(key, known, server, mine) {
+    if (DECISION_SETTING_KEYS.indexOf(key) < 0) return false;
+    if (server == null || server === mine || server === known) return false;
+    var looksJson = function (x) { return /^\s*[\[{]/.test(String(x == null ? '' : x)); };
+    if (looksJson(mine) && looksJson(server)) return false; /* records inside are merged by entry instead */
+    return true;
+  }
+  /* The entries of a JSON setting that this window and another window both
+     changed, to different results (or one changed and the other removed). A
+     merge cannot choose between them, so the save is refused instead of one
+     silently winning. With no earlier copy (the row was made by another window
+     after this one loaded), an entry both hold with different contents counts
+     the same way. Plain values are not entries; they stay last write wins. */
+  function settingMergeConflicts(base, server, mine) {
+    if (server == null || server === mine || server === base) return [];
+    var b, s, m, j = function (x) { return JSON.stringify(x); };
+    try { s = JSON.parse(server); m = JSON.parse(mine); b = base == null ? (Array.isArray(m) ? [] : {}) : JSON.parse(base); } catch (e) { return []; }
+    var isObj = function (x) { return x && typeof x === 'object' && !Array.isArray(x); };
+    var table = function (x) {
+      var out = {};
+      if (Array.isArray(x)) x.forEach(function (e) { out[(e && typeof e === 'object' && e.id != null) ? 'id:' + e.id : 'j:' + j(e)] = e; });
+      else Object.keys(x).forEach(function (k) { out[k] = x[k]; });
+      return out;
+    };
+    if (!((Array.isArray(b) && Array.isArray(s) && Array.isArray(m)) || (isObj(b) && isObj(s) && isObj(m)))) return [];
+    var tb = table(b), ts = table(s), tm = table(m), out = [];
+    Object.keys(Object.assign({}, tb, tm)).forEach(function (k) {
+      var mineChanged = j(tm[k]) !== j(tb[k]);
+      var serverChanged = j(ts[k]) !== j(tb[k]);
+      if (mineChanged && serverChanged && j(ts[k]) !== j(tm[k])) out.push(k.replace(/^(id|j):/, ''));
+    });
+    return out;
+  }
   function mergeSettingValue(base, server, mine) {
     if (server === base || server == null) return mine;
     if (mine === base) return server;
@@ -20834,7 +20872,7 @@
     describeWindowError: describeWindowError, foreignScriptOrigins: foreignScriptOrigins, firstReportOf: firstReportOf,
     TITLE_LIMIT: TITLE_LIMIT, fitActionTitle: fitActionTitle,
     refIdParts: refIdParts, idFloorsFrom: idFloorsFrom, retiredIdFloors: retiredIdFloors, retiredKey: retiredKey, maxRefNum: maxRefNum, DUP_REGISTERS: DUP_REGISTERS, DUP_REFS: DUP_REFS,
-    findDuplicateIds: findDuplicateIds, duplicateRepairPlan: duplicateRepairPlan, mergeSettingValue: mergeSettingValue,
+    findDuplicateIds: findDuplicateIds, duplicateRepairPlan: duplicateRepairPlan, mergeSettingValue: mergeSettingValue, settingMergeConflicts: settingMergeConflicts, settingDecisionClash: settingDecisionClash, DECISION_SETTING_KEYS: DECISION_SETTING_KEYS,
     todayInZone: todayInZone,
     refIdRaceLost: refIdRaceLost,
     normFieldValue: normFieldValue, fieldConflicts: fieldConflicts, UNLOGGED_FIELDS: UNLOGGED_FIELDS, unloggedFieldChanges: unloggedFieldChanges,
