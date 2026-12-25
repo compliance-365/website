@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.307.8',
+    date: '2026-12-24',
+    entries: [
+      'Fixed: a decision or record saved in one window could be lost if a second window saved the same kind of record at the same time. This happened when the setting had never been saved before and both windows were open: the second window\'s change was dropped without any message. Examples are a threat advisory assessment, a security review, an evidence request or an auditor\'s access. Both changes are now kept.',
+      'If two windows change the very same entry in different ways, Checkpoint now refuses the second save and tells you to reload, instead of letting one overwrite the other. An entry removed in one window stays removed, and is not brought back by the other window. A plain single value that is a preference (a switch or a number) still takes whatever was saved last. A single value that records a decision or approval (the top management approver, the risk appetite and when it was agreed, the regulatory review record) is refused if another window changed it since yours opened, so one person cannot overwrite another\'s decision.',
+      'A save that fails (for example when the connection drops) no longer makes the next attempt treat the other window\'s entries as ones you removed.',
+    ],
+  },
+  {
     version: '1.307.7',
     date: '2026-12-24',
     entries: [
