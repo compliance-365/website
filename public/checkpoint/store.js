@@ -2876,7 +2876,7 @@ window.SpStore = (function () {
       { name: 'AssessmentComplete', boolean: {} },
       { name: 'NotifiedRegulator', boolean: {} }, { name: 'NotifiedRegulatorDate', text: {} },
       { name: 'NotifiedIndividuals', boolean: {} }, { name: 'NotifiedIndividualsDate', text: {} },
-      { name: 'ClosedDate', text: {} }
+      { name: 'ClosedDate', text: {} }, { name: 'ContainedDate', text: {} }
     ],
     Audits: [
       { name: 'RefId', text: {} }, { name: 'Framework', text: {} }, { name: 'Scope', text: {} },
@@ -3576,7 +3576,9 @@ window.SpStore = (function () {
     /* Retirement: the disposal record (A.7.14). */
     Assets: ['Retirement', 'Scope'],
     /* Method and QuizLog: training formats and per-question effectiveness. */
-    Training: ['Method', 'QuizLog']
+    Training: ['Method', 'QuizLog'],
+    /* ContainedDate: when the incident was first contained (A.5.26). */
+    Incidents: ['ContainedDate']
   };
   /* Every column in every list's DEFS, not just COLUMN_RECONCILE's
      subset. The subset kept missing columns (PublicListed on Vendors was
@@ -4142,7 +4144,8 @@ window.SpStore = (function () {
   }
   function incidentFields(n) {
     return {
-      Title: n.id, RefId: n.id, Category: n.category || 'Other', Severity: n.severity || 'Medium',
+      /* The title the person typed (1.307.7). It was never saved: this line wrote the ID, so a reload listed every incident by its ID. */
+      Title: String(n.title || n.id).slice(0, window.CheckpointLib.INCIDENT_TITLE_MAX), RefId: n.id, Category: n.category || 'Other', Severity: n.severity || 'Medium',
       DetectedDate: n.detected || '', OccurredDate: n.occurred || '', ReportedBy: n.reportedBy || '', DiscoveredVia: n.discoveredVia || '',
       Description: n.description || '', AffectedSystems: n.affectedSystems || '', Status: n.status || 'Open',
       ContainmentActions: n.containmentActions || '', RootCause: n.rootCause || '', LessonsLearned: n.lessonsLearned || '',
@@ -4151,7 +4154,7 @@ window.SpStore = (function () {
       AssessmentComplete: !!n.assessmentComplete,
       NotifiedRegulator: !!n.notifiedRegulator, NotifiedRegulatorDate: n.notifiedRegulatorDate || '',
       NotifiedIndividuals: !!n.notifiedIndividuals, NotifiedIndividualsDate: n.notifiedIndividualsDate || '',
-      ClosedDate: n.closedDate || ''
+      ClosedDate: n.closedDate || '', ContainedDate: n.containedDate || ''
     };
   }
 
@@ -4342,7 +4345,7 @@ window.SpStore = (function () {
         incidents: incItems.map(function (i) {
           var f = i.fields;
           return {
-            _sp: i.id, id: f.RefId, title: f.Title, category: f.Category || 'Other', severity: f.Severity || 'Medium',
+            _sp: i.id, id: f.RefId, title: f.Title || f.RefId, category: f.Category || 'Other', severity: f.Severity || 'Medium',
             detected: f.DetectedDate || '', occurred: f.OccurredDate || '', reportedBy: f.ReportedBy || '', discoveredVia: f.DiscoveredVia || '',
             description: f.Description || '', affectedSystems: f.AffectedSystems || '', status: f.Status || 'Open',
             containmentActions: f.ContainmentActions || '', rootCause: f.RootCause || '', lessonsLearned: f.LessonsLearned || '',
@@ -4351,7 +4354,7 @@ window.SpStore = (function () {
             assessmentComplete: !!f.AssessmentComplete,
             notifiedRegulator: !!f.NotifiedRegulator, notifiedRegulatorDate: f.NotifiedRegulatorDate || '',
             notifiedIndividuals: !!f.NotifiedIndividuals, notifiedIndividualsDate: f.NotifiedIndividualsDate || '',
-            closedDate: f.ClosedDate || ''
+            closedDate: f.ClosedDate || '', containedDate: f.ContainedDate || ''
           };
         }).sort(function (a, b) { return (b.detected || '').localeCompare(a.detected || ''); }),
         reviews: revItems.map(function (i) {
@@ -4521,6 +4524,11 @@ window.SpStore = (function () {
         S.settings[f.SettingKey] = f.SettingValue;
         settingsRowId[f.SettingKey] = i.id;
       });
+      /* Incidents saved before 1.307.7 hold only their ID as the title. Show the title from the "Incident logged" audit line, in memory
+         only: nothing is written on open. titleFromHistory marks the row so the next save of it writes the title and logs that (app.js
+         saveIncidentRow). An ID with no such line, or two different ones, stays as the ID. */
+      var restoredTitles = window.CheckpointLib.incidentTitlesFromAudit(S.incidents, S.auditLog);
+      S.incidents.forEach(function (n) { if (restoredTitles[n.id]) { n.title = restoredTitles[n.id]; n.titleFromHistory = true; } });
       /* Numbers of records that were deleted still count (1.307.2). */
       window.CheckpointLib.retiredIdFloors(logItems.map(function (i) { return { targetId: i.fields && i.fields.TargetId }; }), S.actionUpdates, S.settings, idFloors);
       /* When each record was created, for the duplicate-ID repair. */
@@ -4577,7 +4585,13 @@ window.SpStore = (function () {
         ActionRefs: csv(r.actions), TplId: r.tpl || '', AiAssisted: !!r.aiAssisted, AiReviewer: r.aiReviewer || '',
         Cia: csv(r.cia || []), LastReviewed: r.lastReviewed || '', LastReviewedBy: r.lastReviewedBy || '',
         AssetRefs: csv(r.assetRefs || []), Threat: r.threat || '', Vulnerability: r.vulnerability || '', Consequence: r.consequence || '',
-        RiskType: r.type === 'Opportunity' ? 'Opportunity' : 'Threat', Findings: csv(r.findings || [])
+        RiskType: r.type === 'Opportunity' ? 'Opportunity' : 'Threat', Findings: csv(r.findings || []),
+        /* The target rating typed on the Add risk form was dropped here (the form logged "Risk target set" but only an
+           edit saved it), and so was any residual rating or financial override a risk is created with (1.307.7). */
+        TargetL: (typeof r.tgtL === 'number' ? r.tgtL : null), TargetI: (typeof r.tgtI === 'number' ? r.tgtI : null),
+        ResidualL: (typeof r.resL === 'number' ? r.resL : null), ResidualI: (typeof r.resI === 'number' ? r.resI : null),
+        ResidualBy: r.resBy || '', ResidualDate: r.resDate || '',
+        FinancialOverride: (r.finOverride && Object.keys(r.finOverride).length) ? JSON.stringify(r.finOverride) : ''
       });
       (r.type === 'Opportunity' ? (S.opportunities = S.opportunities || []) : S.risks).push(r);
     },
@@ -4807,12 +4821,29 @@ window.SpStore = (function () {
           if (server !== undefined) {
             /* What this window last knew: the row as read or written, or
                (a row another window made) the value it held before. */
-            var known = base ? base.SettingValue : (before === window.DEFAULT_SETTINGS[key] ? undefined : before);
+            /* A row this window never read (another window made it after this one loaded) has no earlier copy to compare with, so this
+               window's value is its own additions to nothing. It must not be taken from the value held in memory: the app puts the new
+               value there before it calls this, which made this window's change look like no change and lost it (found 24 Dec 2026). */
+            var known = base ? base.SettingValue : undefined;
+            var clash = window.CheckpointLib.settingMergeConflicts(known, server, value);
+            if (!clash.length && window.CheckpointLib.settingDecisionClash(key, known, server, value)) clash = ['now ' + String(server).slice(0, 40)];
+            if (clash.length) {
+              S.settings[key] = server;
+              var cerr = userError('The setting "' + key + '" was changed in another window or by another person at the same time (' + clash.slice(0, 5).join(', ') + '). Nothing was saved. Reload Checkpoint to see the latest, then make the change again.');
+              cerr.staleWindow = true; cerr.fields = clash;
+              throw cerr;
+            }
             send = window.CheckpointLib.mergeSettingValue(known, server, value);
             rawBase['Settings|' + rowId] = Object.assign({}, base || fresh.fields, { SettingValue: server });
           }
           if (send !== value) S.settings[key] = send;
-          await patchItem('Settings', rowId, { SettingValue: send });
+          try { await patchItem('Settings', rowId, { SettingValue: send }); }
+          catch (pe) {
+            /* A save that did not land must not leave this window believing it has read the row: the retry would then
+               take the other window's entries as ones this window had removed. */
+            if (base) rawBase['Settings|' + rowId] = base; else delete rawBase['Settings|' + rowId];
+            throw pe;
+          }
           return;
         }
         settingsRowId[key] = await addItem('Settings', { Title: key, SettingKey: key, SettingValue: value });
@@ -4825,6 +4856,7 @@ window.SpStore = (function () {
            failed, or the retry still fails, the ORIGINAL error
            propagates unchanged — a genuine permissions/network failure
            is never masked as if it had silently self-corrected. */
+        if (e && e.staleWindow) throw e;
         var healed = false;
         try { healed = await widenTextColumnIfNarrow('Settings', 'SettingValue'); } catch (e2) { /* best-effort only */ }
         if (!healed) throw e;
@@ -5008,6 +5040,16 @@ window.SpStore = (function () {
     },
     updateIncident: async function (n) {
       await patchItem('Incidents', n._sp, incidentFields(n));
+      /* An incident saved before 1.307.7 held only its ID as the title; the title shown came from the audit log. This save wrote it. */
+      if (n.titleFromHistory) {
+        delete n.titleFromHistory;
+        var acc = (typeof Graph !== 'undefined' && Graph.getAccount && Graph.getAccount()) || null;
+        try {
+          await this.appendAudit({ actor: (acc && (acc.name || acc.username)) || 'Practitioner', actorId: (acc && (acc.homeAccountId || acc.localAccountId)) || '',
+            action: 'Incident title saved', targetType: 'Incident', targetId: String(n.id), before: n.id, after: String(n.title || '').slice(0, 255),
+            entryDateTime: new Date().toISOString() });
+        } catch (e) { console.warn('Incident title audit entry not written', e); }
+      }
     },
     addReview: async function (r) {
       r._sp = await addItem('Reviews', {

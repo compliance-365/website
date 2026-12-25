@@ -18298,7 +18298,7 @@ function showModal(opts) {
     var el = document.getElementById('incidentKpiRow');
     if (!el) return;
     var incidents = S.incidents || [];
-    var open = incidents.filter(function (n) { return n.status !== 'Closed'; });
+    var open = incidents.filter(function (n) { return !window.CheckpointLib.incidentIsFinished(n); });
     var severe = open.filter(function (n) { return n.severity === 'Critical' || n.severity === 'High'; });
     /* Outstanding privacy assessment — the same definition
        incidentAssessmentChip() paints per row, so the tile and the
@@ -19409,7 +19409,7 @@ function showModal(opts) {
     wrap.innerHTML = incidents.slice().reverse().map(function (n) {
       return '<tr><td class="id-t">' + n.id + '</td><td style="color:var(--paper)">' + esc(n.title) + '</td><td>' + esc(n.category) + '</td>' +
         '<td>' + esc(n.severity) + '</td><td>' + fmtDate(n.detected) + '</td>' +
-        '<td><span class="chip ' + (n.status === 'Closed' ? 'st-Implemented' : 'st-Notstarted') + '">' + esc(n.status) + '</span></td>' +
+        '<td><span class="chip ' + (window.CheckpointLib.incidentIsFinished(n) ? 'st-Implemented' : 'st-Notstarted') + '">' + esc(n.status) + '</span></td>' +
         '<td>' + incidentAssessmentChip(n) + '</td>' +
         '<td><button class="btn ghost sm" data-action="App.openIncident" data-id="' + n.id + '">View</button></td></tr>';
     }).join('');
@@ -31761,9 +31761,10 @@ function showModal(opts) {
         '<div class="d-kv"><span>Status</span><b>' + esc(n.status) + '</b></div>' +
         '<div class="d-kv"><span>Detected</span><b>' + fmtDate(n.detected) + '</b></div>' +
         '<div class="d-kv"><span>Occurred</span><b>' + fmtDate(n.occurred) + '</b></div>' +
+        (n.containedDate ? '<div class="d-kv"><span>Contained</span><b>' + fmtDate(n.containedDate) + '</b></div>' : '') +
         '<div class="d-kv"><span>Reported by</span><b>' + esc(n.reportedBy) + '</b></div>' +
         '<div class="d-kv"><span>Discovered via</span><b>' + esc(n.discoveredVia === 'Vendor notification' ? 'Supplier notification' : n.discoveredVia) + '</b></div>' +
-        (n.closedDate ? '<div class="d-kv"><span>Closed</span><b>' + fmtDate(n.closedDate) + '</b></div>' : '') + '</div>' +
+        (n.closedDate ? '<div class="d-kv"><span>' + (n.status === 'Not an incident' ? 'Decided not an incident' : 'Closed') + '</span><b>' + fmtDate(n.closedDate) + '</b></div>' : '') + '</div>' +
         (n.description ? '<div class="d-sec"><h4>What happened</h4><p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.7">' + esc(n.description) + '</p></div>' : '') +
         (n.affectedSystems ? '<div class="d-sec"><h4>Affected systems / data</h4><p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.7">' + esc(n.affectedSystems) + '</p></div>' : '') +
         (n.containmentActions ? '<div class="d-sec"><h4>Containment actions</h4><p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.7">' + esc(n.containmentActions) + '</p></div>' : '') +
@@ -31786,7 +31787,7 @@ function showModal(opts) {
           '<button class="btn sm" data-action="App.updateIncidentDetails" data-id="' + n.id + '">Update details</button>' +
           (n.isPrivacyBreach ? '<button class="btn ghost sm" data-action="App.recordIncidentAssessment" data-id="' + n.id + '">Record assessment</button>' : '') +
           (n.isPrivacyBreach ? '<button class="btn ghost sm" data-action="App.draftNdbNotice" data-id="' + n.id + '">Draft breach notices</button>' : '') +
-          (n.status !== 'Closed' ? '<button class="btn ghost sm" data-action="App.closeIncident" data-id="' + n.id + '">Close incident</button>' : '') +
+          (!window.CheckpointLib.incidentIsFinished(n) ? '<button class="btn ghost sm" data-action="App.closeIncident" data-id="' + n.id + '">Close incident</button>' : '') +
           '</div>') + recordHistoryHtml('Incident', [n.id], 6);
       openDrawerUi('Incident ' + n.id);
     },
@@ -31794,10 +31795,20 @@ function showModal(opts) {
     updateIncidentDetails: async function (id) {
       var n = (S.incidents || []).find(function (x) { return x.id === id; });
       if (!n) return;
+      var Lib = window.CheckpointLib;
+      var cats = ['Security', 'Privacy', 'Physical', 'Third party', 'Other'];
+      if (cats.indexOf(n.category) < 0 && n.category) cats.push(n.category);
       var v = await showModal({
         title: 'Update incident — ' + n.id,
+        message: 'Every change is recorded in the activity log with the old and the new value.',
         fields: [
-          { id: 'status', label: 'Status', type: 'select', value: n.status, options: ['Open', 'Investigating', 'Contained', 'Closed'] },
+          { id: 'title', label: 'Title', value: n.title || '' },
+          { id: 'status', label: 'Status', type: 'select', value: n.status, options: Lib.INCIDENT_STATUSES.map(function (st) { return st === 'Not an incident' ? { value: st, label: 'Not an incident (assessed and ruled out)' } : st; }) },
+          { id: 'category', label: 'Category', type: 'select', value: n.category || 'Other', options: cats },
+          { id: 'severity', label: 'Severity', type: 'select', value: n.severity || 'Medium', options: ['Critical', 'High', 'Medium', 'Low'] },
+          { id: 'occurred', label: 'Date occurred', type: 'date', value: n.occurred || '' },
+          { id: 'description', label: 'What happened', type: 'textarea', value: n.description || '' },
+          { id: 'isPrivacyBreach', label: 'Possible privacy breach?', type: 'select', value: n.isPrivacyBreach ? 'yes' : 'no', options: [{ value: 'no', label: 'No' }, { value: 'yes', label: 'Yes (starts the 30-day assessment)' }] },
           { id: 'affectedSystems', label: 'Affected systems / data', type: 'textarea', value: n.affectedSystems || '' },
           { id: 'containmentActions', label: 'Containment actions', type: 'textarea', value: n.containmentActions || '' },
           { id: 'rootCause', label: 'Root cause', type: 'textarea', value: n.rootCause || '' },
@@ -31805,21 +31816,53 @@ function showModal(opts) {
           { id: 'actionRefs', label: 'Linked action IDs (comma-separated)', value: (n.actionRefs || []).join(', ') },
           { id: 'evidenceUrl', label: 'Evidence URL', value: n.evidenceUrl || '' }
         ],
-        confirmText: 'Save'
+        confirmText: 'Save',
+        validate: function (x) { return String(x.title || '').trim() ? null : 'The incident needs a title.'; }
       });
       if (!v) return;
-      var prevStatus = n.status;
-      n.status = v.status;
-      n.affectedSystems = v.affectedSystems;
-      n.containmentActions = v.containmentActions;
-      n.rootCause = v.rootCause;
-      n.lessonsLearned = v.lessonsLearned;
-      n.actionRefs = v.actionRefs ? v.actionRefs.split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [];
-      n.evidenceUrl = v.evidenceUrl;
-      try { await Store.updateIncident(n); } catch (e) { warn(e); }
+      var next = {
+        title: String(v.title || '').trim().slice(0, Lib.INCIDENT_TITLE_MAX), status: v.status, category: v.category, severity: v.severity,
+        occurred: v.occurred || '', description: String(v.description || '').trim(),
+        isPrivacyBreach: v.isPrivacyBreach === 'yes',
+        affectedSystems: v.affectedSystems, containmentActions: v.containmentActions, rootCause: v.rootCause, lessonsLearned: v.lessonsLearned,
+        actionRefs: v.actionRefs ? v.actionRefs.split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [], evidenceUrl: v.evidenceUrl
+      };
+      var priv = Lib.incidentPrivacyChange(n, next.isPrivacyBreach);
+      if (!priv.ok) { toast(esc(priv.reason)); return; }
+      var changes = Lib.incidentChanges(n, next);
+      if (!changes.length) { toast('Nothing changed'); return; }
+      var going = next.status !== n.status;
+      var reason = '';
+      if (going && next.status === Lib.INCIDENT_NOT_AN_INCIDENT) {
+        var why = await showModal({ title: 'Not an incident — ' + n.id, message: 'Record why this was assessed and ruled out. The decision and the reason stay in the activity log.',
+          fields: [{ id: 'reason', label: 'Why is this not an incident?', type: 'textarea', value: '' }], confirmText: 'Record decision',
+          validate: function (x) { return String(x.reason || '').trim() ? null : 'A reason is needed so the decision can be shown to an auditor.'; } });
+        if (!why) return;
+        reason = String(why.reason).trim();
+      }
+      if (going && next.status === 'Closed') {
+        var warns = Lib.incidentCloseWarnings(Object.assign({}, n, next));
+        if (warns.length) {
+          var go = await showModal({ title: 'Close ' + n.id, message: warns.join(' ') + ' Close it anyway?', confirmText: 'Close anyway' });
+          if (!go) return;
+        }
+      }
+      var today = Lib.todayStr();
+      var dates = going ? Lib.incidentStatusDates(n, next.status, today) : { containedDate: n.containedDate || '', closedDate: n.closedDate || '' };
+      var before = Object.assign({}, n);
+      Object.assign(n, next, dates);
+      if (priv.change) { n.assessmentDueDate = priv.dueDate; }
+      try { await Store.updateIncident(n); }
+      catch (e) { Object.assign(n, before); warn(e); toastError('Could not save the incident. Nothing was changed.'); return; }
       log('<b>' + n.id + '</b> incident updated.');
       toast('<b>' + n.id + '</b> updated');
-      audit('Incident updated', 'Incident', n.id, prevStatus, v.status);
+      var clip = function (t) { t = String(t == null ? '' : t); return t.length > 400 ? t.slice(0, 400) + '…' : t; };
+      changes.forEach(function (c) {
+        audit(c.field === 'status' ? 'Incident updated' : 'Incident updated — ' + c.label, 'Incident', n.id, clip(c.before), clip(c.field === 'status' && reason ? c.after + ' — ' + reason : c.after));
+      });
+      if (priv.change) audit('Incident updated — assessment due', 'Incident', n.id, clip(before.assessmentDueDate), clip(n.assessmentDueDate));
+      if (dates.containedDate !== (before.containedDate || '')) audit('Incident updated — contained date', 'Incident', n.id, before.containedDate || '', dates.containedDate);
+      if (dates.closedDate !== (before.closedDate || '')) audit('Incident updated — closed date', 'Incident', n.id, before.closedDate || '', dates.closedDate);
       renderIncidents(); renderNavCounts(); renderDash();
       App.openIncident(id);
     },
@@ -31892,14 +31935,19 @@ function showModal(opts) {
     closeIncident: async function (id) {
       var n = (S.incidents || []).find(function (x) { return x.id === id; });
       if (!n) return;
-      if (n.isPrivacyBreach && !n.assessmentNote && !n.notifiedRegulator && !n.notifiedIndividuals) {
-        var proceed = await showModal({ title: 'Close ' + n.id, message: 'This incident is flagged as a possible privacy breach with no assessment recorded yet. Close it anyway?', confirmText: 'Close anyway' });
+      var Lib = window.CheckpointLib;
+      var warns = Lib.incidentCloseWarnings(n);
+      if (warns.length) {
+        var proceed = await showModal({ title: 'Close ' + n.id, message: warns.join(' ') + ' Close it anyway?', confirmText: 'Close anyway' });
         if (!proceed) return;
       }
+      var before = Object.assign({}, n);
       var prevStatus = n.status;
+      var dates = Lib.incidentStatusDates(n, 'Closed', Lib.todayStr());
       n.status = 'Closed';
-      n.closedDate = window.CheckpointLib.todayStr();
-      try { await Store.updateIncident(n); } catch (e) { warn(e); }
+      n.closedDate = dates.closedDate;
+      try { await Store.updateIncident(n); }
+      catch (e) { Object.assign(n, before); warn(e); toastError('Could not close the incident. Nothing was changed.'); return; }
       log('<b>' + n.id + '</b> incident closed.');
       toast('<b>' + n.id + '</b> closed');
       audit('Incident closed', 'Incident', n.id, prevStatus, 'Closed');
@@ -32044,7 +32092,7 @@ function showModal(opts) {
       var legalRows = (S.legal || []).filter(function (l) { return l && l.applies === 'Yes'; }).length;
       var legalConfirm = (S.legal || []).filter(function (l) { return l && l.applies !== 'Yes' && l.applies !== 'No'; }).length;
       var legalAdded = countLog(/^Legal/i);
-      var incSince = (S.incidents || []).filter(function (n) { return String(n.detected || '').slice(0, 10) >= since; });
+      var incSince = (S.incidents || []).filter(function (n) { return window.CheckpointLib.incidentIsReal(n) && String(n.detected || '').slice(0, 10) >= since; });
       var certFind = (S.actions || []).filter(function (a) { return /^Certification audit/.test(a.src || ''); }).length;
       var auditFind = (S.actions || []).filter(function (a) { return /internal audit/i.test(a.src || '') || (a.type && a.type.indexOf('Non-conformity') === 0); }).length;
       var opps = (S.opportunities || []).filter(function (o) { return o.status !== 'Closed'; });
@@ -32061,7 +32109,7 @@ function showModal(opts) {
         interestedParties: legalRows + ' legal, regulatory and contractual requirement(s) apply' + (legalConfirm ? ', ' + legalConfirm + ' still to confirm' : '') + '; ' +
           legalAdded + ' change(s) to the register ' + sinceTxt.toLowerCase() + '.' +
           (S.settings && S.settings.orgCustomerDemand === 'contract' ? ' Customers require certification or security terms in contracts.' : S.settings && S.settings.orgCustomerDemand === 'often' ? ' Customers often ask for security evidence.' : ''),
-        feedback: incSince.length + ' security incident(s) ' + sinceTxt.toLowerCase() + (incSince.length ? ' (' + incSince.filter(function (n) { return n.status !== 'Closed'; }).length + ' still open)' : '') + '; ' +
+        feedback: incSince.length + ' security incident(s) ' + sinceTxt.toLowerCase() + (incSince.length ? ' (' + incSince.filter(function (n) { return !window.CheckpointLib.incidentIsFinished(n); }).length + ' still open)' : '') + '; ' +
           auditFind + ' audit finding(s) and nonconformit' + (auditFind === 1 ? 'y' : 'ies') + ' recorded; ' + certFind + ' certification body finding(s).' +
           (att ? ' Latest policy acknowledgement: ' + att.pct + '% of staff.' : ''),
         improvement: opps.length + ' open opportunit' + (opps.length === 1 ? 'y' : 'ies') + (opps.length ? ' (' + opps.slice(0, 3).map(function (o) { return o.title; }).join('; ') + ')' : '') + '. ' +

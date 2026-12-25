@@ -12,6 +12,43 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.308.1',
+    date: '2026-12-24',
+    entries: [
+      'Incidents can now be corrected after they are logged. Update details now lets you change the title, category, severity, date occurred, what happened and whether it is a possible privacy breach, as well as the status and the write-up. Every change is written to the activity log with the old and the new value. Marking an incident as a possible privacy breach later starts its 30-day assessment from the date it was detected. Once an assessment has been recorded, the flag cannot be taken off, so a record is never lost.',
+      'New status "Not an incident", for an event you assessed and ruled out (ISO 27001 A.5.25). You must give a reason, and the decision and reason stay in the activity log. It counts as finished, so it leaves the open counts, and it does not need a root cause or lessons.',
+      'Incidents now record when they were first contained (A.5.26). It is set the first time the status becomes Contained and shows on the incident. Incidents logged before this have no contained date, and nothing is added to them.',
+      'Closing a High or Critical incident with no root cause or no lessons learned now asks you to confirm first (A.5.27). It does not stop you. Closing an incident from the Update details window now records the closed date, as the Close incident button already did.',
+    ],
+  },
+  {
+    version: '1.308.0',
+    date: '2026-12-24',
+    entries: [
+      'Seven new staff training courses. Your Part in the Security Programme covers the three things ISO 27001 Clause 7.3 asks staff to know: the security policy, their own part in it, and what happens if the rules are not followed. Security for Managers and Leaders, Buying and Managing Suppliers, Reporting an Incident and What to Do First, and IT Administrators and Privileged Access are the others for everyone.',
+      'Two more for clients who hold the framework: Adopting and Overseeing AI Systems (ISO 42001 clients only) and Privacy: New Projects, Requests and Breaches (ISO 27701 or Privacy Act clients only, with the Australian rules in a module that is marked so it can be swapped).',
+      'Each course has the same three ways to deliver it as the existing ones: lessons one at a time with a scenario, a 5-minute quick version, and a printable toolbox talk with a sign-on sheet. Each is mapped to the controls it supports, and none of them sets a review interval for you.',
+      'Nothing existing changed. The three original courses, their questions and every training record are exactly as they were. The new courses start with no records until you assign them.'
+    ],
+  },
+  {
+    version: '1.307.8',
+    date: '2026-12-24',
+    entries: [
+      'Fixed: a decision or record saved in one window could be lost if a second window saved the same kind of record at the same time. This happened when the setting had never been saved before and both windows were open: the second window\'s change was dropped without any message. Examples are a threat advisory assessment, a security review, an evidence request or an auditor\'s access. Both changes are now kept.',
+      'If two windows change the very same entry in different ways, Checkpoint now refuses the second save and tells you to reload, instead of letting one overwrite the other. An entry removed in one window stays removed, and is not brought back by the other window. A plain single value that is a preference (a switch or a number) still takes whatever was saved last. A single value that records a decision or approval (the top management approver, the risk appetite and when it was agreed, the regulatory review record) is refused if another window changed it since yours opened, so one person cannot overwrite another\'s decision.',
+      'A save that fails (for example when the connection drops) no longer makes the next attempt treat the other window\'s entries as ones you removed.',
+    ],
+  },
+  {
+    version: '1.307.7',
+    date: '2026-12-24',
+    entries: [
+      'Incident titles now stay saved. The short title you typed when you logged an incident was only kept until the page was reloaded, then every incident was listed by its number (for example INC-0003). New incidents now keep their title. For incidents logged earlier, Checkpoint reads the title back from the activity log and shows it. Nothing is changed in your register just by opening it: the title is saved the next time you update that incident, and the activity log records when it was. If the activity log has no title for an incident, or has two different ones, Checkpoint keeps showing the number rather than guess. The title box now stops at 255 characters, the most the register can hold. Use the description for more.',
+      'A risk added with the Add risk form now keeps the target rating you chose on it. The form told you the target was set, and the activity log said so, but the target was only saved if you edited the risk afterwards. Risks already added without a saved target are not changed: open the risk, choose Edit and set the target again.',
+    ],
+  },
+  {
     version: '1.307.6',
     date: '2026-12-24',
     entries: [
