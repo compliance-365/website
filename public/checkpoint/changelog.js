@@ -21,6 +21,7 @@ window.CHECKPOINT_CHANGELOG = [
       'A person who signs in with one address but was assigned training under another (for example the .onmicrosoft.com name) now sees their own training and policies, and their completions count. Nobody else can see them.',
       'When nothing has been assigned to you, My training and Policy attestation now say so, instead of saying you have completed everything.',
       'Nothing stored changed. Existing records, recipients and completions are exactly as they were.'
+    ]
   },
   {
     version: '1.309.0',
