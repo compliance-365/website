@@ -2505,6 +2505,7 @@ window.DemoStore = (function () {
     listDocuments: async function () { return (S.documents || []).slice(); },
     uploadDocument: async function () { throw new Error("Demo mode has no real tenant to store files in — sign in to a real tenant to use Documents."); },
     uploadBackup: async function () { throw new Error("Demo mode has no SharePoint to back up to — the backup was downloaded instead."); },
+    uploadQuestionnaireCopy: async function () { throw new Error("Demo mode has no SharePoint to keep a copy in."); },
     syncEvidenceFolders: async function () { return null; },
     addEvidenceFiles: async function () { throw new Error("Demo mode has no real tenant to store files in — sign in to a real tenant to add evidence."); },
     /* Editing the register itself DOES work in demo mode — unlike
@@ -4921,6 +4922,12 @@ window.SpStore = (function () {
     uploadBackup: async function (filename, blob) {
       if (!docDriveId) throw new Error('Document library is still provisioning — try again in a moment.');
       var item = await Graph.uploadFileToPath(docDriveId, [window.CheckpointLib.BACKUP_ROOT], filename, blob);
+      return { name: item.name || filename, url: item.webUrl || '' };
+    },
+    /* What was sent to a customer with a completed questionnaire: the file and the message, into Documents/Questionnaires sent/. */
+    uploadQuestionnaireCopy: async function (filename, blob) {
+      if (!docDriveId) throw new Error('Document library is still provisioning — try again in a moment.');
+      var item = await Graph.uploadFileToPath(docDriveId, [window.CheckpointLib.QUESTIONNAIRE_ROOT], filename, blob);
       return { name: item.name || filename, url: item.webUrl || '' };
     },
     uploadDocument: async function (file, category, meta, extraFields) {

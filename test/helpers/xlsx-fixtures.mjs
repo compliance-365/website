@@ -54,14 +54,15 @@ export function workbook(sheets, opts) {
     { name: 'xl/styles.xml', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="8"><xf/><xf/><xf/><xf/><xf/><xf/><xf/><xf/></cellXfs></styleSheet>' },
     { name: 'xl/sharedStrings.xml', content: sstXml },
     ...sheets.map((s, i) => ({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', content: sheetXml[i] })),
-    { name: 'docProps/app.xml', content: '<?xml version="1.0" encoding="UTF-8"?><Properties><Application>Customer</Application></Properties>', stored: true }
+    { name: 'docProps/app.xml', content: '<?xml version="1.0" encoding="UTF-8"?><Properties><Application>Customer</Application></Properties>', stored: true },
+    ...(opts.extra || [])
   ];
   return zip(files);
 }
 
 const ROW = (cells) => Object.fromEntries(cells.map((v, i) => [i, v]));
 
-export function caiqStyle() {
+export function caiqStyle(opts) {
   const qs = [
     ['A&A-01.1', 'Are audit and assurance policies, procedures and standards established, documented, approved, communicated, applied, evaluated and maintained?'],
     ['A&A-02.1', 'Are independent audit and assurance assessments conducted according to relevant standards at least annually?'],
@@ -83,7 +84,7 @@ export function caiqStyle() {
     { name: 'Instructions', rows: { 1: ROW(['Please complete the CAIQ. Select Yes, No or NA in column D.']) } },
     { name: 'CAIQv4', rows, merges: ['A2:A3', 'A4:A9'], lists: [{ sqref: 'D2:D9', formula: 'Lists!$A$1:$A$3' }] },
     { name: 'Lists', hidden: true, rows: { 1: ROW(['Yes']), 2: ROW(['No']), 3: ROW(['NA']) } }
-  ]);
+  ], opts);
 }
 
 export function sigStyle() {

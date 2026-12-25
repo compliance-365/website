@@ -11602,6 +11602,7 @@
      scheduled monitor writes one a week; "Back up now" writes one on
      demand. The same builder is copied into azure/lib/backup.js. */
   var BACKUP_ROOT = 'Checkpoint backups';
+  var QUESTIONNAIRE_ROOT = 'Questionnaires sent';
   var BACKUP_SECRET_RE = /secret|token|password|api.?key|webhook|credential/i;
   function backupStrip(v) {
     if (Array.isArray(v)) return v.map(backupStrip);
@@ -21684,7 +21685,7 @@
     FINANCIAL_CURRENCIES: FINANCIAL_CURRENCIES, financialCurrency: financialCurrency,
     parseFxRates: parseFxRates, fxRate: fxRate, fxConvert: fxConvert, ecbDailyXmlToRates: ecbDailyXmlToRates, parseFinancialThresholdsText: parseFinancialThresholdsText,
     financialThresholdsText: financialThresholdsText, riskFinancialGuidance: riskFinancialGuidance, frequencyOverrideLevel: frequencyOverrideLevel,
-    toCsv: toCsv, csvSafeRows: csvSafeRows, readQuestionnaireWorkbook: readQuestionnaireWorkbook, questionnaireLayouts: questionnaireLayouts, detectQuestionLayout: detectQuestionLayout, fillQuestionnaireWorkbook: fillQuestionnaireWorkbook, selectWordFor: selectWordFor, parseQuestionTable: parseQuestionTable, colLetters: colLetters, irapControlsMatrix: irapControlsMatrix, irapEvidenceIndex: irapEvidenceIndex, irapEvidenceQuality: irapEvidenceQuality, ismScanEvidence: ismScanEvidence, buildSspAnnexXlsx: buildSspAnnexXlsx, ismReleaseLabel: ismReleaseLabel, irapPoam: irapPoam, irapDeterminations: irapDeterminations, irapAcceptedRisks: irapAcceptedRisks, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
+    toCsv: toCsv, csvSafeRows: csvSafeRows, QUESTIONNAIRE_ROOT: QUESTIONNAIRE_ROOT, readQuestionnaireWorkbook: readQuestionnaireWorkbook, questionnaireLayouts: questionnaireLayouts, detectQuestionLayout: detectQuestionLayout, fillQuestionnaireWorkbook: fillQuestionnaireWorkbook, selectWordFor: selectWordFor, parseQuestionTable: parseQuestionTable, colLetters: colLetters, irapControlsMatrix: irapControlsMatrix, irapEvidenceIndex: irapEvidenceIndex, irapEvidenceQuality: irapEvidenceQuality, ismScanEvidence: ismScanEvidence, buildSspAnnexXlsx: buildSspAnnexXlsx, ismReleaseLabel: ismReleaseLabel, irapPoam: irapPoam, irapDeterminations: irapDeterminations, irapAcceptedRisks: irapAcceptedRisks, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
     canonicalJson: canonicalJson, base64ToBytes: base64ToBytes, bytesToBase64: bytesToBase64,
     verifyEntitlementSignature: verifyEntitlementSignature, signEntitlementPayload: signEntitlementPayload,
     evaluateEntitlement: evaluateEntitlement, reconcileActivationSources: reconcileActivationSources, addDaysToDateStr: addDaysToDateStr, todayStr: todayStr, textFingerprint: textFingerprint, inputTokensIn: inputTokensIn, restoreTemplateTokens: restoreTemplateTokens,

@@ -1101,7 +1101,7 @@ function showModal(opts) {
     /* Approving writes to the Answer library; AI drafting is gated for
        the same reason aiInterpretEvidence is. Matching evidence and
        exporting are read-only and open to a Viewer. */
-    'qrApprove', 'qrApproveReady', 'qrDownloadFilled', 'qrPrepareReply', 'qrDraftWithAi', 'qrUseSuggestion', 'editAnswer', 'deleteAnswer',
+    'qrApprove', 'qrApproveReady', 'qrPrepareReply', 'qrDraftWithAi', 'qrUseSuggestion', 'editAnswer', 'deleteAnswer',
     'addManualAsset', 'syncAssets', 'editAsset', 'seedLegalBaseline', 'addLegalReq', 'editLegalReq',
     'addIncident', 'updateIncidentDetails', 'recordIncidentAssessment', 'closeIncident',
     'addCalItem', 'completeCalItem', 'editCalItem', 'setupOperatingRhythm', 'regenerateForPractice', 'adoptSuggestedObjectives', 'adoptSuggestedOpportunities', 'planAuditProgramme', 'annexAcceptScanProven', 'setAuditResult', 'setAuditNote', 'fileReviewMinutes', 'fileAuditReport', 'fileClauseSnapshots', 'toggleOwnerDigest', 'sendOwnerRemindersNow', 'requestAnnexEvidence', 'bookCertificationAudit', 'grantAuditorAccess', 'removeAuditorAccess', 'setRiskAppetite', 'setScanCadence',
@@ -19599,9 +19599,9 @@ function showModal(opts) {
     }).join(' · ') + (_qrBook.skipped ? ' · ' + _qrBook.skipped + ' already answered by the customer, left alone' : '') + '</div>' : '';
     el.innerHTML =
       '<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px"><div><b style="font-size:17px;color:var(--paper)">' + esc(_qr.customer || 'This questionnaire') + ' · ' + items.length + ' question' + (items.length === 1 ? '' : 's') + '</b>' +
-        '<div class="src" style="margin-top:4px">' + esc(parts.join(' · ')) + '</div>' + layoutNote + '</div>' + primary + '</div>' +
+        '<div class="src" style="margin-top:4px">' + esc(parts.join(' · ')) + (_qr.sentTo ? ' · reply sent to ' + esc(_qr.sentTo) : '') + '</div>' + layoutNote + '</div>' + primary + '</div>' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">' +
-        (n.done ? '<button class="btn ghost sm" data-action="App.qrDownloadFilled">' + fileLabel + '</button><button class="btn ghost sm" data-action="App.qrPrepareReply">Prepare the reply</button>' : '') +
+        (n.done ? '<button class="btn ghost sm" data-action="App.qrDownloadFilled">' + fileLabel + '</button><button class="btn ghost sm" data-action="App.qrPrepareReply">Send the reply</button><button class="btn ghost sm" data-action="App.qrCopyReply">Copy the reply text</button>' : '') +
         '<button class="btn ghost sm" data-action="App.qrExport">Answers as CSV</button>' +
         (aiOn && (n.check + n.you) ? '<button class="btn ghost sm" id="qrAiBtn" data-action="App.qrDraftWithAi">Draft the rest with AI</button>' : '') +
       '</div>' +
@@ -19644,6 +19644,27 @@ function showModal(opts) {
     return 'Written or changed by you or AI. Read it before you approve.';
   }
   function colLettersUi(n) { return window.CheckpointLib.colLetters(n); }
+  function qrCsvRows() {
+    return [['Number', 'Question', 'Answer', 'Evidence verdict', 'Evidence', 'Source', 'Needs confirming']].concat(_qr.items.map(function (it, i) {
+      return [it.id || (i + 1), it.question, it.answer || '', it.verdict, it.evidence.join(' | '), qrSourceLabel(it), it.cautions.join(' ')];
+    }));
+  }
+  /* The file that goes to the customer: their own workbook with approved answers, or a CSV of the approved answers. */
+  async function qrReplyFile() {
+    if (_qrBook) { var r = await qrBuildFilledFile(); return { name: r.name, bytes: r.bytes, type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', filled: r.filled, left: r.left }; }
+    var L = window.CheckpointLib, approved = _qr.items.filter(function (it) { return it.approvedId && String(it.answer || '').trim(); });
+    var rows = [['Number', 'Question', 'Answer']].concat(approved.map(function (it, i) { return [it.id || (i + 1), it.question, it.answer]; }));
+    var text = '\uFEFF' + L.toCsv(L.csvSafeRows(rows));
+    return { name: (_qr.customer || 'questionnaire').replace(/[^\w.-]+/g, '-').slice(0, 60) + '-answers.csv', bytes: new TextEncoder().encode(text), type: 'text/csv', filled: approved.length, left: _qr.items.length - approved.length };
+  }
+  function qrWho() { var acc = (typeof Graph !== 'undefined' && Graph.getAccount && Graph.getAccount()) || null; return (acc && (acc.name || acc.username)) || (Store.kind === 'demo' ? 'Demo user' : 'Practitioner'); }
+  function qrReplyDefaults(file) {
+    var total = _qr.items.length;
+    return 'Hello,\n\nThank you for your security questionnaire. Our completed responses are attached.\n\n' + file.filled + ' of ' + total + ' questions are answered in the attached file.' +
+      (file.left ? ' The other ' + file.left + ' we will come back to you on, or you are welcome to ask us about them.' : '') + '\n\nPlease let us know if you have any questions.\n\nKind regards,\n' + qrWho() + '\n' + clientDisplayLabel();
+  }
+  function qrBase64(bytes) { var bin = ''; for (var i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(bin); }
+  async function qrSha(bytes) { try { var h = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)); return Array.prototype.map.call(h, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('').slice(0, 16); } catch (e) { return ''; } }
   /* Writes the approved answers into the customer's workbook. Only approved answers go in. A drop-down gets a word from the customer's own list, and only when the answer starts with it. */
   async function qrBuildFilledFile() {
     var L = window.CheckpointLib, fills = [], left = 0, filled = 0;
@@ -31834,6 +31855,80 @@ function showModal(opts) {
       busy(false);
     },
 
+    /* The reply to the customer, ready to review. A person reads the recipient, message and file, then presses Send. It goes from their own mailbox (the Mail.Send permission Checkpoint already uses for status emails). Nothing is logged as sent unless Microsoft accepted it. */
+    qrPrepareReply: async function () {
+      qrSyncEdits();
+      if (!_qr) return;
+      var approved = _qr.items.filter(function (it) { return it.approvedId; }).length;
+      if (!approved) { toast('Approve at least one answer first'); return; }
+      if (Store.kind === 'demo') { toast('Sending isn\'t available in demo mode. Use "Copy the reply text" instead.'); return; }
+      busy(true);
+      var file;
+      try { file = await qrReplyFile(); } catch (e) { warn(e); busy(false); return; }
+      busy(false);
+      var kb = Math.max(1, Math.round(file.bytes.length / 1024));
+      if (file.bytes.length > 2200000) { await showModal({ title: 'This file is too big to send from here', message: 'It is ' + kb + ' KB. Press "Copy the reply text": it downloads the file and copies the message, so you can attach it in Outlook yourself.', confirmText: 'OK' }); return; }
+      var v = await showModal({
+        title: 'Check the reply, then send it',
+        message: 'It is sent from your own mailbox and you will find it in Sent Items. Only the ' + file.filled + ' approved answer' + (file.filled === 1 ? ' is' : 's are') + ' in the file.' + (file.left ? ' ' + file.left + ' are left blank.' : ''),
+        table: { header: ['Attachment', 'Size'], rows: [[file.name, kb + ' KB']] },
+        fields: [
+          { id: 'to', label: 'To (the customer\'s email address)', placeholder: 'name@customer.example' },
+          { id: 'subject', label: 'Subject', value: 'Security questionnaire: ' + (_qr.customer || 'our responses') },
+          { id: 'body', label: 'Message', type: 'textarea', value: qrReplyDefaults(file) }
+        ],
+        confirmText: 'Send',
+        validate: function (f) {
+          if (!f.to) return 'Enter the customer\'s email address.';
+          var bad = f.to.split(',').map(function (x) { return x.trim(); }).filter(Boolean).find(function (a) { return !isValidEmail(a); });
+          if (bad) return '"' + bad + '" doesn\'t look like a valid email address.';
+          return f.subject && f.body ? null : 'Add a subject and a message.';
+        }
+      });
+      if (!v) return;
+      var html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">' + esc(v.body).replace(/\n/g, '<br>') + '</div>';
+      var att = [{ '@odata.type': '#microsoft.graph.fileAttachment', name: file.name, contentType: file.type, contentBytes: qrBase64(file.bytes) }];
+      busy(true);
+      try {
+        await Graph.sendMail(v.to.trim(), v.subject, html, att);
+      } catch (e) {
+        busy(false);
+        toast('Not sent: ' + esc(e && e.message ? e.message : 'Microsoft refused it') + '. Nothing was logged as sent. Use "Copy the reply text" and send it from Outlook.');
+        return;
+      }
+      var sha = await qrSha(file.bytes), who = qrWho(), today = window.CheckpointLib.todayStr();
+      var copyNote = 'copy saved';
+      try {
+        var stamp = today + ' ' + (_qr.customer || 'questionnaire').replace(/[^\w.-]+/g, '-').slice(0, 40);
+        await Store.uploadQuestionnaireCopy(stamp + ' - ' + file.name, new Blob([file.bytes], { type: file.type }));
+        await Store.uploadQuestionnaireCopy(stamp + ' - message.txt', new Blob(['To: ' + v.to.trim() + '\nSubject: ' + v.subject + '\nSent by: ' + who + ' on ' + today + '\nAttachment: ' + file.name + ' (' + kb + ' KB, SHA-256 ' + sha + ')\n\n' + v.body], { type: 'text/plain' }));
+      } catch (e) {
+        copyNote = 'copy NOT saved: ' + (e && e.message ? e.message : 'upload failed');
+        downloadBlob(file.name, new Blob([file.bytes], { type: file.type }));
+      }
+      audit('Questionnaire reply sent', 'Questionnaire', _qr.customer || '', '', 'Approved and sent by ' + who + ' to ' + v.to.trim() + '; subject "' + v.subject + '"; ' + file.name + ' (' + kb + ' KB, SHA-256 ' + sha + '); ' + file.filled + ' answers, ' + file.left + ' blank; ' + copyNote);
+      _qr.sentTo = v.to.trim(); qrSaveDraft();
+      busy(false);
+      toast('Reply sent to <b>' + esc(v.to.trim()) + '</b>' + (copyNote === 'copy saved' ? '. A copy is in Documents, ' + esc(window.CheckpointLib.QUESTIONNAIRE_ROOT) + '.' : '. The copy could not be saved, so the file was downloaded for you to keep.'));
+      renderQrWorkspace(true);
+    },
+
+    /* The same reply without sending: the file downloads and the message is copied, to paste into Outlook. */
+    qrCopyReply: async function () {
+      qrSyncEdits();
+      if (!_qr || !_qr.items.some(function (it) { return it.approvedId; })) { toast('Approve at least one answer first'); return; }
+      busy(true);
+      try {
+        var file = await qrReplyFile();
+        downloadBlob(file.name, new Blob([file.bytes], { type: file.type }));
+        var text = qrReplyDefaults(file);
+        try { await navigator.clipboard.writeText(text); toast('<b>' + esc(file.name) + '</b> downloaded and the reply text copied. Attach the file in Outlook and paste.'); }
+        catch (e) { await showModal({ title: 'Reply text', message: text, confirmText: 'Done' }); }
+        audit('Questionnaire reply prepared (not sent from Checkpoint)', 'Questionnaire', _qr.customer || '', '', file.name + ': ' + file.filled + ' answers, ' + file.left + ' blank');
+      } catch (e) { warn(e); }
+      busy(false);
+    },
+
     /* A similar (not identical) library answer, copied in only when the
        practitioner asks. It becomes a new answer if approved. */
     qrUseSuggestion: function (idx) {
@@ -31858,9 +31953,7 @@ function showModal(opts) {
     qrExport: function () {
       qrSyncEdits();
       if (!_qr) return;
-      var rows = [['Number', 'Question', 'Answer', 'Evidence verdict', 'Evidence', 'Source', 'Needs confirming']].concat(_qr.items.map(function (it, i) {
-        return [it.id || (i + 1), it.question, it.answer || '', it.verdict, it.evidence.join(' | '), qrSourceLabel(it), it.cautions.join(' ')];
-      }));
+      var rows = qrCsvRows();
       var name = (_qr.customer || 'questionnaire').replace(/[^\w.-]+/g, '-').slice(0, 60) + '-answers.csv';
       downloadTextFile(name, 'text/csv;charset=utf-8', window.CheckpointLib.toCsv(window.CheckpointLib.csvSafeRows(rows)));
       audit('Questionnaire answers exported (CSV)', 'Questionnaire', _qr.customer || '', '', _qr.items.length + ' question(s)');
