@@ -12,6 +12,17 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.309.13',
+    date: '2026-12-25',
+    entries: [
+      'Board view: if your organisation holds more than one framework, there is now a row of framework buttons at the top. Choose ISO 42001 (or any other) and the readiness figure, the roadmap, the next internal audit, the Present slides and the status email all switch to that framework. Before this, the Board view always showed ISO 27001, whatever you had picked.',
+      'The parts that belong to the whole organisation (posture score, risks, overdue actions, management reviews and the compliance calendar) are marked "all frameworks", so a board can see what is specific to the framework and what is not.',
+      'The Board view no longer shows an audit planned for another framework (for example an AI audit under ISO 27001 readiness).',
+      'The Dashboard\'s framework buttons now work the same way: the certification journey under them follows the framework you pick, and your pick carries to the Board view, the Statement of Applicability and the reports.',
+      'If your organisation holds only ISO 27001, nothing on the Board view changes.'
+    ]
+  },
+  {
     version: '1.309.8',
     date: '2026-12-25',
     entries: [

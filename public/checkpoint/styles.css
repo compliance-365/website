@@ -1190,6 +1190,8 @@ button.card,button.board-tile{appearance:none;-webkit-appearance:none;font:inher
 .board-tile b small{font-size:var(--fs-4);color:var(--paper-dim);font-weight:500}
 .board-tile b .trend{font-size:var(--fs-3);margin-left:4px}
 .board-tile span{display:block;margin-top:12px;font-size:var(--fs-2);letter-spacing:.01em;color:var(--paper-faint);font-weight:700}
+.board-tile .board-shared{display:block;margin-top:2px;font-size:var(--fs-1,11px);font-weight:500;letter-spacing:.02em;color:var(--paper-faint);opacity:.8}
+#boardFwTabs[hidden]{display:none}
 .dash-2{grid-template-columns:minmax(0,7fr) minmax(0,5fr);margin-top:16px;align-items:start}
 @media(max-width:1000px){.dash-2{grid-template-columns:1fr}}
 .card h3{font-size:var(--fs-1);letter-spacing:.2em;text-transform:uppercase;color:var(--accent-ink);font-weight:700;margin-bottom:16px}
