@@ -59,6 +59,9 @@ describe('My training finds the right person', { skip: skipReason || false }, ()
   test('by account ID across names; strict about everyone else; older rows by address; the message names the address checked', async () => {
     const robot = await openRobotWindows(browser, base, { count: 1 });
     const [a] = robot.pages;
+    /* The Welcome tour opens 400 ms after a window's first full render and can land after closeModal, replacing a dialog
+       this test has just opened. These tests are not about the tour, so the window has already seen it. */
+    for (const pg of robot.pages) await pg.addInitScript(() => { const g = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { return String(k).indexOf('cpWelcomeSeen') === 0 ? '1' : g.call(this, k); }; });
     try {
       await a.addInitScript(() => { window.__robotRestricted = true; window.__robotAddrs = ['sam@contoso.com']; });
       await robot.open(a); await robot.ready(a); await closeModal(a);
@@ -87,6 +90,9 @@ describe('My training finds the right person', { skip: skipReason || false }, ()
   test('nothing assigned names the address that was checked', async () => {
     const robot = await openRobotWindows(browser, base, { count: 1 });
     const [a] = robot.pages;
+    /* The Welcome tour opens 400 ms after a window's first full render and can land after closeModal, replacing a dialog
+       this test has just opened. These tests are not about the tour, so the window has already seen it. */
+    for (const pg of robot.pages) await pg.addInitScript(() => { const g = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { return String(k).indexOf('cpWelcomeSeen') === 0 ? '1' : g.call(this, k); }; });
     try {
       await a.addInitScript(() => { window.__robotRestricted = true; window.__robotAddrs = ['sam@contoso.com']; });
       await robot.open(a); await robot.ready(a); await closeModal(a);
@@ -99,6 +105,9 @@ describe('My training finds the right person', { skip: skipReason || false }, ()
   test('assigning a course saves each person\'s account ID with the row', async () => {
     const robot = await openRobotWindows(browser, base, { count: 1 });
     const [a] = robot.pages;
+    /* The Welcome tour opens 400 ms after a window's first full render and can land after closeModal, replacing a dialog
+       this test has just opened. These tests are not about the tour, so the window has already seen it. */
+    for (const pg of robot.pages) await pg.addInitScript(() => { const g = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { return String(k).indexOf('cpWelcomeSeen') === 0 ? '1' : g.call(this, k); }; });
     try {
       await robot.open(a); await robot.ready(a); await closeModal(a);
       await a.evaluate(() => window.App.go('training'));
@@ -127,6 +136,9 @@ describe('video captions', { skip: skipReason || false }, () => {
   test('the strip sits under the picture, not over it, and the browser draws no captions of its own', async () => {
     const robot = await openRobotWindows(browser, base, { count: 1 });
     const [a] = robot.pages;
+    /* The Welcome tour opens 400 ms after a window's first full render and can land after closeModal, replacing a dialog
+       this test has just opened. These tests are not about the tour, so the window has already seen it. */
+    for (const pg of robot.pages) await pg.addInitScript(() => { const g = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { return String(k).indexOf('cpWelcomeSeen') === 0 ? '1' : g.call(this, k); }; });
     try {
       await robot.open(a); await robot.ready(a); await closeModal(a);
       await a.evaluate(() => { window.App.go('training'); });
@@ -144,16 +156,19 @@ describe('video captions', { skip: skipReason || false }, () => {
 });
 
 describe('the course list shows which courses have a video', { skip: skipReason || false }, () => {
-  test('the seven courses with a video carry a "Video" label; the three original courses do not', async () => {
+  test('every course with a video carries a "Video" label, including the three original courses', async () => {
     const robot = await openRobotWindows(browser, base, { count: 1 });
     const [a] = robot.pages;
+    /* The Welcome tour opens 400 ms after a window's first full render and can land after closeModal, replacing a dialog
+       this test has just opened. These tests are not about the tour, so the window has already seen it. */
+    for (const pg of robot.pages) await pg.addInitScript(() => { const g = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { return String(k).indexOf('cpWelcomeSeen') === 0 ? '1' : g.call(this, k); }; });
     try {
       await robot.open(a); await robot.ready(a); await closeModal(a);
       await a.evaluate(() => { window.App.go('training'); });
       await a.waitForSelector('#courseCatalogue .tr-course');
       const got = await a.evaluate(() => Array.from(document.querySelectorAll('#courseCatalogue .tr-course')).map((c) => ({ t: c.querySelector('.tr-course-title').textContent, v: !!c.querySelector('.tr-vchip') })));
       const withVideo = got.filter((x) => x.v).map((x) => x.t);
-      for (const t of ['Security Awareness', 'Privacy & Personal Information', 'Using AI Safely and Responsibly']) assert.ok(!withVideo.includes(t), t + ' has no video');
+      for (const t of ['Security Awareness', 'Privacy & Personal Information', 'Using AI Safely and Responsibly']) assert.ok(withVideo.includes(t), t + ' has a video');
       assert.ok(got.length >= 3);
       const ids = await a.evaluate(() => Object.keys(window.TRAINING_VIDEOS));
       assert.equal(withVideo.length, got.filter((x) => ids.length && x.v).length);

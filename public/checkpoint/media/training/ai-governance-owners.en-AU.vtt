@@ -1,101 +1,93 @@
 WEBVTT
 
 1
-00:00:00.600 --> 00:00:04.970
-AI needs governing like any other system, and someone has to be accountable.
+00:00:00.800 --> 00:00:03.290
+Adopting and overseeing AI systems.
 
 2
-00:00:05.220 --> 00:00:08.600
-This short video is for people who adopt and oversee AI.
+00:00:03.640 --> 00:00:06.430
+One short story for people who own an AI system.
 
 3
-00:00:09.550 --> 00:00:13.920
-Everything goes on the register, including AI built into other tools.
+00:00:07.230 --> 00:00:12.340
+Mei hears that a supplier has added an AI feature to a tool the team already uses.
 
 4
-00:00:14.170 --> 00:00:20.950
-If a supplier adds an AI feature to a tool we already use, it is added to the register and assessed before use.
+00:00:12.690 --> 00:00:16.990
+Everything goes on the register, including AI built into other tools.
 
 5
-00:00:21.200 --> 00:00:26.590
-The key question when assessing an AI system is what happens to a real person if it is wrong.
+00:00:17.340 --> 00:00:20.110
+It is added and assessed before anyone uses it.
 
 6
-00:00:26.840 --> 00:00:31.250
-Risk follows the consequence for people, not the sophistication of the system.
+00:00:20.460 --> 00:00:24.190
+The key question is what happens to a real person if it is wrong.
 
 7
-00:00:31.500 --> 00:00:33.860
-Name one owner for each AI system.
+00:00:24.990 --> 00:00:27.110
+Mei names one owner for the system.
 
 8
-00:00:34.110 --> 00:00:36.790
+00:00:27.460 --> 00:00:30.210
 Shared ownership means nobody is accountable.
 
 9
-00:00:37.740 --> 00:00:44.790
-Get in writing what happens to our data: whether it is used to train their models, where it is processed and how long it is kept.
+00:00:30.560 --> 00:00:38.150
+She asks the supplier, in writing, what happens to our data: whether it trains their models, where it is processed, and how long it is kept.
 
 10
-00:00:45.040 --> 00:00:50.780
-If a vendor says their model is highly accurate, ask how results look for people like those we serve.
+00:00:38.950 --> 00:00:41.540
+The vendor says the model is highly accurate.
 
 11
-00:00:51.030 --> 00:00:54.300
-A high average can hide poor results for particular groups.
+00:00:41.890 --> 00:00:46.240
+Mei asks how results look for people like the ones the organisation serves.
 
 12
-00:00:54.550 --> 00:00:56.890
-The supplier is responsible for the model.
+00:00:46.590 --> 00:00:49.910
+A high average can hide poor results for particular groups.
 
 13
-00:00:57.140 --> 00:01:03.110
-The organisation using it is responsible for how it is used and what is decided as a result.
+00:00:50.260 --> 00:00:52.280
+The supplier answers for the model.
 
 14
-00:01:03.360 --> 00:01:06.770
-Accountability cannot be passed to a supplier or a system.
+00:00:52.630 --> 00:00:54.610
+We answer for how it is used.
 
 15
-00:01:07.720 --> 00:01:10.970
-Define the intended use and its limits, and tell users.
+00:00:55.410 --> 00:00:59.070
+Mei defines the intended use and its limits, and tells users.
 
 16
-00:01:11.220 --> 00:01:16.590
+00:00:59.420 --> 00:01:04.790
 Real oversight means a reviewer who understands the result, can challenge it, and has time to.
 
 17
-00:01:16.840 --> 00:01:22.490
-Monitor the system after launch, because results can drift as data and circumstances change.
+00:01:05.140 --> 00:01:08.690
+And she keeps monitoring after launch, because results can drift.
 
 18
-00:01:22.740 --> 00:01:25.530
-A system that was good at launch can be poor later.
+00:01:09.490 --> 00:01:12.790
+Several users complain about the same strange behaviour.
 
 19
-00:01:26.480 --> 00:01:29.540
-Make raising concerns easy, and tell people how.
+00:01:13.140 --> 00:01:17.640
+Mei treats it as an incident, because patterns are how defects show themselves.
 
 20
-00:01:29.790 --> 00:01:34.690
-If several users complain about the same strange behaviour, treat it as an incident.
+00:01:17.990 --> 00:01:23.890
+She also makes raising concerns easy, and is open when AI contributes to a decision about someone.
 
 21
-00:01:34.940 --> 00:01:37.370
-Patterns are how defects show themselves.
+00:01:24.240 --> 00:01:26.690
+The person can ask for someone to look again.
 
 22
-00:01:37.620 --> 00:01:40.980
-Be open when AI contributes to a decision about someone.
-
-23
-00:01:41.230 --> 00:01:44.640
-The affected person should be able to ask for a person to look again.
-
-24
-00:01:45.590 --> 00:01:48.850
+00:01:27.490 --> 00:01:30.790
 Register it, name an owner, and keep a person in charge.
 
-25
-00:01:49.100 --> 00:01:50.840
+23
+00:01:31.140 --> 00:01:32.920
 Now take the short check.
