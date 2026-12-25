@@ -10947,7 +10947,7 @@ function showModal(opts) {
     if (_dirUsers) return Promise.resolve(_dirUsers);
     if (_dirLoading) return _dirLoading;
     _dirLoading = (Store.kind === 'demo' ? Promise.resolve(DEMO_DIRECTORY.slice()) : Store.kind === 'sharepoint' ? Graph.listTenantUsers() : Promise.resolve([]))
-      .then(function (u) { _dirUsers = (u || []).map(function (x) { return Object.assign({ displayName: x.name }, x); }); fillPeopleList(); return _dirUsers; })
+      .then(function (u) { _dirUsers = (u || []).map(function (x) { return Object.assign({ displayName: x.name }, x); }); fillPeopleList(); try { renderMyTraining(); renderMyAttestations(); } catch (e) { } return _dirUsers; })
       .catch(function (e) { warn(e); _dirUsers = []; return _dirUsers; });
     return _dirLoading;
   }
@@ -15257,8 +15257,8 @@ function showModal(opts) {
     var me = String(myUpn() || '').toLowerCase();
     if (!me) return '';
     var rows = [];
-    (S.training || []).forEach(function (t) { if (isMineUpn(t.upn) && t.status === 'Completed' && t.completed) rows.push({ date: t.completed, kind: 'Training passed', title: (t.courseTitle || t.courseId) + (t.score ? ' · ' + t.score : '') }); });
-    (S.attestations || []).forEach(function (a) { if (isMineUpn(a.upn) && a.status === 'Acknowledged' && a.acknowledged) rows.push({ date: a.acknowledged, kind: 'Policy acknowledged', title: String(a.docName || '').replace(/\.(html|docx|pdf)$/i, '') + (a.docVersion ? ' v' + a.docVersion : '') }); });
+    (S.training || []).forEach(function (t) { if (isMineRow(t) && t.status === 'Completed' && t.completed) rows.push({ date: t.completed, kind: 'Training passed', title: (t.courseTitle || t.courseId) + (t.score ? ' · ' + t.score : '') }); });
+    (S.attestations || []).forEach(function (a) { if (isMineRow(a) && a.status === 'Acknowledged' && a.acknowledged) rows.push({ date: a.acknowledged, kind: 'Policy acknowledged', title: String(a.docName || '').replace(/\.(html|docx|pdf)$/i, '') + (a.docVersion ? ' v' + a.docVersion : '') }); });
     if (!rows.length) return '';
     rows.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
     return '<div class="card" style="padding:6px 16px;margin-top:16px"><h3 class="my-group">Done <span class="src">' + rows.length + '</span></h3>' +
@@ -17421,6 +17421,7 @@ function showModal(opts) {
      Only this person's own addresses: addresses are unique in a tenant, so
      nobody else's record can match. */
   var MY_ADDRS = [];
+  var MY_ID = '';
   function myAddresses() {
     var out = [], seen = {};
     function add(x) { x = String(x || '').trim().toLowerCase(); if (x && !seen[x]) { seen[x] = 1; out.push(x); } }
@@ -17434,8 +17435,35 @@ function showModal(opts) {
     var u = String(x || '').trim().toLowerCase();
     return !!u && myAddresses().indexOf(u) > -1;
   }
+  /* My Microsoft account ID: from the sign-in token, or from /me. It is
+     unique to one person, so a record that carries it is mine whatever
+     name or alias I signed in with. */
+  function myObjectId() {
+    var acct = Graph.getAccount && Graph.getAccount();
+    var c = (acct && acct.idTokenClaims) || {};
+    return String(c.oid || acct && acct.localAccountId || MY_ID || '').trim().toLowerCase();
+  }
+  /* A training or policy row is mine when it carries my account ID, or
+     (rows written before the ID was kept) when its address is one of my
+     own addresses. Nothing looser than that. */
+  function isMineRow(r) {
+    if (!r) return false;
+    var id = String(r.userId || '').trim().toLowerCase();
+    var mine = myObjectId();
+    if (id && mine) return id === mine;
+    if (isMineUpn(r.upn)) return true;
+    /* An older row (no account ID kept): if the directory says that address
+       belongs to my account ID, it is mine. Same strictness, found another way. */
+    if (!id && mine && _dirUsers && r.upn) {
+      var want = String(r.upn).trim().toLowerCase();
+      for (var i = 0; i < _dirUsers.length; i++) {
+        if (String(_dirUsers[i].upn || '').trim().toLowerCase() === want) return String(_dirUsers[i].id || '').trim().toLowerCase() === mine;
+      }
+    }
+    return false;
+  }
   function myOutstandingAttestations() {
-    return window.CheckpointLib.outstandingAttestationsFor(S.attestations || [], myAddresses());
+    return window.CheckpointLib.outstandingAttestationsFor(S.attestations || [], myAddresses(), myObjectId());
   }
 
   function renderMyAttestations() {
@@ -17444,7 +17472,7 @@ function showModal(opts) {
     var mine = myOutstandingAttestations();
     var upn = myUpn();
     var done = (S.attestations || []).filter(function (r) {
-      return isMineUpn(r.upn) && r.status === 'Acknowledged';
+      return isMineRow(r) && r.status === 'Acknowledged';
     });
     if (!upn) {
       box.innerHTML = '<p style="font-size:var(--fs-2);color:var(--paper-faint);margin:0">Sign in to see the policies assigned to you.</p>';
@@ -17635,7 +17663,7 @@ function showModal(opts) {
   function myOutstandingTraining() {
     if (!myAddresses().length) return [];
     return (S.training || []).filter(function (t) {
-      return isMineUpn(t.upn) && t.status !== 'Completed' && t.status !== 'Exempt';
+      return isMineRow(t) && t.status !== 'Completed' && t.status !== 'Exempt';
     });
   }
 
@@ -17661,12 +17689,12 @@ function showModal(opts) {
     if (!upn) { box.innerHTML = '<p style="font-size:var(--fs-2);color:var(--paper-faint);margin:0">Sign in to see the training assigned to you.</p>'; return; }
     var mine = myOutstandingTraining();
     var done = (S.training || []).filter(function (t) {
-      return isMineUpn(t.upn) && t.status === 'Completed';
+      return isMineRow(t) && t.status === 'Completed';
     });
     if (!mine.length) {
       box.innerHTML = done.length
         ? '<p style="font-size:var(--fs-2);color:var(--pass);margin:0">' + icon('check') + ' Nothing outstanding — you have completed every course assigned to you (' + done.length + ' on record).</p>'
-        : '<p style="font-size:var(--fs-2);color:var(--paper-dim);margin:0">No courses have been assigned to you yet.</p>';
+        : '<p style="font-size:var(--fs-2);color:var(--paper-dim);margin:0">No courses have been assigned to you yet. We looked for courses assigned to ' + esc(upn) + '. If you expect one, ask whoever assigned it to check it was assigned to you under this sign-in name.</p>';
       return;
     }
     var today = window.CheckpointLib.todayStr();
@@ -17677,7 +17705,7 @@ function showModal(opts) {
         var overdue = t.due && t.due < today;
         return '<div class="d-kv" style="align-items:center;gap:12px;flex-wrap:wrap">' +
           '<span style="flex:1;min-width:220px;color:var(--paper)">' + esc(t.courseTitle) + (t.courseVersion ? ' <span class="src">v' + esc(t.courseVersion) + '</span>' : '') +
-            '<div class="src">' + (c ? c.duration + ' min read · ' : '') +
+            '<div class="src">' + (c ? c.duration + ' min read' + (courseVideo(c) ? ' · <span class="chip tr-vchip">▶ Video</span>' : '') + ' · ' : '') +
             (t.due ? (overdue ? '<span class="verify-stale">due ' + fmtDocDate(t.due) + ' ' + icon('flag') + ' overdue</span>' : 'due ' + fmtDocDate(t.due)) : 'no due date') +
             (t.attempts ? ' · ' + t.attempts + ' attempt' + (t.attempts === 1 ? '' : 's') + ' so far' : '') + '</div></span>' +
           (c ? '<button class="btn sm" data-action="App.openCourse" data-id="' + esc(t.courseId) + '">' + (t.attempts ? 'Resume' : 'Start course') + '</button>'
@@ -17701,7 +17729,7 @@ function showModal(opts) {
       return '<div class="card tr-course">' +
         '<div class="tr-course-art">' + trainingArt((c.modules[0] || {}).art, 56) + '</div>' +
         '<b class="tr-course-title">' + esc(c.title) + '</b>' +
-        '<div class="src">' + esc(c.audience) + ' · v' + esc(c.version) + '</div>' +
+        '<div class="src">' + esc(c.audience) + ' · v' + esc(c.version) + (courseVideo(c) ? ' · <span class="chip tr-vchip">▶ Video</span>' : '') + '</div>' +
         (recs.length ? '<div class="tr-mini-bar" title="' + completed + ' of ' + recs.length + ' completed"><span style="width:' + pct + '%"></span></div><div class="src">' + completed + ' of ' + recs.length + ' assigned have completed it</div>' : '<div class="src">Not assigned yet</div>') +
         '<div class="tr-formats">' +
           '<button class="tr-format" data-action="App.openCourse" data-id="' + esc(c.id) + '">' + trainingArt('laptop', 26) + '<b>Full</b><span>' + c.duration + ' min, ' + c.modules.length + ' lessons</span></button>' +
@@ -18063,7 +18091,7 @@ function showModal(opts) {
   }
   function courseMine(courseId) {
     return (S.training || []).find(function (t) {
-      return t.courseId === courseId && isMineUpn(t.upn) && t.status !== 'Completed' && t.status !== 'Exempt';
+      return t.courseId === courseId && isMineRow(t) && t.status !== 'Completed' && t.status !== 'Exempt';
     });
   }
   function courseDraw(c, st) {
@@ -18095,7 +18123,7 @@ function showModal(opts) {
     box.innerHTML =
       '<div class="tr-top"><button class="btn ghost sm" data-action="App.closeCourse">← Back to training</button></div>' +
       '<h1 class="tr-title">' + esc(c.title) + '</h1>' +
-      '<div class="tr-vframe" id="trVideoFrame">' +
+      '<div class="tr-vframe" id="trVideoFrame"><div class="tr-vstage">' +
         '<video id="trVideo" preload="metadata" playsinline controls controlsList="nofullscreen" aria-label="' + esc(c.title) + ' video">' +
           '<source src="' + esc(v.src) + '" type="video/mp4">' +
           (v.captions ? '<track kind="captions" srclang="en-AU" label="English" src="' + esc(v.captions) + '" default>' : '') +
@@ -18108,10 +18136,32 @@ function showModal(opts) {
         '<div class="tr-vcard" id="trVideoEnd" hidden><div class="tr-vlogo">' + C365 + '</div><div class="tr-vorg">Compliance365 staff training</div><div class="tr-vtitle">Now take the short check</div>' +
           prepared + '<button class="tr-vplay" data-action="App.courseVideoToCheck">Take the check</button></div>' +
       '</div>' +
+      '<div class="tr-vcap" id="trVideoCap" aria-hidden="true"></div>' +
+      '</div>' +
       '<div class="tr-nav"><span></span><div class="tr-vactions"><button class="btn ghost" data-action="App.courseReadInstead">Read it instead</button> ' +
         '<button class="btn" id="trVideoCheckBtn" data-action="App.courseVideoToCheck" hidden>Take the check</button></div></div>' +
       '<p class="tr-vnote">The narration is an AI voice. The written lessons say the same thing, for anyone who cannot play or hear the video.</p>';
     var vid = document.getElementById('trVideo');
+    /* Captions are drawn in a strip under the picture, not over it, so they
+       can never cover the words on a slide. The track stays loaded and
+       hidden (not removed), so the browser still knows it is there. */
+    var cap = document.getElementById('trVideoCap');
+    function holdCaptions() {
+      var tt = vid.textTracks && vid.textTracks[0];
+      if (!tt) return null;
+      if (tt.mode !== 'hidden') tt.mode = 'hidden';
+      return tt;
+    }
+    function showCaption() {
+      var tt = holdCaptions();
+      cap.textContent = tt ? window.CheckpointLib.captionText(tt.activeCues) : '';
+    }
+    holdCaptions();
+    vid.addEventListener('loadedmetadata', function () { var tt = holdCaptions(); if (tt) { tt.oncuechange = showCaption; } });
+    if (vid.textTracks) { vid.textTracks.addEventListener('addtrack', function () { var tt = holdCaptions(); if (tt) tt.oncuechange = showCaption; }); vid.textTracks.addEventListener('change', holdCaptions); }
+    vid.addEventListener('timeupdate', showCaption);
+    vid.addEventListener('seeked', showCaption);
+    vid.addEventListener('ended', function () { cap.textContent = ''; });
     vid.addEventListener('ended', function () {
       document.getElementById('trVideoEnd').hidden = false;
       document.getElementById('trVideoCheckBtn').hidden = false;
@@ -18314,7 +18364,7 @@ function showModal(opts) {
       return {
         id: 'TRN-' + String(seq + i).padStart(4, '0'), campaign: campaignId,
         courseId: course.id, courseTitle: course.title, courseVersion: course.version,
-        upn: u.upn, userName: u.name, assigned: today, due: due || '', completed: '',
+        upn: u.upn, userName: u.name, userId: u.id || '', assigned: today, due: due || '', completed: '',
         status: 'Assigned', score: '', attempts: 0, source: source || 'campaign', note: ''
       };
     });
@@ -18388,7 +18438,7 @@ function showModal(opts) {
       return {
         id: 'ATT-' + String(seq + i).padStart(4, '0'), campaign: campaignId,
         docName: doc.name, docVersion: doc.version || '', docUrl: doc.url || '',
-        upn: u.upn, userName: u.name, assigned: today, acknowledged: '', status: 'Assigned', note: opts.changeNote ? 'What changed: ' + opts.changeNote : ''
+        upn: u.upn, userName: u.name, userId: u.id || '', assigned: today, acknowledged: '', status: 'Assigned', note: opts.changeNote ? 'What changed: ' + opts.changeNote : ''
       };
     });
     say('Creating ' + rows.length + ' records…');
@@ -28710,7 +28760,7 @@ function showModal(opts) {
       var passed = correct >= st.passMark;
 
       var rec = (S.training || []).find(function (t) {
-        return t.courseId === st.id && isMineUpn(t.upn) &&
+        return t.courseId === st.id && isMineRow(t) &&
           t.status !== 'Completed' && t.status !== 'Exempt';
       });
       if (!rec) { st.recorded = 'unassigned'; renderCourseQuiz(); return; }
@@ -29348,7 +29398,7 @@ function showModal(opts) {
     acknowledgeAttestation: async function (refId) {
       var r = (S.attestations || []).find(function (x) { return x.id === refId; });
       if (!r) { toastError('That attestation record is no longer available — reload and try again.'); return; }
-      if (!isMineUpn(r.upn)) {
+      if (!isMineRow(r)) {
         toast('That policy is assigned to someone else — you can only acknowledge your own.');
         return;
       }

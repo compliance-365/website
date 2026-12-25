@@ -25,6 +25,10 @@ window.CHECKPOINT_CHANGELOG = [
       'Security questionnaires: a reused answer is flagged when it was approved while the evidence only said Partial or No, or before your document review interval.',
       'Security questionnaires: what you type is kept when you leave the page and come back, and after a reload, until you press Clear or close the tab. It is kept in your browser only, not in SharePoint. An approved answer is now locked, with a note that it is changed in the Answer library.',
       'Security questionnaires: the exported CSV can no longer run as a formula in Excel when a question starts with = + - or @.',
+      'Training videos: the captions now sit in a strip under the picture instead of over it, so they no longer cover the words on a slide.',
+      'Training videos: the second, greyed-out full screen button in the player bar is gone. The full screen button on the picture is the one to use.',
+      'My training and Policy attestation now find your own courses and policies even when you sign in under a different name from the one you were assigned under. When a course or policy is assigned, Checkpoint now keeps the person\'s Microsoft account ID with the record. Records assigned earlier are not changed; they are still matched on your own sign-in and email addresses, as before.',
+      'When nothing has been assigned to you, My training now says which sign-in name it checked.',
     ],
   },
   {

@@ -217,7 +217,9 @@ describe('training records: a client built on 1.281.1 opens in this build', { sk
     assert.deepEqual(wrote, [], 'opening Training wrote to SharePoint: ' + JSON.stringify(wrote).slice(0, 400));
     assert.deepEqual(deletes, []);
     assert.deepEqual(diffRows(before, rows(robot, 'Training')), [], 'every training field is unchanged');
-    assert.deepEqual(await readTraining(a), oldRead, 'this build reads every record exactly as 1.281.1 did');
+    /* 1.309.9 reads one new field, userId (the person's account ID, kept from now on); older rows have none, so it is empty. Nothing else differs. */
+    const nowReadClean = (await readTraining(a)).map((r) => { const c = Object.assign({}, r); assert.equal(c.userId, '', 'an older row has no account ID'); delete c.userId; return c; });
+    assert.deepEqual(nowReadClean, oldRead, 'this build reads every record exactly as 1.281.1 did');
     const ids = await catalogueIds(a);
     // An ISO 27001 client sees the original security course, the AI course it has always seen
     // (unchanged), the privacy course, and the five new security courses, and no AI/privacy framework one.
@@ -263,7 +265,7 @@ describe('training records: a client built on 1.281.1 opens in this build', { sk
     await back.open(b); await back.ready(b);
     await b.evaluate(() => { window.App.go('training'); });
     await b.waitForSelector('#courseCatalogue .tr-course');
-    assert.deepEqual(await readTraining(b), nowRead, '1.281.1 reads every record as this build left it');
+    assert.deepEqual(await readTraining(b), nowRead.map((r) => { const c = Object.assign({}, r); delete c.userId; return c; }), '1.281.1 (which does not read the account ID) reads every record as this build left it');
     assert.deepEqual(b._errors, []);
     await back.close();
   });

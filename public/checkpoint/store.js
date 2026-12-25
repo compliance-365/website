@@ -3081,6 +3081,8 @@ window.SpStore = (function () {
       { name: 'RefId', text: {} }, { name: 'Campaign', text: {} },
       { name: 'DocName', text: {} }, { name: 'DocVersion', text: {} }, { name: 'DocUrl', text: {} },
       { name: 'UserUpn', text: {} }, { name: 'UserName', text: {} },
+      /* The person's Microsoft account ID when assigned, so a later change of sign-in name or alias cannot lose their record. */
+      { name: 'UserId', text: {} },
       { name: 'AssignedDate', text: {} }, { name: 'AcknowledgedDate', text: {} },
       { name: 'Status', text: {} }, { name: 'Note', text: { allowMultipleLines: true } }
     ],
@@ -3109,6 +3111,8 @@ window.SpStore = (function () {
       { name: 'RefId', text: {} }, { name: 'Campaign', text: {} },
       { name: 'CourseId', text: {} }, { name: 'CourseTitle', text: {} }, { name: 'CourseVersion', text: {} },
       { name: 'UserUpn', text: {} }, { name: 'UserName', text: {} },
+      /* The person's Microsoft account ID when assigned (see Attestations). */
+      { name: 'UserId', text: {} },
       { name: 'AssignedDate', text: {} }, { name: 'DueDate', text: {} }, { name: 'CompletedDate', text: {} },
       { name: 'Status', text: {} }, { name: 'Score', text: {} }, { name: 'Attempts', number: {} },
       { name: 'Source', text: {} }, { name: 'Note', text: { allowMultipleLines: true } },
@@ -3588,7 +3592,9 @@ window.SpStore = (function () {
     /* Retirement: the disposal record (A.7.14). */
     Assets: ['Retirement', 'Scope'],
     /* Method and QuizLog: training formats and per-question effectiveness. */
-    Training: ['Method', 'QuizLog'],
+    Training: ['Method', 'QuizLog', 'UserId'],
+    /* UserId: the person's Microsoft account ID, written when assigned. */
+    Attestations: ['UserId'],
     /* ContainedDate: when the incident was first contained (A.5.26). */
     Incidents: ['ContainedDate', 'SupplierRef']
   };
@@ -4475,7 +4481,7 @@ window.SpStore = (function () {
           return {
             _sp: i.id, id: f.RefId, campaign: f.Campaign || '', courseId: f.CourseId || '',
             courseTitle: f.CourseTitle || '', courseVersion: f.CourseVersion || '',
-            upn: f.UserUpn || '', userName: f.UserName || '',
+            upn: f.UserUpn || '', userName: f.UserName || '', userId: f.UserId || '',
             assigned: f.AssignedDate || '', due: f.DueDate || '', completed: f.CompletedDate || '',
             status: f.Status || 'Assigned', score: f.Score || '', attempts: f.Attempts || 0,
             source: f.Source || 'campaign', note: f.Note || '', method: f.Method || '', quizLog: f.QuizLog || ''
@@ -4486,7 +4492,7 @@ window.SpStore = (function () {
           return {
             _sp: i.id, id: f.RefId, campaign: f.Campaign || '', docName: f.DocName || '',
             docVersion: f.DocVersion || '', docUrl: f.DocUrl || '',
-            upn: f.UserUpn || '', userName: f.UserName || '',
+            upn: f.UserUpn || '', userName: f.UserName || '', userId: f.UserId || '',
             assigned: f.AssignedDate || '', acknowledged: f.AcknowledgedDate || '',
             status: f.Status || 'Assigned', note: f.Note || ''
           };
@@ -5002,7 +5008,7 @@ window.SpStore = (function () {
         a._sp = await addItem('Attestations', {
           Title: a.id, RefId: a.id, Campaign: a.campaign, DocName: a.docName,
           DocVersion: a.docVersion || '', DocUrl: a.docUrl || '',
-          UserUpn: a.upn, UserName: a.userName || '',
+          UserUpn: a.upn, UserName: a.userName || '', UserId: a.userId || '',
           AssignedDate: a.assigned, AcknowledgedDate: a.acknowledged || '',
           Status: a.status || 'Assigned', Note: a.note || ''
         });
@@ -5022,7 +5028,7 @@ window.SpStore = (function () {
         t._sp = await addItem('Training', {
           Title: t.id, RefId: t.id, Campaign: t.campaign,
           CourseId: t.courseId, CourseTitle: t.courseTitle, CourseVersion: t.courseVersion,
-          UserUpn: t.upn, UserName: t.userName || '',
+          UserUpn: t.upn, UserName: t.userName || '', UserId: t.userId || '',
           AssignedDate: t.assigned, DueDate: t.due || '', CompletedDate: t.completed || '',
           Status: t.status || 'Assigned', Score: t.score || '', Attempts: t.attempts || 0,
           Source: t.source || 'campaign', Note: t.note || ''

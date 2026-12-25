@@ -928,11 +928,14 @@
      match the casing stored when the campaign was created, which would
      otherwise silently show an employee an empty list while the
      practitioner's chase list still names them. */
-  function outstandingAttestationsFor(rows, upn) {
+  function outstandingAttestationsFor(rows, upn, myId) {
+    var mine = String(myId || '').trim().toLowerCase();
     var want = (Array.isArray(upn) ? upn : [upn]).map(function (x) { return String(x || '').trim().toLowerCase(); }).filter(Boolean);
-    if (!want.length) return [];
+    if (!want.length && !mine) return [];
     return (rows || []).filter(function (r) {
-      return want.indexOf(String(r.upn || '').toLowerCase()) > -1 && r.status !== 'Acknowledged' && r.status !== 'Exempt';
+      var rid = String(r.userId || '').trim().toLowerCase();
+      var isMine = rid && mine ? rid === mine : want.indexOf(String(r.upn || '').trim().toLowerCase()) > -1;
+      return isMine && r.status !== 'Acknowledged' && r.status !== 'Exempt';
     });
   }
 
@@ -14015,6 +14018,18 @@
     (me.proxyAddresses || []).forEach(function (a) { if (/^smtp:/i.test(a)) add(a); });
     return out;
   }
+  /* The words of the caption cues showing now, as plain text for the
+     caption strip under a training video. Cues come from the browser's
+     video track (each has .text). The strip is filled with textContent, so
+     nothing is ever read as markup; angle brackets are simply left out. */
+  function captionText(cues) {
+    var out = [];
+    for (var i = 0; cues && i < cues.length; i++) {
+      var t = String((cues[i] && cues[i].text) || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
+      if (t) out.push(t);
+    }
+    return out.join(' ');
+  }
   function dueDateAu(value) {
     var s = normaliseDateInput(value);
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
@@ -21353,6 +21368,7 @@
     assignmentLink: assignmentLink,
     ownAddressesFromProfile: ownAddressesFromProfile,
     dueDateAu: dueDateAu,
+    captionText: captionText,
     MONITOR_SETUP_ROLES: MONITOR_SETUP_ROLES, MONITOR_REGIONS: MONITOR_REGIONS, monitorAppName: monitorAppName, monitorAppNameOk: monitorAppNameOk, monitorPackageUrl: monitorPackageUrl, monitorDeployParameters: monitorDeployParameters, monitorRolesToAssign: monitorRolesToAssign,
     emailSpfResult: emailSpfResult, emailDmarcResult: emailDmarcResult, emailDkimResult: emailDkimResult, outsideViewDomains: outsideViewDomains, lookalikeDomains: lookalikeDomains, outsideLookalikeResult: outsideLookalikeResult, outsideSubdomainNames: outsideSubdomainNames, outsideSubdomainResult: outsideSubdomainResult, outsideWebsiteResult: outsideWebsiteResult, outsideEmailFindings: outsideEmailFindings, outsideViewFindings: outsideViewFindings, outsideDanglingResult: outsideDanglingResult, outsideTakeoverProne: outsideTakeoverProne, outsideNsgExposure: outsideNsgExposure, outsideAzureDigest: outsideAzureDigest, outsideAzureFindings: outsideAzureFindings, outsideAzureNotConnected: outsideAzureNotConnected, outsideViewSummary: outsideViewSummary, outsideViewActionDraft: outsideViewActionDraft, OUTSIDE_VIEW_AREAS: OUTSIDE_VIEW_AREAS, OUTSIDE_VIEW_MAX_DOMAINS: OUTSIDE_VIEW_MAX_DOMAINS, appCredentialResult: appCredentialResult,
     passwordExpiryResult: passwordExpiryResult, azureDefenderResult: azureDefenderResult, ssprRegistrationResult: ssprRegistrationResult, breakGlassResult: breakGlassResult,
