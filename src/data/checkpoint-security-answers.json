@@ -94,7 +94,7 @@
         },
         {
           "q": "What data leaves our tenant?",
-          "a": "Your compliance records never leave your Microsoft 365. Checkpoint sends us only a licence check and technical health reports, listed in the table above. A technical error report can occasionally name or quote a fragment of a record in its message. If you invite us in to help, we keep only scores, counts and key dates; the previous answer lists them."
+          "a": "Your compliance records never leave your Microsoft 365, unless you choose to connect another service such as Teams, Slack or your own AI. Checkpoint sends us only a licence check and technical health reports, listed in the table above. A technical error report can occasionally name or quote a fragment of a record in its message. If you invite us in to help, we keep only scores, counts and key dates; the previous answer lists them."
         },
         {
           "q": "Who owns the data?",
