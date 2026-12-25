@@ -23,7 +23,7 @@ describe('incidentInsights', () => {
   test('one open serious incident is the one to look at first', () => {
     const r = Lib.incidentInsights([inc({ severity: 'High' })], [], TODAY);
     assert.equal(r.items[0].zone, 'focus');
-    assert.match(r.line, /^1 incident in the last 12 months\. 1 still open, 1 to look at first/);
+    assert.match(r.line, /^1 incident\. 1 still open, 1 to look at first/);
   });
   test('open for longer than the 30 days the audit check uses is a focus item even if Low', () => {
     const r = Lib.incidentInsights([inc({ severity: 'Low', detected: day(-31) })], [], TODAY);
@@ -52,7 +52,7 @@ describe('incidentInsights', () => {
   });
   test('wording: both closed ones', () => {
     const two = [1, 2].map((n) => inc({ id: 'INC-000' + n, status: 'Closed', detected: day(-10), closedDate: day(-5), containmentActions: 'c', rootCause: 'r', lessonsLearned: 'l', riskRefs: ['R'] }));
-    assert.match(Lib.incidentInsights(two, [], TODAY).line, /Both closed ones have a root cause and lessons recorded/);
+    assert.match(Lib.incidentInsights(two, [], TODAY).line, /Both closed ones are fully written up/);
   });
   test('privacy checks apply only to privacy breaches, with the deadline in days', () => {
     const r = Lib.incidentInsights([inc({ id: 'INC-0001', isPrivacyBreach: true, assessmentDueDate: day(-3) }), inc({ id: 'INC-0002', isPrivacyBreach: true, assessmentDueDate: day(5) }), inc({ id: 'INC-0003' })], [], TODAY);
@@ -87,6 +87,16 @@ describe('incidentInsights', () => {
     assert.equal(by['INC-0001'].daysToContain, null); assert.equal(by['INC-0003'].daysToContain, 2);
     assert.equal(by['INC-0003'].checks.contained.state, 'ok');
   });
+  test('the only incident being "Not an incident" gives a quiet, true message', () => {
+    const r = Lib.incidentInsights([inc({ id: 'INC-0001', status: 'Not an incident' })], [], TODAY);
+    assert.equal(r.items.length, 0); assert.equal(r.ruledOut, 1);
+    assert.equal(r.line, 'No incidents recorded. 1 event was assessed and ruled out.');
+    assert.doesNotMatch(r.line, /near misses/);
+  });
+  test('a Contained status counts as contained even with no date or notes', () => {
+    const r = Lib.incidentInsights([inc({ status: 'Contained' })], [], TODAY);
+    assert.equal(r.items[0].checks.contained.state, 'ok');
+  });
   test('does not change the records it reads', () => {
     const data = [inc({ isPrivacyBreach: true, assessmentDueDate: day(-1) })];
     const before = JSON.stringify(data);
@@ -112,7 +122,7 @@ describe('aiSystemInsights', () => {
   test('one fully assessed system is fully assured', () => {
     const r = Lib.aiSystemInsights([full], TODAY);
     assert.equal(r.items[0].pct, 100); assert.equal(r.items[0].next, ''); assert.equal(r.next.length, 0);
-    assert.match(r.line, /^1 AI system recorded\. 1 has a completed impact assessment\. Nothing needs doing now\./);
+    assert.match(r.line, /^1 AI system\. 1 fully assessed\. Nothing needs doing now\./);
   });
   test('a high-tier system with no assessment is the focus, a minimal one is not', () => {
     const hi = { id: 'AI-002', name: 'Triage', riskTier: 'High', impactAssessmentStatus: 'Not started' };
@@ -216,6 +226,20 @@ describe('through the live store and in the browser', () => {
     await robot.close();
   });
 
+  test('a tenant whose only incident is "Not an incident" is not shown as having an incident', { skip: skipReason || false }, async () => {
+    const rec = { id: 'INC-0001', title: 'Odd sign-in alert', category: 'Security', severity: 'Low', detected: day(-3), occurred: day(-3), status: 'Not an incident', closedDate: day(-2), description: 'Checked, a staff member travelling.', containmentActions: '', rootCause: '', lessonsLearned: '', actionRefs: [], riskRefs: [] };
+    const { robot, p } = await freshWindow(async (pg) => { await pg.evaluate(async (r) => { await window.SpStore.addIncident(r); }, rec); });
+    const w0 = robot.T.writes.length;
+    await view(p, 'incidents', '#incidentPicture');
+    const out = await p.evaluate(() => ({ pic: document.getElementById('incidentPicture').textContent, svgs: document.querySelectorAll('#incidentPicture svg').length, kpi: document.getElementById('incidentKpiRow').textContent }));
+    assert.equal(out.svgs, 0);
+    assert.match(out.pic, /No incidents recorded\. 1 event was assessed and ruled out\./);
+    assert.doesNotMatch(out.pic, /near misses/);
+    assert.match(out.kpi, /1 event assessed, not an incident/);
+    assert.equal(robot.T.writes.length, w0); assert.deepEqual(p._errs, []);
+    await robot.close();
+  });
+
   test('on a seeded SharePoint tenant the incident picture draws from the saved records and writes nothing', { skip: skipReason || false }, async () => {
     const { robot, p } = await freshWindow(seedFromDemo);
     const writesBefore = robot.T.writes.length;
@@ -236,7 +260,7 @@ describe('through the live store and in the browser', () => {
     let writesBefore = robot.T.writes.length;
     await view(p, 'aisystems', '#aiPicture .vm-svg');
     let ai = await p.evaluate(() => ({ dots: document.querySelectorAll('#aiPicture .vm-dot').length, rows: document.querySelectorAll('#aiPicture .vm-table tbody tr').length, text: document.getElementById('aiPicture').textContent }));
-    assert.equal(ai.dots, 1); assert.equal(ai.rows, 1); assert.match(ai.text, /1 AI system recorded/);
+    assert.equal(ai.dots, 1); assert.equal(ai.rows, 1); assert.match(ai.text, /^1 AI system\./);
     assert.equal(robot.T.writes.length, writesBefore);
     await robot.close();
     const tiers = ['Minimal', 'Limited', 'High', 'Prohibited'], sts = ['Not started', 'In progress', 'Completed'];

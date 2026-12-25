@@ -1105,7 +1105,7 @@ function showModal(opts) {
     /* bulk equivalents of the per-row actions above — same writes, same
        gating, so a Viewer can't reach them either */
     'editTrainingProfile', 'recordToolboxTalk', 'assignRefresher',
-    'recordIsmDetermination', 'setAiAdditionalControls', 'setupSecurityReview', 'sendNextSecReviewInvite', 'markSecReviewBooked', 'srSuggestOutcome', 'srPasteRecap', 'prepareSecurityReview', 'sendSecurityReview', 'recordSecurityReview', 'srRiskDecision', 'treatSupplierGaps', 'linkIncidentRisk', 'saveSecurityReviewMinutes', 'sendSecurityReviewMinutes', 'srMoveItem', 'srSkipItem', 'srRestoreItems', 'srAddItem', 'srAddDecision', 'srEscalate', 'fileSecYear', 'setMyNotifyPref', 'securityReviewWalkthrough', 'planRiskAudits', 'acceptVendorRenewal', 'sendChairSummary', 'sendPolicyForAck', 'fileWhoDoes', 'assessThreat', 'fileThreatIntel', 'agreeRiskAppetite', 'setStage1Target', 'replanFromToday', 'topMgmtInterview', 'markClauseImplemented', 'backupNow', 'setBackupEnabled', 'setAckChase', 'setPremises', 'applyExclusionSuggestion', 'dismissExclusionSuggestion', 'retireAsset', 'keepAsset', 'restoreAsset', 'handOver', 'registerReviewKeep', 'registerReviewChange', 'registerReviewRetire', 'checkEvidence', 'runMockAudit', 'requestApproval', 'approveRequested', 'addAuditRequest', 'answerAuditRequest', 'closeAuditRequest', 'draftNdbNotice', 'requestReview', 'reviewRequested', 'recordDocReview', 'setDocReviewLevel', 'toggleRiskAcceptSecond', 'requestRiskAcceptance', 'acceptRequestedRisk', 'setActionField', 'applyTicketSync', 'linkTicket', 'matchOwners', 'reviewNoChange', 'discoverVendors', 'addDiscoveredVendor', 'dismissVendorCandidate', 'vendorTierChanged', 'approveAllProposed', 'approveCriticalProposed', 'dismissGroup', 'groupExistingRisks', 'dismissAllProposed', 'confirmAllSuggestions', 'dismissAllSuggestions',
+    'recordIsmDetermination', 'setAiAdditionalControls', 'setupSecurityReview', 'sendNextSecReviewInvite', 'markSecReviewBooked', 'srSuggestOutcome', 'srPasteRecap', 'prepareSecurityReview', 'sendSecurityReview', 'recordSecurityReview', 'srRiskDecision', 'treatSupplierGaps', 'linkIncidentRisk', 'saveSecurityReviewMinutes', 'sendSecurityReviewMinutes', 'srMoveItem', 'srSkipItem', 'srRestoreItems', 'srAddItem', 'srAddDecision', 'srEscalate', 'fileSecYear', 'setMyNotifyPref', 'securityReviewWalkthrough', 'planRiskAudits', 'acceptVendorRenewal', 'sendChairSummary', 'sendPolicyForAck', 'fileWhoDoes', 'assessThreat', 'fileThreatIntel', 'assessThreatBatch', 'agreeRiskAppetite', 'setStage1Target', 'replanFromToday', 'topMgmtInterview', 'markClauseImplemented', 'backupNow', 'setBackupEnabled', 'setAckChase', 'setPremises', 'applyExclusionSuggestion', 'dismissExclusionSuggestion', 'retireAsset', 'keepAsset', 'restoreAsset', 'handOver', 'registerReviewKeep', 'registerReviewChange', 'registerReviewRetire', 'checkEvidence', 'runMockAudit', 'requestApproval', 'approveRequested', 'addAuditRequest', 'answerAuditRequest', 'closeAuditRequest', 'draftNdbNotice', 'requestReview', 'reviewRequested', 'recordDocReview', 'setDocReviewLevel', 'toggleRiskAcceptSecond', 'requestRiskAcceptance', 'acceptRequestedRisk', 'setActionField', 'applyTicketSync', 'linkTicket', 'matchOwners', 'reviewNoChange', 'discoverVendors', 'addDiscoveredVendor', 'dismissVendorCandidate', 'vendorTierChanged', 'approveAllProposed', 'approveCriticalProposed', 'dismissGroup', 'groupExistingRisks', 'dismissAllProposed', 'confirmAllSuggestions', 'dismissAllSuggestions',
     'reset', 'rerunSetup',
     'setReportClassification', 'setDocGuidanceNotes', 'uploadClientLogo', 'clearClientLogo',
     'aiSaveConfig', 'addManualRisk',
@@ -12555,7 +12555,7 @@ function showModal(opts) {
   var VM_MARK = { ok: '✓', due: '!', gap: '✕', na: '–' };
   function vmChecksKey() {
     var key = function (cls, label) { return '<span><i class="vm-c vm-c-' + cls + '">' + VM_MARK[cls] + '</i>' + label + '</span>'; };
-    return '<div class="vm-legend">' + key('ok', 'Met') + key('due', 'In progress or needs attention') + key('gap', 'Gap') + key('na', 'Does not apply yet') + '</div>';
+    return '<div class="vm-legend">' + key('ok', 'Met') + key('due', 'In progress') + key('gap', 'Gap') + key('na', 'Not yet') + '</div>';
   }
   function vmCell(k, c) {
     return '<td><span class="vm-c vm-c-' + c.state + '" data-tip="' + esc(k.label + ' (' + k.clause + '): ' + c.note) + '" title="' + esc(c.note) + '">' + VM_MARK[c.state] + '</span></td>';
@@ -12628,18 +12628,18 @@ function showModal(opts) {
       return { id: it.id, name: it.id, sub: it.title, zone: it.zone, time: it.isOpen ? 'Open ' + (it.ageDays == null ? '?' : it.ageDays) + ' days' : it.daysToClose != null ? 'Closed in ' + it.daysToClose + ' days' : 'Closed',
         marks: checks.map(function (k) { return { k: k, c: it.checks[k.key] }; }) };
     }), 'App.openIncident');
-    var caption = span < 365 ? '<p class="src im-cap">Showing the last ' + spanLabel + ', which covers ' + (r.windowItems.length === 1 ? 'the incident' : r.windowItems.length === 2 ? 'both incidents' : 'all ' + r.windowItems.length + ' incidents') + ' in the last 12 months.</p>' : '';
+    var caption = span < 365 ? '<p class="src im-cap">Showing the last ' + spanLabel + '.</p>' : '';
     var facts = [];
     if (r.categories.length) facts.push('<div class="im-chips" aria-label="Incidents by category">' + r.categories.map(function (c) { return '<span class="im-chip"><b>' + c.count + '</b> ' + esc(c.name) + '</span>'; }).join('') + '</div>');
     var notes = [];
-    if (r.repeat) notes.push(r.repeat.count + ' of ' + r.windowItems.length + ' were ' + esc(r.repeat.name) + ' incidents. Worth asking whether the same cause is behind them.');
+    if (r.repeat) notes.push(r.repeat.count + ' of ' + r.windowItems.length + ' were ' + esc(r.repeat.name) + ' incidents. Worth asking if one cause is behind them.');
     if (r.median !== null) notes.push('Closed incidents took a median of ' + r.median + ' days from detection to close.');
     else if (r.closedTimes.length) {
       var ct = r.closedTimes, same = ct.every(function (d) { return d === ct[0]; });
       var dayWord = function (d) { return d + (d === 1 ? ' day' : ' days'); };
-      notes.push((ct.length === 1 ? 'The closed one took ' + dayWord(ct[0]) + ' to close.' : same ? 'Each of the ' + ct.length + ' closed took ' + dayWord(ct[0]) + ' to close.' : 'The closed ones took ' + ct.slice(0, -1).join(', ') + ' and ' + dayWord(ct[ct.length - 1]) + ' to close.') + ' A typical time is shown once three have closed.');
+      notes.push((ct.length === 1 ? 'The closed one took ' + dayWord(ct[0]) + ' to close.' : same ? 'Each of the ' + ct.length + ' closed took ' + dayWord(ct[0]) + ' to close.' : 'The closed ones took ' + ct.slice(0, -1).join(', ') + ' and ' + dayWord(ct[ct.length - 1]) + ' to close.'));
     }
-    if (r.windowItems.length < 5) notes.push('Too few incidents to show a trend, so this shows counts only.');
+    if (r.windowItems.length < 5) notes.push('Too few incidents to show a trend.');
     var priv = r.privacy.filter(function (i) { return i.privacyState === 'overdue' || i.privacyState === 'due' || i.privacyState === 'open' || i.privacyState === 'none'; });
     var privHtml = !priv.length ? '' : '<h4 class="vm-sub">Privacy breach assessments</h4><ol class="cr-list vt-list">' + priv.map(function (i) {
       var late = i.privacyState === 'overdue', soon = i.privacyState === 'due';
@@ -12710,7 +12710,7 @@ function showModal(opts) {
     }).join('') + '</ol>';
     return '<p class="vm-line">' + esc(r.line) + '</p>' +
       '<div class="vm-wrap"><div>' + svg + '<div class="vm-legend">' + zkey('focus') + zkey('check') + zkey('assured') + '</div></div>' +
-      '<div>' + grid + cardsAi + vmChecksKey() + '<p class="src im-score">Assurance is the share of the six checks met, counting “in progress” as half. It is held at 50% until the impact assessment is completed, and at 25% if it has not been started, because the other checks rest on it.</p>' + nextHtml + '</div></div>';
+      '<div>' + grid + cardsAi + vmChecksKey() + '<p class="src im-score">Assurance counts the checks met. It stays at 50% or below until the impact assessment is completed.</p>' + nextHtml + '</div></div>';
   }
   function renderAiPicture() {
     var el = document.getElementById('aiPicture');
@@ -18465,8 +18465,10 @@ function showModal(opts) {
   function renderIncidentsDashboard() {
     var el = document.getElementById('incidentKpiRow');
     if (!el) return;
-    var incidents = S.incidents || [];
-    var open = incidents.filter(function (n) { return n.status !== 'Closed'; });
+    var allRows = S.incidents || [];
+    var ruledOut = allRows.filter(function (n) { return n.status === 'Not an incident'; }).length;
+    var incidents = allRows.filter(function (n) { return n.status !== 'Not an incident'; });
+    var open = incidents.filter(function (n) { return !window.CheckpointLib.incidentIsFinished(n); });
     var severe = open.filter(function (n) { return n.severity === 'Critical' || n.severity === 'High'; });
     /* Outstanding privacy assessment — the same definition
        incidentAssessmentChip() paints per row, so the tile and the
@@ -18474,7 +18476,7 @@ function showModal(opts) {
     var assessPending = incidents.filter(function (n) { return n.assessmentDueDate && !n.assessmentComplete; });
     el.innerHTML =
       kpiTile({ value: incidents.length, label: 'Incidents logged',
-        sub: incidents.length ? 'ISO 27001 A.5.24–A.5.28' : 'nothing logged yet' }) +
+        sub: incidents.length ? 'ISO 27001 A.5.24–A.5.28' : ruledOut ? (ruledOut === 1 ? '1 event assessed, not an incident' : ruledOut + ' events assessed, not incidents') : 'nothing logged yet' }) +
       kpiTile({ value: open.length, label: 'Still open', tone: 'warn',
         meter: { value: open.length, max: incidents.length },
         sub: open.length ? 'not yet closed out' : 'every incident closed' }) +
@@ -19578,7 +19580,7 @@ function showModal(opts) {
     wrap.innerHTML = incidents.slice().reverse().map(function (n) {
       return '<tr><td class="id-t">' + n.id + '</td><td style="color:var(--paper)">' + esc(n.title) + '</td><td>' + esc(n.category) + '</td>' +
         '<td>' + esc(n.severity) + '</td><td>' + fmtDate(n.detected) + '</td>' +
-        '<td><span class="chip ' + (n.status === 'Closed' ? 'st-Implemented' : 'st-Notstarted') + '">' + esc(n.status) + '</span></td>' +
+        '<td><span class="chip ' + (window.CheckpointLib.incidentIsFinished(n) ? 'st-Implemented' : 'st-Notstarted') + '">' + esc(n.status) + '</span></td>' +
         '<td>' + incidentAssessmentChip(n) + '</td>' +
         '<td><button class="btn ghost sm" data-action="App.openIncident" data-id="' + n.id + '">View</button></td></tr>';
     }).join('');
@@ -20456,6 +20458,7 @@ function showModal(opts) {
     try { var o = JSON.parse((S.settings && S.settings.threatIntelTriage) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
   }
   var _tiFilter = 'all';
+  var _tiSel = {}; /* advisories ticked for a batch assessment (this visit only; nothing is stored until a person confirms) */
   function renderThreatIntelItems(el, rawItems, industryId, stackTags, updatedAt, isSample) {
     var L = window.CheckpointLib, today = window.CheckpointLib.todayStr();
     var ranked = L.rankThreatIntelItems(rawItems, { industryId: industryId, stackTags: stackTags });
@@ -20481,6 +20484,10 @@ function showModal(opts) {
       }).join('') + '</div>' +
       '<div class="ti-src">' + (isSample ? '<span class="chip st-Intreatment">Sample data, demo mode</span>' : 'Source: CISA Known Exploited Vulnerabilities' + (updatedAt ? ' · updated ' + esc(fmtDateY(String(updatedAt).slice(0, 10))) : '')) +
       (READONLY ? '' : ' <button class="btn ghost sm" data-action="App.fileThreatIntel">File as A.5.7 evidence</button>') + '</div></div>' +
+      (READONLY || !shown.some(function (x) { return !x.assessment; }) ? '' :
+        '<div class="ti-batch src" style="margin:0 0 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">Not relevant to what you run? Tick several advisories, then assess them together with a reason. ' +
+        '<button class="btn ghost sm" data-action="App.threatSelectShown">Tick all shown</button>' +
+        (Object.keys(_tiSel).length ? ' <button class="btn sm" data-action="App.assessThreatBatch">Assess ' + Object.keys(_tiSel).length + ' selected</button> <button class="btn ghost sm" data-action="App.threatSelectClear">Clear</button>' : '') + '</div>') +
       (summary && summary.message ? '<p class="src" style="margin:0 0 10px">' + esc(summary.message) + '</p>' : '');
     var rows = shown.map(function (it) {
       var a = it.assessment;
@@ -20490,8 +20497,9 @@ function showModal(opts) {
         : '<span class="chip ti-st-awaiting">Awaiting assessment</span>';
       var btn = READONLY ? '' : '<button class="btn ' + (a ? 'ghost ' : '') + 'sm" data-action="App.assessThreat" data-id="' + esc(it.cveId) + '">' + (a ? 'Change' : 'Assess') + '</button>';
       var cve = it.url && isSafeUrl(it.url) ? '<a href="' + esc(it.url) + '" target="_blank" rel="noopener" style="color:var(--gold-light)">' + esc(it.cveId) + ' \u2197</a>' : esc(it.cveId);
+      var tick = (!a && !READONLY) ? '<label class="ti-tick" style="display:block;margin-bottom:6px"><input type="checkbox" data-change-action="App.toggleThreatSel" data-id="' + esc(it.cveId) + '"' + (_tiSel[it.cveId] ? ' checked' : '') + ' aria-label="Select ' + esc(it.cveId) + ' for batch assessment"></label>' : '';
       return '<div class="card ti-row ti-' + it.priority + (a ? ' ti-done' : '') + '">' +
-        '<div class="ti-pri"><span class="chip ' + (it.priority === 'Critical' ? 'sev-Critical' : it.priority === 'High' ? 'sev-High' : '') + '">' + esc(it.priority) + '</span></div>' +
+        '<div class="ti-pri">' + tick + '<span class="chip ' + (it.priority === 'Critical' ? 'sev-Critical' : it.priority === 'High' ? 'sev-High' : '') + '">' + esc(it.priority) + '</span></div>' +
         '<div class="ti-main"><b>' + esc(it.vendor) + ' — ' + esc(it.product) + '</b>' +
           (it.relevant ? ' <span class="chip st-Implemented">Relevant to you</span>' : '') + (it.knownRansomwareUse ? ' <span class="chip sev-Critical">Known ransomware use</span>' : '') +
           '<p>' + esc(it.name) + (it.description ? ': ' + esc(it.description) : '') + '</p>' +
@@ -28790,6 +28798,72 @@ function showModal(opts) {
       toast('Risk appetite agreed: <b>' + esc(v.level) + '</b>');
       renderDash(); renderFrameworksAdmin(); if (document.getElementById('v-build') && document.getElementById('v-build').classList.contains('on')) renderBuild();
     },
+    toggleThreatSel: function (id) {
+      if (!id) return;
+      if (_tiSel[id]) delete _tiSel[id]; else _tiSel[id] = true;
+      var el = document.getElementById('tiListWrap');
+      if (el && window._tiItems) renderThreatIntelItems(el, window._tiItems, orgProfileValue('orgIndustry'), currentStackTags(), (window._tiMeta || {}).updatedAt, (window._tiMeta || {}).isSample);
+    },
+    threatSelectShown: function () {
+      var L = window.CheckpointLib, view = L.threatIntelTriage(window._tiItems || [], threatTriage(), L.todayStr());
+      var shown = L.threatIntelFilter(view.items, _tiFilter).filter(function (x) { return !x.assessment; }).slice(0, L.THREAT_BATCH_MAX);
+      _tiSel = {}; shown.forEach(function (x) { _tiSel[x.cveId] = true; });
+      App.toggleThreatSelRefresh();
+    },
+    threatSelectClear: function () { _tiSel = {}; App.toggleThreatSelRefresh(); },
+    toggleThreatSelRefresh: function () {
+      var el = document.getElementById('tiListWrap');
+      if (el && window._tiItems) renderThreatIntelItems(el, window._tiItems, orgProfileValue('orgIndustry'), currentStackTags(), (window._tiMeta || {}).updatedAt, (window._tiMeta || {}).isSample);
+    },
+    /* Several advisories that do not apply, in one decision: the person chooses
+       the outcome and writes the reason, which is kept on each advisory and
+       logged once per advisory. "Affects us" is never offered here. */
+    assessThreatBatch: async function () {
+      var L = window.CheckpointLib, today = L.todayStr();
+      var ids = Object.keys(_tiSel);
+      var items = window._tiItems || [];
+      var chosen = ids.map(function (id) { return items.find(function (x) { return x.cveId === id; }); }).filter(Boolean);
+      if (!chosen.length) { toast('Tick the advisories first'); return; }
+      var v = await showModal({
+        title: 'Assess ' + chosen.length + ' advisories together',
+        message: 'This is for advisories that do not apply to you. Anything that affects you is assessed one at a time, so it gets its own action. Your reason is saved on each advisory and each decision is logged.',
+        table: { caption: 'Advisories in this batch', header: ['Advisory', 'Product', 'Fix-by'], rows: chosen.map(function (x) { return [x.cveId, x.vendor + ' — ' + x.product, x.dueDate || '']; }), wrap: true },
+        fields: [
+          { id: 'outcome', label: 'Outcome for all of them', type: 'select', value: 'na', options: [{ value: 'na', label: 'No: we do not run these' }, { value: 'patched', label: 'We run them, and they are already patched or mitigated' }] },
+          { id: 'reason', label: 'What did you check? (kept on each advisory)', type: 'textarea', value: '', placeholder: 'e.g. Checked the asset register and the Microsoft 365 admin centre: we have no Mitel or Acronis products' },
+          { id: 'confirm', label: 'I checked each advisory above against what we run', type: 'checkbox', value: false }
+        ],
+        confirmText: 'Record for ' + chosen.length,
+        validate: function (x) {
+          if (!x.confirm) return 'Tick the box to confirm you checked each one.';
+          var plan = L.threatBatchPlan(items, ids, x.outcome, x.reason, threatTriage(), myDisplayName(), today);
+          return plan.ok ? null : plan.error;
+        }
+      });
+      if (!v) return;
+      var plan = L.threatBatchPlan(items, ids, v.outcome, v.reason, threatTriage(), myDisplayName() || 'Unknown', today);
+      if (!plan.ok) { toast(esc(plan.error)); return; }
+      busy(true);
+      try {
+        var all = threatTriage();
+        Object.keys(plan.records).forEach(function (id) { all[id] = plan.records[id]; });
+        var keys = Object.keys(all);
+        if (keys.length > 300) keys.sort(function (x, y) { return String(all[x].date).localeCompare(String(all[y].date)); }).slice(0, keys.length - 300).forEach(function (k) { delete all[k]; });
+        var json = JSON.stringify(all);
+        var prevJson = S.settings.threatIntelTriage;
+        /* Not set on S.settings first: the store takes the value from the call, and needs the old one to tell what another window changed. */
+        try { await Store.setSetting('threatIntelTriage', json); }
+        catch (e) { S.settings.threatIntelTriage = prevJson; throw e; }
+        Object.keys(plan.records).forEach(function (id) {
+          audit('Threat advisory assessed', 'Threat intel', id, 'Not assessed', L.THREAT_TRIAGE_LABELS[v.outcome] + ' (batch of ' + ids.length + '): ' + plan.records[id].note.replace(/^Batch of \d+: /, ''));
+        });
+        _tiSel = {};
+        toast(ids.length + ' advisories recorded');
+      } catch (e) { warn(e); toastError('Could not save. Nothing was recorded.'); }
+      busy(false);
+      App.toggleThreatSelRefresh();
+      renderNavCounts();
+    },
     filterThreat: function (key) {
       _tiFilter = (key === _tiFilter && key !== 'all') ? 'all' : (key || 'all');
       var el = document.getElementById('tiListWrap');
@@ -28882,7 +28956,7 @@ function showModal(opts) {
         var keys = Object.keys(all);
         if (keys.length > 300) keys.sort(function (x, y) { return String(all[x].date).localeCompare(String(all[y].date)); }).slice(0, keys.length - 300).forEach(function (k) { delete all[k]; });
         var json = JSON.stringify(all);
-        S.settings.threatIntelTriage = json;
+        /* Not set on S.settings first: the store takes the value from the call, and needs the old one to tell what another window changed (1.308.2). */
         await Store.setSetting('threatIntelTriage', json);
         audit('Threat advisory assessed', 'Threat intel', cveId, prev ? window.CheckpointLib.THREAT_TRIAGE_LABELS[prev.status] || '' : 'Not assessed', window.CheckpointLib.THREAT_TRIAGE_LABELS[v.status] + (rec.note ? ': ' + rec.note : ''));
         toast(cveId + ': ' + esc(window.CheckpointLib.THREAT_TRIAGE_LABELS[v.status]) + (rec.actionId && v.status === 'affected' ? ', action <b>' + esc(rec.actionId) + '</b>' : ''));
@@ -31930,9 +32004,10 @@ function showModal(opts) {
         '<div class="d-kv"><span>Status</span><b>' + esc(n.status) + '</b></div>' +
         '<div class="d-kv"><span>Detected</span><b>' + fmtDate(n.detected) + '</b></div>' +
         '<div class="d-kv"><span>Occurred</span><b>' + fmtDate(n.occurred) + '</b></div>' +
+        (n.containedDate ? '<div class="d-kv"><span>Contained</span><b>' + fmtDate(n.containedDate) + '</b></div>' : '') +
         '<div class="d-kv"><span>Reported by</span><b>' + esc(n.reportedBy) + '</b></div>' +
         '<div class="d-kv"><span>Discovered via</span><b>' + esc(n.discoveredVia === 'Vendor notification' ? 'Supplier notification' : n.discoveredVia) + '</b></div>' +
-        (n.closedDate ? '<div class="d-kv"><span>Closed</span><b>' + fmtDate(n.closedDate) + '</b></div>' : '') + '</div>' +
+        (n.closedDate ? '<div class="d-kv"><span>' + (n.status === 'Not an incident' ? 'Decided not an incident' : 'Closed') + '</span><b>' + fmtDate(n.closedDate) + '</b></div>' : '') + '</div>' +
         (n.description ? '<div class="d-sec"><h4>What happened</h4><p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.7">' + esc(n.description) + '</p></div>' : '') +
         (n.affectedSystems ? '<div class="d-sec"><h4>Affected systems / data</h4><p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.7">' + esc(n.affectedSystems) + '</p></div>' : '') +
         (n.containmentActions ? '<div class="d-sec"><h4>Containment actions</h4><p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.7">' + esc(n.containmentActions) + '</p></div>' : '') +
@@ -31955,7 +32030,7 @@ function showModal(opts) {
           '<button class="btn sm" data-action="App.updateIncidentDetails" data-id="' + n.id + '">Update details</button>' +
           (n.isPrivacyBreach ? '<button class="btn ghost sm" data-action="App.recordIncidentAssessment" data-id="' + n.id + '">Record assessment</button>' : '') +
           (n.isPrivacyBreach ? '<button class="btn ghost sm" data-action="App.draftNdbNotice" data-id="' + n.id + '">Draft breach notices</button>' : '') +
-          (n.status !== 'Closed' ? '<button class="btn ghost sm" data-action="App.closeIncident" data-id="' + n.id + '">Close incident</button>' : '') +
+          (!window.CheckpointLib.incidentIsFinished(n) ? '<button class="btn ghost sm" data-action="App.closeIncident" data-id="' + n.id + '">Close incident</button>' : '') +
           '</div>') + recordHistoryHtml('Incident', [n.id], 6);
       openDrawerUi('Incident ' + n.id);
     },
@@ -31963,10 +32038,20 @@ function showModal(opts) {
     updateIncidentDetails: async function (id) {
       var n = (S.incidents || []).find(function (x) { return x.id === id; });
       if (!n) return;
+      var Lib = window.CheckpointLib;
+      var cats = ['Security', 'Privacy', 'Physical', 'Third party', 'Other'];
+      if (cats.indexOf(n.category) < 0 && n.category) cats.push(n.category);
       var v = await showModal({
         title: 'Update incident — ' + n.id,
+        message: 'Every change is recorded in the activity log with the old and the new value.',
         fields: [
-          { id: 'status', label: 'Status', type: 'select', value: n.status, options: ['Open', 'Investigating', 'Contained', 'Closed'] },
+          { id: 'title', label: 'Title', value: n.title || '' },
+          { id: 'status', label: 'Status', type: 'select', value: n.status, options: Lib.INCIDENT_STATUSES.map(function (st) { return st === 'Not an incident' ? { value: st, label: 'Not an incident (assessed and ruled out)' } : st; }) },
+          { id: 'category', label: 'Category', type: 'select', value: n.category || 'Other', options: cats },
+          { id: 'severity', label: 'Severity', type: 'select', value: n.severity || 'Medium', options: ['Critical', 'High', 'Medium', 'Low'] },
+          { id: 'occurred', label: 'Date occurred', type: 'date', value: n.occurred || '' },
+          { id: 'description', label: 'What happened', type: 'textarea', value: n.description || '' },
+          { id: 'isPrivacyBreach', label: 'Possible privacy breach?', type: 'select', value: n.isPrivacyBreach ? 'yes' : 'no', options: [{ value: 'no', label: 'No' }, { value: 'yes', label: 'Yes (starts the 30-day assessment)' }] },
           { id: 'affectedSystems', label: 'Affected systems / data', type: 'textarea', value: n.affectedSystems || '' },
           { id: 'containmentActions', label: 'Containment actions', type: 'textarea', value: n.containmentActions || '' },
           { id: 'rootCause', label: 'Root cause', type: 'textarea', value: n.rootCause || '' },
@@ -31974,21 +32059,53 @@ function showModal(opts) {
           { id: 'actionRefs', label: 'Linked action IDs (comma-separated)', value: (n.actionRefs || []).join(', ') },
           { id: 'evidenceUrl', label: 'Evidence URL', value: n.evidenceUrl || '' }
         ],
-        confirmText: 'Save'
+        confirmText: 'Save',
+        validate: function (x) { return String(x.title || '').trim() ? null : 'The incident needs a title.'; }
       });
       if (!v) return;
-      var prevStatus = n.status;
-      n.status = v.status;
-      n.affectedSystems = v.affectedSystems;
-      n.containmentActions = v.containmentActions;
-      n.rootCause = v.rootCause;
-      n.lessonsLearned = v.lessonsLearned;
-      n.actionRefs = v.actionRefs ? v.actionRefs.split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [];
-      n.evidenceUrl = v.evidenceUrl;
-      try { await Store.updateIncident(n); } catch (e) { warn(e); }
+      var next = {
+        title: String(v.title || '').trim().slice(0, Lib.INCIDENT_TITLE_MAX), status: v.status, category: v.category, severity: v.severity,
+        occurred: v.occurred || '', description: String(v.description || '').trim(),
+        isPrivacyBreach: v.isPrivacyBreach === 'yes',
+        affectedSystems: v.affectedSystems, containmentActions: v.containmentActions, rootCause: v.rootCause, lessonsLearned: v.lessonsLearned,
+        actionRefs: v.actionRefs ? v.actionRefs.split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [], evidenceUrl: v.evidenceUrl
+      };
+      var priv = Lib.incidentPrivacyChange(n, next.isPrivacyBreach);
+      if (!priv.ok) { toast(esc(priv.reason)); return; }
+      var changes = Lib.incidentChanges(n, next);
+      if (!changes.length) { toast('Nothing changed'); return; }
+      var going = next.status !== n.status;
+      var reason = '';
+      if (going && next.status === Lib.INCIDENT_NOT_AN_INCIDENT) {
+        var why = await showModal({ title: 'Not an incident — ' + n.id, message: 'Record why this was assessed and ruled out. The decision and the reason stay in the activity log.',
+          fields: [{ id: 'reason', label: 'Why is this not an incident?', type: 'textarea', value: '' }], confirmText: 'Record decision',
+          validate: function (x) { return String(x.reason || '').trim() ? null : 'A reason is needed so the decision can be shown to an auditor.'; } });
+        if (!why) return;
+        reason = String(why.reason).trim();
+      }
+      if (going && next.status === 'Closed') {
+        var warns = Lib.incidentCloseWarnings(Object.assign({}, n, next));
+        if (warns.length) {
+          var go = await showModal({ title: 'Close ' + n.id, message: warns.join(' ') + ' Close it anyway?', confirmText: 'Close anyway' });
+          if (!go) return;
+        }
+      }
+      var today = Lib.todayStr();
+      var dates = going ? Lib.incidentStatusDates(n, next.status, today) : { containedDate: n.containedDate || '', closedDate: n.closedDate || '' };
+      var before = Object.assign({}, n);
+      Object.assign(n, next, dates);
+      if (priv.change) { n.assessmentDueDate = priv.dueDate; }
+      try { await Store.updateIncident(n); }
+      catch (e) { Object.assign(n, before); warn(e); toastError('Could not save the incident. Nothing was changed.'); return; }
       log('<b>' + n.id + '</b> incident updated.');
       toast('<b>' + n.id + '</b> updated');
-      audit('Incident updated', 'Incident', n.id, prevStatus, v.status);
+      var clip = function (t) { t = String(t == null ? '' : t); return t.length > 400 ? t.slice(0, 400) + '…' : t; };
+      changes.forEach(function (c) {
+        audit(c.field === 'status' ? 'Incident updated' : 'Incident updated — ' + c.label, 'Incident', n.id, clip(c.before), clip(c.field === 'status' && reason ? c.after + ' — ' + reason : c.after));
+      });
+      if (priv.change) audit('Incident updated — assessment due', 'Incident', n.id, clip(before.assessmentDueDate), clip(n.assessmentDueDate));
+      if (dates.containedDate !== (before.containedDate || '')) audit('Incident updated — contained date', 'Incident', n.id, before.containedDate || '', dates.containedDate);
+      if (dates.closedDate !== (before.closedDate || '')) audit('Incident updated — closed date', 'Incident', n.id, before.closedDate || '', dates.closedDate);
       renderIncidents(); renderNavCounts(); renderDash();
       App.openIncident(id);
     },
@@ -32061,14 +32178,19 @@ function showModal(opts) {
     closeIncident: async function (id) {
       var n = (S.incidents || []).find(function (x) { return x.id === id; });
       if (!n) return;
-      if (n.isPrivacyBreach && !n.assessmentNote && !n.notifiedRegulator && !n.notifiedIndividuals) {
-        var proceed = await showModal({ title: 'Close ' + n.id, message: 'This incident is flagged as a possible privacy breach with no assessment recorded yet. Close it anyway?', confirmText: 'Close anyway' });
+      var Lib = window.CheckpointLib;
+      var warns = Lib.incidentCloseWarnings(n);
+      if (warns.length) {
+        var proceed = await showModal({ title: 'Close ' + n.id, message: warns.join(' ') + ' Close it anyway?', confirmText: 'Close anyway' });
         if (!proceed) return;
       }
+      var before = Object.assign({}, n);
       var prevStatus = n.status;
+      var dates = Lib.incidentStatusDates(n, 'Closed', Lib.todayStr());
       n.status = 'Closed';
-      n.closedDate = window.CheckpointLib.todayStr();
-      try { await Store.updateIncident(n); } catch (e) { warn(e); }
+      n.closedDate = dates.closedDate;
+      try { await Store.updateIncident(n); }
+      catch (e) { Object.assign(n, before); warn(e); toastError('Could not close the incident. Nothing was changed.'); return; }
       log('<b>' + n.id + '</b> incident closed.');
       toast('<b>' + n.id + '</b> closed');
       audit('Incident closed', 'Incident', n.id, prevStatus, 'Closed');
@@ -32213,7 +32335,7 @@ function showModal(opts) {
       var legalRows = (S.legal || []).filter(function (l) { return l && l.applies === 'Yes'; }).length;
       var legalConfirm = (S.legal || []).filter(function (l) { return l && l.applies !== 'Yes' && l.applies !== 'No'; }).length;
       var legalAdded = countLog(/^Legal/i);
-      var incSince = (S.incidents || []).filter(function (n) { return String(n.detected || '').slice(0, 10) >= since; });
+      var incSince = (S.incidents || []).filter(function (n) { return window.CheckpointLib.incidentIsReal(n) && String(n.detected || '').slice(0, 10) >= since; });
       var certFind = (S.actions || []).filter(function (a) { return /^Certification audit/.test(a.src || ''); }).length;
       var auditFind = (S.actions || []).filter(function (a) { return /internal audit/i.test(a.src || '') || (a.type && a.type.indexOf('Non-conformity') === 0); }).length;
       var opps = (S.opportunities || []).filter(function (o) { return o.status !== 'Closed'; });
@@ -32230,7 +32352,7 @@ function showModal(opts) {
         interestedParties: legalRows + ' legal, regulatory and contractual requirement(s) apply' + (legalConfirm ? ', ' + legalConfirm + ' still to confirm' : '') + '; ' +
           legalAdded + ' change(s) to the register ' + sinceTxt.toLowerCase() + '.' +
           (S.settings && S.settings.orgCustomerDemand === 'contract' ? ' Customers require certification or security terms in contracts.' : S.settings && S.settings.orgCustomerDemand === 'often' ? ' Customers often ask for security evidence.' : ''),
-        feedback: incSince.length + ' security incident(s) ' + sinceTxt.toLowerCase() + (incSince.length ? ' (' + incSince.filter(function (n) { return n.status !== 'Closed'; }).length + ' still open)' : '') + '; ' +
+        feedback: incSince.length + ' security incident(s) ' + sinceTxt.toLowerCase() + (incSince.length ? ' (' + incSince.filter(function (n) { return !window.CheckpointLib.incidentIsFinished(n); }).length + ' still open)' : '') + '; ' +
           auditFind + ' audit finding(s) and nonconformit' + (auditFind === 1 ? 'y' : 'ies') + ' recorded; ' + certFind + ' certification body finding(s).' +
           (att ? ' Latest policy acknowledgement: ' + att.pct + '% of staff.' : ''),
         improvement: opps.length + ' open opportunit' + (opps.length === 1 ? 'y' : 'ies') + (opps.length ? ' (' + opps.slice(0, 3).map(function (o) { return o.title; }).join('; ') + ')' : '') + '. ' +

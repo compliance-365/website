@@ -2876,7 +2876,7 @@ window.SpStore = (function () {
       { name: 'AssessmentComplete', boolean: {} },
       { name: 'NotifiedRegulator', boolean: {} }, { name: 'NotifiedRegulatorDate', text: {} },
       { name: 'NotifiedIndividuals', boolean: {} }, { name: 'NotifiedIndividualsDate', text: {} },
-      { name: 'ClosedDate', text: {} }
+      { name: 'ClosedDate', text: {} }, { name: 'ContainedDate', text: {} }
     ],
     Audits: [
       { name: 'RefId', text: {} }, { name: 'Framework', text: {} }, { name: 'Scope', text: {} },
@@ -3576,7 +3576,9 @@ window.SpStore = (function () {
     /* Retirement: the disposal record (A.7.14). */
     Assets: ['Retirement', 'Scope'],
     /* Method and QuizLog: training formats and per-question effectiveness. */
-    Training: ['Method', 'QuizLog']
+    Training: ['Method', 'QuizLog'],
+    /* ContainedDate: when the incident was first contained (A.5.26). */
+    Incidents: ['ContainedDate']
   };
   /* Every column in every list's DEFS, not just COLUMN_RECONCILE's
      subset. The subset kept missing columns (PublicListed on Vendors was
@@ -4152,7 +4154,7 @@ window.SpStore = (function () {
       AssessmentComplete: !!n.assessmentComplete,
       NotifiedRegulator: !!n.notifiedRegulator, NotifiedRegulatorDate: n.notifiedRegulatorDate || '',
       NotifiedIndividuals: !!n.notifiedIndividuals, NotifiedIndividualsDate: n.notifiedIndividualsDate || '',
-      ClosedDate: n.closedDate || ''
+      ClosedDate: n.closedDate || '', ContainedDate: n.containedDate || ''
     };
   }
 
@@ -4352,7 +4354,7 @@ window.SpStore = (function () {
             assessmentComplete: !!f.AssessmentComplete,
             notifiedRegulator: !!f.NotifiedRegulator, notifiedRegulatorDate: f.NotifiedRegulatorDate || '',
             notifiedIndividuals: !!f.NotifiedIndividuals, notifiedIndividualsDate: f.NotifiedIndividualsDate || '',
-            closedDate: f.ClosedDate || ''
+            closedDate: f.ClosedDate || '', containedDate: f.ContainedDate || ''
           };
         }).sort(function (a, b) { return (b.detected || '').localeCompare(a.detected || ''); }),
         reviews: revItems.map(function (i) {
@@ -4819,12 +4821,29 @@ window.SpStore = (function () {
           if (server !== undefined) {
             /* What this window last knew: the row as read or written, or
                (a row another window made) the value it held before. */
-            var known = base ? base.SettingValue : (before === window.DEFAULT_SETTINGS[key] ? undefined : before);
+            /* A row this window never read (another window made it after this one loaded) has no earlier copy to compare with, so this
+               window's value is its own additions to nothing. It must not be taken from the value held in memory: the app puts the new
+               value there before it calls this, which made this window's change look like no change and lost it (found 24 Dec 2026). */
+            var known = base ? base.SettingValue : undefined;
+            var clash = window.CheckpointLib.settingMergeConflicts(known, server, value);
+            if (!clash.length && window.CheckpointLib.settingDecisionClash(key, known, server, value)) clash = ['now ' + String(server).slice(0, 40)];
+            if (clash.length) {
+              S.settings[key] = server;
+              var cerr = userError('The setting "' + key + '" was changed in another window or by another person at the same time (' + clash.slice(0, 5).join(', ') + '). Nothing was saved. Reload Checkpoint to see the latest, then make the change again.');
+              cerr.staleWindow = true; cerr.fields = clash;
+              throw cerr;
+            }
             send = window.CheckpointLib.mergeSettingValue(known, server, value);
             rawBase['Settings|' + rowId] = Object.assign({}, base || fresh.fields, { SettingValue: server });
           }
           if (send !== value) S.settings[key] = send;
-          await patchItem('Settings', rowId, { SettingValue: send });
+          try { await patchItem('Settings', rowId, { SettingValue: send }); }
+          catch (pe) {
+            /* A save that did not land must not leave this window believing it has read the row: the retry would then
+               take the other window's entries as ones this window had removed. */
+            if (base) rawBase['Settings|' + rowId] = base; else delete rawBase['Settings|' + rowId];
+            throw pe;
+          }
           return;
         }
         settingsRowId[key] = await addItem('Settings', { Title: key, SettingKey: key, SettingValue: value });
@@ -4837,6 +4856,7 @@ window.SpStore = (function () {
            failed, or the retry still fails, the ORIGINAL error
            propagates unchanged — a genuine permissions/network failure
            is never masked as if it had silently self-corrected. */
+        if (e && e.staleWindow) throw e;
         var healed = false;
         try { healed = await widenTextColumnIfNarrow('Settings', 'SettingValue'); } catch (e2) { /* best-effort only */ }
         if (!healed) throw e;
