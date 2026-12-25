@@ -3178,7 +3178,7 @@ button.cm-tile:hover,button.cm-tile:focus-visible{outline:2px solid var(--gold-l
 .cia-l{display:inline-grid;place-items:center;width:20px;height:16px;font-size:var(--fs-1);line-height:1;font-weight:700;letter-spacing:0;color:var(--paper-dim);border:1px solid var(--line);border-radius:var(--r-md)}
 @media(min-width:601px){
   table:has(#riskRows) th:nth-child(4),#riskRows td:nth-child(4){width:1%;padding-left:6px;padding-right:6px;text-align:center}
-  table:has(#riskRows) th:nth-child(2),#riskRows td:nth-child(2){min-width:200px}
+  table:has(#riskRows) th:nth-child(2),#riskRows td:nth-child(2){min-width:170px}
 }
 /* On a phone each row is a card with room across, so the letters sit side by side again. */
 @media(max-width:600px){.stack-tbl .cia-stack{flex-direction:row;gap:4px}}

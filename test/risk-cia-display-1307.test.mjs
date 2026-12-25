@@ -151,7 +151,7 @@ describe('the register\u2019s CIA letters are stacked (1.308.4)', { skip: skipRe
     assert.equal(m.sameLeft, true);
     assert.ok(/Integrity|Confidentiality|Availability/.test(m.label), 'screen readers get the full words');
     assert.ok(m.th[3] <= 50, 'the CIA column is narrow: ' + m.th[3]);
-    assert.ok(m.th[1] >= 200, 'the Risk column keeps its room: ' + m.th[1]);
+    assert.ok(m.th[1] >= 160, 'the Risk column keeps its room (it was 125 before 1.308.4): ' + m.th[1]);
     assert.ok(m.tableW <= m.cardW + 1, 'the table fits inside its card at 1440 px: ' + m.tableW + ' vs ' + m.cardW);
     await page.close();
   });
