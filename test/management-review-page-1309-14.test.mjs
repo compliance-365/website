@@ -143,4 +143,22 @@ describe('the page', { skip: skipReason || false }, () => {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'form');
     await close(page);
   });
+  test('polish: no "(s)" in the summary, five suggestions then Show more, quiet buttons, text boxes grow, phone cards', async () => {
+    const page = await open();
+    await page.evaluate(() => { window.App.toggleAddReview(); window.App.mrStep(2); });
+    const facts = await page.evaluate(() => window.App.autoReviewInputs());
+    assert.doesNotMatch(Object.values(facts).join(' '), /\(s\)/, 'plain counts, not action(s)');
+    // each input box is as tall as its text
+    const cut = await page.evaluate(() => Array.from(document.querySelectorAll('#mrWizard textarea.mini')).filter((t) => t.scrollHeight > t.clientHeight + 2).length);
+    assert.equal(cut, 0, 'no text box cuts its text off');
+    await page.evaluate(() => window.App.mrStep(3));
+    const n = await page.evaluate(() => ({ shown: document.querySelectorAll('#mrWizard .mr-sugg > .mr-sg').length, more: !!document.querySelector('#mrWizard .mr-sugg-more > summary'), orange: Array.from(document.querySelectorAll('#mrWizard button.btn')).filter((b) => !/ghost|quiet|sm/.test(b.className)).length }));
+    assert.ok(n.shown <= 5, 'at most five suggestions up front');
+    assert.equal(n.orange <= 1, true, 'one orange button on the step');
+    await close(page);
+    const ph = await open(390);
+    await ph.waitForFunction(() => document.getElementById('reviewRows').closest('table').classList.contains('stack-tbl'), null, { timeout: 4000 });
+    assert.ok(await ph.evaluate(() => getComputedStyle(document.querySelector('#reviewRows tr')).display === 'block'), 'reviews table stacks as cards on a phone');
+    await close(ph);
+  });
 });

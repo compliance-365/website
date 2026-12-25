@@ -10754,7 +10754,7 @@
      was recorded (older reviews have none, so nothing is guessed). */
   function mrReviewStatus(r, today) {
     var st = mrReviewState(r), missing = [];
-    if (st.legacy) missing.push('The inputs were recorded as one block of text');
+    if (st.legacy) missing.push('This review doesn’t show what was covered under each heading.');
     else if (st.missingInputs.length) missing.push('Inputs not recorded: ' + st.missingInputs.map(function (x) { return x.clause.replace('9.3.2 ', ''); }).join(', '));
     if (!st.concluded) missing.push('No conclusion on whether it is suitable, adequate and effective');
     var late = null, ent = String(st.rec.enteredOn || '').slice(0, 10), held = String((r && r.date) || '').slice(0, 10);

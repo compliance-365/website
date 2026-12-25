@@ -3301,3 +3301,6 @@ button.cm-tile:hover,button.cm-tile:focus-visible{outline:2px solid var(--gold-l
 .mr-sg>div:first-child{flex:1;min-width:220px}.mr-sg-b{display:flex;gap:8px}
 @media (max-width:640px){.mr-head{font-size:var(--fs-3)}.mr-status{padding:16px}}
 .sr-past{margin:8px 0}.sr-past>summary{cursor:pointer;font-size:var(--fs-2);color:var(--paper-dim);padding:6px 0}
+.mr-sugg-more{display:flex;flex-direction:column;gap:8px}
+.mr-sugg-more>summary{cursor:pointer;color:var(--paper-dim);font-size:var(--fs-2);padding:2px 0}
+.mr-sugg textarea.mini,#addReviewPanel textarea.mini{overflow:hidden}

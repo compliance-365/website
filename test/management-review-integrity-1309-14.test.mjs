@@ -161,7 +161,7 @@ describe('older reviews', { skip: skipReason || false }, () => {
     const before = await state(page);
     await page.evaluate(() => window.App.go('reviews'));
     const rows = await page.locator('#reviewRows').innerText();
-    assert.match(rows, /MR-001[\s\S]*Incomplete[\s\S]*one block of text/);
+    assert.match(rows, /MR-001[\s\S]*Incomplete[\s\S]*doesn’t show what was covered under each heading/);
     assert.match(rows, /MR-002[\s\S]*Incomplete[\s\S]*No conclusion/);
     assert.doesNotMatch(rows, /Entered/, 'no entered date was recorded, so none is shown');
     for (const id of ['MR-001', 'MR-002', 'MR-003']) { await page.evaluate((id) => window.App.openReview(id), id); await page.waitForSelector('#drawer h2'); }

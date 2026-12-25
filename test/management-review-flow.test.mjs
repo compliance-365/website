@@ -48,7 +48,7 @@ describe('management review record', () => {
     assert.equal(st({ id: 'MR-1', date: '2026-12-01', inputs, record: JSON.stringify(Object.assign({ signedOffBy: 'Mei' }, rec)) }).state, 'complete');
     const old = st({ id: 'MR-0', date: '2025-01-10', inputs: 'Posture 48. 5 risks.', decisions: 'Approved contractor time' });
     assert.equal(old.state, 'incomplete'); assert.equal(old.late, null, 'no entered date: say nothing');
-    assert.match(old.missing.join(' '), /one block of text/);
+    assert.match(old.missing.join(' '), /doesn’t show what was covered under each heading/);
     const json = st({ id: 'MR-0', date: '2025-01-10', inputs: JSON.stringify({ priorActions: 'a', issues: 'b' }) });
     assert.match(json.missing[0], /Inputs not recorded: c, d, e, f, g/);
     assert.equal(st({ id: 'MR-2', date: '2026-03-01', inputs, record: JSON.stringify(Object.assign({ enteredOn: '2026-12-19' }, rec)) }).late, 293);

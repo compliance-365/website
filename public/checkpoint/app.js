@@ -2942,7 +2942,7 @@ function showModal(opts) {
   /* Phones: register tables show as one card per row. Each cell gets
      its column heading as data-label, which the stylesheet prints
      beside the value (see .stack-tbl in styles.css). */
-  var STACK_TABLES = ['riskRows', 'actRows', 'vendorRows', 'aiRows', 'soaRows', 'clauseRows', 'docRows', 'auditRows', 'incidentRows', 'objRows', 'assetRows', 'legalRows', 'ropaRows', 'calRows'];
+  var STACK_TABLES = ['riskRows', 'actRows', 'vendorRows', 'aiRows', 'soaRows', 'clauseRows', 'docRows', 'auditRows', 'incidentRows', 'objRows', 'assetRows', 'legalRows', 'ropaRows', 'calRows', 'reviewRows'];
   var _phoneMq = window.matchMedia ? window.matchMedia('(max-width:600px)') : null;
   function labelStackTables() {
     if (!_phoneMq || !_phoneMq.matches) return;
@@ -14756,7 +14756,7 @@ function showModal(opts) {
       (nx ? '<div class="sr-next"><b>Meeting ' + nx.n + '</b> · ' + esc(secReviewLabel(nx.n)) + ' · ' + fmtDate(nx.date) + ' at ' + esc((rec && rec.time) || s.time || '10:00') + ' · ' + mins + ' min · chair ' + esc(s.chair || '—') + '</div>' : '') +
       '<div class="src">' + state + (s.autoSend === 'true' ? ' · sent automatically' : '') + ' · held as the management review every ' + (mrEvery === 12 ? '12 months' : mrEvery + ' months') + '</div></div>' +
       '<div class="sr-btns">' +
-        '<button class="btn sm" data-action="App.openSecurityReview" data-id="' + esc(rec ? rec.id : 'next') + '">' + (rec ? 'Open agenda' : 'Preview agenda') + '</button>' +
+        '<button class="btn ghost sm" data-action="App.openSecurityReview" data-id="' + esc(rec ? rec.id : 'next') + '">' + (rec ? 'Open agenda' : 'Preview agenda') + '</button>' +
         (READONLY ? '' : (rec && rec.status !== 'Sent' ? '<button class="btn ghost sm" data-action="App.sendSecurityReview" data-id="' + esc(rec.id) + '">Send to attendees</button>' : '') +
           (rec ? '<button class="btn ghost sm" data-action="App.recordSecurityReview" data-id="' + esc(rec.id) + '">Record minutes</button>' : '') +
           (needsInvite ? '<button class="btn ghost sm" data-action="App.sendNextSecReviewInvite">Send the invite</button><button class="btn quiet sm" data-action="App.markSecReviewBooked">Already in calendars</button>' : '') +
@@ -18612,7 +18612,7 @@ function showModal(opts) {
       var word = st.state === 'incomplete' ? 'Incomplete.' : st.state === 'awaiting' ? 'Waiting for sign-off.' : 'Complete.';
       head = 'Last review: ' + fmtDateY(last.date) + ' (' + last.id + '). ' + word;
       var nd = last.nextDue || '', days = nd ? Math.round((Date.parse(nd) - Date.parse(today)) / 86400000) : null;
-      sub = (st.state === 'incomplete' ? st.missing[0] + '. ' : '') + (nd ? (days < 0 ? 'The next review was due ' + fmtDateY(nd) + ', ' + (-days) + ' day' + (days === -1 ? '' : 's') + ' ago.' : 'The next review is due ' + fmtDateY(nd) + ', in ' + days + ' day' + (days === 1 ? '' : 's') + '.') : 'No next review is scheduled.');
+      sub = (st.state === 'incomplete' ? st.missing[0].replace(/\.$/, '') + '. ' : '') + (nd ? (days < 0 ? 'The next review was due ' + fmtDateY(nd) + ', ' + (-days) + ' day' + (days === -1 ? '' : 's') + ' ago.' : 'The next review is due ' + fmtDateY(nd) + ', in ' + days + ' day' + (days === 1 ? '' : 's') + '.') : 'No next review is scheduled.');
       tone = st.state === 'incomplete' || (nd && days < 0) ? 'warn' : '';
       second = st.state === 'complete' ? '' : '<button class="btn ghost sm" data-action="App.openReview" data-id="' + esc(last.id) + '">' + (st.state === 'incomplete' ? 'See what is missing' : 'Open ' + esc(last.id)) + '</button>';
     }
@@ -19864,10 +19864,15 @@ function showModal(opts) {
     var list = L.mrSuggestions(mrSuggestionData()).filter(function (x) { return !taken[x.key] && !gone[x.key]; });
     if (!list.length) return '<h4 class="mr-h">Suggested by your records</h4><p class="src">' + ((d.dismissed && Object.keys(d.dismissed).length) || Object.keys(taken).length ? 'Nothing else is suggested.' : 'Nothing in your records calls for an action right now.') + '</p>';
     return '<h4 class="mr-h">Suggested by your records <span class="chip">Draft</span></h4><p class="src">Nothing is added until you accept it. After you accept one you can change its wording, owner and date below.</p>' +
-      '<div class="mr-sugg">' + list.map(function (x) {
-        return '<div class="mr-sg"><div><b>' + esc(x.title) + '</b><div class="src">' + esc(x.why) + ' Suggested owner: ' + esc(x.owner || 'not known, choose one') + '. Suggested date: ' + esc(fmtDateY(x.due)) + '.</div></div>' +
-          '<div class="mr-sg-b"><button class="btn sm" data-action="App.mrAcceptSuggestion" data-id="' + esc(x.key) + '">Accept</button><button class="btn ghost sm" data-action="App.mrDismissSuggestion" data-id="' + esc(x.key) + '">Not now</button></div></div>';
-      }).join('') + '</div>';
+      '<div class="mr-sugg">' + list.map(function (x, n) {
+        var more = n === 5 ? '<details class="mr-sugg-more"><summary>Show ' + (list.length - 5) + ' more</summary>' : '';
+        return more + '<div class="mr-sg"><div><b>' + esc(x.title) + '</b><div class="src">' + esc(x.why) + ' Suggested owner: ' + esc(x.owner || 'not known, choose one') + '. Suggested date: ' + esc(fmtDateY(x.due)) + '.</div></div>' +
+          '<div class="mr-sg-b"><button class="btn ghost sm" data-action="App.mrAcceptSuggestion" data-id="' + esc(x.key) + '">Accept</button><button class="btn quiet sm" data-action="App.mrDismissSuggestion" data-id="' + esc(x.key) + '">Not now</button></div></div>';
+      }).join('') + (list.length > 5 ? '</details>' : '') + '</div>';
+  }
+  /* "1 action(s)" reads badly: write "1 action" or "8 actions". */
+  function mrPlural(t) {
+    return String(t).replace(/(\d+) ((?:[a-z,]+ )*?[a-z]+)\(s\)/g, function (m, n, w) { return n + ' ' + (n === '1' ? w : w + 's'); });
   }
   /* The review interval as the client has set it, never a fixed word. */
   function mrIntervalText() {
@@ -20030,7 +20035,13 @@ function showModal(opts) {
       '<div class="mr-nav"><button class="btn ghost sm" data-action="App.mrStep" data-id="3">Back</button><span></span><button class="btn" data-action="App.mrSave"' + (missing.length ? ' disabled' : '') + '>Save review and file minutes</button></div></div>';
 
     el.innerHTML = tabs + s1 + s2 + s3 + s4;
+    mrGrow(el);
   }
+  /* Make each text box as tall as its text, so nothing is cut off mid-sentence. */
+  function mrGrow(root) {
+    Array.prototype.forEach.call((root || document).querySelectorAll('textarea.mini'), function (t) { t.style.height = 'auto'; if (t.scrollHeight > t.clientHeight) t.style.height = (t.scrollHeight + 2) + 'px'; });
+  }
+  document.addEventListener('input', function (e) { if (e.target && e.target.matches && e.target.matches('#addReviewPanel textarea.mini')) mrGrow(e.target.parentNode); });
 
   function renderReviews() {
     var wrap = document.getElementById('reviewRows');
@@ -32904,7 +32915,7 @@ function showModal(opts) {
       var att = window.CheckpointLib.attestationCampaigns(S.attestations || [])[0];
       var ys = window.CheckpointLib.securityReviewYearSummary(secReviews(), since);
       var changeLines = window.CheckpointLib.ismsChangeLines(window.CheckpointLib.ismsChangeLog(S.auditLog || [], since), 2);
-      return {
+      var facts = {
         issues: sinceTxt + ': ' + newRisks + ' risk(s) added to the register (including from the posture scan and scope & context), ' +
           (profileChanged ? profileChanged + ' change(s) to the scope or scope & context answers. ' : 'no change to the scope or scope & context answers recorded. ') +
           (changeLines.length ? 'Changes to the management system (the ISMS change log has the detail): ' + changeLines.join('; ') + '. ' : '') +
@@ -32929,6 +32940,8 @@ function showModal(opts) {
         riskStatus: openRisks.length + ' risk(s) under management, ' + crit + ' at High/Critical residual. ' +
           accepted + ' residual risk(s) with documented owner acceptance.' + (ys && ys.risk ? ' Across the leadership security meetings: ' + ys.risk + '.' : '')
       };
+      Object.keys(facts).forEach(function (k) { facts[k] = mrPlural(facts[k]); });
+      return facts;
     },
 
     /* ---------- Monthly security review ---------- */
