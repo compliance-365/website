@@ -34380,8 +34380,13 @@ function showModal(opts) {
       var idx = current.indexOf(stackId);
       if (el.checked && idx === -1) current.push(stackId);
       if (!el.checked && idx !== -1) current.splice(idx, 1);
-      await Store.setSetting('orgTechStack', current.join(','));
+      var prevStack = orgProfileValue('orgTechStack');
+      var label = function (list) { return list.map(function (id) { var o = (window.TECH_STACK_OPTIONS || []).find(function (x) { return x.id === id; }); return o ? o.label : id; }).join(', '); };
+      try { await Store.setSetting('orgTechStack', current.join(',')); }
+      catch (e) { el.checked = !el.checked; warn(e); return; }
       S.settings.orgTechStack = current.join(',');
+      /* This list decides which advisories count as relevant (ISO 27001 A.5.7), so a change is logged with the old and new list. */
+      audit('Technology list changed', 'Setting', 'orgTechStack', label(prevStack.split(',').map(function (x) { return x.trim(); }).filter(Boolean)), label(current));
       renderThreatIntel();
     },
 
