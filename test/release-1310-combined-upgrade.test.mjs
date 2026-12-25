@@ -62,11 +62,25 @@ function diffTenant(before, after) {
 const closeModal = (p) => p.evaluate(() => { const m = document.getElementById('modalBox'), o = document.getElementById('modalOverlay'); if (m) m.classList.remove('open'); if (o) o.classList.remove('open'); }).catch(() => {});
 const clickModal = (p, txt) => p.waitForFunction((t) => [...document.querySelectorAll('#modalBox button')].some((b) => b.textContent.trim().startsWith(t)), txt, { timeout: 15000 })
   .then(() => p.evaluate((t) => [...document.querySelectorAll('#modalBox button')].find((b) => b.textContent.trim().startsWith(t)).click(), txt));
+/* Every register the app holds in memory, as arrays of rows (SharePoint's own item number left out). */
 const reads = (page) => page.evaluate(async () => {
   const S = await window.SpStore.load(), out = {};
-  for (const k of ['reviews', 'actions', 'audits', 'risks']) out[k] = (S[k] || []).map((x) => { const c = JSON.parse(JSON.stringify(x)); delete c._sp; return c; });
+  Object.keys(S).sort().forEach((k) => { if (Array.isArray(S[k])) out[k] = S[k].map((x) => { const c = JSON.parse(JSON.stringify(x)); delete c._sp; return c; }); });
   return out;
 });
+/* Everything the older build reads, this build reads identically. A field this build knows and the older one does not may appear, but only empty
+   (a new column read as blank): never a changed value. */
+const blank = (v) => v === '' || v === null || v === undefined || v === false || v === 0 || (Array.isArray(v) && v.every(blank)) || (v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every(blank));
+function sameReading(oldRead, newRead, what) {
+  for (const k of Object.keys(oldRead)) {
+    assert.ok(newRead[k], what + ': ' + k + ' is still read');
+    assert.equal(newRead[k].length, oldRead[k].length, what + ': ' + k + ' has the same rows');
+    oldRead[k].forEach((row, i) => {
+      for (const f of Object.keys(row)) assert.deepEqual(newRead[k][i][f], row[f], what + ': ' + k + '[' + i + '].' + f);
+      for (const f of Object.keys(newRead[k][i])) if (!(f in row)) assert.ok(blank(newRead[k][i][f]), what + ': new field ' + k + '[' + i + '].' + f + ' is only blank, got ' + JSON.stringify(newRead[k][i][f]));
+    });
+  }
+}
 const INPUTS = JSON.stringify({ priorActions: 'Previous review MR-001. 8 actions open.', issues: 'No change.', interestedParties: '4 legal requirements.', performance: 'Posture 48/100.', feedback: '2 incidents.', riskStatus: '5 risks.', improvement: '2 opportunities.' });
 const CONCL = { suitable: { answer: 'yes' }, adequate: { answer: 'yes' }, effective: { answer: 'yes' } };
 const ctl = (robot, code) => Object.values(robot.list('Controls').items).find((i) => (i.fields.Framework || 'iso27001') === 'iso27001' && i.fields.Code === code);
@@ -86,6 +100,27 @@ async function buildClient(base) {
     return out;
   }, { inputs: INPUTS, concl: CONCL });
   assert.deepEqual(res, {}, 'the old build saved all three reviews');
+  /* Rows in every register the demo tenant leaves empty, written the way the older build writes them, so the comparison covers every list. */
+  const SEED = {
+    ActionUpdates: { Title: 'ACT-001 update', RefId: 'UPD-001', ActionRef: 'ACT-001', UpdateDate: '2026-11-02', Note: 'Chased the supplier twice', EvidenceUrl: 'https://t.example/upd', Status: 'In progress', UpdatedBy: 'Sam Okafor' },
+    Scans: { Title: 'Scan 2026-12-01', ScanDate: '2026-12-01', Score: 61, Detail: '{"checks":[]}' },
+    CheckDispositions: { Title: 'ca-mfa', CheckId: 'ca-mfa', Disposition: 'Alternative tool', AlternativeTool: 'Okta', Justification: 'MFA is enforced in Okta', EvidenceUrl: 'https://t.example/okta', Owner: 'Cem', LastVerified: '2026-11-20', ReviewDue: '2027-05-20' },
+    Activity: { Title: 'Activity', Message: 'Scan completed', EntryDate: '2026-12-01' },
+    ProcessingActivities: { Title: 'Payroll', RefId: 'ROPA-001', Role: 'Controller', Purpose: 'Pay staff', LawfulBasis: 'Contract', Individuals: 'Staff', DataCategories: 'Bank details', Sensitive: 'No', Sources: 'Staff', Recipients: 'Bank', Transfers: 'None', Retention: '7 years', Systems: 'Xero', Owner: 'Sam Okafor', LastReviewed: '2026-10-01', Consent: 'n/a', Pia: 'Not needed', Notes: 'Our own note' },
+    Answers: { Title: 'ANS-001', RefId: 'ANS-001', Answer: 'Yes. We back up every day and test restores each quarter.', Verdict: 'Yes', Topics: 'backup', ApprovedBy: 'Mei Chen', ApprovedDate: '2026-11-15', TimesUsed: 2 },
+    Calendar: { Title: 'Access review', RefId: 'CAL-001', Category: 'Access', Frequency: 'Quarterly', NextDue: '2027-01-15', LastCompleted: '2026-10-15', Owner: 'Sam Okafor', Notes: 'Our own note', Status: 'Scheduled' },
+    AuditRequests: { Title: 'Show the backup log', RefId: 'REQ-001', Request: 'Show the backup log', RequestedBy: 'External auditor', Requested: '2026-11-10', DueDate: '2026-11-24', Owner: 'Cem', Status: 'Answered', Response: 'Attached', EvidenceUrl: 'https://t.example/log', AnsweredDate: '2026-11-20' },
+    TicketLinks: { Title: 'ACT-002', ActionRef: 'ACT-002', System: 'Jira', TicketUrl: 'https://t.example/JIRA-9', TicketStatus: 'Open', UpdatedAt: '2026-11-21' },
+    Alerts: { Title: 'ca-mfa', CheckId: 'ca-mfa', CheckLabel: 'MFA for all users', PreviousStatus: 'Pass', NewStatus: 'Fail', Note: 'Policy disabled', DetectedDate: '2026-11-30', Acknowledged: false },
+    Attestations: { Title: 'Acceptable use', RefId: 'ATT-001', Campaign: 'Annual 2026', DocName: 'Acceptable use policy', DocVersion: '1.0', DocUrl: 'https://t.example/aup', UserUpn: 'pat@contoso.com', UserName: 'Pat', AssignedDate: '2026-11-01', AcknowledgedDate: '2026-11-03', Status: 'Acknowledged', Note: '' },
+    Training: { Title: 'Security awareness', RefId: 'TRN-001', Campaign: 'Annual 2026', CourseId: 'security-awareness', CourseTitle: 'Security Awareness', CourseVersion: '1.0', UserUpn: 'pat@contoso.com', UserName: 'Pat', AssignedDate: '2026-11-01', DueDate: '2026-12-01', CompletedDate: '2026-11-20', Status: 'Completed', Score: 90, Attempts: 1, Source: 'Assigned', Note: '' },
+    PolicyDrafts: { Title: 'Backup policy', DocName: 'Backup policy', TplId: 'backup', Content: '{"text":"Our own wording."}', UpdatedBy: 'Mei Chen', UpdatedDate: '2026-11-12' },
+    AISystems: { Title: 'Support chatbot', RefId: 'AI-001', Purpose: 'Answer customer questions', Owner: 'Sam Okafor', DataSources: 'Help centre', ModelType: 'Third-party LLM', Vendor: 'Example AI', RiskTier: 'Limited', ImpactAssessmentStatus: 'Done', HumanOversight: 'Reviewed weekly', LastReviewed: '2026-10-20' }
+  };
+  for (const [name, fields] of Object.entries(SEED)) {
+    let L = null; try { L = robot.list(name); } catch (e) { L = null; }
+    if (L && L.id) robot.T.route('POST', SITE + '/lists/' + L.id + '/items', { fields });
+  }
   const CL = robot.list('Controls');
   for (const [code, map] of [['A.5.27', OLD.a527], ['A.8.1', OLD.a81]]) {
     const r = ctl(robot, code); if (r) robot.T.route('PATCH', SITE + '/lists/' + CL.id + '/items/' + r.id + '/fields', { MapsTo: map, Owner: 'Cem', Justification: 'Our own note on ' + code });
@@ -108,6 +143,8 @@ for (const ver of Object.keys(BUILDS)) {
       if (!oldBase[ver]) return t.skip('git cannot find ' + BUILDS[ver] + ' here');
       const old = await buildClient(oldBase[ver]);
       const before = tenant(old.T), oldRead = await reads(old.pages[0]);
+      const empty = Object.entries(before).filter(([k, v]) => !Object.keys(v).length).map(([k]) => k.replace('Checkpoint ', ''));
+      console.log('EMPTY LISTS>>', ver, JSON.stringify(empty));
       assert.ok(oldRead.actions.length >= 5 && oldRead.audits.length >= 1 && oldRead.reviews.length >= 3, 'a full tenant');
       const T = old.T; await old.close();
 
@@ -127,7 +164,7 @@ for (const ver of Object.keys(BUILDS)) {
       assert.ok(opened.length <= 2, 'at most the two declared texts: ' + opened.join(' | '));
       assert.deepEqual(T.problems, []);
       const readNow = await reads(a);
-      assert.deepEqual(readNow, oldRead, 'this build reads every review, action, audit and risk exactly as ' + ver + ' did');
+      sameReading(oldRead, readNow, 'this build reads every register as ' + ver + ' did');
       const afterOpen = tenant(T), actionsBefore = Object.keys(afterOpen['Checkpoint Actions']).length;
 
       // 3. Two windows at once, each with one failure.
@@ -180,10 +217,7 @@ for (const ver of Object.keys(BUILDS)) {
       const m2 = T.writes.length;
       await back.open(back.pages[0]); await back.ready(back.pages[0]); await back.pages[0].waitForTimeout(1200);
       const backRead = await reads(back.pages[0]);
-      for (const k of ['reviews', 'actions', 'audits']) {
-        assert.equal(backRead[k].length, newRead[k].length, k + ': same rows');
-        backRead[k].forEach((row, i) => { const n = newRead[k][i]; for (const f of Object.keys(row)) assert.deepEqual(row[f], n[f], k + '[' + i + '].' + f + ' reads the same in ' + ver); });
-      }
+      sameReading(backRead, newRead, ver + ' reads every register the same as this build');
       assert.deepEqual(diffTenant(closed, tenant(T)), [], 'opening it in ' + ver + ' changes nothing');
       assert.deepEqual(T.writes.slice(m2).filter((w) => /Reviews|Actions|Audits/.test(w.list || '')), []);
       await back.close();

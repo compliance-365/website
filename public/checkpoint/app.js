@@ -33917,7 +33917,7 @@ function showModal(opts) {
         busy(false);
         document.getElementById('addReviewPanel').style.display = 'none';
         if (Store.kind !== 'demo') { try { await App.fileReviewMinutes(r.id); } catch (e) { warn(e); } }
-        if (failedN) toast('<b>' + r.id + '</b> saved, but ' + failedN + ' of ' + planned.length + ' action' + (planned.length === 1 ? ' was' : 's were') + ' not added to the Actions register. Open the review and choose Add them now.', 'error');
+        if (failedN) toast('<b>' + r.id + '</b> saved, but ' + failedN + ' of ' + planned.length + ' action' + (planned.length === 1 ? ' was' : 's were') + ' not added to the Actions register yet. ' + (failedN === 1 ? 'It is' : 'They are') + ' safe on the review. Reload the page, open the review and choose Add them now.', 'error');
         else toast('<b>' + r.id + '</b> saved' + (planned.length ? ', ' + planned.length + ' action' + (planned.length === 1 ? '' : 's') + ' raised' : '') + (Store.kind !== 'demo' ? ', minutes filed as Clause 9.3 evidence' : ''));
         renderReviews(); renderActions(); renderNavCounts(); renderDash();
         App.openReview(r.id);
@@ -33933,7 +33933,7 @@ function showModal(opts) {
       busy(true);
       var failed = await mrFinishActions(r, rec.actionsPending.map(function (p) { return Object.assign({}, p); }));
       busy(false);
-      toast(failed ? failed + ' action' + (failed === 1 ? '' : 's') + ' still could not be added. Try again in a moment.' : 'The agreed actions are in the Actions register', failed ? 'error' : undefined);
+      toast(failed ? failed + ' action' + (failed === 1 ? '' : 's') + ' still could not be added. ' + (failed === 1 ? 'It is' : 'They are') + ' safe on the review. Reload the page, then choose Add them now.' : 'The agreed actions are in the Actions register', failed ? 'error' : undefined);
       renderReviews(); renderActions(); renderNavCounts();
       App.openReview(id);
     },
