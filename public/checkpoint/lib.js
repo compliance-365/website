@@ -2698,7 +2698,10 @@
       else { if (!done && c.col > rc.col) { out += cellXml(''); done = true; } out += c.xml; }
     });
     if (!done) out += cellXml('');
-    var extra = body.replace(/<c\b[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g, '');
+    /* Anything in the row that is not a cell (rare): keep it, found by position rather than by stripping text. */
+    var extra = '', at = 0;
+    cells.forEach(function (c) { var i = body.indexOf(c.xml, at); if (i < 0) return; extra += body.slice(at, i); at = i + c.xml.length; });
+    extra += body.slice(at);
     return xml.replace(rm[0], '<row' + attrs + '>' + out + extra + '</row>');
   }
   /* fills: [{ sheet, row, col, value }]. Returns the customer's workbook with only those cells changed. */
