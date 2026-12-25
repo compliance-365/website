@@ -17,7 +17,7 @@ const dispIsm = { fw: 'dispirap', id: 'DISP-ISM-1508', app: true, st: 'Not start
 const dispIsmWorded = { fw: 'dispirap', id: 'DISP.23', app: true, st: 'Not started', map: 'ISO27001 A.8.2' };
 const dispMembership = { fw: 'dispirap', id: 'DISP.4', app: true, st: 'Not started', map: 'ISO27001 A.8.2' };
 const controls = [iso, soc, rffrIsm, dispIsm, dispIsmWorded, dispMembership];
-const ctx = { controls, entitlements: { iso27001: true, soc2: true, rffr: true, dispirap: true } };
+const ctx = { controls, entitlements: { iso27001: true, soc2: true, rffr: true, dispirap: true }, sameLinks: controls.flatMap((a) => Lib.parseMapTokens(a.map).map((r) => a.fw + '|' + a.id + '~' + r.fw + '|' + r.code)) };
 
 describe('no status crosses from ISO 27001 into an ISM control', () => {
   const sug = Lib.crossFrameworkStatusSuggestions(iso, ctx).map((p) => p.fw + '|' + p.code);

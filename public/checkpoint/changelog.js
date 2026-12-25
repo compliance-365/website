@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.309.5',
+    date: '2026-12-25',
+    entries: [
+      'Fixed: cross-framework links were followed as a chain, so one control could suggest a long list of unrelated controls in other frameworks. For example, marking Segregation of duties (A.5.3) as Implemented offered SOC 2 malware protection and NIST continuous monitoring. Links are now followed one step only, in either direction. Only affects organisations that hold more than one framework; ISO 27001-only organisations were not affected.',
+      'Changed: until each link has been checked against the published standards, every cross-framework link is treated as related, not the same control. The "Same control in another framework, apply there too?" question will not appear, and no status is copied from one framework to another. Nothing already recorded was changed.',
+      'Shared evidence: the button now shows exactly what will change before anything is saved. It only adds a link to a control that has none. A link a control already holds is never replaced, and no control is marked as verified for you.',
+    ],
+  },
+  {
     version: '1.308.2',
     date: '2026-12-24',
     entries: [

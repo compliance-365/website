@@ -4110,24 +4110,57 @@
     var controls = (ctx && ctx.controls) || [];
     var entitlements = (ctx && ctx.entitlements) || {};
     var key = function (c) { return c.fw + '|' + c.id; };
-    var visited = {};
-    visited[key(start)] = true;
-    var queue = [start], result = [start];
-    while (queue.length) {
-      var cur = queue.shift();
-      parseMapTokens(cur.map).forEach(function (ref) {
-        if (!entitlements[ref.fw]) return;
-        var m = controls.find(function (c) { return c.fw === ref.fw && c.id === ref.code; });
-        if (m && !isPrivacyProcessControl(m) && !visited[key(m)] && (isIsmControl(start.fw, start.id) || !isIsmControl(m.fw, m.id))) { visited[key(m)] = true; result.push(m); queue.push(m); }
-      });
-      controls.forEach(function (other) {
-        if (!entitlements[other.fw] || visited[key(other)] || isPrivacyProcessControl(other)) return;
-        if (!isIsmControl(start.fw, start.id) && isIsmControl(other.fw, other.id)) return;
-        var pointsToCur = parseMapTokens(other.map).some(function (e) { return e.fw === cur.fw && e.code === cur.id; });
-        if (pointsToCur) { visited[key(other)] = true; result.push(other); queue.push(other); }
-      });
+    var seen = {};
+    seen[key(start)] = true;
+    var result = [start];
+    /* ONE step only (the fix for the chain fault). The old version kept
+       walking from each control it found, so A.5.3 Segregation of duties
+       reached SOC 2 CC6.8 (malware) through hops no standard supports.
+       Now: what start names, and what names start. Nothing further. */
+    function add(m) {
+      if (!m || seen[key(m)] || isPrivacyProcessControl(m)) return;
+      if (!entitlements[m.fw]) return;
+      if (!isIsmControl(start.fw, start.id) && isIsmControl(m.fw, m.id)) return;
+      seen[key(m)] = true; result.push(m);
     }
+    parseMapTokens(start.map).forEach(function (ref) {
+      add(controls.find(function (c) { return c.fw === ref.fw && c.id === ref.code; }));
+    });
+    controls.forEach(function (other) {
+      if (parseMapTokens(other.map).some(function (e) { return e.fw === start.fw && e.code === start.id; })) add(other);
+    });
     return result;
+  }
+
+  /* Links checked against the published standards and found to be the SAME
+     real-world control, so a status and evidence link may be offered across.
+     Key: the two "fw|code" ids, sorted, joined with "~", value 1. EMPTY on
+     purpose: until each link is checked every link is "related", and none
+     carries a status across by itself. */
+  var SAME_CONTROL_LINKS = {};
+  function sameControlKey(x, y) { return x < y ? x + '~' + y : y + '~' + x; }
+  function isSameControlLink(a, b, ctx) {
+    var k = sameControlKey(a.fw + '|' + a.id, b.fw + '|' + b.id);
+    var list = ctx && ctx.sameLinks;
+    if (Array.isArray(list)) return list.some(function (e) { var p = e.split('~'); return sameControlKey(p[0], p[1]) === k; });
+    return SAME_CONTROL_LINKS[k] === 1;
+  }
+
+  /* What "Apply to all" would do, worked out before anything is written.
+     fill: linked controls with no evidence link yet. replace: the control
+     being edited, when its own link changes (shown old and new). keep:
+     linked controls already holding a different link, never replaced.
+     same: already hold this link. Pure; changes nothing. */
+  function sharedEvidencePlan(start, url, ctx) {
+    var plan = { fill: [], replace: [], keep: [], same: [] };
+    sharedEvidenceClosure(start, ctx).forEach(function (c) {
+      var cur = c.evidenceUrl || '';
+      if (c === start) { if (cur === url) plan.same.push(c); else plan.replace.push({ fw: c.fw, id: c.id, t: c.t, from: cur, to: url }); return; }
+      if (!cur) plan.fill.push(c);
+      else if (cur === url) plan.same.push(c);
+      else plan.keep.push(c);
+    });
+    return plan;
   }
 
   /* Cross-framework propagation: having just recorded real work against
@@ -4206,6 +4239,7 @@
          view (which reports, and never writes); only propagation is
          restricted. */
       if (c.fw === s.fw) return;
+      if (!isSameControlLink(s, c, ctx)) return; /* related is not the same */
       if (OWN_EVIDENCE_FRAMEWORKS.indexOf(c.fw) !== -1) return;
       if (!c.app) return;
       if (isIsmControl(c.fw, c.id)) return;
@@ -20830,7 +20864,7 @@
     dlpPoliciesResult: dlpPoliciesResult, crossTenantPolicyResult: crossTenantPolicyResult, appCreationResult: appCreationResult, nsgOpenAdminPorts: nsgOpenAdminPorts, adminConsentFlowResult: adminConsentFlowResult, securityContactsResult: securityContactsResult, azureBasicsResult: azureBasicsResult, ediscoveryResult: ediscoveryResult, appProtectionResult: appProtectionResult, updateRingsResult: updateRingsResult, pimPolicyResult: pimPolicyResult, enrolmentResult: enrolmentResult, caPolicyNarrowing: caPolicyNarrowing, secureScoreMaxByName: secureScoreMaxByName, secureScoreHitsPct: secureScoreHitsPct, riskyServicePrincipalResult: riskyServicePrincipalResult, mdiHealthResult: mdiHealthResult, authMethodsResult: authMethodsResult, userConsentResult: userConsentResult, externalCollabResult: externalCollabResult, caLocationResult: caLocationResult,
     band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, newRiskPlan: newRiskPlan, NEW_RISK_ACTION_NEEDED: NEW_RISK_ACTION_NEEDED, riskLibrary: riskLibrary, libraryRiskDraft: libraryRiskDraft, registerSizeNote: registerSizeNote, riskPlanGaps: riskPlanGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, caInsiderRiskResult: caInsiderRiskResult, oauthConsentRiskResult: oauthConsentRiskResult, ownAppGrantSummary: ownAppGrantSummary, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, SOA_NOTE_HELP: SOA_NOTE_HELP, tidySoaNote: tidySoaNote, checkSignalSource: checkSignalSource, dispositionHeadline: dispositionHeadline, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
     suggestVendorCriticality: suggestVendorCriticality, parseMapTokens: parseMapTokens,
-    sharedEvidenceClosure: sharedEvidenceClosure, isPrivacyProcessControl: isPrivacyProcessControl, pimsCoreDocs: pimsCoreDocs, privacyRunning: privacyRunning, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
+    sharedEvidenceClosure: sharedEvidenceClosure, sharedEvidencePlan: sharedEvidencePlan, SAME_CONTROL_LINKS: SAME_CONTROL_LINKS, isPrivacyProcessControl: isPrivacyProcessControl, pimsCoreDocs: pimsCoreDocs, privacyRunning: privacyRunning, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
     controlsForCheck: controlsForCheck, operatingEffectiveness: operatingEffectiveness,
     scanResultsChanged: scanResultsChanged, scanDrift: scanDrift,
     legacyAuthObservedResult: legacyAuthObservedResult, privRoleChangeResult: privRoleChangeResult,

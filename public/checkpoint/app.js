@@ -16231,13 +16231,13 @@ function showModal(opts) {
     resultEl.innerHTML =
       '<div class="grid kpis" style="margin-bottom:18px">' +
       '<div class="card kpi"><div class="kpi-num"><b>1</b></div><span>Artefact</span></div>' +
-      '<div class="card kpi"><div class="kpi-num"><b>' + closure.length + '</b></div><span>Control' + (closure.length === 1 ? '' : 's') + ' satisfied</span></div>' +
+      '<div class="card kpi"><div class="kpi-num"><b>' + closure.length + '</b></div><span>Linked control' + (closure.length === 1 ? '' : 's') + ' (related)</span></div>' +
       '<div class="card kpi"><div class="kpi-num"><b>' + fwCount + '</b></div><span>Framework' + (fwCount === 1 ? '' : 's') + '</span></div>' +
       '</div>' +
       '<div class="card" style="max-width:720px;margin-bottom:16px">' +
       '<div class="d-kv" style="padding:0 0 10px"><span>Evidence URL (SharePoint/OneDrive link)</span></div>' +
       '<input class="mini" id="sharedEvidenceUrlInput" style="width:100%;margin-bottom:12px" value="' + esc(currentUrl) + '" placeholder="https://…" aria-label="Evidence URL (SharePoint/OneDrive link)">' +
-      '<button class="btn sm" data-action="App.applySharedEvidence">Apply to all ' + closure.length + ' control' + (closure.length === 1 ? '' : 's') + '</button>' +
+      '<button class="btn sm" data-action="App.applySharedEvidence">Review and apply to ' + closure.length + ' linked control' + (closure.length === 1 ? '' : 's') + '</button>' +
       '</div>' +
       byFw.map(function (g) {
         return '<div class="card" style="margin-bottom:12px"><h3>' + esc(fwName(g.fw)) + '</h3>' +
@@ -27399,36 +27399,38 @@ function showModal(opts) {
       if (!url) { toast('Enter an evidence URL first'); return; }
       if (!isSafeUrl(url)) { toast('Evidence link must start with http:// or https://'); return; }
 
-      var closure = sharedEvidenceClosure(start);
-      var frameworksTouched = {};
-      closure.forEach(function (c) { frameworksTouched[c.fw] = true; });
-      var fwCount = Object.keys(frameworksTouched).length;
-      /* an explicit, visible, one-time bulk action the practitioner
-         chose to run — unlike auto-capture's silent "only fill empty
-         ones", this deliberately overwrites whatever was there, same as
-         picking "Edit" on each row individually would */
+      /* The plan is worked out and SHOWN before anything is written. Only
+         an empty evidence slot is filled; a link the practitioner already
+         attached to a linked control is never replaced, and nothing is
+         stamped as verified on a control the practitioner did not review. */
+      var plan = window.CheckpointLib.sharedEvidencePlan(start, url, { controls: S.controls, entitlements: S.entitlements });
+      var rows = [];
+      plan.replace.forEach(function (r) { rows.push([r.fw + ' ' + r.id, 'Changes', r.from || '(none)', r.to]); });
+      plan.fill.forEach(function (c) { rows.push([c.fw + ' ' + c.id, 'Adds a link', '(none)', url]); });
+      plan.keep.forEach(function (c) { rows.push([c.fw + ' ' + c.id, 'Left as it is', c.evidenceUrl, c.evidenceUrl]); });
+      var changes = plan.replace.length + plan.fill.length;
+      if (!changes) { toast('Nothing to change: the linked controls already hold this link or their own'); return; }
       var proceed = await showModal({
-        title: 'Apply shared evidence?',
-        message: 'Apply this evidence to all ' + closure.length + ' control(s) across ' + fwCount + ' framework(s)? Any existing evidence link on those controls will be replaced.',
-        confirmText: 'Apply to all ' + closure.length
+        title: 'Apply this evidence link?',
+        message: 'It will be added to ' + changes + ' control' + (changes === 1 ? '' : 's') + '. These links are related controls, not proof the same requirement is met, and a link a control already has is never replaced.',
+        table: { caption: 'Exactly what changes', header: ['Control', 'What happens', 'Link now', 'Link after'], rows: rows },
+        confirmText: 'Apply to ' + changes
       });
       if (!proceed) return;
 
-      var attester = (typeof Graph !== 'undefined' && Graph.getAccount() && Graph.getAccount().name) || 'Practitioner';
-      var today = window.CheckpointLib.todayStr();
       busy(true);
-      for (var i = 0; i < closure.length; i++) {
-        var c = closure[i];
+      var targets = plan.fill.slice();
+      if (plan.replace.length) targets.unshift(start);
+      for (var i = 0; i < targets.length; i++) {
+        var c = targets[i];
         var prevUrl = c.evidenceUrl;
         c.evidenceUrl = url;
-        c.verifiedBy = attester;
-        c.verified = today;
-        try { await Store.updateControl(c); } catch (e) { warn(e); continue; }
+        try { await Store.updateControl(c); } catch (e) { warn(e); c.evidenceUrl = prevUrl; continue; }
         audit('Evidence link changed (shared evidence)', 'Control', c.fw + '|' + c.id, prevUrl || '(none)', url);
       }
       busy(false);
-      log('Shared evidence applied to <b>' + closure.length + '</b> control(s) across <b>' + fwCount + '</b> framework(s).');
-      toast('Evidence applied to <b>' + closure.length + '</b> control(s)');
+      log('Shared evidence link added to <b>' + targets.length + '</b> control(s).');
+      toast('Evidence link added to <b>' + targets.length + '</b> control(s)');
       renderSharedEvidence();
       renderSoa();
     },
