@@ -118,16 +118,11 @@ window.Graph = (function () {
   }
 
   function getAccount() { return account; }
-  /* The signed-in person's own addresses (sign-in name, mail, aliases),
+  /* The signed-in person's own addresses (sign-in name, mail, proxy addresses),
      lowercase, so an assignment stored under any of them is theirs. */
   async function myAddresses() {
-    var me = await g('/me?$select=userPrincipalName,mail,otherMails,proxyAddresses');
-    var out = [];
-    function add(x) { x = String(x || '').replace(/^smtp:/i, '').trim().toLowerCase(); if (x && out.indexOf(x) < 0) out.push(x); }
-    add(me && me.userPrincipalName); add(me && me.mail);
-    ((me && me.otherMails) || []).forEach(add);
-    ((me && me.proxyAddresses) || []).forEach(function (a) { if (/^smtp:/i.test(a)) add(a); });
-    return out;
+    var me = await g('/me?$select=userPrincipalName,mail,proxyAddresses');
+    return window.CheckpointLib.ownAddressesFromProfile(me);
   }
 
   /* scopes defaults to the read-only set. Any Graph scopes (read-only,

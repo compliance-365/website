@@ -13503,6 +13503,19 @@
   }
   /* 2027-01-24 -> 24 January 2027, for emails. Anything unreadable is
      passed through unchanged rather than dropped. */
+  /* A person's own addresses from their directory profile. Only the
+     sign-in name, mail and proxy addresses: an administrator controls
+     them and each is unique in the tenant. otherMails (editable by the
+     person) is deliberately left out, so nobody can claim a colleague's
+     name. */
+  function ownAddressesFromProfile(me) {
+    var out = [];
+    function add(x) { x = String(x || '').replace(/^smtp:/i, '').trim().toLowerCase(); if (x && out.indexOf(x) < 0) out.push(x); }
+    if (!me) return out;
+    add(me.userPrincipalName); add(me.mail);
+    (me.proxyAddresses || []).forEach(function (a) { if (/^smtp:/i.test(a)) add(a); });
+    return out;
+  }
   function dueDateAu(value) {
     var s = normaliseDateInput(value);
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
@@ -20811,6 +20824,7 @@
   return {
     normaliseDateInput: normaliseDateInput,
     assignmentLink: assignmentLink,
+    ownAddressesFromProfile: ownAddressesFromProfile,
     dueDateAu: dueDateAu,
     MONITOR_SETUP_ROLES: MONITOR_SETUP_ROLES, MONITOR_REGIONS: MONITOR_REGIONS, monitorAppName: monitorAppName, monitorAppNameOk: monitorAppNameOk, monitorPackageUrl: monitorPackageUrl, monitorDeployParameters: monitorDeployParameters, monitorRolesToAssign: monitorRolesToAssign,
     emailSpfResult: emailSpfResult, emailDmarcResult: emailDmarcResult, emailDkimResult: emailDkimResult, outsideViewDomains: outsideViewDomains, lookalikeDomains: lookalikeDomains, outsideLookalikeResult: outsideLookalikeResult, outsideSubdomainNames: outsideSubdomainNames, outsideSubdomainResult: outsideSubdomainResult, outsideWebsiteResult: outsideWebsiteResult, outsideEmailFindings: outsideEmailFindings, outsideViewFindings: outsideViewFindings, outsideDanglingResult: outsideDanglingResult, outsideTakeoverProne: outsideTakeoverProne, outsideNsgExposure: outsideNsgExposure, outsideAzureDigest: outsideAzureDigest, outsideAzureFindings: outsideAzureFindings, outsideAzureNotConnected: outsideAzureNotConnected, outsideViewSummary: outsideViewSummary, outsideViewActionDraft: outsideViewActionDraft, OUTSIDE_VIEW_AREAS: OUTSIDE_VIEW_AREAS, OUTSIDE_VIEW_MAX_DOMAINS: OUTSIDE_VIEW_MAX_DOMAINS, appCredentialResult: appCredentialResult,

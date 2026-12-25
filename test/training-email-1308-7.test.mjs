@@ -34,6 +34,16 @@ describe('the link and the date', () => {
     assert.equal(L.assignmentLink('https://x.test/checkpoint/', 'attestations', ''), 'https://x.test/checkpoint/?view=attestations');
     assert.ok(!/[<>"' ]/.test(L.assignmentLink('https://x.test/c/', 'training', 'a"><script>')));
   });
+  test('own addresses: sign-in name, mail and proxy addresses only, never otherMails', () => {
+    const got = L.ownAddressesFromProfile({
+      userPrincipalName: 'Matt.Nicholas@Contoso.onmicrosoft.com', mail: 'matt@contoso.com',
+      proxyAddresses: ['SMTP:matt@contoso.com', 'smtp:m.nicholas@contoso.com', 'x500:/o=abc', 'SIP:matt@contoso.com'],
+      otherMails: ['cem@contoso.onmicrosoft.com']
+    });
+    assert.deepEqual(got.sort(), ['m.nicholas@contoso.com', 'matt.nicholas@contoso.onmicrosoft.com', 'matt@contoso.com']);
+    assert.ok(!got.includes('cem@contoso.onmicrosoft.com'), "a colleague's name in otherMails is not mine");
+    assert.deepEqual(L.ownAddressesFromProfile(null), []);
+  });
   test('due date reads as 24 January 2027', () => {
     assert.equal(L.dueDateAu('2027-01-24'), '24 January 2027');
     assert.equal(L.dueDateAu('2026-12-05'), '5 December 2026');
@@ -170,6 +180,11 @@ describe('one person, two sign-in names', { skip: skipReason || false }, () => {
       assert.match(text, /1 course assigned to you/);
       assert.match(text, /Managers and Leaders/);
       assert.ok(!/Suppliers/.test(text), "another person's course is not shown");
+      // The colleague's course cannot be completed by this window either: finishing it records nothing.
+      const before = JSON.stringify(robot.items('Training').filter((f) => /^cem@/.test(f.UserUpn)));
+      await a.evaluate(() => { window.App.openCourse('managers-leaders'); });
+      assert.equal(JSON.stringify(robot.items('Training').filter((f) => /^cem@/.test(f.UserUpn))), before, "the colleague's record is unchanged");
+      assert.equal(await a.evaluate(() => { const r = window.App; return typeof r.openCourse; }), 'function');
     } finally { await robot.close(); }
   });
   test('nothing assigned says so, not that everything is completed', async () => {

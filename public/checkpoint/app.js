@@ -17282,7 +17282,10 @@ function showModal(opts) {
   }
   /* Every address that is this signed-in person's own: the name they
      signed in with, plus their sign-in name, mail address and aliases in
-     the directory (loaded once at start-up). A person can sign in with one
+     the directory (loaded once at start-up). Only names an administrator
+     controls and that are unique in the tenant (sign-in name, mail,
+     proxy addresses): never the user-editable "other emails" or the
+     token's email claim, which could hold someone else's address. A person can sign in with one
      of these while an assignment was stored under another (for example
      the name ending .onmicrosoft.com), and the record must still be theirs.
      Only this person's own addresses: addresses are unique in a tenant, so
@@ -17293,7 +17296,7 @@ function showModal(opts) {
     function add(x) { x = String(x || '').trim().toLowerCase(); if (x && !seen[x]) { seen[x] = 1; out.push(x); } }
     add(myUpn());
     var acct = Graph.getAccount && Graph.getAccount();
-    if (acct) { add(acct.username); add(acct.upn); var c = acct.idTokenClaims || {}; add(c.preferred_username); add(c.upn); add(c.email); }
+    if (acct) { add(acct.username); var c = acct.idTokenClaims || {}; add(c.preferred_username); add(c.upn); }
     MY_ADDRS.forEach(add);
     return out;
   }
