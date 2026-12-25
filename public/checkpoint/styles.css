@@ -3173,21 +3173,21 @@ button.cm-tile:hover,button.cm-tile:focus-visible{outline:2px solid var(--gold-l
 
 
 /* Training video in Compliance365's branding, with the client named on the cards (1.308.x). */
-.tr-vframe { position: relative; max-width: 960px; margin: 16px auto 0; aspect-ratio: 16 / 9; background: #06060a; border: 6px solid #be4a1e; border-radius: 14px; overflow: hidden; }
+.tr-vframe { position: relative; max-width: 960px; margin: 16px auto 0; aspect-ratio: 16 / 9; background: #06060a; border: 6px solid #be4a1e; border-radius: var(--r-lg); overflow: hidden; }
 .tr-vframe video { width: 100%; height: 100%; display: block; background: #06060a; }
 .tr-vframe:fullscreen { max-width: none; width: 100vw; height: 100vh; margin: 0; border-radius: 0; aspect-ratio: auto; }
-.tr-vbadge { position: absolute; left: 12px; top: 10px; display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 6px; border-radius: 999px; background: rgba(6, 6, 10, .78); color: #faf7f1; font-size: 13px; font-weight: 600; pointer-events: none; }
+.tr-vbadge { position: absolute; left: 12px; top: 10px; display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 6px; border-radius: 999px; background: rgba(6, 6, 10, .78); color: #faf7f1; font-size: var(--fs-2); font-weight: 600; pointer-events: none; }
 .tr-vbadge svg { width: 24px; height: 24px; }
-.tr-vfs { z-index: 3; position: absolute; right: 10px; top: 10px; width: 36px; height: 36px; border: 0; border-radius: 8px; background: rgba(6, 6, 10, .78); color: #faf7f1; font-size: 20px; cursor: pointer; }
+.tr-vfs { z-index: 3; position: absolute; right: 10px; top: 10px; width: 36px; height: 36px; border: 0; border-radius: var(--r-md); background: rgba(6, 6, 10, .78); color: #faf7f1; font-size: var(--fs-4); cursor: pointer; }
 .tr-vcard { z-index: 2; position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; background: #06060a radial-gradient(600px 300px at 80% 0, rgba(190, 74, 30, .22), transparent 70%); color: #faf7f1; }
 .tr-vcard[hidden] { display: none; }
 .tr-vlogo svg { width: 64px; height: 64px; color: #faf7f1; }
-.tr-vorg { font-size: 15px; letter-spacing: .12em; text-transform: uppercase; color: #f0a97f; font-weight: 600; }
+.tr-vorg { font-size: var(--fs-3); letter-spacing: .12em; text-transform: uppercase; color: #f0a97f; font-weight: 600; }
 .tr-vtitle { font-size: clamp(22px, 4vw, 40px); font-weight: 700; line-height: 1.1; max-width: 700px; }
-.tr-vprep { display: flex; align-items: center; gap: 10px; font-size: 18px; color: #faf7f1; }
-.tr-vclient { width: 40px; height: 40px; object-fit: contain; border-radius: 8px; background: #fff; padding: 3px; }
-.tr-vsub { font-size: 14px; color: rgba(250, 247, 241, .75); }
-.tr-vplay { margin-top: 8px; padding: 12px 26px; border: 0; border-radius: 999px; background: #be4a1e; color: #fff; font-size: 17px; font-weight: 700; cursor: pointer; }
+.tr-vprep { display: flex; align-items: center; gap: 10px; font-size: var(--fs-4); color: #faf7f1; }
+.tr-vclient { width: 40px; height: 40px; object-fit: contain; border-radius: var(--r-md); background: #fff; padding: 3px; }
+.tr-vsub { font-size: var(--fs-3); color: rgba(250, 247, 241, .75); }
+.tr-vplay { margin-top: 8px; padding: 12px 26px; border: 0; border-radius: 999px; background: #be4a1e; color: #fff; font-size: var(--fs-3); font-weight: 700; cursor: pointer; }
 .tr-vplay:focus-visible, .tr-vfs:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .tr-vactions { display: flex; gap: 10px; flex-wrap: wrap; }
 .tr-vnote { max-width: 960px; margin: 10px auto 0; color: var(--paper-dim); font-size: var(--fs-1); }
