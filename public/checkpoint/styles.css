@@ -3279,3 +3279,12 @@ button.cm-tile:hover,button.cm-tile:focus-visible{outline:2px solid var(--gold-l
 }
 /* On a phone each row is a card with room across, so the letters sit side by side again. */
 @media(max-width:600px){.stack-tbl .cia-stack{flex-direction:row;gap:4px}}
+
+/* Security questionnaires on a phone: each question is one block, so the answer box is never cut off (1.309.13). */
+@media (max-width:700px){
+  #qrWorkspace .card table,#qrWorkspace .card tbody,#qrWorkspace .card tr,#qrWorkspace .card td{display:block;width:100%;max-width:none !important}
+  #qrWorkspace .card thead{display:none}
+  #qrWorkspace .card tr{padding:12px 0;border-bottom:1px solid var(--line)}
+  #qrWorkspace .card td{padding:4px 0;min-width:0 !important;border:0}
+  #qrWorkspace .card td textarea{min-height:90px}
+}
