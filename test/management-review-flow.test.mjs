@@ -16,14 +16,42 @@ const yes = { suitable: { answer: 'yes' }, adequate: { answer: 'yes' }, effectiv
 
 describe('management review record', () => {
   test('readiness lists exactly what is missing', () => {
-    assert.equal(L.mrReadiness({}).length, 4);
-    const ready = { chair: 'Mei Chen', attendees: 'Mei Chen, Sam', inputNotes: all('noted'), conclusion: yes, actions: [] };
+    assert.equal(L.mrReadiness({}).length, 5);
+    const ready = { date: L.todayStr(), chair: 'Mei Chen', attendees: 'Mei Chen, Sam', inputNotes: all('noted'), conclusion: yes, actions: [] };
     assert.deepEqual(L.mrReadiness(ready), []);
     const partly = Object.assign({}, ready, { conclusion: Object.assign({}, yes, { effective: { answer: 'partly' } }) });
     assert.match(L.mrReadiness(partly)[0], /not fully effective/, 'a "partly" needs a reason');
     const needs = Object.assign({}, ready, { inputNotes: Object.assign(all('noted'), { improvement: { verdict: 'action' } }) });
     assert.match(L.mrReadiness(needs)[0], /actions agreed/);
     assert.match(L.mrReadiness(Object.assign({}, needs, { actions: [{ title: 'Do it' }] }))[0], /due date/);
+  });
+  test('the review date: needed, and never in the future', () => {
+    const ready = { date: L.todayStr(), chair: 'Mei Chen', attendees: 'Mei', inputNotes: all('noted'), conclusion: yes, actions: [] };
+    assert.deepEqual(L.mrReadiness(ready), []);
+    assert.match(L.mrReadiness(Object.assign({}, ready, { date: '2099-01-01' }))[0], /in the future/);
+    assert.match(L.mrReadiness(Object.assign({}, ready, { date: '' }))[0], /Enter the date/);
+    assert.deepEqual(L.mrReadiness(Object.assign({}, ready, { date: '2019-03-01' })), [], 'a late entry is allowed, and shown');
+  });
+  test('wording follows the standard the client holds', () => {
+    assert.equal(L.mrSystemName(['iso27001', 'iso42001']), 'ISMS');
+    assert.equal(L.mrSystemName(['iso42001']), 'AIMS');
+    assert.equal(L.mrSystemName(['iso27701']), 'PIMS');
+    assert.equal(L.mrSystemName(['iso42001', 'iso27701']), 'management system');
+    assert.match(L.mrReadiness({ date: L.todayStr(), chair: 'a', attendees: 'a', inputNotes: all('noted') }, 'AIMS')[0], /whether the AIMS is/);
+    assert.equal(L.mrWording('Is the ISMS still right?', 'PIMS'), 'Is the PIMS still right?');
+  });
+  test('status: complete, awaiting sign-off, incomplete; nothing guessed for older reviews', () => {
+    const inputs = JSON.stringify(Object.fromEntries(L.MR_INPUT_SECTIONS.map((x) => [x.key, 'x'])));
+    const rec = { v: 2, conclusion: yes };
+    const st = (r) => L.mrReviewStatus(r, '2026-12-25');
+    assert.equal(st({ id: 'MR-1', date: '2026-12-01', inputs, record: JSON.stringify(rec) }).state, 'awaiting');
+    assert.equal(st({ id: 'MR-1', date: '2026-12-01', inputs, record: JSON.stringify(Object.assign({ signedOffBy: 'Mei' }, rec)) }).state, 'complete');
+    const old = st({ id: 'MR-0', date: '2025-01-10', inputs: 'Posture 48. 5 risks.', decisions: 'Approved contractor time' });
+    assert.equal(old.state, 'incomplete'); assert.equal(old.late, null, 'no entered date: say nothing');
+    assert.match(old.missing.join(' '), /one block of text/);
+    const json = st({ id: 'MR-0', date: '2025-01-10', inputs: JSON.stringify({ priorActions: 'a', issues: 'b' }) });
+    assert.match(json.missing[0], /Inputs not recorded: c, d, e, f, g/);
+    assert.equal(st({ id: 'MR-2', date: '2026-03-01', inputs, record: JSON.stringify(Object.assign({ enteredOn: '2026-12-19' }, rec)) }).late, 293);
   });
   test('conclusion label and the plain-text decisions', () => {
     assert.equal(L.mrConclusionLabel({ conclusion: yes }).state, 'ok');

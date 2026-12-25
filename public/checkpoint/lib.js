@@ -10724,6 +10724,44 @@
     if (kind === 'mr') k = k.concat(['context', 'issues', 'audits', 'resources', 'mr']);
     return k;
   }
+  /* Which agenda keys a recorded management review covers: each Clause
+     9.3.2 input it holds (structured inputs, or a verdict against it), the
+     resources decision, and the conclusion when all three answers are in.
+     A review whose inputs are one block of free text covers none of them
+     by itself: nobody can tell which inputs the text addressed. */
+  var MR_COVER_KEYS = { priorActions: ['actions'], issues: ['issues', 'scope'], interestedParties: [], feedback: [], performance: ['incidents', 'posture', 'audits', 'objectives'], riskStatus: ['risks'], improvement: ['decisions'] };
+  function mrReviewState(r) {
+    var rec = parseReviewRecord(r && r.record), parsed = parseReviewInputs(r && r.inputs), notes = rec.inputNotes || {};
+    var legacy = !!parsed.legacy;
+    var recorded = function (k) { return !legacy && !!(String(parsed[k] || '').trim() || (notes[k] && notes[k].verdict)); };
+    var missingInputs = MR_INPUT_SECTIONS.filter(function (x) { return !recorded(x.key); });
+    var concluded = mrConclusionLabel(rec).state !== 'none';
+    return { rec: rec, legacy: legacy, recorded: recorded, missingInputs: missingInputs, concluded: concluded };
+  }
+  function mrReviewCovered(r) {
+    var st = mrReviewState(r), out = [];
+    Object.keys(MR_COVER_KEYS).forEach(function (k) { if (st.recorded(k)) out = out.concat(MR_COVER_KEYS[k]); });
+    if (st.recorded('interestedParties') && st.recorded('feedback')) out.push('context');
+    if (String(st.rec.resources || '').trim()) out.push('resources');
+    if (st.concluded) out.push('mr');
+    return out;
+  }
+  /* complete: every input and the conclusion are recorded. awaiting:
+     complete but the chair has not signed off. incomplete lists what is
+     missing, in plain words, so it can be shown and finished with a
+     follow-up review. Nothing here changes a review. late: days between
+     the review date and the day it was entered, only when the entered date
+     was recorded (older reviews have none, so nothing is guessed). */
+  function mrReviewStatus(r, today) {
+    var st = mrReviewState(r), missing = [];
+    if (st.legacy) missing.push('The inputs were recorded as one block of text');
+    else if (st.missingInputs.length) missing.push('Inputs not recorded: ' + st.missingInputs.map(function (x) { return x.clause.replace('9.3.2 ', ''); }).join(', '));
+    if (!st.concluded) missing.push('No conclusion on whether it is suitable, adequate and effective');
+    var late = null, ent = String(st.rec.enteredOn || '').slice(0, 10), held = String((r && r.date) || '').slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(ent) && /^\d{4}-\d{2}-\d{2}$/.test(held)) late = Math.round((Date.parse(ent) - Date.parse(held)) / 86400000);
+    var state = missing.length ? 'incomplete' : (st.rec.v && !st.rec.signedOffBy ? 'awaiting' : 'complete');
+    return { state: state, missing: missing, late: late, entered: ent, follows: st.rec.follows || '' };
+  }
   /* The last date each agenda key was covered: held meetings, plus
      management reviews recorded on their own (which cover everything). */
   function securityReviewLastCovered(meetings, reviews, mrEvery) {
@@ -10733,8 +10771,11 @@
       securityReviewCovered(r, mrEvery).forEach(function (k) { mark(k, String(r.date).slice(0, 10), r.id); });
     });
     var every = ['actions', 'risks', 'incidents', 'posture', 'decisions', 'scope', 'objectives', 'context', 'issues', 'audits', 'resources', 'mr'];
+    /* A management review counts for the inputs and the conclusion it
+       actually recorded, and nothing else (1.309.14). Before, any review
+       row, even a bare date, ticked all of Clause 9.3. */
     (reviews || []).filter(function (r) { return r && r.date; }).forEach(function (r) {
-      every.forEach(function (k) { mark(k, String(r.date).slice(0, 10), r.id); });
+      mrReviewCovered(r).forEach(function (k) { mark(k, String(r.date).slice(0, 10), r.id); });
     });
     return last;
   }
@@ -12928,9 +12969,23 @@
     try { var o = JSON.parse(str || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
   }
   /* What still stands between a draft and a complete record. */
-  function mrReadiness(d) {
+  /* What the management system is called in the client's own wording:
+     ISMS (ISO 27001), AIMS (ISO 42001) or PIMS (ISO 27701). */
+  function mrSystemName(fws) {
+    fws = fws || [];
+    if (!fws.length || fws.indexOf('iso27001') > -1) return 'ISMS';
+    var a = fws.indexOf('iso42001') > -1, p = fws.indexOf('iso27701') > -1;
+    if (a && p) return 'management system';
+    return a ? 'AIMS' : p ? 'PIMS' : 'ISMS';
+  }
+  function mrWording(text, sys) { return String(text || '').replace(/\bISMS\b/g, sys || 'ISMS'); }
+  function mrReadiness(d, sys) {
     d = d || {};
+    sys = sys || 'ISMS';
     var missing = [];
+    var todayIso = todayStr();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d.date || ''))) missing.push('Enter the date the review was held');
+    else if (d.date > todayIso) missing.push('The review date is in the future. Enter the date it was held');
     if (!String(d.chair || '').trim()) missing.push('Name the chair (top management)');
     if (!String(d.attendees || '').trim()) missing.push('List who attended');
     var notes = d.inputNotes || {};
@@ -12938,9 +12993,9 @@
     if (undecided.length) missing.push('Mark each input as noted or action needed (' + undecided.map(function (x) { return x.clause.replace('9.3.2 ', ''); }).join(', ') + ' left)');
     var c = d.conclusion || {};
     var unanswered = MR_CONCLUSIONS.filter(function (x) { return !(c[x.key] && MR_ANSWERS[c[x.key].answer]); });
-    if (unanswered.length) missing.push('Answer whether the ISMS is ' + unanswered.map(function (x) { return x.label.toLowerCase(); }).join(', '));
+    if (unanswered.length) missing.push('Answer whether the ' + sys + ' is ' + unanswered.map(function (x) { return x.label.toLowerCase(); }).join(', '));
     var weak = MR_CONCLUSIONS.filter(function (x) { return c[x.key] && (c[x.key].answer === 'no' || c[x.key].answer === 'partly') && !String(c[x.key].comment || '').trim(); });
-    if (weak.length) missing.push('Say why the ISMS is not fully ' + weak.map(function (x) { return x.label.toLowerCase(); }).join(' or '));
+    if (weak.length) missing.push('Say why the ' + sys + ' is not fully ' + weak.map(function (x) { return x.label.toLowerCase(); }).join(' or '));
     var needAction = MR_INPUT_SECTIONS.filter(function (x) { return notes[x.key] && notes[x.key].verdict === 'action'; });
     var actions = (d.actions || []).filter(function (a) { return a && String(a.title || '').trim(); });
     if (needAction.length && !actions.length) missing.push('Add the actions agreed for the inputs marked "action needed"');
@@ -21454,7 +21509,7 @@
     ndbNoticeDrafts: ndbNoticeDrafts, auditRequestView: auditRequestView, DOC_REVIEW_LEVELS: DOC_REVIEW_LEVELS, parseDocReview: parseDocReview, docReviewAfter: docReviewAfter, docSignoffReviewState: docSignoffReviewState, docNeedsReview: docNeedsReview, reviewGateReason: reviewGateReason, reviewerConflictReason: reviewerConflictReason,
     incidentRiskKey: incidentRiskKey, incidentRiskSuggestion: incidentRiskSuggestion, supplierQuestionnaireSummary: supplierQuestionnaireSummary, supplierAnswerChecks: supplierAnswerChecks, supplierAnswerNotes: supplierAnswerNotes, questionnaireChaseState: questionnaireChaseState, supplierQuestionnaireGaps: supplierQuestionnaireGaps, supplierGapStatus: supplierGapStatus, SUPPLIER_GAP_RULES: SUPPLIER_GAP_RULES,
     securityReviewCovered: securityReviewCovered, securityReviewLastCovered: securityReviewLastCovered, securityReviewPeriodic: securityReviewPeriodic, securityReviewCoverage: securityReviewCoverage,
-    SECURITY_REVIEW_PERIODIC: SECURITY_REVIEW_PERIODIC, SECURITY_REVIEW_COVERAGE: SECURITY_REVIEW_COVERAGE, MR_CONCLUSIONS: MR_CONCLUSIONS, MR_ANSWERS: MR_ANSWERS, parseReviewRecord: parseReviewRecord, mrReadiness: mrReadiness, mrConclusionLabel: mrConclusionLabel, mrDecisionsText: mrDecisionsText, mrPriorActions: mrPriorActions, THREAT_TRIAGE_LABELS: THREAT_TRIAGE_LABELS, threatIntelTriage: threatIntelTriage, threatIntelFilter: threatIntelFilter, TRUST_AREAS: TRUST_AREAS, trustCenterModel: trustCenterModel, trustCenterHtml: trustCenterHtml, trustBadgeHtml: trustBadgeHtml, trustEmbedUrl: trustEmbedUrl, trustEmbedSnippet: trustEmbedSnippet, trustSnapshot: trustSnapshot, dashDoNext: dashDoNext, pursuedFrameworks: pursuedFrameworks, pulseSummary: pulseSummary, chairSummary: chairSummary, chairSummaryHtml: chairSummaryHtml, stage2DryRun: stage2DryRun, vendorRenewalState: vendorRenewalState, vendorNotesText: vendorNotesText, validateVendorRenewal: validateVendorRenewal, vendorRenewalNote: vendorRenewalNote, riskWeightedAuditPlan: riskWeightedAuditPlan, ismsHealthScore: ismsHealthScore, securityReviewsMissed: securityReviewsMissed, AUDITOR_QUESTIONS: AUDITOR_QUESTIONS, auditorQuestionBank: auditorQuestionBank, evidenceValidity: evidenceValidity, clauseCadenceGaps: clauseCadenceGaps, srNamePresent: srNamePresent, securityReviewAttendance: securityReviewAttendance, securityReviewAbsences: securityReviewAbsences, topManagementRecord: topManagementRecord, securityReviewInviteText: securityReviewInviteText, securityReviewEscalationLines: securityReviewEscalationLines, securityReviewQuiet: securityReviewQuiet, securityReviewStatus: securityReviewStatus, securityReviewFollowUps: securityReviewFollowUps, securityReviewFollowUpHtml: securityReviewFollowUpHtml, SECURITY_REVIEW_LENGTH: SECURITY_REVIEW_LENGTH,
+    SECURITY_REVIEW_PERIODIC: SECURITY_REVIEW_PERIODIC, SECURITY_REVIEW_COVERAGE: SECURITY_REVIEW_COVERAGE, mrReviewStatus: mrReviewStatus, mrReviewCovered: mrReviewCovered, mrReviewState: mrReviewState, MR_COVER_KEYS: MR_COVER_KEYS, mrSystemName: mrSystemName, mrWording: mrWording, MR_CONCLUSIONS: MR_CONCLUSIONS, MR_ANSWERS: MR_ANSWERS, parseReviewRecord: parseReviewRecord, mrReadiness: mrReadiness, mrConclusionLabel: mrConclusionLabel, mrDecisionsText: mrDecisionsText, mrPriorActions: mrPriorActions, THREAT_TRIAGE_LABELS: THREAT_TRIAGE_LABELS, threatIntelTriage: threatIntelTriage, threatIntelFilter: threatIntelFilter, TRUST_AREAS: TRUST_AREAS, trustCenterModel: trustCenterModel, trustCenterHtml: trustCenterHtml, trustBadgeHtml: trustBadgeHtml, trustEmbedUrl: trustEmbedUrl, trustEmbedSnippet: trustEmbedSnippet, trustSnapshot: trustSnapshot, dashDoNext: dashDoNext, pursuedFrameworks: pursuedFrameworks, pulseSummary: pulseSummary, chairSummary: chairSummary, chairSummaryHtml: chairSummaryHtml, stage2DryRun: stage2DryRun, vendorRenewalState: vendorRenewalState, vendorNotesText: vendorNotesText, validateVendorRenewal: validateVendorRenewal, vendorRenewalNote: vendorRenewalNote, riskWeightedAuditPlan: riskWeightedAuditPlan, ismsHealthScore: ismsHealthScore, securityReviewsMissed: securityReviewsMissed, AUDITOR_QUESTIONS: AUDITOR_QUESTIONS, auditorQuestionBank: auditorQuestionBank, evidenceValidity: evidenceValidity, clauseCadenceGaps: clauseCadenceGaps, srNamePresent: srNamePresent, securityReviewAttendance: securityReviewAttendance, securityReviewAbsences: securityReviewAbsences, topManagementRecord: topManagementRecord, securityReviewInviteText: securityReviewInviteText, securityReviewEscalationLines: securityReviewEscalationLines, securityReviewQuiet: securityReviewQuiet, securityReviewStatus: securityReviewStatus, securityReviewFollowUps: securityReviewFollowUps, securityReviewFollowUpHtml: securityReviewFollowUpHtml, SECURITY_REVIEW_LENGTH: SECURITY_REVIEW_LENGTH,
     addDaysIso: addDaysIso, securityReviewKind: securityReviewKind, parseSecurityReviewItems: parseSecurityReviewItems, securityReviewItemsText: securityReviewItemsText,
     wallTimeToUtc: wallTimeToUtc, securityReviewDue: securityReviewDue, securityReviewMinutesHtml: securityReviewMinutesHtml, SECURITY_REVIEW_KIND_LABEL: SECURITY_REVIEW_KIND_LABEL, securityReviewDayIn: securityReviewDayIn, nextSecurityReviewDate: nextSecurityReviewDate, workingDaysBefore: workingDaysBefore,
     buildSecurityReviewPack: buildSecurityReviewPack, securityReviewFacts: securityReviewFacts, securityReviewAgenda: securityReviewAgenda,

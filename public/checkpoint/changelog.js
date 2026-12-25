@@ -12,6 +12,17 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.309.14',
+    date: '2026-12-25',
+    entries: [
+      'Management review: a review now counts only for what it recorded. Before, saving any review, even one with just a date, ticked every part of Clause 9.3 green. Now each input and the conclusion are ticked only if that review recorded them. A review with no conclusion shows as Incomplete, says what is missing, and has a button to hold a new review that follows it. Reviews already recorded are not changed in any way.',
+      'Management review: the review is saved first and its actions after. If a save fails part-way, nothing is left pointing nowhere, and \u201cAdd them now\u201d finishes the job without making a second copy of an action.',
+      'Management review held at the leadership meeting: if the review record does not save, you are told so plainly, and you can record it again from the meeting. Before, it said the minutes were saved and said nothing more.',
+      'Dates: a review cannot be dated in the future. A review entered long after the meeting is allowed, but the record shows the date it was entered. Older reviews have no entered date, so nothing is shown for them.',
+      'Wording: ISO 42001 and ISO 27701 clients see AIMS and PIMS instead of ISMS on the review form and minutes. Documents say the review is held at the interval you have set, not \u201cquarterly\u201d. Performance now includes objectives, and feedback from interested parties no longer repeats the incident and audit counts.'
+    ]
+  },
+  {
     version: '1.309.13',
     date: '2026-12-25',
     entries: [
