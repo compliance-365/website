@@ -22588,6 +22588,9 @@ function showModal(opts) {
     selftest: renderSelfTest,
     aitools: renderAiTools,
   };
+  /* The screens' drawing functions by name. Looked up with Map.get, so a name that is not one of the app's own screens (constructor,
+     toString, a crafted ?view= value) finds nothing, whatever the object it came from inherits. */
+  var VIEW_RENDERER_MAP = new Map(Object.keys(VIEW_RENDERERS).map(function (k) { return [k, VIEW_RENDERERS[k]]; }));
   /* Views whose markup is static in index.html and derives nothing —
      listed so "absent from VIEW_RENDERERS" always means "static on
      purpose", never "forgotten". */
@@ -22596,7 +22599,7 @@ function showModal(opts) {
     /* Nothing to draw until the registers have loaded: renderAll() draws
        every screen once they have (1.244.0). */
     if (!S) return;
-    var fn = Object.prototype.hasOwnProperty.call(VIEW_RENDERERS, v) ? VIEW_RENDERERS[v] : null;
+    var fn = VIEW_RENDERER_MAP.get(v);
     if (typeof fn === 'function') { fn(); return; }
     if (!STATIC_VIEWS[v]) warn('renderView: no renderer registered for view "' + v + '"');
   }

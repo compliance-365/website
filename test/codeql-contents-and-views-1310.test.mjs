@@ -4,39 +4,29 @@
 //      screens (constructor, toString, __proto__ ...) opens nothing and breaks nothing.
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
-import { join, extname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { startStaticServer } from './helpers/two-windows.mjs';
 
 let chromium = null, skipReason = null;
 try { ({ chromium } = await import('playwright')); } catch (e) { skipReason = 'playwright is not installed'; }
-const PUBLIC_DIR = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'public');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json' };
-let server = null, baseUrl = '', browser = null;
+let srv = null, baseUrl = '', browser = null;
 if (!skipReason) {
-  server = createServer(async (req, res) => {
-    let filePath = join(PUBLIC_DIR, decodeURIComponent(req.url.split('?')[0]));
-    let st = await stat(filePath).catch(() => null);
-    if (st && st.isDirectory()) { filePath = join(filePath, 'index.html'); st = await stat(filePath).catch(() => null); }
-    if (!st) { res.writeHead(404); res.end(); return; }
-    let body = await readFile(filePath);
-    // Expose the document builder to the test page only.
-    if (filePath.endsWith('/checkpoint/app.js')) body = Buffer.from(String(body).replace('  function buildTemplateHtml(t, opts) {', '  window.__bt = function () { return buildTemplateHtml.apply(null, arguments); }; window.__epc = function () { return effectivePolicyContent.apply(null, arguments); };\n  function buildTemplateHtml(t, opts) {'));
-    res.writeHead(200, { 'Content-Type': MIME[extname(filePath)] || 'application/octet-stream' });
-    res.end(body);
-  });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  baseUrl = 'http://127.0.0.1:' + server.address().port;
+  srv = await startStaticServer();
+  baseUrl = srv.baseUrl;
   try { browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined }); }
   catch (e) { skipReason = 'Chromium not found'; }
 }
-after(async () => { if (browser) await browser.close(); if (server) server.close(); });
+/* Expose the document builder to the test page only (the served file is changed in the browser, never on disk). */
+const exposeBuilder = (page) => page.route('**/checkpoint/app.js', async (route) => {
+  const res = await route.fetch(); const text = await res.text();
+  await route.fulfill({ response: res, body: text.replace('  function buildTemplateHtml(t, opts) {', '  window.__bt = function () { return buildTemplateHtml.apply(null, arguments); }; window.__epc = function () { return effectivePolicyContent.apply(null, arguments); };\n  function buildTemplateHtml(t, opts) {') });
+});
+after(async () => { if (browser) await browser.close(); if (srv) srv.server.close(); });
 const closeModal = (p) => p.evaluate(() => { const m = document.getElementById('modalBox'), o = document.getElementById('modalOverlay'); if (m) m.classList.remove('open'); if (o) o.classList.remove('open'); }).catch(() => {});
 
 describe('contents list of a generated document', { skip: skipReason || false }, () => {
   test('every entry is its heading\'s own text, escaped, with the number in front; a heading with markup characters stays text', async () => {
     const page = await browser.newPage();
+    await exposeBuilder(page);
     await page.goto(baseUrl + '/checkpoint/index.html?demo=1', { waitUntil: 'networkidle' });
     const html = await page.evaluate(() => {
       const t = JSON.parse(JSON.stringify(window.POLICY_TEMPLATES.find((x) => x.id === 'infosec-policy')));
