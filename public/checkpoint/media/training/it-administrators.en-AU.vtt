@@ -1,0 +1,109 @@
+WEBVTT
+
+1
+00:00:00.600 --> 00:00:02.920
+Administrator access is powerful.
+
+2
+00:00:03.170 --> 00:00:05.700
+This short video covers holding it safely.
+
+3
+00:00:06.650 --> 00:00:09.140
+Use a separate account for administration.
+
+4
+00:00:09.390 --> 00:00:17.470
+Your everyday account is exposed to email and browsing, and those are how accounts get compromised, so it should hold no special rights.
+
+5
+00:00:17.720 --> 00:00:26.740
+Use the strongest sign-in for administrator accounts: a phishing-resistant method such as a passkey or security key, which cannot be typed into a fake page.
+
+6
+00:00:26.990 --> 00:00:28.960
+Hold rights only when needed.
+
+7
+00:00:29.210 --> 00:00:31.360
+Break-glass accounts are protected.
+
+8
+00:00:31.610 --> 00:00:36.720
+They are powerful and rarely used, so any use should raise an alert and be explained afterwards.
+
+9
+00:00:37.670 --> 00:00:40.190
+Grant access on approval, and record why.
+
+10
+00:00:40.440 --> 00:00:43.780
+At the interval the organisation has set, review access.
+
+11
+00:00:44.030 --> 00:00:47.480
+If you find rights nobody needs, remove them and record it.
+
+12
+00:00:47.730 --> 00:00:49.580
+That is the point of the review.
+
+13
+00:00:49.830 --> 00:00:55.840
+Service accounts and app permissions need an owner too: a named person or team who knows why it exists.
+
+14
+00:00:56.090 --> 00:00:59.260
+Unowned accounts are not reviewed and often not noticed.
+
+15
+00:01:00.210 --> 00:01:02.970
+Keep logging on, for the set period, and protected.
+
+16
+00:01:03.220 --> 00:01:10.450
+Administrators should not be able to quietly delete logs, so the record of what happened cannot be altered by the people it records.
+
+17
+00:01:10.700 --> 00:01:12.530
+Know who reads the alerts.
+
+18
+00:01:12.780 --> 00:01:16.120
+If a source is very noisy, tune the alert and keep the log.
+
+19
+00:01:16.370 --> 00:01:18.730
+Keep the evidence and reduce the noise.
+
+20
+00:01:18.980 --> 00:01:21.450
+Your actions are logged, which protects you too.
+
+21
+00:01:22.400 --> 00:01:25.020
+Follow the change process, and have a way back.
+
+22
+00:01:25.270 --> 00:01:29.910
+If you make a mistake in a live change, say so quickly, and say what you changed.
+
+23
+00:01:30.160 --> 00:01:33.890
+A mistake reported in minutes is usually easy to contain.
+
+24
+00:01:34.140 --> 00:01:41.170
+When a supplier needs access to fix a fault, give the least access that does the job, for a limited time, and watch what they do.
+
+25
+00:01:41.420 --> 00:01:47.750
+And keep a record of your own training, because the organisation must show the people running its systems are competent.
+
+26
+00:01:48.700 --> 00:01:53.130
+Use a separate account, the strongest sign-in, and expect everything to be logged.
+
+27
+00:01:53.380 --> 00:01:55.120
+Now take the short check.

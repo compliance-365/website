@@ -3178,8 +3178,8 @@ button.cm-tile:hover,button.cm-tile:focus-visible{outline:2px solid var(--gold-l
 .tr-vframe:fullscreen { max-width: none; width: 100vw; height: 100vh; margin: 0; border-radius: 0; aspect-ratio: auto; }
 .tr-vbadge { position: absolute; left: 12px; top: 10px; display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 6px; border-radius: 999px; background: rgba(6, 6, 10, .78); color: #faf7f1; font-size: 13px; font-weight: 600; pointer-events: none; }
 .tr-vbadge svg { width: 24px; height: 24px; }
-.tr-vfs { position: absolute; right: 10px; top: 10px; width: 36px; height: 36px; border: 0; border-radius: 8px; background: rgba(6, 6, 10, .78); color: #faf7f1; font-size: 20px; cursor: pointer; }
-.tr-vcard { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; background: #06060a radial-gradient(600px 300px at 80% 0, rgba(190, 74, 30, .22), transparent 70%); color: #faf7f1; }
+.tr-vfs { z-index: 3; position: absolute; right: 10px; top: 10px; width: 36px; height: 36px; border: 0; border-radius: 8px; background: rgba(6, 6, 10, .78); color: #faf7f1; font-size: 20px; cursor: pointer; }
+.tr-vcard { z-index: 2; position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; background: #06060a radial-gradient(600px 300px at 80% 0, rgba(190, 74, 30, .22), transparent 70%); color: #faf7f1; }
 .tr-vcard[hidden] { display: none; }
 .tr-vlogo svg { width: 64px; height: 64px; color: #faf7f1; }
 .tr-vorg { font-size: 15px; letter-spacing: .12em; text-transform: uppercase; color: #f0a97f; font-weight: 600; }

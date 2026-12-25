@@ -1572,5 +1572,11 @@ window.TRAINING_REFRESHERS = [
    depends on it, never changes when a video is added. Paths are relative to
    the Checkpoint page, so they work from /checkpoint/ and /checkpoint-next/. */
 window.TRAINING_VIDEOS = {
-  'managers-leaders': { src: 'media/training/managers-leaders.mp4', captions: 'media/training/managers-leaders.en-AU.vtt', minutes: 2 }
+  'managers-leaders': { src: 'media/training/managers-leaders.mp4', captions: 'media/training/managers-leaders.en-AU.vtt', minutes: 2 },
+  'your-part-security': { src: 'media/training/your-part-security.mp4', captions: 'media/training/your-part-security.en-AU.vtt', minutes: 2 },
+  'suppliers-buying': { src: 'media/training/suppliers-buying.mp4', captions: 'media/training/suppliers-buying.en-AU.vtt', minutes: 2 },
+  'incident-reporting': { src: 'media/training/incident-reporting.mp4', captions: 'media/training/incident-reporting.en-AU.vtt', minutes: 2 },
+  'it-administrators': { src: 'media/training/it-administrators.mp4', captions: 'media/training/it-administrators.en-AU.vtt', minutes: 2 },
+  'ai-governance-owners': { src: 'media/training/ai-governance-owners.mp4', captions: 'media/training/ai-governance-owners.en-AU.vtt', minutes: 2 },
+  'privacy-requests-projects': { src: 'media/training/privacy-requests-projects.mp4', captions: 'media/training/privacy-requests-projects.en-AU.vtt', minutes: 2 }
 };

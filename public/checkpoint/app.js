@@ -17936,14 +17936,14 @@ function showModal(opts) {
         '<div class="tr-vbadge">' + C365 + '<span>Compliance365</span></div>' +
         (canFs ? '<button class="tr-vfs" data-action="App.courseVideoFullscreen" aria-label="Full screen">⛶</button>' : '') +
         '<div class="tr-vcard" id="trVideoStart"><div class="tr-vlogo">' + C365 + '</div><div class="tr-vorg">Compliance365 staff training</div><div class="tr-vtitle">' + esc(c.title) + '</div>' +
-          prepared + '<div class="tr-vsub">About ' + (v.minutes || 2) + ' minutes · captions on</div>' +
+          prepared + '<div class="tr-vsub">About ' + (v.minutes || 2) + ' minutes · captions on · narrated with an AI voice</div>' +
           '<button class="tr-vplay" data-action="App.courseVideoPlay">▶ Play the video</button></div>' +
         '<div class="tr-vcard" id="trVideoEnd" hidden><div class="tr-vlogo">' + C365 + '</div><div class="tr-vorg">Compliance365 staff training</div><div class="tr-vtitle">Now take the short check</div>' +
           prepared + '<button class="tr-vplay" data-action="App.courseVideoToCheck">Take the check</button></div>' +
       '</div>' +
       '<div class="tr-nav"><span></span><div class="tr-vactions"><button class="btn ghost" data-action="App.courseReadInstead">Read it instead</button> ' +
         '<button class="btn" id="trVideoCheckBtn" data-action="App.courseVideoToCheck" hidden>Take the check</button></div></div>' +
-      '<p class="tr-vnote">The written lessons say the same thing, for anyone who cannot play or hear the video.</p>';
+      '<p class="tr-vnote">The narration is an AI voice. The written lessons say the same thing, for anyone who cannot play or hear the video.</p>';
     var vid = document.getElementById('trVideo');
     vid.addEventListener('ended', function () {
       document.getElementById('trVideoEnd').hidden = false;
