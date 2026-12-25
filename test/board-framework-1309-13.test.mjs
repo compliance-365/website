@@ -41,7 +41,7 @@ if (!skipReason) {
     if (!filePath.startsWith(PUBLIC_DIR + sep)) { res.writeHead(403); res.end(); return; }
     let st = await stat(filePath).catch(() => null);
     if (st && st.isDirectory()) { filePath = join(filePath, 'index.html'); st = await stat(filePath).catch(() => null); }
-    if (!st) { res.writeHead(404); res.end(); return; }
+    if (!st || !filePath.startsWith(PUBLIC_DIR + sep)) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'Content-Type': MIME[extname(filePath)] || 'application/octet-stream' });
     res.end(await readFile(filePath));
   });
