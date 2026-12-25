@@ -118,6 +118,17 @@ window.Graph = (function () {
   }
 
   function getAccount() { return account; }
+  /* The signed-in person's own addresses (sign-in name, mail, aliases),
+     lowercase, so an assignment stored under any of them is theirs. */
+  async function myAddresses() {
+    var me = await g('/me?$select=userPrincipalName,mail,otherMails,proxyAddresses');
+    var out = [];
+    function add(x) { x = String(x || '').replace(/^smtp:/i, '').trim().toLowerCase(); if (x && out.indexOf(x) < 0) out.push(x); }
+    add(me && me.userPrincipalName); add(me && me.mail);
+    ((me && me.otherMails) || []).forEach(add);
+    ((me && me.proxyAddresses) || []).forEach(function (a) { if (/^smtp:/i.test(a)) add(a); });
+    return out;
+  }
 
   /* scopes defaults to the read-only set. Any Graph scopes (read-only,
      scopesProvision, scopesMail) are all served by one Graph '.default'
@@ -3139,7 +3150,7 @@ window.Graph = (function () {
   }
 
   return {
-    init: init, signIn: signIn, signOut: signOut, getAccount: getAccount, takeGraphFailures: takeGraphFailures,
+    init: init, signIn: signIn, signOut: signOut, getAccount: getAccount, myAddresses: myAddresses, takeGraphFailures: takeGraphFailures,
     rememberLogin: rememberLogin, redirectError: redirectError,
     freshCapabilities: freshCapabilities, capabilitiesRefreshing: capabilitiesRefreshing,
     g: g, gAll: gAll, runPostureChecks: runPostureChecks, connectAzure: connectAzure, azureExposure: azureExposure, monitorSetupGraphToken: monitorSetupGraphToken, azureTokenForSetup: azureTokenForSetup, armRequest: armRequest, graphWithToken: graphWithToken, tenantName: tenantName, tenantInfo: tenantInfo,

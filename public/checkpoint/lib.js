@@ -929,10 +929,10 @@
      otherwise silently show an employee an empty list while the
      practitioner's chase list still names them. */
   function outstandingAttestationsFor(rows, upn) {
-    var want = String(upn || '').toLowerCase();
-    if (!want) return [];
+    var want = (Array.isArray(upn) ? upn : [upn]).map(function (x) { return String(x || '').trim().toLowerCase(); }).filter(Boolean);
+    if (!want.length) return [];
     return (rows || []).filter(function (r) {
-      return String(r.upn || '').toLowerCase() === want && r.status !== 'Acknowledged' && r.status !== 'Exempt';
+      return want.indexOf(String(r.upn || '').toLowerCase()) > -1 && r.status !== 'Acknowledged' && r.status !== 'Exempt';
     });
   }
 
@@ -13430,6 +13430,24 @@
      app.js had been living with the same trap by remembering to
      .slice(0, 10) at its one timestamp call site. Putting the rule here
      means neither file has to remember. */
+  /* Link in an assignment email: straight to the page (and course) in
+     the staff member's own Checkpoint address. */
+  function assignmentLink(base, view, item) {
+    var u = String(base || '') + '?view=' + encodeURIComponent(view);
+    if (item) u += '&item=' + encodeURIComponent(item);
+    return u;
+  }
+  /* 2027-01-24 -> 24 January 2027, for emails. Anything unreadable is
+     passed through unchanged rather than dropped. */
+  function dueDateAu(value) {
+    var s = normaliseDateInput(value);
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+    if (!m) return String(value || '');
+    var names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    var mi = parseInt(m[2], 10) - 1;
+    if (mi < 0 || mi > 11) return String(value || '');
+    return parseInt(m[3], 10) + ' ' + names[mi] + ' ' + m[1];
+  }
   function normaliseDateInput(value) {
     if (!value) return '';
     var s = String(value);
@@ -20728,6 +20746,8 @@
 
   return {
     normaliseDateInput: normaliseDateInput,
+    assignmentLink: assignmentLink,
+    dueDateAu: dueDateAu,
     MONITOR_SETUP_ROLES: MONITOR_SETUP_ROLES, MONITOR_REGIONS: MONITOR_REGIONS, monitorAppName: monitorAppName, monitorAppNameOk: monitorAppNameOk, monitorPackageUrl: monitorPackageUrl, monitorDeployParameters: monitorDeployParameters, monitorRolesToAssign: monitorRolesToAssign,
     emailSpfResult: emailSpfResult, emailDmarcResult: emailDmarcResult, emailDkimResult: emailDkimResult, outsideViewDomains: outsideViewDomains, lookalikeDomains: lookalikeDomains, outsideLookalikeResult: outsideLookalikeResult, outsideSubdomainNames: outsideSubdomainNames, outsideSubdomainResult: outsideSubdomainResult, outsideWebsiteResult: outsideWebsiteResult, outsideEmailFindings: outsideEmailFindings, outsideViewFindings: outsideViewFindings, outsideDanglingResult: outsideDanglingResult, outsideTakeoverProne: outsideTakeoverProne, outsideNsgExposure: outsideNsgExposure, outsideAzureDigest: outsideAzureDigest, outsideAzureFindings: outsideAzureFindings, outsideAzureNotConnected: outsideAzureNotConnected, outsideViewSummary: outsideViewSummary, outsideViewActionDraft: outsideViewActionDraft, OUTSIDE_VIEW_AREAS: OUTSIDE_VIEW_AREAS, OUTSIDE_VIEW_MAX_DOMAINS: OUTSIDE_VIEW_MAX_DOMAINS, appCredentialResult: appCredentialResult,
     passwordExpiryResult: passwordExpiryResult, azureDefenderResult: azureDefenderResult, ssprRegistrationResult: ssprRegistrationResult, breakGlassResult: breakGlassResult,

@@ -12,6 +12,18 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.308.7',
+    date: '2026-12-25',
+    entries: [
+      'Training and policy emails now take people straight to what they were sent. The link in "Training assigned" opens that course, and the one in a policy email opens Policy attestation, including after the Microsoft sign-in. It works from either Checkpoint address.',
+      'Due dates in these emails read as 24 January 2027, not 2027-01-24.',
+      'Staff who only have Training and Policy attestation can now use those links. A link can only open their own assigned course or the policy page; any other link, or a course that is not theirs, leaves them on My tasks.',
+      'A person who signs in with one address but was assigned training under another (for example the .onmicrosoft.com name) now sees their own training and policies, and their completions count. Nobody else can see them.',
+      'When nothing has been assigned to you, My training and Policy attestation now say so, instead of saying you have completed everything.',
+      'Nothing stored changed. Existing records, recipients and completions are exactly as they were.'
+    ]
+  },
+  {
     version: '1.308.0',
     date: '2026-12-24',
     entries: [
