@@ -24,7 +24,11 @@ if (!skipReason) {
 }
 after(async () => { if (browser) await browser.close(); if (srv) srv.server.close(); });
 
-const golden = JSON.parse(readFileSync(new URL('./fixtures/approve-findings-1307-8.json', import.meta.url), 'utf8'));
+/* Checkpoint works out "today" in Brisbane time, so this test must too (not UTC, which is a day behind for the first ten hours of every
+   Brisbane day). The fixture was saved on 25 Dec 2026 and one text field ("Phishing simulation run within cadence (date)") holds that day's
+   date, so it moves to today's date here. Proven: with the clock fixed at 00:03 and 09:30 Brisbane time the rows match the fixture. */
+const todayBrisbane = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Brisbane' });
+const golden = JSON.parse(readFileSync(new URL('./fixtures/approve-findings-1307-8.json', import.meta.url), 'utf8').split('2026-12-25').join(todayBrisbane()));
 const key = (x) => JSON.stringify(x, Object.keys(x).sort());
 
 describe('approving scan findings (1.308.5 against 1.307.8)', { skip: skipReason || false, timeout: 240000 }, () => {
@@ -45,7 +49,7 @@ describe('approving scan findings (1.308.5 against 1.307.8)', { skip: skipReason
     await p.evaluate(() => { const ok = Array.from(document.querySelectorAll('#modalBox button')).find((b) => !b.classList.contains('ghost') && !/cancel/i.test(b.textContent)); ok.click(); });
     await Promise.race([p.evaluate(() => window.__ap), new Promise((r) => setTimeout(r, 30000))]);
     await new Promise((r) => setTimeout(r, 3000));
-    const today = Date.parse(new Date().toISOString().slice(0, 10));
+    const today = Date.parse(todayBrisbane());
     const norm = (f) => { const o = Object.assign({}, f); delete o.id; delete o.Created; delete o.Modified; if (o.DueDate) o.DueDate = 'due+' + Math.round((Date.parse(o.DueDate) - today) / 86400000); return o; };
     const actions = robot.items('Actions').map(norm), risks = robot.items('Risks').map((r) => { const o = norm(r); delete o.LastReviewed; return o; });
     assert.equal(actions.length, golden.actions.length);
