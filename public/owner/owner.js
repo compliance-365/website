@@ -174,8 +174,9 @@ function showModal(opts) {
      polish move the last number; a real new feature moves the middle one.
      Add the newest entry first and change CONSOLE_VERSION to match (a test
      checks they agree). Shown at the foot of every page. */
-  var CONSOLE_VERSION = '1.1.0';
+  var CONSOLE_VERSION = '1.1.1';
   var CONSOLE_CHANGELOG = [
+    { v: '1.1.1', d: '2026-12-25', t: 'The console no longer keeps any of a client\'s own wording when it syncs them. It used to save the client\'s scope statement, the scope of their next internal audit and the headlines of up to three audit findings. Now it keeps only scores, counts, percentages, dates and licensed frameworks. The client drawer says whether a scope statement is written, and the audit radar shows counts only. A copy saved earlier is dropped the next time that client\'s row is saved, which includes their next sync. To read the wording, open the client\'s own Checkpoint.' },
     { v: '1.1.0', d: '2026-12-24', t: 'The console now has its own version number and this list of changes. Fixed the Readiness trend column on Client health (it was blank for every client). The Delivery and Module matrix tables now stay inside their cards and scroll sideways when they are wider than the screen. The Attention column on Delivery is wide enough to read. The dashboard list is now headed "Look at these first". In the sample console, clients now show a current Checkpoint version, a sample sync is credited to "MSP account manager" (not "Demo user"), and the licence card, with its "remove licence" button, is hidden. Wording reads naturally ("4 steps", not "4 step(s)"; "17 Feb 2027", not "2027-02-17"), and the Delivery Plan column has room.' },
     { v: '1.0.0', d: '2026-12-24', t: 'Everything up to this date: the client roster and Sync all, Needs attention, Delivery board, Module matrix, Client health, MSP mode and the sample-data demo.' }
   ];
@@ -912,6 +913,65 @@ function showModal(opts) {
     }
   }
 
+  /* What the console may keep from a client's progress snapshot: numbers,
+     percentages, dates, ids, yes/no flags and the console's own wording
+     (step and milestone names, health factors). Never wording from the
+     client's own records. The snapshot a client's Checkpoint saves in its
+     own tenant carries three such texts (the scope statement, the scope
+     of the next internal audit, and up to three audit finding headlines)
+     because the client's own copy may. They are read during Sync and
+     dropped here, so they are never saved on the roster row, and a row
+     saved before this change loses them the next time it is read or
+     saved. Everything is rebuilt field by field, so a new free-text field
+     in the snapshot is dropped too until it is listed here. */
+  function partnerSafeProgress(p) {
+    if (!p || typeof p !== 'object') return p || null;
+    var num = function (v) { return typeof v === 'number' && isFinite(v) ? v : 0; };
+    var str = function (v, n) { return typeof v === 'string' ? v.slice(0, n || 80) : ''; };
+    var day = function (v) { return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : ''; };
+    var oneOf = function (v, list) { return list.indexOf(v) !== -1 ? v : ''; };
+    var obj = function (v) { return v && typeof v === 'object' ? v : {}; };
+    var out = { v: p.v, path: null, clauses: {}, annexA: {}, docs: null, registers: null, scope: { written: false }, delivery: null };
+    if (typeof p.at === 'string') out.at = str(p.at, 40);
+    var pa = obj(p.path);
+    out.path = { done: num(pa.done), total: num(pa.total), next: pa.next ? { label: str(pa.next.label, 120), phase: str(pa.next.phase, 60) } : null,
+      phases: (Array.isArray(pa.phases) ? pa.phases : []).slice(0, 20).map(function (x) { return { phase: str(obj(x).phase, 60), done: num(obj(x).done), total: num(obj(x).total) }; }) };
+    Object.keys(obj(p.clauses)).slice(0, 20).forEach(function (fw) {
+      var x = obj(p.clauses[fw]);
+      out.clauses[str(fw, 30)] = { clauses: num(x.clauses), implemented: num(x.implemented), complete: num(x.complete), reqMet: num(x.reqMet), reqTotal: num(x.reqTotal), pct: typeof x.pct === 'number' ? x.pct : null };
+    });
+    Object.keys(obj(p.annexA)).slice(0, 20).forEach(function (fw) {
+      var x = obj(p.annexA[fw]);
+      out.annexA[str(fw, 30)] = { applicable: num(x.applicable), implemented: num(x.implemented), inProgress: num(x.inProgress), notStarted: num(x.notStarted), pct: typeof x.pct === 'number' ? x.pct : null };
+    });
+    var dc = obj(p.docs); out.docs = { generated: num(dc.generated), approved: num(dc.approved) };
+    var rg = obj(p.registers); out.registers = { assets: num(rg.assets), assetsNoOwner: num(rg.assetsNoOwner), openRisks: num(rg.openRisks), overdueActions: num(rg.overdueActions) };
+    var sc = obj(p.scope); out.scope = { written: !!(sc.written || (typeof sc.statement === 'string' && sc.statement.trim())) };
+    var d = p.delivery;
+    if (d && typeof d === 'object') {
+      var o = {};
+      if (d.plan) { var pl = obj(d.plan); o.plan = { week: num(pl.week), behind: num(pl.behind), readyBy: day(pl.readyBy), target: day(pl.target), atRisk: !!pl.atRisk, milestonesLate: (Array.isArray(pl.milestonesLate) ? pl.milestonesLate : []).slice(0, 12).map(function (m) { return str(m, 80); }) }; } else o.plan = null;
+      var bk = obj(d.bookings); o.bookings = {}; ['stage1', 'stage2'].forEach(function (k) { if (day(bk[k])) o.bookings[k] = day(bk[k]); });
+      o.certs = {}; Object.keys(obj(d.certs)).slice(0, 20).forEach(function (fw) { var ce = obj(d.certs[fw]); o.certs[str(fw, 30)] = { issued: day(ce.issued), expires: day(ce.expires), nextAudit: str(ce.nextAudit, 60), nextDue: day(ce.nextDue), booked: !!ce.booked }; });
+      var ob = obj(d.objectives); o.objectives = { total: num(ob.total), atRisk: num(ob.atRisk) };
+      o.ownersOverdue = num(d.ownersOverdue); o.lastActivity = day(d.lastActivity); o.aiUse = oneOf(d.aiUse, ['none', 'tools', 'builds']);
+      o.stage1Ready = !!d.stage1Ready; o.stage2Ready = !!d.stage2Ready; o.auditorOverdue = num(d.auditorOverdue);
+      if (d.health) { var h = obj(d.health); o.health = { score: num(h.score), band: oneOf(h.band, ['good', 'watch', 'poor']), factors: (Array.isArray(h.factors) ? h.factors : []).slice(0, 4).map(function (f) { return { label: str(obj(f).label, 80), points: num(obj(f).points) }; }) }; } else o.health = null;
+      if (d.audit) {
+        var au = obj(d.audit), nx = au.next, la = au.last, fi = obj(au.findings), rd = obj(au.radar);
+        o.audit = {
+          next: nx ? { id: str(nx.id, 20), planned: day(nx.planned), total: num(nx.total), assessed: num(nx.assessed), evidenceAsked: !!nx.evidenceAsked, invitesSent: !!nx.invitesSent, overdue: !!nx.overdue } : null,
+          last: la ? { id: str(la.id, 20), completed: day(la.completed), major: num(la.major), minor: num(la.minor), ofi: num(la.ofi), conform: num(la.conform) } : null,
+          planned: num(au.planned), findings: { open: num(fi.open), overdue: num(fi.overdue), major: num(fi.major) },
+          radar: { major: num(rd.major), minor: num(rd.minor), ofi: num(rd.ofi), fresh: num(rd.fresh) }
+        };
+      } else o.audit = null;
+      if (d.essentials) { var es = obj(d.essentials); o.essentials = { pct: num(es.pct), assessed: num(es.assessed), cells: num(es.cells), gaps: num(es.gaps), reviewsDue: num(es.reviewsDue), domains: (Array.isArray(es.domains) ? es.domains : []).slice(0, 20).map(function (x) { return { id: str(obj(x).id, 30), pct: num(obj(x).pct) }; }) }; } else o.essentials = null;
+      out.delivery = o;
+    }
+    return out;
+  }
+
   function mapPartnerClient(i) {
     var f = i.fields;
     var readiness = {}, scoreHistory = [];
@@ -931,7 +991,7 @@ function showModal(opts) {
       driftAlerts: typeof f.DriftAlerts === 'number' ? f.DriftAlerts : 0, syncError: f.SyncError || '',
       nextBestModule: f.NextBestModule || '', nextBestModulePct: typeof f.NextBestModulePct === 'number' ? f.NextBestModulePct : null,
       scoreHistory: Array.isArray(scoreHistory) ? scoreHistory : [], packSentAt: f.PackSentAt || '',
-      progress: window.CheckpointLib.parseProgressSnapshot(f.Progress),
+      progress: partnerSafeProgress(window.CheckpointLib.parseProgressSnapshot(f.Progress)),
       progressHistory: Array.isArray(progressHistory) ? progressHistory : [],
       headcount: typeof f.Headcount === 'number' ? f.Headcount : null,
       locations: typeof f.Locations === 'number' ? f.Locations : null,
@@ -1593,7 +1653,7 @@ function showModal(opts) {
       list.map(function (r) {
         var au = r.d.audit, nx = au.next, la = au.last, f = au.findings || {}, rd = au.radar || {};
         return '<tr><td class="id-t"><button class="lnk" data-action="OwnerApp.partnerOpenClientDrawer" data-id="' + esc(r.c._sp) + '" style="font-weight:700">' + esc(r.c.name) + '</button></td>' +
-          '<td style="font-size:12.5px">' + (nx ? '<b' + (nx.overdue ? ' style="color:var(--fail)"' : '') + '>' + esc(nx.id) + '</b> ' + (nx.planned ? esc(fmtDate(nx.planned)) + (nx.overdue ? ' (overdue)' : '') : 'no date') + '<div class="src">' + esc(nx.scope) + '</div>' : '<span class="src">None scheduled</span>') + '</td>' +
+          '<td style="font-size:12.5px">' + (nx ? '<b' + (nx.overdue ? ' style="color:var(--fail)"' : '') + '>' + esc(nx.id) + '</b> ' + (nx.planned ? esc(fmtDate(nx.planned)) + (nx.overdue ? ' (overdue)' : '') : 'no date') : '<span class="src">None scheduled</span>') + '</td>' +
           '<td style="font-size:12px;line-height:1.7">' + (nx ? tick(nx.evidenceAsked, 'evidence requested') + '<br>' + tick(nx.invitesSent, 'invites sent') + '<br>' + tick(nx.total && nx.assessed === nx.total, nx.assessed + ' of ' + nx.total + ' recorded') : '\u2014') + '</td>' +
           '<td style="font-size:12.5px">' + (la ? esc(la.id) + ' ' + esc(fmtDate(la.completed)) + '<div class="src">' + la.major + ' major, ' + la.minor + ' minor, ' + la.ofi + ' improve</div>' : '<span class="src">None yet</span>') + '</td>' +
           '<td style="font-size:12.5px">' + (f.open ? f.open + ' open' + (f.overdue ? ', <span style="color:var(--warn)">' + f.overdue + ' past due</span>' : '') + (f.major ? '<div style="color:var(--fail)">' + f.major + ' major</div>' : '') : '<span class="src">None</span>') + '</td>' +
@@ -1801,8 +1861,7 @@ function showModal(opts) {
     html += kv('Assets', esc(p.registers.assets + (p.registers.assetsNoOwner ? ', ' + p.registers.assetsNoOwner + ' without an owner' : '')));
     html += kv('Open risks', esc(String(p.registers.openRisks)));
     html += kv('Overdue actions', p.registers.overdueActions ? '<span style="color:var(--warn)">' + esc(String(p.registers.overdueActions)) + '</span>' : '0');
-    html += '<div style="margin-top:10px"><div class="src" style="margin-bottom:4px">Scope statement</div>' +
-      (p.scope && p.scope.statement ? '<div style="font-size:12.5px;line-height:1.55;white-space:pre-wrap;border-left:2px solid var(--line);padding-left:10px">' + esc(p.scope.statement) + '</div>' : '<div class="src">Not written yet</div>') + '</div>';
+    html += kv('Scope statement', p.scope && p.scope.written ? 'Written. Open the client\'s Checkpoint to read it.' : '<span class="src">Not written yet</span>');
     return html + '</div>';
   }
   function setupSection(c) {
@@ -2531,7 +2590,7 @@ function showModal(opts) {
       c.onboarded = summary.onboarded; c.score = summary.score; c.lastScanDate = summary.scanDate || '';
       c.readinessByFw = summary.readinessByFw; c.appVersion = summary.appVersion; c.driftAlerts = summary.driftAlerts;
       if (summary.progress) {
-        c.progress = summary.progress;
+        c.progress = partnerSafeProgress(summary.progress);
         c.progressHistory = window.CheckpointLib.mergeProgressHistory(c.progressHistory, summary.progress, window.CheckpointLib.todayStr()).history;
       }
       c.syncError = '';
