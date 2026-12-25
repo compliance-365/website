@@ -124,3 +124,52 @@ describe('real registers, every framework held', { skip: !havePacks }, () => {
     assert.deepEqual(c, before);
   });
 });
+
+describe('Cross-framework mapping page data (crossMapView)', () => {
+  const ent2 = { iso27001: true, soc2: true, nistcsf: true };
+  const order = ['iso27001', 'soc2', 'nistcsf'];
+  const c = () => [
+    { fw: 'iso27001', id: 'A.5.15', t: 'Access control', app: true, st: 'Implemented', map: 'SOC2 CC6.1 · NIST PR.AA' },
+    { fw: 'iso27001', id: 'A.5.3', t: 'Segregation of duties', app: true, st: 'Not started', map: 'SOC2 CC5.2' },
+    { fw: 'iso27001', id: 'A.8.1', t: 'Endpoints', app: true, st: 'Not started', map: '' },
+    { fw: 'soc2', id: 'CC6.1', t: 'Logical access', app: true, st: 'Not started', map: '' },
+    { fw: 'soc2', id: 'CC5.2', t: 'Technology controls', app: true, st: 'Not started', map: 'ISO27001 A.8.7' },
+    { fw: 'iso27001', id: 'A.8.7', t: 'Malware', app: true, st: 'Not started', map: 'SOC2 CC6.8' },
+    { fw: 'soc2', id: 'CC6.8', t: 'Malicious software', app: true, st: 'Not started', map: '' },
+    { fw: 'nistcsf', id: 'PR.AA', t: 'Identity', app: true, st: 'Not started', map: '' }
+  ];
+  test('rows are the anchor controls that have a direct link; columns are the other frameworks held', () => {
+    const v = RL.crossMapView(c(), ent2, order);
+    assert.equal(v.anchor, 'iso27001');
+    assert.deepEqual(v.rows.map((r) => r.id).sort(), ['A.5.15', 'A.5.3', 'A.8.7']);
+    assert.deepEqual(v.columns, ['soc2', 'nistcsf']);
+  });
+  test('one step only: A.5.3 shows CC5.2, not the malware control behind it', () => {
+    const r = RL.crossMapView(c(), ent2, order).rows.find((x) => x.id === 'A.5.3');
+    assert.deepEqual(r.cells.soc2.map((m) => m.code), ['CC5.2']);
+    assert.equal(r.cells.nistcsf, undefined);
+  });
+  test('every link is related; none is marked same, and only NIST-listed links carry the mark', () => {
+    const v = RL.crossMapView(c(), ent2, order);
+    v.rows.forEach((r) => Object.values(r.cells).flat().forEach((m) => assert.equal(m.same, false)));
+    const a = v.rows.find((x) => x.id === 'A.5.15');
+    assert.equal(a.cells.nistcsf[0].listed, true, 'A.5.15 to PR.AA is in NIST\'s list');
+    assert.equal(a.cells.soc2[0].listed, false);
+  });
+  test('a tenant holding one framework gets no rows', () => {
+    assert.deepEqual(RL.crossMapView(c(), { iso27001: true }, order).rows, []);
+  });
+  test('the NIST-listed set is real links and never in the confirmed-same set', { skip: !havePacks }, () => {
+    const t = realTenant();
+    const have = new Set();
+    t.forEach((a) => RL.parseMapTokens(a.map).forEach((r) => { const x = a.fw + '|' + a.id, y = r.fw + '|' + r.code; have.add(x < y ? x + '~' + y : y + '~' + x); }));
+    Object.keys(RL.NIST_LISTED_LINKS).forEach((k) => { assert.ok(have.has(k), k + ' is a link in the registers'); assert.equal(RL.SAME_CONTROL_LINKS[k], undefined); });
+    assert.equal(Object.keys(RL.NIST_LISTED_LINKS).length, 22);
+  });
+  test('the page is built from crossMapView and says related, not same', () => {
+    const f = app.slice(app.indexOf('function renderConstellation()'), app.indexOf('function constellationStatusHtml'));
+    assert.match(f, /crossMapView\(/);
+    assert.match(f, /Related, not the same/);
+    assert.doesNotMatch(f, /Also satisfies/);
+  });
+});

@@ -586,7 +586,7 @@
         <div class="card cx-thumb-card" id="cxThumbCard" style="display:none">
           <a href="#" class="cx-thumb-link" data-action="App.go" data-id="constellation" aria-label="Open the full cross-framework mapping view">
             <h3>Cross-framework mapping</h3>
-            <p style="color:var(--paper-dim);font-size:12.5px;margin:2px 0 10px">Controls that also satisfy another entitled framework — implement these first for the most credit per hour of work. <span style="color:var(--gold-light)">Open the full view →</span></p>
+            <p style="color:var(--paper-dim);font-size:12.5px;margin:2px 0 10px">Where one piece of work also points at another framework you hold. <span style="color:var(--gold-light)">Open the full view →</span></p>
             <div id="cxThumbList"></div>
           </a>
         </div>
@@ -621,15 +621,7 @@
 
     <!-- CROSS-FRAMEWORK MAPPING -->
     <section class="view" id="v-constellation">
-      <div class="vhead"><div class="rule"></div><h1>Cross-framework mapping</h1><p>Which controls earn credit in more than one framework. Implement one of these and every control in its "Also satisfies" column is evidenced too — so the top of this list is the highest-leverage place to spend an hour.</p></div>
-      <div class="cx-toolbar">
-        <div class="filters" id="cxFwPills" role="group" aria-label="Framework filter"></div>
-      </div>
-      <p class="cx-count" id="cxCount"></p>
-      <!-- Rendered wholesale by renderConstellation(): the shape of this
-           view changes with the data (an explanation when nothing can
-           cross-map, a ranked table when something can), so there is no
-           fixed table shell to fill in. -->
+      <div class="vhead"><div class="rule"></div><h1>Cross-framework mapping</h1><p id="cxSummary">Where the work you do for one framework also points at another you hold.</p></div>
       <div id="cxBody"></div>
     </section>
 
@@ -1182,7 +1174,7 @@
            in the same glance as the rows that are ticked. Rendered by
            renderSoaBulkBar(); hidden whenever nothing is selected. -->
       <div class="bulk-bar" id="soaBulkBar" role="region" aria-label="Bulk actions" hidden></div>
-      <div class="card" style="padding:0 10px"><table><thead><tr><th scope="col">Control</th><th scope="col">Title</th><th scope="col">Scope</th><th scope="col">Status</th><th scope="col">Also satisfies</th><th scope="col">Owner</th><th scope="col">Assurance</th><th scope="col">Verified</th><th scope="col">Evidence</th></tr></thead><tbody id="soaRows"></tbody></table></div>
+      <div class="card" style="padding:0 10px"><table><thead><tr><th scope="col">Control</th><th scope="col">Title</th><th scope="col">Scope</th><th scope="col">Status</th><th scope="col">Related controls</th><th scope="col">Owner</th><th scope="col">Assurance</th><th scope="col">Verified</th><th scope="col">Evidence</th></tr></thead><tbody id="soaRows"></tbody></table></div>
       <details class="card reg-charts" id="soaCharts">
         <summary><h3>Status by theme</h3><span class="src">Implementation mix across this framework's themes.</span></summary>
         <div id="soaThemeChart" style="max-width:820px"></div>

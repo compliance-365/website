@@ -1453,7 +1453,7 @@ function showModal(opts) {
     },
     {
       key: 'controls', label: 'Controls (SoA)', filename: 'controls.csv',
-      header: ['Framework', 'Control ID', 'Title', 'Applicable', 'Status', 'Also satisfies', 'Owner', 'Verified date', 'Verified by', 'Evidence URL', 'Justification', 'Justification for inclusion'],
+      header: ['Framework', 'Control ID', 'Title', 'Applicable', 'Status', 'Related controls', 'Owner', 'Verified date', 'Verified by', 'Evidence URL', 'Justification', 'Justification for inclusion'],
       /* Unlike every other register above, this one is framework-scoped
          premium content (control titles, not just a client's own risk/
          action text), so it gets the one exception to "always reads
@@ -4270,7 +4270,7 @@ function showModal(opts) {
       var app = fwControls.filter(function (c) { return c.app; });
       var impl = app.filter(function (c) { return c.st === 'Implemented'; }).length;
       var pct = window.CheckpointLib.readinessPct(app);
-      var tableHtml = '<table class="rpt-table"><thead><tr><th>Control</th><th>Title</th><th>Applicable</th><th>Status</th><th>Also satisfies</th></tr></thead><tbody>' +
+      var tableHtml = '<table class="rpt-table"><thead><tr><th>Control</th><th>Title</th><th>Applicable</th><th>Status</th><th>Related controls</th></tr></thead><tbody>' +
         fwControls.map(function (c) { return '<tr><td class="rpt-idc">' + esc(c.id) + '</td><td>' + esc(c.t) + (!c.app && c.just ? '<div class="rpt-just">Exclusion justification: ' + esc(c.just) + '</div>' : '') + (ismWithdrawnNote(c) ? '<div class="rpt-just">' + esc(ismWithdrawnNote(c)) + '</div>' : '') + (c.app ? '<div class="rpt-just">Justification for inclusion: ' + esc(soaInclusionReasons(c).join('; ')) + '</div>' : '') + '</td><td>' + (c.app ? 'Yes' : 'No') + '</td><td>' + esc(c.st) + '</td><td>' + esc(c.map) + '</td></tr>'; }).join('') + '</tbody></table>';
       var statusCounts = controlStatusCounts(fwControls);
       return {
@@ -9712,179 +9712,68 @@ function showModal(opts) {
     });
   }
 
-  /* ================= Cross-framework mapping (formerly "Control
-     Constellation") =================
-     Was a radial SVG network graph — visually distinctive, but its
-     whole value proposition (which controls also satisfy another
-     framework) was hidden behind hovering individual unlabeled dots one
-     at a time, and rendered zero visible edges at all for the ordinary
-     case of a tenant with only one framework entitled (a cross-
-     framework link needs a second framework's control to point at).
-     Replaced with a plain, ranked table: same underlying node/edge data
-     (lib.js's constellationEdges()/constellationTableRows()), sorted so
-     the highest-leverage not-yet-implemented work surfaces at the top
-     with no interaction required at all. Row click opens the exact same
-     guidance drawer every other control view already uses
-     (App.openControlGuidance), matching the Statement of Applicability's
-     own "click the title" convention rather than inventing a new one. */
-  window._cxFwFilter = null; /* null = all entitled frameworks shown */
-
-  /* Builds (or returns the cached) node/edge set for every entitled
-     framework's visible controls — "visible", not just "applicable", so
-     not-applicable controls still appear (as N/A) rather than vanishing
-     from the picture entirely. */
-  function buildConstellation() {
-    var entitled = entitledFrameworks();
-    var nodes = [];
-    entitled.forEach(function (fw) {
-      frameworkVisibleRows(fw).forEach(function (c) {
-        nodes.push({ fw: fw, id: c.id, map: c.map, t: c.t, st: c.st, app: c.app, own: c.own, evidenceUrl: c.evidenceUrl });
-      });
+  /* ================= Cross-framework mapping =================
+     One question: where does work you do for one framework also help
+     another you hold? Rows are the anchor framework's controls (ISO 27001
+     when held), columns the other frameworks, cells the controls directly
+     linked (one step, both directions; lib.js crossMapView). Every link is
+     "related": it never copies a status or evidence on its own. Links NIST
+     lists for ISO 27001 carry a small "Listed by NIST" mark. The nav item is
+     hidden until two frameworks are held, and so is the Dashboard card. */
+  function renderConstellation() {
+    var bodyEl = document.getElementById('cxBody');
+    if (!bodyEl) return;
+    var v = window.CheckpointLib.crossMapView(S.controls.filter(function (c) { return isControlVisible(c); }), S.entitlements, window.FRAMEWORK_ORDER);
+    if (v.held.length < 2 || !v.rows.length) {
+      bodyEl.innerHTML = '<div class="card cx-empty"><h3>Nothing linked yet</h3><p>' +
+        (v.held.length < 2 ? 'This page needs two frameworks. ' : 'None of your controls link to a control in another framework you hold. ') +
+        '<a href="#" data-action="App.go" data-id="frameworks">Frameworks</a></p></div>';
+      return;
+    }
+    var sum = document.getElementById('cxSummary');
+    if (sum) sum.textContent = v.rows.length + ' of your ' + fwName(v.anchor) + ' controls link to controls in your other frameworks. ' + v.todo + ' still to do.';
+    var groups = [], byTheme = {};
+    v.rows.forEach(function (r) {
+      var t = window.CheckpointLib.constellationTheme(r.fw, r.id);
+      if (!byTheme[t]) { byTheme[t] = { theme: t, rows: [] }; groups.push(byTheme[t]); }
+      byTheme[t].rows.push(r);
     });
-    var edges = window.CheckpointLib.constellationEdges(nodes);
-    window._cx = { nodes: nodes, edges: edges };
-    return window._cx;
+    var head = '<tr><th scope="col">' + esc(fwName(v.anchor)) + '</th><th scope="col">Status</th>' +
+      v.columns.map(function (fw) { return '<th scope="col">' + esc(fwName(fw)) + '</th>'; }).join('') + '</tr>';
+    var body = groups.map(function (g) {
+      return g.rows.map(function (r) {
+        var key = r.fw + '|' + r.id;
+        return '<tr><td><button class="lnk" data-action="App.openControlGuidance" data-id="' + esc(key) + '"><b>' + esc(r.id) + '</b> ' + esc(r.t) + '</button></td>' +
+          '<td data-label="Status">' + constellationStatusHtml(r) + '</td>' +
+          v.columns.map(function (fw) {
+            var cell = r.cells[fw] || [];
+            return '<td class="' + (cell.length ? '' : 'cx-none') + '" data-label="' + esc(fwName(fw)) + '">' + (cell.length ? '<div class="fw-chips">' + cell.map(function (m) {
+              return '<span' + (m.listed ? ' class="cx-listed" title="' + esc(m.t) + ' (listed by NIST)"' : ' title="' + esc(m.t) + ' (related)"') + '>' + esc(m.code) + '</span>';
+            }).join('') + '</div>' : '<span class="src">·</span>') + '</td>';
+          }).join('') + '</tr>';
+      }).join('');
+    }).join('');
+    bodyEl.innerHTML = '<div class="card cx-m"><div class="cx-scroll"><table><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div></div>' +
+      '<p class="src cx-note">Related, not the same. A link tells you where to look, and each framework still needs its own evidence. A marked code is one NIST lists for ISO 27001; NIST does not test that its mappings mean the same control.</p>';
   }
 
-  /* Status reads down a whole column here, the same three or four values
-     over and over, so it uses the quiet dot treatment rather than a
-     bordered chip per row — see .status-quiet's own note in styles.css. */
+  /* The quiet status dot used down a column of the same few values. */
   function constellationStatusHtml(row) {
     if (!row.app) return '<span class="status-quiet sq-none"><i></i>Not applicable</span>';
     var cls = row.st === 'Implemented' ? 'sq-pass' : row.st === 'In progress' ? 'sq-warn' : 'sq-none';
     return '<span class="status-quiet ' + cls + '"><i></i>' + esc(row.st || 'Not started') + '</span>';
   }
 
-  /* `showFw` is false when every row on screen belongs to the same
-     framework — a column repeating one value down 93 rows is noise, so
-     the framework is stated once in the caption instead. */
-  function constellationRowHtml(row, showFw) {
-    var key = row.fw + '|' + row.id;
-    var mappedHtml = row.mappedTo.length
-      ? '<div class="fw-chips">' + row.mappedTo.map(function (m) { return '<span>' + esc(fwName(m.fw)) + ' ' + esc(m.id) + '</span>'; }).join('') + '</div>'
-      : '<span class="src">—</span>';
-    return '<tr>' +
-      '<td class="id-t"><button class="lnk" data-action="App.openControlGuidance" data-id="' + esc(key) + '">' + esc(row.id) + '</button></td>' +
-      '<td style="color:var(--paper)"><button class="lnk" data-action="App.openControlGuidance" data-id="' + esc(key) + '">' + esc(row.t) + '</button></td>' +
-      (showFw ? '<td>' + esc(fwName(row.fw)) + '</td>' : '') +
-      '<td>' + constellationStatusHtml(row) + '</td>' +
-      '<td>' + mappedHtml + '</td>' +
-      '<td>' + (row.evidenceUrl ? '<span class="status-quiet sq-pass"><i></i>Attached</span>' : '<span class="src">—</span>') + '</td>' +
-      '</tr>';
-  }
-
-  function constellationTableHtml(rows, showFw) {
-    return '<div class="card" style="padding:0 10px"><table><thead><tr>' +
-      '<th scope="col">Control</th><th scope="col">Title</th>' +
-      (showFw ? '<th scope="col">Framework</th>' : '') +
-      '<th scope="col">Status</th><th scope="col">Also satisfies</th><th scope="col">Evidence</th>' +
-      '</tr></thead><tbody>' + rows.map(function (r) { return constellationRowHtml(r, showFw); }).join('') + '</tbody></table></div>';
-  }
-
-  /* The full Cross-framework mapping view.
-
-     This view exists to answer one question — which controls earn credit
-     in more than one framework — so it now renders that answer rather
-     than the whole control set every time. With a single framework
-     entitled (much the commonest case) NOTHING can cross-map, and the
-     old table dutifully drew 93 rows whose "Also satisfies" cell read
-     "—" every time, under a caption that said "0 with cross-framework
-     value". That is a wall of nothing pretending to be data. Now:
-       no overlap at all -> an explanation and a way forward, no table;
-       some overlap      -> the controls that overlap, ranked, with the
-                            remainder tucked behind a disclosure. */
-  function renderConstellation() {
-    var bodyEl = document.getElementById('cxBody');
-    if (!bodyEl) return;
-    var entitled = entitledFrameworks();
-    var pillsEl = document.getElementById('cxFwPills');
-    var countEl = document.getElementById('cxCount');
-
-    function setToolbar(html) { if (pillsEl) pillsEl.innerHTML = html || ''; }
-    function setCount(text) { if (countEl) countEl.textContent = text || ''; }
-
-    if (!entitled.length) {
-      setToolbar(''); setCount('');
-      bodyEl.innerHTML = '<div class="card cx-empty"><h3>No frameworks yet</h3>' +
-        '<p>Cross-framework credit needs at least one purchased framework. Enable one from the ' +
-        '<a href="#" data-action="App.go" data-id="frameworks">Frameworks</a> view.</p></div>';
-      return;
-    }
-    if (window._cxFwFilter && entitled.indexOf(window._cxFwFilter) === -1) window._cxFwFilter = null;
-
-    var cx = buildConstellation();
-    var allRows = window.CheckpointLib.constellationTableRows(cx.nodes, cx.edges);
-    var rows = window._cxFwFilter ? allRows.filter(function (r) { return r.fw === window._cxFwFilter; }) : allRows;
-    var leveraged = rows.filter(function (r) { return r.leverageCount > 0; });
-    var rest = rows.filter(function (r) { return r.leverageCount === 0; });
-
-    /* One framework in view means the Framework column would repeat a
-       single value down every row — stated once below instead. */
-    var fwInView = {};
-    rows.forEach(function (r) { fwInView[r.fw] = true; });
-    var showFw = Object.keys(fwInView).length > 1;
-
-    /* The filter pills are themselves a constant when there is only one
-       framework to filter by, so they only appear once there are two. */
-    setToolbar(entitled.length > 1
-      ? '<button class="f-pill' + (!window._cxFwFilter ? ' on' : '') + '" aria-pressed="' + (!window._cxFwFilter ? 'true' : 'false') + '" data-action="App.filterConstellationFw" data-id="">All frameworks</button>' +
-        entitled.map(function (fw) {
-          return '<button class="f-pill' + (window._cxFwFilter === fw ? ' on' : '') + '" aria-pressed="' + (window._cxFwFilter === fw ? 'true' : 'false') + '" data-action="App.filterConstellationFw" data-id="' + esc(fw) + '">' + esc(fwName(fw)) + '</button>';
-        }).join('')
-      : '');
-
-    if (!leveraged.length) {
-      setCount('');
-      var only = entitled.length === 1 ? fwName(entitled[0]) : null;
-      bodyEl.innerHTML = '<div class="card cx-empty"><h3>Nothing to cross-map yet</h3>' +
-        '<p>' + (only
-          ? 'Every one of this tenant\'s ' + rows.length + ' ' + esc(only) + ' controls is the only place that requirement is tracked, because ' + esc(only) + ' is the only framework enabled.'
-          : 'None of the ' + rows.length + ' controls in view map onto a control in another enabled framework.') +
-        '</p>' +
-        '<p>A control implemented for one framework very often satisfies another — the same access-control evidence answers ISO 27001, SOC 2 and NIST CSF alike. Enable a second framework and this view becomes a worklist ranked by how much credit each piece of work earns.</p>' +
-        '<p><a href="#" class="btn sm" data-action="App.go" data-id="frameworks">Browse frameworks →</a></p></div>';
-      return;
-    }
-
-    var totalCredit = leveraged.reduce(function (sum, r) { return sum + r.leverageCount; }, 0);
-    var actionable = leveraged.filter(function (r) { return r.app && r.st !== 'Implemented'; }).length;
-    setCount(leveraged.length + ' of ' + rows.length + ' controls earn credit in more than one framework' +
-      (showFw ? '' : entitled.length === 1 ? ' · ' + fwName(entitled[0]) : '') +
-      ' · ' + totalCredit + ' cross-framework link' + (totalCredit === 1 ? '' : 's') +
-      (actionable ? ' · ' + actionable + ' still to implement' : ''));
-
-    bodyEl.innerHTML = constellationTableHtml(leveraged, showFw) +
-      (rest.length
-        ? '<details class="cx-rest"><summary>' + rest.length + ' control' + (rest.length === 1 ? '' : 's') +
-          ' with no cross-framework overlap</summary>' + constellationTableHtml(rest, showFw) + '</details>'
-        : '');
-  }
-
-  /* Small preview embedded in the Dashboard — the highest-leverage,
-     not-yet-implemented controls only (the actionable subset of the
-     full table), wrapped in a card that links through to the full
-     view. With a single framework entitled (the common case) there is
-     nothing to rank yet — shown as an explanation, not an empty list
-     that could read as broken. */
+  /* Dashboard card: one line and one way in, and only with two frameworks
+     held (a single-framework tenant sees nothing). */
   function renderConstellationThumb() {
     var card = document.getElementById('cxThumbCard');
     var listEl = document.getElementById('cxThumbList');
     if (!card || !listEl) return;
-    var entitled = entitledFrameworks();
-    if (!entitled.length) { card.style.display = 'none'; return; }
+    var v = window.CheckpointLib.crossMapView(S.controls.filter(function (c) { return isControlVisible(c); }), S.entitlements, window.FRAMEWORK_ORDER);
+    if (v.held.length < 2 || !v.rows.length) { card.style.display = 'none'; return; }
     card.style.display = '';
-    var cx = buildConstellation();
-    var rows = window.CheckpointLib.constellationTableRows(cx.nodes, cx.edges)
-      .filter(function (r) { return r.leverageCount > 0 && r.app && r.st !== 'Implemented'; })
-      .slice(0, 4);
-    listEl.innerHTML = rows.length
-      ? rows.map(function (r) {
-          /* Count frameworks, not mapped controls: one control can map to
-             several controls in the same framework. */
-          var fws = (r.mappedTo || []).reduce(function (acc, m) { if (m.fw !== r.fw && acc.indexOf(m.fw) === -1) acc.push(m.fw); return acc; }, []);
-          return '<div class="cx-row"><div><b>' + esc(r.id) + '</b> ' + esc(r.t || '') + '<div class="src">' + esc(r.st || 'Not started') + ' · also counts for ' + esc(fws.slice(0, 3).map(fwName).join(', ') + (fws.length > 3 ? ' and ' + (fws.length - 3) + ' more' : '')) + '</div></div><b class="cx-n">+' + fws.length + '</b></div>';
-        }).join('')
-      : '<p style="color:var(--paper-faint);font-size:var(--fs-2);margin:0">' + (entitled.length > 1 ? 'Every control with cross-framework value is already implemented.' : 'Enable a second framework to see which controls satisfy more than one.') + '</p>';
+    listEl.innerHTML = '<p class="cx-thumb-line">' + v.rows.length + ' of your ' + esc(fwName(v.anchor)) + ' controls link to your other frameworks.</p>';
   }
 
   /* One check's display state, shared by the row renderer and the
@@ -14584,7 +14473,7 @@ function showModal(opts) {
     try {
       var ctl = typeof AbortController === 'function' ? new AbortController() : null;
       var timer = ctl ? setTimeout(function () { ctl.abort(); }, 6000) : null;
-      var res = await fetch(CONFIG.threatIntelUrl, ctl ? { signal: ctl.signal } : {});
+      var res = await fetch(threatFeedUrl(), ctl ? { signal: ctl.signal } : {});
       if (timer) clearTimeout(timer);
       var data = await res.json();
       window._tiItems = window.CheckpointLib.rankThreatIntelItems((data && data.items) || [], { industryId: orgProfileValue('orgIndustry'), stackTags: currentStackTags() });
@@ -18185,14 +18074,63 @@ function showModal(opts) {
     }
     return st.drawn;
   }
+  function courseVideo(c) { return (window.TRAINING_VIDEOS || {})[c.id] || null; }
+  /* The course opens on its video, with Compliance365's logo and colours
+     around it and the client's logo and name on the opening and closing cards.
+     The logos are drawn by Checkpoint, not baked into the picture, so one
+     video serves every client and the branding can change without remaking it. Fullscreen is taken on the whole
+     frame, so the branding stays on screen. "Read it instead" opens the written
+     lessons; the questions come after the video or the reading. Nothing is
+     recorded about watching: the check is the record. */
+  function renderCourseVideo(c, st, box) {
+    var v = courseVideo(c);
+    var org = clientDisplayLabel('your organisation');
+    var logo = (S.settings && S.settings.clientLogoUrl) || '';
+    /* The training is Compliance365's, in its own colours. The client's logo and
+       name appear on the opening and closing cards ("Prepared for ..."). */
+    var C365 = '<svg viewBox="0 0 200 200" aria-hidden="true"><path d="M176.2,56 A88,88 0 1,0 176.2,144" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round"/><circle cx="188" cy="100" r="12" fill="#BE4A1E"/></svg>';
+    var clientMark = logo && /^data:image\//.test(logo) ? '<img class="tr-vclient" src="' + esc(logo) + '" alt="">' : '';
+    var canFs = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+    var prepared = '<div class="tr-vprep">' + clientMark + '<span>Prepared for ' + esc(org) + '</span></div>';
+    box.innerHTML =
+      '<div class="tr-top"><button class="btn ghost sm" data-action="App.closeCourse">← Back to training</button></div>' +
+      '<h1 class="tr-title">' + esc(c.title) + '</h1>' +
+      '<div class="tr-vframe" id="trVideoFrame">' +
+        '<video id="trVideo" preload="metadata" playsinline controls controlsList="nofullscreen" aria-label="' + esc(c.title) + ' video">' +
+          '<source src="' + esc(v.src) + '" type="video/mp4">' +
+          (v.captions ? '<track kind="captions" srclang="en-AU" label="English" src="' + esc(v.captions) + '" default>' : '') +
+          'Your browser cannot play this video. Use Read it instead.</video>' +
+        '<div class="tr-vbadge">' + C365 + '<span>Compliance365</span></div>' +
+        (canFs ? '<button class="tr-vfs" data-action="App.courseVideoFullscreen" aria-label="Full screen">⛶</button>' : '') +
+        '<div class="tr-vcard" id="trVideoStart"><div class="tr-vlogo">' + C365 + '</div><div class="tr-vorg">Compliance365 staff training</div><div class="tr-vtitle">' + esc(c.title) + '</div>' +
+          prepared + '<div class="tr-vsub">About ' + (v.minutes || 2) + ' minutes · captions on · narrated with an AI voice</div>' +
+          '<button class="tr-vplay" data-action="App.courseVideoPlay">▶ Play the video</button></div>' +
+        '<div class="tr-vcard" id="trVideoEnd" hidden><div class="tr-vlogo">' + C365 + '</div><div class="tr-vorg">Compliance365 staff training</div><div class="tr-vtitle">Now take the short check</div>' +
+          prepared + '<button class="tr-vplay" data-action="App.courseVideoToCheck">Take the check</button></div>' +
+      '</div>' +
+      '<div class="tr-nav"><span></span><div class="tr-vactions"><button class="btn ghost" data-action="App.courseReadInstead">Read it instead</button> ' +
+        '<button class="btn" id="trVideoCheckBtn" data-action="App.courseVideoToCheck" hidden>Take the check</button></div></div>' +
+      '<p class="tr-vnote">The narration is an AI voice. The written lessons say the same thing, for anyone who cannot play or hear the video.</p>';
+    var vid = document.getElementById('trVideo');
+    vid.addEventListener('ended', function () {
+      document.getElementById('trVideoEnd').hidden = false;
+      document.getElementById('trVideoCheckBtn').hidden = false;
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
+    });
+    vid.addEventListener('play', function () { document.getElementById('trVideoEnd').hidden = true; document.getElementById('trVideoStart').hidden = true; });
+    window.scrollTo(0, 0);
+  }
   function renderCourseStep() {
     var st = window._courseState, c = courseById(st.id), box = document.getElementById('courseReader');
     if (!c || !box) return;
+    if (st.watch === undefined) st.watch = !!courseVideo(c) && st.mode !== 'essentials';
+    if (st.watch && courseVideo(c) && st.mode !== 'essentials') { renderCourseVideo(c, st, box); return; }
     var L = window.CheckpointLib, prof = trainingProfile();
     var steps = c.modules.length + 1, essentials = st.mode === 'essentials';
     var dots = '';
     for (var k = 0; k < steps; k++) dots += '<button class="tr-dot' + (k === st.step ? ' on' : k < st.step ? ' done' : '') + '" data-action="App.courseStep" data-id="' + k + '" aria-label="' + (k < c.modules.length ? 'Lesson ' + (k + 1) : 'Check') + '"></button>';
     var head = '<div class="tr-top"><button class="btn ghost sm" data-action="App.closeCourse">← Back to training</button>' +
+      (courseVideo(c) && !essentials ? '<button class="btn ghost sm" data-action="App.courseWatchVideo">▶ Watch the video</button>' : '') +
       (c.essentials ? '<div class="tr-mode" role="group" aria-label="Format"><button class="btn sm ' + (essentials ? 'ghost' : '') + '" data-action="App.courseMode" data-id="full">Full · ' + c.duration + ' min</button><button class="btn sm ' + (essentials ? '' : 'ghost') + '" data-action="App.courseMode" data-id="essentials">Quick · ' + c.essentials.duration + ' min</button></div>' : '') + '</div>' +
       '<h1 class="tr-title">' + esc(c.title) + '</h1>' +
       (st.step === 0 ? '<p class="tr-purpose">' + esc(essentials && c.essentials ? c.essentials.intro : c.purpose) + '</p>' : '') +
@@ -20564,8 +20502,28 @@ function showModal(opts) {
     { requiredAction: 'Apply updates per vendor instructions.', cveId: 'CVE-2021-34473', vendor: 'Microsoft', product: 'Exchange Server', name: 'Exchange Server Remote Code Execution ("ProxyShell")', description: 'A pre-authentication remote code execution vulnerability chain in on-premises Exchange Server.', dateAdded: '2021-11-03', dueDate: '2021-11-17', knownRansomwareUse: true, tags: ['microsoft'], url: 'https://nvd.nist.gov/vuln/detail/CVE-2021-34473' }
   ];
 
-  function threatTriage() {
-    try { var o = JSON.parse((S.settings && S.settings.threatIntelTriage) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+  /* Asks the feed for the wider list (more vendors, the newest 80). A feed that does not know the
+     question ignores it and sends its usual reply, so this is safe against an older deployment. */
+  function threatFeedUrl() { return CONFIG.threatIntelUrl + (String(CONFIG.threatIntelUrl).indexOf('?') === -1 ? '?' : '&') + 'feed=wide'; }
+  function threatTriage() { return window.CheckpointLib.threatTriageRead(S.settings); }
+  /* Saves assessments (id -> record) without ever dropping one. The records live in up to twenty setting rows
+     (lib threatTriagePlan); a row that gains a record is written before one that gives one up. A save that does
+     not land puts every row back as it was in this window. */
+  async function saveThreatTriage(updates) {
+    var L = window.CheckpointLib;
+    var chunks = L.threatTriageChunks(S.settings);
+    var all = L.threatTriageRead(S.settings);
+    Object.keys(updates).forEach(function (id) { all[id] = updates[id]; });
+    var plan = L.threatTriagePlan(chunks, all);
+    if (!plan.ok) { var fe = new Error(plan.error); fe.userFacing = true; throw fe; }
+    var prev = {};
+    plan.writes.forEach(function (w) { prev[w[0]] = S.settings[w[0]]; });
+    for (var i = 0; i < plan.writes.length; i++) {
+      var k = plan.writes[i][0];
+      /* Not set on S.settings first: the store takes the value from the call, and needs the old one to tell what another window changed. */
+      try { await Store.setSetting(k, plan.writes[i][1]); }
+      catch (e) { Object.keys(prev).forEach(function (key) { if (prev[key] === undefined) delete S.settings[key]; else S.settings[key] = prev[key]; }); throw e; }
+    }
   }
   var _tiFilter = 'all';
   var _tiSel = {}; /* advisories ticked for a batch assessment (this visit only; nothing is stored until a person confirms) */
@@ -20574,12 +20532,12 @@ function showModal(opts) {
     var ranked = L.rankThreatIntelItems(rawItems, { industryId: industryId, stackTags: stackTags });
     window._tiItems = ranked; window._tiMeta = { updatedAt: updatedAt || '', isSample: !!isSample };
     var kpiEl = document.getElementById('tiKpiRow');
-    if (!ranked.length) {
+    if (!ranked.length && !Object.keys(threatTriage()).length) {
       if (kpiEl) kpiEl.innerHTML = '';
       el.innerHTML = '<div class="card" style="color:var(--paper-faint);font-size:var(--fs-2)">No current advisories for the products this feed tracks.</div>';
       return;
     }
-    var view = L.threatIntelTriage(ranked, threatTriage(), today), c = view.counts;
+    var view = L.threatIntelTriage(ranked, threatTriage(), today, S.actions || []), c = view.counts;
     if (kpiEl) kpiEl.innerHTML =
       kpiTile({ value: c.total, label: 'Advisories', sub: 'actively exploited, products this feed tracks' }) +
       kpiTile({ value: c.relevant, label: 'Relevant to you', sub: 'match your stack or industry', action: 'App.filterThreat', key: 'relevant', focus: _tiFilter, tone: c.relevant ? 'warn' : null }) +
@@ -20602,7 +20560,7 @@ function showModal(opts) {
     var rows = shown.map(function (it) {
       var a = it.assessment;
       var status = a
-        ? '<span class="chip ti-st-' + a.status + '">' + esc(a.label) + '</span>' + (a.actionId ? ' <button class="lnk" data-action="App.openAction" data-id="' + esc(a.actionId) + '">' + esc(a.actionId) + '</button>' : '') +
+        ? '<span class="chip ti-st-' + a.status + '">' + esc(a.label) + '</span>' + (a.actionId ? ' <button class="lnk" data-action="App.openAction" data-id="' + esc(a.actionId) + '">' + esc(a.actionId) + '</button>' + (a.actionState === 'closed' ? ' <span class="src">action closed</span>' : a.actionState === 'open' ? ' <span class="src">action open</span>' : '') : '') +
           '<div class="src">' + esc(a.by || '') + (a.date ? ' · ' + esc(fmtDateY(a.date)) : '') + '</div>'
         : '<span class="chip ti-st-awaiting">Awaiting assessment</span>';
       var btn = READONLY ? '' : '<button class="btn ' + (a ? 'ghost ' : '') + 'sm" data-action="App.assessThreat" data-id="' + esc(it.cveId) + '">' + (a ? 'Change' : 'Assess') + '</button>';
@@ -20610,12 +20568,12 @@ function showModal(opts) {
       var tick = (!a && !READONLY) ? '<label class="ti-tick" style="display:block;margin-bottom:6px"><input type="checkbox" data-change-action="App.toggleThreatSel" data-id="' + esc(it.cveId) + '"' + (_tiSel[it.cveId] ? ' checked' : '') + ' aria-label="Select ' + esc(it.cveId) + ' for batch assessment"></label>' : '';
       return '<div class="card ti-row ti-' + it.priority + (a ? ' ti-done' : '') + '">' +
         '<div class="ti-pri">' + tick + '<span class="chip ' + (it.priority === 'Critical' ? 'sev-Critical' : it.priority === 'High' ? 'sev-High' : '') + '">' + esc(it.priority) + '</span></div>' +
-        '<div class="ti-main"><b>' + esc(it.vendor) + ' — ' + esc(it.product) + '</b>' +
+        '<div class="ti-main"><b>' + (it.offFeed ? esc(it.product || it.cveId) : esc(it.vendor) + ' — ' + esc(it.product)) + '</b>' + (it.offFeed ? ' <span class="chip">No longer on the feed</span>' : '') +
           (it.relevant ? ' <span class="chip st-Implemented">Relevant to you</span>' : '') + (it.knownRansomwareUse ? ' <span class="chip sev-Critical">Known ransomware use</span>' : '') +
-          '<p>' + esc(it.name) + (it.description ? ': ' + esc(it.description) : '') + '</p>' +
+          (it.offFeed ? '<p class="src">CISA\'s list has moved on, but your assessment and its action are kept here.</p>' : '<p>' + esc(it.name) + (it.description ? ': ' + esc(it.description) : '') + '</p>') +
           (it.requiredAction ? '<p class="ti-req"><b>Required action:</b> ' + esc(it.requiredAction) + '</p>' : '') +
           (a && a.note ? '<p class="ti-req"><b>Assessment:</b> ' + esc(a.note) + '</p>' : '') +
-          '<div class="ti-meta">' + cve + ' · Added ' + esc(fmtDateY(it.dateAdded)) + (it.dueDate ? ' · <span' + (it.pastDue ? ' style="color:var(--fail)"' : '') + '>CISA fix-by ' + esc(fmtDateY(it.dueDate)) + '</span>' : '') + '</div></div>' +
+          '<div class="ti-meta">' + cve + (it.dateAdded ? ' · Added ' + esc(fmtDateY(it.dateAdded)) : '') + (it.dueDate ? ' · <span' + (it.pastDue ? ' style="color:var(--fail)"' : '') + '>CISA fix-by ' + esc(fmtDateY(it.dueDate)) + '</span>' : '') + '</div></div>' +
         '<div class="ti-side">' + status + btn + '</div></div>';
     }).join('');
     el.innerHTML = head + (rows || '<div class="card" style="color:var(--paper-faint);font-size:var(--fs-2)">Nothing matches this filter.</div>');
@@ -20627,7 +20585,7 @@ function showModal(opts) {
     var items = window._tiItems || [];
     if (!items.length) { toast('No advisories loaded yet.'); return null; }
     var today = window.CheckpointLib.todayStr();
-    var view = window.CheckpointLib.threatIntelTriage(items, threatTriage(), today), c = view.counts;
+    var view = window.CheckpointLib.threatIntelTriage(items, threatTriage(), today, S.actions || []), c = view.counts;
     var meta = window._tiMeta || {};
     return {
       title: 'Threat intelligence assessment',
@@ -20684,7 +20642,7 @@ function showModal(opts) {
     }
 
     listEl.innerHTML = '<div class="card" style="color:var(--paper-faint);font-size:var(--fs-2)">Loading current advisories…</div>';
-    fetch(CONFIG.threatIntelUrl).then(function (res) { return res.json(); }).then(function (data) {
+    fetch(threatFeedUrl()).then(function (res) { return res.json(); }).then(function (data) {
       var currentListEl = document.getElementById('tiListWrap');
       if (!currentListEl) return; // navigated away before this resolved
       renderThreatIntelItems(currentListEl, (data && data.items) || [], industryId, stackTags, data && data.updatedAt, false);
@@ -24505,7 +24463,7 @@ function showModal(opts) {
           : '—') +
           (READONLY ? '' : ' <button class="btn ghost sm" style="margin-left:4px" data-action="App.setControlEvidence" data-id="' + esc(key) + '">' + (c.evidenceUrl ? 'Edit' : 'Link evidence') + '</button>') + '</b></div>' +
           (c.app ? '<div class="d-kv"><span>Evidence folder</span><b style="font-weight:400">' + evidenceFolderLine(evidenceFolderFor('control', c.fw, c.id), 'App.addControlEvidenceFiles', key, isEvidenceFolderUrl(c.evidenceUrl)) + '</b></div>' : '') + '</div>' +
-        (maps.length ? '<div class="d-sec"><h4>Also satisfies</h4>' + maps.map(function (m) { return '<div class="d-kv"><span>' + esc(m) + '</span></div>'; }).join('') + (maps.some(function (m) { return /EU AI Act/.test(m); }) ? '<p class="src" style="margin-top:6px">' + esc(EU_AI_ACT_NOTE) + '</p>' : '') + '</div>' : '') +
+        (maps.length ? '<div class="d-sec"><h4>Related controls</h4>' + maps.map(function (m) { return '<div class="d-kv"><span>' + esc(m) + '</span></div>'; }).join('') + (maps.some(function (m) { return /EU AI Act/.test(m); }) ? '<p class="src" style="margin-top:6px">' + esc(EU_AI_ACT_NOTE) + '</p>' : '') + '</div>' : '') +
         linkedRisksHtml(c) +
         assuranceExceptionsHtml(c) +
         guidanceHtml + recordHistoryHtml('Control', [c.fw + '|' + c.id, c.id], 6);
@@ -24648,7 +24606,6 @@ function showModal(opts) {
       }
     },
 
-    filterConstellationFw: function (fw) { window._cxFwFilter = fw || null; renderConstellation(); },
 
     /* Posture scan's category dashboard — see _scanCatOpen/renderScanChecks
        above. A category with no entry yet defaults per its own RAG
@@ -28562,6 +28519,30 @@ function showModal(opts) {
       st.seed = st.id + ':' + Date.now(); st.drawn = null;
       renderCourseStep();
     },
+    courseVideoPlay: function () {
+      var v = document.getElementById('trVideo'); if (!v) return;
+      document.getElementById('trVideoStart').hidden = true;
+      var p = v.play(); if (p && p.catch) p.catch(function () { document.getElementById('trVideoStart').hidden = false; });
+    },
+    courseVideoFullscreen: function () {
+      var f = document.getElementById('trVideoFrame'); if (!f) return;
+      if (document.fullscreenElement || document.webkitFullscreenElement) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+      var rq = f.requestFullscreen || f.webkitRequestFullscreen; if (rq) { try { rq.call(f); } catch (e) { warn(e); } }
+    },
+    courseReadInstead: function () {
+      var st = window._courseState; if (!st) return;
+      var v = document.getElementById('trVideo'); if (v && v.pause) v.pause();
+      st.watch = false; st.step = 0; renderCourseStep();
+    },
+    courseVideoToCheck: function () {
+      var st = window._courseState; if (!st) return;
+      var c = courseById(st.id), v = document.getElementById('trVideo'); if (v && v.pause) v.pause();
+      st.watch = false; st.step = c.modules.length; renderCourseStep();
+    },
+    courseWatchVideo: function () {
+      var st = window._courseState; if (!st) return;
+      st.watch = true; st.step = 0; renderCourseStep();
+    },
     courseStep: function (n) {
       var st = window._courseState;
       if (!st) return;
@@ -29060,7 +29041,7 @@ function showModal(opts) {
       if (el && window._tiItems) renderThreatIntelItems(el, window._tiItems, orgProfileValue('orgIndustry'), currentStackTags(), (window._tiMeta || {}).updatedAt, (window._tiMeta || {}).isSample);
     },
     threatSelectShown: function () {
-      var L = window.CheckpointLib, view = L.threatIntelTriage(window._tiItems || [], threatTriage(), L.todayStr());
+      var L = window.CheckpointLib, view = L.threatIntelTriage(window._tiItems || [], threatTriage(), L.todayStr(), S.actions || []);
       var shown = L.threatIntelFilter(view.items, _tiFilter).filter(function (x) { return !x.assessment; }).slice(0, L.THREAT_BATCH_MAX);
       _tiSel = {}; shown.forEach(function (x) { _tiSel[x.cveId] = true; });
       App.toggleThreatSelRefresh();
@@ -29100,15 +29081,7 @@ function showModal(opts) {
       if (!plan.ok) { toast(esc(plan.error)); return; }
       busy(true);
       try {
-        var all = threatTriage();
-        Object.keys(plan.records).forEach(function (id) { all[id] = plan.records[id]; });
-        var keys = Object.keys(all);
-        if (keys.length > 300) keys.sort(function (x, y) { return String(all[x].date).localeCompare(String(all[y].date)); }).slice(0, keys.length - 300).forEach(function (k) { delete all[k]; });
-        var json = JSON.stringify(all);
-        var prevJson = S.settings.threatIntelTriage;
-        /* Not set on S.settings first: the store takes the value from the call, and needs the old one to tell what another window changed. */
-        try { await Store.setSetting('threatIntelTriage', json); }
-        catch (e) { S.settings.threatIntelTriage = prevJson; throw e; }
+        await saveThreatTriage(plan.records);
         Object.keys(plan.records).forEach(function (id) {
           audit('Threat advisory assessed', 'Threat intel', id, 'Not assessed', L.THREAT_TRIAGE_LABELS[v.outcome] + ' (batch of ' + ids.length + '): ' + plan.records[id].note.replace(/^Batch of \d+: /, ''));
         });
@@ -29196,7 +29169,7 @@ function showModal(opts) {
       });
       if (!v) return;
       var today = window.CheckpointLib.todayStr();
-      var rec = { status: v.status, note: String(v.note || '').trim().slice(0, 400), by: myDisplayName() || 'Unknown', date: today, actionId: (prev && prev.actionId) || '' };
+      var rec = { status: v.status, note: String(v.note || '').trim().slice(0, 400), by: myDisplayName() || 'Unknown', date: today, actionId: (prev && prev.actionId) || '', title: ((it.vendor ? it.vendor + ' ' : '') + (it.product || '')).trim().slice(0, 120) };
       busy(true);
       try {
         if (v.status === 'affected' && !rec.actionId) {
@@ -29206,13 +29179,8 @@ function showModal(opts) {
           rec.actionId = act.id;
           audit('Action created', 'Action', act.id, '', 'From threat intel ' + cveId);
         }
-        var all = threatTriage();
-        all[cveId] = rec;
-        var keys = Object.keys(all);
-        if (keys.length > 300) keys.sort(function (x, y) { return String(all[x].date).localeCompare(String(all[y].date)); }).slice(0, keys.length - 300).forEach(function (k) { delete all[k]; });
-        var json = JSON.stringify(all);
-        /* Not set on S.settings first: the store takes the value from the call, and needs the old one to tell what another window changed (1.308.2). */
-        await Store.setSetting('threatIntelTriage', json);
+        var one = {}; one[cveId] = rec;
+        await saveThreatTriage(one);
         audit('Threat advisory assessed', 'Threat intel', cveId, prev ? window.CheckpointLib.THREAT_TRIAGE_LABELS[prev.status] || '' : 'Not assessed', window.CheckpointLib.THREAT_TRIAGE_LABELS[v.status] + (rec.note ? ': ' + rec.note : ''));
         toast(cveId + ': ' + esc(window.CheckpointLib.THREAT_TRIAGE_LABELS[v.status]) + (rec.actionId && v.status === 'affected' ? ', action <b>' + esc(rec.actionId) + '</b>' : ''));
       } catch (e) { warn(e); }
@@ -34669,8 +34637,13 @@ function showModal(opts) {
       var idx = current.indexOf(stackId);
       if (el.checked && idx === -1) current.push(stackId);
       if (!el.checked && idx !== -1) current.splice(idx, 1);
-      await Store.setSetting('orgTechStack', current.join(','));
+      var prevStack = orgProfileValue('orgTechStack');
+      var label = function (list) { return list.map(function (id) { var o = (window.TECH_STACK_OPTIONS || []).find(function (x) { return x.id === id; }); return o ? o.label : id; }).join(', '); };
+      try { await Store.setSetting('orgTechStack', current.join(',')); }
+      catch (e) { el.checked = !el.checked; warn(e); return; }
       S.settings.orgTechStack = current.join(',');
+      /* This list decides which advisories count as relevant (ISO 27001 A.5.7), so a change is logged with the old and new list. */
+      audit('Technology list changed', 'Setting', 'orgTechStack', label(prevStack.split(',').map(function (x) { return x.trim(); }).filter(Boolean)), label(current));
       renderThreatIntel();
     },
 

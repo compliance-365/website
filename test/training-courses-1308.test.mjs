@@ -237,6 +237,9 @@ describe('training records: a client built on 1.281.1 opens in this build', { sk
     });
     await openTraining(robot, a);
     await a.evaluate(() => window.App.openCourse('your-part-security'));
+    // 1.309.8: the course opens on its video; the written lessons are one click away.
+    await a.waitForSelector('#trVideoFrame');
+    await a.click('[data-action="App.courseReadInstead"]');
     await a.waitForSelector('.tr-lesson');
     assert.equal(await a.locator('.tr-key').count(), 3);
     for (let i = 0; i < 4; i++) await a.click('.tr-nav .btn:not(.ghost)');

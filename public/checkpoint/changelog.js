@@ -12,6 +12,23 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.309.8',
+    date: '2026-12-25',
+    entries: [
+      'Each of the seven new staff courses now opens on a short narrated video of about two minutes, with captions and a moving picture for every point. The written lessons are still there: choose "Read it instead", or "Watch the video" from any lesson. The questions come after the video or the reading.',
+      'The videos are in Compliance365 colours. Your organisation\'s name and logo (the ones you already set for your documents) appear on the opening and closing cards as "Prepared for ...".',
+      'The narration is an AI voice, and each video says so. The video player has a full screen button that keeps the frame and logo on screen.',
+      'Watching a video is not recorded. A completion is still recorded only when someone passes the questions, so no existing record changes. The 5-minute version is read, not watched.',
+      'Threat intel: an advisory you have assessed stays on the screen when it drops off the feed. "Affecting us" now counts your saved assessments, and an advisory marked "No longer on the feed" shows its decision, who made it and a link to its action, with a note when that action is open or closed.',
+      'Threat intel: changing the "Your technology" tick boxes is now written to the activity log with the old and new list. If the save fails, the box goes back and nothing is logged.',
+      'Threat intel: the app asks for the wider list of vendors and the newest 80 advisories. Older versions of Checkpoint keep getting the list they always had.',
+      'Each new assessment now keeps the product name, so it can still be read after the advisory leaves the feed.',
+      'Threat intel: saved assessments are no longer cut to the newest 300. None is ever dropped; they are kept across several rows, and if the space ever ran out the save would be refused with a message rather than lose one. Older versions of Checkpoint still read the first row.',
+      'Cross-framework mapping is simpler. One table: your ISO 27001 controls down the side, each other framework you hold across the top, and the controls directly linked to each one. The ranked list, filter buttons and counts are gone. The page and its Dashboard card only appear when you hold two or more frameworks.',
+      'Links are now described as related, not the same. "Also satisfies" is now "Related controls" in the Statement of Applicability, its exports and the control panel, because a link tells you where to look and does not prove a control in another framework is met. Links that NIST lists for ISO 27001 carry a mark.',
+    ],
+  },
+  {
     version: '1.309.1',
     date: '2026-12-25',
     entries: [
@@ -58,7 +75,7 @@ window.CHECKPOINT_CHANGELOG = [
       'Incidents: you can link an incident to the supplier involved (Update, then Supplier involved). The supplier record lists its incidents and the incident links back to the supplier.',
       'The Incidents export now includes the Contained date and the supplier involved, as two new columns at the end. The existing columns keep their order.',
       'For monitor users: reminders and checks for ended suppliers stop once the monitor package is updated to this version.',
-    ],
+    ]
   },
   {
     version: '1.308.2',

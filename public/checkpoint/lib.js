@@ -4336,6 +4336,47 @@
     return SAME_CONTROL_LINKS[k] === 1;
   }
 
+  /* ISO 27001 <-> NIST CSF 2.0 links that appear in NIST's own informative
+     reference list for ISO/IEC 27001:2022 (OLIR reference 218, read 25 Dec
+     2026). NIST says informative references "help inform how an organization
+     may achieve the Core's outcomes" and does not test mappings it did not
+     write, so being listed is a published source, NOT proof of the same
+     control. Shown as "Listed by NIST"; none of these is in SAME_CONTROL_LINKS. */
+  var NIST_LISTED_LINKS = {};
+  ["iso27001|A.5.15~nistcsf|PR.AA", "iso27001|A.5.16~nistcsf|PR.AA", "iso27001|A.5.19~nistcsf|GV.SC", "iso27001|A.5.1~nistcsf|GV.PO", "iso27001|A.5.23~nistcsf|PR.DS", "iso27001|A.5.25~nistcsf|DE.AE", "iso27001|A.5.29~nistcsf|RC.RP", "iso27001|A.5.2~nistcsf|GV.RR", "iso27001|A.5.30~nistcsf|RC.RP", "iso27001|A.5.7~nistcsf|ID.RA", "iso27001|A.5.9~nistcsf|ID.AM", "iso27001|A.6.3~nistcsf|PR.AT", "iso27001|A.8.12~nistcsf|PR.DS", "iso27001|A.8.13~nistcsf|PR.DS", "iso27001|A.8.14~nistcsf|PR.IR", "iso27001|A.8.16~nistcsf|DE.CM", "iso27001|A.8.20~nistcsf|PR.IR", "iso27001|A.8.22~nistcsf|PR.IR", "iso27001|A.8.24~nistcsf|PR.DS", "iso27001|A.8.2~nistcsf|PR.AA", "iso27001|A.8.5~nistcsf|PR.AA", "iso27001|A.8.9~nistcsf|PR.PS"].forEach(function (k) { NIST_LISTED_LINKS[k] = 1; });
+  function isNistListedLink(a, b) {
+    return NIST_LISTED_LINKS[sameControlKey(a.fw + '|' + a.id, b.fw + '|' + b.id)] === 1;
+  }
+
+  /* The Cross-framework mapping page, as data. Rows are the controls of one
+     anchor framework (ISO 27001 when held, else the first framework held that
+     has links); columns are the other frameworks held; each cell lists the
+     controls DIRECTLY linked (one step, both directions). Every link is
+     "related" unless it is in SAME_CONTROL_LINKS; links NIST lists carry
+     listed:true. ISM controls and privacy process controls are left out
+     because they never take credit from another framework. Pure. */
+  function crossMapView(controls, entitlements, order) {
+    var ent = entitlements || {}, all = controls || [];
+    var held = (order || []).filter(function (fw) { return ent[fw]; });
+    var ctx = { controls: all, entitlements: ent };
+    function build(anchor) {
+      var rows = [], colsUsed = {};
+      all.filter(function (c) { return c.fw === anchor && c.app !== false; }).forEach(function (c) {
+        var cells = {}, n = 0;
+        sharedEvidenceClosure(c, ctx).forEach(function (o) {
+          if (o === c || o.fw === anchor) return;
+          (cells[o.fw] = cells[o.fw] || []).push({ code: o.id, t: o.t || '', listed: isNistListedLink(c, o), same: isSameControlLink(c, o, ctx) });
+          colsUsed[o.fw] = true; n++;
+        });
+        if (n) rows.push({ fw: c.fw, id: c.id, t: c.t || '', st: c.st, app: c.app, cells: cells });
+      });
+      return { anchor: anchor, rows: rows, columns: held.filter(function (fw) { return colsUsed[fw]; }) };
+    }
+    var anchors = (held.indexOf('iso27001') !== -1 ? ['iso27001'] : []).concat(held.filter(function (f) { return f !== 'iso27001'; }));
+    for (var i = 0; i < anchors.length; i++) { var v = build(anchors[i]); if (v.rows.length) { v.held = held; v.todo = v.rows.filter(function (r) { return r.st !== 'Implemented'; }).length; return v; } }
+    return { anchor: anchors[0] || null, rows: [], columns: [], held: held, todo: 0 };
+  }
+
   /* What "Apply to all" would do, worked out before anything is written.
      fill: linked controls with no evidence link yet. replace: the control
      being edited, when its own link changes (shown old and new). keep:
@@ -11690,9 +11731,9 @@
     aisystems: { what: 'Every AI system in use, its impact assessment status and the ISO 42001 controls it evidences.', you: 'Keep every system listed with an owner and a risk tier (Prohibited, High, Limited or Minimal, as in the EU AI Act); the tier sets how much scrutiny it gets.', terms: [] },
     privacy: { what: 'Your records of processing, and the log of requests from individuals.', you: 'Keep each record to what you actually do with personal information, and log and answer each request. This is what an ISO/IEC 27701 auditor samples and what the Privacy Act’s APPs ask you to show.', terms: [] },
     frameworks: { what: 'Every framework you work to, how close each one is, and your head start on the rest.', back: { label: 'Back to Settings', view: 'settings' }, you: 'ISO 27001 is included; other frameworks come with your licence. Switching a framework off never deletes anything.', terms: [] },
-    sharedevidence: { what: 'Attach one piece of evidence once and see every framework control it satisfies.', you: 'Pick a control to see everywhere its evidence applies across all your frameworks, following the “Also satisfies” mappings on the Statement of Applicability.', terms: [] },
+    sharedevidence: { what: 'Attach one evidence link to a control and the controls directly linked to it.', you: 'Pick a control, check the list of what will change, then apply. A link a control already has is never replaced.', terms: [] },
     board: { what: 'A live summary to present instead of screen-sharing the console. Nothing here can be edited.', you: 'It always reflects the current data.', terms: [] },
-    constellation: { what: 'Which controls earn credit in more than one framework: start at the top of the list.', you: 'Implement one of these and every control in its “Also satisfies” column is evidenced too, so the top of the list is the best place to spend an hour.', terms: [] },
+    constellation: { what: 'Where work you do for one framework also points at another you hold.', you: 'Use it to see where to look. Each link is related, not the same control, so every framework still needs its own evidence.', terms: [] },
     threatintel: { what: 'Vulnerabilities attackers are exploiting now (CISA’s catalog) that may match your technology.', note: 'It complements patch management; it does not replace a vulnerability scanner.', you: 'Assess each one: does it affect you, is it patched, or do you not run it? “Affects us” raises a remediation action. The record is your evidence for ISO 27001 A.5.7 and A.8.8.', terms: [] },
     auditor: { what: 'For the certification body’s auditor: where each piece of evidence is, in audit order. Read-only.', you: 'Follow the order a Stage 1 and Stage 2 audit usually works through.', terms: [] },
     auditlog: { what: 'A read-only record of who changed what and when.', you: 'Search it when an auditor asks who changed something. It is evidence for ISO 27001 A.8.15 and SOC 2 CC7.2, and is separate from the Activity feed on the Dashboard.', terms: [] },
@@ -13702,8 +13743,14 @@
      CISA's fix-by date only when it is relevant to this organisation
      and still not assessed. */
   var THREAT_TRIAGE_LABELS = { affected: 'Affects us', na: 'Not applicable', patched: 'Already patched' };
-  function threatIntelTriage(ranked, triage, today) {
+  function threatIntelTriage(ranked, triage, today, actions) {
     var t = triage || {};
+    var actState = function (id) {
+      if (!id) return '';
+      var a = (Array.isArray(actions) ? actions : []).filter(function (x) { return x && x.id === id; })[0];
+      if (!a) return actions ? 'missing' : '';
+      return a.status === 'Done' || a.status === 'Cancelled' || a.status === 'Closed' ? 'closed' : 'open';
+    };
     var items = (Array.isArray(ranked) ? ranked : []).map(function (it) {
       var rec = t[it.cveId] && THREAT_TRIAGE_LABELS[t[it.cveId].status] ? t[it.cveId] : null;
       var relevant = !!(it.matchedStack || it.matchedIndustry);
@@ -13712,8 +13759,25 @@
       var out = {};
       for (var k in it) if (Object.prototype.hasOwnProperty.call(it, k)) out[k] = it[k];
       out.relevant = relevant; out.priority = priority; out.pastDue = pastDue;
-      out.assessment = rec ? { status: rec.status, label: THREAT_TRIAGE_LABELS[rec.status], note: rec.note || '', by: rec.by || '', date: rec.date || '', actionId: rec.actionId || '' } : null;
+      out.assessment = rec ? { status: rec.status, label: THREAT_TRIAGE_LABELS[rec.status], note: rec.note || '', by: rec.by || '', date: rec.date || '', actionId: rec.actionId || '', actionState: actState(rec.actionId) } : null;
       return out;
+    });
+    /* An assessment is a record the practitioner made. It stays in view when its advisory leaves the
+       feed (the feed only holds the newest entries and CISA's own list moves on), so an advisory
+       assessed as affecting us never disappears while its action may still be open. */
+    var inFeed = {};
+    items.forEach(function (it) { inFeed[it.cveId] = true; });
+    var feedCount = items.length;
+    Object.keys(t).forEach(function (id) {
+      var rec = t[id];
+      if (inFeed[id] || !rec || !THREAT_TRIAGE_LABELS[rec.status]) return;
+      var name = String(rec.title || '').trim();
+      items.push({
+        cveId: id, vendor: '', product: name, name: name || id, description: '', dateAdded: '', dueDate: '', requiredAction: '',
+        knownRansomwareUse: false, tags: [], url: /^CVE-\d{4}-\d+$/i.test(id) ? 'https://nvd.nist.gov/vuln/detail/' + id : '',
+        offFeed: true, relevant: false, priority: 'Monitor', pastDue: false, matchedStack: false, matchedIndustry: false,
+        assessment: { status: rec.status, label: THREAT_TRIAGE_LABELS[rec.status], note: rec.note || '', by: rec.by || '', date: rec.date || '', actionId: rec.actionId || '', actionState: actState(rec.actionId) }
+      });
     });
     var rank = { Critical: 0, High: 1, Monitor: 2 };
     items.sort(function (a, b) {
@@ -13726,7 +13790,8 @@
     return {
       items: items,
       counts: {
-        total: items.length,
+        total: feedCount,
+        offFeed: count(function (i) { return i.offFeed; }),
         relevant: count(function (i) { return i.relevant; }),
         ransomware: count(function (i) { return i.knownRansomwareUse; }),
         awaiting: count(function (i) { return !i.assessment; }),
@@ -13764,9 +13829,69 @@
       if (seen[id]) continue; seen[id] = 1;
       if (!known[id]) return fail(id + ' is not in the current list.');
       if (t[id] && THREAT_TRIAGE_LABELS[t[id].status]) return fail(id + ' has already been assessed. Change it on its own.');
-      records[id] = { status: outcome, note: ('Batch of ' + ids.length + ': ' + why).slice(0, 400), by: who || 'Unknown', date: today, actionId: '', batch: ids.length };
+      records[id] = { status: outcome, note: ('Batch of ' + ids.length + ': ' + why).slice(0, 400), by: who || 'Unknown', date: today, actionId: '', batch: ids.length, title: ((known[id].vendor ? known[id].vendor + ' ' : '') + (known[id].product || '')).trim().slice(0, 120) };
     }
     return { ok: true, error: '', records: records };
+  }
+  /* The saved threat advisory assessments (1.309.7). They used to live in one setting row, cut to the newest 300
+     (which silently deleted older ones, including "affects us"), and one row cannot hold more than a SharePoint
+     text column allows. Now the records are spread over up to twenty rows. Nothing is ever dropped: a record
+     stays in the row it is in, new ones go to the first row with room, and if every row is full the save is
+     refused with a plain message. Older versions of Checkpoint read only the first row. */
+  var THREAT_TRIAGE_KEYS = ['threatIntelTriage'];
+  for (var tk = 2; tk <= 20; tk++) THREAT_TRIAGE_KEYS.push('threatIntelTriage' + tk);
+  var THREAT_TRIAGE_CHUNK_CHARS = 30000;
+  function threatTriageParse(raw) {
+    try { var o = JSON.parse(raw || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+  }
+  /* settings: the settings map. Returns { key: records } for every row, in order. */
+  function threatTriageChunks(settings) {
+    var out = {};
+    THREAT_TRIAGE_KEYS.forEach(function (k) { out[k] = threatTriageParse(settings && settings[k]); });
+    return out;
+  }
+  /* Every saved assessment, from all rows. A record present in two rows (a save part-way through a move) is the same record. */
+  function threatTriageRead(settings) {
+    var all = {}, chunks = threatTriageChunks(settings);
+    THREAT_TRIAGE_KEYS.forEach(function (k) { Object.keys(chunks[k]).forEach(function (id) { if (!(id in all)) all[id] = chunks[k][id]; }); });
+    return all;
+  }
+  /* chunks: threatTriageChunks(); all: the full set to keep. Returns { ok, error, writes: [[key, json], ...] } with only the
+     rows that change, in a safe order: a row that gains a record is written before a row that gives one up. */
+  function threatTriagePlan(chunks, all, limit) {
+    limit = limit || THREAT_TRIAGE_CHUNK_CHARS;
+    var keys = THREAT_TRIAGE_KEYS, where = {}, next = {};
+    keys.forEach(function (k) { next[k] = {}; });
+    var size = function (k) { return JSON.stringify(next[k]).length; };
+    var place = function (id, rec, from) {
+      for (var i = from; i < keys.length; i++) {
+        next[keys[i]][id] = rec;
+        if (size(keys[i]) <= limit) { where[id] = keys[i]; return true; }
+        delete next[keys[i]][id];
+      }
+      return false;
+    };
+    var homeOf = {};
+    keys.forEach(function (k) { Object.keys(chunks[k] || {}).forEach(function (id) { if (!(id in homeOf)) homeOf[id] = k; }); });
+    var ids = Object.keys(all), fail = null;
+    /* Records that already have a row keep it when they still fit. */
+    ids.forEach(function (id) {
+      if (fail || !(id in homeOf)) return;
+      var i = keys.indexOf(homeOf[id]);
+      if (!place(id, all[id], i)) fail = id;
+    });
+    ids.forEach(function (id) { if (!fail && !(id in homeOf) && !place(id, all[id], 0)) fail = id; });
+    if (fail) return { ok: false, error: 'The record of threat advisory assessments is full, so ' + fail + ' could not be saved. Nothing was changed. Ask Compliance365 to widen it.', writes: [] };
+    var writes = [];
+    keys.forEach(function (k) {
+      var was = JSON.stringify(chunks[k] || {}), now = JSON.stringify(next[k]);
+      var wasEmpty = !Object.keys(chunks[k] || {}).length, nowEmpty = !Object.keys(next[k]).length;
+      if (was === now || (wasEmpty && nowEmpty)) return;
+      var gains = Object.keys(next[k]).some(function (id) { return !(id in (chunks[k] || {})); });
+      writes.push({ key: k, json: now, gains: gains });
+    });
+    writes.sort(function (a, b) { return (a.gains === b.gains ? 0 : a.gains ? -1 : 1); });
+    return { ok: true, error: '', writes: writes.map(function (w) { return [w.key, w.json]; }) };
   }
   function threatIntelPackSummary(view, triage, actions) {
     var t = triage || {}, acts = actions || [];
@@ -21206,7 +21331,7 @@
     dlpPoliciesResult: dlpPoliciesResult, crossTenantPolicyResult: crossTenantPolicyResult, appCreationResult: appCreationResult, nsgOpenAdminPorts: nsgOpenAdminPorts, adminConsentFlowResult: adminConsentFlowResult, securityContactsResult: securityContactsResult, azureBasicsResult: azureBasicsResult, ediscoveryResult: ediscoveryResult, appProtectionResult: appProtectionResult, updateRingsResult: updateRingsResult, pimPolicyResult: pimPolicyResult, enrolmentResult: enrolmentResult, caPolicyNarrowing: caPolicyNarrowing, secureScoreMaxByName: secureScoreMaxByName, secureScoreHitsPct: secureScoreHitsPct, riskyServicePrincipalResult: riskyServicePrincipalResult, mdiHealthResult: mdiHealthResult, authMethodsResult: authMethodsResult, userConsentResult: userConsentResult, externalCollabResult: externalCollabResult, caLocationResult: caLocationResult,
     band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, newRiskPlan: newRiskPlan, NEW_RISK_ACTION_NEEDED: NEW_RISK_ACTION_NEEDED, riskLibrary: riskLibrary, libraryRiskDraft: libraryRiskDraft, registerSizeNote: registerSizeNote, riskPlanGaps: riskPlanGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, caInsiderRiskResult: caInsiderRiskResult, oauthConsentRiskResult: oauthConsentRiskResult, ownAppGrantSummary: ownAppGrantSummary, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, SOA_NOTE_HELP: SOA_NOTE_HELP, tidySoaNote: tidySoaNote, checkSignalSource: checkSignalSource, dispositionHeadline: dispositionHeadline, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
     suggestVendorCriticality: suggestVendorCriticality, parseMapTokens: parseMapTokens,
-    sharedEvidenceClosure: sharedEvidenceClosure, sharedEvidencePlan: sharedEvidencePlan, SAME_CONTROL_LINKS: SAME_CONTROL_LINKS, isPrivacyProcessControl: isPrivacyProcessControl, pimsCoreDocs: pimsCoreDocs, privacyRunning: privacyRunning, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
+    sharedEvidenceClosure: sharedEvidenceClosure, sharedEvidencePlan: sharedEvidencePlan, SAME_CONTROL_LINKS: SAME_CONTROL_LINKS, NIST_LISTED_LINKS: NIST_LISTED_LINKS, crossMapView: crossMapView, isPrivacyProcessControl: isPrivacyProcessControl, pimsCoreDocs: pimsCoreDocs, privacyRunning: privacyRunning, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
     controlsForCheck: controlsForCheck, operatingEffectiveness: operatingEffectiveness,
     scanResultsChanged: scanResultsChanged, scanDrift: scanDrift,
     legacyAuthObservedResult: legacyAuthObservedResult, privRoleChangeResult: privRoleChangeResult,
@@ -21265,7 +21390,7 @@
     clauseFinishSteps: clauseFinishSteps, CLAUSE_EVIDENCE_EXPECT: CLAUSE_EVIDENCE_EXPECT, clauseEvidenceFit: clauseEvidenceFit,
     TOP_MGMT_QUESTIONS: TOP_MGMT_QUESTIONS, topManagementInterview: topManagementInterview,
     NEXT_KIND_GUIDE: NEXT_KIND_GUIDE, nextForYou: nextForYou, welcomeScreens: welcomeScreens, GLOSSARY: GLOSSARY, PAGE_GUIDE: PAGE_GUIDE, pageGuide: pageGuide, WHO_AREAS: WHO_AREAS, whoDoesWhat: whoDoesWhat, whoAreaText: whoAreaText, BUILD_STAGES: BUILD_STAGES, BUILD_TOP_ITEMS: BUILD_TOP_ITEMS, guidedBuild: guidedBuild, HOW_TOS: HOW_TOS, howTo: howTo, GUIDED_STAGE_VIEWS: GUIDED_STAGE_VIEWS, GUIDED_ALWAYS: GUIDED_ALWAYS, guidedNavViews: guidedNavViews, nextStepRecord: nextStepRecord, howTosFor: howTosFor, personInitials: personInitials, SAVED_VIEW_MAX: SAVED_VIEW_MAX, savedViewsParse: savedViewsParse, savedViewsSame: savedViewsSame, savedViewsUpsert: savedViewsUpsert, howTosForStage: howTosForStage, startHere: startHere,
-    srDate: srDate, threatIntelPackSummary: threatIntelPackSummary, threatBatchPlan: threatBatchPlan, THREAT_BATCH_MAX: THREAT_BATCH_MAX, THREAT_BATCH_MIN_REASON: THREAT_BATCH_MIN_REASON,
+    srDate: srDate, threatIntelPackSummary: threatIntelPackSummary, THREAT_TRIAGE_KEYS: THREAT_TRIAGE_KEYS, THREAT_TRIAGE_CHUNK_CHARS: THREAT_TRIAGE_CHUNK_CHARS, threatTriageChunks: threatTriageChunks, threatTriageRead: threatTriageRead, threatTriagePlan: threatTriagePlan, threatBatchPlan: threatBatchPlan, THREAT_BATCH_MAX: THREAT_BATCH_MAX, THREAT_BATCH_MIN_REASON: THREAT_BATCH_MIN_REASON,
     buildXlsx: buildXlsx, buildRegisterDocx: buildRegisterDocx,
     ticketSystemFromUrl: ticketSystemFromUrl, ticketStatusCategory: ticketStatusCategory, latestTicketLinks: latestTicketLinks, ticketSyncProposals: ticketSyncProposals,
     documentHistory: documentHistory, documentApprovalRecord: documentApprovalRecord, samePersonName: samePersonName, approvalSignatureText: approvalSignatureText,
