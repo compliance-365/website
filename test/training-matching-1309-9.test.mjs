@@ -138,7 +138,7 @@ describe('video captions', { skip: skipReason || false }, () => {
 });
 
 describe('the course list shows which courses have a video', { skip: skipReason || false }, () => {
-  test('the seven courses with a video carry a "Video" label; the three original courses do not', async () => {
+  test('every course with a video carries a "Video" label, including the three original courses', async () => {
     const robot = await openRobotWindows(browser, base, { count: 1 });
     const [a] = robot.pages;
     try {
@@ -147,7 +147,7 @@ describe('the course list shows which courses have a video', { skip: skipReason 
       await a.waitForSelector('#courseCatalogue .tr-course');
       const got = await a.evaluate(() => Array.from(document.querySelectorAll('#courseCatalogue .tr-course')).map((c) => ({ t: c.querySelector('.tr-course-title').textContent, v: !!c.querySelector('.tr-vchip') })));
       const withVideo = got.filter((x) => x.v).map((x) => x.t);
-      for (const t of ['Security Awareness', 'Privacy & Personal Information', 'Using AI Safely and Responsibly']) assert.ok(!withVideo.includes(t), t + ' has no video');
+      for (const t of ['Security Awareness', 'Privacy & Personal Information', 'Using AI Safely and Responsibly']) assert.ok(withVideo.includes(t), t + ' has a video');
       assert.ok(got.length >= 3);
       const ids = await a.evaluate(() => Object.keys(window.TRAINING_VIDEOS));
       assert.equal(withVideo.length, got.filter((x) => ids.length && x.v).length);

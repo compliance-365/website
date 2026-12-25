@@ -1572,6 +1572,9 @@ window.TRAINING_REFRESHERS = [
    depends on it, never changes when a video is added. Paths are relative to
    the Checkpoint page, so they work from /checkpoint/ and /checkpoint-next/. */
 window.TRAINING_VIDEOS = {
+  'security-awareness': { src: 'media/training/security-awareness.mp4', captions: 'media/training/security-awareness.en-AU.vtt', minutes: 1 },
+  'privacy-awareness': { src: 'media/training/privacy-awareness.mp4', captions: 'media/training/privacy-awareness.en-AU.vtt', minutes: 2 },
+  'ai-use-oversight': { src: 'media/training/ai-use-oversight.mp4', captions: 'media/training/ai-use-oversight.en-AU.vtt', minutes: 2 },
   'managers-leaders': { src: 'media/training/managers-leaders.mp4', captions: 'media/training/managers-leaders.en-AU.vtt', minutes: 2 },
   'your-part-security': { src: 'media/training/your-part-security.mp4', captions: 'media/training/your-part-security.en-AU.vtt', minutes: 2 },
   'suppliers-buying': { src: 'media/training/suppliers-buying.mp4', captions: 'media/training/suppliers-buying.en-AU.vtt', minutes: 2 },

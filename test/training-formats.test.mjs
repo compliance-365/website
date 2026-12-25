@@ -166,6 +166,8 @@ describe('in the browser', { skip: skipReason || false }, () => {
 
     // The demo user's assigned course, read in full.
     await page.click('#courseCatalogue [data-action="App.openCourse"][data-id="ai-use-oversight"]');
+    // This course now opens on its video; this test is about reading it, so choose "Read it instead".
+    await page.click('[data-action="App.courseReadInstead"]');
     await page.waitForSelector('.tr-lesson');
     assert.equal(await page.locator('.tr-key').count(), 3);
     assert.equal(await page.locator('.tr-lesson svg.tr-art').count(), 1);

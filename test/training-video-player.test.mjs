@@ -98,6 +98,8 @@ describe('the player', { skip: skipReason || false }, () => {
       await robot.open(a); await robot.ready(a); await closeModal(a);
       await a.evaluate(() => { window.App.go('training'); });
       await a.waitForSelector('#courseCatalogue .tr-course');
+      // Every course now has a video, so take one away in this page to see a course without.
+      await a.evaluate(() => { delete window.TRAINING_VIDEOS['security-awareness']; });
       await a.evaluate(() => window.App.openCourse('security-awareness'));
       await a.waitForSelector('.tr-lesson');
       assert.equal(await a.locator('#trVideoFrame, [data-action="App.courseWatchVideo"]').count(), 0);
