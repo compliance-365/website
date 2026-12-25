@@ -929,10 +929,10 @@
      otherwise silently show an employee an empty list while the
      practitioner's chase list still names them. */
   function outstandingAttestationsFor(rows, upn) {
-    var want = String(upn || '').toLowerCase();
-    if (!want) return [];
+    var want = (Array.isArray(upn) ? upn : [upn]).map(function (x) { return String(x || '').trim().toLowerCase(); }).filter(Boolean);
+    if (!want.length) return [];
     return (rows || []).filter(function (r) {
-      return String(r.upn || '').toLowerCase() === want && r.status !== 'Acknowledged' && r.status !== 'Exempt';
+      return want.indexOf(String(r.upn || '').toLowerCase()) > -1 && r.status !== 'Acknowledged' && r.status !== 'Exempt';
     });
   }
 
@@ -2653,7 +2653,7 @@
       });
     }
     if (show.subprocessors) {
-      out.subprocessors = (i.vendors || []).filter(function (v) { return v && v.publicListed; }).map(function (v) {
+      out.subprocessors = activeSuppliers(i.vendors).filter(function (v) { return v && v.publicListed; }).map(function (v) {
         return { name: v.name || '', service: v.service || '', data: (v.dataCategories || []).filter(function (c) { return c && !/^public/i.test(c); }).join(', ') };
       });
     }
@@ -3567,7 +3567,7 @@
      review of the office stationery account, and a check that treats
      them identically trains people to ignore it. */
   function supplierCheckResult(vendors, today) {
-    var list = (vendors || []).filter(function (v) { return v; });
+    var list = (vendors || []).filter(function (v) { return v && !supplierEnded(v); });
     if (!list.length) {
       return { result: 'manual', note: 'No suppliers recorded in Checkpoint\'s supplier register — add them, or keep supplier assurance evidence in whatever system you use.' };
     }
@@ -3914,7 +3914,7 @@
   var INCIDENT_EDIT_FIELDS = [
     ['title', 'Title'], ['category', 'Category'], ['severity', 'Severity'], ['occurred', 'Date occurred'], ['description', 'Description'],
     ['status', 'Status'], ['affectedSystems', 'Affected systems / data'], ['containmentActions', 'Containment actions'], ['rootCause', 'Root cause'],
-    ['lessonsLearned', 'Lessons learned'], ['actionRefs', 'Linked actions'], ['evidenceUrl', 'Evidence URL'], ['isPrivacyBreach', 'Possible privacy breach']
+    ['lessonsLearned', 'Lessons learned'], ['actionRefs', 'Linked actions'], ['evidenceUrl', 'Evidence URL'], ['isPrivacyBreach', 'Possible privacy breach'], ['supplierRef', 'Supplier involved']
   ];
   function incidentFieldText(key, v) {
     if (key === 'actionRefs') return (v || []).join(', ');
@@ -3981,6 +3981,196 @@
       else if (a.state === 'due') out.assessmentDue++;
     });
     return out;
+  }
+
+  /* 1.309.0: the Incident picture. Pure read of the incident register
+     (never writes). One pass so the card, its tooltips and the tests
+     agree. ISO 27001 A.5.24 to A.5.27 and clause 9.1.
+     Honest with tiny numbers: a median is only given from 3 closed
+     incidents, a repeat is only called from 2 of the same category in a
+     register of at least 3, and nothing is called a trend. */
+  var INCIDENT_SEV = { Low: 1, Medium: 2, High: 3, Critical: 4 };
+  var INCIDENT_OPEN_DAYS = 30;          /* same figure mockAudit uses for A.5.26 */
+  var INCIDENT_WINDOW_DAYS = 365;
+  var INCIDENT_CHECKS = [
+    { key: 'contained', label: 'Contained', clause: 'A.5.26' },
+    { key: 'root', label: 'Root cause', clause: 'A.5.27' },
+    { key: 'lessons', label: 'Lessons', clause: 'A.5.27' },
+    { key: 'action', label: 'Action raised', clause: 'A.5.27' },
+    { key: 'risk', label: 'Risk linked', clause: 'A.5.25' },
+    { key: 'privacy', label: 'Privacy', clause: 'A.5.34 (privacy assessment)', onlyPrivacy: true }
+  ];
+  function incidentTitleOf(n) {
+    var t = String(n.title || '').trim();
+    /* Titles were once saved as the ID; show the description instead of "INC-0003". */
+    if (!t || t === n.id) { t = String(n.description || '').trim().split(/(?<=[.!?])\s/)[0] || n.id; }
+    return t.length > 70 ? t.slice(0, 69) + '\u2026' : t;
+  }
+  function incidentInsights(incidents, actions, today) {
+    /* "Not an incident" (1.308.1) is an event assessed and ruled out: kept out of every count and chart. */
+    var ruledOut = (incidents || []).filter(function (n) { return n && n.id && n.status === 'Not an incident'; }).length;
+    var list = (incidents || []).filter(function (n) { return n && n.id && n.status !== 'Not an incident'; });
+    var from = addDaysToDateStr(today, -INCIDENT_WINDOW_DAYS);
+    var actionIds = {};
+    (actions || []).forEach(function (a) { if (a && a.id) actionIds[a.id] = true; });
+    var items = list.map(function (n) {
+      var detected = String(n.detected || n.occurred || '').slice(0, 10);
+      var isOpen = n.status !== 'Closed';
+      var closed = !isOpen ? String(n.closedDate || '').slice(0, 10) : '';
+      var ageDays = detected ? Math.max(0, daysBetweenDateStr(detected, today)) : null;
+      var daysToClose = (!isOpen && detected && closed) ? Math.max(0, daysBetweenDateStr(detected, closed)) : null;
+      /* ContainedDate (1.308.1) is empty on older incidents: blank means unknown, never zero days. */
+      var contained = String(n.containedDate || '').slice(0, 10);
+      var daysToContain = (contained && detected) ? Math.max(0, daysBetweenDateStr(detected, contained)) : null;
+      var has = function (v) { return !!String(v || '').trim(); };
+      var linked = (n.actionRefs || []).filter(function (r) { return actionIds[r]; });
+      var pa = incidentAssessmentState(n, today);
+      var c = {};
+      c.contained = (has(n.containmentActions) || contained || n.status === 'Contained') ? { state: 'ok', note: 'Containment recorded' }
+        : isOpen ? { state: 'due', note: 'No containment recorded yet' } : { state: 'gap', note: 'Closed with no containment recorded' };
+      c.root = has(n.rootCause) ? { state: 'ok', note: 'Root cause recorded' }
+        : isOpen ? { state: 'na', note: 'Expected by the time it is closed' } : { state: 'gap', note: 'Closed with no root cause' };
+      c.lessons = has(n.lessonsLearned) ? { state: 'ok', note: 'Lessons recorded' }
+        : isOpen ? { state: 'na', note: 'Expected by the time it is closed' } : { state: 'gap', note: 'Closed with no lessons learned' };
+      c.action = linked.length ? { state: 'ok', note: linked.length + ' action' + (linked.length > 1 ? 's' : '') + ' raised from it' }
+        : { state: 'na', note: 'No action linked. Fine if nothing needed to change.' };
+      c.risk = (n.riskRefs || []).length ? { state: 'ok', note: 'Linked to ' + n.riskRefs.join(', ') }
+        : { state: 'due', note: 'Not linked to a risk yet' };
+      if (n.isPrivacyBreach) {
+        c.privacy = pa.state === 'closed' ? { state: 'ok', note: 'Assessment complete' }
+          : pa.state === 'overdue' ? { state: 'gap', note: 'Assessment overdue by ' + (-pa.days) + ' day' + (pa.days === -1 ? '' : 's') }
+          : pa.state === 'due' ? { state: 'due', note: 'Assessment due in ' + pa.days + ' day' + (pa.days === 1 ? '' : 's') }
+          : pa.state === 'open' ? { state: 'due', note: 'Assessment in progress, due in ' + pa.days + ' days' }
+          : { state: 'due', note: 'No assessment date set' };
+      } else c.privacy = { state: 'na', note: 'Does not involve personal information' };
+      var sev = INCIDENT_SEV[n.severity] ? n.severity : 'Medium';
+      var severeOpen = isOpen && INCIDENT_SEV[sev] >= 3;
+      var staleOpen = isOpen && ageDays != null && ageDays > INCIDENT_OPEN_DAYS;
+      var gaps = Object.keys(c).filter(function (k) { return c[k].state === 'gap'; });
+      var due = Object.keys(c).filter(function (k) { return c[k].state === 'due'; });
+      var zone = (severeOpen || staleOpen || pa.state === 'overdue') ? 'focus'
+        : (isOpen || gaps.length || due.length) ? 'check' : 'done';
+      return { id: n.id, title: incidentTitleOf(n), category: n.category || 'Other', severity: sev, sevRank: INCIDENT_SEV[sev],
+        detected: detected, closed: closed, isOpen: isOpen, ageDays: ageDays, daysToClose: daysToClose, daysToContain: daysToContain,
+        isPrivacy: !!n.isPrivacyBreach, privacyState: pa.state, privacyDays: pa.days, assessmentDue: n.assessmentDueDate || '',
+        checks: c, gaps: gaps, zone: zone, inWindow: !!detected && detected >= from, actionCount: linked.length };
+    }).sort(function (a, b) { return (a.detected || '').localeCompare(b.detected || ''); });
+    var win = items.filter(function (i) { return i.inWindow; });
+    var open = items.filter(function (i) { return i.isOpen; });
+    var closed = items.filter(function (i) { return !i.isOpen; });
+    var cats = {};
+    win.forEach(function (i) { cats[i.category] = (cats[i.category] || 0) + 1; });
+    var categories = Object.keys(cats).map(function (k) { return { name: k, count: cats[k] }; })
+      .sort(function (a, b) { return b.count - a.count || a.name.localeCompare(b.name); });
+    var repeat = (win.length >= 3 && categories.length && categories[0].count >= 2) ? categories[0] : null;
+    var times = closed.filter(function (i) { return i.daysToClose != null; }).map(function (i) { return i.daysToClose; }).sort(function (a, b) { return a - b; });
+    var median = null;
+    if (times.length >= 3) median = times.length % 2 ? times[(times.length - 1) / 2] : Math.round((times[times.length / 2 - 1] + times[times.length / 2]) / 2);
+    var learned = closed.filter(function (i) { return i.checks.root.state === 'ok' && i.checks.lessons.state === 'ok'; }).length;
+    var counts = { focus: 0, check: 0, done: 0 };
+    items.forEach(function (i) { counts[i.zone]++; });
+    var privacy = items.filter(function (i) { return i.isPrivacy; });
+    var plural = function (n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); };
+    var line;
+    if (!items.length) line = ruledOut
+      ? 'No incidents recorded. ' + (ruledOut === 1 ? '1 event was assessed and ruled out.' : ruledOut + ' events were assessed and ruled out.')
+      : 'No incidents recorded. That is not the same as none happening: near misses count too.';
+    else {
+      line = plural(win.length, 'incident') + (items.length > win.length ? ' in the last 12 months (' + (items.length - win.length) + ' older)' : '') + '. ';
+      line += open.length ? open.length + ' still open' + (counts.focus ? ', ' + counts.focus + ' to look at first' : '') + '. ' : 'All closed. ';
+      if (closed.length) line += learned === closed.length ? (closed.length === 1 ? 'The closed one is' : closed.length === 2 ? 'Both closed ones are' : 'All closed ones are') + ' fully written up.'
+        : plural(closed.length - learned, 'closed incident') + ' still ' + (closed.length - learned === 1 ? 'needs' : 'need') + ' a root cause or lessons.';
+    }
+    return { items: items, windowItems: win, windowFrom: from, today: today, total: items.length, open: open.length, closed: closed.length,
+      ruledOut: ruledOut, categories: categories, repeat: repeat, median: median, closedTimes: times, learned: learned, counts: counts, privacy: privacy,
+      checks: INCIDENT_CHECKS, line: line, openDays: INCIDENT_OPEN_DAYS };
+  }
+
+  /* 1.309.0: the AI systems picture. Pure read of the AI systems register
+     (never writes). ISO 42001 AI.5.2 to AI.5.5 (impact assessment process,
+     its documentation, impact on people, impact on society) and clause 9.1.
+     Same grammar as supplierAssurance(): each system gets a few checks
+     (met, soon, gap, does not apply), an assurance percentage (met = 1,
+     soon = half, does not apply left out) and a zone. Tier is the system's
+     own riskTier; nothing is re-rated here. */
+  var AI_TIER_RANK = { Minimal: 1, Limited: 2, High: 3, Prohibited: 4 };
+  var AI_CHECKS = [
+    { key: 'assessed', label: 'Assessed', clause: 'AI.5.2' },
+    { key: 'documented', label: 'Recorded', clause: 'AI.5.3 (documented)' },
+    { key: 'people', label: 'People', clause: 'AI.5.4' },
+    { key: 'society', label: 'Society', clause: 'AI.5.5' },
+    { key: 'indate', label: 'In date', clause: 'AI.5.2' },
+    { key: 'oversight', label: 'Oversight', clause: 'AI.6.2.6' }
+  ];
+  function aiSystemInsights(systems, today) {
+    var list = (systems || []).filter(function (a) { return a && a.id; });
+    var items = list.map(function (a) {
+      var tier = AI_TIER_RANK[a.riskTier] ? a.riskTier : 'Limited';
+      var rank = AI_TIER_RANK[tier];
+      var sum = aiImpactSummary(a, today);
+      var ia = a.impactAssessment || null;
+      var status = a.impactAssessmentStatus || 'Not started';
+      var done = status === 'Completed';
+      var started = status !== 'Not started';
+      var severe = rank >= 3;
+      var c = {};
+      c.assessed = done ? { state: 'ok', note: 'Impact assessment completed' }
+        : started ? { state: 'due', note: 'Impact assessment in progress' }
+        : { state: severe ? 'gap' : 'due', note: 'Impact assessment not started' };
+      c.documented = (ia && ia.assessedBy && ia.assessedOn && ia.decision && ia.decisionBy) ? { state: 'ok', note: 'Assessed, decided and signed off' }
+        : started ? { state: 'due', note: ia ? 'No documented decision and sign-off yet' : 'Status recorded, no structured assessment' }
+        : { state: 'na', note: 'Nothing to document until it is started' };
+      var hasEntries = !!(ia && (ia.entries || []).some(function (e) { return e && (e.harm || e.benefit || e.party); }));
+      c.people = sum.controls.indexOf('AI.5.4') > -1 ? { state: 'ok', note: 'Impact on individuals or groups considered' }
+        : started && hasEntries ? { state: 'due', note: 'No impact on individuals or groups considered' }
+        : { state: 'na', note: 'Not assessed yet' };
+      c.society = sum.controls.indexOf('AI.5.5') > -1 ? { state: 'ok', note: 'Societal or environmental impact considered' }
+        : started && hasEntries ? { state: 'due', note: 'No societal or environmental impact considered' }
+        : { state: 'na', note: 'Not assessed yet' };
+      var nextDue = (ia && ia.nextDue) || '';
+      var dd = nextDue ? daysBetweenDateStr(today, nextDue) : null;
+      c.indate = !done ? { state: 'na', note: 'Applies once an assessment is complete' }
+        : dd === null ? { state: 'due', note: 'No next reassessment date set' }
+        : dd < 0 ? { state: 'gap', note: 'Reassessment overdue by ' + (-dd) + ' day' + (dd === -1 ? '' : 's') }
+        : dd <= 30 ? { state: 'due', note: 'Reassessment due in ' + dd + ' day' + (dd === 1 ? '' : 's') }
+        : { state: 'ok', note: 'Next reassessment ' + nextDue };
+      c.oversight = String(a.humanOversight || '').trim() ? { state: 'ok', note: 'Human oversight described' }
+        : { state: severe ? 'gap' : 'due', note: 'No human oversight described' };
+      var keys = Object.keys(c).filter(function (k) { return c[k].state !== 'na'; });
+      var score = keys.reduce(function (s, k) { return s + (c[k].state === 'ok' ? 1 : c[k].state === 'due' ? 0.5 : 0); }, 0);
+      var pct = keys.length ? Math.round(score / keys.length * 100) : 0;
+      var gaps = Object.keys(c).filter(function (k) { return c[k].state === 'gap'; }).map(function (k) { return c[k].note; });
+      /* Nothing looks assured before its impact assessment is complete: the other checks rest on it. */
+      if (!done) pct = Math.min(pct, started ? 50 : 25);
+      var zone = (severe && (pct < 60 || rank === 4)) ? 'focus' : (pct >= 80 && done) ? 'assured' : 'check';
+      /* The one thing to do next, most important first. */
+      var next = '';
+      var order = ['assessed', 'indate', 'oversight', 'documented', 'people', 'society'];
+      for (var i = 0; i < order.length && !next; i++) {
+        var k = order[i];
+        if (c[k].state === 'gap' || c[k].state === 'due') next = c[k].note;
+      }
+      return { id: a.id, name: a.name || a.id, vendor: a.vendor || '', tier: tier, rank: rank, status: status, pct: pct,
+        checks: c, gaps: gaps, zone: zone, next: next, nextDue: nextDue };
+    });
+    var counts = { focus: 0, check: 0, assured: 0 };
+    items.forEach(function (i) { counts[i.zone]++; });
+    var needing = items.filter(function (i) { return i.next; }).sort(function (a, b) {
+      var za = a.zone === 'focus' ? 0 : 1, zb = b.zone === 'focus' ? 0 : 1;
+      return za - zb || b.rank - a.rank || a.pct - b.pct || a.id.localeCompare(b.id);
+    });
+    var tiers = { Prohibited: 0, High: 0, Limited: 0, Minimal: 0 };
+    items.forEach(function (i) { tiers[i.tier]++; });
+    var plural = function (n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); };
+    var line;
+    if (!items.length) line = 'No AI systems recorded yet. Add each AI tool the organisation uses, including ones staff signed up to themselves.';
+    else {
+      var assessedN = items.filter(function (i) { return i.status === 'Completed'; }).length;
+      var assessedN = items.filter(function (i) { return i.status === 'Completed'; }).length;
+      line = plural(items.length, 'AI system') + '. ' + assessedN + ' fully assessed. ' +
+        (counts.focus ? counts.focus + ' high-risk ' + (counts.focus === 1 ? 'system needs' : 'systems need') + ' work first.' : needing.length ? 'None is high risk with gaps.' : 'Nothing needs doing now.');
+    }
+    return { items: items, counts: counts, tiers: tiers, checks: AI_CHECKS, next: needing, line: line, total: items.length };
   }
 
   /* Suggested vendor criticality from the data-access categories ticked
@@ -10312,7 +10502,7 @@
     var soon = addDaysIso(today, 60);
     var q = d.calendar || [];
     var access = q.filter(function (c) { var r = rhythmDefFor(c); return r && r.key === 'access-review'; }).map(function (c) { return c.lastCompleted || ''; }).sort().pop() || '';
-    var vend = d.vendors || [];
+    var vend = activeSuppliers(d.vendors);
     var obj = (d.objectives || []).filter(function (o) { return o && o.status !== 'Achieved' && o.status !== 'Closed'; });
     return {
       today: today, since: since, periodic: (d.periodic || []).slice(0, 4), threat: d.threat || null,
@@ -10333,7 +10523,7 @@
         certsExpiring: vend.filter(function (v) { return v.certExpiryDate && v.certExpiryDate >= today && v.certExpiryDate <= soon; }).map(function (v) { return v.name; }).slice(0, 6),
         supplierGaps: supplierGapStatus(vend, acts).filter(function (g) { return !g.treated; }).slice(0, 6).map(function (g) { return { id: g.id, name: g.name, count: g.gaps.length }; }),
         trainingGaps: (d.trainingGaps || []).slice(0, 3) },
-      quarterly: { accessReview: access, suppliersDue: vend.filter(function (v) { return vendorNextReview(v, today) <= addDaysIso(today, 30); }).length,
+      quarterly: { accessReview: access, suppliersDue: vend.filter(function (v) { return vendorNextReview(v, today, d.supplierMonths) <= addDaysIso(today, 30); }).length,
         objectives: { open: obj.length, atRisk: obj.filter(function (o) { return /risk|behind|off/i.test(o.status || ''); }).length },
         attestPct: typeof d.attestPct === 'number' ? d.attestPct : null }
     };
@@ -12158,7 +12348,7 @@
   ];
   function supplierAssurance(vendors, today) {
     var plural = function (n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); };
-    var items = (vendors || []).filter(Boolean).map(function (v) {
+    var items = activeSuppliers(vendors).map(function (v) {
       var rank = SUPPLIER_CRIT_RANK[v.criticality] || 2;
       var major = rank >= 3, low = rank === 1;
       var c = {};
@@ -12210,7 +12400,7 @@
      (90 days ago or earlier) to 1 (a year ahead). */
   function supplierTimeline(vendors, today) {
     var out = [];
-    (vendors || []).forEach(function (v) {
+    activeSuppliers(vendors).forEach(function (v) {
       if (!v) return;
       [['review', v.nextReviewDue, 'Review due'], ['cert', v.certExpiryDate, 'Certificate expires']].forEach(function (k) {
         if (!k[1]) return;
@@ -12401,7 +12591,7 @@
       add('unlinked', live.filter(function (a) { return !a.risk && !a.control; }), '1 action not linked to a risk or control', 'actions not linked to a risk or control');
       add('unknownOwner', live.filter(unknownOwner), '1 owner to link to Microsoft 365', 'owners to link to Microsoft 365');
     } else if (kind === 'vendors') {
-      live = (rows || []).filter(Boolean);
+      live = activeSuppliers(rows);
       add('noOwner', live.filter(noOwner), '1 supplier without an owner', 'suppliers without an owner');
       add('noReview', live.filter(function (v) { return !v.nextReviewDue; }), '1 supplier without a review date', 'suppliers without a review date');
       add('certExpired', live.filter(function (v) { return v.certExpiryDate && v.certExpiryDate < today; }), '1 supplier whose certification has expired', 'suppliers whose certification has expired');
@@ -12438,13 +12628,103 @@
     if (t.prod || n === 2) return 'High';
     return n === 1 ? 'Medium' : 'Low';
   }
-  var VENDOR_REVIEW_MONTHS = { Critical: 12, High: 12, Medium: 24, Low: 36 };
+
+  /* ===== Ending a supplier relationship (1.308.3) =====
+     A supplier whose contract has ended stays in the register for
+     good, with its history, because the audit trail and the record of
+     what data they held must outlive the contract. "Ended" is a flag
+     on the record, never a delete. An ended supplier drops out of the
+     risk map, the review and certificate checks, the public
+     sub-processor list and the monitor's reminders (so nobody is
+     emailed about a supplier the organisation no longer uses). */
+  var SUPPLIER_ACCESS_OPTIONS = ['Yes — access removed', 'No — still has access', 'Not applicable — never had access'];
+  var SUPPLIER_DATA_OPTIONS = ['Returned', 'Deleted — confirmed in writing', 'Still held — follow up', 'Not applicable — held no data'];
+  var SUPPLIER_END_MIN_REASON = 10;
+  function supplierExit(raw) {
+    var o = raw;
+    if (typeof raw === 'string') { try { o = raw ? JSON.parse(raw) : {}; } catch (e) { o = {}; } }
+    if (!o || typeof o !== 'object' || Array.isArray(o)) o = {};
+    var str = function (x) { return typeof x === 'string' ? x : ''; };
+    return { ended: o.ended === true, endedDate: str(o.endedDate), access: str(o.access), data: str(o.data), evidenceUrl: str(o.evidenceUrl),
+      reason: str(o.reason), endedBy: str(o.endedBy), plan: str(o.plan) };
+  }
+  /* '' when nothing is set, so an old row with no exit information
+     never reads as changed and is never rewritten on open. */
+  function supplierExitJson(exit) {
+    var e = supplierExit(exit), out = {};
+    Object.keys(e).forEach(function (k) { if (e[k] !== '' && e[k] !== false) out[k] = e[k]; });
+    return Object.keys(out).length ? JSON.stringify(out) : '';
+  }
+  function supplierEnded(v) {
+    return !!(v && ((v.exit && v.exit.ended === true) || v.status === 'Retired' || v.status === 'Offboarded'));
+  }
+  function activeSuppliers(list) { return (list || []).filter(function (v) { return v && !supplierEnded(v); }); }
+  /* What still has to happen after the end date. Returned as plain
+     sentences so the register and the drawer can show them. */
+  function supplierExitOpenItems(v) {
+    var e = supplierExit(v && v.exit), out = [];
+    if (!e.ended) return out;
+    if (/^No/.test(e.access)) out.push('Their access has not been removed yet');
+    if (/^Still held/.test(e.data)) out.push('They still hold our data');
+    return out;
+  }
+  function supplierEndPlan(v, input, who, today) {
+    var errors = [];
+    var d = String((input && input.endedDate) || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d))) errors.push('Give the date the relationship ended (YYYY-MM-DD).');
+    else if (d > addDaysIso(today, 366)) errors.push('The end date is more than a year away. Record it when it happens.');
+    if (SUPPLIER_ACCESS_OPTIONS.indexOf(input && input.access) === -1) errors.push('Say whether their access was removed.');
+    if (SUPPLIER_DATA_OPTIONS.indexOf(input && input.data) === -1) errors.push('Say what happened to our data.');
+    var reason = String((input && input.reason) || '').trim();
+    if (reason.length < SUPPLIER_END_MIN_REASON) errors.push('Give a reason of at least ' + SUPPLIER_END_MIN_REASON + ' characters.');
+    var url = String((input && input.evidenceUrl) || '').trim();
+    if (url && !/^https:\/\//i.test(url)) errors.push('The evidence link must start with https://');
+    if (url.length > 500) errors.push('The evidence link is too long.');
+    if (reason.length > 1000) errors.push('Keep the reason under 1,000 characters.');
+    if (errors.length) return { ok: false, errors: errors };
+    var prev = supplierExit(v && v.exit);
+    return { ok: true, errors: [], exit: { ended: true, endedDate: d, access: input.access, data: input.data, evidenceUrl: url, reason: reason, endedBy: who || '', plan: prev.plan } };
+  }
+  /* Reopening keeps what was recorded about the ending in the audit
+     log; the exit plan stays on the record. */
+  function supplierReopenExit(v) {
+    var e = supplierExit(v && v.exit);
+    return { ended: false, endedDate: '', access: '', data: '', evidenceUrl: '', reason: '', endedBy: '', plan: e.plan };
+  }
+  /* ISO 27001 A.5.23 (cloud services): an exit plan for the Critical
+     and High suppliers that run a cloud or hosted service for us.
+     Reported beside the map, not inside it, so the map's scores are
+     unchanged. */
+  function supplierIsCloud(v) {
+    if (!v) return false;
+    if ((v.apps || []).length) return true;
+    return /cloud|saas|hosted|hosting|platform|azure|aws|microsoft 365|office 365|google|subscription|software as a service/i.test(String(v.service || '') + ' ' + String(v.name || ''));
+  }
+  function supplierExitPlanGaps(vendors) {
+    return activeSuppliers(vendors).filter(function (v) {
+      return (v.criticality === 'Critical' || v.criticality === 'High') && supplierIsCloud(v) && !supplierExit(v.exit).plan.trim();
+    }).map(function (v) { return { id: v.id, name: v.name || v.id, criticality: v.criticality }; });
+  }
+  var SUPPLIER_REVIEW_DEFAULT = { Critical: 12, High: 12, Medium: 24, Low: 36 };
+  /* Review intervals come from settings supplierReviewMonthsCritical,
+     ...High, ...Medium and ...Low. A blank, non-numeric or out of range
+     value (1 to 60 months) falls back to the default. */
+  function supplierReviewMonths(settings) {
+    var out = {}, st = settings || {};
+    Object.keys(SUPPLIER_REVIEW_DEFAULT).forEach(function (k) {
+      var raw = st['supplierReviewMonths' + k];
+      var n = (raw === '' || raw == null) ? NaN : Number(raw);
+      out[k] = (!isNaN(n) && n >= 1 && n <= 60 && Math.floor(n) === n) ? n : SUPPLIER_REVIEW_DEFAULT[k];
+    });
+    return out;
+  }
+  var VENDOR_REVIEW_MONTHS = SUPPLIER_REVIEW_DEFAULT;
   /* When a vendor is next due for review: its cadence from the last
      review (or today), brought forward to the certification or report
      expiry when that comes first, since an expired report is the moment
      the assurance runs out. */
-  function vendorNextReview(v, today) {
-    var months = VENDOR_REVIEW_MONTHS[(v && v.criticality) || 'Medium'] || 24;
+  function vendorNextReview(v, today, monthsMap) {
+    var months = (monthsMap || VENDOR_REVIEW_MONTHS)[(v && v.criticality) || 'Medium'] || 24;
     var from = (v && v.lastReviewed) || today;
     var due = addMonthsIso(String(from).slice(0, 10), months);
     if (v && v.certExpiryDate && v.certExpiryDate < due) due = v.certExpiryDate;
@@ -13598,6 +13878,37 @@
      app.js had been living with the same trap by remembering to
      .slice(0, 10) at its one timestamp call site. Putting the rule here
      means neither file has to remember. */
+  /* Link in an assignment email: straight to the page (and course) in
+     the staff member's own Checkpoint address. */
+  function assignmentLink(base, view, item) {
+    var u = String(base || '') + '?view=' + encodeURIComponent(view);
+    if (item) u += '&item=' + encodeURIComponent(item);
+    return u;
+  }
+  /* 2027-01-24 -> 24 January 2027, for emails. Anything unreadable is
+     passed through unchanged rather than dropped. */
+  /* A person's own addresses from their directory profile. Only the
+     sign-in name, mail and proxy addresses: an administrator controls
+     them and each is unique in the tenant. otherMails (editable by the
+     person) is deliberately left out, so nobody can claim a colleague's
+     name. */
+  function ownAddressesFromProfile(me) {
+    var out = [];
+    function add(x) { x = String(x || '').replace(/^smtp:/i, '').trim().toLowerCase(); if (x && out.indexOf(x) < 0) out.push(x); }
+    if (!me) return out;
+    add(me.userPrincipalName); add(me.mail);
+    (me.proxyAddresses || []).forEach(function (a) { if (/^smtp:/i.test(a)) add(a); });
+    return out;
+  }
+  function dueDateAu(value) {
+    var s = normaliseDateInput(value);
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+    if (!m) return String(value || '');
+    var names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    var mi = parseInt(m[2], 10) - 1;
+    if (mi < 0 || mi > 11) return String(value || '');
+    return parseInt(m[3], 10) + ' ' + names[mi] + ' ' + m[1];
+  }
   function normaliseDateInput(value) {
     if (!value) return '';
     var s = String(value);
@@ -14336,7 +14647,7 @@
     var q = [];
     var stale = function (x) { return !x.lastReviewed || String(x.lastReviewed).slice(0, 10) < limit; };
     (d.assets || []).forEach(function (a) { if (a && a.status !== 'Retired' && a.status !== ASSET_NOT_IN_SCOPE && stale(a)) q.push({ kind: 'asset', id: a.id, title: a.name, owner: a.owner || '', lastReviewed: a.lastReviewed || '' }); });
-    (d.vendors || []).forEach(function (v) { if (v && v.status !== 'Retired' && v.status !== 'Offboarded' && (!v.lastReviewed || vendorNextReview(v, today) <= today)) q.push({ kind: 'vendor', id: v.id, title: v.name, owner: v.owner || '', lastReviewed: v.lastReviewed || '' }); });
+    (d.vendors || []).forEach(function (v) { if (v && !supplierEnded(v) && (!v.lastReviewed || vendorNextReview(v, today, d.supplierMonths) <= today)) q.push({ kind: 'vendor', id: v.id, title: v.name, owner: v.owner || '', lastReviewed: v.lastReviewed || '' }); });
     (d.legal || []).forEach(function (r) { if (r && r.applies !== 'No' && stale(r)) q.push({ kind: 'legal', id: r.id, title: r.title, owner: r.owner || '', lastReviewed: r.lastReviewed || '' }); });
     (d.risks || []).forEach(function (r) { if (r && r.status !== 'Closed' && stale(r)) q.push({ kind: 'risk', id: r.id, title: r.title, owner: r.owner || '', lastReviewed: r.lastReviewed || '' }); });
     q.sort(function (a, b) { return a.lastReviewed === b.lastReviewed ? 0 : (a.lastReviewed < b.lastReviewed ? -1 : 1); });
@@ -14606,6 +14917,25 @@
     Requirements: { label: 'Requirement confirmations', fits: /requirement|restor/i }
   };
   var BULK_AUDIT = /owners matched|leaver hand.?over/i;
+  /* Same framework and same item, ignoring only capital letters and the
+     spaces between words: "ISO 42001 Clause 9.2" is "iso 42001 clause 9.2".
+     A record's auditKey carries the framework's own name as the audit log
+     spells it; nothing else is treated as the same, so "ISO 42001 Clause
+     9.2" never covers "ISO 27701 Clause 9.2" (1.308.5). */
+  /* The audit text for the actions created when a finding is approved into
+     a risk: names each action and the risk it is linked to, so the audit
+     log can be followed to the action rows (1.308.5). */
+  function actionsCreatedText(actIds, rid) {
+    var ids = (actIds || []).filter(Boolean);
+    return 'Open — ' + ids.length + ' action(s) created' + (ids.length ? ': ' + ids.join(', ') + ', linked to ' + rid : '');
+  }
+  /* The line for a risk that saved when some of its actions did not: says
+     which actions exist, so the log never names one that was not saved (1.308.6). */
+  function actionsPartialText(savedIds, planned, rid) {
+    var ids = (savedIds || []).filter(Boolean);
+    return 'Open — risk saved, but only ' + ids.length + ' of ' + planned + ' action(s) were created' + (ids.length ? ': ' + ids.join(', ') + ', linked to ' + rid : '') + '. The rest did not save and are not in the Actions register.';
+  }
+  function auditTargetKey(s) { return String(s == null ? '' : s).toLowerCase().replace(/\s+/g, ' ').trim(); }
   function unloggedFieldChanges(records, auditLog, opts) {
     opts = opts || {};
     var win = (opts.windowMinutes == null ? 15 : opts.windowMinutes) * 60000;
@@ -14617,7 +14947,7 @@
       if (isNaN(t)) return;
       var item = { t: t, action: String(e.action || '') };
       if (BULK_AUDIT.test(item.action)) bulk.push(item);
-      var k = String(e.targetId || '');
+      var k = auditTargetKey(e.targetId);
       (byTarget[k] = byTarget[k] || []).push(item);
     });
     var out = [];
@@ -14633,7 +14963,7 @@
           if (a === b) return;
           var def = UNLOGGED_FIELDS[f];
           var near = function (x) { return Math.abs(x.t - at) <= win; };
-          var logged = (byTarget[r.key] || []).some(function (x) { return near(x) && def.fits.test(x.action); }) ||
+          var logged = (byTarget[auditTargetKey(r.auditKey || r.key)] || []).some(function (x) { return near(x) && def.fits.test(x.action); }) ||
             (f === 'Owner' && bulk.some(near));
           if (logged) return;
           out.push({ key: r.key, kind: r.kind || 'Control', title: r.title || '', field: f, label: def.label, before: a, after: b, at: cur.at, by: cur.by || '' });
@@ -15784,16 +16114,25 @@
     { key: 'environment', label: 'Environment', control: 'AI.5.5' }
   ];
   var AI_IMPACT_AREAS = [
-    { key: 'fairness', label: 'Fairness and discrimination', prompt: 'Could outcomes differ unfairly by age, sex, disability, ethnicity, location or another attribute?' },
-    { key: 'privacy', label: 'Privacy and personal information', prompt: 'What personal or sensitive information goes in or comes out, and could it be exposed or misused?' },
-    { key: 'safety', label: 'Safety and wellbeing', prompt: 'Could a wrong or late output cause physical, psychological or financial harm?' },
-    { key: 'autonomy', label: 'Rights and autonomy', prompt: 'Does it affect a decision about someone, and can they understand, question or appeal it?' },
-    { key: 'transparency', label: 'Transparency', prompt: 'Do people know they are dealing with AI, and can the output be explained?' },
-    { key: 'accessibility', label: 'Accessibility and inclusion', prompt: 'Does it work as well for people with disability, low literacy or limited English?' },
-    { key: 'work', label: 'Work and livelihoods', prompt: 'Does it change jobs, workloads or how people are assessed at work?' },
-    { key: 'information', label: 'Information and trust', prompt: 'Could it produce or spread false or misleading content?' },
-    { key: 'environment', label: 'Environmental', prompt: 'What energy, water or hardware does it use, and is that proportionate to the benefit?' }
+    { key: 'fairness', label: 'Fairness and discrimination', prompt: 'Could outcomes differ unfairly by age, sex, disability, ethnicity, location or another attribute?', cia: ['I'] },
+    { key: 'privacy', label: 'Privacy and personal information', prompt: 'What personal or sensitive information goes in or comes out, and could it be exposed or misused?', cia: ['C'] },
+    { key: 'safety', label: 'Safety and wellbeing', prompt: 'Could a wrong or late output cause physical, psychological or financial harm?', cia: ['I', 'A'] },
+    { key: 'autonomy', label: 'Rights and autonomy', prompt: 'Does it affect a decision about someone, and can they understand, question or appeal it?', cia: ['I'] },
+    { key: 'transparency', label: 'Transparency', prompt: 'Do people know they are dealing with AI, and can the output be explained?', cia: ['I'] },
+    { key: 'accessibility', label: 'Accessibility and inclusion', prompt: 'Does it work as well for people with disability, low literacy or limited English?', cia: ['A'] },
+    { key: 'work', label: 'Work and livelihoods', prompt: 'Does it change jobs, workloads or how people are assessed at work?', cia: ['I'] },
+    { key: 'information', label: 'Information and trust', prompt: 'Could it produce or spread false or misleading content?', cia: ['I'] },
+    { key: 'environment', label: 'Environmental', prompt: 'What energy, water or hardware does it use, and is that proportionate to the benefit?', cia: [] }
   ];
+  /* The confidentiality / integrity / availability an impact area
+     usually threatens: only a starting point for a risk raised from an
+     assessment, which the practitioner confirms or changes (the Risk
+     register's edit panel). Environmental harm is not a CIA matter, so
+     it starts blank, and the register shows a dash rather than guess. */
+  function aiImpactAreaCia(key) {
+    var a = AI_IMPACT_AREAS.find(function (x) { return x.key === key; });
+    return a && a.cia ? a.cia.slice() : [];
+  }
   var AI_IMPACT_TRIGGERS = [
     { key: 'model', label: 'The model or its version changes' },
     { key: 'data', label: 'A new data source, or a change in the data used' },
@@ -16888,7 +17227,7 @@
     var txt = function (k) { return String(p[k] || '').trim(); };
     var services = txt('orgServices').split(/\n|;|,(?![^(]*\))/).map(function (x) { return x.trim(); }).filter(Boolean);
     var software = /software|saas|platform|app|product/i.test(txt('orgServices') + ' ' + txt('orgScopeStatement'));
-    var critical = (d.vendors || []).filter(function (v) { return v && (v.criticality === 'Critical' || v.criticality === 'High'); });
+    var critical = activeSuppliers(d.vendors).filter(function (v) { return v && (v.criticality === 'Critical' || v.criticality === 'High'); });
     var within = function (dt, days) { return dt && today && daysBetweenDateStr(String(dt).slice(0, 10), today) <= days; };
     var certified = function (v) { return /27001|soc ?2|iso|csa star|irap/i.test(v.certifications || ''); };
     var reviewed = function (v) { return within(v.lastReviewed, 365); };
@@ -16924,7 +17263,7 @@
         ['No in-house system / application development', 'Some in-house or outsourced development for some important business purposes', 'Extensive in-house or outsourced development for important business purposes'],
         !p.orgDevelops || p.orgDevelops === 'no' ? 'No software development' : software ? 'Software is the product: development is core to the business' : 'Some development supports the business'),
       (function () {
-        if (!(d.vendors || []).length) return f('Outsourcing and third parties', 3,
+        if (!activeSuppliers(d.vendors).length) return f('Outsourcing and third parties', 3,
           ['Well-defined, managed and monitored outsourcing; outsourcers have a certified ISMS', 'Several partly managed outsourcing arrangements', 'High dependency, unknown extent, or unmanaged outsourcing'],
           'No suppliers recorded in the supplier register yet: record them before applying, or this reads as unknown');
         var bad = critical.filter(function (v) { return !(reviewed(v) && certified(v)); });
@@ -16938,7 +17277,7 @@
         'Recovery relies on the cloud providers’ redundancy and backups; no DR sites of its own')
     ];
 
-    var vendorsLine = (d.vendors || []).map(function (v) { return v.name + (v.service ? ' (' + v.service + ')' : '') + (v.certifications ? ', ' + v.certifications : ''); }).join('; ');
+    var vendorsLine = activeSuppliers(d.vendors).map(function (v) { return v.name + (v.service ? ' (' + v.service + ')' : '') + (v.certifications ? ', ' + v.certifications : ''); }).join('; ');
     var completedAudit = (d.audits || []).some(function (a) { return a.status === 'Completed' && within(a.completed, 365); });
     var review = (d.reviews || []).some(function (r) { return r.decisions && within(r.date, 365); });
     var answers = [
@@ -18542,7 +18881,7 @@
         else if (done.length) tests.push({ sev: 'pass', text: done.length + ' training completion' + (done.length === 1 ? '' : 's') + ' recorded, none overdue.', source: 'Training' });
       }
       if (/^A\.5\.(19|20|21|22)$/.test(c.id)) {
-        var lapsed = (e.vendors || []).filter(function (v) { return v && v.nextReviewDue && v.nextReviewDue < today; });
+        var lapsed = activeSuppliers(e.vendors).filter(function (v) { return v && v.nextReviewDue && v.nextReviewDue < today; });
         var key = lapsed.filter(function (v) { return /critical|high/i.test(v.criticality || ''); });
         if (key.length) tests.push({ sev: 'Minor', text: key.length + ' high or critical supplier' + (key.length === 1 ? ' is' : 's are') + ' overdue for review (' + key.slice(0, 5).map(function (v) { return v.name || v.id; }).join(', ') + ').', source: 'Suppliers' });
         else if (lapsed.length) tests.push({ sev: 'OFI', text: lapsed.length + ' supplier' + (lapsed.length === 1 ? ' is' : 's are') + ' overdue for review.', source: 'Suppliers' });
@@ -18999,7 +19338,7 @@
     if (lateAck.length) add({ id: 'ack-overdue', kind: 'people', sev: 'OFI', ref: 'A.5.10', refs: ['A.5.10', '7.3'],
       title: lateAck.length + ' policy acknowledgement' + (lateAck.length === 1 ? ' is' : 's are') + ' outstanding after 30 days',
       detail: 'Staff must be aware of the policies that apply to them (7.3).', fix: { action: 'App.go', id: 'attestations', label: 'Open acknowledgements' } });
-    var lateSup = (d.vendors || []).filter(function (v) { return v && v.nextReviewDue && v.nextReviewDue < today && /critical|high/i.test(v.criticality || ''); }).map(function (v) { return v.name || v.id; });
+    var lateSup = activeSuppliers(d.vendors).filter(function (v) { return v && v.nextReviewDue && v.nextReviewDue < today && /critical|high/i.test(v.criticality || ''); }).map(function (v) { return v.name || v.id; });
     if (lateSup.length) add({ id: 'supplier-overdue', kind: 'suppliers', sev: 'Minor', ref: 'A.5.22', refs: ['A.5.19', 'A.5.22'],
       title: lateSup.length + ' high or critical supplier' + (lateSup.length === 1 ? ' is' : 's are') + ' overdue for review',
       detail: listSome(lateSup, 4) + '.', fix: { action: 'App.go', id: 'vendors', label: 'Open suppliers' } });
@@ -20896,6 +21235,9 @@
 
   return {
     normaliseDateInput: normaliseDateInput,
+    assignmentLink: assignmentLink,
+    ownAddressesFromProfile: ownAddressesFromProfile,
+    dueDateAu: dueDateAu,
     MONITOR_SETUP_ROLES: MONITOR_SETUP_ROLES, MONITOR_REGIONS: MONITOR_REGIONS, monitorAppName: monitorAppName, monitorAppNameOk: monitorAppNameOk, monitorPackageUrl: monitorPackageUrl, monitorDeployParameters: monitorDeployParameters, monitorRolesToAssign: monitorRolesToAssign,
     emailSpfResult: emailSpfResult, emailDmarcResult: emailDmarcResult, emailDkimResult: emailDkimResult, outsideViewDomains: outsideViewDomains, lookalikeDomains: lookalikeDomains, outsideLookalikeResult: outsideLookalikeResult, outsideSubdomainNames: outsideSubdomainNames, outsideSubdomainResult: outsideSubdomainResult, outsideWebsiteResult: outsideWebsiteResult, outsideEmailFindings: outsideEmailFindings, outsideViewFindings: outsideViewFindings, outsideDanglingResult: outsideDanglingResult, outsideTakeoverProne: outsideTakeoverProne, outsideNsgExposure: outsideNsgExposure, outsideAzureDigest: outsideAzureDigest, outsideAzureFindings: outsideAzureFindings, outsideAzureNotConnected: outsideAzureNotConnected, outsideViewSummary: outsideViewSummary, outsideViewActionDraft: outsideViewActionDraft, OUTSIDE_VIEW_AREAS: OUTSIDE_VIEW_AREAS, OUTSIDE_VIEW_MAX_DOMAINS: OUTSIDE_VIEW_MAX_DOMAINS, appCredentialResult: appCredentialResult,
     passwordExpiryResult: passwordExpiryResult, azureDefenderResult: azureDefenderResult, ssprRegistrationResult: ssprRegistrationResult, breakGlassResult: breakGlassResult,
@@ -20980,7 +21322,7 @@
     suggestedExclusions: suggestedExclusions, suggestedJustification: suggestedJustification, exclusionConflicts: exclusionConflicts, exclusionsStatement: exclusionsStatement,
     ASSET_RETIRE_REASONS: ASSET_RETIRE_REASONS, ASSET_DISPOSAL_METHODS: ASSET_DISPOSAL_METHODS,
     retirementGaps: retirementGaps, retiredAssets: retiredAssets, parseRetirement: parseRetirement,
-    departedOwners: departedOwners, registerReviewQueue: registerReviewQueue, recordHistory: recordHistory, evidenceTargets: evidenceTargets, evidenceCheckIssues: evidenceCheckIssues, isSharePointUrl: isSharePointUrl, seededPick: seededPick, mockAudit: mockAudit, riskTreatmentProgress: riskTreatmentProgress, riskHeatPair: riskHeatPair, riskJourney: riskJourney, cellSpread: cellSpread, controlMap: controlMap, certRoad: certRoad, supplierAssurance: supplierAssurance, supplierTimeline: supplierTimeline, SUPPLIER_CHECKS: SUPPLIER_CHECKS, frameworkPortfolio: frameworkPortfolio, evidenceFreshness: evidenceFreshness, FRESH_BANDS: FRESH_BANDS, actionsAtAGlance: actionsAtAGlance, riskTarget: riskTarget, riskRerateProposal: riskRerateProposal, actionOwnerLoad: actionOwnerLoad, riskNeedsReassessment: riskNeedsReassessment, registerTidy: registerTidy, vendorHandlesPersonalData: vendorHandlesPersonalData, vendorCriticalityFromTier: vendorCriticalityFromTier, VENDOR_REVIEW_MONTHS: VENDOR_REVIEW_MONTHS, vendorNextReview: vendorNextReview, normaliseVendorName: normaliseVendorName, vendorCandidates: vendorCandidates, matchOwners: matchOwners, fuzzyOwnerMatch: fuzzyOwnerMatch, BUSINESS_RISKS: BUSINESS_RISKS, BUSINESS_RISK_OF: BUSINESS_RISK_OF, businessRiskKeyFor: businessRiskKeyFor, businessRiskDef: businessRiskDef, isBusinessRisk: isBusinessRisk, riskFindings: riskFindings, groupProposals: groupProposals, groupExistingRisks: groupExistingRisks, registerSizeAfterGrouping: registerSizeAfterGrouping, checkHeadline: checkHeadline, scanFixFirst: scanFixFirst,
+    departedOwners: departedOwners, registerReviewQueue: registerReviewQueue, supplierExit: supplierExit, supplierExitJson: supplierExitJson, supplierEnded: supplierEnded, activeSuppliers: activeSuppliers, supplierExitOpenItems: supplierExitOpenItems, supplierEndPlan: supplierEndPlan, supplierReopenExit: supplierReopenExit, supplierExitPlanGaps: supplierExitPlanGaps, supplierIsCloud: supplierIsCloud, supplierReviewMonths: supplierReviewMonths, SUPPLIER_ACCESS_OPTIONS: SUPPLIER_ACCESS_OPTIONS, SUPPLIER_END_MIN_REASON: SUPPLIER_END_MIN_REASON, SUPPLIER_DATA_OPTIONS: SUPPLIER_DATA_OPTIONS, recordHistory: recordHistory, evidenceTargets: evidenceTargets, evidenceCheckIssues: evidenceCheckIssues, isSharePointUrl: isSharePointUrl, seededPick: seededPick, mockAudit: mockAudit, riskTreatmentProgress: riskTreatmentProgress, riskHeatPair: riskHeatPair, riskJourney: riskJourney, cellSpread: cellSpread, controlMap: controlMap, certRoad: certRoad, supplierAssurance: supplierAssurance, supplierTimeline: supplierTimeline, SUPPLIER_CHECKS: SUPPLIER_CHECKS, frameworkPortfolio: frameworkPortfolio, evidenceFreshness: evidenceFreshness, FRESH_BANDS: FRESH_BANDS, actionsAtAGlance: actionsAtAGlance, riskTarget: riskTarget, riskRerateProposal: riskRerateProposal, actionOwnerLoad: actionOwnerLoad, riskNeedsReassessment: riskNeedsReassessment, registerTidy: registerTidy, vendorHandlesPersonalData: vendorHandlesPersonalData, vendorCriticalityFromTier: vendorCriticalityFromTier, VENDOR_REVIEW_MONTHS: VENDOR_REVIEW_MONTHS, vendorNextReview: vendorNextReview, normaliseVendorName: normaliseVendorName, vendorCandidates: vendorCandidates, matchOwners: matchOwners, fuzzyOwnerMatch: fuzzyOwnerMatch, BUSINESS_RISKS: BUSINESS_RISKS, BUSINESS_RISK_OF: BUSINESS_RISK_OF, businessRiskKeyFor: businessRiskKeyFor, businessRiskDef: businessRiskDef, isBusinessRisk: isBusinessRisk, riskFindings: riskFindings, groupProposals: groupProposals, groupExistingRisks: groupExistingRisks, registerSizeAfterGrouping: registerSizeAfterGrouping, checkHeadline: checkHeadline, scanFixFirst: scanFixFirst, AI_CHECKS: AI_CHECKS, INCIDENT_CHECKS: INCIDENT_CHECKS, aiSystemInsights: aiSystemInsights, incidentInsights: incidentInsights,
     isRetryableGraphStatus: isRetryableGraphStatus, graphRetryDelayMs: graphRetryDelayMs,
     parseReviewInputs: parseReviewInputs, serializeReviewInputs: serializeReviewInputs,
     isDevBypassActive: isDevBypassActive,
@@ -21006,7 +21348,7 @@
     clauseUpdatesForDocument: clauseUpdatesForDocument,
     valueDelivered: valueDelivered, VALUE_HOURS: VALUE_HOURS,
     clauseRequirementFixes: clauseRequirementFixes, clauseAutopilot: clauseAutopilot, CLAUSE_RECORD_FIXES: CLAUSE_RECORD_FIXES,
-    SUGGESTED_OBJECTIVES: SUGGESTED_OBJECTIVES, objectiveLibrary: objectiveLibrary, objectiveCia: objectiveCia, objectiveCiaCoverage: objectiveCiaCoverage, E8_SCAN_LIMITS: E8_SCAN_LIMITS, e8Automation: e8Automation, isOsSoftware: isOsSoftware, eosSoftwareResult: eosSoftwareResult, patchKindResult: patchKindResult, appControlResult: appControlResult, secureConfigResult: secureConfigResult, e8LevelSuggestions: e8LevelSuggestions, flatSuggestions: flatSuggestions, AI_IMPACT_SCOPES: AI_IMPACT_SCOPES, AI_IMPACT_AREAS: AI_IMPACT_AREAS, AI_IMPACT_TRIGGERS: AI_IMPACT_TRIGGERS, AI_IMPACT_DECISIONS: AI_IMPACT_DECISIONS, aiImpactScore: aiImpactScore, aiImpactBand: aiImpactBand, aiImpactSummary: aiImpactSummary, AI_ACT_APPLIES: AI_ACT_APPLIES, AI_ACT_LITERACY: AI_ACT_LITERACY, aiActTimeline: aiActTimeline, AU_AI_PRACTICES: AU_AI_PRACTICES, auAiPracticeCoverage: auAiPracticeCoverage, ROPA_ROLES: ROPA_ROLES, ROPA_BASES: ROPA_BASES, PRIVACY_REQUEST_TYPES: PRIVACY_REQUEST_TYPES, PRIVACY_REQUEST_STATUSES: PRIVACY_REQUEST_STATUSES, PRIVACY_REQUEST_DAYS: PRIVACY_REQUEST_DAYS, PIA_AREAS: PIA_AREAS, piaReasons: piaReasons, piaSummary: piaSummary, ropaReview: ropaReview, privacyRequestSummary: privacyRequestSummary, privacyRegisterSummary: privacyRegisterSummary, SOC2_CUEC_STARTERS: SOC2_CUEC_STARTERS, SOC2_SUBSERVICE: SOC2_SUBSERVICE, soc2PeriodCoverage: soc2PeriodCoverage, soc2SubserviceReview: soc2SubserviceReview, soc2PackStatus: soc2PackStatus, suggestedObjectives: suggestedObjectives, objectivesStatement: objectivesStatement, measureObjective: measureObjective, certApplicationAnswers: certApplicationAnswers, scopeAdvice: scopeAdvice, certificationBookingReadiness: certificationBookingReadiness, bookingBlockedMessage: bookingBlockedMessage, auditorAccessState: auditorAccessState, ownerWorkItems: ownerWorkItems, matchOwnerToUser: matchOwnerToUser, evidenceRequestsByOwner: evidenceRequestsByOwner, evidenceRequestHtml: evidenceRequestHtml, ownerDigestHtml: ownerDigestHtml, notifyPref: notifyPref, ANNEX_STEPS: ANNEX_STEPS, annexAPlan: annexAPlan, annexAPlanGroups: annexAPlanGroups, auditReadiness: auditReadiness, privacyActApplicability: privacyActApplicability, replanFromToday: replanFromToday, AUDIT_ENDS: AUDIT_ENDS, auditNextSep30: auditNextSep30, CONTEXT_OPPORTUNITIES: CONTEXT_OPPORTUNITIES,
+    SUGGESTED_OBJECTIVES: SUGGESTED_OBJECTIVES, objectiveLibrary: objectiveLibrary, objectiveCia: objectiveCia, objectiveCiaCoverage: objectiveCiaCoverage, E8_SCAN_LIMITS: E8_SCAN_LIMITS, e8Automation: e8Automation, isOsSoftware: isOsSoftware, eosSoftwareResult: eosSoftwareResult, patchKindResult: patchKindResult, appControlResult: appControlResult, secureConfigResult: secureConfigResult, e8LevelSuggestions: e8LevelSuggestions, flatSuggestions: flatSuggestions, AI_IMPACT_SCOPES: AI_IMPACT_SCOPES, AI_IMPACT_AREAS: AI_IMPACT_AREAS, aiImpactAreaCia: aiImpactAreaCia, AI_IMPACT_TRIGGERS: AI_IMPACT_TRIGGERS, AI_IMPACT_DECISIONS: AI_IMPACT_DECISIONS, aiImpactScore: aiImpactScore, aiImpactBand: aiImpactBand, aiImpactSummary: aiImpactSummary, AI_ACT_APPLIES: AI_ACT_APPLIES, AI_ACT_LITERACY: AI_ACT_LITERACY, aiActTimeline: aiActTimeline, AU_AI_PRACTICES: AU_AI_PRACTICES, auAiPracticeCoverage: auAiPracticeCoverage, ROPA_ROLES: ROPA_ROLES, ROPA_BASES: ROPA_BASES, PRIVACY_REQUEST_TYPES: PRIVACY_REQUEST_TYPES, PRIVACY_REQUEST_STATUSES: PRIVACY_REQUEST_STATUSES, PRIVACY_REQUEST_DAYS: PRIVACY_REQUEST_DAYS, PIA_AREAS: PIA_AREAS, piaReasons: piaReasons, piaSummary: piaSummary, ropaReview: ropaReview, privacyRequestSummary: privacyRequestSummary, privacyRegisterSummary: privacyRegisterSummary, SOC2_CUEC_STARTERS: SOC2_CUEC_STARTERS, SOC2_SUBSERVICE: SOC2_SUBSERVICE, soc2PeriodCoverage: soc2PeriodCoverage, soc2SubserviceReview: soc2SubserviceReview, soc2PackStatus: soc2PackStatus, suggestedObjectives: suggestedObjectives, objectivesStatement: objectivesStatement, measureObjective: measureObjective, certApplicationAnswers: certApplicationAnswers, scopeAdvice: scopeAdvice, certificationBookingReadiness: certificationBookingReadiness, bookingBlockedMessage: bookingBlockedMessage, auditorAccessState: auditorAccessState, ownerWorkItems: ownerWorkItems, matchOwnerToUser: matchOwnerToUser, evidenceRequestsByOwner: evidenceRequestsByOwner, evidenceRequestHtml: evidenceRequestHtml, ownerDigestHtml: ownerDigestHtml, notifyPref: notifyPref, ANNEX_STEPS: ANNEX_STEPS, annexAPlan: annexAPlan, annexAPlanGroups: annexAPlanGroups, auditReadiness: auditReadiness, privacyActApplicability: privacyActApplicability, replanFromToday: replanFromToday, AUDIT_ENDS: AUDIT_ENDS, auditNextSep30: auditNextSep30, CONTEXT_OPPORTUNITIES: CONTEXT_OPPORTUNITIES,
     contextOpportunitySuggestions: contextOpportunitySuggestions, preCertificationAudits: preCertificationAudits,
     parseAuditScope: parseAuditScope, auditWorkpack: auditWorkpack, auditAutoTest: auditAutoTest, shortFinding: shortFinding, auditRadar: auditRadar, radarTrack: radarTrack, findingRetest: findingRetest, auditCarryForward: auditCarryForward, auditEvidenceAsks: auditEvidenceAsks, auditInterviewPlan: auditInterviewPlan, auditDeliverySummary: auditDeliverySummary, accountFindings: accountFindings, ACCOUNT_FINDING_LABEL: ACCOUNT_FINDING_LABEL, ACCOUNT_STALE_DAYS: ACCOUNT_STALE_DAYS, accountExceptionLive: accountExceptionLive, accountEmail: accountEmail, accessReviewBuild: accessReviewBuild, accessReviewProgress: accessReviewProgress, accessReviewDecide: accessReviewDecide, accessItemKey: accessItemKey, accessReviewActions: accessReviewActions, accessReviewEmail: accessReviewEmail, compactAccessReviews: compactAccessReviews, RESTORE_DEFAULT_SETS: RESTORE_DEFAULT_SETS, parseRestoreSets: parseRestoreSets, restoreSetsText: restoreSetsText, restoreTestAssess: restoreTestAssess, restoreCoverage: restoreCoverage, fmtHours: fmtHours, auditInterviewIcs: auditInterviewIcs, busyFromSchedules: busyFromSchedules, auditClosingSummary: auditClosingSummary, radarMatches: radarMatches, AUDIT_RESULTS: AUDIT_RESULTS, parseAuditResults: parseAuditResults,
     auditWorkpackLines: auditWorkpackLines, auditResultsSummary: auditResultsSummary, CLAUSE_AUDIT_PROMPTS: CLAUSE_AUDIT_PROMPTS,
@@ -21035,7 +21377,7 @@
     findDuplicateIds: findDuplicateIds, duplicateRepairPlan: duplicateRepairPlan, mergeSettingValue: mergeSettingValue, settingMergeConflicts: settingMergeConflicts, settingDecisionClash: settingDecisionClash, DECISION_SETTING_KEYS: DECISION_SETTING_KEYS,
     todayInZone: todayInZone,
     refIdRaceLost: refIdRaceLost,
-    normFieldValue: normFieldValue, fieldConflicts: fieldConflicts, UNLOGGED_FIELDS: UNLOGGED_FIELDS, unloggedFieldChanges: unloggedFieldChanges,
+    normFieldValue: normFieldValue, fieldConflicts: fieldConflicts, UNLOGGED_FIELDS: UNLOGGED_FIELDS, unloggedFieldChanges: unloggedFieldChanges, actionsCreatedText: actionsCreatedText, actionsPartialText: actionsPartialText,
     scanEvidenceGroups: scanEvidenceGroups, suggestionBasis: suggestionBasis,
     parseMapRefs: parseMapRefs, crossMappedControls: crossMappedControls
   };

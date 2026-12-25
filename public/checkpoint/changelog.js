@@ -20,12 +20,52 @@ window.CHECKPOINT_CHANGELOG = [
     ],
   },
   {
-    version: '1.309.5',
+    version: '1.309.1',
     date: '2026-12-25',
     entries: [
+      'Risks raised from an AI impact assessment now start with a sensible confidentiality, integrity or availability tick for the area of harm (for example privacy starts as confidentiality, fairness as integrity). It is only a starting point: open the risk and change it if it does not fit. Environmental harm is not a confidentiality, integrity or availability matter, so it starts blank.',
+      'On the Risk register list, the C, I and A letters now sit one above the next in a narrow column, which gives the Risk column more room, so risk titles wrap over fewer lines. On a phone they sit side by side. Display only.',
+      'Add risk now asks you once to tick what the risk threatens if you have ticked nothing. Press Add risk again to save it without.',
+      'Importing risks from a CSV file can now include a CIA column (for example C/I or CIA). A file without the column imports exactly as before. Risks already in the register are not changed.',
+      'Training and policy emails now take people straight to what they were sent. The link in "Training assigned" opens that course, and the one in a policy email opens Policy attestation, including after the Microsoft sign-in. It works from either Checkpoint address.',
+      'Due dates in these emails read as 24 January 2027, not 2027-01-24.',
+      'Staff who only have Training and Policy attestation can now use those links. A link can only open their own assigned course or the policy page; any other link, or a course that is not theirs, leaves them on My tasks.',
+      'A person who signs in with one address but was assigned training under another (for example the .onmicrosoft.com name) now sees their own training and policies, and their completions count. Nobody else can see them.',
+      'When nothing has been assigned to you, My training and Policy attestation now say so, instead of saying you have completed everything.',
       'Fixed: cross-framework links were followed as a chain, so one control could suggest a long list of unrelated controls in other frameworks. For example, marking Segregation of duties (A.5.3) as Implemented offered SOC 2 malware protection and NIST continuous monitoring. Links are now followed one step only, in either direction. Only affects organisations that hold more than one framework; ISO 27001-only organisations were not affected.',
       'Changed: until each link has been checked against the published standards, every cross-framework link is treated as related, not the same control. The "Same control in another framework, apply there too?" question will not appear, and no status is copied from one framework to another. Nothing already recorded was changed.',
       'Shared evidence: the button now shows exactly what will change before anything is saved. It only adds a link to a control that has none. A link a control already holds is never replaced, and no control is marked as verified for you.',
+      'Fixed: "Find changes with no audit entry" reported every ISO 42001 and ISO 27701 clause change as having no audit entry, even when one was written. It now matches a clause to its audit entry by framework and clause. ISO 27001 clauses and controls were never affected.',
+      'A change is still listed when the only audit entry is for the same clause number in a different framework, or for a different clause.',
+      'The audit entry written when a scan finding is approved into a risk now names each action it created and the risk they are linked to, instead of only a count. The actions themselves are saved exactly as before.',
+      'Fixed: an action added by hand, a treatment action added to a risk, or a finding raised from an internal audit is now written to the audit log as soon as the action is saved. Before, the entry came last, so if linking the action to its risk then failed (a dropped connection, or another window changing the risk), the action was saved but never logged. You are still told when the risk link did not save. How the actions are saved has not changed.',
+      'Fixed: if a save failed part-way through approving a scan finding, adding a risk by hand, or raising an action from an ASD Essentials rating, the audit log could miss a risk or action that had saved. It now records what was saved.',
+      'Fixed: approving a group of scan findings used to log the new business risk before its actions were saved, so if an action failed the log named actions that did not exist. It now logs afterwards and names only the actions that saved.',
+      'Fixed: when adding a risk by hand failed part-way, the message said "Could not add the risk" even though the risk had saved, so people added it again. It now says which risk saved, how many of its actions saved, which did not, and not to add it again. The form closes and empties so pressing Add again cannot make a second copy. If nothing saved, it says so and keeps the form open.',
+      'The same plain wording now appears when an action saved but could not be linked to its risk, its audit, or its ASD Essentials rating: it says the action is already in the Actions register and not to add it again.',
+      'Nothing stored changed in any register. Only what is shown, what is logged and what messages say. Outside the app: error alert emails for errors from outside scripts (for example a browser extension) are now marked low priority, and test runs no longer report to the live error service.',
+    ],
+  },
+  {
+    version: '1.309.0',
+    date: '2026-12-24',
+    entries: [
+      'New Incident picture above the Incident register. It shows the last 12 months on a timeline (zoomed to the last 3 or 6 months when that is all there is), with the serious ones shaded, open incidents ringed and any that involve personal information marked. Beside it, each incident is checked for follow-through: contained, root cause, lessons, an action raised, a risk linked and, only where it applies, the privacy breach assessment. Anything open and serious, open for more than 30 days or past its privacy assessment date is flagged to look at first.',
+      'The Incident picture is honest about small numbers. With only a few incidents it shows counts and the actual days each took to close, and says so. A typical time to close appears once three have closed, and a repeat is only pointed out once the same kind of incident has happened twice among at least three. It never draws a trend from a handful.',
+      'New AI systems at a glance on the AI systems page, replacing the Impact assessment status by risk tier bars. It uses the same map as Supplier risk: how risky each AI system is across, how well its impact assessment stands up (assessed, documented, people, society, in date, human oversight) up, and a short list of what to do next, highest risk first. It reads well with one system or twenty. On a phone each system becomes a small card.',
+      'Both pictures only read your registers. They never change an incident or an AI system. The Supplier risk map is unchanged. The AI systems page is only shown to clients who hold ISO 42001.'
+    ]
+  },
+  {
+    version: '1.308.3',
+    date: '2026-12-24',
+    entries: [
+      'Suppliers: you can now end a relationship with a supplier (ISO 27001 A.5.19 to A.5.22). Open the supplier and press End relationship. Record the date, whether their access was removed, what happened to your data, a reason and an evidence link if you have one. Nothing is deleted. The record and its history stay, and Reopen puts it back. An ended supplier comes off the supplier risk map, the overdue reviews, the review reminders and the public sub-processor list. A new Ended filter on the supplier list shows them.',
+      'Suppliers: a Critical or High cloud supplier with no exit plan is now flagged on its record (ISO 27001 A.5.23). Use Exit plan to say how you would leave them: how your data comes back, what replaces them and how long it takes. The supplier risk map itself is unchanged.',
+      'Suppliers: review intervals are now settings (Critical 12, High 12, Medium 24, Low 36 months to start with) instead of fixed in the app. Change them under Settings. Existing review dates are not changed; the new interval applies to the next review you record.',
+      'Incidents: you can link an incident to the supplier involved (Update, then Supplier involved). The supplier record lists its incidents and the incident links back to the supplier.',
+      'The Incidents export now includes the Contained date and the supplier involved, as two new columns at the end. The existing columns keep their order.',
+      'For monitor users: reminders and checks for ended suppliers stop once the monitor package is updated to this version.',
     ],
   },
   {

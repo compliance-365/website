@@ -202,8 +202,8 @@ for (const ver of Object.keys(OLD)) {
       const byId = (list) => list.reduce((o, n, i) => { (o[n.id] = o[n.id] || []).push(n); return o; }, {});
       const o = byId(oldRead), n = byId(nowRead);
       for (const id of Object.keys(o)) {
-        /* 1.308.1 adds containedDate, empty on every incident logged before it; it is not one of the fields this test is about. */
-        const same = (v) => { const c = Object.assign({}, v, { title: '' }); if (c.containedDate === '') delete c.containedDate; return c; };
+        /* 1.308.1 adds containedDate and 1.308.3 supplierRef, empty on every incident logged before it; it is not one of the fields this test is about. */
+        const same = (v) => { const c = Object.assign({}, v, { title: '' }); if (c.containedDate === '') delete c.containedDate; if (c.supplierRef === '') delete c.supplierRef; return c; };
         o[id].forEach((x, i) => assert.deepEqual(same(n[id][i]), same(x), id + ': every field but the title reads the same as ' + ver));
       }
       for (const tt of TYPED) { const id = idOf(robot, tt.title); assert.equal(n[id][0].title, tt.title.slice(0, 255), id + ' shows the title typed'); }

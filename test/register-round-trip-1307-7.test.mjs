@@ -206,12 +206,15 @@ describe('Every register keeps every field through SharePoint', { skip: skipReas
       const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
       set('naRiskDesc', 'Laptops are not encrypted'); set('nrTitle', 'Unencrypted laptops'); set('nrCategory', 'Data'); set('nrOwner', 'Pat Owner');
       set('nrActions', 'Turn on BitLocker'); set('nrTgtL', '2'); set('nrTgtI', '3');
+      /* 1.308.4: Add risk asks once when none of C / I / A is ticked, so this risk ticks one. */
+      document.getElementById('nrCiaC').checked = true;
       await window.App.addManualRisk();
     });
     await new Promise((r) => setTimeout(r, 800));
     const row = robot.items('Risks').find((f) => /Unencrypted laptops/.test(f.Title || ''));
     assert.ok(row, 'the risk was saved');
     assert.equal(row.TargetL, 2); assert.equal(row.TargetI, 3);
+    assert.equal(row.Cia, 'C', 'its CIA is saved with it');
     await robot.open(b); await robot.ready(b);
     const r = await b.evaluate(async () => (await window.SpStore.load()).risks.find((x) => /Unencrypted laptops/.test(x.title)));
     assert.equal(r.tgtL, 2); assert.equal(r.tgtI, 3);
