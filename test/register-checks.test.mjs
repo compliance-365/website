@@ -45,7 +45,7 @@ const vendor = (over) => Object.assign({
 }, over || {});
 
 const audit = (over) => Object.assign({
-  id: 'AUD-1', status: 'Completed', completed: PAST
+  id: 'AUD-1', status: 'Completed', completed: PAST, summary: 'Audit held; one minor finding raised.'
 }, over || {});
 
 const incident = (over) => Object.assign({
@@ -210,6 +210,26 @@ describe('policyCheckResult() — A.5.1 / Clause 7.5', () => {
 });
 
 describe('independentReviewResult() — A.5.35', () => {
+  test('1.309.15: a Completed audit with no result and no summary does not show an audit took place', () => {
+    const r = independentReviewResult([{ id: 'AUD-1', status: 'Completed', completed: PAST, results: {} }], TODAY);
+    assert.equal(r.result, 'review');
+    assert.match(r.note, /none recorded a result or a summary/);
+  });
+  test('1.309.15: one recorded result is enough, a summary alone is enough, an empty result is not', () => {
+    assert.equal(independentReviewResult([{ status: 'Completed', completed: PAST, results: { 'clause|4.1': { r: 'C' } } }], TODAY).result, 'pass');
+    assert.equal(independentReviewResult([{ status: 'Completed', completed: PAST, summary: '  Audited access control.  ' }], TODAY).result, 'pass');
+    assert.equal(independentReviewResult([{ status: 'Completed', completed: PAST, results: { 'clause|4.1': { note: 'x' } }, summary: '  ' }], TODAY).result, 'review');
+  });
+  test('1.309.15: an audit that recorded nothing is ignored when a later one recorded something', () => {
+    const r = independentReviewResult([{ status: 'Completed', completed: PAST }, { status: 'Completed', completed: '2024-01-01', summary: 'ok' }], TODAY);
+    assert.equal(r.result, 'fail');
+  });
+  test('1.309.15: the audit is never changed by being counted', () => {
+    const a = { status: 'Completed', completed: PAST, results: {} };
+    const before = JSON.stringify(a);
+    independentReviewResult([a], TODAY);
+    assert.equal(JSON.stringify(a), before);
+  });
   test('a completed audit within cadence passes', () => {
     assert.equal(independentReviewResult([audit()], TODAY).result, 'pass');
   });

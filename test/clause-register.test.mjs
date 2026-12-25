@@ -110,7 +110,7 @@ describe('clause automation from approved documents and records', () => {
   const SCOPE_URL = 'https://t/ISMS%20Scope.html';
   const approvedDoc = (url, tplId, extra) => Object.assign({ url, tplId, name: tplId + '.html', status: 'Approved', nextReview: '2027-09-01', owner: 'ISMS manager', version: '1.0', category: 'Policies & Procedures' }, extra || {});
   const clause = (fw, id, extra) => Object.assign({ fw, id, st: 'In progress', evidenceUrl: '', verified: '' }, extra || {});
-  const completedAudit = { fw: 'iso27001', status: 'Completed', completed: '2026-06-01' };
+  const completedAudit = { fw: 'iso27001', status: 'Completed', completed: '2026-06-01', summary: 'Audit held.' };
 
   test('9.2 is met by a completed internal audit within the year, and not by a planned one', () => {
     assert.equal(clauseOperatingEvidence('iso27001', '9.2', { audits: [completedAudit] }, TODAY).met, true);

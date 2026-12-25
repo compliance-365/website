@@ -664,12 +664,25 @@ function policyCheckResult(docs, today, opts) {
   return { result: 'pass', note: 'The information security policy is approved' + (summary.approved > 1 ? ', with ' + (summary.approved - 1) + ' other approved document(s),' : '') + ' and every approved document is versioned, owned and within review cadence.' };
 }
 
+/* An internal audit counts as held (Clause 9.2) only if it recorded
+   something: at least one result against the workpack, or a written
+   summary of its outcome. Duplicated exactly from lib.js auditHeld(). */
+function auditHeld(a) {
+  if (!a || a.status !== 'Completed') return false;
+  const res = a.results && typeof a.results === 'object' ? a.results : {};
+  const n = Object.keys(res).filter(k => res[k] && res[k].r).length;
+  return n > 0 || !!String(a.summary || '').trim();
+}
+
 function independentReviewResult(audits, today, cadenceDays) {
   cadenceDays = cadenceDays > 0 ? cadenceDays : 365;
   const list = (audits || []).filter(a => a);
   if (!list.length) return { result: 'manual', note: 'No internal audits recorded in Checkpoint\'s audit programme — schedule one, or keep independent-review evidence in whatever system you use.' };
-  const completed = list.filter(a => a.status === 'Completed' && a.completed);
-  if (!completed.length) return { result: 'review', note: list.length + ' internal audit(s) scheduled, but none completed yet.' };
+  const completed = list.filter(a => auditHeld(a) && a.completed);
+  if (!completed.length) {
+    const bare = list.filter(a => a.status === 'Completed' && a.completed).length;
+    return { result: 'review', note: bare ? bare + ' internal audit(s) marked completed, but none recorded a result or a summary, so they do not show an audit took place. Open it and record what was audited.' : list.length + ' internal audit(s) scheduled, but none completed yet.' };
+  }
   const mostRecent = completed.reduce((m, a) => (!m || a.completed > m.completed ? a : m), null);
   const ageDays = daysBetween(mostRecent.completed, today);
   if (ageDays > cadenceDays) return { result: 'fail', note: 'The most recent completed internal audit was ' + ageDays + ' days ago (' + mostRecent.completed + ') — independent review is not current (target ≤' + cadenceDays + ' days).' };
@@ -732,7 +745,9 @@ async function runRegisterChecks(g, gAll, context, siteId, optional, settings, r
       const items = await g(`/sites/${siteId}/lists/${optional.Audits}/items?$expand=fields&$top=999`);
       audits = (items.value || []).map(i => {
         const f = i.fields || {};
-        return { status: f.Status || 'Planned', completed: f.CompletedDate || '' };
+        let results = {};
+        try { const o = JSON.parse(f.Results || '{}'); if (o && typeof o === 'object' && !Array.isArray(o)) results = o; } catch (e) { results = {}; }
+        return { status: f.Status || 'Planned', completed: f.CompletedDate || '', summary: f.Summary || '', results };
       });
     } catch (e) { context.log.error('Checkpoint posture monitor: could not read the audit programme: ' + (e && e.message ? e.message : e)); }
   }

@@ -3786,15 +3786,28 @@
      Mirrors backupCheckResult()'s recency logic: a PLANNED audit is not
      a review that happened, so only a COMPLETED one counts, and it has
      to be within cadence (default annual) to still be current. */
+  /* An internal audit counts as held (Clause 9.2) only if it recorded
+     something: at least one result against the workpack, or a written
+     summary of its outcome. A bare "Completed" with neither is not
+     evidence an audit took place (1.309.15). Nothing stored is changed:
+     older audits that hold a summary or results count as before.
+     Duplicated exactly in azure/PostureMonitor/index.js. */
+  function auditHeld(a) {
+    if (!a || a.status !== 'Completed') return false;
+    var res = a.results && typeof a.results === 'object' ? a.results : {};
+    var n = Object.keys(res).filter(function (k) { return res[k] && res[k].r; }).length;
+    return n > 0 || !!String(a.summary || '').trim();
+  }
   function independentReviewResult(audits, today, cadenceDays) {
     cadenceDays = cadenceDays > 0 ? cadenceDays : 365;
     var list = (audits || []).filter(function (a) { return a; });
     if (!list.length) {
       return { result: 'manual', note: 'No internal audits recorded in Checkpoint\'s audit programme — schedule one, or keep independent-review evidence in whatever system you use.' };
     }
-    var completed = list.filter(function (a) { return a.status === 'Completed' && a.completed; });
+    var completed = list.filter(function (a) { return auditHeld(a) && a.completed; });
     if (!completed.length) {
-      return { result: 'review', note: list.length + ' internal audit(s) scheduled, but none completed yet.' };
+      var bare = list.filter(function (a) { return a.status === 'Completed' && a.completed; }).length;
+      return { result: 'review', note: bare ? bare + ' internal audit(s) marked completed, but none recorded a result or a summary, so they do not show an audit took place. Open it and record what was audited.' : list.length + ' internal audit(s) scheduled, but none completed yet.' };
     }
     var mostRecent = completed.reduce(function (m, a) { return !m || a.completed > m.completed ? a : m; }, null);
     var age = daysBetweenDateStr(mostRecent.completed, today);
@@ -21060,7 +21073,7 @@
     var state = soaApprovalState(list, rec.fw, rec.snap);
     var entry = {
       fw: rec.fw, version: state.nextVersion, by: String(rec.by || '').trim(), date: rec.date,
-      note: String(rec.note || '').trim(), changes: state.latest ? state.lines : ['First approved version'],
+      note: String(rec.note || '').trim(), entered: rec.entered || '', changes: state.latest ? state.lines : ['First approved version'],
       count: Object.keys(rec.snap || {}).length, snap: rec.snap
     };
     list.push(entry);
@@ -21432,7 +21445,7 @@
     segregationOfDutiesResult: segregationOfDutiesResult,
     recurringActivityState: recurringActivityState, backupCheckResult: backupCheckResult,
     bcpCheckResult: bcpCheckResult, supplierCheckResult: supplierCheckResult, policyCheckResult: policyCheckResult,
-    independentReviewResult: independentReviewResult, incidentLessonsResult: incidentLessonsResult,
+    independentReviewResult: independentReviewResult, auditHeld: auditHeld, incidentLessonsResult: incidentLessonsResult,
     objectivesCheckResult: objectivesCheckResult,
     capaStatus: capaStatus, MR_INPUT_SECTIONS: MR_INPUT_SECTIONS, parseReviewActionLines: parseReviewActionLines, splitMinuteText: splitMinuteText, minuteNotedText: minuteNotedText, securityReviewOutcomeDraft: securityReviewOutcomeDraft, securityReviewSinceLast: securityReviewSinceLast, securityReviewInvitees: securityReviewInvitees, securityReviewAttendanceText: securityReviewAttendanceText, minutesProgress: minutesProgress, CLAUSE_SNAPSHOTS: CLAUSE_SNAPSHOTS,
     nextBestActions: nextBestActions, controlToCheckIds: controlToCheckIds, overdueDaysOf: overdueDaysOf,
