@@ -1,4 +1,4 @@
-// Training and policy emails (1.308.7): the link, the due date, and who can follow it.
+// Training and policy emails (1.309.4): the link, the due date, and who can follow it.
 //
 // Matt, 25 Dec 2026: the "Training assigned" email opened Checkpoint, not the
 // course, and said "complete it by 2027-01-24". Staff who have restricted

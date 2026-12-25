@@ -12,7 +12,7 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
-    version: '1.308.7',
+    version: '1.309.4',
     date: '2026-12-25',
     entries: [
       'Training and policy emails now take people straight to what they were sent. The link in "Training assigned" opens that course, and the one in a policy email opens Policy attestation, including after the Microsoft sign-in. It works from either Checkpoint address.',
