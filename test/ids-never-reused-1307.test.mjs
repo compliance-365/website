@@ -54,6 +54,10 @@ const highest = (list) => list.slice().sort((a, b) => num(a) - num(b)).pop();
 
 async function setup(count) {
   const robot = await openRobotWindows(browser, srv.baseUrl, { count: count || 1 });
+  /* The Welcome tour opens 400 ms after a window's first full render (maybeWelcome), which can be after a test has
+     closed its dialogs and then it blocks the next click. These tests are not about the tour: every window here
+     is one that has already seen it. */
+  for (const pg of robot.pages) await pg.addInitScript(() => { const g = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { return String(k).indexOf('cpWelcomeSeen') === 0 ? '1' : g.call(this, k); }; });
   const [a] = robot.pages;
   await robot.open(a); await robot.ready(a); await seedFromDemo(a);
   await robot.open(a); await robot.ready(a); await closeModal(a);
