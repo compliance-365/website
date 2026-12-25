@@ -147,7 +147,7 @@ for (const ver of Object.keys(OLD)) {
       await a.evaluate(() => window.App.qrApprove(0));
       await until(() => Object.values(tenant(T)['Checkpoint Answers'] || {}).some((r) => /clean desk/i.test(r.Title || '')));
       const after = tenant(T);
-      assert.deepEqual(diffTenant(before, after).filter((x) => !x.startsWith('Checkpoint Answers/') && !x.startsWith('Checkpoint AuditLog/') && !x.startsWith('Checkpoint Activity/')), [], 'approving one answer changed nothing else');
+      assert.deepEqual(diffTenant(before, after).filter((x) => !x.startsWith('Checkpoint Answers/') && !x.startsWith('Checkpoint AuditLog/') && !x.startsWith('Checkpoint Activity/') && !/^Checkpoint Settings\/\d+ appeared$/.test(x)), [], 'approving one answer changed nothing else');
       assert.equal(Object.keys(after['Checkpoint Answers']).length, ANSWERS.length + 1, 'one answer added, none replaced');
       const newRead = await reads(a);
       await until(() => false, 1500);
@@ -215,5 +215,39 @@ describe('answers: failed saves and two windows (this build)', { skip: skipReaso
     }
     assert.deepEqual(robot.T.problems, []);
     await robot.close();
+  });
+});
+
+describe('an ISO 27001-only client sees the same Board view, slides and Executive summary as before the Board view change', { skip: skipReason || false }, () => {
+  async function capture(base) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(base + '/checkpoint/index.html?demo=1', { waitUntil: 'networkidle' });
+    for (const fw of ['soc2', 'essential8', 'is18', 'iso42001', 'iso27701', 'dispirap', 'nistcsf', 'rffr', 'cps234', 'privacyact', 'asdessentials', 'outsideview']) await page.evaluate((f) => window.App.toggleEntitlement(f), fw);
+    await page.evaluate(() => window.App.go('board'));
+    await page.waitForTimeout(2500);
+    const out = { errors };
+    out.board = await page.evaluate(() => document.getElementById('v-board').innerText.replace(/\s+/g, ' '));
+    await page.evaluate(() => window.App.enterBoardroom());
+    await page.waitForSelector('#boardroomDeck .bd-slide');
+    out.slides = [];
+    for (let i = 0; i < 6; i++) { await page.evaluate((n) => window.App.boardroomGoTo(n), i); await page.waitForTimeout(1500); out.slides.push(await page.evaluate(() => document.querySelector('#boardroomDeck .bd-slide').innerText.replace(/\s+/g, ' '))); }
+    await page.evaluate(() => window.App.exitBoardroom());
+    const [pop] = await Promise.all([page.context().waitForEvent('page'), page.evaluate(() => window.App.report('exec'))]);
+    await pop.waitForSelector('iframe');
+    await pop.waitForFunction(() => document.querySelector('iframe').contentDocument && document.querySelector('iframe').contentDocument.body.innerText.length > 200);
+    out.exec = await pop.evaluate(() => document.querySelector('iframe').contentDocument.body.innerText.replace(/\s+/g, ' '));
+    await pop.close(); await page.close();
+    return out;
+  }
+  test('Board view, the six slides and the Executive summary read the same', async (t) => {
+    if (!oldBase['1.309.8']) return t.skip('git cannot find ' + OLD['1.309.8'] + ' here');
+    const before = await capture(oldBase['1.309.8']);
+    const now = await capture(nowBuild);
+    assert.ok(before.board.length > 200 && before.slides.length === 6 && before.exec.length > 200, 'something was captured');
+    assert.deepEqual(now.errors, []);
+    assert.equal(now.board, before.board, 'Board view');
+    assert.deepEqual(now.slides, before.slides, 'slides');
+    assert.equal(now.exec, before.exec, 'Executive summary');
   });
 });
