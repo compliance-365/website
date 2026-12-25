@@ -6173,7 +6173,9 @@ function showModal(opts) {
     var tocItems = [];
     body = body.replace(/<h2>/g, function () { tocItems.push(tocItems.length + 1); return '<h2 id="s' + tocItems.length + '">'; });
     var tocLabels = [];
-    body.replace(/<h2 id="s(\d+)">([\s\S]*?)<\/h2>/g, function (m, n, inner) { tocLabels.push({ n: n, label: inner.replace(/<[^>]+>/g, '') }); return m; });
+    /* Each heading is a fixed icon span followed by the label, already escaped by sectionHeading(). The contents entry is that label: the text
+       after the icon, taken by position rather than by stripping tags out of HTML. */
+    body.replace(/<h2 id="s(\d+)">([\s\S]*?)<\/h2>/g, function (m, n, inner) { tocLabels.push({ n: n, label: inner.slice(inner.lastIndexOf('</span>') + 7) }); return m; });
     var tocHtml = '<nav class="toc" aria-label="Contents"><div class="dc-h">Contents</div><ol>' +
       tocLabels.map(function (x) { return '<li><a href="#s' + x.n + '"><span class="toc-n">' + (x.n < 10 ? '0' : '') + x.n + '</span><span class="toc-l">' + x.label + '</span></a></li>'; }).join('') + '</ol></nav>';
     body = frontHtml + tocHtml + glanceHtml + body;
@@ -22595,7 +22597,7 @@ function showModal(opts) {
        every screen once they have (1.244.0). */
     if (!S) return;
     var fn = Object.prototype.hasOwnProperty.call(VIEW_RENDERERS, v) ? VIEW_RENDERERS[v] : null;
-    if (fn) { fn(); return; }
+    if (typeof fn === 'function') { fn(); return; }
     if (!STATIC_VIEWS[v]) warn('renderView: no renderer registered for view "' + v + '"');
   }
 
