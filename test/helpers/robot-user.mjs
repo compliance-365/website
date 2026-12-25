@@ -93,7 +93,17 @@ export function fakeDrive() {
       if (name === 'uploadSmallFile') { const f = child(ensure([args[1] || 'Other']).id, args[2], false); f.modified = new Date().toISOString(); return { id: f.id, name: f.name, webUrl: url(f.path) }; }
       if (name === 'uploadSmallFileTo') { const f = child(args[1], args[2], false); f.modified = new Date().toISOString(); return { id: f.id, name: f.name, webUrl: url(f.path) }; }
       if (name === 'setDriveItemFields') { if (items[args[1]]) Object.assign(items[args[1]].fields, args[2]); return {}; }
-      if (name === 'listDriveFiles' || name === 'listChildrenOf') return [];
+      if (name === 'listDriveFiles') {
+        /* The Documents register: files in the library's top-level folders, as graph.js lists them (not the evidence, backup or Copilot folders). */
+        const out = [];
+        for (const fid of items.root.children) {
+          const f = items[fid];
+          if (!f.folder || ['Evidence', 'Checkpoint backups', 'Copilot briefing'].includes(f.name)) continue;
+          for (const cid of f.children) { const c = items[cid]; if (!c.folder) out.push({ id: c.id, name: c.name, url: url(c.path), size: 0, modified: (c.modified || '').slice(0, 10), category: f.name, fields: Object.assign({}, c.fields) }); }
+        }
+        return out;
+      }
+      if (name === 'listChildrenOf') return [];
       return {};
     }
   };
