@@ -306,7 +306,13 @@ export function inspect(robot) {
       const vs = it.versions || [];
       for (let i = 1; i < vs.length; i++) {
         const prev = vs[i - 1].fields, cur = vs[i].fields, at = vs[i].lastModifiedDateTime;
-        const hasEntry = audit.some((e) => near(e.entryDateTime, at) && (e.targetId === k || (k && String(e.after || '').includes(k)) || (k && String(e.targetId || '').endsWith(k))));
+        const hasEntry = audit.some((e) => near(e.entryDateTime, at) && (e.targetId === k || (k && String(e.after || '').includes(k)) || (k && String(e.targetId || '').endsWith(k)))) ||
+          // Recording a certificate or a certification audit retitles the
+          // calendar entries it scheduled (syncCertCalendar). One audit
+          // entry, "Certificate recorded" / "Certification audit
+          // recorded", covers them, against the framework not each row.
+          // Only a calendar entry that carries a cert: marker qualifies.
+          (short === 'Calendar' && /cert:[a-z0-9]+:/.test(String(cur.Notes || '')) && audit.some((e) => near(e.entryDateTime, at) && e.targetType === 'Certification'));
         if (!hasEntry) {
           const changed = Object.keys(cur).filter((f) => !/^(id|Modified|Created|_)/.test(f) && !BOOKKEEPING.test(short + '.' + f) && CheckpointLib.normFieldValue(prev[f]) !== CheckpointLib.normFieldValue(cur[f]));
           if (changed.length) out.unauditedSaves.push(short + ' ' + (k || it.id) + ' [' + changed.join(', ') + ']');
