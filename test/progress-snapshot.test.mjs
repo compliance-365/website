@@ -57,7 +57,8 @@ describe('the client saves it, the console syncs and shows it', () => {
   });
   test('Sync reads it and keeps the last good one; the roster stores it', () => {
     assert.match(owner, /i\.fields\.SettingKey === 'progressSnapshot'/);
-    assert.match(owner, /if \(summary\.progress\) \{\n\s+c\.progress = summary\.progress;/);
+    // 1.1.1: what is stored passes through partnerSafeProgress() first, so no client wording is kept.
+    assert.match(owner, /if \(summary\.progress\) \{\n\s+c\.progress = partnerSafeProgress\(summary\.progress\);/);
     assert.match(owner, /\{ name: 'Progress', text: \{ allowMultipleLines: true \} \}/);
     assert.match(owner, /'BlockedReason', 'Progress', 'ProgressHistory', 'LastAttempted'\]/);
     assert.match(owner, /Progress: c\.progress \? JSON\.stringify\(c\.progress\) : ''/);
