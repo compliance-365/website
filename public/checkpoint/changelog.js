@@ -19,6 +19,7 @@ window.CHECKPOINT_CHANGELOG = [
       'The videos are in Compliance365 colours. Your organisation\'s name and logo (the ones you already set for your documents) appear on the opening and closing cards as "Prepared for ...".',
       'The narration is an AI voice, and each video says so. The video player has a full screen button that keeps the frame and logo on screen.',
       'Watching a video is not recorded. A completion is still recorded only when someone passes the questions, so no existing record changes. The 5-minute version is read, not watched.'
+    ]
   },
   {
     version: '1.309.0',

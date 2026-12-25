@@ -2755,7 +2755,7 @@ td.src:first-child{white-space:nowrap}
 @keyframes bootSlow{to{visibility:visible}}
 @media (prefers-reduced-motion:reduce){.boot-ring{animation:none;border-top-color:rgba(250,247,241,.15)}}
 
-/* ===== Sharpen (1.200.0) ==========================================
+/* ===== Sharpen (1.200.0) ===================================
    One layer, last in the file, that gives every screen the same
    enterprise grammar: three button weights, dot-and-word status, chip
    filters, quieter page help, denser tables, neutral numbers. It only
@@ -3171,7 +3171,6 @@ button.cm-tile:hover,button.cm-tile:focus-visible{outline:2px solid var(--gold-l
 @media (max-width: 900px) { .dash-headline .dh-tile:last-child:nth-child(even) { grid-column: 1 / -1; } }
 .pg-note{margin:2px 0 6px;font-size:var(--fs-2);color:var(--paper);max-width:70ch;line-height:1.5}
 
-<<<<<<< HEAD
 
 /* Training video in Compliance365's branding, with the client named on the cards (1.308.x). */
 .tr-vframe { position: relative; max-width: 960px; margin: 16px auto 0; aspect-ratio: 16 / 9; background: #06060a; border: 6px solid #be4a1e; border-radius: var(--r-lg); overflow: hidden; }
@@ -3243,4 +3242,3 @@ button.cm-tile:hover,button.cm-tile:focus-visible{outline:2px solid var(--gold-l
 #aiPicture .vm-table th[scope=row] .src{padding-left:26px}
 .im-score,.im-cap{margin:10px 0 0;line-height:1.5}
 #incidentPicture .vm-sub,#aiPicture .vm-sub{margin-top:18px}
->>>>>>> origin/main
