@@ -4669,6 +4669,46 @@
     return NIST_LISTED_LINKS[sameControlKey(a.fw + '|' + a.id, b.fw + '|' + b.id)] === 1;
   }
 
+  /* Five ISO 27001 to NIST CSF links the NIST reference mapping does not
+     list and that read wrongly (review of 25 Dec 2026). Tenants keep their
+     own copy of every control's "Related controls" text (MapsTo), so fixing
+     the shipped text only reaches new tenants. This table says, for each row,
+     the exact text Checkpoint itself shipped in the past (`from`) and the
+     corrected text (`to`). A row is changed only when its text equals `from`
+     character for character: anything else was written by a person, or is a
+     form we cannot read, and is left alone and reported. `drop` is the link
+     being taken out, used only to report a row we left alone. */
+  var NIST_LINK_CORRECTIONS = [
+    { fw: 'iso27001', code: 'A.5.27', link: 'A.5.27 to RC.CO (now ID.IM)', drop: { fw: 'nistcsf', code: 'RC.CO' }, from: 'NIST RC.CO', to: 'NIST ID.IM' },
+    { fw: 'iso27001', code: 'A.8.1', link: 'A.8.1 to PR.DS (now PR.PS)', drop: { fw: 'nistcsf', code: 'PR.DS' }, from: 'NIST PR.DS \u00b7 ISO27701 A.3.22', to: 'NIST PR.PS \u00b7 ISO27701 A.3.22' },
+    { fw: 'iso27001', code: 'A.8.1', link: 'A.8.1 to PR.DS (now PR.PS)', drop: { fw: 'nistcsf', code: 'PR.DS' }, from: 'NIST PR.DS', to: 'NIST PR.PS' },
+    { fw: 'nistcsf', code: 'GV.OC', link: 'A.5.1 to GV.OC (removed)', drop: { fw: 'iso27001', code: 'A.5.1' }, from: 'ISO27001 A.5.1 \u00b7 DISP.3', to: 'DISP.3' },
+    { fw: 'nistcsf', code: 'GV.RM', link: 'A.5.1 to GV.RM (removed)', drop: { fw: 'iso27001', code: 'A.5.1' }, from: 'ISO27001 A.5.1 \u00b7 DISP.4', to: 'DISP.4' },
+    { fw: 'nistcsf', code: 'RC.CO', link: 'A.5.30 and A.5.27 to RC.CO (removed)', drop: { fw: 'iso27001', code: 'A.5.30' }, from: 'ISO27001 A.5.30 \u00b7 A.5.27', to: '' }
+  ];
+  /* controls: the tenant's own rows ({fw, id, map}). Returns what would
+     change (`changes`, each with the exact before and after text) and the
+     rows that still name an old link but do not match what we shipped
+     (`left`). Pure: it changes nothing. */
+  function planNistLinkCorrections(controls) {
+    var changes = [], left = [];
+    (controls || []).forEach(function (c) {
+      var rules = NIST_LINK_CORRECTIONS.filter(function (r) { return r.fw === c.fw && r.code === c.id; });
+      if (!rules.length) return;
+      var m = c.map || '';
+      var hit = rules.filter(function (r) { return r.from === m; })[0];
+      if (hit) { changes.push({ c: c, fw: c.fw, code: c.id, link: hit.link, from: m, to: hit.to }); return; }
+      if (rules.some(function (r) { return r.to === m; })) return;
+      var names = parseMapTokens(m);
+      var still = rules.filter(function (r) { return names.some(function (t) { return t.fw === r.drop.fw && t.code === r.drop.code; }); })[0];
+      if (still) left.push({ c: c, fw: c.fw, code: c.id, link: still.link, map: m });
+      /* A row that does not name the old link at all (an older, coarser
+         form such as "NIST GV", or one a person has changed) holds nothing
+         to take out and is not touched or reported. */
+    });
+    return { changes: changes, left: left };
+  }
+
   /* The Cross-framework mapping page, as data. Rows are the controls of one
      anchor framework (ISO 27001 when held, else the first framework held that
      has links); columns are the other frameworks held; each cell lists the
@@ -21666,7 +21706,7 @@
     dlpPoliciesResult: dlpPoliciesResult, crossTenantPolicyResult: crossTenantPolicyResult, appCreationResult: appCreationResult, nsgOpenAdminPorts: nsgOpenAdminPorts, adminConsentFlowResult: adminConsentFlowResult, securityContactsResult: securityContactsResult, azureBasicsResult: azureBasicsResult, ediscoveryResult: ediscoveryResult, appProtectionResult: appProtectionResult, updateRingsResult: updateRingsResult, pimPolicyResult: pimPolicyResult, enrolmentResult: enrolmentResult, caPolicyNarrowing: caPolicyNarrowing, secureScoreMaxByName: secureScoreMaxByName, secureScoreHitsPct: secureScoreHitsPct, riskyServicePrincipalResult: riskyServicePrincipalResult, mdiHealthResult: mdiHealthResult, authMethodsResult: authMethodsResult, userConsentResult: userConsentResult, externalCollabResult: externalCollabResult, caLocationResult: caLocationResult,
     band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, newRiskPlan: newRiskPlan, NEW_RISK_ACTION_NEEDED: NEW_RISK_ACTION_NEEDED, riskLibrary: riskLibrary, libraryRiskDraft: libraryRiskDraft, registerSizeNote: registerSizeNote, riskPlanGaps: riskPlanGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, caInsiderRiskResult: caInsiderRiskResult, oauthConsentRiskResult: oauthConsentRiskResult, ownAppGrantSummary: ownAppGrantSummary, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, SOA_NOTE_HELP: SOA_NOTE_HELP, tidySoaNote: tidySoaNote, checkSignalSource: checkSignalSource, dispositionHeadline: dispositionHeadline, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
     suggestVendorCriticality: suggestVendorCriticality, parseMapTokens: parseMapTokens,
-    sharedEvidenceClosure: sharedEvidenceClosure, sharedEvidencePlan: sharedEvidencePlan, SAME_CONTROL_LINKS: SAME_CONTROL_LINKS, NIST_LISTED_LINKS: NIST_LISTED_LINKS, crossMapView: crossMapView, isPrivacyProcessControl: isPrivacyProcessControl, pimsCoreDocs: pimsCoreDocs, privacyRunning: privacyRunning, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
+    sharedEvidenceClosure: sharedEvidenceClosure, sharedEvidencePlan: sharedEvidencePlan, SAME_CONTROL_LINKS: SAME_CONTROL_LINKS, NIST_LISTED_LINKS: NIST_LISTED_LINKS, NIST_LINK_CORRECTIONS: NIST_LINK_CORRECTIONS, planNistLinkCorrections: planNistLinkCorrections, crossMapView: crossMapView, isPrivacyProcessControl: isPrivacyProcessControl, pimsCoreDocs: pimsCoreDocs, privacyRunning: privacyRunning, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
     controlsForCheck: controlsForCheck, operatingEffectiveness: operatingEffectiveness,
     scanResultsChanged: scanResultsChanged, scanDrift: scanDrift,
     legacyAuthObservedResult: legacyAuthObservedResult, privRoleChangeResult: privRoleChangeResult,

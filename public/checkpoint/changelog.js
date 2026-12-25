@@ -21,7 +21,16 @@ window.CHECKPOINT_CHANGELOG = [
       'Pasting from Excel, semicolon CSV files and cells with line breaks now work, and the customer\'s question numbers are kept in the answers you export.',
       'Send the reply: Checkpoint prepares the email with the completed file attached. You read the recipient, message and file, then press Send. It goes from your own mailbox, using the same permission as the status update email. Nothing is sent without you, a failed send is never recorded as sent, and a copy of exactly what was sent is kept in Documents, Questionnaires sent. Large files, or if you prefer, use Copy the reply text.',
       'The answer you are working on, and the customer\'s file, are kept in this browser tab if you reload the page.',
-    ],
+    ]
+  },
+  {
+    version: '1.309.14',
+    date: '2026-12-25',
+    entries: [
+      'Fixed: five ISO 27001 to NIST CSF "Related controls" links that NIST does not list are corrected. A.5.1 no longer points at GV.OC or GV.RM. A.5.30 and A.5.27 no longer point at RC.CO. A.5.27 now points at ID.IM, and A.8.1 now points at PR.PS.',
+      'Your records are protected: Checkpoint changes a link only if the text is exactly what Checkpoint wrote itself. If anyone has edited a control\'s Related controls, it is left alone. No status, owner, note or evidence is ever changed.',
+      'Every correction is written to the audit log with the exact text before and after, so it can be put back.'
+    ]
   },
   {
     version: '1.309.13',
