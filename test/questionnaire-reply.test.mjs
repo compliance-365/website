@@ -49,7 +49,7 @@ describe('the reply', { skip: skipReason || false }, () => {
     await page.evaluate(() => { window.__p = window.App.qrPrepareReply(); });
     await page.waitForSelector('#modalBox textarea');
     const text = await page.locator('#modalBox').innerText();
-    assert.match(text, /Acme CAIQ - answered\.xlsx/); assert.match(text, /Only the 1 approved answer is in the file/);
+    assert.match(text, /Acme CAIQ - answered\.xlsx/); assert.match(text, /1 answer is written in the file/); assert.match(text, /question[s]? (is|are) still blank/, 'it says plainly how many are still blank');
     assert.match(await page.locator('#modalBox textarea').inputValue(), /Thank you for your security questionnaire/);
     assert.equal(await page.evaluate(() => window.__sent.length), 0, 'nothing is sent until Send is pressed');
     await page.locator('#modalBox button', { hasText: /^Send$/ }).click();
@@ -64,6 +64,33 @@ describe('the reply', { skip: skipReason || false }, () => {
     assert.equal(log.length, 1); assert.match(log[0].after, /Approved and sent by .* to buyer@customer\.example/); assert.match(log[0].after, /SHA-256 [0-9a-f]{16}/); assert.match(log[0].after, /copy saved/);
     assert.match(await page.locator('#qrWorkspace').innerText(), /reply sent to buyer@customer\.example/);
     assert.deepEqual(page._errors, []); await page.close();
+  });
+  test('the size shown before Send is the real size of the file that goes out, and a new library answer starts at zero uses', async () => {
+    const page = await ready();
+    await page.evaluate(() => { window.__p = window.App.qrPrepareReply(); });
+    await page.waitForSelector('#modalBox textarea');
+    const shown = await page.locator('#modalBox table').innerText();
+    await page.getByLabel(/^To /).fill('buyer@customer.example');
+    await page.locator('#modalBox button', { hasText: /^Send$/ }).click();
+    await page.evaluate(() => window.__p); await page.waitForTimeout(300);
+    const bytes = await page.evaluate(() => atob(window.__sent[0].att[0].contentBytes).length);
+    const m = shown.match(/([\d.,]+) (bytes|KB)/); assert.ok(m, shown);
+    const n = m[2] === 'bytes' ? Number(m[1]) : Number(m[1].replace(/,/g, '')) * 1024;
+    assert.ok(Math.abs(n - bytes) <= Math.max(60, bytes * 0.06), 'shown ' + shown + ' vs real ' + bytes + ' bytes');
+    const used = await page.evaluate(() => window.__S && (window.__S.answers || []).map((a) => a.timesUsed));
+    assert.ok(!used || used.every((u) => !u), 'a first approval is not counted as a reuse: ' + JSON.stringify(used));
+    await page.close();
+  });
+  test('the answers written into the file are shared strings, so previews can show them', async () => {
+    const page = await ready();
+    await page.evaluate(() => { window.__p = window.App.qrPrepareReply(); });
+    await page.waitForSelector('#modalBox textarea');
+    await page.getByLabel(/^To /).fill('buyer@customer.example');
+    await page.locator('#modalBox button', { hasText: /^Send$/ }).click();
+    await page.evaluate(() => window.__p); await page.waitForTimeout(300);
+    const hasShared = await page.evaluate(async () => { const b = Uint8Array.from(atob(window.__sent[0].att[0].contentBytes), (c) => c.charCodeAt(0)); const bk = await window.CheckpointLib.readQuestionnaireWorkbook(b); return /Yes\. Reviewed every year\./.test(bk.sstXml || ''); });
+    assert.ok(hasShared, 'the answer is in the shared strings part');
+    await page.close();
   });
   test('two replies sent one after the other are kept under different names (a later one never replaces an earlier copy)', async () => {
     const page = await ready();

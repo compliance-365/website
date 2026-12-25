@@ -3,8 +3,9 @@
 // government-form workbooks (test/helpers/xlsx-fixtures.mjs).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { inflateRawSync } from 'node:zlib';
 import CheckpointLib from '../public/checkpoint/lib.js';
-import { caiqStyle, sigStyle, governmentForm, zip } from './helpers/xlsx-fixtures.mjs';
+import { caiqStyle, sigStyle, governmentForm, zip, noSharedStrings } from './helpers/xlsx-fixtures.mjs';
 
 const L = CheckpointLib;
 const entriesOf = async (bytes) => { const b = await L.readQuestionnaireWorkbook(bytes); return b.zip.entries; };
@@ -67,7 +68,36 @@ describe('writing answers into the customer\'s file', () => {
     }
     const e0 = await entriesOf(bytes), e1 = await entriesOf(out);
     assert.deepEqual(e1.map((e) => e.name).sort(), e0.map((e) => e.name).sort());
-    for (const e of e0) if (e.name !== 'xl/worksheets/sheet2.xml') assert.ok(partBytes(bytes, e).equals(partBytes(out, e1.find((x) => x.name === e.name))), 'unchanged part: ' + e.name);
+    /* Only the sheet with the answers and the shared strings part (which only grows at its end) may differ. */
+    for (const e of e0) if (e.name !== 'xl/worksheets/sheet2.xml' && e.name !== 'xl/sharedStrings.xml') assert.ok(partBytes(bytes, e).equals(partBytes(out, e1.find((x) => x.name === e.name))), 'unchanged part: ' + e.name);
+    const sst0 = before.sstXml, sst1 = after.sstXml;
+    const si0 = sst0.match(/<si\b[\s\S]*?<\/si>/g), si1 = sst1.match(/<si\b[\s\S]*?<\/si>/g);
+    assert.deepEqual(si1.slice(0, si0.length), si0, 'every string the customer had is untouched and in the same place');
+    assert.ok(si1.length > si0.length, 'the answers were added at the end');
+    assert.match(sst1, new RegExp('uniqueCount="' + si1.length + '"'));
+  });
+  test('answers are written as shared strings (the way Excel saves text), so previews and other tools show them', async () => {
+    const { out } = await fillCaiq();
+    const sheet = (await L.readQuestionnaireWorkbook(out)).sheets.find((s) => s.name === 'CAIQv4');
+    assert.ok(/<c r="[A-Z]+\d+"[^>]*t="s"><v>\d+<\/v><\/c>/.test(sheet.xml), 'answer cells hold a shared string number');
+    const mine = (sheet.xml.match(/<c\b[^>]*t="inlineStr"[\s\S]*?<\/c>/g) || []).filter((c) => /Answer \d/.test(c));
+    assert.equal(mine.length, 0, 'none of the answers is held inside the cell');
+  });
+  test('a file with no shared strings part (some tools save that way) gets one, registered the way Excel expects, and the answer reads back', async () => {
+    const bytes = noSharedStrings();
+    const book = await L.readQuestionnaireWorkbook(bytes), l = L.questionnaireLayouts(book)[0];
+    assert.equal(book.sstPath, null);
+    const it = l.items[0];
+    const out = await L.fillQuestionnaireWorkbook(book, [{ sheet: l.sheet, row: it.row, col: l.commentCol, value: 'Yes, <every> "year" & more' }]);
+    const e1 = await entriesOf(out), names = e1.map((e) => e.name);
+    assert.ok(names.includes('xl/sharedStrings.xml'));
+    const get = async (n) => { const e = e1.find((x) => x.name === n), pb = partBytes(out, e), dv = new DataView(out.buffer, out.byteOffset), o = e.localOffset, data = pb.subarray(30 + dv.getUint16(o + 26, true) + dv.getUint16(o + 28, true)); try { return inflateRawSync(data).toString('utf8'); } catch (x) { return data.toString('utf8'); } };
+    assert.match(await get('[Content_Types].xml'), /PartName="\/xl\/sharedStrings.xml" ContentType="application\/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings\+xml"/);
+    assert.match(await get('xl/_rels/workbook.xml.rels'), /Type="http:\/\/schemas.openxmlformats.org\/officeDocument\/2006\/relationships\/sharedStrings" Target="sharedStrings.xml"/);
+    const back = await L.readQuestionnaireWorkbook(out);
+    const sh = back.sheets.find((s) => s.name === l.sheet);
+    assert.equal(sh.cells[it.row][l.commentCol], 'Yes, <every> "year" & more');
+    assert.deepEqual(back.sheets.map((s) => s.name), book.sheets.map((s) => s.name));
   });
   test('answers land in the right cells, in the drop-down only with a value from its list, and read back', async () => {
     const { out, l } = await fillCaiq();
