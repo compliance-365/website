@@ -21,7 +21,7 @@ const controls = () => [
   { fw: 'iso42001', id: 'AI.3.2', app: true, st: 'Implemented', evidenceUrl: 'https://t.sharepoint.com/AI%20roles.docx', map: 'ISO27001 A.5.2' },
   { fw: 'soc2', id: 'CC1.1', app: true, st: 'Not started', map: 'ISO27001 A.5.1' }
 ];
-const ctx = (c) => ({ controls: c, entitlements: { iso27001: true, iso42001: true, soc2: true } });
+const ctx = (c) => ({ controls: c, entitlements: { iso27001: true, iso42001: true, soc2: true }, sameLinks: c.flatMap((a) => L.parseMapTokens(a.map).map((r) => a.fw + '|' + a.id + '~' + r.fw + '|' + r.code)) });
 
 describe('ISO 42001 controls keep their own evidence', () => {
   test('an ISO 27001 control no longer proposes its status to ISO 42001; other frameworks still get it', () => {

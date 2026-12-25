@@ -2627,11 +2627,12 @@ describe('sharedEvidenceClosure() — the same real-world control across framewo
   ];
   const all = { iso27001: true, soc2: true, essential8: true, nistcsf: true };
 
-  test('walks forward AND backward, reaching controls the start never names directly', () => {
-    const start = controls[0];
-    const got = sharedEvidenceClosure(start, { controls, entitlements: all }).map((c) => c.fw + '|' + c.id);
-    assert.deepEqual(got.sort(), ['essential8|E8.7', 'iso27001|A.5.15', 'nistcsf|PR.AA', 'soc2|CC6.1'].sort(),
-      'A.5.15 only names CC6.1; E8.7 and PR.AA are reachable only by continuing through CC6.1');
+  test('follows ONE step, forward and backward: A.5.15 names only CC6.1, so E8.7 and PR.AA are not reached through it', () => {
+    const got = sharedEvidenceClosure(controls[0], { controls, entitlements: all }).map((c) => c.fw + '|' + c.id);
+    assert.deepEqual(got.sort(), ['iso27001|A.5.15', 'soc2|CC6.1'].sort(),
+      'changed 1.308.x: the old test pinned the chain walk, which reached unrelated controls');
+    const fromCC61 = sharedEvidenceClosure(controls[1], { controls, entitlements: all }).map((c) => c.fw + '|' + c.id);
+    assert.deepEqual(fromCC61.sort(), ['essential8|E8.7', 'iso27001|A.5.15', 'nistcsf|PR.AA', 'soc2|CC6.1'].sort(), 'CC6.1 names two and is named by one');
   });
 
   test('never traverses or returns a framework the tenant has not bought', () => {
@@ -2646,16 +2647,18 @@ describe('sharedEvidenceClosure() — the same real-world control across framewo
 });
 
 describe('crossFrameworkStatusSuggestions() — propagating a practitioner\'s own work', () => {
+  const everyLinkSame = (cs) => { const out = []; cs.forEach((a) => CheckpointLib.parseMapTokens(a.map).forEach((r) => out.push(a.fw + '|' + a.id + '~' + r.fw + '|' + r.code))); return out; };
   const mk = (over = {}) => [
-    { fw: 'iso27001', id: 'A.5.15', t: 'Access control', app: true, st: 'Implemented', evidenceUrl: 'https://x/e.json', map: 'SOC2 CC6.1', ...over },
+    { fw: 'iso27001', id: 'A.5.15', t: 'Access control', app: true, st: 'Implemented', evidenceUrl: 'https://x/e.json', map: 'SOC2 CC6.1 · E8.7', ...over },
     { fw: 'soc2', id: 'CC6.1', t: 'Logical access', app: true, st: 'Not started', map: 'E8.7' },
     { fw: 'essential8', id: 'E8.7', t: 'MFA', app: true, st: 'In progress', map: '' }
   ];
+  // 1.308.x: the source names both targets directly (the old data relied on a chain through CC6.1)
   const all = { iso27001: true, soc2: true, essential8: true };
 
   test('proposes the source status for every mapped control that is behind it', () => {
     const controls = mk();
-    const got = crossFrameworkStatusSuggestions(controls[0], { controls, entitlements: all });
+    const got = crossFrameworkStatusSuggestions(controls[0], { controls, entitlements: all, sameLinks: everyLinkSame(controls) });
     assert.deepEqual(got.map((p) => p.fw + '|' + p.code + ':' + p.from + '->' + p.to).sort(),
       ['essential8|E8.7:In progress->Implemented', 'soc2|CC6.1:Not started->Implemented'].sort());
     assert.equal(got[0].viaFw, 'iso27001');
@@ -2664,25 +2667,25 @@ describe('crossFrameworkStatusSuggestions() — propagating a practitioner\'s ow
 
   test('never proposes anything from a source that is not Implemented WITH evidence', () => {
     const noEvidence = mk({ evidenceUrl: '' });
-    assert.deepEqual(crossFrameworkStatusSuggestions(noEvidence[0], { controls: noEvidence, entitlements: all }), [],
+    assert.deepEqual(crossFrameworkStatusSuggestions(noEvidence[0], { controls: noEvidence, entitlements: all, sameLinks: everyLinkSame(noEvidence) }), [],
       'ticking a dropdown with nothing attached is not grounds to tick seven more');
     const inProgress = mk({ st: 'In progress' });
-    assert.deepEqual(crossFrameworkStatusSuggestions(inProgress[0], { controls: inProgress, entitlements: all }), []);
+    assert.deepEqual(crossFrameworkStatusSuggestions(inProgress[0], { controls: inProgress, entitlements: all, sameLinks: everyLinkSame(inProgress) }), []);
     const notApplicable = mk({ app: false });
-    assert.deepEqual(crossFrameworkStatusSuggestions(notApplicable[0], { controls: notApplicable, entitlements: all }), []);
+    assert.deepEqual(crossFrameworkStatusSuggestions(notApplicable[0], { controls: notApplicable, entitlements: all, sameLinks: everyLinkSame(notApplicable) }), []);
   });
 
   test('never downgrades: a target already Implemented is left alone', () => {
     const controls = mk();
     controls[1].st = 'Implemented';
-    const got = crossFrameworkStatusSuggestions(controls[0], { controls, entitlements: all });
+    const got = crossFrameworkStatusSuggestions(controls[0], { controls, entitlements: all, sameLinks: everyLinkSame(controls) });
     assert.deepEqual(got.map((p) => p.code), ['E8.7'], 'CC6.1 is already there — proposing it again is noise');
   });
 
   test('skips a target excluded from scope — an exclusion is a decision, not a gap', () => {
     const controls = mk();
     controls[1].app = false;
-    const got = crossFrameworkStatusSuggestions(controls[0], { controls, entitlements: all });
+    const got = crossFrameworkStatusSuggestions(controls[0], { controls, entitlements: all, sameLinks: everyLinkSame(controls) });
     assert.deepEqual(got.map((p) => p.code), ['E8.7']);
   });
 
@@ -2692,14 +2695,14 @@ describe('crossFrameworkStatusSuggestions() — propagating a practitioner\'s ow
       { fw: 'iso27001', id: 'A.8.5', t: 'Secure authentication', app: true, st: 'Not started', map: '' },
       { fw: 'soc2', id: 'CC6.1', t: 'Logical access', app: true, st: 'Not started', map: '' }
     ];
-    const got = crossFrameworkStatusSuggestions(controls[0], { controls, entitlements: { iso27001: true, soc2: true } });
+    const got = crossFrameworkStatusSuggestions(controls[0], { controls, entitlements: { iso27001: true, soc2: true }, sameLinks: everyLinkSame(controls) });
     assert.deepEqual(got.map((p) => p.fw + '|' + p.code), ['soc2|CC6.1'],
       'A.5.15 and A.8.5 are distinct requirements of the SAME standard, tested separately by an auditor — carrying a status across them is over-claiming inside the standard being audited');
   });
 
   test('never proposes against the source itself, or into an unlicensed framework', () => {
     const controls = mk();
-    const got = crossFrameworkStatusSuggestions(controls[0], { controls, entitlements: { iso27001: true, soc2: true } });
+    const got = crossFrameworkStatusSuggestions(controls[0], { controls, entitlements: { iso27001: true, soc2: true }, sameLinks: everyLinkSame(controls) });
     assert.deepEqual(got.map((p) => p.fw + '|' + p.code), ['soc2|CC6.1']);
     assert.ok(!got.some((p) => p.code === 'A.5.15'));
   });
