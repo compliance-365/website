@@ -4336,6 +4336,47 @@
     return SAME_CONTROL_LINKS[k] === 1;
   }
 
+  /* ISO 27001 <-> NIST CSF 2.0 links that appear in NIST's own informative
+     reference list for ISO/IEC 27001:2022 (OLIR reference 218, read 25 Dec
+     2026). NIST says informative references "help inform how an organization
+     may achieve the Core's outcomes" and does not test mappings it did not
+     write, so being listed is a published source, NOT proof of the same
+     control. Shown as "Listed by NIST"; none of these is in SAME_CONTROL_LINKS. */
+  var NIST_LISTED_LINKS = {};
+  ["iso27001|A.5.15~nistcsf|PR.AA", "iso27001|A.5.16~nistcsf|PR.AA", "iso27001|A.5.19~nistcsf|GV.SC", "iso27001|A.5.1~nistcsf|GV.PO", "iso27001|A.5.23~nistcsf|PR.DS", "iso27001|A.5.25~nistcsf|DE.AE", "iso27001|A.5.29~nistcsf|RC.RP", "iso27001|A.5.2~nistcsf|GV.RR", "iso27001|A.5.30~nistcsf|RC.RP", "iso27001|A.5.7~nistcsf|ID.RA", "iso27001|A.5.9~nistcsf|ID.AM", "iso27001|A.6.3~nistcsf|PR.AT", "iso27001|A.8.12~nistcsf|PR.DS", "iso27001|A.8.13~nistcsf|PR.DS", "iso27001|A.8.14~nistcsf|PR.IR", "iso27001|A.8.16~nistcsf|DE.CM", "iso27001|A.8.20~nistcsf|PR.IR", "iso27001|A.8.22~nistcsf|PR.IR", "iso27001|A.8.24~nistcsf|PR.DS", "iso27001|A.8.2~nistcsf|PR.AA", "iso27001|A.8.5~nistcsf|PR.AA", "iso27001|A.8.9~nistcsf|PR.PS"].forEach(function (k) { NIST_LISTED_LINKS[k] = 1; });
+  function isNistListedLink(a, b) {
+    return NIST_LISTED_LINKS[sameControlKey(a.fw + '|' + a.id, b.fw + '|' + b.id)] === 1;
+  }
+
+  /* The Cross-framework mapping page, as data. Rows are the controls of one
+     anchor framework (ISO 27001 when held, else the first framework held that
+     has links); columns are the other frameworks held; each cell lists the
+     controls DIRECTLY linked (one step, both directions). Every link is
+     "related" unless it is in SAME_CONTROL_LINKS; links NIST lists carry
+     listed:true. ISM controls and privacy process controls are left out
+     because they never take credit from another framework. Pure. */
+  function crossMapView(controls, entitlements, order) {
+    var ent = entitlements || {}, all = controls || [];
+    var held = (order || []).filter(function (fw) { return ent[fw]; });
+    var ctx = { controls: all, entitlements: ent };
+    function build(anchor) {
+      var rows = [], colsUsed = {};
+      all.filter(function (c) { return c.fw === anchor && c.app !== false; }).forEach(function (c) {
+        var cells = {}, n = 0;
+        sharedEvidenceClosure(c, ctx).forEach(function (o) {
+          if (o === c || o.fw === anchor) return;
+          (cells[o.fw] = cells[o.fw] || []).push({ code: o.id, t: o.t || '', listed: isNistListedLink(c, o), same: isSameControlLink(c, o, ctx) });
+          colsUsed[o.fw] = true; n++;
+        });
+        if (n) rows.push({ fw: c.fw, id: c.id, t: c.t || '', st: c.st, app: c.app, cells: cells });
+      });
+      return { anchor: anchor, rows: rows, columns: held.filter(function (fw) { return colsUsed[fw]; }) };
+    }
+    var anchors = (held.indexOf('iso27001') !== -1 ? ['iso27001'] : []).concat(held.filter(function (f) { return f !== 'iso27001'; }));
+    for (var i = 0; i < anchors.length; i++) { var v = build(anchors[i]); if (v.rows.length) { v.held = held; v.todo = v.rows.filter(function (r) { return r.st !== 'Implemented'; }).length; return v; } }
+    return { anchor: anchors[0] || null, rows: [], columns: [], held: held, todo: 0 };
+  }
+
   /* What "Apply to all" would do, worked out before anything is written.
      fill: linked controls with no evidence link yet. replace: the control
      being edited, when its own link changes (shown old and new). keep:
@@ -11690,9 +11731,9 @@
     aisystems: { what: 'Every AI system in use, its impact assessment status and the ISO 42001 controls it evidences.', you: 'Keep every system listed with an owner and a risk tier (Prohibited, High, Limited or Minimal, as in the EU AI Act); the tier sets how much scrutiny it gets.', terms: [] },
     privacy: { what: 'Your records of processing, and the log of requests from individuals.', you: 'Keep each record to what you actually do with personal information, and log and answer each request. This is what an ISO/IEC 27701 auditor samples and what the Privacy Act’s APPs ask you to show.', terms: [] },
     frameworks: { what: 'Every framework you work to, how close each one is, and your head start on the rest.', back: { label: 'Back to Settings', view: 'settings' }, you: 'ISO 27001 is included; other frameworks come with your licence. Switching a framework off never deletes anything.', terms: [] },
-    sharedevidence: { what: 'Attach one piece of evidence once and see every framework control it satisfies.', you: 'Pick a control to see everywhere its evidence applies across all your frameworks, following the “Also satisfies” mappings on the Statement of Applicability.', terms: [] },
+    sharedevidence: { what: 'Attach one evidence link to a control and the controls directly linked to it.', you: 'Pick a control, check the list of what will change, then apply. A link a control already has is never replaced.', terms: [] },
     board: { what: 'A live summary to present instead of screen-sharing the console. Nothing here can be edited.', you: 'It always reflects the current data.', terms: [] },
-    constellation: { what: 'Which controls earn credit in more than one framework: start at the top of the list.', you: 'Implement one of these and every control in its “Also satisfies” column is evidenced too, so the top of the list is the best place to spend an hour.', terms: [] },
+    constellation: { what: 'Where work you do for one framework also points at another you hold.', you: 'Use it to see where to look. Each link is related, not the same control, so every framework still needs its own evidence.', terms: [] },
     threatintel: { what: 'Vulnerabilities attackers are exploiting now (CISA’s catalog) that may match your technology.', note: 'It complements patch management; it does not replace a vulnerability scanner.', you: 'Assess each one: does it affect you, is it patched, or do you not run it? “Affects us” raises a remediation action. The record is your evidence for ISO 27001 A.5.7 and A.8.8.', terms: [] },
     auditor: { what: 'For the certification body’s auditor: where each piece of evidence is, in audit order. Read-only.', you: 'Follow the order a Stage 1 and Stage 2 audit usually works through.', terms: [] },
     auditlog: { what: 'A read-only record of who changed what and when.', you: 'Search it when an auditor asks who changed something. It is evidence for ISO 27001 A.8.15 and SOC 2 CC7.2, and is separate from the Activity feed on the Dashboard.', terms: [] },
@@ -21290,7 +21331,7 @@
     dlpPoliciesResult: dlpPoliciesResult, crossTenantPolicyResult: crossTenantPolicyResult, appCreationResult: appCreationResult, nsgOpenAdminPorts: nsgOpenAdminPorts, adminConsentFlowResult: adminConsentFlowResult, securityContactsResult: securityContactsResult, azureBasicsResult: azureBasicsResult, ediscoveryResult: ediscoveryResult, appProtectionResult: appProtectionResult, updateRingsResult: updateRingsResult, pimPolicyResult: pimPolicyResult, enrolmentResult: enrolmentResult, caPolicyNarrowing: caPolicyNarrowing, secureScoreMaxByName: secureScoreMaxByName, secureScoreHitsPct: secureScoreHitsPct, riskyServicePrincipalResult: riskyServicePrincipalResult, mdiHealthResult: mdiHealthResult, authMethodsResult: authMethodsResult, userConsentResult: userConsentResult, externalCollabResult: externalCollabResult, caLocationResult: caLocationResult,
     band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, newRiskPlan: newRiskPlan, NEW_RISK_ACTION_NEEDED: NEW_RISK_ACTION_NEEDED, riskLibrary: riskLibrary, libraryRiskDraft: libraryRiskDraft, registerSizeNote: registerSizeNote, riskPlanGaps: riskPlanGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, caInsiderRiskResult: caInsiderRiskResult, oauthConsentRiskResult: oauthConsentRiskResult, ownAppGrantSummary: ownAppGrantSummary, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, SOA_NOTE_HELP: SOA_NOTE_HELP, tidySoaNote: tidySoaNote, checkSignalSource: checkSignalSource, dispositionHeadline: dispositionHeadline, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
     suggestVendorCriticality: suggestVendorCriticality, parseMapTokens: parseMapTokens,
-    sharedEvidenceClosure: sharedEvidenceClosure, sharedEvidencePlan: sharedEvidencePlan, SAME_CONTROL_LINKS: SAME_CONTROL_LINKS, isPrivacyProcessControl: isPrivacyProcessControl, pimsCoreDocs: pimsCoreDocs, privacyRunning: privacyRunning, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
+    sharedEvidenceClosure: sharedEvidenceClosure, sharedEvidencePlan: sharedEvidencePlan, SAME_CONTROL_LINKS: SAME_CONTROL_LINKS, NIST_LISTED_LINKS: NIST_LISTED_LINKS, crossMapView: crossMapView, isPrivacyProcessControl: isPrivacyProcessControl, pimsCoreDocs: pimsCoreDocs, privacyRunning: privacyRunning, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
     controlsForCheck: controlsForCheck, operatingEffectiveness: operatingEffectiveness,
     scanResultsChanged: scanResultsChanged, scanDrift: scanDrift,
     legacyAuthObservedResult: legacyAuthObservedResult, privRoleChangeResult: privRoleChangeResult,

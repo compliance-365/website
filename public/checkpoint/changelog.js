@@ -24,7 +24,9 @@ window.CHECKPOINT_CHANGELOG = [
       'Threat intel: the app asks for the wider list of vendors and the newest 80 advisories. Older versions of Checkpoint keep getting the list they always had.',
       'Each new assessment now keeps the product name, so it can still be read after the advisory leaves the feed.',
       'Threat intel: saved assessments are no longer cut to the newest 300. None is ever dropped; they are kept across several rows, and if the space ever ran out the save would be refused with a message rather than lose one. Older versions of Checkpoint still read the first row.',
-    ]
+      'Cross-framework mapping is simpler. One table: your ISO 27001 controls down the side, each other framework you hold across the top, and the controls directly linked to each one. The ranked list, filter buttons and counts are gone. The page and its Dashboard card only appear when you hold two or more frameworks.',
+      'Links are now described as related, not the same. "Also satisfies" is now "Related controls" in the Statement of Applicability, its exports and the control panel, because a link tells you where to look and does not prove a control in another framework is met. Links that NIST lists for ISO 27001 carry a mark.',
+    ],
   },
   {
     version: '1.309.1',
