@@ -137,7 +137,11 @@ describe('drift protection — register-derived checks agree with lib.js', () =>
     [{ status: 'Completed', completed: PAST }],
     [{ status: 'Planned', completed: '' }],
     [{ status: 'Completed', completed: '2024-01-01' }],
-    [{ status: 'Completed', completed: '2024-01-01' }, { status: 'Completed', completed: PAST }]
+    [{ status: 'Completed', completed: '2024-01-01' }, { status: 'Completed', completed: PAST }],
+    [{ status: 'Completed', completed: PAST, summary: 'Held.' }],
+    [{ status: 'Completed', completed: PAST, summary: '   ', results: {} }],
+    [{ status: 'Completed', completed: PAST, results: { 'clause|4.1': { r: 'C' } } }],
+    [{ status: 'Completed', completed: PAST, results: { 'clause|4.1': { note: 'n' } } }, { status: 'Completed', completed: '2024-01-01', summary: 'Held.' }]
   ];
 
   test('independentReviewResult() matches lib.js across every audit fixture', () => {
@@ -535,7 +539,7 @@ describe('runRegisterChecks() — end to end against a fake SharePoint site', ()
     const { g, gAll } = graphWithLists({
       cal: [{ Category: 'Backup restore test', Status: 'Active', NextDue: FUTURE, LastCompleted: PAST }],
       ven: [{ Criticality: 'Critical', LastReviewed: PAST, NextReviewDue: FUTURE }],
-      aud: [{ Status: 'Completed', CompletedDate: PAST }],
+      aud: [{ Status: 'Completed', CompletedDate: PAST, Summary: 'Audit held.' }],
       inc: [{ Status: 'Closed', Severity: 'High', RootCause: 'Phishing', LessonsLearned: 'Rolled out phishing-resistant MFA' }]
     });
     const results = {}, notes = {};

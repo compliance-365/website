@@ -24,6 +24,18 @@ window.CHECKPOINT_CHANGELOG = [
     ]
   },
   {
+    version: '1.309.16',
+    date: '2026-12-25',
+    entries: [
+      'Internal audit: if the save that links a finding to its audit fails, trying again in the same window no longer raises a second copy of the finding. The finding already in Actions is linked instead. Nothing is guessed from other findings, so after a reload a new finding is raised and the message says to check the first.',
+      'Internal audit: choosing Complete now stops if the save fails. Before, the audit report was still filed as Clause 9.2 evidence and a closing summary was offered for an audit that was not recorded as complete.',
+      'Internal audit: an audit marked complete with no results and no summary no longer counts as proof an audit took place for Clause 9.2 and the independent review check. It shows as needing a result or summary. Audits that hold either are counted as before and nothing stored is changed.',
+      'Actions: completing a nonconformity now asks what was done, or for an evidence link or file. The note used to arrive pre-filled with \u201cConfiguration export captured\u201d, which was recorded even when nothing was captured.',
+      'Statement of Applicability: an approval cannot be dated in the future, and an approval entered more than a month after its date shows when it was entered. Earlier approvals have no entered date, so nothing is shown for them.',
+      'Documents: marking a document Approved from Document details now runs the same checks as the Approve button. A document Checkpoint made opens its normal approval; an uploaded one needs the second reviewer and own-work checks, and its approval date cannot be in the future.'
+    ]
+  },
+  {
     version: '1.309.15',
     date: '2026-12-25',
     entries: [

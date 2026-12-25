@@ -14166,6 +14166,22 @@ function showModal(opts) {
   /* Creates one internal audit finding in the Actions register, linked
      to the audit: the modal is pre-filled from `preset` ({ title, type,
      control }). Returns the action, or null when cancelled. */
+  /* The finding a failed save left unlinked, for one audit line in this
+     window only: set when the finding saved but the save that links it to
+     its audit did not. Nothing is guessed from titles, so a finding from an
+     earlier audit, a closed one or a second finding on the same clause is
+     never taken for it. After a reload nothing is remembered and a new
+     finding is raised (the message shown says to check the first). */
+  var _unlinkedFindings = {};
+  function auditOrphanFinding(a, key) {
+    var id = _unlinkedFindings[a.id + '|' + key];
+    if (!id) return null;
+    var act = (S.actions || []).find(function (x) { return x.id === id; });
+    if (!act || act.src !== 'Internal audit' || act.status === 'Done' || act.status === 'Cancelled') { delete _unlinkedFindings[a.id + '|' + key]; return null; }
+    var linked = false;
+    (S.audits || []).forEach(function (au) { Object.keys(au.results || {}).forEach(function (k) { var rr = au.results[k]; if (rr && rr.ref === id) linked = true; }); });
+    return linked ? null : act;
+  }
   async function createAuditFinding(a, preset) {
     preset = preset || {};
     var v = await showModal({
@@ -14213,6 +14229,7 @@ function showModal(opts) {
       toast('<b>' + act.id + '</b> (' + esc(v.type) + ') raised from ' + a.id);
     } catch (e) {
       warn(e); busy(false);
+      if (findingSaved && preset.key) _unlinkedFindings[a.id + '|' + preset.key] = act.id;
       if (findingSaved) toastError('<b>' + esc(act.id) + '</b> was raised in the Actions register, but a later save failed, so it may not be linked to the audit or risk. Do not raise it again: open ' + esc(act.id) + ' and check its links. <i>Sync issue: ' + esc((e && e.message) || e) + '</i>');
       return null;
     }
@@ -16088,10 +16105,10 @@ function showModal(opts) {
   function soaDocumentControlSection(fw) {
     var st = soaApprovalFor(fw);
     var status = !st.latest ? 'Draft. No version has been approved yet.' :
-      st.current ? 'Version ' + st.latest.version + ', approved by ' + st.latest.by + ' on ' + fmtDateY(st.latest.date) + '.' :
-      'Draft of version ' + st.nextVersion + '. Version ' + st.latest.version + ' was approved by ' + st.latest.by + ' on ' + fmtDateY(st.latest.date) + '; ' + st.diff.total + ' change' + (st.diff.total === 1 ? '' : 's') + ' since: ' + st.lines.join('; ') + '.';
+      st.current ? 'Version ' + st.latest.version + ', approved by ' + st.latest.by + ' on ' + fmtDateY(st.latest.date) + soaEnteredNote(st.latest) + '.' :
+      'Draft of version ' + st.nextVersion + '. Version ' + st.latest.version + ' was approved by ' + st.latest.by + ' on ' + fmtDateY(st.latest.date) + soaEnteredNote(st.latest) + '; ' + st.diff.total + ' change' + (st.diff.total === 1 ? '' : 's') + ' since: ' + st.lines.join('; ') + '.';
     var hist = st.history.length ? '<table class="rpt-table"><thead><tr><th>Version</th><th>Approved by</th><th>Date</th><th>What changed</th></tr></thead><tbody>' +
-      st.history.map(function (v) { return '<tr><td>' + v.version + '</td><td>' + esc(v.by) + '</td><td>' + esc(fmtDateY(v.date)) + '</td><td>' + esc((v.changes || []).join('; ')) + (v.note ? '<div class="rpt-just">' + esc(v.note) + '</div>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '';
+      st.history.map(function (v) { return '<tr><td>' + v.version + '</td><td>' + esc(v.by) + '</td><td>' + esc(fmtDateY(v.date)) + esc(soaEnteredNote(v)) + '</td><td>' + esc((v.changes || []).join('; ')) + (v.note ? '<div class="rpt-just">' + esc(v.note) + '</div>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '';
     return { heading: 'Approval status and changes', pageBreak: false, html: '<p class="rpt-plain"><b>Status:</b> ' + esc(status) + '</p>' + hist };
   }
 
@@ -16104,6 +16121,14 @@ function showModal(opts) {
       status: st.current ? 'Approved (version ' + st.latest.version + ')' : 'Draft of version ' + st.nextVersion + ' (version ' + st.latest.version + ' approved)',
       approver: st.latest.by
     };
+  }
+  /* When an approval was entered well after its date, say so. Approvals
+     recorded before 1.309.15 have no entered date, so nothing is shown. */
+  function soaEnteredNote(v) {
+    var ent = String((v && v.entered) || '').slice(0, 10), d = String((v && v.date) || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ent) || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return '';
+    var late = Math.round((Date.parse(ent) - Date.parse(d)) / 86400000);
+    return late > 30 ? ' (entered ' + fmtDateY(ent) + ', ' + (late >= 60 ? Math.round(late / 30) + ' months' : late + ' days') + ' later)' : '';
   }
   function soaApprovalFor(fw) {
     var L = window.CheckpointLib;
@@ -16121,16 +16146,16 @@ function showModal(opts) {
       head = '<b>Not yet approved</b> <span class="src">An auditor asks for the approved Statement of Applicability, with its version and approval date (Clause 6.1.3 d and 7.5).</span>';
     } else if (st.current) {
       cls = 'soa-appr-ok';
-      head = '<b>Version ' + st.latest.version + ' approved</b> <span class="src">by ' + esc(st.latest.by) + ' on ' + esc(fmtDateY(st.latest.date)) + '. No changes since.</span>';
+      head = '<b>Version ' + st.latest.version + ' approved</b> <span class="src">by ' + esc(st.latest.by) + ' on ' + esc(fmtDateY(st.latest.date)) + esc(soaEnteredNote(st.latest)) + '. No changes since.</span>';
     } else {
       cls = 'soa-appr-due';
-      head = '<b>Version ' + st.latest.version + ' approved, ' + st.diff.total + ' change' + (st.diff.total === 1 ? '' : 's') + ' since</b> <span class="src">by ' + esc(st.latest.by) + ' on ' + esc(fmtDateY(st.latest.date)) + '. Approve version ' + st.nextVersion + ' once the changes are settled.</span>';
+      head = '<b>Version ' + st.latest.version + ' approved, ' + st.diff.total + ' change' + (st.diff.total === 1 ? '' : 's') + ' since</b> <span class="src">by ' + esc(st.latest.by) + ' on ' + esc(fmtDateY(st.latest.date)) + esc(soaEnteredNote(st.latest)) + '. Approve version ' + st.nextVersion + ' once the changes are settled.</span>';
     }
     var h = '<details class="card soa-appr ' + cls + '"' + (!st.current ? ' open' : '') + '><summary>' + head + '</summary>';
     if (st.lines.length) h += '<ul class="ev-check-list soa-appr-changes">' + st.lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>';
     if (st.history.length) {
       h += '<table class="soa-appr-hist"><thead><tr><th>Version</th><th>Approved by</th><th>Date</th><th>What changed</th></tr></thead><tbody>' +
-        st.history.map(function (v) { return '<tr><td>' + v.version + '</td><td>' + esc(v.by) + '</td><td>' + esc(fmtDateY(v.date)) + '</td><td>' + esc((v.changes || []).join('; ')) + (v.note ? '<div class="src">' + esc(v.note) + '</div>' : '') + '</td></tr>'; }).join('') + '</tbody></table>';
+        st.history.map(function (v) { return '<tr><td>' + v.version + '</td><td>' + esc(v.by) + '</td><td>' + esc(fmtDateY(v.date)) + esc(soaEnteredNote(v)) + '</td><td>' + esc((v.changes || []).join('; ')) + (v.note ? '<div class="src">' + esc(v.note) + '</div>' : '') + '</td></tr>'; }).join('') + '</tbody></table>';
     }
     if (!READONLY && !st.current) h += '<div style="margin-top:8px"><button class="btn sm" data-action="App.approveSoa" data-id="' + esc(fw) + '">Approve version ' + st.nextVersion + '</button></div>';
     el.innerHTML = h + '</details>';
@@ -24427,12 +24452,19 @@ function showModal(opts) {
         title: 'Complete action',
         message: 'This is recorded as the final entry in ' + a.id + '\'s progress log — an auditor reading it should see exactly what was done.',
         fields: [
-          { id: 'ev', label: 'Evidence note for the audit trail', type: 'textarea', value: 'Configuration export captured to Evidence library', placeholder: 'e.g. CA policy export saved to Evidence/A.8.5' },
+          { id: 'ev', label: 'Evidence note for the audit trail', type: 'textarea', value: '', placeholder: 'e.g. CA policy export saved to Evidence/A.8.5' },
           { id: 'url', label: 'Evidence link (optional)', value: a.evidenceUrl || '', placeholder: 'https://…' },
           { id: 'file', label: 'Or upload the evidence file (up to 4 MB, saved to Documents › Evidence)', type: 'file' }
         ],
         confirmText: 'Complete',
-        validate: function (v) { return (!v.url || isSafeUrl(v.url)) ? null : 'Evidence link must start with http:// or https://'; }
+        /* A nonconformity needs something to show it was put right. The
+           note used to arrive pre-filled with "Configuration export
+           captured", which was recorded even when nothing was. */
+        validate: function (v) {
+          if (v.url && !isSafeUrl(v.url)) return 'Evidence link must start with http:// or https://';
+          if (window.CheckpointLib.capaStatus(a).isNc && !String(v.ev || '').trim() && !v.url && !v.file) return 'Say what was done, or add the evidence link or file. A nonconformity needs something to show it was put right.';
+          return null;
+        }
       });
       if (!vals) return;
       var r = risk(a.risk);
@@ -25625,12 +25657,16 @@ function showModal(opts) {
           { id: 'note', label: 'Note (optional)', type: 'textarea', placeholder: 'e.g. Approved at management review MR-004.' }
         ],
         confirmText: 'Approve version ' + st.nextVersion,
-        validate: function (x) { return x.by ? null : 'Enter who approved it.'; }
+        validate: function (x) {
+          if (!x.by) return 'Enter who approved it.';
+          if (x.date && x.date > window.CheckpointLib.todayStr()) return 'The approval date cannot be in the future. Enter the day it was approved.';
+          return null;
+        }
       });
       if (!v) return;
       busy(true);
       try {
-        var res = L.addSoaApproval((S.settings && S.settings.soaApprovals) || '[]', { fw: fw, by: v.by, date: v.date || window.CheckpointLib.todayStr(), note: v.note, snap: snap });
+        var res = L.addSoaApproval((S.settings && S.settings.soaApprovals) || '[]', { fw: fw, by: v.by, date: v.date || window.CheckpointLib.todayStr(), entered: window.CheckpointLib.todayStr(), note: v.note, snap: snap });
         var json = JSON.stringify(res.list);
         S.settings.soaApprovals = json;
         await Store.setSetting('soaApprovals', json);
@@ -29648,10 +29684,31 @@ function showModal(opts) {
         validate: function (v) {
           if (v.status === 'Approved' && !v.approvedBy) return 'An approved document needs an approver recorded — Clause 7.5.2 c).';
           if (v.status === 'Approved' && !v.version) return 'An approved document needs a version.';
+          if (v.status === 'Approved' && v.approvalDate && v.approvalDate > window.CheckpointLib.todayStr()) return 'The approval date cannot be in the future. Enter the day it was approved.';
           return null;
         }
       });
       if (!vals) return;
+      /* Marking a document Approved here used to skip every check normal
+         approval makes (1.309.15). A document Checkpoint generated is
+         approved the normal way: the other details are saved, the status
+         is left as it was, and the approval opens. An uploaded document
+         goes through the same second-reviewer and own-work checks. */
+      var becomingApproved = vals.status === 'Approved' && docStatusOf(d) !== 'Approved';
+      var routeToApproval = false, sodNote = '';
+      if (becomingApproved && generated) {
+        routeToApproval = true;
+        vals.status = docStatusOf(d) || 'Draft'; vals.approvedBy = d.approvedBy || ''; vals.approvalDate = d.approvalDate || '';
+      } else if (becomingApproved) {
+        var tplForGate = templateForDoc(d);
+        var needsRev = docReviewNeeded(d.name, tplForGate);
+        var standingRev = needsRev ? window.CheckpointLib.docSignoffReviewState(S.auditLog, d.name).current : null;
+        var revWhy = window.CheckpointLib.reviewGateReason({ needed: needsRev, review: standingRev, approver: vals.approvedBy });
+        if (revWhy) { await showModal({ title: 'Review needed first', message: revWhy + '\n\nYour approval settings (Settings \u2192 Approvals) ask for a second person to check this document before it is approved. Nothing was saved.', confirmText: 'Close', cancelText: 'Cancel' }); return; }
+        var sodF = segregationFinding('Document', d.name);
+        if (!(await segregationGate(sodF, 'this document'))) return;
+        sodNote = segregationNote(sodF);
+      }
       var before = [d.owner, d.version, docStatusOf(d), d.nextReview, d.approvedBy].join(' | ');
       var prevTpl = isOwnDoc(d) ? d.tplId : '';
       if ('replaces' in vals) {
@@ -29671,11 +29728,16 @@ function showModal(opts) {
       }
       var ownNote = isOwnDoc(d) && d.tplId ? await applyOwnDocument(d) : '';
       audit('Document details changed', 'Document', d.name, before,
-        [vals.owner, vals.version, vals.status, vals.nextReview, vals.approvedBy].join(' | '));
+        [vals.owner, vals.version, vals.status, vals.nextReview, vals.approvedBy].join(' | ') + (becomingApproved && !routeToApproval ? ' · approved from the document details, not from the approval step' : '') + sodNote);
       if (vals.status !== 'Superseded') await syncPolicyReviewCalendar(d.name, vals.nextReview, vals.owner);
       renderDocuments();
       renderDash();
       toast('Register updated for <b>' + esc(d.name) + '</b>.' + (ownNote ? ' ' + ownNote + '.' : ''));
+      if (routeToApproval) {
+        toast('Details saved. A document is approved from the Approve button so the checks run, so it is opening now.');
+        await App.approveTemplate((d.category || 'Policies & Procedures') + '|' + d.name);
+        return;
+      }
       if (vals.status === 'Approved' && before.split(' | ').slice(1, 3).join('|') !== [vals.version, 'Approved'].join('|')) await offerAcknowledgement(d);
     },
 
@@ -30857,12 +30919,21 @@ function showModal(opts) {
       });
       if (!vals) return;
       var prevStatus = a.status;
+      var prevAudit = { summary: a.summary, findingRefs: a.findingRefs, completed: a.completed };
       a.summary = vals.summary;
       a.findingRefs = vals.refs ? vals.refs.split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [];
       if (sum) sum.refs.forEach(function (r) { if (a.findingRefs.indexOf(r) === -1) a.findingRefs.push(r); });
       a.completed = window.CheckpointLib.todayStr();
       a.status = 'Completed';
-      try { await Store.updateAudit(a); } catch (e) { warn(e); }
+      try { await Store.updateAudit(a); } catch (e) {
+        /* Not saved, so not complete: nothing is filed as evidence and no
+           summary is offered for an audit SharePoint still holds as planned. */
+        warn(e);
+        a.status = prevStatus; a.summary = prevAudit.summary; a.findingRefs = prevAudit.findingRefs; a.completed = prevAudit.completed;
+        toastError('<b>' + esc(a.id) + ' was not marked complete.</b> The save failed, so no report was filed and nothing was sent. Choose Complete again when it saves.');
+        renderAudits(); renderNavCounts(); renderDash();
+        return;
+      }
       log('<b>' + a.id + '</b> internal audit completed.' + (a.findingRefs.length ? ' Findings: ' + esc(a.findingRefs.join(', ')) + '.' : ''));
       toast('<b>' + a.id + '</b> marked complete');
       audit('Internal audit completed', 'Audit', a.id, prevStatus, 'Completed: ' + a.summary);
@@ -32523,13 +32594,25 @@ function showModal(opts) {
       var ln = window.CheckpointLib.auditWorkpackLines(auditWorkpackFor(a)).find(function (x) { return x.key === key; });
       if (ln && ln.kind !== 'follow') r.ev = ln.evidenceUrl || '';
       if (!value) delete a.results[key];
+      /* A finding already raised for this line whose link to the audit did
+         not save is linked again, never raised a second time (1.309.15). */
+      if (value && value !== 'C' && !r.ref) {
+        var orphan = auditOrphanFinding(a, key);
+        if (orphan) {
+          delete _unlinkedFindings[a.id + '|' + key];
+          r.ref = orphan.id;
+          if ((a.findingRefs || []).indexOf(orphan.id) === -1) a.findingRefs = (a.findingRefs || []).concat([orphan.id]);
+          toast('<b>' + esc(orphan.id) + '</b> was already raised for this line, so it is linked again instead of raising a second one.');
+        }
+      }
       if (value && value !== 'C' && !r.ref) {
         var kind = key.split('|')[0], id = key.split('|').slice(1).join('|');
         var act = await createAuditFinding(a, {
           type: value === 'Major' ? 'Non-conformity (Major)' : value === 'Minor' ? 'Non-conformity (Minor)' : 'Observation',
           title: (kind === 'clause' ? 'Clause ' : kind === 'control' ? '' : 'Follow-up of ') + id + ': ' + window.CheckpointLib.shortFinding(r.note || '', 200),
           detail: String(r.note || '').length > 200 ? r.note : '',
-          control: kind === 'control' ? id : ''
+          control: kind === 'control' ? id : '',
+          key: key
         });
         if (act) r.ref = act.id;
         else { delete r.r; delete r.auto; }
