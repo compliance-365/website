@@ -6942,10 +6942,42 @@ function showModal(opts) {
     /* Store.appendAudit() does the S.auditLog.unshift() itself (both
        stores), same as every other addX()/appendX() in this app —
        don't duplicate it here or every entry gets logged twice. */
-    Store.appendAudit(entry).catch(function (e) {
+    return Store.appendAudit(entry).catch(function (e) {
       console.error(e);
       toastError('<b>Audit log entry not recorded:</b> ' + esc(e.message || e));
     });
+  }
+
+  /* 1.309.14: corrects five ISO 27001 to NIST CSF links that NIST does not
+     list (lib NIST_LINK_CORRECTIONS). Runs once the records have loaded, for
+     a person who can save. Touches a row only when its "Related controls"
+     text is exactly what Checkpoint shipped, and re-checks that against
+     SharePoint just before writing, so a person's own edit, or another
+     window's change, is never overwritten. Sends nothing but that one text:
+     no status, owner, note or evidence. Each change is written to the audit
+     log with the exact text before and after so it can be put back. A failed
+     save changes nothing on screen and logs nothing; it is tried again on the
+     next load. Rows it leaves alone are only reported in the console. */
+  async function healNistLinks() {
+    if (READONLY || !S || !S.controls || typeof Store.correctControlMap !== 'function') return 0;
+    /* Only for a tenant that holds NIST CSF. An ISO 27001-only tenant sees
+       nothing change (no write, no audit entry, same SoA export); the
+       correction is made on the first load after it adds NIST. */
+    if (!S.entitlements || !S.entitlements.nistcsf) return 0;
+    var plan = window.CheckpointLib.planNistLinkCorrections(S.controls);
+    if (plan.left.length) console.warn('Related controls not corrected (text differs from what Checkpoint shipped):', plan.left.map(function (l) { return l.fw + '|' + l.code; }).join(', '));
+    var done = 0;
+    for (var i = 0; i < plan.changes.length; i++) {
+      var ch = plan.changes[i];
+      try {
+        var res = await Store.correctControlMap(ch.c, ch.from, ch.to);
+        if (res !== 'changed') continue;
+        ch.c.map = ch.to;
+        await audit('Related controls corrected (NIST mapping)', 'Control', ch.fw + '|' + ch.code, ch.from, ch.to + ' (' + ch.link + '; Checkpoint corrected a link NIST does not list)');
+        done++;
+      } catch (e) { console.warn('Related controls not corrected for ' + ch.fw + '|' + ch.code + ':', e); }
+    }
+    return done;
   }
   /* A message written for the person (store.js userError(): say, a link
      longer than SharePoint takes) is shown as "Not saved" and is not
@@ -36329,6 +36361,7 @@ function showModal(opts) {
     /* In the background: the console is usable while SharePoint is read. */
     renderEvidenceFolderNote();
     renderSetupHealth();
+    if (Store.kind === 'sharepoint') healNistLinks().catch(function (e) { console.warn(e); });
     /* Setup health runs after the evidence-folder sync so its folder
        line reflects this session, not "not checked yet". */
     (Store.kind === 'sharepoint' ? syncEvidenceFolders() : Promise.resolve())

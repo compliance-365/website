@@ -53,7 +53,7 @@ window.FRAMEWORKS = {
       { code: 'A.5.24', t: 'Information security incident management planning & preparation', app: true, map: 'NIST RS.MA · ISO27701 A.3.11' },
       { code: 'A.5.25', t: 'Assessment and decision on information security events',          app: true, map: 'NIST DE.AE' },
       { code: 'A.5.26', t: 'Response to information security incidents',                      app: true, map: 'NIST RS.CO · DISP.34 · ISO27701 A.3.12' },
-      { code: 'A.5.27', t: 'Learning from information security incidents',                    app: true, map: 'NIST RC.CO' },
+      { code: 'A.5.27', t: 'Learning from information security incidents',                    app: true, map: 'NIST ID.IM' },
       { code: 'A.5.28', t: 'Collection of evidence',                                          app: true, map: '' },
       { code: 'A.5.29', t: 'Information security during disruption',                          app: true, map: 'NIST RC.RP' },
       { code: 'A.5.30', t: 'ICT readiness for business continuity',                           app: true, map: 'SOC2 A1.2 · NIST RC.RP' },
@@ -89,7 +89,7 @@ window.FRAMEWORKS = {
       { code: 'A.7.13', t: 'Equipment maintenance',                                           app: true, map: '' },
       { code: 'A.7.14', t: 'Secure disposal or re-use of equipment',                          app: true, map: 'ISO27701 A.3.21' },
       /* A.8 — Technological controls (34) */
-      { code: 'A.8.1',  t: 'User endpoint devices',                                           app: true, map: 'NIST PR.DS · ISO27701 A.3.22' },
+      { code: 'A.8.1',  t: 'User endpoint devices',                                           app: true, map: 'NIST PR.PS · ISO27701 A.3.22' },
       { code: 'A.8.2',  t: 'Privileged access rights',                                        app: true, map: 'SOC2 CC6.3 · E8.5 · NIST PR.AA' },
       { code: 'A.8.3',  t: 'Information access restriction',                                  app: true, map: 'SOC2 CC6.1' },
       { code: 'A.8.4',  t: 'Access to source code',                                            app: true, map: 'SOC2 CC8.1' },
@@ -473,7 +473,7 @@ window.DEMO_FRAMEWORK_SEEDS = {
     { fw: "dispirap", code: "DISP.34", t: "ICT security incident detection and reporting per the ISM", app: true, map: "ISO27001 A.5.24 · NIST RS.CO", domain: "ICT", membershipLevel: "L1", ismChapter: "Guidelines for Cyber Security Incidents", cat: "dispMembership" }
   ],
   nistcsf: [
-    { fw: "nistcsf", code: "GV.OC", t: "Organizational context", app: true, map: "ISO27001 A.5.1 · DISP.3" },
+    { fw: "nistcsf", code: "GV.OC", t: "Organizational context", app: true, map: "DISP.3" },
     { fw: "nistcsf", code: "GV.RR", t: "Roles, responsibilities and authorities", app: true, map: "ISO27001 A.5.2 · SOC2 CC1.3" },
     { fw: "nistcsf", code: "GV.OV", t: "Oversight", app: true, map: "SOC2 CC1.2" },
     { fw: "nistcsf", code: "ID.RA", t: "Risk assessment", app: true, map: "ISO27001 A.8.8 · E8.2" },
@@ -482,7 +482,7 @@ window.DEMO_FRAMEWORK_SEEDS = {
     { fw: "nistcsf", code: "DE.CM", t: "Continuous monitoring", app: true, map: "ISO27001 A.8.16 · E8.1" },
     { fw: "nistcsf", code: "RS.MA", t: "Incident management", app: true, map: "ISO27001 A.5.24 · SOC2 CC7.4" },
     { fw: "nistcsf", code: "RS.CO", t: "Incident response reporting & communication", app: true, map: "DISP.27" },
-    { fw: "nistcsf", code: "RC.CO", t: "Incident recovery communication", app: true, map: "ISO27001 A.5.30 · A.5.27" }
+    { fw: "nistcsf", code: "RC.CO", t: "Incident recovery communication", app: true, map: "" }
   ],
   rffr: [
     { fw: "rffr", code: "RFFR-D1", t: "Prior to offering employment, and on-going requirements to maintain employment, the individual's identity is proven", app: true, map: "ISO27001 A.6.1 · A.5.31", cat: "deeds" },
@@ -4713,6 +4713,22 @@ window.SpStore = (function () {
     },
     updateClause: async function (c) {
       await patchChanged('Clauses', c, clauseRowFields(c));
+    },
+    /* 1.309.14: writes ONLY the "Related controls" text (MapsTo) of one
+       control row, and only if SharePoint still holds exactly `from`. It
+       reads the row fresh first, so a window that has been open for hours,
+       or a person who has changed the text since, is never overwritten.
+       Returns 'changed', or 'moved' when the row no longer holds `from`.
+       No status, owner, note or evidence field is sent. */
+    correctControlMap: async function (c, from, to) {
+      return inRowQueue('Controls|' + c._sp, async function () {
+        var url = '/sites/' + siteId + '/lists/' + lists.Controls + '/items/' + c._sp;
+        var row = await Graph.g(url + '?$expand=fields', provisionOpts);
+        var cur = row && row.fields ? (row.fields.MapsTo || '') : null;
+        if (cur !== from) return 'moved';
+        await Graph.g(url + '/fields', { method: 'PATCH', body: { MapsTo: to }, scopes: CONFIG.scopesProvision });
+        return 'changed';
+      });
     },
     addScan: async function (sc) {
       sc._sp = await addItem('Scans', { Title: 'Scan ' + sc.date, ScanDate: sc.date, Score: sc.score, Detail: sc.detail || '' });
