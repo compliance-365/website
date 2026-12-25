@@ -14134,21 +14134,21 @@ function showModal(opts) {
   /* Creates one internal audit finding in the Actions register, linked
      to the audit: the modal is pre-filled from `preset` ({ title, type,
      control }). Returns the action, or null when cancelled. */
-  /* A finding raised from this audit line that no audit line points at:
-     what is left when the save linking it to its audit failed after the
-     finding itself saved. Found by the title the line gives it and its
-     source, so nothing new is stored. */
+  /* The finding a failed save left unlinked, for one audit line in this
+     window only: set when the finding saved but the save that links it to
+     its audit did not. Nothing is guessed from titles, so a finding from an
+     earlier audit, a closed one or a second finding on the same clause is
+     never taken for it. After a reload nothing is remembered and a new
+     finding is raised (the message shown says to check the first). */
+  var _unlinkedFindings = {};
   function auditOrphanFinding(a, key) {
-    var kind = key.split('|')[0], id = key.split('|').slice(1).join('|');
-    var prefix = (kind === 'clause' ? 'Clause ' : kind === 'control' ? '' : 'Follow-up of ') + id + ':';
-    var linked = {}, inAnyList = {};
-    (S.audits || []).forEach(function (au) {
-      Object.keys(au.results || {}).forEach(function (k) { var rr = au.results[k]; if (rr && rr.ref) linked[rr.ref] = 1; });
-      if (au.id !== a.id) (au.findingRefs || []).forEach(function (f) { inAnyList[f] = 1; });
-    });
-    return (S.actions || []).find(function (x) {
-      return x.src === 'Internal audit' && !linked[x.id] && !inAnyList[x.id] && String(x.title || '').indexOf(prefix) === 0;
-    }) || null;
+    var id = _unlinkedFindings[a.id + '|' + key];
+    if (!id) return null;
+    var act = (S.actions || []).find(function (x) { return x.id === id; });
+    if (!act || act.src !== 'Internal audit' || act.status === 'Done' || act.status === 'Cancelled') { delete _unlinkedFindings[a.id + '|' + key]; return null; }
+    var linked = false;
+    (S.audits || []).forEach(function (au) { Object.keys(au.results || {}).forEach(function (k) { var rr = au.results[k]; if (rr && rr.ref === id) linked = true; }); });
+    return linked ? null : act;
   }
   async function createAuditFinding(a, preset) {
     preset = preset || {};
@@ -14197,6 +14197,7 @@ function showModal(opts) {
       toast('<b>' + act.id + '</b> (' + esc(v.type) + ') raised from ' + a.id);
     } catch (e) {
       warn(e); busy(false);
+      if (findingSaved && preset.key) _unlinkedFindings[a.id + '|' + preset.key] = act.id;
       if (findingSaved) toastError('<b>' + esc(act.id) + '</b> was raised in the Actions register, but a later save failed, so it may not be linked to the audit or risk. Do not raise it again: open ' + esc(act.id) + ' and check its links. <i>Sync issue: ' + esc((e && e.message) || e) + '</i>');
       return null;
     }
@@ -32371,6 +32372,7 @@ function showModal(opts) {
       if (value && value !== 'C' && !r.ref) {
         var orphan = auditOrphanFinding(a, key);
         if (orphan) {
+          delete _unlinkedFindings[a.id + '|' + key];
           r.ref = orphan.id;
           if ((a.findingRefs || []).indexOf(orphan.id) === -1) a.findingRefs = (a.findingRefs || []).concat([orphan.id]);
           toast('<b>' + esc(orphan.id) + '</b> was already raised for this line, so it is linked again instead of raising a second one.');
@@ -32382,7 +32384,8 @@ function showModal(opts) {
           type: value === 'Major' ? 'Non-conformity (Major)' : value === 'Minor' ? 'Non-conformity (Minor)' : 'Observation',
           title: (kind === 'clause' ? 'Clause ' : kind === 'control' ? '' : 'Follow-up of ') + id + ': ' + window.CheckpointLib.shortFinding(r.note || '', 200),
           detail: String(r.note || '').length > 200 ? r.note : '',
-          control: kind === 'control' ? id : ''
+          control: kind === 'control' ? id : '',
+          key: key
         });
         if (act) r.ref = act.id;
         else { delete r.r; delete r.auto; }

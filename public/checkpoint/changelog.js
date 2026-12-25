@@ -15,7 +15,7 @@ window.CHECKPOINT_CHANGELOG = [
     version: '1.309.15',
     date: '2026-12-25',
     entries: [
-      'Internal audit: if the save that links a finding to its audit fails, trying again no longer raises a second copy of the finding. The finding already in Actions is linked instead.',
+      'Internal audit: if the save that links a finding to its audit fails, trying again in the same window no longer raises a second copy of the finding. The finding already in Actions is linked instead. Nothing is guessed from other findings, so after a reload a new finding is raised and the message says to check the first.',
       'Internal audit: choosing Complete now stops if the save fails. Before, the audit report was still filed as Clause 9.2 evidence and a closing summary was offered for an audit that was not recorded as complete.',
       'Internal audit: an audit marked complete with no results and no summary no longer counts as proof an audit took place for Clause 9.2 and the independent review check. It shows as needing a result or summary. Audits that hold either are counted as before and nothing stored is changed.',
       'Actions: completing a nonconformity now asks what was done, or for an evidence link or file. The note used to arrive pre-filled with \u201cConfiguration export captured\u201d, which was recorded even when nothing was captured.',

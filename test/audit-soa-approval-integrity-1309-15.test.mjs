@@ -73,18 +73,50 @@ describe('internal audit records', { skip: skipReason || false }, () => {
     assert.equal(res['clause|4.1'].ref, found[0].RefId, 'the audit line points at the one finding');
     await robot.close();
   });
-  test('a finding already linked to a line is left alone, and a different line still raises its own', async () => {
+  test('a finding already linked to a line is left alone, a different line raises its own, and choosing the line again raises a new one', async () => {
     const { robot, a } = await tenant();
     const before = robot.items('Actions').length;
     await raise(a, 'AUD-001#clause|4.1', 'Minor');
     await raise(a, 'AUD-001#clause|5.1', 'Major');
     assert.equal(robot.items('Actions').length, before + 2);
-    const first = robot.items('Actions').filter((f) => /^Clause 4\.1:/.test(f.Title));
-    assert.equal(first.length, 1);
-    /* Clearing and choosing again finds the same finding. */
+    assert.equal(robot.items('Actions').filter((f) => /^Clause 4\.1:/.test(f.Title)).length, 1);
+    /* Nothing failed, so nothing is taken for an unlinked finding. */
     await a.evaluate(() => window.App.setAuditResult('AUD-001#clause|4.1', ''));
     await raise(a, 'AUD-001#clause|4.1', 'Minor');
-    assert.equal(robot.items('Actions').length, before + 2, 'the same finding, not a third');
+    assert.equal(robot.items('Actions').length, before + 3, 'a new finding, never the old one taken back');
+    await robot.close();
+  });
+  test('findings that did not come from the failed save are never taken for it: earlier audit, closed, or a second on the same clause', async () => {
+    const { robot, a, fault } = await tenant();
+    /* Look-alikes already in the register: an unlinked one from an earlier audit, a closed one, and a second finding on the clause. */
+    robot.T.lists && 0;
+    await a.evaluate(async () => {
+      const base = { risk: '', control: '', pr: 'High', owner: 'x', due: '2027-01-31', src: 'Internal audit' };
+      await window.SpStore.addAction(Object.assign({ id: 'ACT-801', title: 'Clause 4.1: scope not defined', type: 'Non-conformity (Minor)', status: 'Open' }, base));
+      await window.SpStore.addAction(Object.assign({ id: 'ACT-802', title: 'Clause 4.1: context not reviewed', type: 'Non-conformity (Minor)', status: 'Done' }, base));
+      await window.SpStore.addAction(Object.assign({ id: 'ACT-803', title: 'Clause 4.1: interested parties missing', type: 'Observation', status: 'Open' }, base));
+    });
+    await a.reload({ waitUntil: 'networkidle' }); await pause(2500);
+    const before = robot.items('Actions').length;
+    await fault(1);
+    await raise(a, 'AUD-001#clause|4.1', 'Minor');
+    await fault(0);
+    await raise(a, 'AUD-001#clause|4.1', 'Minor');
+    const res = JSON.parse(auditRow(robot, 'AUD-001').Results)['clause|4.1'];
+    assert.equal(robot.items('Actions').length, before + 1, 'one new finding in total, from the failed save');
+    assert.ok(!['ACT-801', 'ACT-802', 'ACT-803'].includes(res.ref), 'the line is not linked to a look-alike');
+    for (const id of ['ACT-801', 'ACT-802', 'ACT-803']) assert.ok(robot.items('Actions').some((f) => f.RefId === id), id + ' untouched');
+    await robot.close();
+  });
+  test('after a reload nothing is guessed: the line raises a new finding and the first is left as it is', async () => {
+    const { robot, a, fault } = await tenant();
+    const before = robot.items('Actions').length;
+    await fault(1);
+    await raise(a, 'AUD-001#clause|4.1', 'Minor');
+    await fault(0);
+    await a.reload({ waitUntil: 'networkidle' }); await pause(2500);
+    await raise(a, 'AUD-001#clause|4.1', 'Minor');
+    assert.equal(robot.items('Actions').length, before + 2, 'two findings: unsure means a new one');
     await robot.close();
   });
   test('a failed Complete saves nothing, files no report and offers no summary; the next try completes it', async () => {
