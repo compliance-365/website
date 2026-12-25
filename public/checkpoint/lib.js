@@ -2653,7 +2653,7 @@
       });
     }
     if (show.subprocessors) {
-      out.subprocessors = (i.vendors || []).filter(function (v) { return v && v.publicListed; }).map(function (v) {
+      out.subprocessors = activeSuppliers(i.vendors).filter(function (v) { return v && v.publicListed; }).map(function (v) {
         return { name: v.name || '', service: v.service || '', data: (v.dataCategories || []).filter(function (c) { return c && !/^public/i.test(c); }).join(', ') };
       });
     }
@@ -3567,7 +3567,7 @@
      review of the office stationery account, and a check that treats
      them identically trains people to ignore it. */
   function supplierCheckResult(vendors, today) {
-    var list = (vendors || []).filter(function (v) { return v; });
+    var list = (vendors || []).filter(function (v) { return v && !supplierEnded(v); });
     if (!list.length) {
       return { result: 'manual', note: 'No suppliers recorded in Checkpoint\'s supplier register — add them, or keep supplier assurance evidence in whatever system you use.' };
     }
@@ -3914,7 +3914,7 @@
   var INCIDENT_EDIT_FIELDS = [
     ['title', 'Title'], ['category', 'Category'], ['severity', 'Severity'], ['occurred', 'Date occurred'], ['description', 'Description'],
     ['status', 'Status'], ['affectedSystems', 'Affected systems / data'], ['containmentActions', 'Containment actions'], ['rootCause', 'Root cause'],
-    ['lessonsLearned', 'Lessons learned'], ['actionRefs', 'Linked actions'], ['evidenceUrl', 'Evidence URL'], ['isPrivacyBreach', 'Possible privacy breach']
+    ['lessonsLearned', 'Lessons learned'], ['actionRefs', 'Linked actions'], ['evidenceUrl', 'Evidence URL'], ['isPrivacyBreach', 'Possible privacy breach'], ['supplierRef', 'Supplier involved']
   ];
   function incidentFieldText(key, v) {
     if (key === 'actionRefs') return (v || []).join(', ');
@@ -10427,7 +10427,7 @@
     var soon = addDaysIso(today, 60);
     var q = d.calendar || [];
     var access = q.filter(function (c) { var r = rhythmDefFor(c); return r && r.key === 'access-review'; }).map(function (c) { return c.lastCompleted || ''; }).sort().pop() || '';
-    var vend = d.vendors || [];
+    var vend = activeSuppliers(d.vendors);
     var obj = (d.objectives || []).filter(function (o) { return o && o.status !== 'Achieved' && o.status !== 'Closed'; });
     return {
       today: today, since: since, periodic: (d.periodic || []).slice(0, 4), threat: d.threat || null,
@@ -10448,7 +10448,7 @@
         certsExpiring: vend.filter(function (v) { return v.certExpiryDate && v.certExpiryDate >= today && v.certExpiryDate <= soon; }).map(function (v) { return v.name; }).slice(0, 6),
         supplierGaps: supplierGapStatus(vend, acts).filter(function (g) { return !g.treated; }).slice(0, 6).map(function (g) { return { id: g.id, name: g.name, count: g.gaps.length }; }),
         trainingGaps: (d.trainingGaps || []).slice(0, 3) },
-      quarterly: { accessReview: access, suppliersDue: vend.filter(function (v) { return vendorNextReview(v, today) <= addDaysIso(today, 30); }).length,
+      quarterly: { accessReview: access, suppliersDue: vend.filter(function (v) { return vendorNextReview(v, today, d.supplierMonths) <= addDaysIso(today, 30); }).length,
         objectives: { open: obj.length, atRisk: obj.filter(function (o) { return /risk|behind|off/i.test(o.status || ''); }).length },
         attestPct: typeof d.attestPct === 'number' ? d.attestPct : null }
     };
@@ -12273,7 +12273,7 @@
   ];
   function supplierAssurance(vendors, today) {
     var plural = function (n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); };
-    var items = (vendors || []).filter(Boolean).map(function (v) {
+    var items = activeSuppliers(vendors).map(function (v) {
       var rank = SUPPLIER_CRIT_RANK[v.criticality] || 2;
       var major = rank >= 3, low = rank === 1;
       var c = {};
@@ -12325,7 +12325,7 @@
      (90 days ago or earlier) to 1 (a year ahead). */
   function supplierTimeline(vendors, today) {
     var out = [];
-    (vendors || []).forEach(function (v) {
+    activeSuppliers(vendors).forEach(function (v) {
       if (!v) return;
       [['review', v.nextReviewDue, 'Review due'], ['cert', v.certExpiryDate, 'Certificate expires']].forEach(function (k) {
         if (!k[1]) return;
@@ -12516,7 +12516,7 @@
       add('unlinked', live.filter(function (a) { return !a.risk && !a.control; }), '1 action not linked to a risk or control', 'actions not linked to a risk or control');
       add('unknownOwner', live.filter(unknownOwner), '1 owner to link to Microsoft 365', 'owners to link to Microsoft 365');
     } else if (kind === 'vendors') {
-      live = (rows || []).filter(Boolean);
+      live = activeSuppliers(rows);
       add('noOwner', live.filter(noOwner), '1 supplier without an owner', 'suppliers without an owner');
       add('noReview', live.filter(function (v) { return !v.nextReviewDue; }), '1 supplier without a review date', 'suppliers without a review date');
       add('certExpired', live.filter(function (v) { return v.certExpiryDate && v.certExpiryDate < today; }), '1 supplier whose certification has expired', 'suppliers whose certification has expired');
@@ -12553,13 +12553,103 @@
     if (t.prod || n === 2) return 'High';
     return n === 1 ? 'Medium' : 'Low';
   }
-  var VENDOR_REVIEW_MONTHS = { Critical: 12, High: 12, Medium: 24, Low: 36 };
+
+  /* ===== Ending a supplier relationship (1.308.3) =====
+     A supplier whose contract has ended stays in the register for
+     good, with its history, because the audit trail and the record of
+     what data they held must outlive the contract. "Ended" is a flag
+     on the record, never a delete. An ended supplier drops out of the
+     risk map, the review and certificate checks, the public
+     sub-processor list and the monitor's reminders (so nobody is
+     emailed about a supplier the organisation no longer uses). */
+  var SUPPLIER_ACCESS_OPTIONS = ['Yes — access removed', 'No — still has access', 'Not applicable — never had access'];
+  var SUPPLIER_DATA_OPTIONS = ['Returned', 'Deleted — confirmed in writing', 'Still held — follow up', 'Not applicable — held no data'];
+  var SUPPLIER_END_MIN_REASON = 10;
+  function supplierExit(raw) {
+    var o = raw;
+    if (typeof raw === 'string') { try { o = raw ? JSON.parse(raw) : {}; } catch (e) { o = {}; } }
+    if (!o || typeof o !== 'object' || Array.isArray(o)) o = {};
+    var str = function (x) { return typeof x === 'string' ? x : ''; };
+    return { ended: o.ended === true, endedDate: str(o.endedDate), access: str(o.access), data: str(o.data), evidenceUrl: str(o.evidenceUrl),
+      reason: str(o.reason), endedBy: str(o.endedBy), plan: str(o.plan) };
+  }
+  /* '' when nothing is set, so an old row with no exit information
+     never reads as changed and is never rewritten on open. */
+  function supplierExitJson(exit) {
+    var e = supplierExit(exit), out = {};
+    Object.keys(e).forEach(function (k) { if (e[k] !== '' && e[k] !== false) out[k] = e[k]; });
+    return Object.keys(out).length ? JSON.stringify(out) : '';
+  }
+  function supplierEnded(v) {
+    return !!(v && ((v.exit && v.exit.ended === true) || v.status === 'Retired' || v.status === 'Offboarded'));
+  }
+  function activeSuppliers(list) { return (list || []).filter(function (v) { return v && !supplierEnded(v); }); }
+  /* What still has to happen after the end date. Returned as plain
+     sentences so the register and the drawer can show them. */
+  function supplierExitOpenItems(v) {
+    var e = supplierExit(v && v.exit), out = [];
+    if (!e.ended) return out;
+    if (/^No/.test(e.access)) out.push('Their access has not been removed yet');
+    if (/^Still held/.test(e.data)) out.push('They still hold our data');
+    return out;
+  }
+  function supplierEndPlan(v, input, who, today) {
+    var errors = [];
+    var d = String((input && input.endedDate) || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d))) errors.push('Give the date the relationship ended (YYYY-MM-DD).');
+    else if (d > addDaysIso(today, 366)) errors.push('The end date is more than a year away. Record it when it happens.');
+    if (SUPPLIER_ACCESS_OPTIONS.indexOf(input && input.access) === -1) errors.push('Say whether their access was removed.');
+    if (SUPPLIER_DATA_OPTIONS.indexOf(input && input.data) === -1) errors.push('Say what happened to our data.');
+    var reason = String((input && input.reason) || '').trim();
+    if (reason.length < SUPPLIER_END_MIN_REASON) errors.push('Give a reason of at least ' + SUPPLIER_END_MIN_REASON + ' characters.');
+    var url = String((input && input.evidenceUrl) || '').trim();
+    if (url && !/^https:\/\//i.test(url)) errors.push('The evidence link must start with https://');
+    if (url.length > 500) errors.push('The evidence link is too long.');
+    if (reason.length > 1000) errors.push('Keep the reason under 1,000 characters.');
+    if (errors.length) return { ok: false, errors: errors };
+    var prev = supplierExit(v && v.exit);
+    return { ok: true, errors: [], exit: { ended: true, endedDate: d, access: input.access, data: input.data, evidenceUrl: url, reason: reason, endedBy: who || '', plan: prev.plan } };
+  }
+  /* Reopening keeps what was recorded about the ending in the audit
+     log; the exit plan stays on the record. */
+  function supplierReopenExit(v) {
+    var e = supplierExit(v && v.exit);
+    return { ended: false, endedDate: '', access: '', data: '', evidenceUrl: '', reason: '', endedBy: '', plan: e.plan };
+  }
+  /* ISO 27001 A.5.23 (cloud services): an exit plan for the Critical
+     and High suppliers that run a cloud or hosted service for us.
+     Reported beside the map, not inside it, so the map's scores are
+     unchanged. */
+  function supplierIsCloud(v) {
+    if (!v) return false;
+    if ((v.apps || []).length) return true;
+    return /cloud|saas|hosted|hosting|platform|azure|aws|microsoft 365|office 365|google|subscription|software as a service/i.test(String(v.service || '') + ' ' + String(v.name || ''));
+  }
+  function supplierExitPlanGaps(vendors) {
+    return activeSuppliers(vendors).filter(function (v) {
+      return (v.criticality === 'Critical' || v.criticality === 'High') && supplierIsCloud(v) && !supplierExit(v.exit).plan.trim();
+    }).map(function (v) { return { id: v.id, name: v.name || v.id, criticality: v.criticality }; });
+  }
+  var SUPPLIER_REVIEW_DEFAULT = { Critical: 12, High: 12, Medium: 24, Low: 36 };
+  /* Review intervals come from settings supplierReviewMonthsCritical,
+     ...High, ...Medium and ...Low. A blank, non-numeric or out of range
+     value (1 to 60 months) falls back to the default. */
+  function supplierReviewMonths(settings) {
+    var out = {}, st = settings || {};
+    Object.keys(SUPPLIER_REVIEW_DEFAULT).forEach(function (k) {
+      var raw = st['supplierReviewMonths' + k];
+      var n = (raw === '' || raw == null) ? NaN : Number(raw);
+      out[k] = (!isNaN(n) && n >= 1 && n <= 60 && Math.floor(n) === n) ? n : SUPPLIER_REVIEW_DEFAULT[k];
+    });
+    return out;
+  }
+  var VENDOR_REVIEW_MONTHS = SUPPLIER_REVIEW_DEFAULT;
   /* When a vendor is next due for review: its cadence from the last
      review (or today), brought forward to the certification or report
      expiry when that comes first, since an expired report is the moment
      the assurance runs out. */
-  function vendorNextReview(v, today) {
-    var months = VENDOR_REVIEW_MONTHS[(v && v.criticality) || 'Medium'] || 24;
+  function vendorNextReview(v, today, monthsMap) {
+    var months = (monthsMap || VENDOR_REVIEW_MONTHS)[(v && v.criticality) || 'Medium'] || 24;
     var from = (v && v.lastReviewed) || today;
     var due = addMonthsIso(String(from).slice(0, 10), months);
     if (v && v.certExpiryDate && v.certExpiryDate < due) due = v.certExpiryDate;
@@ -14451,7 +14541,7 @@
     var q = [];
     var stale = function (x) { return !x.lastReviewed || String(x.lastReviewed).slice(0, 10) < limit; };
     (d.assets || []).forEach(function (a) { if (a && a.status !== 'Retired' && a.status !== ASSET_NOT_IN_SCOPE && stale(a)) q.push({ kind: 'asset', id: a.id, title: a.name, owner: a.owner || '', lastReviewed: a.lastReviewed || '' }); });
-    (d.vendors || []).forEach(function (v) { if (v && v.status !== 'Retired' && v.status !== 'Offboarded' && (!v.lastReviewed || vendorNextReview(v, today) <= today)) q.push({ kind: 'vendor', id: v.id, title: v.name, owner: v.owner || '', lastReviewed: v.lastReviewed || '' }); });
+    (d.vendors || []).forEach(function (v) { if (v && !supplierEnded(v) && (!v.lastReviewed || vendorNextReview(v, today, d.supplierMonths) <= today)) q.push({ kind: 'vendor', id: v.id, title: v.name, owner: v.owner || '', lastReviewed: v.lastReviewed || '' }); });
     (d.legal || []).forEach(function (r) { if (r && r.applies !== 'No' && stale(r)) q.push({ kind: 'legal', id: r.id, title: r.title, owner: r.owner || '', lastReviewed: r.lastReviewed || '' }); });
     (d.risks || []).forEach(function (r) { if (r && r.status !== 'Closed' && stale(r)) q.push({ kind: 'risk', id: r.id, title: r.title, owner: r.owner || '', lastReviewed: r.lastReviewed || '' }); });
     q.sort(function (a, b) { return a.lastReviewed === b.lastReviewed ? 0 : (a.lastReviewed < b.lastReviewed ? -1 : 1); });
@@ -17003,7 +17093,7 @@
     var txt = function (k) { return String(p[k] || '').trim(); };
     var services = txt('orgServices').split(/\n|;|,(?![^(]*\))/).map(function (x) { return x.trim(); }).filter(Boolean);
     var software = /software|saas|platform|app|product/i.test(txt('orgServices') + ' ' + txt('orgScopeStatement'));
-    var critical = (d.vendors || []).filter(function (v) { return v && (v.criticality === 'Critical' || v.criticality === 'High'); });
+    var critical = activeSuppliers(d.vendors).filter(function (v) { return v && (v.criticality === 'Critical' || v.criticality === 'High'); });
     var within = function (dt, days) { return dt && today && daysBetweenDateStr(String(dt).slice(0, 10), today) <= days; };
     var certified = function (v) { return /27001|soc ?2|iso|csa star|irap/i.test(v.certifications || ''); };
     var reviewed = function (v) { return within(v.lastReviewed, 365); };
@@ -17039,7 +17129,7 @@
         ['No in-house system / application development', 'Some in-house or outsourced development for some important business purposes', 'Extensive in-house or outsourced development for important business purposes'],
         !p.orgDevelops || p.orgDevelops === 'no' ? 'No software development' : software ? 'Software is the product: development is core to the business' : 'Some development supports the business'),
       (function () {
-        if (!(d.vendors || []).length) return f('Outsourcing and third parties', 3,
+        if (!activeSuppliers(d.vendors).length) return f('Outsourcing and third parties', 3,
           ['Well-defined, managed and monitored outsourcing; outsourcers have a certified ISMS', 'Several partly managed outsourcing arrangements', 'High dependency, unknown extent, or unmanaged outsourcing'],
           'No suppliers recorded in the supplier register yet: record them before applying, or this reads as unknown');
         var bad = critical.filter(function (v) { return !(reviewed(v) && certified(v)); });
@@ -17053,7 +17143,7 @@
         'Recovery relies on the cloud providers’ redundancy and backups; no DR sites of its own')
     ];
 
-    var vendorsLine = (d.vendors || []).map(function (v) { return v.name + (v.service ? ' (' + v.service + ')' : '') + (v.certifications ? ', ' + v.certifications : ''); }).join('; ');
+    var vendorsLine = activeSuppliers(d.vendors).map(function (v) { return v.name + (v.service ? ' (' + v.service + ')' : '') + (v.certifications ? ', ' + v.certifications : ''); }).join('; ');
     var completedAudit = (d.audits || []).some(function (a) { return a.status === 'Completed' && within(a.completed, 365); });
     var review = (d.reviews || []).some(function (r) { return r.decisions && within(r.date, 365); });
     var answers = [
@@ -18657,7 +18747,7 @@
         else if (done.length) tests.push({ sev: 'pass', text: done.length + ' training completion' + (done.length === 1 ? '' : 's') + ' recorded, none overdue.', source: 'Training' });
       }
       if (/^A\.5\.(19|20|21|22)$/.test(c.id)) {
-        var lapsed = (e.vendors || []).filter(function (v) { return v && v.nextReviewDue && v.nextReviewDue < today; });
+        var lapsed = activeSuppliers(e.vendors).filter(function (v) { return v && v.nextReviewDue && v.nextReviewDue < today; });
         var key = lapsed.filter(function (v) { return /critical|high/i.test(v.criticality || ''); });
         if (key.length) tests.push({ sev: 'Minor', text: key.length + ' high or critical supplier' + (key.length === 1 ? ' is' : 's are') + ' overdue for review (' + key.slice(0, 5).map(function (v) { return v.name || v.id; }).join(', ') + ').', source: 'Suppliers' });
         else if (lapsed.length) tests.push({ sev: 'OFI', text: lapsed.length + ' supplier' + (lapsed.length === 1 ? ' is' : 's are') + ' overdue for review.', source: 'Suppliers' });
@@ -19114,7 +19204,7 @@
     if (lateAck.length) add({ id: 'ack-overdue', kind: 'people', sev: 'OFI', ref: 'A.5.10', refs: ['A.5.10', '7.3'],
       title: lateAck.length + ' policy acknowledgement' + (lateAck.length === 1 ? ' is' : 's are') + ' outstanding after 30 days',
       detail: 'Staff must be aware of the policies that apply to them (7.3).', fix: { action: 'App.go', id: 'attestations', label: 'Open acknowledgements' } });
-    var lateSup = (d.vendors || []).filter(function (v) { return v && v.nextReviewDue && v.nextReviewDue < today && /critical|high/i.test(v.criticality || ''); }).map(function (v) { return v.name || v.id; });
+    var lateSup = activeSuppliers(d.vendors).filter(function (v) { return v && v.nextReviewDue && v.nextReviewDue < today && /critical|high/i.test(v.criticality || ''); }).map(function (v) { return v.name || v.id; });
     if (lateSup.length) add({ id: 'supplier-overdue', kind: 'suppliers', sev: 'Minor', ref: 'A.5.22', refs: ['A.5.19', 'A.5.22'],
       title: lateSup.length + ' high or critical supplier' + (lateSup.length === 1 ? ' is' : 's are') + ' overdue for review',
       detail: listSome(lateSup, 4) + '.', fix: { action: 'App.go', id: 'vendors', label: 'Open suppliers' } });
@@ -21095,7 +21185,7 @@
     suggestedExclusions: suggestedExclusions, suggestedJustification: suggestedJustification, exclusionConflicts: exclusionConflicts, exclusionsStatement: exclusionsStatement,
     ASSET_RETIRE_REASONS: ASSET_RETIRE_REASONS, ASSET_DISPOSAL_METHODS: ASSET_DISPOSAL_METHODS,
     retirementGaps: retirementGaps, retiredAssets: retiredAssets, parseRetirement: parseRetirement,
-    departedOwners: departedOwners, registerReviewQueue: registerReviewQueue, recordHistory: recordHistory, evidenceTargets: evidenceTargets, evidenceCheckIssues: evidenceCheckIssues, isSharePointUrl: isSharePointUrl, seededPick: seededPick, mockAudit: mockAudit, riskTreatmentProgress: riskTreatmentProgress, riskHeatPair: riskHeatPair, riskJourney: riskJourney, cellSpread: cellSpread, controlMap: controlMap, certRoad: certRoad, incidentInsights: incidentInsights, aiSystemInsights: aiSystemInsights, AI_CHECKS: AI_CHECKS, INCIDENT_CHECKS: INCIDENT_CHECKS, supplierAssurance: supplierAssurance, supplierTimeline: supplierTimeline, SUPPLIER_CHECKS: SUPPLIER_CHECKS, frameworkPortfolio: frameworkPortfolio, evidenceFreshness: evidenceFreshness, FRESH_BANDS: FRESH_BANDS, actionsAtAGlance: actionsAtAGlance, riskTarget: riskTarget, riskRerateProposal: riskRerateProposal, actionOwnerLoad: actionOwnerLoad, riskNeedsReassessment: riskNeedsReassessment, registerTidy: registerTidy, vendorHandlesPersonalData: vendorHandlesPersonalData, vendorCriticalityFromTier: vendorCriticalityFromTier, VENDOR_REVIEW_MONTHS: VENDOR_REVIEW_MONTHS, vendorNextReview: vendorNextReview, normaliseVendorName: normaliseVendorName, vendorCandidates: vendorCandidates, matchOwners: matchOwners, fuzzyOwnerMatch: fuzzyOwnerMatch, BUSINESS_RISKS: BUSINESS_RISKS, BUSINESS_RISK_OF: BUSINESS_RISK_OF, businessRiskKeyFor: businessRiskKeyFor, businessRiskDef: businessRiskDef, isBusinessRisk: isBusinessRisk, riskFindings: riskFindings, groupProposals: groupProposals, groupExistingRisks: groupExistingRisks, registerSizeAfterGrouping: registerSizeAfterGrouping, checkHeadline: checkHeadline, scanFixFirst: scanFixFirst,
+    departedOwners: departedOwners, registerReviewQueue: registerReviewQueue, supplierExit: supplierExit, supplierExitJson: supplierExitJson, supplierEnded: supplierEnded, activeSuppliers: activeSuppliers, supplierExitOpenItems: supplierExitOpenItems, supplierEndPlan: supplierEndPlan, supplierReopenExit: supplierReopenExit, supplierExitPlanGaps: supplierExitPlanGaps, supplierIsCloud: supplierIsCloud, supplierReviewMonths: supplierReviewMonths, SUPPLIER_ACCESS_OPTIONS: SUPPLIER_ACCESS_OPTIONS, SUPPLIER_END_MIN_REASON: SUPPLIER_END_MIN_REASON, SUPPLIER_DATA_OPTIONS: SUPPLIER_DATA_OPTIONS, recordHistory: recordHistory, evidenceTargets: evidenceTargets, evidenceCheckIssues: evidenceCheckIssues, isSharePointUrl: isSharePointUrl, seededPick: seededPick, mockAudit: mockAudit, riskTreatmentProgress: riskTreatmentProgress, riskHeatPair: riskHeatPair, riskJourney: riskJourney, cellSpread: cellSpread, controlMap: controlMap, certRoad: certRoad, supplierAssurance: supplierAssurance, supplierTimeline: supplierTimeline, SUPPLIER_CHECKS: SUPPLIER_CHECKS, frameworkPortfolio: frameworkPortfolio, evidenceFreshness: evidenceFreshness, FRESH_BANDS: FRESH_BANDS, actionsAtAGlance: actionsAtAGlance, riskTarget: riskTarget, riskRerateProposal: riskRerateProposal, actionOwnerLoad: actionOwnerLoad, riskNeedsReassessment: riskNeedsReassessment, registerTidy: registerTidy, vendorHandlesPersonalData: vendorHandlesPersonalData, vendorCriticalityFromTier: vendorCriticalityFromTier, VENDOR_REVIEW_MONTHS: VENDOR_REVIEW_MONTHS, vendorNextReview: vendorNextReview, normaliseVendorName: normaliseVendorName, vendorCandidates: vendorCandidates, matchOwners: matchOwners, fuzzyOwnerMatch: fuzzyOwnerMatch, BUSINESS_RISKS: BUSINESS_RISKS, BUSINESS_RISK_OF: BUSINESS_RISK_OF, businessRiskKeyFor: businessRiskKeyFor, businessRiskDef: businessRiskDef, isBusinessRisk: isBusinessRisk, riskFindings: riskFindings, groupProposals: groupProposals, groupExistingRisks: groupExistingRisks, registerSizeAfterGrouping: registerSizeAfterGrouping, checkHeadline: checkHeadline, scanFixFirst: scanFixFirst, AI_CHECKS: AI_CHECKS, INCIDENT_CHECKS: INCIDENT_CHECKS, aiSystemInsights: aiSystemInsights, incidentInsights: incidentInsights,
     isRetryableGraphStatus: isRetryableGraphStatus, graphRetryDelayMs: graphRetryDelayMs,
     parseReviewInputs: parseReviewInputs, serializeReviewInputs: serializeReviewInputs,
     isDevBypassActive: isDevBypassActive,

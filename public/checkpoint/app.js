@@ -1055,7 +1055,7 @@ function showModal(opts) {
     'approve', 'dismiss', 'complete', 'addActionUpdate', 'addManualAction', 'setActionEvidence',
     'editAction', 'reopenAction', 'deleteAction', 'recordCapa', 'editRisk', 'acceptRisk', 'addTreatmentAction', 'approveSoa',
     'closeRisk', 'reopenRisk', 'deleteRisk', 'addOpportunity', 'editOpportunity', 'reviewOpportunity', 'deleteOpportunity', 'editRiskFinancials', 'setFinancialScale', 'markRiskReviewed', 'recordAssessedResidual', 'confirmTargetResidual',
-    'saveVendor', 'sendVendorQuestionnaire', 'recordVendorQuestionnaire', 'requestVendorQuestionnaireLink', 'markVendorReviewed', 'toggleVendorPublicListed',
+    'saveVendor', 'endVendor', 'reopenVendor', 'editVendorExitPlan', 'sendVendorQuestionnaire', 'recordVendorQuestionnaire', 'requestVendorQuestionnaireLink', 'markVendorReviewed', 'toggleVendorPublicListed',
     'saveAiSystem', 'advanceAiImpactStatus', 'toggleSoc2Pack', 'addSubservice', 'editSubservice', 'editCuecs', 'editSoc2Description', 'soc2BridgeLetter', 'addRopa', 'editRopa', 'openRopa', 'openPia', 'piaAddRow', 'piaRemoveRow', 'savePia', 'piaReport', 'addPrivacyRequest', 'editPrivacyRequest', 'openAiImpact', 'aiIaAddRow', 'aiIaRemoveRow', 'saveAiImpact', 'aiIaRaiseRisk', 'aiImpactReport', 'addAiCandidate', 'dismissAiCandidate',
     'toggleApp', 'setSt', 'verifyControl', 'setControlEvidence', 'setControlJustification', 'setControlInclusionNote', 'restoreFromAuditLog', 'fixDuplicateIds', 'setControlOwner', 'applySharedEvidence',
     'setClauseStatus', 'verifyClause', 'setClauseEvidence', 'setClauseOwner', 'confirmClauseRequirement', 'removeClauseRequirement',
@@ -1474,10 +1474,10 @@ function showModal(opts) {
     },
     {
       key: 'incidents', label: 'Incidents', filename: 'incidents.csv',
-      header: ['ID', 'Title', 'Category', 'Severity', 'Detected', 'Occurred', 'Status', 'Privacy breach', 'Assessment due', 'Assessment complete', 'Assessment note', 'Notified regulator', 'Notified individuals', 'Closed'],
+      header: ['ID', 'Title', 'Category', 'Severity', 'Detected', 'Occurred', 'Status', 'Privacy breach', 'Assessment due', 'Assessment complete', 'Assessment note', 'Notified regulator', 'Notified individuals', 'Closed', 'Contained', 'Supplier involved'],
       rows: function () {
         return (S.incidents || []).map(function (n) {
-          return [n.id, n.title, n.category, n.severity, n.detected, n.occurred, n.status, n.isPrivacyBreach ? 'Yes' : 'No', n.assessmentDueDate, n.assessmentComplete ? 'Yes' : 'No', n.assessmentNote, n.notifiedRegulator ? 'Yes' : 'No', n.notifiedIndividuals ? 'Yes' : 'No', n.closedDate];
+          return [n.id, n.title, n.category, n.severity, n.detected, n.occurred, n.status, n.isPrivacyBreach ? 'Yes' : 'No', n.assessmentDueDate, n.assessmentComplete ? 'Yes' : 'No', n.assessmentNote, n.notifiedRegulator ? 'Yes' : 'No', n.notifiedIndividuals ? 'Yes' : 'No', n.closedDate, n.containedDate || '', n.supplierRef || ''];
         });
       }
     },
@@ -1943,7 +1943,7 @@ function showModal(opts) {
           contactEmail: rec['Contact email'] || '', controls: [], riskRefs: [], dataCategories: [],
           notes: 'Imported from CSV ' + today, questionnaireStatus: 'Not sent', questionnaireSentDate: '', calRef: '', apps: []
         };
-        v.nextReviewDue = window.CheckpointLib.vendorNextReview(v, today);
+        v.nextReviewDue = window.CheckpointLib.vendorNextReview(v, today, supplierMonths());
         if (v.certExpiryDate && v.certExpiryDate >= today && v.certExpiryDate < v.nextReviewDue) v.nextReviewDue = v.certExpiryDate;
         await Store.addVendor(v);
         /* The review date goes on the compliance calendar, as for a vendor added by hand. */
@@ -11484,7 +11484,7 @@ function showModal(opts) {
     risk: { label: 'Risk', audit: 'Risk', list: function () { return S.risks || []; }, save: function (x) { return Store.updateRisk(x); }, edit: function (id) { App.editRisk(id); }, retire: function (id) { App.closeRisk(id); }, retireLabel: 'Close' }
   };
   function rrQueue() {
-    var q = window.CheckpointLib.registerReviewQueue({ assets: S.assets, vendors: S.vendors, legal: S.legal, risks: S.risks }, window.CheckpointLib.todayStr(), 365);
+    var q = window.CheckpointLib.registerReviewQueue({ assets: S.assets, vendors: S.vendors, supplierMonths: supplierMonths(), legal: S.legal, risks: S.risks }, window.CheckpointLib.todayStr(), 365);
     return q.items.filter(function (x) { return (!_rrKind || x.kind === _rrKind) && !_rrSkipped[x.kind + '|' + x.id]; });
   }
   function rrItem(key) {
@@ -12280,7 +12280,10 @@ function showModal(opts) {
     return upd;
   }
 
-  function vendorOverdue(v) { return !!(v.nextReviewDue && v.nextReviewDue < window.CheckpointLib.todayStr()); }
+  function vendorOverdue(v) { return !window.CheckpointLib.supplierEnded(v) && !!(v.nextReviewDue && v.nextReviewDue < window.CheckpointLib.todayStr()); }
+  /* Review intervals by criticality, from the organisation's settings. */
+  function supplierMonths() { return window.CheckpointLib.supplierReviewMonths(S.settings || {}); }
+  function activeVendors() { return window.CheckpointLib.activeSuppliers(S.vendors || []); }
 
   /* Keeps one real Compliance Calendar entry (category "Supplier
      security review") in step with a vendor's own review dates, so the
@@ -12292,7 +12295,7 @@ function showModal(opts) {
      the vendor (recording a review from the Vendors register, via
      "Mark reviewed", is the supported path so both stay in sync). */
   async function syncVendorCalendar(v) {
-    if (!v.nextReviewDue) return;
+    if (!v.nextReviewDue || window.CheckpointLib.supplierEnded(v)) return;
     var cal = v.calRef && S.calendar.find(function (c) { return c.id === v.calRef; });
     if (cal) {
       cal.nextDue = v.nextReviewDue;
@@ -12312,6 +12315,18 @@ function showModal(opts) {
       v.calRef = newCal.id;
       await Store.updateVendor(v);
     } catch (e) { warn(e); }
+  }
+
+  /* Ending a supplier retires its linked Compliance Calendar entry so
+     nothing keeps reminding anyone about it; reopening makes it live
+     again. The entry is kept either way. */
+  async function retireVendorCalendar(v, retire) {
+    var cal = v.calRef && (S.calendar || []).find(function (c) { return c.id === v.calRef; });
+    if (!cal) return;
+    var prev = cal.status;
+    cal.status = retire ? 'Retired' : 'Active';
+    if (prev === cal.status) return;
+    try { await Store.updateCalendarItem(cal); } catch (e) { cal.status = prev; warn(e); }
   }
 
   /* Same idea as syncVendorCalendar() above, for an approved policy's
@@ -12464,7 +12479,7 @@ function showModal(opts) {
      never silently vanish from the chart's total. */
   function vendorCriticalityBreakdown() {
     return VENDOR_CRITICALITIES.map(function (crit) {
-      var rows = (S.vendors || []).filter(function (v) { return v.criticality === crit; });
+      var rows = activeVendors().filter(function (v) { return v.criticality === crit; });
       var reviewed = 0, inProgress = 0, notStarted = 0;
       rows.forEach(function (v) {
         if (v.reviewStatus === 'Reviewed') reviewed++;
@@ -12721,7 +12736,7 @@ function showModal(opts) {
   function renderVendorsDashboard() {
     var kpiEl = document.getElementById('vendorKpiRow');
     if (kpiEl) {
-      var vendors = S.vendors || [];
+      var vendors = activeVendors();
       var od = vendors.filter(vendorOverdue);
       var critHigh = vendors.filter(function (v) { return v.criticality === 'Critical' || v.criticality === 'High'; }).length;
       var unclassified = vendors.filter(function (v) { return !v.dataCategories || !v.dataCategories.length; }).length;
@@ -12803,7 +12818,7 @@ function showModal(opts) {
     v.contract = !!(document.getElementById('vContract') || {}).checked;
     v.dpa = !!(document.getElementById('vDpa') || {}).checked;
     var today = window.CheckpointLib.todayStr();
-    if (!v.nextReviewDue) v.nextReviewDue = window.CheckpointLib.vendorNextReview(v, today);
+    if (!v.nextReviewDue) v.nextReviewDue = window.CheckpointLib.vendorNextReview(v, today, supplierMonths());
     if (v.certExpiryDate && v.certExpiryDate >= today && v.certExpiryDate < v.nextReviewDue) v.nextReviewDue = v.certExpiryDate;
     if (v.criticality === 'Critical' || v.criticality === 'High') {
       var tp = (S.risks || []).find(function (r) { return r.status !== 'Closed' && r.tpl === 'biz-third-party'; });
@@ -12822,11 +12837,15 @@ function showModal(opts) {
     document.getElementById('vendorCritFilters').innerHTML = ['All'].concat(VENDOR_CRITICALITIES).map(function (x) {
       return '<button class="f-pill' + (cf === x ? ' on' : '') + '" aria-pressed="' + (cf === x ? 'true' : 'false') + '" data-action="App.filterVendorCrit" data-id="' + x + '">' + x + '</button>';
     }).join('');
-    document.getElementById('vendorStatusFilters').innerHTML = ['All', 'Overdue', 'Unclassified'].concat(VENDOR_REVIEW_STATUSES).map(function (x) {
+    var endedCount = (S.vendors || []).filter(window.CheckpointLib.supplierEnded).length;
+    document.getElementById('vendorStatusFilters').innerHTML = ['All', 'Overdue', 'Unclassified'].concat(VENDOR_REVIEW_STATUSES).concat(endedCount ? ['Ended'] : []).map(function (x) {
       return '<button class="f-pill' + (sf === x ? ' on' : '') + '" aria-pressed="' + (sf === x ? 'true' : 'false') + '" data-action="App.filterVendorStatus" data-id="' + x + '">' + x + '</button>';
     }).join('');
     var vendors = (S.vendors || []).filter(function (v) {
       if (tidyOn('vendors')) return tidyKeep('vendors', v.id);
+      var isEnded = window.CheckpointLib.supplierEnded(v);
+      if (sf === 'Ended') return isEnded && (cf === 'All' || v.criticality === cf);
+      if (isEnded) return false;
       if (cf !== 'All' && v.criticality !== cf) return false;
       if (sf === 'Overdue') return vendorOverdue(v);
       if (sf === 'Unclassified') return !v.dataCategories || !v.dataCategories.length;
@@ -12843,7 +12862,7 @@ function showModal(opts) {
         bulkCheckbox('vendor-sel', 'App.toggleVendorSel', v.id, v.id, _vendorSel.has(v.id)) +
         '<button class="lnk" data-action="App.openVendor" data-id="' + v.id + '">' + esc(v.id) + '</button></td><td style="color:var(--paper)">' + esc(v.name) + '<div class="src">' + esc(v.service) + '</div>' + catLine + '</td>' +
         '<td><span class="chip sev-' + v.criticality + '">' + esc(v.criticality) + '</span></td>' +
-        '<td><span class="chip st-' + v.reviewStatus.replace(/ /g, '') + '">' + esc(v.reviewStatus) + '</span></td>' +
+        '<td>' + (window.CheckpointLib.supplierEnded(v) ? '<span class="chip">Ended' + (v.exit && v.exit.endedDate ? ' ' + esc(fmtDate(v.exit.endedDate)) : '') + '</span>' : '<span class="chip st-' + v.reviewStatus.replace(/ /g, '') + '">' + esc(v.reviewStatus) + '</span>') + '</td>' +
         '<td style="color:' + (od ? 'var(--fail)' : 'inherit') + '">' + (v.nextReviewDue ? fmtDate(v.nextReviewDue) : '—') + (od ? ' ' + icon('flag') : '') + '</td>' +
         '<td class="src">' + esc(v.certifications || '—') + '</td><td>' + ownerCell(v.owner) + '</td>' +
         '<td>' + (!READONLY && (!v.questionnaireStatus || v.questionnaireStatus === 'Not sent')
@@ -12880,6 +12899,30 @@ function showModal(opts) {
       });
       return { label: tier, values: [completed, inProgress, notStarted] };
     });
+  }
+
+  /* Supplier drawer: the relationship section. Shows the exit plan and,
+     once the supplier is ended, what was recorded about the ending. */
+  function vendorRelationshipHtml(v) {
+    var L = window.CheckpointLib, e = L.supplierExit(v.exit), ended = L.supplierEnded(v);
+    var cloudGap = !ended && L.supplierExitPlanGaps([v]).length;
+    var h = '<div class="d-sec"><h4>Relationship</h4>';
+    if (ended) {
+      h += '<div class="d-kv"><span>Status</span><b><span class="chip">Ended' + (e.endedDate ? ' ' + esc(fmtDate(e.endedDate)) : '') + '</span></b></div>' +
+        '<div class="d-kv"><span>Access removed</span><b>' + esc(e.access || '—') + '</b></div>' +
+        '<div class="d-kv"><span>Our data</span><b>' + esc(e.data || '—') + '</b></div>' +
+        (e.evidenceUrl ? '<div class="d-kv"><span>Evidence</span><b><a href="' + esc(e.evidenceUrl) + '" target="_blank" rel="noopener noreferrer">Open link</a></b></div>' : '') +
+        '<div class="d-kv"><span>Reason</span><b style="font-weight:400">' + esc(e.reason || '—') + '</b></div>' +
+        (e.endedBy ? '<div class="d-kv"><span>Recorded by</span><b>' + esc(e.endedBy) + '</b></div>' : '') +
+        L.supplierExitOpenItems(v).map(function (x) { return '<div class="d-kv"><span style="color:var(--warn)">' + icon('flag') + ' ' + esc(x) + '</span></div>'; }).join('') +
+        '<div class="src" style="margin-top:6px">The record, its history and its questionnaire answers are kept. It is off the supplier risk map and the review checks.</div>';
+    } else {
+      h += '<div class="d-kv"><span>Status</span><b>Current supplier</b></div>';
+    }
+    var linked = (S.incidents || []).filter(function (n) { return n.supplierRef === v.id; });
+    h += '<div class="d-kv"><span>Incidents involving this supplier</span><b>' + (linked.length ? linked.map(function (n) { return '<button class="lnk" data-action="App.openIncident" data-id="' + esc(n.id) + '">' + esc(n.id) + '</button>'; }).join(' ') : '<span class="src">None</span>') + '</b></div>';
+    h += '<div class="d-kv"><span>Exit plan</span><b style="font-weight:400">' + (e.plan ? esc(e.plan) : (cloudGap ? '<span style="color:var(--warn)">' + icon('flag') + ' None recorded. A ' + esc(v.criticality) + ' cloud supplier should have one (ISO 27001 A.5.23).</span>' : '<span class="src">Not recorded</span>')) + '</b></div>';
+    return h + '</div>';
   }
 
   /* Same "KPI tiles + one chart" dashboard pattern as Vendors above. */
@@ -15002,7 +15045,7 @@ function showModal(opts) {
   }
   /* Suppliers whose questionnaire left gaps that nobody is treating. */
   function srSupplierRows(rec) {
-    var list = window.CheckpointLib.supplierGapStatus(S.vendors || [], S.actions || []).filter(function (g) { return !g.treated; });
+    var list = window.CheckpointLib.supplierGapStatus(activeVendors(), S.actions || []).filter(function (g) { return !g.treated; });
     if (!list.length) return '';
     return '<div class="sr-rows">' + list.slice(0, 6).map(function (g) {
       return '<div class="sr-esc"><button class="lnk" data-action="App.openVendor" data-id="' + esc(g.id) + '">' + esc(g.name) + '</button> <span class="src">' + g.gaps.length + ' questionnaire gap' + (g.gaps.length === 1 ? '' : 's') + (g.criticality ? ' · ' + esc(g.criticality) : '') + '</span>' +
@@ -16442,7 +16485,7 @@ function showModal(opts) {
 
     var vRows = document.getElementById('tcVendorRows');
     if (vRows) {
-      var vendors = S.vendors || [];
+      var vendors = activeVendors();
       vRows.innerHTML = vendors.length ? vendors.map(function (v) {
         return '<div class="d-kv"><span>' + esc(v.name) + ' <span class="src">— ' + esc(v.service) + '</span></span><button class="toggle' + (v.publicListed ? ' on' : '') + '" role="switch" aria-checked="' + (v.publicListed ? 'true' : 'false') + '" aria-label="' + esc(v.name + ' publicly listed') + '" data-action="App.toggleVendorPublicListed" data-id="' + v.id + '"></button></div>';
       }).join('') : '<p style="color:var(--paper-faint);font-size:var(--fs-2)">No suppliers in the register yet.</p>';
@@ -25849,6 +25892,7 @@ function showModal(opts) {
         ((v.apps || []).length ? '<div class="d-kv"><span>Microsoft 365 apps</span><b>' + esc(v.apps.join(', ')) + '</b></div>' : '') +
         (v.tier ? '<div class="d-kv"><span>Tiering</span><b style="font-weight:400">' + [v.tier.prod ? 'production access' : '', v.tier.personal ? 'personal information' : '', v.tier.confidential ? 'confidential information' : '', v.tier.hard ? 'hard to replace' : ''].filter(Boolean).join(', ') + '</b></div>' : '') +
         (v.notes ? '<div class="d-kv"><span>Notes</span><b>' + esc(window.CheckpointLib.vendorNotesText(v.notes)) + '</b></div>' : '') + '</div>' +
+        vendorRelationshipHtml(v) +
         vendorRenewalHtml(v) +
         '<div class="d-sec"><h4>Security questionnaire</h4>' +
         '<div class="d-kv"><span>Status</span><b>' + esc(v.questionnaireStatus || 'Not sent') + '</b></div>' +
@@ -25864,12 +25908,15 @@ function showModal(opts) {
         '<div class="d-sec"><h4>Linked controls (SoA)</h4>' + linkedControls + '</div>' +
         '<div class="d-sec"><h4>Linked risks</h4>' + linkedRisks + '</div>' +
         '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">' +
-        '<button class="btn sm" data-action="App.sendVendorQuestionnaire" data-id="' + v.id + '">Send questionnaire</button>' +
-        (v.questionnaireStatus === 'Link requested' ? '' :
+        (window.CheckpointLib.supplierEnded(v) ? (READONLY ? '' : '<button class="btn sm" data-action="App.reopenVendor" data-id="' + v.id + '">Reopen relationship</button>') : '') +
+        (window.CheckpointLib.supplierEnded(v) ? '' : '<button class="btn sm" data-action="App.sendVendorQuestionnaire" data-id="' + v.id + '">Send questionnaire</button>') +
+        (window.CheckpointLib.supplierEnded(v) || v.questionnaireStatus === 'Link requested' ? '' :
           '<button class="btn ghost sm" data-action="App.requestVendorQuestionnaireLink" data-id="' + v.id + '">Request self-service link</button>') +
-        '<button class="btn ghost sm" data-action="App.recordVendorQuestionnaire" data-id="' + v.id + '">Record answers</button>' +
-        '<button class="btn sm" data-action="App.markVendorReviewed" data-id="' + v.id + '">Mark reviewed</button>' +
+        (window.CheckpointLib.supplierEnded(v) ? '' : '<button class="btn ghost sm" data-action="App.recordVendorQuestionnaire" data-id="' + v.id + '">Record answers</button>' +
+        '<button class="btn sm" data-action="App.markVendorReviewed" data-id="' + v.id + '">Mark reviewed</button>') +
         '<button class="btn ghost sm" data-action="App.editVendor" data-id="' + v.id + '">Edit</button>' +
+        (!READONLY && !window.CheckpointLib.supplierEnded(v) ? '<button class="btn ghost sm" data-action="App.editVendorExitPlan" data-id="' + v.id + '">Exit plan</button>' +
+          '<button class="btn ghost sm" data-action="App.endVendor" data-id="' + v.id + '">End relationship</button>' : '') +
         '</div>' + supplierGapsHtml(v) + recordHistoryHtml('Vendor', [v.id], 6);
       openDrawerUi('Supplier ' + v.name);
     },
@@ -26080,6 +26127,101 @@ function showModal(opts) {
       busy(false);
       renderVendors();
       if (document.getElementById('drawer').classList.contains('open')) App.openVendor(id);
+    },
+
+    /* Ending a supplier relationship keeps the record, its history and
+       its questionnaire answers. It only marks the supplier ended, so it
+       leaves the risk map, the review checks and the public list. Needs
+       a date, what happened to access and data, and a reason. */
+    endVendor: async function (id) {
+      var L = window.CheckpointLib;
+      var v = (S.vendors || []).find(function (x) { return x.id === id; });
+      if (!v) return;
+      if (L.supplierEnded(v)) { toast('<b>' + esc(v.id) + '</b> is already ended'); return; }
+      var today = L.todayStr();
+      var vals = await showModal({
+        title: 'End relationship — ' + v.name,
+        message: 'This does not delete anything. The record and its history stay, and you can reopen it. It comes off the supplier risk map and the review reminders.',
+        fields: [
+          { id: 'endedDate', label: 'Date the relationship ended', type: 'date', value: today },
+          { id: 'access', label: 'Was their access removed?', type: 'select', value: '', options: [{ value: '', label: 'Choose…' }].concat(L.SUPPLIER_ACCESS_OPTIONS.map(function (o) { return { value: o, label: o }; })) },
+          { id: 'data', label: 'What happened to our data?', type: 'select', value: '', options: [{ value: '', label: 'Choose…' }].concat(L.SUPPLIER_DATA_OPTIONS.map(function (o) { return { value: o, label: o }; })) },
+          { id: 'evidenceUrl', label: 'Evidence link (optional, https)', value: '', placeholder: 'https://…' },
+          { id: 'reason', label: 'Reason', type: 'textarea', value: '', placeholder: 'Why the relationship ended' }
+        ],
+        confirmText: 'End relationship',
+        validate: function (x) { var r = L.supplierEndPlan(v, x, '', today); return r.ok ? null : r.errors[0]; }
+      });
+      if (!vals) return;
+      var plan = L.supplierEndPlan(v, vals, ((typeof Graph !== 'undefined' && Graph.getAccount && Graph.getAccount()) ? (Graph.getAccount().name || Graph.getAccount().username || '') : ''), today);
+      if (!plan.ok) { toastError(plan.errors[0]); return; }
+      var prevExit = v.exit;
+      v.exit = plan.exit;
+      busy(true);
+      try { await Store.updateVendor(v); }
+      catch (e) { v.exit = prevExit; busy(false); warn(e); toastError('Could not save. The supplier was not changed.'); return; }
+      busy(false);
+      var open = L.supplierExitOpenItems(v);
+      audit('Supplier relationship ended', 'Vendor', v.id, 'Current supplier', 'Ended ' + plan.exit.endedDate + '. Access: ' + plan.exit.access + '. Data: ' + plan.exit.data +
+        (plan.exit.evidenceUrl ? '. Evidence: ' + plan.exit.evidenceUrl : '') + '. Reason: ' + plan.exit.reason);
+      await retireVendorCalendar(v, true);
+      log('<b>' + v.id + '</b> relationship ended' + (open.length ? ' (' + open.join('; ').toLowerCase() + ')' : '') + '.');
+      toast('<b>' + v.id + '</b> ended. The record is kept.');
+      renderVendors(); renderNavCounts(); renderCalendar(); renderDash();
+      App.openVendor(id);
+    },
+
+    reopenVendor: async function (id) {
+      var L = window.CheckpointLib;
+      var v = (S.vendors || []).find(function (x) { return x.id === id; });
+      if (!v || !L.supplierEnded(v)) return;
+      var vals = await showModal({
+        title: 'Reopen relationship — ' + v.name,
+        message: 'The supplier goes back on the risk map and the review checks. What was recorded about the ending stays in the audit log.',
+        fields: [{ id: 'reason', label: 'Why is it being reopened?', type: 'textarea', value: '' }],
+        confirmText: 'Reopen',
+        validate: function (x) { return String(x.reason || '').trim().length >= L.SUPPLIER_END_MIN_REASON ? null : 'Give a reason of at least ' + L.SUPPLIER_END_MIN_REASON + ' characters.'; }
+      });
+      if (!vals) return;
+      var prevExit = v.exit, e = L.supplierExit(prevExit);
+      v.exit = L.supplierReopenExit(v);
+      busy(true);
+      try { await Store.updateVendor(v); }
+      catch (err) { v.exit = prevExit; busy(false); warn(err); toastError('Could not save. The supplier was not changed.'); return; }
+      busy(false);
+      audit('Supplier relationship reopened', 'Vendor', v.id, 'Ended ' + (e.endedDate || '') + (e.reason ? '. ' + e.reason : ''), 'Current supplier. ' + String(vals.reason).trim());
+      await retireVendorCalendar(v, false);
+      log('<b>' + v.id + '</b> relationship reopened.');
+      toast('<b>' + v.id + '</b> reopened');
+      renderVendors(); renderNavCounts(); renderCalendar(); renderDash();
+      App.openVendor(id);
+    },
+
+    editVendorExitPlan: async function (id) {
+      var L = window.CheckpointLib;
+      var v = (S.vendors || []).find(function (x) { return x.id === id; });
+      if (!v) return;
+      var e = L.supplierExit(v.exit);
+      var vals = await showModal({
+        title: 'Exit plan — ' + v.name,
+        message: 'How you would leave this supplier if you had to: how your data comes back, what replaces them and roughly how long it takes (ISO 27001 A.5.23).',
+        fields: [{ id: 'plan', label: 'Exit plan', type: 'textarea', value: e.plan }],
+        confirmText: 'Save',
+        validate: function (x) { return String(x.plan || '').length > 2000 ? 'Keep the exit plan under 2,000 characters.' : null; }
+      });
+      if (!vals) return;
+      var plan = String(vals.plan || '').trim();
+      if (plan === e.plan) return;
+      var prevExit = v.exit;
+      v.exit = Object.assign({}, e, { plan: plan });
+      busy(true);
+      try { await Store.updateVendor(v); }
+      catch (err) { v.exit = prevExit; busy(false); warn(err); toastError('Could not save. The exit plan was not changed.'); return; }
+      busy(false);
+      audit('Supplier exit plan updated', 'Vendor', v.id, e.plan.length > 400 ? e.plan.slice(0, 400) + '…' : e.plan, plan.length > 400 ? plan.slice(0, 400) + '…' : plan);
+      toast('<b>' + v.id + '</b> exit plan saved');
+      renderVendors();
+      App.openVendor(id);
     },
 
     markVendorReviewed: async function (id) {
@@ -30520,7 +30662,7 @@ function showModal(opts) {
       if (Store.kind === 'sharepoint') {
         try { var r = await Graph.discoverAssets(); discovered = r.items; errors = r.errors; } catch (e) { warn(e); }
       }
-      (S.vendors || []).forEach(function (v) {
+      activeVendors().forEach(function (v) {
         discovered.push({ source: 'Vendor', sourceId: v.id, name: v.name, type: 'Cloud service', owner: v.owner || '', location: 'Supplier register (' + v.id + ')', criticality: v.criticality || '' });
       });
       var today = window.CheckpointLib.todayStr();
@@ -31226,7 +31368,7 @@ function showModal(opts) {
       var rec = it.rec, today = window.CheckpointLib.todayStr(), prev = rec.lastReviewed || 'never';
       rec.lastReviewed = today;
       if (it.kind === 'risk') rec.lastReviewedBy = currentActor().name;
-      if (it.kind === 'vendor') { rec.reviewStatus = 'Reviewed'; rec.nextReviewDue = window.CheckpointLib.vendorNextReview(rec, today); }
+      if (it.kind === 'vendor') { rec.reviewStatus = 'Reviewed'; rec.nextReviewDue = window.CheckpointLib.vendorNextReview(rec, today, supplierMonths()); }
       try { await RR_KINDS[it.kind].save(rec); } catch (e) { warn(e); return; }
       audit('Reviewed, no change', RR_KINDS[it.kind].audit, rec.id, prev, today + ' by ' + currentActor().name + ' — annual register review');
       _rrDone.kept++;
@@ -32004,6 +32146,7 @@ function showModal(opts) {
         '<div class="d-kv"><span>Status</span><b>' + esc(n.status) + '</b></div>' +
         '<div class="d-kv"><span>Detected</span><b>' + fmtDate(n.detected) + '</b></div>' +
         '<div class="d-kv"><span>Occurred</span><b>' + fmtDate(n.occurred) + '</b></div>' +
+        (n.supplierRef ? '<div class="d-kv"><span>Supplier involved</span><b>' + (function () { var sv = (S.vendors || []).find(function (x) { return x.id === n.supplierRef; }); return '<button class="lnk" data-action="App.openVendor" data-id="' + esc(n.supplierRef) + '">' + esc(n.supplierRef) + (sv ? ' ' + esc(sv.name) : '') + '</button>'; })() + '</b></div>' : '') +
         (n.containedDate ? '<div class="d-kv"><span>Contained</span><b>' + fmtDate(n.containedDate) + '</b></div>' : '') +
         '<div class="d-kv"><span>Reported by</span><b>' + esc(n.reportedBy) + '</b></div>' +
         '<div class="d-kv"><span>Discovered via</span><b>' + esc(n.discoveredVia === 'Vendor notification' ? 'Supplier notification' : n.discoveredVia) + '</b></div>' +
@@ -32057,7 +32200,8 @@ function showModal(opts) {
           { id: 'rootCause', label: 'Root cause', type: 'textarea', value: n.rootCause || '' },
           { id: 'lessonsLearned', label: 'Lessons learned', type: 'textarea', value: n.lessonsLearned || '' },
           { id: 'actionRefs', label: 'Linked action IDs (comma-separated)', value: (n.actionRefs || []).join(', ') },
-          { id: 'evidenceUrl', label: 'Evidence URL', value: n.evidenceUrl || '' }
+          { id: 'evidenceUrl', label: 'Evidence URL', value: n.evidenceUrl || '' },
+          { id: 'supplierRef', label: 'Supplier involved (if any)', type: 'select', value: n.supplierRef || '', options: [{ value: '', label: 'None' }].concat((S.vendors || []).map(function (sv) { return { value: sv.id, label: sv.id + ' — ' + sv.name + (Lib.supplierEnded(sv) ? ' (ended)' : '') }; })) }
         ],
         confirmText: 'Save',
         validate: function (x) { return String(x.title || '').trim() ? null : 'The incident needs a title.'; }
@@ -32067,7 +32211,7 @@ function showModal(opts) {
         title: String(v.title || '').trim().slice(0, Lib.INCIDENT_TITLE_MAX), status: v.status, category: v.category, severity: v.severity,
         occurred: v.occurred || '', description: String(v.description || '').trim(),
         isPrivacyBreach: v.isPrivacyBreach === 'yes',
-        affectedSystems: v.affectedSystems, containmentActions: v.containmentActions, rootCause: v.rootCause, lessonsLearned: v.lessonsLearned,
+        affectedSystems: v.affectedSystems, containmentActions: v.containmentActions, rootCause: v.rootCause, lessonsLearned: v.lessonsLearned, supplierRef: v.supplierRef || '',
         actionRefs: v.actionRefs ? v.actionRefs.split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [], evidenceUrl: v.evidenceUrl
       };
       var priv = Lib.incidentPrivacyChange(n, next.isPrivacyBreach);
