@@ -12,6 +12,16 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.308.0',
+    date: '2026-12-24',
+    entries: [
+      'Seven new staff training courses. Your Part in the Security Programme covers the three things ISO 27001 Clause 7.3 asks staff to know: the security policy, their own part in it, and what happens if the rules are not followed. Security for Managers and Leaders, Buying and Managing Suppliers, Reporting an Incident and What to Do First, and IT Administrators and Privileged Access are the others for everyone.',
+      'Two more for clients who hold the framework: Adopting and Overseeing AI Systems (ISO 42001 clients only) and Privacy: New Projects, Requests and Breaches (ISO 27701 or Privacy Act clients only, with the Australian rules in a module that is marked so it can be swapped).',
+      'Each course has the same three ways to deliver it as the existing ones: lessons one at a time with a scenario, a 5-minute quick version, and a printable toolbox talk with a sign-on sheet. Each is mapped to the controls it supports, and none of them sets a review interval for you.',
+      'Nothing existing changed. The three original courses, their questions and every training record are exactly as they were. The new courses start with no records until you assign them.'
+    ],
+  },
+  {
     version: '1.307.8',
     date: '2026-12-24',
     entries: [

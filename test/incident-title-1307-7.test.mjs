@@ -219,6 +219,8 @@ for (const ver of Object.keys(OLD)) {
       await a.evaluate((id) => { window.App.closeIncident(id); }, target);
       await until(() => rows(robot)[target].Status === 'Closed');
       await until(() => robot.items('AuditLog').some((e) => e.Action === 'Incident title saved'));
+      /* closeIncident writes "Incident closed" after the save and after the title line, so wait for it too. */
+      await until(() => robot.items('AuditLog').some((e) => e.Action === 'Incident closed' && e.TargetId === target));
       const d = diffRows(snap, rows(robot));
       assert.deepEqual(d.map((x) => x.split(':')[0]).sort(), [target + '.ClosedDate', target + '.Status', target + '.Title'].sort(), 'only this incident changed, only these fields: ' + d.join(' | '));
       assert.equal(rows(robot)[target].Title, TYPED[0].title, 'the title is now saved');
