@@ -13989,11 +13989,12 @@
   }
   /* The words of the caption cues showing now, as plain text for the
      caption strip under a training video. Cues come from the browser's
-     video track (each has .text); markup tags are dropped. */
+     video track (each has .text). The strip is filled with textContent, so
+     nothing is ever read as markup; angle brackets are simply left out. */
   function captionText(cues) {
     var out = [];
     for (var i = 0; cues && i < cues.length; i++) {
-      var t = String((cues[i] && cues[i].text) || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+      var t = String((cues[i] && cues[i].text) || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
       if (t) out.push(t);
     }
     return out.join(' ');

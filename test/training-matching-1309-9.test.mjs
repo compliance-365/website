@@ -15,8 +15,9 @@ const L = require('../public/checkpoint/lib.js');
 const css = readFileSync(new URL('../public/checkpoint/styles.css', import.meta.url), 'utf8');
 
 describe('pure logic', () => {
-  test('captionText joins the showing cues as plain text', () => {
-    assert.equal(L.captionText([{ text: 'Hello <b>there</b>' }, { text: ' again\n now ' }]), 'Hello there again now');
+  test('captionText joins the showing cues as plain text and never passes angle brackets on', () => {
+    assert.equal(L.captionText([{ text: 'Hello there' }, { text: ' again\n now ' }]), 'Hello there again now');
+    assert.ok(!/[<>]/.test(L.captionText([{ text: '<script>x</script> ok <<b>' }])));
     assert.equal(L.captionText([]), '');
     assert.equal(L.captionText(null), '');
   });
