@@ -3693,7 +3693,7 @@
       var text = norm([n.title, n.description, n.affectedSystems].join(' '));
       return names.some(function (nm) { return text.indexOf(nm) > -1; });
     };
-    var list = (incidents || []).filter(function (n) { return n && isAi(n); });
+    var list = (incidents || []).filter(function (n) { return n && incidentIsReal(n) && isAi(n); });
     if (!list.length) return { result: 'manual', note: 'No AI-related incidents recorded. Record any AI incident or near miss (category "AI system", or name the AI system in it); none recorded is not the same as none happened.' };
     var closed = list.filter(function (n) { return n.status === 'Closed'; });
     if (!closed.length) return { result: 'manual', note: list.length + ' AI incident(s) recorded, none closed out yet. This scores once one is closed.' };
@@ -3770,7 +3770,7 @@
      incident closed without a write-up is a process gap; a High one is
      a control failure. */
   function incidentLessonsResult(incidents) {
-    var list = (incidents || []).filter(function (n) { return n; });
+    var list = (incidents || []).filter(function (n) { return n && n.status !== 'Not an incident'; });
     var closed = list.filter(function (n) { return n.status === 'Closed'; });
     if (!closed.length) {
       return {
@@ -3875,6 +3875,70 @@
      guesses: it gives nothing for an ID that has two incident rows, or
      whose "Incident logged" lines carry different titles (an ID that was
      used twice), or that has no such line. */
+  /* Incident status (ISO 27001 A.5.25 assess and decide, A.5.26 respond, A.5.27 learn).
+     "Not an incident" is the recorded outcome of assessing an event and deciding
+     it is not an information security incident. It is finished, so it leaves the
+     open counts, and it needs no root cause or lessons. It stays on the register
+     with who decided and why (the audit entry), so the decision can be shown. */
+  var INCIDENT_STATUSES = ['Open', 'Investigating', 'Contained', 'Closed', 'Not an incident'];
+  var INCIDENT_NOT_AN_INCIDENT = 'Not an incident';
+  function incidentIsFinished(n) { return !!n && (n.status === 'Closed' || n.status === INCIDENT_NOT_AN_INCIDENT); }
+  /* Counts as a real incident for learning checks (root cause, lessons). */
+  function incidentIsReal(n) { return !!n && n.status !== INCIDENT_NOT_AN_INCIDENT; }
+  /* The dates a status change sets. Contained is dated once (the first time it
+     is reached). Closing dates the close. Reopening clears the close date, since
+     the incident is no longer closed. Nothing else is touched. */
+  function incidentStatusDates(n, nextStatus, today) {
+    var out = { containedDate: n.containedDate || '', closedDate: n.closedDate || '' };
+    if (nextStatus === 'Contained' && !out.containedDate) out.containedDate = today;
+    if (nextStatus === 'Closed' || nextStatus === INCIDENT_NOT_AN_INCIDENT) { if (!out.closedDate) out.closedDate = today; }
+    else out.closedDate = '';
+    return out;
+  }
+  /* What to check before an incident is closed (A.5.27). A High or Critical
+     incident closed with no root cause or no lessons is a control gap, so the
+     person is told and asked. Lower severities are not stopped. A possible
+     privacy breach with no assessment recorded is warned about, as before. */
+  function incidentCloseWarnings(n) {
+    var out = [];
+    if (!n) return out;
+    if (n.isPrivacyBreach && !n.assessmentNote && !n.notifiedRegulator && !n.notifiedIndividuals) out.push('This incident is flagged as a possible privacy breach with no assessment recorded yet.');
+    if (n.severity === 'High' || n.severity === 'Critical') {
+      if (!String(n.rootCause || '').trim()) out.push('No root cause is recorded for this ' + n.severity + ' incident.');
+      if (!String(n.lessonsLearned || '').trim()) out.push('No lessons learned are recorded for this ' + n.severity + ' incident.');
+    }
+    return out;
+  }
+  /* The details of an incident a person can correct after logging. Each change
+     is listed with its old and new value so each one gets its own audit entry. */
+  var INCIDENT_EDIT_FIELDS = [
+    ['title', 'Title'], ['category', 'Category'], ['severity', 'Severity'], ['occurred', 'Date occurred'], ['description', 'Description'],
+    ['status', 'Status'], ['affectedSystems', 'Affected systems / data'], ['containmentActions', 'Containment actions'], ['rootCause', 'Root cause'],
+    ['lessonsLearned', 'Lessons learned'], ['actionRefs', 'Linked actions'], ['evidenceUrl', 'Evidence URL'], ['isPrivacyBreach', 'Possible privacy breach']
+  ];
+  function incidentFieldText(key, v) {
+    if (key === 'actionRefs') return (v || []).join(', ');
+    if (key === 'isPrivacyBreach') return v ? 'Yes' : 'No';
+    return String(v == null ? '' : v);
+  }
+  function incidentChanges(before, after) {
+    var out = [];
+    INCIDENT_EDIT_FIELDS.forEach(function (f) {
+      var a = incidentFieldText(f[0], before[f[0]]), b = incidentFieldText(f[0], after[f[0]]);
+      if (a !== b) out.push({ field: f[0], label: f[1], before: a, after: b });
+    });
+    return out;
+  }
+  /* Setting the privacy flag after logging starts the 30-day assessment clock
+     from the date detected, as when it is set at logging. Taking the flag off is
+     refused once any assessment has been recorded, so a record is never lost. */
+  function incidentPrivacyChange(n, wantFlag) {
+    var hasRecord = !!(n.assessmentNote || n.assessmentComplete || n.notifiedRegulator || n.notifiedIndividuals);
+    if (!!wantFlag === !!n.isPrivacyBreach) return { ok: true, change: false };
+    if (wantFlag) return { ok: true, change: true, dueDate: n.assessmentDueDate || addDaysToDateStr(n.detected || todayStr(), 30) };
+    if (hasRecord) return { ok: false, change: false, reason: 'An assessment has already been recorded for this incident, so it cannot be un-flagged. Edit the assessment instead.' };
+    return { ok: true, change: true, dueDate: '' };
+  }
   var INCIDENT_TITLE_MAX = 255;
   function incidentTitlesFromAudit(incidents, auditLog) {
     var list = (incidents || []).filter(Boolean), out = {};
@@ -3909,7 +3973,7 @@
     var out = { total: 0, open: 0, closed: 0, privacyBreaches: 0, assessmentOverdue: 0, assessmentDue: 0, overdueList: [] };
     (incidents || []).forEach(function (n) {
       out.total++;
-      if (n.status === 'Closed') out.closed++; else out.open++;
+      if (incidentIsFinished(n)) out.closed++; else out.open++;
       if (!n.isPrivacyBreach) return;
       out.privacyBreaches++;
       var a = incidentAssessmentState(n, today);
@@ -9862,7 +9926,7 @@
     var si = seededPick(inc, 3, seed + 'i');
     sample.incidents = si.map(function (n) { return n.id; });
     si.forEach(function (n) {
-      if (n.status !== 'Closed') { if (daysBetweenDateStr(String(n.detected || n.occurred).slice(0, 10), today) > 30) add('Minor', 'Incidents', 'A.5.26', n.id + ' has been open for over 30 days.', { action: 'App.openIncident', id: n.id, label: 'Open' }); return; }
+      if (!incidentIsFinished(n)) { if (daysBetweenDateStr(String(n.detected || n.occurred).slice(0, 10), today) > 30) add('Minor', 'Incidents', 'A.5.26', n.id + ' has been open for over 30 days.', { action: 'App.openIncident', id: n.id, label: 'Open' }); return; }
       if (!String(n.rootCause || '').trim()) add('Minor', 'Incidents', 'A.5.27', n.id + ' was closed with no root cause.', { action: 'App.openIncident', id: n.id, label: 'Open' });
       if (!String(n.lessonsLearned || '').trim()) add('Observation', 'Incidents', 'A.5.27', n.id + ' was closed with no lessons learned.', { action: 'App.openIncident', id: n.id, label: 'Open' });
       if (n.isPrivacyBreach && !n.assessmentComplete) add('Minor', 'Incidents', 'A.5.34', n.id + ' involved personal information and its breach assessment is not complete.', { action: 'App.openIncident', id: n.id, label: 'Open' });
@@ -10186,7 +10250,7 @@
         prior: (d.prevActionIds || []).map(function (id) { return acts.find(function (a) { return a.id === id; }); }).filter(Boolean).map(short) },
       incidents: { since: inc.slice(0, 8).map(function (n) { return { id: n.id, title: n.title, severity: n.severity || '', status: n.status || '', risks: (n.riskRefs || []).slice(0, 4) }; }), count: inc.length,
         unlinked: inc.filter(function (n) { return !(n.riskRefs || []).length; }).length,
-        open: (d.incidents || []).filter(function (n) { return n.status && n.status !== 'Closed'; }).length },
+        open: (d.incidents || []).filter(function (n) { return n.status && !incidentIsFinished(n); }).length },
       risks: { open: openRisks.length, aboveAppetite: (d.aboveAppetite || []).length, aboveList: (d.aboveAppetite || []).slice(0, 6),
         added: countLog(/added|approved|raised|created/i, 'Risk'), changed: countLog(/scor|residual|reviewed|treatment|accepted/i, 'Risk') },
       certification: { readiness: typeof d.readiness === 'number' ? d.readiness : null, docsAwaiting: (d.docs || []).filter(function (x) { return x.status && x.status !== 'Approved'; }).length, nextAudit: d.nextAudit || '', certified: !!d.certified },
@@ -16250,7 +16314,7 @@
       case 'obj-incident':
         var inc = (d.incidents || []).filter(function (n) { return within(n.detected, 365); });
         if (!inc.length) { value = 100; display = 'No incidents in the last 12 months'; break; }
-        var handled = inc.filter(function (n) { return n.status !== 'Closed' || String(n.lessonsLearned || '').trim(); }).length;
+        var handled = inc.filter(function (n) { return !incidentIsReal(n) || n.status !== 'Closed' || String(n.lessonsLearned || '').trim(); }).length;
         value = pctOf(handled, inc.length); display = handled + ' of ' + inc.length + ' incidents handled with lessons recorded';
         break;
       case 'obj-mfa':
@@ -18839,7 +18903,7 @@
     if (incNoCause.length) add({ id: 'incident-no-cause', kind: 'incidents', sev: 'Minor', ref: 'A.5.27', refs: ['A.5.26', 'A.5.27'].concat(incNoCause),
       title: incNoCause.length + ' closed incident' + (incNoCause.length === 1 ? ' has' : 's have') + ' no root cause',
       detail: listSome(incNoCause) + '. Learning from incidents is a control (A.5.27).', fix: { action: 'App.openIncident', id: incNoCause[0], label: 'Open ' + incNoCause[0] } });
-    var incOld = (d.incidents || []).filter(function (n) { return n && n.status !== 'Closed' && (n.detected || n.occurred) && String(n.detected || n.occurred).slice(0, 10) < addDaysIso(today, -30); }).map(function (n) { return n.id; });
+    var incOld = (d.incidents || []).filter(function (n) { return n && !incidentIsFinished(n) && (n.detected || n.occurred) && String(n.detected || n.occurred).slice(0, 10) < addDaysIso(today, -30); }).map(function (n) { return n.id; });
     if (incOld.length) add({ id: 'incident-open', kind: 'incidents', sev: 'OFI', ref: 'A.5.26', refs: ['A.5.26'].concat(incOld),
       title: incOld.length + ' incident' + (incOld.length === 1 ? ' has' : 's have') + ' been open for over 30 days',
       detail: listSome(incOld) + '.', fix: { action: 'App.openIncident', id: incOld[0], label: 'Open ' + incOld[0] } });
@@ -20824,6 +20888,7 @@
     baselineFile: baselineFile, baselineChanges: baselineChanges,
     encryptPack: encryptPack, decryptPack: decryptPack, validatePackShape: validatePackShape, MODULE_KEY_FALLBACK: MODULE_KEY_FALLBACK, moduleKeyFor: moduleKeyFor, ESS_RATINGS: ESS_RATINGS, ESS_RATING_NAMES: ESS_RATING_NAMES, essKey: essKey, essRatingOf: essRatingOf, essentialsScore: essentialsScore, essentialsSuggest: essentialsSuggest, essentialsScanEvidence: essentialsScanEvidence, essentialsRows: essentialsRows, essentialsNext: essentialsNext, essentialsOtherDomains: essentialsOtherDomains, essentialsReviewDue: essentialsReviewDue, essentialsStale: essentialsStale, essentialsHeatmap: essentialsHeatmap, essentialsOverview: essentialsOverview, fetchPackText: fetchPackText, ownDocumentReplacement: ownDocumentReplacement,
     incidentAssessmentState: incidentAssessmentState, incidentRegisterSummary: incidentRegisterSummary, incidentTitlesFromAudit: incidentTitlesFromAudit, INCIDENT_TITLE_MAX: INCIDENT_TITLE_MAX,
+    INCIDENT_STATUSES: INCIDENT_STATUSES, INCIDENT_NOT_AN_INCIDENT: INCIDENT_NOT_AN_INCIDENT, incidentIsFinished: incidentIsFinished, incidentIsReal: incidentIsReal, incidentStatusDates: incidentStatusDates, incidentCloseWarnings: incidentCloseWarnings, incidentChanges: incidentChanges, incidentPrivacyChange: incidentPrivacyChange, INCIDENT_EDIT_FIELDS: INCIDENT_EDIT_FIELDS,
     classifyAiActRisk: classifyAiActRisk, AI_ACT_QUESTIONS: AI_ACT_QUESTIONS, AI_ACT_OBLIGATIONS: AI_ACT_OBLIGATIONS, AI_ACT_TIER_ORDER: AI_ACT_TIER_ORDER,
     VENDOR_QUESTIONNAIRE: VENDOR_QUESTIONNAIRE, VENDOR_QUESTIONNAIRE_SECTIONS: VENDOR_QUESTIONNAIRE_SECTIONS, vendorAiActAnswers: vendorAiActAnswers,
     threatIntelRelevance: threatIntelRelevance, rankThreatIntelItems: rankThreatIntelItems,

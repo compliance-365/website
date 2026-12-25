@@ -12,6 +12,16 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.308.1',
+    date: '2026-12-24',
+    entries: [
+      'Incidents can now be corrected after they are logged. Update details now lets you change the title, category, severity, date occurred, what happened and whether it is a possible privacy breach, as well as the status and the write-up. Every change is written to the activity log with the old and the new value. Marking an incident as a possible privacy breach later starts its 30-day assessment from the date it was detected. Once an assessment has been recorded, the flag cannot be taken off, so a record is never lost.',
+      'New status "Not an incident", for an event you assessed and ruled out (ISO 27001 A.5.25). You must give a reason, and the decision and reason stay in the activity log. It counts as finished, so it leaves the open counts, and it does not need a root cause or lessons.',
+      'Incidents now record when they were first contained (A.5.26). It is set the first time the status becomes Contained and shows on the incident. Incidents logged before this have no contained date, and nothing is added to them.',
+      'Closing a High or Critical incident with no root cause or no lessons learned now asks you to confirm first (A.5.27). It does not stop you. Closing an incident from the Update details window now records the closed date, as the Close incident button already did.',
+    ],
+  },
+  {
     version: '1.308.0',
     date: '2026-12-24',
     entries: [
