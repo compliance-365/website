@@ -10539,6 +10539,7 @@ function showModal(opts) {
     var rid = nextRegId(S.risks, 'R-');
     var owner = (Graph.getAccount() && Graph.getAccount().name) || 'Practitioner';
     var actIds = t.actions.map(function (_, i) { return 'ACT-' + String(maxA + 1 + i).padStart(3, '0'); });
+    var riskSaved = false, madeIds = [];
     try {
       /* The failed check is the vulnerability in the ISO/IEC 27005
          scenario — recorded as such, so a scan-raised risk starts with
@@ -10548,9 +10549,11 @@ function showModal(opts) {
       var newRisk = { id: rid, title: t.risk.title, cat: t.risk.cat, cia: (t.risk.cia || []).slice(), src: src, L: t.risk.L, I: t.risk.I, controls: t.risk.controls.slice(), owner: owner, status: 'Open', treat: 'Treat', actions: actIds, tpl: tpl,
         vulnerability: checkDef ? 'Posture scan check failed: ' + checkDef.label + ' (' + window.CheckpointLib.todayStr() + ')' : '' };
       await Store.addRisk(newRisk);
+      riskSaved = true;
       for (var i = 0; i < t.actions.length; i++) {
         var a = t.actions[i];
         await Store.addAction({ id: actIds[i], title: a.t, risk: rid, control: a.control, pr: a.pr, owner: owner, due: daysFrom(a.days), status: 'Open', src: src });
+        madeIds.push(actIds[i]);
       }
       S.handledTpl.push(tpl);
       S.proposed = S.proposed.filter(function (p) { return p !== tpl; });
@@ -10558,7 +10561,13 @@ function showModal(opts) {
       log('Risk <b>' + rid + '</b> approved into register from ' + (t.ctx ? 'the scope & context suggestions' : 'posture scan') + ', with ' + actIds.length + ' action(s) assigned.');
       audit(t.ctx ? 'Risk approved from scope suggestion' : 'Risk approved from scan finding', 'Risk', rid, '(proposed finding: ' + tpl + ')', window.CheckpointLib.actionsCreatedText(actIds, rid));
       return { rid: rid, actIds: actIds };
-    } catch (e) { warn(e); return null; }
+    } catch (e) {
+      warn(e);
+      /* The risk, and some actions, may already be saved: the log says so, naming only
+         what exists (1.308.6). The saves themselves are unchanged. */
+      if (riskSaved) audit(t.ctx ? 'Risk approved from scope suggestion' : 'Risk approved from scan finding', 'Risk', rid, '(proposed finding: ' + tpl + ')', window.CheckpointLib.actionsPartialText(madeIds, actIds.length, rid));
+      return null;
+    }
   }
 
   /* The proposed findings, grouped under their business risk
@@ -10591,12 +10600,14 @@ function showModal(opts) {
     var today = window.CheckpointLib.todayStr();
     var vuln = g.tpls.map(function (tpl) { return findingLabel(tpl); }).join('; ');
     var src = g.tpls.every(function (tpl) { return TPL[tpl] && TPL[tpl].ctx; }) ? 'Scope & context' : 'Posture scan';
+    var newRiskLine = null;
     try {
       var r = g.target, rid;
       var known = {};
       if (r) (r.actions || []).forEach(function (aid) { var a = S.actions.find(function (x) { return x.id === aid; }); if (a) known[String(a.title).toLowerCase()] = true; });
       var acts = g.actions.filter(function (a) { return !known[String(a.t).toLowerCase()]; });
       var actIds = acts.map(function (_, i) { return 'ACT-' + String(maxA + 1 + i).padStart(3, '0'); });
+      var madeIds = [];
       if (r) {
         rid = r.id;
         var before = r.L + '×' + r.I;
@@ -10613,17 +10624,24 @@ function showModal(opts) {
         r = { id: rid, title: g.biz.title, cat: g.biz.cat, cia: g.cia.slice(), src: src, L: g.L, I: g.I, controls: g.controls.slice(), owner: owner, status: 'Open', treat: 'Treat',
           actions: actIds, tpl: g.key, findings: g.tpls.slice(), threat: g.biz.threat, consequence: g.biz.consequence, vulnerability: vuln + ' (' + today + ')' };
         await Store.addRisk(r);
-        audit('Business risk approved from findings', 'Risk', rid, '(proposed: ' + g.tpls.join(', ') + ')', window.CheckpointLib.actionsCreatedText(actIds, rid));
+        newRiskLine = function (text) { audit('Business risk approved from findings', 'Risk', rid, '(proposed: ' + g.tpls.join(', ') + ')', text); };
       }
       for (var i = 0; i < acts.length; i++) {
         var a = acts[i];
         await Store.addAction({ id: actIds[i], title: a.t, risk: rid, control: a.control, pr: a.pr, owner: owner, due: daysFrom(a.days), status: 'Open', src: src });
+        madeIds.push(actIds[i]);
       }
+      /* Logged once the actions are saved, so the line names only actions that exist (1.308.6). */
+      if (newRiskLine) newRiskLine(window.CheckpointLib.actionsCreatedText(actIds, rid));
       g.tpls.forEach(function (tpl) { S.handledTpl.push(tpl); delete _riskInsightCache[tpl]; });
       S.proposed = S.proposed.filter(function (p) { return g.tpls.indexOf(p) === -1; });
       log('Risk <b>' + esc(rid) + '</b> ' + (g.target ? 'updated with ' : 'approved from ') + g.tpls.length + ' finding(s), with ' + actIds.length + ' action(s) assigned.');
       return { rid: rid, actIds: actIds, added: !!g.target };
-    } catch (e) { warn(e); return null; }
+    } catch (e) {
+      warn(e);
+      if (newRiskLine) newRiskLine(window.CheckpointLib.actionsPartialText(madeIds, actIds.length, rid));
+      return null;
+    }
   }
   /* Bulk approve: one confirmation, one pass, one summary. */
   async function approveGroups(groups, label) {
@@ -14254,8 +14272,10 @@ function showModal(opts) {
     if (!v) return null;
     var act = { id: nextRegId(S.actions, 'ACT-'), title: v.title, type: v.type, risk: '', control: v.control || '', pr: v.pr, owner: v.owner || 'Unassigned', due: v.due || daysFrom(auditFindingDays()), status: 'Open', evidenceUrl: '', src: 'Internal audit', evidence: preset.detail || '' };
     busy(true);
+    var findingSaved = false;
     try {
       await Store.addAction(act);
+      findingSaved = true;
       /* Logged as soon as the action is saved (1.308.5), before the saves that link it and can still fail. */
       audit('Audit finding raised', 'Action', act.id, '', v.type + ' from ' + a.id + ': ' + v.title);
       if (v.risk) {
@@ -14267,7 +14287,11 @@ function showModal(opts) {
       a.findingRefs = (a.findingRefs || []).concat([act.id]);
       await Store.updateAudit(a);
       toast('<b>' + act.id + '</b> (' + esc(v.type) + ') raised from ' + a.id);
-    } catch (e) { warn(e); busy(false); return null; }
+    } catch (e) {
+      warn(e); busy(false);
+      if (findingSaved) toastError('<b>' + esc(act.id) + '</b> was raised in the Actions register, but a later save failed, so it may not be linked to the audit or risk. Do not raise it again: open ' + esc(act.id) + ' and check its links. <i>Sync issue: ' + esc((e && e.message) || e) + '</i>');
+      return null;
+    }
     busy(false);
     return act;
   }
@@ -24823,6 +24847,7 @@ function showModal(opts) {
       var aiAssisted = !!window._riskDraftFromAi;
       var reviewer = (Graph.getAccount() && Graph.getAccount().name) || (Store.kind === 'demo' ? 'Demo user' : 'Practitioner');
       busy(true);
+      var riskSaved = false, madeIds = [];
       try {
         var newRisk = {
           id: rid, title: title, cat: document.getElementById('nrCategory').value.trim() || 'Uncategorised', src: 'Manual entry',
@@ -24838,6 +24863,7 @@ function showModal(opts) {
         var libKey = window._riskLibraryKey || '';
         if (libKey && window.CheckpointLib.businessRiskDef(libKey)) { newRisk.tpl = libKey; newRisk.src = 'Risk library'; }
         await Store.addRisk(newRisk);
+        riskSaved = true;
         /* Treatment actions inherit the severity of the risk they treat,
            rather than everything landing on Medium/30 whatever the
            register says. The risk's own inherent band (L x I, the same
@@ -24848,12 +24874,28 @@ function showModal(opts) {
         var sev = band(newRisk.L * newRisk.I);
         for (var i = 0; i < actionLines.length; i++) {
           await Store.addAction({ id: actIds[i], title: actionLines[i].title, risk: rid, control: actionLines[i].control, pr: sev, owner: owner, due: dueForPriority(sev), status: 'Open', src: 'Manual entry', aiAssisted: aiAssisted, aiReviewer: aiAssisted ? reviewer : '' });
+          madeIds.push(actIds[i]);
         }
         log('<b>' + rid + '</b> added to risk register manually' + (aiAssisted ? ' (AI-drafted, reviewed by ' + esc(reviewer) + ')' : '') + ': ' + esc(title));
         toast('<b>' + rid + '</b> added');
         audit('Risk added manually', 'Risk', rid, '', (aiAssisted ? 'AI-assisted, reviewed by ' + reviewer + ' — ' : '') + title);
         if (plan.target) audit('Risk target set', 'Risk', rid, 'none', plan.target.L + '×' + plan.target.I);
-      } catch (e) { warn(e); busy(false); toastError('Could not add the risk.'); return; }
+      } catch (e) {
+        warn(e);
+        /* The risk may be saved with some of its actions: the log says what exists (1.308.6). */
+        if (riskSaved) audit('Risk added manually', 'Risk', rid, '', (aiAssisted ? 'AI-assisted, reviewed by ' + reviewer + ' — ' : '') + title + ' — ' + window.CheckpointLib.actionsPartialText(madeIds, actIds.length, rid));
+        busy(false);
+        if (!riskSaved) { toastError('<b>Nothing was saved.</b> The risk could not be added. Check the connection and press Add again.'); return; }
+        /* The risk is in the register. Close and empty the form so pressing Add again cannot
+           make a second copy, and say plainly what saved (1.308.6). */
+        var notSaved = actionLines.slice(madeIds.length).map(function (l) { return esc(l.title); }).join('; ');
+        var panel = document.getElementById('addRiskPanel');
+        document.getElementById('nrTitle').value = '';
+        if (panel && panel.style.display !== 'none') App.toggleAddRisk();
+        renderAll();
+        toastError('<b>' + esc(rid) + ' was saved, but only ' + madeIds.length + ' of ' + actIds.length + ' action' + (actIds.length === 1 ? '' : 's') + ' were.</b> Not saved: ' + notSaved + '. Do not add the risk again. Open ' + esc(rid) + ' and add the missing action' + (actIds.length - madeIds.length === 1 ? '' : 's') + '.');
+        return;
+      }
       busy(false);
       App.toggleAddRisk();
       renderAll();
@@ -25477,8 +25519,10 @@ function showModal(opts) {
       if (!v) return;
       var a = { id: nextRegId(S.actions, 'ACT-'), title: v.title, type: 'Action', risk: r.id, control: '', pr: v.pr, owner: v.owner || 'Unassigned', due: v.due || dueForPriority(v.pr), status: 'Open', evidenceUrl: '', src: 'Risk treatment' };
       busy(true);
+      var actionSaved = false;
       try {
         await Store.addAction(a);
+        actionSaved = true;
         /* Logged as soon as the action is saved (1.308.5), before the risk save that can still fail. */
         audit('Treatment action added', 'Action', a.id, '', a.title + ' (risk ' + r.id + ')');
         r.actions = r.actions || [];
@@ -25486,7 +25530,10 @@ function showModal(opts) {
         recomputeRiskStatus(r);
         await Store.updateRisk(r);
         toast('<b>' + a.id + '</b> added to ' + r.id);
-      } catch (e) { warn(e); }
+      } catch (e) {
+        warn(e);
+        if (actionSaved) toastError('<b>' + esc(a.id) + '</b> was added to the Actions register, but it is not yet linked to ' + esc(r.id) + '. Do not add it again: open the action and set its risk. <i>Sync issue: ' + esc((e && e.message) || e) + '</i>');
+      }
       busy(false);
       closeDrawerUi();
       renderAll();
@@ -25593,8 +25640,10 @@ function showModal(opts) {
         src: document.getElementById('naSource').value
       };
       busy(true);
+      var actionSaved = false;
       try {
         await Store.addAction(a);
+        actionSaved = true;
         /* Logged as soon as the action itself is saved (1.308.5). The risk
            link below is two more saves; if one of them fails the action is
            still in SharePoint and must still be in the audit log, once. */
@@ -25611,7 +25660,10 @@ function showModal(opts) {
         }
         log('<b>' + a.id + '</b> (' + esc(a.type) + ') added from ' + esc(a.src) + ': ' + esc(a.title) + (linkedRisk ? ' — linked to ' + esc(linkedRisk) : ''));
         toast('<b>' + a.id + '</b> added');
-      } catch (e) { warn(e); }
+      } catch (e) {
+        warn(e);
+        if (actionSaved) toastError('<b>' + esc(a.id) + '</b> was added to the Actions register, but it is not yet linked to ' + esc(linkedRisk) + '. Do not add it again: open the action and set its risk. <i>Sync issue: ' + esc((e && e.message) || e) + '</i>');
+      }
       busy(false);
       App.toggleAddAction();
       renderAll();
@@ -31238,11 +31290,16 @@ function showModal(opts) {
         owner: me || 'Unassigned', ownerEmail: u ? (u.mail || u.upn || '') : '', due: dueForPriority(pr), status: 'Open', evidenceUrl: '',
         src: 'ASD Essentials ' + key + (rec && rec.r ? ': rated ' + L.ESS_RATING_NAMES[rec.r].toLowerCase() : '') };
       try { await Store.addAction(act); } catch (e) { warn(e); toast('Could not add the action.'); return; }
+      /* Logged as soon as the action exists, before the rating is linked to it (1.308.6). */
+      audit('Action raised', 'Action', act.id, '', 'From ASD Essentials ' + key + ': ' + act.title);
       var all = essRatings(), cur = all[key] || { r: 'NA', by: me, on: essTodayIso() };
       cur.act = (cur.act || []).concat(act.id);
       all[key] = cur;
-      await saveSettingJson('essentialsRatings', all);
-      audit('Action raised', 'Action', act.id, '', 'From ASD Essentials ' + key + ': ' + act.title);
+      try { await saveSettingJson('essentialsRatings', all); } catch (e) {
+        warn(e);
+        toastError('<b>' + esc(act.id) + '</b> is already in the Actions register, but it could not be linked to this rating. Do not raise it again: find it in the Actions register. <i>Sync issue: ' + esc((e && e.message) || e) + '</i>');
+        return;
+      }
       toast('<b>' + esc(act.id) + '</b> added to the Actions register, due ' + esc(fmtDate(act.due)));
       renderEssentials(); renderEssentialsDash();
       essDrawer(key);

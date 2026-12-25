@@ -14888,6 +14888,12 @@
     var ids = (actIds || []).filter(Boolean);
     return 'Open — ' + ids.length + ' action(s) created' + (ids.length ? ': ' + ids.join(', ') + ', linked to ' + rid : '');
   }
+  /* The line for a risk that saved when some of its actions did not: says
+     which actions exist, so the log never names one that was not saved (1.308.6). */
+  function actionsPartialText(savedIds, planned, rid) {
+    var ids = (savedIds || []).filter(Boolean);
+    return 'Open — risk saved, but only ' + ids.length + ' of ' + planned + ' action(s) were created' + (ids.length ? ': ' + ids.join(', ') + ', linked to ' + rid : '') + '. The rest did not save and are not in the Actions register.';
+  }
   function auditTargetKey(s) { return String(s == null ? '' : s).toLowerCase().replace(/\s+/g, ' ').trim(); }
   function unloggedFieldChanges(records, auditLog, opts) {
     opts = opts || {};
@@ -21330,7 +21336,7 @@
     findDuplicateIds: findDuplicateIds, duplicateRepairPlan: duplicateRepairPlan, mergeSettingValue: mergeSettingValue, settingMergeConflicts: settingMergeConflicts, settingDecisionClash: settingDecisionClash, DECISION_SETTING_KEYS: DECISION_SETTING_KEYS,
     todayInZone: todayInZone,
     refIdRaceLost: refIdRaceLost,
-    normFieldValue: normFieldValue, fieldConflicts: fieldConflicts, UNLOGGED_FIELDS: UNLOGGED_FIELDS, unloggedFieldChanges: unloggedFieldChanges, actionsCreatedText: actionsCreatedText,
+    normFieldValue: normFieldValue, fieldConflicts: fieldConflicts, UNLOGGED_FIELDS: UNLOGGED_FIELDS, unloggedFieldChanges: unloggedFieldChanges, actionsCreatedText: actionsCreatedText, actionsPartialText: actionsPartialText,
     scanEvidenceGroups: scanEvidenceGroups, suggestionBasis: suggestionBasis,
     parseMapRefs: parseMapRefs, crossMappedControls: crossMappedControls
   };
