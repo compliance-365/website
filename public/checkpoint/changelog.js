@@ -22,6 +22,14 @@ window.CHECKPOINT_CHANGELOG = [
     ],
   },
   {
+    version: '1.307.7',
+    date: '2026-12-24',
+    entries: [
+      'Incident titles now stay saved. The short title you typed when you logged an incident was only kept until the page was reloaded, then every incident was listed by its number (for example INC-0003). New incidents now keep their title. For incidents logged earlier, Checkpoint reads the title back from the activity log and shows it. Nothing is changed in your register just by opening it: the title is saved the next time you update that incident, and the activity log records when it was. If the activity log has no title for an incident, or has two different ones, Checkpoint keeps showing the number rather than guess. The title box now stops at 255 characters, the most the register can hold. Use the description for more.',
+      'A risk added with the Add risk form now keeps the target rating you chose on it. The form told you the target was set, and the activity log said so, but the target was only saved if you edited the risk afterwards. Risks already added without a saved target are not changed: open the risk, choose Edit and set the target again.',
+    ],
+  },
+  {
     version: '1.307.6',
     date: '2026-12-24',
     entries: [
