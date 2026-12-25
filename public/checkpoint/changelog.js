@@ -18,7 +18,8 @@ window.CHECKPOINT_CHANGELOG = [
       'Threat intel: an advisory you have assessed stays on the screen when it drops off the feed. "Affecting us" now counts your saved assessments, and an advisory marked "No longer on the feed" shows its decision, who made it and a link to its action, with a note when that action is open or closed.',
       'Threat intel: changing the "Your technology" tick boxes is now written to the activity log with the old and new list. If the save fails, the box goes back and nothing is logged.',
       'Threat intel: the app asks for the wider list of vendors and the newest 80 advisories. Older versions of Checkpoint keep getting the list they always had.',
-      'Each new assessment now keeps the product name, so it can still be read after the advisory leaves the feed.'
+      'Each new assessment now keeps the product name, so it can still be read after the advisory leaves the feed.',
+      'Threat intel: saved assessments are no longer cut to the newest 300. None is ever dropped; they are kept across several rows, and if the space ever ran out the save would be refused with a message rather than lose one. Older versions of Checkpoint still read the first row.'
     ]
   },
   {

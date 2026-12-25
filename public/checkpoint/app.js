@@ -20329,8 +20329,25 @@ function showModal(opts) {
   /* Asks the feed for the wider list (more vendors, the newest 80). A feed that does not know the
      question ignores it and sends its usual reply, so this is safe against an older deployment. */
   function threatFeedUrl() { return CONFIG.threatIntelUrl + (String(CONFIG.threatIntelUrl).indexOf('?') === -1 ? '?' : '&') + 'feed=wide'; }
-  function threatTriage() {
-    try { var o = JSON.parse((S.settings && S.settings.threatIntelTriage) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+  function threatTriage() { return window.CheckpointLib.threatTriageRead(S.settings); }
+  /* Saves assessments (id -> record) without ever dropping one. The records live in up to twenty setting rows
+     (lib threatTriagePlan); a row that gains a record is written before one that gives one up. A save that does
+     not land puts every row back as it was in this window. */
+  async function saveThreatTriage(updates) {
+    var L = window.CheckpointLib;
+    var chunks = L.threatTriageChunks(S.settings);
+    var all = L.threatTriageRead(S.settings);
+    Object.keys(updates).forEach(function (id) { all[id] = updates[id]; });
+    var plan = L.threatTriagePlan(chunks, all);
+    if (!plan.ok) { var fe = new Error(plan.error); fe.userFacing = true; throw fe; }
+    var prev = {};
+    plan.writes.forEach(function (w) { prev[w[0]] = S.settings[w[0]]; });
+    for (var i = 0; i < plan.writes.length; i++) {
+      var k = plan.writes[i][0];
+      /* Not set on S.settings first: the store takes the value from the call, and needs the old one to tell what another window changed. */
+      try { await Store.setSetting(k, plan.writes[i][1]); }
+      catch (e) { Object.keys(prev).forEach(function (key) { if (prev[key] === undefined) delete S.settings[key]; else S.settings[key] = prev[key]; }); throw e; }
+    }
   }
   var _tiFilter = 'all';
   var _tiSel = {}; /* advisories ticked for a batch assessment (this visit only; nothing is stored until a person confirms) */
@@ -28819,15 +28836,7 @@ function showModal(opts) {
       if (!plan.ok) { toast(esc(plan.error)); return; }
       busy(true);
       try {
-        var all = threatTriage();
-        Object.keys(plan.records).forEach(function (id) { all[id] = plan.records[id]; });
-        var keys = Object.keys(all);
-        if (keys.length > 300) keys.sort(function (x, y) { return String(all[x].date).localeCompare(String(all[y].date)); }).slice(0, keys.length - 300).forEach(function (k) { delete all[k]; });
-        var json = JSON.stringify(all);
-        var prevJson = S.settings.threatIntelTriage;
-        /* Not set on S.settings first: the store takes the value from the call, and needs the old one to tell what another window changed. */
-        try { await Store.setSetting('threatIntelTriage', json); }
-        catch (e) { S.settings.threatIntelTriage = prevJson; throw e; }
+        await saveThreatTriage(plan.records);
         Object.keys(plan.records).forEach(function (id) {
           audit('Threat advisory assessed', 'Threat intel', id, 'Not assessed', L.THREAT_TRIAGE_LABELS[v.outcome] + ' (batch of ' + ids.length + '): ' + plan.records[id].note.replace(/^Batch of \d+: /, ''));
         });
@@ -28925,13 +28934,8 @@ function showModal(opts) {
           rec.actionId = act.id;
           audit('Action created', 'Action', act.id, '', 'From threat intel ' + cveId);
         }
-        var all = threatTriage();
-        all[cveId] = rec;
-        var keys = Object.keys(all);
-        if (keys.length > 300) keys.sort(function (x, y) { return String(all[x].date).localeCompare(String(all[y].date)); }).slice(0, keys.length - 300).forEach(function (k) { delete all[k]; });
-        var json = JSON.stringify(all);
-        /* Not set on S.settings first: the store takes the value from the call, and needs the old one to tell what another window changed (1.308.2). */
-        await Store.setSetting('threatIntelTriage', json);
+        var one = {}; one[cveId] = rec;
+        await saveThreatTriage(one);
         audit('Threat advisory assessed', 'Threat intel', cveId, prev ? window.CheckpointLib.THREAT_TRIAGE_LABELS[prev.status] || '' : 'Not assessed', window.CheckpointLib.THREAT_TRIAGE_LABELS[v.status] + (rec.note ? ': ' + rec.note : ''));
         toast(cveId + ': ' + esc(window.CheckpointLib.THREAT_TRIAGE_LABELS[v.status]) + (rec.actionId && v.status === 'affected' ? ', action <b>' + esc(rec.actionId) + '</b>' : ''));
       } catch (e) { warn(e); }

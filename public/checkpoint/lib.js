@@ -13568,6 +13568,66 @@
     }
     return { ok: true, error: '', records: records };
   }
+  /* The saved threat advisory assessments (1.309.7). They used to live in one setting row, cut to the newest 300
+     (which silently deleted older ones, including "affects us"), and one row cannot hold more than a SharePoint
+     text column allows. Now the records are spread over up to twenty rows. Nothing is ever dropped: a record
+     stays in the row it is in, new ones go to the first row with room, and if every row is full the save is
+     refused with a plain message. Older versions of Checkpoint read only the first row. */
+  var THREAT_TRIAGE_KEYS = ['threatIntelTriage'];
+  for (var tk = 2; tk <= 20; tk++) THREAT_TRIAGE_KEYS.push('threatIntelTriage' + tk);
+  var THREAT_TRIAGE_CHUNK_CHARS = 30000;
+  function threatTriageParse(raw) {
+    try { var o = JSON.parse(raw || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+  }
+  /* settings: the settings map. Returns { key: records } for every row, in order. */
+  function threatTriageChunks(settings) {
+    var out = {};
+    THREAT_TRIAGE_KEYS.forEach(function (k) { out[k] = threatTriageParse(settings && settings[k]); });
+    return out;
+  }
+  /* Every saved assessment, from all rows. A record present in two rows (a save part-way through a move) is the same record. */
+  function threatTriageRead(settings) {
+    var all = {}, chunks = threatTriageChunks(settings);
+    THREAT_TRIAGE_KEYS.forEach(function (k) { Object.keys(chunks[k]).forEach(function (id) { if (!(id in all)) all[id] = chunks[k][id]; }); });
+    return all;
+  }
+  /* chunks: threatTriageChunks(); all: the full set to keep. Returns { ok, error, writes: [[key, json], ...] } with only the
+     rows that change, in a safe order: a row that gains a record is written before a row that gives one up. */
+  function threatTriagePlan(chunks, all, limit) {
+    limit = limit || THREAT_TRIAGE_CHUNK_CHARS;
+    var keys = THREAT_TRIAGE_KEYS, where = {}, next = {};
+    keys.forEach(function (k) { next[k] = {}; });
+    var size = function (k) { return JSON.stringify(next[k]).length; };
+    var place = function (id, rec, from) {
+      for (var i = from; i < keys.length; i++) {
+        next[keys[i]][id] = rec;
+        if (size(keys[i]) <= limit) { where[id] = keys[i]; return true; }
+        delete next[keys[i]][id];
+      }
+      return false;
+    };
+    var homeOf = {};
+    keys.forEach(function (k) { Object.keys(chunks[k] || {}).forEach(function (id) { if (!(id in homeOf)) homeOf[id] = k; }); });
+    var ids = Object.keys(all), fail = null;
+    /* Records that already have a row keep it when they still fit. */
+    ids.forEach(function (id) {
+      if (fail || !(id in homeOf)) return;
+      var i = keys.indexOf(homeOf[id]);
+      if (!place(id, all[id], i)) fail = id;
+    });
+    ids.forEach(function (id) { if (!fail && !(id in homeOf) && !place(id, all[id], 0)) fail = id; });
+    if (fail) return { ok: false, error: 'The record of threat advisory assessments is full, so ' + fail + ' could not be saved. Nothing was changed. Ask Compliance365 to widen it.', writes: [] };
+    var writes = [];
+    keys.forEach(function (k) {
+      var was = JSON.stringify(chunks[k] || {}), now = JSON.stringify(next[k]);
+      var wasEmpty = !Object.keys(chunks[k] || {}).length, nowEmpty = !Object.keys(next[k]).length;
+      if (was === now || (wasEmpty && nowEmpty)) return;
+      var gains = Object.keys(next[k]).some(function (id) { return !(id in (chunks[k] || {})); });
+      writes.push({ key: k, json: now, gains: gains });
+    });
+    writes.sort(function (a, b) { return (a.gains === b.gains ? 0 : a.gains ? -1 : 1); });
+    return { ok: true, error: '', writes: writes.map(function (w) { return [w.key, w.json]; }) };
+  }
   function threatIntelPackSummary(view, triage, actions) {
     var t = triage || {}, acts = actions || [];
     var open = function (id) { var a = acts.filter(function (x) { return x.id === id; })[0]; return !!a && a.status !== 'Done' && a.status !== 'Cancelled' && a.status !== 'Closed'; };
@@ -21003,7 +21063,7 @@
     clauseFinishSteps: clauseFinishSteps, CLAUSE_EVIDENCE_EXPECT: CLAUSE_EVIDENCE_EXPECT, clauseEvidenceFit: clauseEvidenceFit,
     TOP_MGMT_QUESTIONS: TOP_MGMT_QUESTIONS, topManagementInterview: topManagementInterview,
     NEXT_KIND_GUIDE: NEXT_KIND_GUIDE, nextForYou: nextForYou, welcomeScreens: welcomeScreens, GLOSSARY: GLOSSARY, PAGE_GUIDE: PAGE_GUIDE, pageGuide: pageGuide, WHO_AREAS: WHO_AREAS, whoDoesWhat: whoDoesWhat, whoAreaText: whoAreaText, BUILD_STAGES: BUILD_STAGES, BUILD_TOP_ITEMS: BUILD_TOP_ITEMS, guidedBuild: guidedBuild, HOW_TOS: HOW_TOS, howTo: howTo, GUIDED_STAGE_VIEWS: GUIDED_STAGE_VIEWS, GUIDED_ALWAYS: GUIDED_ALWAYS, guidedNavViews: guidedNavViews, nextStepRecord: nextStepRecord, howTosFor: howTosFor, personInitials: personInitials, SAVED_VIEW_MAX: SAVED_VIEW_MAX, savedViewsParse: savedViewsParse, savedViewsSame: savedViewsSame, savedViewsUpsert: savedViewsUpsert, howTosForStage: howTosForStage, startHere: startHere,
-    srDate: srDate, threatIntelPackSummary: threatIntelPackSummary, threatBatchPlan: threatBatchPlan, THREAT_BATCH_MAX: THREAT_BATCH_MAX, THREAT_BATCH_MIN_REASON: THREAT_BATCH_MIN_REASON,
+    srDate: srDate, threatIntelPackSummary: threatIntelPackSummary, THREAT_TRIAGE_KEYS: THREAT_TRIAGE_KEYS, THREAT_TRIAGE_CHUNK_CHARS: THREAT_TRIAGE_CHUNK_CHARS, threatTriageChunks: threatTriageChunks, threatTriageRead: threatTriageRead, threatTriagePlan: threatTriagePlan, threatBatchPlan: threatBatchPlan, THREAT_BATCH_MAX: THREAT_BATCH_MAX, THREAT_BATCH_MIN_REASON: THREAT_BATCH_MIN_REASON,
     buildXlsx: buildXlsx, buildRegisterDocx: buildRegisterDocx,
     ticketSystemFromUrl: ticketSystemFromUrl, ticketStatusCategory: ticketStatusCategory, latestTicketLinks: latestTicketLinks, ticketSyncProposals: ticketSyncProposals,
     documentHistory: documentHistory, documentApprovalRecord: documentApprovalRecord, samePersonName: samePersonName, approvalSignatureText: approvalSignatureText,
