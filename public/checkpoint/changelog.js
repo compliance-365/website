@@ -12,6 +12,16 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.309.9',
+    date: '2026-12-25',
+    entries: [
+      'Training videos: the captions now sit in a strip under the picture instead of over it, so they no longer cover the words on a slide.',
+      'Training videos: the second, greyed-out full screen button in the player bar is gone. The full screen button on the picture is the one to use.',
+      'My training and Policy attestation now find your own courses and policies even when you sign in under a different name from the one you were assigned under. When a course or policy is assigned, Checkpoint now keeps the person\'s Microsoft account ID with the record. Records assigned earlier are not changed; they are still matched on your own sign-in and email addresses, as before.',
+      'When nothing has been assigned to you, My training now says which sign-in name it checked.'
+    ]
+  },
+  {
     version: '1.309.8',
     date: '2026-12-25',
     entries: [
