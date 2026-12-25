@@ -47,12 +47,12 @@ describe('threatBatchPlan (pure)', () => {
 describe('the feed lets through the vendors CISA lists that small organisations run', () => {
   const entry = (v) => ({ cveID: 'CVE-2026-1', vendorProject: v, product: 'P', vulnerabilityName: 'n', shortDescription: 'd', dateAdded: '2026-12-20', dueDate: '2027-01-10', requiredAction: 'Patch', knownRansomwareCampaignUse: 'Unknown' });
   for (const v of ['Mitel', 'Acronis', 'ServiceNow', 'ConnectWise', 'Kaseya', 'SolarWinds', 'Trend Micro', 'Dell', 'TeamViewer']) {
-    test(v + ' is kept', () => assert.equal(shapeKevResponse({ vulnerabilities: [entry(v)] }, { now: '2026-12-24' }).length, 1));
+    test(v + ' is kept', () => assert.equal(shapeKevResponse({ vulnerabilities: [entry(v)] }, { now: '2026-12-24', wide: true }).length, 1));
   }
-  test('an unrelated vendor is still dropped, and the cap is 80', () => {
-    assert.equal(shapeKevResponse({ vulnerabilities: [entry('Acme Widgets')] }, { now: '2026-12-24' }).length, 0);
+  test('an unrelated vendor is still dropped, and the wide cap is 80', () => {
+    assert.equal(shapeKevResponse({ vulnerabilities: [entry('Acme Widgets')] }, { now: '2026-12-24', wide: true }).length, 0);
     const many = Array.from({ length: 120 }, (_, i) => Object.assign(entry('Microsoft'), { cveID: 'CVE-2026-' + i }));
-    assert.equal(shapeKevResponse({ vulnerabilities: many }, { now: '2026-12-24' }).length, 80);
+    assert.equal(shapeKevResponse({ vulnerabilities: many }, { now: '2026-12-24', wide: true }).length, 80);
   });
 });
 

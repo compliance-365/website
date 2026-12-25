@@ -14584,7 +14584,7 @@ function showModal(opts) {
     try {
       var ctl = typeof AbortController === 'function' ? new AbortController() : null;
       var timer = ctl ? setTimeout(function () { ctl.abort(); }, 6000) : null;
-      var res = await fetch(CONFIG.threatIntelUrl, ctl ? { signal: ctl.signal } : {});
+      var res = await fetch(threatFeedUrl(), ctl ? { signal: ctl.signal } : {});
       if (timer) clearTimeout(timer);
       var data = await res.json();
       window._tiItems = window.CheckpointLib.rankThreatIntelItems((data && data.items) || [], { industryId: orgProfileValue('orgIndustry'), stackTags: currentStackTags() });
@@ -20613,8 +20613,28 @@ function showModal(opts) {
     { requiredAction: 'Apply updates per vendor instructions.', cveId: 'CVE-2021-34473', vendor: 'Microsoft', product: 'Exchange Server', name: 'Exchange Server Remote Code Execution ("ProxyShell")', description: 'A pre-authentication remote code execution vulnerability chain in on-premises Exchange Server.', dateAdded: '2021-11-03', dueDate: '2021-11-17', knownRansomwareUse: true, tags: ['microsoft'], url: 'https://nvd.nist.gov/vuln/detail/CVE-2021-34473' }
   ];
 
-  function threatTriage() {
-    try { var o = JSON.parse((S.settings && S.settings.threatIntelTriage) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+  /* Asks the feed for the wider list (more vendors, the newest 80). A feed that does not know the
+     question ignores it and sends its usual reply, so this is safe against an older deployment. */
+  function threatFeedUrl() { return CONFIG.threatIntelUrl + (String(CONFIG.threatIntelUrl).indexOf('?') === -1 ? '?' : '&') + 'feed=wide'; }
+  function threatTriage() { return window.CheckpointLib.threatTriageRead(S.settings); }
+  /* Saves assessments (id -> record) without ever dropping one. The records live in up to twenty setting rows
+     (lib threatTriagePlan); a row that gains a record is written before one that gives one up. A save that does
+     not land puts every row back as it was in this window. */
+  async function saveThreatTriage(updates) {
+    var L = window.CheckpointLib;
+    var chunks = L.threatTriageChunks(S.settings);
+    var all = L.threatTriageRead(S.settings);
+    Object.keys(updates).forEach(function (id) { all[id] = updates[id]; });
+    var plan = L.threatTriagePlan(chunks, all);
+    if (!plan.ok) { var fe = new Error(plan.error); fe.userFacing = true; throw fe; }
+    var prev = {};
+    plan.writes.forEach(function (w) { prev[w[0]] = S.settings[w[0]]; });
+    for (var i = 0; i < plan.writes.length; i++) {
+      var k = plan.writes[i][0];
+      /* Not set on S.settings first: the store takes the value from the call, and needs the old one to tell what another window changed. */
+      try { await Store.setSetting(k, plan.writes[i][1]); }
+      catch (e) { Object.keys(prev).forEach(function (key) { if (prev[key] === undefined) delete S.settings[key]; else S.settings[key] = prev[key]; }); throw e; }
+    }
   }
   var _tiFilter = 'all';
   var _tiSel = {}; /* advisories ticked for a batch assessment (this visit only; nothing is stored until a person confirms) */
@@ -20623,12 +20643,12 @@ function showModal(opts) {
     var ranked = L.rankThreatIntelItems(rawItems, { industryId: industryId, stackTags: stackTags });
     window._tiItems = ranked; window._tiMeta = { updatedAt: updatedAt || '', isSample: !!isSample };
     var kpiEl = document.getElementById('tiKpiRow');
-    if (!ranked.length) {
+    if (!ranked.length && !Object.keys(threatTriage()).length) {
       if (kpiEl) kpiEl.innerHTML = '';
       el.innerHTML = '<div class="card" style="color:var(--paper-faint);font-size:var(--fs-2)">No current advisories for the products this feed tracks.</div>';
       return;
     }
-    var view = L.threatIntelTriage(ranked, threatTriage(), today), c = view.counts;
+    var view = L.threatIntelTriage(ranked, threatTriage(), today, S.actions || []), c = view.counts;
     if (kpiEl) kpiEl.innerHTML =
       kpiTile({ value: c.total, label: 'Advisories', sub: 'actively exploited, products this feed tracks' }) +
       kpiTile({ value: c.relevant, label: 'Relevant to you', sub: 'match your stack or industry', action: 'App.filterThreat', key: 'relevant', focus: _tiFilter, tone: c.relevant ? 'warn' : null }) +
@@ -20651,7 +20671,7 @@ function showModal(opts) {
     var rows = shown.map(function (it) {
       var a = it.assessment;
       var status = a
-        ? '<span class="chip ti-st-' + a.status + '">' + esc(a.label) + '</span>' + (a.actionId ? ' <button class="lnk" data-action="App.openAction" data-id="' + esc(a.actionId) + '">' + esc(a.actionId) + '</button>' : '') +
+        ? '<span class="chip ti-st-' + a.status + '">' + esc(a.label) + '</span>' + (a.actionId ? ' <button class="lnk" data-action="App.openAction" data-id="' + esc(a.actionId) + '">' + esc(a.actionId) + '</button>' + (a.actionState === 'closed' ? ' <span class="src">action closed</span>' : a.actionState === 'open' ? ' <span class="src">action open</span>' : '') : '') +
           '<div class="src">' + esc(a.by || '') + (a.date ? ' · ' + esc(fmtDateY(a.date)) : '') + '</div>'
         : '<span class="chip ti-st-awaiting">Awaiting assessment</span>';
       var btn = READONLY ? '' : '<button class="btn ' + (a ? 'ghost ' : '') + 'sm" data-action="App.assessThreat" data-id="' + esc(it.cveId) + '">' + (a ? 'Change' : 'Assess') + '</button>';
@@ -20659,12 +20679,12 @@ function showModal(opts) {
       var tick = (!a && !READONLY) ? '<label class="ti-tick" style="display:block;margin-bottom:6px"><input type="checkbox" data-change-action="App.toggleThreatSel" data-id="' + esc(it.cveId) + '"' + (_tiSel[it.cveId] ? ' checked' : '') + ' aria-label="Select ' + esc(it.cveId) + ' for batch assessment"></label>' : '';
       return '<div class="card ti-row ti-' + it.priority + (a ? ' ti-done' : '') + '">' +
         '<div class="ti-pri">' + tick + '<span class="chip ' + (it.priority === 'Critical' ? 'sev-Critical' : it.priority === 'High' ? 'sev-High' : '') + '">' + esc(it.priority) + '</span></div>' +
-        '<div class="ti-main"><b>' + esc(it.vendor) + ' — ' + esc(it.product) + '</b>' +
+        '<div class="ti-main"><b>' + (it.offFeed ? esc(it.product || it.cveId) : esc(it.vendor) + ' — ' + esc(it.product)) + '</b>' + (it.offFeed ? ' <span class="chip">No longer on the feed</span>' : '') +
           (it.relevant ? ' <span class="chip st-Implemented">Relevant to you</span>' : '') + (it.knownRansomwareUse ? ' <span class="chip sev-Critical">Known ransomware use</span>' : '') +
-          '<p>' + esc(it.name) + (it.description ? ': ' + esc(it.description) : '') + '</p>' +
+          (it.offFeed ? '<p class="src">CISA\'s list has moved on, but your assessment and its action are kept here.</p>' : '<p>' + esc(it.name) + (it.description ? ': ' + esc(it.description) : '') + '</p>') +
           (it.requiredAction ? '<p class="ti-req"><b>Required action:</b> ' + esc(it.requiredAction) + '</p>' : '') +
           (a && a.note ? '<p class="ti-req"><b>Assessment:</b> ' + esc(a.note) + '</p>' : '') +
-          '<div class="ti-meta">' + cve + ' · Added ' + esc(fmtDateY(it.dateAdded)) + (it.dueDate ? ' · <span' + (it.pastDue ? ' style="color:var(--fail)"' : '') + '>CISA fix-by ' + esc(fmtDateY(it.dueDate)) + '</span>' : '') + '</div></div>' +
+          '<div class="ti-meta">' + cve + (it.dateAdded ? ' · Added ' + esc(fmtDateY(it.dateAdded)) : '') + (it.dueDate ? ' · <span' + (it.pastDue ? ' style="color:var(--fail)"' : '') + '>CISA fix-by ' + esc(fmtDateY(it.dueDate)) + '</span>' : '') + '</div></div>' +
         '<div class="ti-side">' + status + btn + '</div></div>';
     }).join('');
     el.innerHTML = head + (rows || '<div class="card" style="color:var(--paper-faint);font-size:var(--fs-2)">Nothing matches this filter.</div>');
@@ -20676,7 +20696,7 @@ function showModal(opts) {
     var items = window._tiItems || [];
     if (!items.length) { toast('No advisories loaded yet.'); return null; }
     var today = window.CheckpointLib.todayStr();
-    var view = window.CheckpointLib.threatIntelTriage(items, threatTriage(), today), c = view.counts;
+    var view = window.CheckpointLib.threatIntelTriage(items, threatTriage(), today, S.actions || []), c = view.counts;
     var meta = window._tiMeta || {};
     return {
       title: 'Threat intelligence assessment',
@@ -20733,7 +20753,7 @@ function showModal(opts) {
     }
 
     listEl.innerHTML = '<div class="card" style="color:var(--paper-faint);font-size:var(--fs-2)">Loading current advisories…</div>';
-    fetch(CONFIG.threatIntelUrl).then(function (res) { return res.json(); }).then(function (data) {
+    fetch(threatFeedUrl()).then(function (res) { return res.json(); }).then(function (data) {
       var currentListEl = document.getElementById('tiListWrap');
       if (!currentListEl) return; // navigated away before this resolved
       renderThreatIntelItems(currentListEl, (data && data.items) || [], industryId, stackTags, data && data.updatedAt, false);
@@ -29133,7 +29153,7 @@ function showModal(opts) {
       if (el && window._tiItems) renderThreatIntelItems(el, window._tiItems, orgProfileValue('orgIndustry'), currentStackTags(), (window._tiMeta || {}).updatedAt, (window._tiMeta || {}).isSample);
     },
     threatSelectShown: function () {
-      var L = window.CheckpointLib, view = L.threatIntelTriage(window._tiItems || [], threatTriage(), L.todayStr());
+      var L = window.CheckpointLib, view = L.threatIntelTriage(window._tiItems || [], threatTriage(), L.todayStr(), S.actions || []);
       var shown = L.threatIntelFilter(view.items, _tiFilter).filter(function (x) { return !x.assessment; }).slice(0, L.THREAT_BATCH_MAX);
       _tiSel = {}; shown.forEach(function (x) { _tiSel[x.cveId] = true; });
       App.toggleThreatSelRefresh();
@@ -29173,15 +29193,7 @@ function showModal(opts) {
       if (!plan.ok) { toast(esc(plan.error)); return; }
       busy(true);
       try {
-        var all = threatTriage();
-        Object.keys(plan.records).forEach(function (id) { all[id] = plan.records[id]; });
-        var keys = Object.keys(all);
-        if (keys.length > 300) keys.sort(function (x, y) { return String(all[x].date).localeCompare(String(all[y].date)); }).slice(0, keys.length - 300).forEach(function (k) { delete all[k]; });
-        var json = JSON.stringify(all);
-        var prevJson = S.settings.threatIntelTriage;
-        /* Not set on S.settings first: the store takes the value from the call, and needs the old one to tell what another window changed. */
-        try { await Store.setSetting('threatIntelTriage', json); }
-        catch (e) { S.settings.threatIntelTriage = prevJson; throw e; }
+        await saveThreatTriage(plan.records);
         Object.keys(plan.records).forEach(function (id) {
           audit('Threat advisory assessed', 'Threat intel', id, 'Not assessed', L.THREAT_TRIAGE_LABELS[v.outcome] + ' (batch of ' + ids.length + '): ' + plan.records[id].note.replace(/^Batch of \d+: /, ''));
         });
@@ -29269,7 +29281,7 @@ function showModal(opts) {
       });
       if (!v) return;
       var today = window.CheckpointLib.todayStr();
-      var rec = { status: v.status, note: String(v.note || '').trim().slice(0, 400), by: myDisplayName() || 'Unknown', date: today, actionId: (prev && prev.actionId) || '' };
+      var rec = { status: v.status, note: String(v.note || '').trim().slice(0, 400), by: myDisplayName() || 'Unknown', date: today, actionId: (prev && prev.actionId) || '', title: ((it.vendor ? it.vendor + ' ' : '') + (it.product || '')).trim().slice(0, 120) };
       busy(true);
       try {
         if (v.status === 'affected' && !rec.actionId) {
@@ -29279,13 +29291,8 @@ function showModal(opts) {
           rec.actionId = act.id;
           audit('Action created', 'Action', act.id, '', 'From threat intel ' + cveId);
         }
-        var all = threatTriage();
-        all[cveId] = rec;
-        var keys = Object.keys(all);
-        if (keys.length > 300) keys.sort(function (x, y) { return String(all[x].date).localeCompare(String(all[y].date)); }).slice(0, keys.length - 300).forEach(function (k) { delete all[k]; });
-        var json = JSON.stringify(all);
-        /* Not set on S.settings first: the store takes the value from the call, and needs the old one to tell what another window changed (1.308.2). */
-        await Store.setSetting('threatIntelTriage', json);
+        var one = {}; one[cveId] = rec;
+        await saveThreatTriage(one);
         audit('Threat advisory assessed', 'Threat intel', cveId, prev ? window.CheckpointLib.THREAT_TRIAGE_LABELS[prev.status] || '' : 'Not assessed', window.CheckpointLib.THREAT_TRIAGE_LABELS[v.status] + (rec.note ? ': ' + rec.note : ''));
         toast(cveId + ': ' + esc(window.CheckpointLib.THREAT_TRIAGE_LABELS[v.status]) + (rec.actionId && v.status === 'affected' ? ', action <b>' + esc(rec.actionId) + '</b>' : ''));
       } catch (e) { warn(e); }
@@ -34742,8 +34749,13 @@ function showModal(opts) {
       var idx = current.indexOf(stackId);
       if (el.checked && idx === -1) current.push(stackId);
       if (!el.checked && idx !== -1) current.splice(idx, 1);
-      await Store.setSetting('orgTechStack', current.join(','));
+      var prevStack = orgProfileValue('orgTechStack');
+      var label = function (list) { return list.map(function (id) { var o = (window.TECH_STACK_OPTIONS || []).find(function (x) { return x.id === id; }); return o ? o.label : id; }).join(', '); };
+      try { await Store.setSetting('orgTechStack', current.join(',')); }
+      catch (e) { el.checked = !el.checked; warn(e); return; }
       S.settings.orgTechStack = current.join(',');
+      /* This list decides which advisories count as relevant (ISO 27001 A.5.7), so a change is logged with the old and new list. */
+      audit('Technology list changed', 'Setting', 'orgTechStack', label(prevStack.split(',').map(function (x) { return x.trim(); }).filter(Boolean)), label(current));
       renderThreatIntel();
     },
 
