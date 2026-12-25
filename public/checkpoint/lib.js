@@ -928,11 +928,14 @@
      match the casing stored when the campaign was created, which would
      otherwise silently show an employee an empty list while the
      practitioner's chase list still names them. */
-  function outstandingAttestationsFor(rows, upn) {
+  function outstandingAttestationsFor(rows, upn, myId) {
+    var mine = String(myId || '').trim().toLowerCase();
     var want = (Array.isArray(upn) ? upn : [upn]).map(function (x) { return String(x || '').trim().toLowerCase(); }).filter(Boolean);
-    if (!want.length) return [];
+    if (!want.length && !mine) return [];
     return (rows || []).filter(function (r) {
-      return want.indexOf(String(r.upn || '').toLowerCase()) > -1 && r.status !== 'Acknowledged' && r.status !== 'Exempt';
+      var rid = String(r.userId || '').trim().toLowerCase();
+      var isMine = rid && mine ? rid === mine : want.indexOf(String(r.upn || '').trim().toLowerCase()) > -1;
+      return isMine && r.status !== 'Acknowledged' && r.status !== 'Exempt';
     });
   }
 
@@ -2339,7 +2342,7 @@
       controls: ['A.8.8'], checks: ['patch', 'gh-dependabot'],
       yes: 'Vulnerabilities are identified and remediated within defined timeframes based on severity.' },
     { key: 'pentest', label: 'Penetration testing', re: /penetration test|pen[- ]?test|ethical hack|red[- ]team/i,
-      controls: ['A.8.8', 'A.8.29'], checks: [],
+      controls: ['A.8.8', 'A.8.29'], checks: [], noDraft: true, caution: 'Checkpoint cannot see an independent penetration test. Say who tested, when, and what was done about the findings.',
       yes: 'Independent penetration testing is performed, and findings are tracked to remediation.' },
     { key: 'devices', label: 'Device management', re: /mobile devices?|\bmdm\b|device management|managed devices?|laptops?|workstations?|endpoint (management|compliance)|\bbyod\b|bring your own/i,
       controls: ['A.8.1'], checks: ['device', 'compliance-policy', 'device-checkin', 'device-encryption'],
@@ -2377,8 +2380,8 @@
     { key: 'risk', label: 'Risk management', re: /risk (assessment|management|register|treatment)|assess\w* (security )?risks?/i,
       controls: [], checks: [], register: 'risks',
       yes: 'Information security risks are assessed, recorded in a risk register and treated, with residual risk accepted by management.' },
-    { key: 'audit', label: 'Independent review & certification', re: /certif|iso ?27001|soc ?2|\bsoc 1\b|attestation|independent (audit|review|assessment)|external audit|internal audit/i,
-      controls: ['A.5.35', 'A.5.36'], checks: ['audit-review'], caution: 'Certification and audit-report status must be stated by you. Checkpoint never claims an audit outcome.',
+    { key: 'audit', label: 'Independent review & certification', re: /certif(ied|ication)|iso ?27001|soc ?2|\bsoc 1\b|attestation|independent (audit|review|assessment)|external audit|internal audit/i,
+      controls: ['A.5.35', 'A.5.36'], checks: ['audit-review'], noDraft: true, caution: 'Certification and audit-report status must be stated by you. Checkpoint never claims an audit outcome.',
       yes: 'Information security is independently reviewed at planned intervals, and compliance with policies is checked.' },
     { key: 'classification', label: 'Data classification & labelling', re: /classif|labell?ing|sensitivity labels?|data handling/i,
       controls: ['A.5.12', 'A.5.13'], checks: ['labels'],
@@ -2532,31 +2535,62 @@
     var allExcluded = controls.length && !applicable.length && !checks.length && !registers.length;
     if (allExcluded) verdict = 'Not applicable';
 
-    var lib = null, best = 0;
+    /* ctx.requireEvidence (the questionnaire screen, not the Trust
+       Center): a status in the SoA is the practitioner's own word, so
+       "Implemented" with nothing linked, nothing scanned and nothing
+       recorded is a Partial, never a Yes. */
+    var needsEvidence = [];
+    if (ctx.requireEvidence && verdict === 'Yes' && !pass.length && !regHits.length) {
+      needsEvidence = implemented.filter(function (c) { return !c.evidenced; });
+      if (needsEvidence.length) verdict = 'Partial';
+    }
+    /* Topics Checkpoint can never evidence (an independent test, an
+       audit result): only the organisation can say. No draft, no Yes. */
+    var drafting = topics.filter(function (t) { return !(ctx.requireEvidence && t.noDraft); });
+    var selfDeclared = ctx.requireEvidence && topics.length > 0 && !drafting.length;
+    if (selfDeclared && verdict !== 'Not applicable') verdict = 'Not evidenced';
+    if (ctx.requireEvidence && topics.some(function (t) { return t.noDraft; }) && !cautions.length) cautions.push('Checkpoint cannot state this for you. Write what is true.');
+
+    /* A library answer is reused only when it is the SAME question (the
+       same words once small words are dropped, and the same topics).
+       A merely similar one is a suggestion to check, never an answer:
+       "at rest" and "in transit" share most of their words. */
+    var qKey = questionTokens(question).sort().join(' '), topicKey = topics.map(function (t) { return t.key; }).sort().join(',');
+    var lib = null, sug = null, best = 0;
     (ctx.library || []).forEach(function (e) {
       var s = questionSimilarity(question, e.question);
-      if (s > best) { best = s; lib = e; }
+      var sameWords = questionTokens(e.question).sort().join(' ') === qKey && qKey !== '';
+      var sameTopics = matchQuestionTopics(e.question).map(function (t) { return t.key; }).sort().join(',') === topicKey;
+      if (sameWords && sameTopics) { if (!lib) lib = e; }
+      else if (s >= 0.6 && s > best) { best = s; sug = e; }
     });
-    if (best < 0.6) lib = null;
+    if (lib) best = 1;
+    var suggestion = !lib && sug ? { id: sug.id, question: sug.question || '', answer: sug.answer || '', verdict: sug.verdict || '', approvedDate: sug.approvedDate || '', similarity: Math.round(best * 100) / 100 } : null;
 
     var draft = '', source = 'none';
     if (lib) { draft = lib.answer || ''; source = 'library'; }
     else if (verdict === 'Yes') {
-      draft = topics.map(function (t) { return t.yes; }).filter(function (s, i, a) { return a.indexOf(s) === i; }).slice(0, 2).join(' ');
-      source = 'evidence';
+      draft = drafting.map(function (t) { return t.yes; }).filter(function (s, i, a) { return a.indexOf(s) === i; }).slice(0, 2).join(' ');
+      source = draft ? 'evidence' : 'none';
     }
     /* A reused answer approved under different evidence is the drift a
        reviewer most needs to see: the words say yes, the tenant no
        longer does. */
     var evidenceChanged = !!(lib && lib.verdict && lib.verdict !== verdict && verdict !== 'Not evidenced');
+    /* Other reasons to read a reused answer again before it is sent. */
+    var reuseWarnings = [];
+    if (lib) {
+      if (lib.verdict && lib.verdict !== 'Yes') reuseWarnings.push('It was approved when the evidence only said ' + lib.verdict + '. Check it still reads true.');
+      if (ctx.today && ctx.answerMaxAgeDays && lib.approvedDate && lib.approvedDate < addDaysIso(ctx.today, -ctx.answerMaxAgeDays)) reuseWarnings.push('It was approved on ' + lib.approvedDate + ', before your current review interval. Check it is still true.');
+    }
 
     var confidence = 'Low';
-    if (lib && best >= 0.8 && !evidenceChanged) confidence = 'High';
+    if (lib && !evidenceChanged && !reuseWarnings.length) confidence = 'High';
     else if (verdict === 'Yes' && pass.length) confidence = 'High';
     else if (lib || verdict === 'Yes' || verdict === 'Partial') confidence = 'Medium';
 
     var evidence = [];
-    applicable.forEach(function (c) { evidence.push(c.code + ' ' + c.title + ': ' + c.status + (c.evidenced ? ' (evidence linked)' : '')); });
+    applicable.forEach(function (c) { evidence.push(c.code + ' ' + c.title + ': ' + c.status + (c.evidenced ? ' (evidence linked)' : ctx.requireEvidence && c.status === 'Implemented' ? ' (no evidence linked)' : '')); });
     checks.forEach(function (k) { evidence.push('Posture check "' + k.label + '": ' + k.result + (ctx.scanDate ? ' (scan ' + ctx.scanDate + ')' : '') + (k.result !== 'pass' && k.note ? ' — ' + k.note : '')); });
     registers.forEach(function (r) { evidence.push((r.key === 'risks' ? 'Risk register' : r.key === 'aiSystems' ? 'AI systems register' : r.key) + ': ' + r.count + ' record(s)'); });
     controls.filter(function (c) { return !c.applicable; }).forEach(function (c) { evidence.push(c.code + ' ' + c.title + ': marked not applicable in the SoA'); });
@@ -2566,7 +2600,7 @@
       topics: topics.map(function (t) { return t.label; }),
       verdict: verdict, draft: draft, source: source, confidence: confidence,
       libraryId: lib ? lib.id : null, librarySimilarity: lib ? Math.round(best * 100) / 100 : 0,
-      evidenceChanged: evidenceChanged,
+      evidenceChanged: evidenceChanged, reuseWarnings: reuseWarnings, suggestion: suggestion, needsEvidence: needsEvidence.map(function (c) { return c.code; }),
       controls: controls, checks: checks, evidence: evidence, cautions: cautions,
       failing: fail.map(function (k) { return k.label; })
     };
@@ -3123,6 +3157,16 @@
      Closed and Retired are not, so they drop out of everything that
      counts what is due. */
   var CALENDAR_STATUSES = [{ value: 'Active', label: 'Active' }, { value: 'Done', label: 'Completed' }, { value: 'Closed', label: 'Closed' }, { value: 'Retired', label: 'Retired (no longer done)' }];
+  /* The next planned internal audit for a framework. A client that holds
+     one framework gets the earliest planned audit, as always. One that
+     holds several gets the earliest audit for that framework or one that
+     covers them all (no framework recorded), never another framework's
+     audit under this framework's name. */
+  function nextPlannedAudit(audits, fw, multi) {
+    return (audits || []).filter(function (a) {
+      return a.status === 'Planned' && (!multi || !a.fw || a.fw === fw);
+    }).sort(function (a, b) { return (a.planned || '').localeCompare(b.planned || ''); })[0] || null;
+  }
   function calendarItemLive(c) {
     return !!c && ['Done', 'Closed', 'Retired', 'Inactive'].indexOf(c.status) === -1;
   }
@@ -13984,6 +14028,18 @@
     (me.proxyAddresses || []).forEach(function (a) { if (/^smtp:/i.test(a)) add(a); });
     return out;
   }
+  /* The words of the caption cues showing now, as plain text for the
+     caption strip under a training video. Cues come from the browser's
+     video track (each has .text). The strip is filled with textContent, so
+     nothing is ever read as markup; angle brackets are simply left out. */
+  function captionText(cues) {
+    var out = [];
+    for (var i = 0; cues && i < cues.length; i++) {
+      var t = String((cues[i] && cues[i].text) || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
+      if (t) out.push(t);
+    }
+    return out.join(' ');
+  }
   function dueDateAu(value) {
     var s = normaliseDateInput(value);
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
@@ -21322,6 +21378,7 @@
     assignmentLink: assignmentLink,
     ownAddressesFromProfile: ownAddressesFromProfile,
     dueDateAu: dueDateAu,
+    captionText: captionText,
     MONITOR_SETUP_ROLES: MONITOR_SETUP_ROLES, MONITOR_REGIONS: MONITOR_REGIONS, monitorAppName: monitorAppName, monitorAppNameOk: monitorAppNameOk, monitorPackageUrl: monitorPackageUrl, monitorDeployParameters: monitorDeployParameters, monitorRolesToAssign: monitorRolesToAssign,
     emailSpfResult: emailSpfResult, emailDmarcResult: emailDmarcResult, emailDkimResult: emailDkimResult, outsideViewDomains: outsideViewDomains, lookalikeDomains: lookalikeDomains, outsideLookalikeResult: outsideLookalikeResult, outsideSubdomainNames: outsideSubdomainNames, outsideSubdomainResult: outsideSubdomainResult, outsideWebsiteResult: outsideWebsiteResult, outsideEmailFindings: outsideEmailFindings, outsideViewFindings: outsideViewFindings, outsideDanglingResult: outsideDanglingResult, outsideTakeoverProne: outsideTakeoverProne, outsideNsgExposure: outsideNsgExposure, outsideAzureDigest: outsideAzureDigest, outsideAzureFindings: outsideAzureFindings, outsideAzureNotConnected: outsideAzureNotConnected, outsideViewSummary: outsideViewSummary, outsideViewActionDraft: outsideViewActionDraft, OUTSIDE_VIEW_AREAS: OUTSIDE_VIEW_AREAS, OUTSIDE_VIEW_MAX_DOMAINS: OUTSIDE_VIEW_MAX_DOMAINS, appCredentialResult: appCredentialResult,
     passwordExpiryResult: passwordExpiryResult, azureDefenderResult: azureDefenderResult, ssprRegistrationResult: ssprRegistrationResult, breakGlassResult: breakGlassResult,
@@ -21353,7 +21410,7 @@
     FINANCIAL_CURRENCIES: FINANCIAL_CURRENCIES, financialCurrency: financialCurrency,
     parseFxRates: parseFxRates, fxRate: fxRate, fxConvert: fxConvert, ecbDailyXmlToRates: ecbDailyXmlToRates, parseFinancialThresholdsText: parseFinancialThresholdsText,
     financialThresholdsText: financialThresholdsText, riskFinancialGuidance: riskFinancialGuidance, frequencyOverrideLevel: frequencyOverrideLevel,
-    toCsv: toCsv, irapControlsMatrix: irapControlsMatrix, irapEvidenceIndex: irapEvidenceIndex, irapEvidenceQuality: irapEvidenceQuality, ismScanEvidence: ismScanEvidence, buildSspAnnexXlsx: buildSspAnnexXlsx, ismReleaseLabel: ismReleaseLabel, irapPoam: irapPoam, irapDeterminations: irapDeterminations, irapAcceptedRisks: irapAcceptedRisks, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
+    toCsv: toCsv, csvSafeRows: csvSafeRows, irapControlsMatrix: irapControlsMatrix, irapEvidenceIndex: irapEvidenceIndex, irapEvidenceQuality: irapEvidenceQuality, ismScanEvidence: ismScanEvidence, buildSspAnnexXlsx: buildSspAnnexXlsx, ismReleaseLabel: ismReleaseLabel, irapPoam: irapPoam, irapDeterminations: irapDeterminations, irapAcceptedRisks: irapAcceptedRisks, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
     canonicalJson: canonicalJson, base64ToBytes: base64ToBytes, bytesToBase64: bytesToBase64,
     verifyEntitlementSignature: verifyEntitlementSignature, signEntitlementPayload: signEntitlementPayload,
     evaluateEntitlement: evaluateEntitlement, reconcileActivationSources: reconcileActivationSources, addDaysToDateStr: addDaysToDateStr, todayStr: todayStr, textFingerprint: textFingerprint, inputTokensIn: inputTokensIn, restoreTemplateTokens: restoreTemplateTokens,
@@ -21463,6 +21520,7 @@
     refIdRaceLost: refIdRaceLost,
     normFieldValue: normFieldValue, fieldConflicts: fieldConflicts, UNLOGGED_FIELDS: UNLOGGED_FIELDS, unloggedFieldChanges: unloggedFieldChanges, actionsCreatedText: actionsCreatedText, actionsPartialText: actionsPartialText,
     scanEvidenceGroups: scanEvidenceGroups, suggestionBasis: suggestionBasis,
-    parseMapRefs: parseMapRefs, crossMappedControls: crossMappedControls
+    parseMapRefs: parseMapRefs, crossMappedControls: crossMappedControls,
+    nextPlannedAudit: nextPlannedAudit
   };
 });

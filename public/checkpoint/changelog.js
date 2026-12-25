@@ -12,6 +12,31 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.309.13',
+    date: '2026-12-25',
+    entries: [
+      'Fixed: "Back up now" could not save to SharePoint when the backup was over about 4 MB. The browser refused the upload address, the copy still downloaded to your computer, but nothing reached the "Checkpoint backups" folder. It now saves there. The same fix covers the Microsoft 365 Copilot briefing.',
+      'If a file cannot be sent to SharePoint, the message now says so in plain words and that nothing was saved there. A backup or briefing is only recorded as saved when SharePoint confirms the file, and a half-finished upload is cleared away.',
+      'Security: Checkpoint\'s page policy now allows the SharePoint upload address and nothing wider. Only the upload path (/_api/v2.0/drives/) on a sharepoint.com address is open, and only over https. SharePoint pages and every other site stay blocked.',
+      'Security questionnaires: a similar question in your answer library is no longer used as the answer. "Encrypt data at rest" and "encrypt data in transit" were being treated as the same question. Only the identical question is reused. A similar one is shown as a suggestion, and you choose "Use as a starting point".',
+      'Security questionnaires: an answer already in your library is never replaced. If you change the wording, it is saved as a new answer beside the old one. To change an old answer on purpose, use Edit in the Answer library. If a save fails, nothing changes.',
+      'Security questionnaires: a "Yes" now needs something behind it. A control marked Implemented with no evidence linked, no passing scan and no record is shown as Partial. A scan older than twice your scan interval is not used, and the question says so.',
+      'Security questionnaires: nothing is drafted for independent penetration testing, SOC 2 or certification questions. Only you can say, and the screen says so. A question about TLS certificates is no longer treated as a certification question.',
+      'Security questionnaires: a reused answer is flagged when it was approved while the evidence only said Partial or No, or before your document review interval.',
+      'Security questionnaires: what you type is kept when you leave the page and come back, and after a reload, until you press Clear or close the tab. It is kept in your browser only, not in SharePoint. An approved answer is now locked, with a note that it is changed in the Answer library.',
+      'Security questionnaires: the exported CSV can no longer run as a formula in Excel when a question starts with = + - or @.',
+      'Training videos: the captions now sit in a strip under the picture instead of over it, so they no longer cover the words on a slide.',
+      'Training videos: the second, greyed-out full screen button in the player bar is gone. The full screen button on the picture is the one to use.',
+      'My training and Policy attestation now find your own courses and policies even when you sign in under a different name from the one you were assigned under. When a course or policy is assigned, Checkpoint now keeps the person\'s Microsoft account ID with the record. Records assigned earlier are not changed; they are still matched on your own sign-in and email addresses, as before.',
+      'When nothing has been assigned to you, My training now says which sign-in name it checked.',
+      'Board view: if your organisation holds more than one framework, there is now a row of framework buttons at the top. Choose ISO 42001 (or any other) and the readiness figure, the roadmap, the next internal audit, the Present slides and the status email all switch to that framework. Before this, the Board view always showed ISO 27001, whatever you had picked.',
+      'The parts that belong to the whole organisation (posture score, risks, overdue actions, management reviews and the compliance calendar) are marked "all frameworks", so a board can see what is specific to the framework and what is not.',
+      'The Board view no longer shows an audit planned for another framework (for example an AI audit under ISO 27001 readiness).',
+      'The Dashboard\'s framework buttons now work the same way: the certification journey under them follows the framework you pick, and your pick carries to the Board view, the Statement of Applicability and the reports.',
+      'If your organisation holds only ISO 27001, nothing on the Board view changes.',
+    ],
+  },
+  {
     version: '1.309.8',
     date: '2026-12-25',
     entries: [

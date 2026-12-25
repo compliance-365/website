@@ -2571,13 +2571,29 @@ window.Graph = (function () {
       method: 'POST', body: { item: { '@microsoft.graph.conflictBehavior': 'replace' } }, scopes: CONFIG.scopesProvision
     });
     var CHUNK = 320 * 1024 * 12, size = blob.size, last = null;
-    for (var start = 0; start < size; start += CHUNK) {
-      var end = Math.min(start + CHUNK, size);
-      var res = await fetch(session.uploadUrl, { method: 'PUT', headers: { 'Content-Range': 'bytes ' + start + '-' + (end - 1) + '/' + size }, body: blob.slice(start, end) });
-      last = await res.json().catch(function () { return {}; });
-      if (!res.ok && res.status !== 202) throw new Error((last.error && last.error.message) || ('Upload failed: ' + res.status));
+    try {
+      for (var start = 0; start < size; start += CHUNK) {
+        var end = Math.min(start + CHUNK, size), res;
+        try {
+          res = await fetch(session.uploadUrl, { method: 'PUT', headers: { 'Content-Range': 'bytes ' + start + '-' + (end - 1) + '/' + size }, body: blob.slice(start, end) });
+        } catch (netErr) {
+          /* "Failed to fetch" / "Load failed": the browser would not send the piece (blocked by the page's security
+             policy, or the connection dropped). Say so plainly; nothing reached SharePoint. */
+          var plain = new Error('Checkpoint could not send this file to SharePoint (the browser refused or lost the connection to the upload address). Nothing was saved in SharePoint.');
+          plain.userFacing = true; plain.code = 'upload_unreachable';
+          throw plain;
+        }
+        last = await res.json().catch(function () { return {}; });
+        if (!res.ok && res.status !== 202) throw new Error((last.error && last.error.message) || ('Upload failed: ' + res.status));
+      }
+      /* Only the last piece answers with the saved file. Anything else is not a saved file. */
+      if (!last || !last.id) throw new Error('SharePoint did not confirm the file was saved. Nothing was recorded as saved.');
+    } catch (e) {
+      /* Ask SharePoint to drop the half-made upload so it leaves no empty placeholder. Best effort. */
+      try { await fetch(session.uploadUrl, { method: 'DELETE' }); } catch (ignore) { /* blocked or offline: nothing more to do */ }
+      throw e;
     }
-    return last || {};
+    return last;
   }
 
   /* ============================================================

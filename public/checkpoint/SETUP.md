@@ -665,8 +665,9 @@ every campaign permanently short of 100%.
   but this one. Scripts, styles and fonts are `'self'` only (both fonts
   are vendored into `fonts/`, not fetched from Google Fonts); the only
   external origins are on `connect-src`: Graph, Entra sign-in, the
-  client's own Azure OpenAI resource, and the self-serve activation
-  Lambda. `index.html`'s own comments explain each one.
+  client's own Azure OpenAI resource, the self-serve activation
+  Lambda, and the SharePoint upload address (only `https://*.sharepoint.com/_api/v2.0/drives/`,
+  which large backups use; Graph returns it on the client's own SharePoint host). `index.html`'s own comments explain each one.
 - Those are the only security headers in force. GitHub Pages serves this
   app (see `RELEASE.md` §4) and does not support custom response headers,
   so anything that can only be sent as a header — `X-Frame-Options` and
