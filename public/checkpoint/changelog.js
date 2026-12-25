@@ -12,6 +12,19 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.309.12',
+    date: '2026-12-25',
+    entries: [
+      'Security questionnaires: a similar question in your answer library is no longer used as the answer. "Encrypt data at rest" and "encrypt data in transit" were being treated as the same question. Only the identical question is reused. A similar one is shown as a suggestion, and you choose "Use as a starting point".',
+      'Security questionnaires: an answer already in your library is never replaced. If you change the wording, it is saved as a new answer beside the old one. To change an old answer on purpose, use Edit in the Answer library. If a save fails, nothing changes.',
+      'Security questionnaires: a "Yes" now needs something behind it. A control marked Implemented with no evidence linked, no passing scan and no record is shown as Partial. A scan older than twice your scan interval is not used, and the question says so.',
+      'Security questionnaires: nothing is drafted for independent penetration testing, SOC 2 or certification questions. Only you can say, and the screen says so. A question about TLS certificates is no longer treated as a certification question.',
+      'Security questionnaires: a reused answer is flagged when it was approved while the evidence only said Partial or No, or before your document review interval.',
+      'Security questionnaires: what you type is kept when you leave the page and come back, and after a reload, until you press Clear or close the tab. It is kept in your browser only, not in SharePoint. An approved answer is now locked, with a note that it is changed in the Answer library.',
+      'Security questionnaires: the exported CSV can no longer run as a formula in Excel when a question starts with = + - or @.',
+    ],
+  },
+  {
     version: '1.309.8',
     date: '2026-12-25',
     entries: [
