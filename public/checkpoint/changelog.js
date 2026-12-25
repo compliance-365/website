@@ -15,7 +15,6 @@ window.CHECKPOINT_CHANGELOG = [
     version: '1.309.13',
     date: '2026-12-25',
     entries: [
-<<<<<<< HEAD
       'Fixed: "Back up now" could not save to SharePoint when the backup was over about 4 MB. The browser refused the upload address, the copy still downloaded to your computer, but nothing reached the "Checkpoint backups" folder. It now saves there. The same fix covers the Microsoft 365 Copilot briefing.',
       'If a file cannot be sent to SharePoint, the message now says so in plain words and that nothing was saved there. A backup or briefing is only recorded as saved when SharePoint confirms the file, and a half-finished upload is cleared away.',
       'Security: Checkpoint\'s page policy now allows the SharePoint upload address and nothing wider. Only the upload path (/_api/v2.0/drives/) on a sharepoint.com address is open, and only over https. SharePoint pages and every other site stay blocked.',
@@ -30,15 +29,12 @@ window.CHECKPOINT_CHANGELOG = [
       'Training videos: the second, greyed-out full screen button in the player bar is gone. The full screen button on the picture is the one to use.',
       'My training and Policy attestation now find your own courses and policies even when you sign in under a different name from the one you were assigned under. When a course or policy is assigned, Checkpoint now keeps the person\'s Microsoft account ID with the record. Records assigned earlier are not changed; they are still matched on your own sign-in and email addresses, as before.',
       'When nothing has been assigned to you, My training now says which sign-in name it checked.',
-    ],
-=======
       'Board view: if your organisation holds more than one framework, there is now a row of framework buttons at the top. Choose ISO 42001 (or any other) and the readiness figure, the roadmap, the next internal audit, the Present slides and the status email all switch to that framework. Before this, the Board view always showed ISO 27001, whatever you had picked.',
       'The parts that belong to the whole organisation (posture score, risks, overdue actions, management reviews and the compliance calendar) are marked "all frameworks", so a board can see what is specific to the framework and what is not.',
       'The Board view no longer shows an audit planned for another framework (for example an AI audit under ISO 27001 readiness).',
       'The Dashboard\'s framework buttons now work the same way: the certification journey under them follows the framework you pick, and your pick carries to the Board view, the Statement of Applicability and the reports.',
-      'If your organisation holds only ISO 27001, nothing on the Board view changes.'
-    ]
->>>>>>> origin/claude/project-thread-h3j47w
+      'If your organisation holds only ISO 27001, nothing on the Board view changes.',
+    ],
   },
   {
     version: '1.309.8',
