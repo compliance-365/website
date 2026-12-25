@@ -3865,6 +3865,39 @@
     return { state: 'open', days: days };
   }
 
+  /* Incident titles (1.307.7). Until this release the store wrote the
+     incident's ID into SharePoint's Title column and the title the person
+     typed was never saved, so after a reload every incident was listed by
+     its ID. The typed title is still in the audit log: the "Incident
+     logged" line holds it. This reads it back for display only; nothing
+     is written until the incident is next saved. Returns { id: title } for
+     the incidents whose stored title is empty or just the ID. It never
+     guesses: it gives nothing for an ID that has two incident rows, or
+     whose "Incident logged" lines carry different titles (an ID that was
+     used twice), or that has no such line. */
+  var INCIDENT_TITLE_MAX = 255;
+  function incidentTitlesFromAudit(incidents, auditLog) {
+    var list = (incidents || []).filter(Boolean), out = {};
+    var rowsPerId = {};
+    list.forEach(function (n) { rowsPerId[n.id] = (rowsPerId[n.id] || 0) + 1; });
+    var loggedAs = {};
+    (auditLog || []).forEach(function (e) {
+      if (!e || e.action !== 'Incident logged' || e.targetType !== 'Incident') return;
+      var t = String(e.after || '').trim();
+      if (!t) return;
+      (loggedAs[e.targetId] = loggedAs[e.targetId] || {})[t] = true;
+    });
+    list.forEach(function (n) {
+      var cur = String(n.title || '').trim();
+      if (cur && cur !== n.id) return;
+      if (rowsPerId[n.id] !== 1) return;
+      var titles = Object.keys(loggedAs[n.id] || {}).filter(function (t) { return t !== n.id; });
+      if (titles.length !== 1) return;
+      out[n.id] = titles[0].slice(0, INCIDENT_TITLE_MAX);
+    });
+    return out;
+  }
+
   /* Register-wide roll-up for the Dashboard governance card and the
      scheduled monitor, same one-pass-so-every-consumer-agrees reasoning
      as documentRegisterSummary(). Counts open/closed by the incident's
@@ -20939,7 +20972,7 @@
     validTenantHint: validTenantHint,
     baselineFile: baselineFile, baselineChanges: baselineChanges,
     encryptPack: encryptPack, decryptPack: decryptPack, validatePackShape: validatePackShape, MODULE_KEY_FALLBACK: MODULE_KEY_FALLBACK, moduleKeyFor: moduleKeyFor, ESS_RATINGS: ESS_RATINGS, ESS_RATING_NAMES: ESS_RATING_NAMES, essKey: essKey, essRatingOf: essRatingOf, essentialsScore: essentialsScore, essentialsSuggest: essentialsSuggest, essentialsScanEvidence: essentialsScanEvidence, essentialsRows: essentialsRows, essentialsNext: essentialsNext, essentialsOtherDomains: essentialsOtherDomains, essentialsReviewDue: essentialsReviewDue, essentialsStale: essentialsStale, essentialsHeatmap: essentialsHeatmap, essentialsOverview: essentialsOverview, fetchPackText: fetchPackText, ownDocumentReplacement: ownDocumentReplacement,
-    incidentAssessmentState: incidentAssessmentState, incidentRegisterSummary: incidentRegisterSummary,
+    incidentAssessmentState: incidentAssessmentState, incidentRegisterSummary: incidentRegisterSummary, incidentTitlesFromAudit: incidentTitlesFromAudit, INCIDENT_TITLE_MAX: INCIDENT_TITLE_MAX,
     classifyAiActRisk: classifyAiActRisk, AI_ACT_QUESTIONS: AI_ACT_QUESTIONS, AI_ACT_OBLIGATIONS: AI_ACT_OBLIGATIONS, AI_ACT_TIER_ORDER: AI_ACT_TIER_ORDER,
     VENDOR_QUESTIONNAIRE: VENDOR_QUESTIONNAIRE, VENDOR_QUESTIONNAIRE_SECTIONS: VENDOR_QUESTIONNAIRE_SECTIONS, vendorAiActAnswers: vendorAiActAnswers,
     threatIntelRelevance: threatIntelRelevance, rankThreatIntelItems: rankThreatIntelItems,
