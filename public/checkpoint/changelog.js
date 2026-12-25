@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.309.10',
+    date: '2026-12-25',
+    entries: [
+      'Fixed: "Back up now" could not save to SharePoint when the backup was over about 4 MB. The browser refused the upload address, the copy still downloaded to your computer, but nothing reached the "Checkpoint backups" folder. It now saves there. The same fix covers the Microsoft 365 Copilot briefing.',
+      'If a file cannot be sent to SharePoint, the message now says so in plain words and that nothing was saved there. A backup or briefing is only recorded as saved when SharePoint confirms the file, and a half-finished upload is cleared away.',
+      'Security: Checkpoint\'s page policy now allows the SharePoint upload address and nothing wider. Only the upload path (/_api/v2.0/drives/) on a sharepoint.com address is open, and only over https. SharePoint pages and every other site stay blocked.',
+    ],
+  },
+  {
     version: '1.309.8',
     date: '2026-12-25',
     entries: [
