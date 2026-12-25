@@ -10,10 +10,10 @@ import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { join, extname } from 'node:path';
+import { join, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const PUBLIC_DIR = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'public');
+const PUBLIC_DIR = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
 let chromium = null, skipReason = null;
 try { ({ chromium } = await import('playwright')); } catch (e) { skipReason = 'playwright is not installed'; }
@@ -21,7 +21,8 @@ let server = null, baseUrl = '', browser = null;
 if (!skipReason) {
   server = createServer(async (req, res) => {
     try {
-      let fp = join(PUBLIC_DIR, decodeURIComponent(req.url.split('?')[0]));
+      let fp = resolve(PUBLIC_DIR, '.' + sep + decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, ''));
+      if (fp !== PUBLIC_DIR && !fp.startsWith(PUBLIC_DIR + sep)) { res.writeHead(403); res.end('Forbidden'); return; }
       let st = await stat(fp).catch(() => null);
       if (st && st.isDirectory()) { fp = join(fp, 'index.html'); st = await stat(fp).catch(() => null); }
       if (!st) { res.writeHead(404); res.end('Not found'); return; }
