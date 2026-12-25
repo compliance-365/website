@@ -109,7 +109,13 @@ describe('My training finds the right person', { skip: skipReason || false }, ()
         const n = document.getElementById('trainingNotify'); if (n) n.checked = false;
         window.App.assignTraining();
       });
-      await a.locator('#modalBox.open').waitFor();
+      /* On a busy machine the Welcome tour can open late and cover the confirm box: if so, close it and ask again. */
+      for (let i = 0; i < 5; i++) {
+        await a.locator('#modalBox.open').waitFor();
+        if (await a.locator('#modalBox .m-btns .btn:not(.ghost)', { hasText: 'Assign' }).count()) break;
+        await closeModal(a);
+        await a.evaluate(() => window.App.assignTraining());
+      }
       await a.locator('#modalBox .m-btns .btn:not(.ghost)', { hasText: 'Assign' }).click();
       await until(() => robot.items('Training').some((f) => f.UserUpn === 'pat@contoso.com'));
       assert.equal(robot.items('Training').find((f) => f.UserUpn === 'pat@contoso.com').UserId, 'oid-111');
