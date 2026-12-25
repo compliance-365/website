@@ -69,6 +69,9 @@ async function addAction(robot, page, title) {
   await page.evaluate(() => { window.App.go('actions'); });
   await page.waitForSelector('#actRows tr[data-id]');
   const before = ids(robot, 'Actions');
+  /* A dialog still open would block the click: say which one, rather than time out. */
+  const blocked = await page.waitForFunction(() => !document.getElementById('modalOverlay').classList.contains('open'), null, { timeout: 5000 }).then(() => '', () => page.evaluate(() => document.getElementById('modalBox').innerText.slice(0, 300)));
+  if (blocked) throw new Error('a dialog is open and blocks the Add action button: ' + blocked);
   await page.click('#v-actions button[data-action="App.toggleAddAction"]:visible');
   await page.fill('#naTitle', title);
   await page.fill('#naOwner', 'Sam Okafor');
