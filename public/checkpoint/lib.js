@@ -929,10 +929,10 @@
      otherwise silently show an employee an empty list while the
      practitioner's chase list still names them. */
   function outstandingAttestationsFor(rows, upn) {
-    var want = String(upn || '').toLowerCase();
-    if (!want) return [];
+    var want = (Array.isArray(upn) ? upn : [upn]).map(function (x) { return String(x || '').trim().toLowerCase(); }).filter(Boolean);
+    if (!want.length) return [];
     return (rows || []).filter(function (r) {
-      return String(r.upn || '').toLowerCase() === want && r.status !== 'Acknowledged' && r.status !== 'Exempt';
+      return want.indexOf(String(r.upn || '').toLowerCase()) > -1 && r.status !== 'Acknowledged' && r.status !== 'Exempt';
     });
   }
 
@@ -4300,24 +4300,57 @@
     var controls = (ctx && ctx.controls) || [];
     var entitlements = (ctx && ctx.entitlements) || {};
     var key = function (c) { return c.fw + '|' + c.id; };
-    var visited = {};
-    visited[key(start)] = true;
-    var queue = [start], result = [start];
-    while (queue.length) {
-      var cur = queue.shift();
-      parseMapTokens(cur.map).forEach(function (ref) {
-        if (!entitlements[ref.fw]) return;
-        var m = controls.find(function (c) { return c.fw === ref.fw && c.id === ref.code; });
-        if (m && !isPrivacyProcessControl(m) && !visited[key(m)] && (isIsmControl(start.fw, start.id) || !isIsmControl(m.fw, m.id))) { visited[key(m)] = true; result.push(m); queue.push(m); }
-      });
-      controls.forEach(function (other) {
-        if (!entitlements[other.fw] || visited[key(other)] || isPrivacyProcessControl(other)) return;
-        if (!isIsmControl(start.fw, start.id) && isIsmControl(other.fw, other.id)) return;
-        var pointsToCur = parseMapTokens(other.map).some(function (e) { return e.fw === cur.fw && e.code === cur.id; });
-        if (pointsToCur) { visited[key(other)] = true; result.push(other); queue.push(other); }
-      });
+    var seen = {};
+    seen[key(start)] = true;
+    var result = [start];
+    /* ONE step only (the fix for the chain fault). The old version kept
+       walking from each control it found, so A.5.3 Segregation of duties
+       reached SOC 2 CC6.8 (malware) through hops no standard supports.
+       Now: what start names, and what names start. Nothing further. */
+    function add(m) {
+      if (!m || seen[key(m)] || isPrivacyProcessControl(m)) return;
+      if (!entitlements[m.fw]) return;
+      if (!isIsmControl(start.fw, start.id) && isIsmControl(m.fw, m.id)) return;
+      seen[key(m)] = true; result.push(m);
     }
+    parseMapTokens(start.map).forEach(function (ref) {
+      add(controls.find(function (c) { return c.fw === ref.fw && c.id === ref.code; }));
+    });
+    controls.forEach(function (other) {
+      if (parseMapTokens(other.map).some(function (e) { return e.fw === start.fw && e.code === start.id; })) add(other);
+    });
     return result;
+  }
+
+  /* Links checked against the published standards and found to be the SAME
+     real-world control, so a status and evidence link may be offered across.
+     Key: the two "fw|code" ids, sorted, joined with "~", value 1. EMPTY on
+     purpose: until each link is checked every link is "related", and none
+     carries a status across by itself. */
+  var SAME_CONTROL_LINKS = {};
+  function sameControlKey(x, y) { return x < y ? x + '~' + y : y + '~' + x; }
+  function isSameControlLink(a, b, ctx) {
+    var k = sameControlKey(a.fw + '|' + a.id, b.fw + '|' + b.id);
+    var list = ctx && ctx.sameLinks;
+    if (Array.isArray(list)) return list.some(function (e) { var p = e.split('~'); return sameControlKey(p[0], p[1]) === k; });
+    return SAME_CONTROL_LINKS[k] === 1;
+  }
+
+  /* What "Apply to all" would do, worked out before anything is written.
+     fill: linked controls with no evidence link yet. replace: the control
+     being edited, when its own link changes (shown old and new). keep:
+     linked controls already holding a different link, never replaced.
+     same: already hold this link. Pure; changes nothing. */
+  function sharedEvidencePlan(start, url, ctx) {
+    var plan = { fill: [], replace: [], keep: [], same: [] };
+    sharedEvidenceClosure(start, ctx).forEach(function (c) {
+      var cur = c.evidenceUrl || '';
+      if (c === start) { if (cur === url) plan.same.push(c); else plan.replace.push({ fw: c.fw, id: c.id, t: c.t, from: cur, to: url }); return; }
+      if (!cur) plan.fill.push(c);
+      else if (cur === url) plan.same.push(c);
+      else plan.keep.push(c);
+    });
+    return plan;
   }
 
   /* Cross-framework propagation: having just recorded real work against
@@ -4396,6 +4429,7 @@
          view (which reports, and never writes); only propagation is
          restricted. */
       if (c.fw === s.fw) return;
+      if (!isSameControlLink(s, c, ctx)) return; /* related is not the same */
       if (OWN_EVIDENCE_FRAMEWORKS.indexOf(c.fw) !== -1) return;
       if (!c.app) return;
       if (isIsmControl(c.fw, c.id)) return;
@@ -13803,6 +13837,37 @@
      app.js had been living with the same trap by remembering to
      .slice(0, 10) at its one timestamp call site. Putting the rule here
      means neither file has to remember. */
+  /* Link in an assignment email: straight to the page (and course) in
+     the staff member's own Checkpoint address. */
+  function assignmentLink(base, view, item) {
+    var u = String(base || '') + '?view=' + encodeURIComponent(view);
+    if (item) u += '&item=' + encodeURIComponent(item);
+    return u;
+  }
+  /* 2027-01-24 -> 24 January 2027, for emails. Anything unreadable is
+     passed through unchanged rather than dropped. */
+  /* A person's own addresses from their directory profile. Only the
+     sign-in name, mail and proxy addresses: an administrator controls
+     them and each is unique in the tenant. otherMails (editable by the
+     person) is deliberately left out, so nobody can claim a colleague's
+     name. */
+  function ownAddressesFromProfile(me) {
+    var out = [];
+    function add(x) { x = String(x || '').replace(/^smtp:/i, '').trim().toLowerCase(); if (x && out.indexOf(x) < 0) out.push(x); }
+    if (!me) return out;
+    add(me.userPrincipalName); add(me.mail);
+    (me.proxyAddresses || []).forEach(function (a) { if (/^smtp:/i.test(a)) add(a); });
+    return out;
+  }
+  function dueDateAu(value) {
+    var s = normaliseDateInput(value);
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+    if (!m) return String(value || '');
+    var names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    var mi = parseInt(m[2], 10) - 1;
+    if (mi < 0 || mi > 11) return String(value || '');
+    return parseInt(m[3], 10) + ' ' + names[mi] + ' ' + m[1];
+  }
   function normaliseDateInput(value) {
     if (!value) return '';
     var s = String(value);
@@ -14811,6 +14876,25 @@
     Requirements: { label: 'Requirement confirmations', fits: /requirement|restor/i }
   };
   var BULK_AUDIT = /owners matched|leaver hand.?over/i;
+  /* Same framework and same item, ignoring only capital letters and the
+     spaces between words: "ISO 42001 Clause 9.2" is "iso 42001 clause 9.2".
+     A record's auditKey carries the framework's own name as the audit log
+     spells it; nothing else is treated as the same, so "ISO 42001 Clause
+     9.2" never covers "ISO 27701 Clause 9.2" (1.308.5). */
+  /* The audit text for the actions created when a finding is approved into
+     a risk: names each action and the risk it is linked to, so the audit
+     log can be followed to the action rows (1.308.5). */
+  function actionsCreatedText(actIds, rid) {
+    var ids = (actIds || []).filter(Boolean);
+    return 'Open — ' + ids.length + ' action(s) created' + (ids.length ? ': ' + ids.join(', ') + ', linked to ' + rid : '');
+  }
+  /* The line for a risk that saved when some of its actions did not: says
+     which actions exist, so the log never names one that was not saved (1.308.6). */
+  function actionsPartialText(savedIds, planned, rid) {
+    var ids = (savedIds || []).filter(Boolean);
+    return 'Open — risk saved, but only ' + ids.length + ' of ' + planned + ' action(s) were created' + (ids.length ? ': ' + ids.join(', ') + ', linked to ' + rid : '') + '. The rest did not save and are not in the Actions register.';
+  }
+  function auditTargetKey(s) { return String(s == null ? '' : s).toLowerCase().replace(/\s+/g, ' ').trim(); }
   function unloggedFieldChanges(records, auditLog, opts) {
     opts = opts || {};
     var win = (opts.windowMinutes == null ? 15 : opts.windowMinutes) * 60000;
@@ -14822,7 +14906,7 @@
       if (isNaN(t)) return;
       var item = { t: t, action: String(e.action || '') };
       if (BULK_AUDIT.test(item.action)) bulk.push(item);
-      var k = String(e.targetId || '');
+      var k = auditTargetKey(e.targetId);
       (byTarget[k] = byTarget[k] || []).push(item);
     });
     var out = [];
@@ -14838,7 +14922,7 @@
           if (a === b) return;
           var def = UNLOGGED_FIELDS[f];
           var near = function (x) { return Math.abs(x.t - at) <= win; };
-          var logged = (byTarget[r.key] || []).some(function (x) { return near(x) && def.fits.test(x.action); }) ||
+          var logged = (byTarget[auditTargetKey(r.auditKey || r.key)] || []).some(function (x) { return near(x) && def.fits.test(x.action); }) ||
             (f === 'Owner' && bulk.some(near));
           if (logged) return;
           out.push({ key: r.key, kind: r.kind || 'Control', title: r.title || '', field: f, label: def.label, before: a, after: b, at: cur.at, by: cur.by || '' });
@@ -15989,16 +16073,25 @@
     { key: 'environment', label: 'Environment', control: 'AI.5.5' }
   ];
   var AI_IMPACT_AREAS = [
-    { key: 'fairness', label: 'Fairness and discrimination', prompt: 'Could outcomes differ unfairly by age, sex, disability, ethnicity, location or another attribute?' },
-    { key: 'privacy', label: 'Privacy and personal information', prompt: 'What personal or sensitive information goes in or comes out, and could it be exposed or misused?' },
-    { key: 'safety', label: 'Safety and wellbeing', prompt: 'Could a wrong or late output cause physical, psychological or financial harm?' },
-    { key: 'autonomy', label: 'Rights and autonomy', prompt: 'Does it affect a decision about someone, and can they understand, question or appeal it?' },
-    { key: 'transparency', label: 'Transparency', prompt: 'Do people know they are dealing with AI, and can the output be explained?' },
-    { key: 'accessibility', label: 'Accessibility and inclusion', prompt: 'Does it work as well for people with disability, low literacy or limited English?' },
-    { key: 'work', label: 'Work and livelihoods', prompt: 'Does it change jobs, workloads or how people are assessed at work?' },
-    { key: 'information', label: 'Information and trust', prompt: 'Could it produce or spread false or misleading content?' },
-    { key: 'environment', label: 'Environmental', prompt: 'What energy, water or hardware does it use, and is that proportionate to the benefit?' }
+    { key: 'fairness', label: 'Fairness and discrimination', prompt: 'Could outcomes differ unfairly by age, sex, disability, ethnicity, location or another attribute?', cia: ['I'] },
+    { key: 'privacy', label: 'Privacy and personal information', prompt: 'What personal or sensitive information goes in or comes out, and could it be exposed or misused?', cia: ['C'] },
+    { key: 'safety', label: 'Safety and wellbeing', prompt: 'Could a wrong or late output cause physical, psychological or financial harm?', cia: ['I', 'A'] },
+    { key: 'autonomy', label: 'Rights and autonomy', prompt: 'Does it affect a decision about someone, and can they understand, question or appeal it?', cia: ['I'] },
+    { key: 'transparency', label: 'Transparency', prompt: 'Do people know they are dealing with AI, and can the output be explained?', cia: ['I'] },
+    { key: 'accessibility', label: 'Accessibility and inclusion', prompt: 'Does it work as well for people with disability, low literacy or limited English?', cia: ['A'] },
+    { key: 'work', label: 'Work and livelihoods', prompt: 'Does it change jobs, workloads or how people are assessed at work?', cia: ['I'] },
+    { key: 'information', label: 'Information and trust', prompt: 'Could it produce or spread false or misleading content?', cia: ['I'] },
+    { key: 'environment', label: 'Environmental', prompt: 'What energy, water or hardware does it use, and is that proportionate to the benefit?', cia: [] }
   ];
+  /* The confidentiality / integrity / availability an impact area
+     usually threatens: only a starting point for a risk raised from an
+     assessment, which the practitioner confirms or changes (the Risk
+     register's edit panel). Environmental harm is not a CIA matter, so
+     it starts blank, and the register shows a dash rather than guess. */
+  function aiImpactAreaCia(key) {
+    var a = AI_IMPACT_AREAS.find(function (x) { return x.key === key; });
+    return a && a.cia ? a.cia.slice() : [];
+  }
   var AI_IMPACT_TRIGGERS = [
     { key: 'model', label: 'The model or its version changes' },
     { key: 'data', label: 'A new data source, or a change in the data used' },
@@ -21101,6 +21194,9 @@
 
   return {
     normaliseDateInput: normaliseDateInput,
+    assignmentLink: assignmentLink,
+    ownAddressesFromProfile: ownAddressesFromProfile,
+    dueDateAu: dueDateAu,
     MONITOR_SETUP_ROLES: MONITOR_SETUP_ROLES, MONITOR_REGIONS: MONITOR_REGIONS, monitorAppName: monitorAppName, monitorAppNameOk: monitorAppNameOk, monitorPackageUrl: monitorPackageUrl, monitorDeployParameters: monitorDeployParameters, monitorRolesToAssign: monitorRolesToAssign,
     emailSpfResult: emailSpfResult, emailDmarcResult: emailDmarcResult, emailDkimResult: emailDkimResult, outsideViewDomains: outsideViewDomains, lookalikeDomains: lookalikeDomains, outsideLookalikeResult: outsideLookalikeResult, outsideSubdomainNames: outsideSubdomainNames, outsideSubdomainResult: outsideSubdomainResult, outsideWebsiteResult: outsideWebsiteResult, outsideEmailFindings: outsideEmailFindings, outsideViewFindings: outsideViewFindings, outsideDanglingResult: outsideDanglingResult, outsideTakeoverProne: outsideTakeoverProne, outsideNsgExposure: outsideNsgExposure, outsideAzureDigest: outsideAzureDigest, outsideAzureFindings: outsideAzureFindings, outsideAzureNotConnected: outsideAzureNotConnected, outsideViewSummary: outsideViewSummary, outsideViewActionDraft: outsideViewActionDraft, OUTSIDE_VIEW_AREAS: OUTSIDE_VIEW_AREAS, OUTSIDE_VIEW_MAX_DOMAINS: OUTSIDE_VIEW_MAX_DOMAINS, appCredentialResult: appCredentialResult,
     passwordExpiryResult: passwordExpiryResult, azureDefenderResult: azureDefenderResult, ssprRegistrationResult: ssprRegistrationResult, breakGlassResult: breakGlassResult,
@@ -21110,7 +21206,7 @@
     dlpPoliciesResult: dlpPoliciesResult, crossTenantPolicyResult: crossTenantPolicyResult, appCreationResult: appCreationResult, nsgOpenAdminPorts: nsgOpenAdminPorts, adminConsentFlowResult: adminConsentFlowResult, securityContactsResult: securityContactsResult, azureBasicsResult: azureBasicsResult, ediscoveryResult: ediscoveryResult, appProtectionResult: appProtectionResult, updateRingsResult: updateRingsResult, pimPolicyResult: pimPolicyResult, enrolmentResult: enrolmentResult, caPolicyNarrowing: caPolicyNarrowing, secureScoreMaxByName: secureScoreMaxByName, secureScoreHitsPct: secureScoreHitsPct, riskyServicePrincipalResult: riskyServicePrincipalResult, mdiHealthResult: mdiHealthResult, authMethodsResult: authMethodsResult, userConsentResult: userConsentResult, externalCollabResult: externalCollabResult, caLocationResult: caLocationResult,
     band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, newRiskPlan: newRiskPlan, NEW_RISK_ACTION_NEEDED: NEW_RISK_ACTION_NEEDED, riskLibrary: riskLibrary, libraryRiskDraft: libraryRiskDraft, registerSizeNote: registerSizeNote, riskPlanGaps: riskPlanGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, caInsiderRiskResult: caInsiderRiskResult, oauthConsentRiskResult: oauthConsentRiskResult, ownAppGrantSummary: ownAppGrantSummary, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, SOA_NOTE_HELP: SOA_NOTE_HELP, tidySoaNote: tidySoaNote, checkSignalSource: checkSignalSource, dispositionHeadline: dispositionHeadline, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
     suggestVendorCriticality: suggestVendorCriticality, parseMapTokens: parseMapTokens,
-    sharedEvidenceClosure: sharedEvidenceClosure, isPrivacyProcessControl: isPrivacyProcessControl, pimsCoreDocs: pimsCoreDocs, privacyRunning: privacyRunning, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
+    sharedEvidenceClosure: sharedEvidenceClosure, sharedEvidencePlan: sharedEvidencePlan, SAME_CONTROL_LINKS: SAME_CONTROL_LINKS, isPrivacyProcessControl: isPrivacyProcessControl, pimsCoreDocs: pimsCoreDocs, privacyRunning: privacyRunning, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
     controlsForCheck: controlsForCheck, operatingEffectiveness: operatingEffectiveness,
     scanResultsChanged: scanResultsChanged, scanDrift: scanDrift,
     legacyAuthObservedResult: legacyAuthObservedResult, privRoleChangeResult: privRoleChangeResult,
@@ -21211,7 +21307,7 @@
     clauseUpdatesForDocument: clauseUpdatesForDocument,
     valueDelivered: valueDelivered, VALUE_HOURS: VALUE_HOURS,
     clauseRequirementFixes: clauseRequirementFixes, clauseAutopilot: clauseAutopilot, CLAUSE_RECORD_FIXES: CLAUSE_RECORD_FIXES,
-    SUGGESTED_OBJECTIVES: SUGGESTED_OBJECTIVES, objectiveLibrary: objectiveLibrary, objectiveCia: objectiveCia, objectiveCiaCoverage: objectiveCiaCoverage, E8_SCAN_LIMITS: E8_SCAN_LIMITS, e8Automation: e8Automation, isOsSoftware: isOsSoftware, eosSoftwareResult: eosSoftwareResult, patchKindResult: patchKindResult, appControlResult: appControlResult, secureConfigResult: secureConfigResult, e8LevelSuggestions: e8LevelSuggestions, flatSuggestions: flatSuggestions, AI_IMPACT_SCOPES: AI_IMPACT_SCOPES, AI_IMPACT_AREAS: AI_IMPACT_AREAS, AI_IMPACT_TRIGGERS: AI_IMPACT_TRIGGERS, AI_IMPACT_DECISIONS: AI_IMPACT_DECISIONS, aiImpactScore: aiImpactScore, aiImpactBand: aiImpactBand, aiImpactSummary: aiImpactSummary, AI_ACT_APPLIES: AI_ACT_APPLIES, AI_ACT_LITERACY: AI_ACT_LITERACY, aiActTimeline: aiActTimeline, AU_AI_PRACTICES: AU_AI_PRACTICES, auAiPracticeCoverage: auAiPracticeCoverage, ROPA_ROLES: ROPA_ROLES, ROPA_BASES: ROPA_BASES, PRIVACY_REQUEST_TYPES: PRIVACY_REQUEST_TYPES, PRIVACY_REQUEST_STATUSES: PRIVACY_REQUEST_STATUSES, PRIVACY_REQUEST_DAYS: PRIVACY_REQUEST_DAYS, PIA_AREAS: PIA_AREAS, piaReasons: piaReasons, piaSummary: piaSummary, ropaReview: ropaReview, privacyRequestSummary: privacyRequestSummary, privacyRegisterSummary: privacyRegisterSummary, SOC2_CUEC_STARTERS: SOC2_CUEC_STARTERS, SOC2_SUBSERVICE: SOC2_SUBSERVICE, soc2PeriodCoverage: soc2PeriodCoverage, soc2SubserviceReview: soc2SubserviceReview, soc2PackStatus: soc2PackStatus, suggestedObjectives: suggestedObjectives, objectivesStatement: objectivesStatement, measureObjective: measureObjective, certApplicationAnswers: certApplicationAnswers, scopeAdvice: scopeAdvice, certificationBookingReadiness: certificationBookingReadiness, bookingBlockedMessage: bookingBlockedMessage, auditorAccessState: auditorAccessState, ownerWorkItems: ownerWorkItems, matchOwnerToUser: matchOwnerToUser, evidenceRequestsByOwner: evidenceRequestsByOwner, evidenceRequestHtml: evidenceRequestHtml, ownerDigestHtml: ownerDigestHtml, notifyPref: notifyPref, ANNEX_STEPS: ANNEX_STEPS, annexAPlan: annexAPlan, annexAPlanGroups: annexAPlanGroups, auditReadiness: auditReadiness, privacyActApplicability: privacyActApplicability, replanFromToday: replanFromToday, AUDIT_ENDS: AUDIT_ENDS, auditNextSep30: auditNextSep30, CONTEXT_OPPORTUNITIES: CONTEXT_OPPORTUNITIES,
+    SUGGESTED_OBJECTIVES: SUGGESTED_OBJECTIVES, objectiveLibrary: objectiveLibrary, objectiveCia: objectiveCia, objectiveCiaCoverage: objectiveCiaCoverage, E8_SCAN_LIMITS: E8_SCAN_LIMITS, e8Automation: e8Automation, isOsSoftware: isOsSoftware, eosSoftwareResult: eosSoftwareResult, patchKindResult: patchKindResult, appControlResult: appControlResult, secureConfigResult: secureConfigResult, e8LevelSuggestions: e8LevelSuggestions, flatSuggestions: flatSuggestions, AI_IMPACT_SCOPES: AI_IMPACT_SCOPES, AI_IMPACT_AREAS: AI_IMPACT_AREAS, aiImpactAreaCia: aiImpactAreaCia, AI_IMPACT_TRIGGERS: AI_IMPACT_TRIGGERS, AI_IMPACT_DECISIONS: AI_IMPACT_DECISIONS, aiImpactScore: aiImpactScore, aiImpactBand: aiImpactBand, aiImpactSummary: aiImpactSummary, AI_ACT_APPLIES: AI_ACT_APPLIES, AI_ACT_LITERACY: AI_ACT_LITERACY, aiActTimeline: aiActTimeline, AU_AI_PRACTICES: AU_AI_PRACTICES, auAiPracticeCoverage: auAiPracticeCoverage, ROPA_ROLES: ROPA_ROLES, ROPA_BASES: ROPA_BASES, PRIVACY_REQUEST_TYPES: PRIVACY_REQUEST_TYPES, PRIVACY_REQUEST_STATUSES: PRIVACY_REQUEST_STATUSES, PRIVACY_REQUEST_DAYS: PRIVACY_REQUEST_DAYS, PIA_AREAS: PIA_AREAS, piaReasons: piaReasons, piaSummary: piaSummary, ropaReview: ropaReview, privacyRequestSummary: privacyRequestSummary, privacyRegisterSummary: privacyRegisterSummary, SOC2_CUEC_STARTERS: SOC2_CUEC_STARTERS, SOC2_SUBSERVICE: SOC2_SUBSERVICE, soc2PeriodCoverage: soc2PeriodCoverage, soc2SubserviceReview: soc2SubserviceReview, soc2PackStatus: soc2PackStatus, suggestedObjectives: suggestedObjectives, objectivesStatement: objectivesStatement, measureObjective: measureObjective, certApplicationAnswers: certApplicationAnswers, scopeAdvice: scopeAdvice, certificationBookingReadiness: certificationBookingReadiness, bookingBlockedMessage: bookingBlockedMessage, auditorAccessState: auditorAccessState, ownerWorkItems: ownerWorkItems, matchOwnerToUser: matchOwnerToUser, evidenceRequestsByOwner: evidenceRequestsByOwner, evidenceRequestHtml: evidenceRequestHtml, ownerDigestHtml: ownerDigestHtml, notifyPref: notifyPref, ANNEX_STEPS: ANNEX_STEPS, annexAPlan: annexAPlan, annexAPlanGroups: annexAPlanGroups, auditReadiness: auditReadiness, privacyActApplicability: privacyActApplicability, replanFromToday: replanFromToday, AUDIT_ENDS: AUDIT_ENDS, auditNextSep30: auditNextSep30, CONTEXT_OPPORTUNITIES: CONTEXT_OPPORTUNITIES,
     contextOpportunitySuggestions: contextOpportunitySuggestions, preCertificationAudits: preCertificationAudits,
     parseAuditScope: parseAuditScope, auditWorkpack: auditWorkpack, auditAutoTest: auditAutoTest, shortFinding: shortFinding, auditRadar: auditRadar, radarTrack: radarTrack, findingRetest: findingRetest, auditCarryForward: auditCarryForward, auditEvidenceAsks: auditEvidenceAsks, auditInterviewPlan: auditInterviewPlan, auditDeliverySummary: auditDeliverySummary, accountFindings: accountFindings, ACCOUNT_FINDING_LABEL: ACCOUNT_FINDING_LABEL, ACCOUNT_STALE_DAYS: ACCOUNT_STALE_DAYS, accountExceptionLive: accountExceptionLive, accountEmail: accountEmail, accessReviewBuild: accessReviewBuild, accessReviewProgress: accessReviewProgress, accessReviewDecide: accessReviewDecide, accessItemKey: accessItemKey, accessReviewActions: accessReviewActions, accessReviewEmail: accessReviewEmail, compactAccessReviews: compactAccessReviews, RESTORE_DEFAULT_SETS: RESTORE_DEFAULT_SETS, parseRestoreSets: parseRestoreSets, restoreSetsText: restoreSetsText, restoreTestAssess: restoreTestAssess, restoreCoverage: restoreCoverage, fmtHours: fmtHours, auditInterviewIcs: auditInterviewIcs, busyFromSchedules: busyFromSchedules, auditClosingSummary: auditClosingSummary, radarMatches: radarMatches, AUDIT_RESULTS: AUDIT_RESULTS, parseAuditResults: parseAuditResults,
     auditWorkpackLines: auditWorkpackLines, auditResultsSummary: auditResultsSummary, CLAUSE_AUDIT_PROMPTS: CLAUSE_AUDIT_PROMPTS,
@@ -21240,7 +21336,7 @@
     findDuplicateIds: findDuplicateIds, duplicateRepairPlan: duplicateRepairPlan, mergeSettingValue: mergeSettingValue, settingMergeConflicts: settingMergeConflicts, settingDecisionClash: settingDecisionClash, DECISION_SETTING_KEYS: DECISION_SETTING_KEYS,
     todayInZone: todayInZone,
     refIdRaceLost: refIdRaceLost,
-    normFieldValue: normFieldValue, fieldConflicts: fieldConflicts, UNLOGGED_FIELDS: UNLOGGED_FIELDS, unloggedFieldChanges: unloggedFieldChanges,
+    normFieldValue: normFieldValue, fieldConflicts: fieldConflicts, UNLOGGED_FIELDS: UNLOGGED_FIELDS, unloggedFieldChanges: unloggedFieldChanges, actionsCreatedText: actionsCreatedText, actionsPartialText: actionsPartialText,
     scanEvidenceGroups: scanEvidenceGroups, suggestionBasis: suggestionBasis,
     parseMapRefs: parseMapRefs, crossMappedControls: crossMappedControls
   };

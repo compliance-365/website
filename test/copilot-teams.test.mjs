@@ -50,8 +50,11 @@ describe('links into a live tenant', () => {
   test('captured before sign-in, applied after load, only to reachable screens', () => {
     assert.match(app, /sessionStorage\.setItem\(DEEP_LINK_KEY/);
     assert.match(app, /else if \(Store\.kind === 'sharepoint' && !RESTRICTED_ACCESS\) applyDeepLink\(\);/);
+    // 1.308.7: staff with restricted access follow links too, but only to Training and Policy attestation.
+    assert.match(app, /if \(RESTRICTED_ACCESS\) \{ App\.go\('mytasks'\); if \(Store\.kind === 'sharepoint'\) applyDeepLink\(true\); \}/);
+    assert.match(app, /var RESTRICTED_LINK_VIEWS = \{ training: 1, attestations: 1 \};/);
     assert.match(app, /document\.querySelector\('\.nav-item\[data-v="' \+ view \+ '"\]'\)/);
-    assert.match(app, /var DEEP_LINK_OPENERS = \{ actions: 'openAction', risks: 'openRisk', vendors: 'openVendor', scan: 'openCheck' \};/);
+    assert.match(app, /var DEEP_LINK_OPENERS = \{ actions: 'openAction', risks: 'openRisk', vendors: 'openVendor', scan: 'openCheck', training: 'openCourse' \};/);
     assert.match(app, /replace\(\/\[\^A-Za-z0-9\|\._-\]\/g, ''\)/, 'the item id is sanitised');
   });
 });
