@@ -10,7 +10,7 @@ const html = readFileSync(new URL('../public/checkpoint/index.html', import.meta
 const VIEWS = [...new Set([...html.matchAll(/class="nav-item"[^>]*data-v="([a-z0-9-]+)"/g)].map((m) => m[1]).concat([...html.matchAll(/data-v="([a-z0-9-]+)"/g)].map((m) => m[1])))].concat(['selftest']);
 const MUST_KEEP = {
   quantrisk: /not a quote or an actuarial figure/, threatintel: /does not replace a vulnerability scanner/, trustcenter: /Publishing is your decision/,
-  questionnaires: /only written where the evidence says yes/, auditorpack: /set in SharePoint/, aitools: /review before use/, selftest: /manual acceptance pass/,
+  questionnaires: /Only you can say the rest/, auditorpack: /set in SharePoint/, aitools: /review before use/, selftest: /manual acceptance pass/,
   outsideview: /never means .secure./,
 };
 

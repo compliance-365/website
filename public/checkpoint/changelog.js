@@ -12,6 +12,62 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.310.0',
+    date: '2026-12-25',
+    entries: [
+      'Security questionnaires: load your customer\'s own Excel file. Checkpoint finds their questions, question numbers, Yes/No drop-down and comment column on every sheet, and answers what your records can prove. Rows the customer already answered are left alone.',
+      'The completed file is their own workbook with only your approved answers written in. Their questions, formatting, merged cells, drop-downs and other sheets are unchanged. A drop-down gets Yes, No or NA only when your answer starts with that word and it is in their list.',
+      'Simpler screen: each question is marked Ready to send, Check this or Only you can say, with one reason. One button approves the ready answers. It also fits a phone.',
+      'Pasting from Excel, semicolon CSV files and cells with line breaks now work, and the customer\'s question numbers are kept in the answers you export.',
+      'Send the reply: Checkpoint prepares the email with the completed file attached. You read the recipient, message and file, then press Send. It goes from your own mailbox, using the same permission as the status update email. Nothing is sent without you, a failed send is never recorded as sent, and a copy of exactly what was sent is kept in Documents, Questionnaires sent. Large files, or if you prefer, use Copy the reply text.',
+      'The answer you are working on, and the customer\'s file, are kept in this browser tab if you reload the page.',
+    ]
+  },
+  {
+    version: '1.309.17',
+    date: '2026-12-25',
+    entries: [
+      'Management review: a review now counts only for what it recorded. Before, saving any review, even one with just a date, ticked every part of Clause 9.3 green. Now each input and the conclusion are ticked only if that review recorded them. A review with no conclusion shows as Incomplete, says what is missing, and has a button to hold a new review that follows it. Reviews already recorded are not changed in any way.',
+      'Management review: the review is saved first and its actions after. If a save fails part-way, nothing is left pointing nowhere, and \u201cAdd them now\u201d finishes the job without making a second copy of an action.',
+      'Management review held at the leadership meeting: if the review record does not save, you are told so plainly, and you can record it again from the meeting. Before, it said the minutes were saved and said nothing more.',
+      'Dates: a review cannot be dated in the future. A review entered long after the meeting is allowed, but the record shows the date it was entered. Older reviews have no entered date, so nothing is shown for them.',
+      'Management review page, simpler: one sentence says where the review stands (last held, complete, incomplete or waiting for sign-off, and when the next is due, using the interval you set) with one button, Hold a review. Then one list of reviews with a status for each. The leadership security meeting, the Clause 9.3 coverage and the reports are all still there, lower down.',
+      'Management review, more done for you: the form now opens with a draft summary of what changed since the last review (and says so when a figure is not held), a draft agenda you can copy, and last review\u2019s open actions carried forward. Step 3 suggests decisions and actions from your records (overdue actions, risks above appetite, objectives at risk, open findings and serious incidents), each with a suggested owner and date. Nothing is added until you accept it, and you still hold the review, choose the conclusion and sign off. The conclusion is never filled in for you.',
+      'Wording: ISO 42001 and ISO 27701 clients see AIMS and PIMS instead of ISMS on the review form and minutes. Documents say the review is held at the interval you have set, not \u201cquarterly\u201d. Performance now includes objectives, and feedback from interested parties no longer repeats the incident and audit counts.',
+      'Management review, tidier: counts read \u201c8 actions\u201d and \u201c1 action\u201d, text boxes grow to show everything written in them, the top five suggestions show first with the rest under \u201cShow more\u201d, only one button stands out on each step, and the reviews list becomes cards on a phone. An older review that has no per-heading record now says \u201cThis review doesn\u2019t show what was covered under each heading.\u201d',
+    ]
+  },
+  {
+    version: '1.309.16',
+    date: '2026-12-25',
+    entries: [
+      'Internal audit: if the save that links a finding to its audit fails, trying again in the same window no longer raises a second copy of the finding. The finding already in Actions is linked instead. Nothing is guessed from other findings, so after a reload a new finding is raised and the message says to check the first.',
+      'Internal audit: choosing Complete now stops if the save fails. Before, the audit report was still filed as Clause 9.2 evidence and a closing summary was offered for an audit that was not recorded as complete.',
+      'Internal audit: an audit marked complete with no results and no summary no longer counts as proof an audit took place for Clause 9.2 and the independent review check. It shows as needing a result or summary. Audits that hold either are counted as before and nothing stored is changed.',
+      'Actions: completing a nonconformity now asks what was done, or for an evidence link or file. The note used to arrive pre-filled with \u201cConfiguration export captured\u201d, which was recorded even when nothing was captured.',
+      'Statement of Applicability: an approval cannot be dated in the future, and an approval entered more than a month after its date shows when it was entered. Earlier approvals have no entered date, so nothing is shown for them.',
+      'Documents: marking a document Approved from Document details now runs the same checks as the Approve button. A document Checkpoint made opens its normal approval; an uploaded one needs the second reviewer and own-work checks, and its approval date cannot be in the future.'
+    ]
+  },
+  {
+    version: '1.309.15',
+    date: '2026-12-25',
+    entries: [
+      'New: a short narrated video for the three original courses, Security Awareness, Privacy & Personal Information and Using AI Safely and Responsibly. Each tells one short story in pictures, with captions under the picture. They carry a "Video" label in the course list.',
+      'The seven videos from 1.309.8 are replaced with the same story style, one different short story for each, so every course now has a video. The old files are replaced, not kept beside the new ones.',
+      'Nothing about the courses themselves changed. The lessons, the questions and the course versions are exactly as before, so completion records already saved stay valid. Watching a video records nothing.'
+    ]
+  },
+  {
+    version: '1.309.14',
+    date: '2026-12-25',
+    entries: [
+      'Fixed: five ISO 27001 to NIST CSF "Related controls" links that NIST does not list are corrected. A.5.1 no longer points at GV.OC or GV.RM. A.5.30 and A.5.27 no longer point at RC.CO. A.5.27 now points at ID.IM, and A.8.1 now points at PR.PS.',
+      'Your records are protected: Checkpoint changes a link only if the text is exactly what Checkpoint wrote itself. If anyone has edited a control\'s Related controls, it is left alone. No status, owner, note or evidence is ever changed.',
+      'Every correction is written to the audit log with the exact text before and after, so it can be put back.'
+    ]
+  },
+  {
     version: '1.309.13',
     date: '2026-12-25',
     entries: [

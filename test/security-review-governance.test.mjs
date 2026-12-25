@@ -112,6 +112,7 @@ describe('in the browser', { skip: skipReason || false }, () => {
     // Held without the chair: a warning, then recorded as such.
     await page.uncheck('#drawer input.sr-att[data-name="Mei Chen"]');
     await page.fill('#drawer #srOutcome', 'Phishing programme deferred');
+    await page.evaluate(() => { const t = window.CheckpointLib.todayStr(), el = document.getElementById('srHeldOn'); if (el) el.value = t; if (window._srDraft) window._srDraft.srHeldOn = t; });
     await page.click('#drawer button[data-action="App.saveSecurityReviewMinutes"]');
     await page.waitForSelector('#modalBox .m-btns');
     assert.match(await page.locator('#modalBox').innerText(), /Not in the attendance: Mei Chen \(chair\)/);

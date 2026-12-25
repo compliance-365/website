@@ -87,7 +87,7 @@
   <div class="gate-consent" id="gateConsent" hidden role="alert"></div>
   <p class="note" id="gateTenantNote" hidden></p>
   <p class="note" id="gateNote">Sign-in uses the Microsoft permissions your organisation's administrator approved for Checkpoint, once, for everyone. <button class="lnk" data-action="App.showSignInPermissions">See exactly what Checkpoint asks for</button>. Not an administrator? <button class="lnk" data-action="App.askAdminForConsent">Ask your IT admin to approve it</button></p>
-  <div class="resid"><b>Data residency</b>Checkpoint keeps no copy of your data. Your registers live in your SharePoint; posture checks are read at scan time and never leave the browser. We receive only licence checks and error and setup-health reports. <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a> · <a href="/terms/" target="_blank" rel="noopener">Terms</a></div>
+  <div class="resid"><b>Data residency</b>Your compliance records never leave your Microsoft 365, unless you choose to connect another service such as Teams, Slack or your own AI. Checkpoint sends us only a licence check and technical health reports. If you invite us in to help, we keep only scores, counts and key dates. An error report can occasionally name or quote a fragment of a record in its message. <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a> · <a href="/terms/" target="_blank" rel="noopener">Terms</a></div>
 </div>
 
 <!-- BUSY OVERLAY -->
@@ -113,7 +113,7 @@
         <h1>Let's get <em>your tenant</em> set up.</h1>
         <p>Checkpoint checks your Microsoft 365 security settings, keeps your risks and actions in one place and builds your Statement of Applicability, with every record stored in SharePoint inside <em>your own</em> tenant.</p>
         <div class="resid" style="margin:26px auto 0;max-width:52ch;text-align:left">
-          <b>Data residency</b>Checkpoint keeps no copy of your data. Your registers stay in your SharePoint — posture checks are read at scan time straight from Microsoft Graph and never leave your browser. Setup takes about five minutes.
+          <b>Data residency</b>Your compliance records never leave your Microsoft 365, unless you choose to connect another service such as Teams, Slack or your own AI. Checkpoint sends us only a licence check and technical health reports. If you invite us in, we keep only scores, counts and key dates. Setup takes about five minutes.
         </div>
         <div class="btns" style="justify-content:center;margin-top:30px">
           <button class="btn" data-action="Wizard.next">Get started</button>
@@ -1531,16 +1531,17 @@
 
     <!-- MANAGEMENT REVIEW -->
     <section class="view" id="v-reviews">
-      <div class="vhead"><div class="rule"></div><h1>Management review</h1><p>ISO 27001 Clause 9.3: top management reviews the ISMS at planned intervals and decides whether it is still suitable, adequate and effective. The leadership security meeting does this as part of its normal rhythm: actions, risks, incidents and performance every month, yearly topics when they are due, and the conclusion and sign-off at the meeting set as the management review. The coverage panel shows the auditor every Clause 9.3.2 input over the year. A review held outside the meeting can still be recorded in four steps.</p></div>
-      <div id="secReviewCard" style="margin-bottom:16px"></div>
-      <div style="margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn sm" data-action="App.recordManagementReview">Record a management review</button><button class="btn ghost sm" data-action="App.report" data-id="changelog">What changed since the last review</button><button class="btn ghost sm" data-action="App.topMgmtInterview">Top management interview</button><button class="btn ghost sm" data-action="App.exportCsv" data-id="reviews">Export CSV</button></div>
+      <div class="vhead"><div class="rule"></div><h1>Management review</h1><p>Top management checks the management system is still suitable, adequate and effective, and decides what to change.</p></div>
+      <div class="card mr-status" id="mrStatusCard"></div>
       <div class="card" id="addReviewPanel" style="margin-bottom:16px;display:none">
         <h3>Management review</h3>
         <div id="mrWizard"></div>
       </div>
-      <div class="grid kpis reg-strip" id="reviewKpiRow" style="margin:0 0 16px"></div>
-      <h3 class="mr-records-h">Management review records</h3>
+      <h3 class="mr-records-h">Reviews held</h3>
       <div class="card" style="padding:0 10px;margin-bottom:20px"><table><thead><tr><th scope="col">ID</th><th scope="col">Held</th><th scope="col">Chair</th><th scope="col">Conclusion</th><th scope="col">Actions</th><th scope="col">Minutes</th><th scope="col">Next due</th></tr></thead><tbody id="reviewRows"></tbody></table></div>
+      <div id="secReviewCard" style="margin-bottom:16px"></div>
+      <details class="mr-more" id="mrAuditorDetails"><summary>What an auditor would see: Clause 9.3 over the year</summary><div id="mrCoverage" style="margin-top:10px"></div></details>
+      <details class="mr-more"><summary>Reports and export</summary><div class="mr-tools"><button class="btn ghost sm" data-action="App.report" data-id="changelog">What changed since the last review</button><button class="btn ghost sm" data-action="App.topMgmtInterview">Top management interview</button><button class="btn ghost sm" data-action="App.exportCsv" data-id="reviews">Export CSV</button></div></details>
     </section>
 
     <!-- OBJECTIVES -->
@@ -1638,15 +1639,14 @@
 
     <!-- SECURITY QUESTIONNAIRES -->
     <section class="view" id="v-questionnaires">
-      <div class="vhead"><div class="rule"></div><h1>Security questionnaires</h1><p>Answer a customer's security questionnaire from what you can actually show. Each question is matched to your Statement of Applicability, your latest posture scan and answers you have already approved. A draft is only written where the evidence says yes. Everything else shows its verdict and the facts behind it, so you can decide what to say.</p></div>
+      <div class="vhead"><div class="rule"></div><h1>Security questionnaires</h1><p>Load your customer's questionnaire. Checkpoint answers what your records can prove and leaves the rest to you.</p></div>
       <div class="card" style="max-width:920px;margin-bottom:16px">
-        <h3 style="margin-top:0">New questionnaire</h3>
         <div class="grid" style="grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px">
-          <input class="mini" id="qrCustomer" placeholder="Customer or questionnaire name (optional)" aria-label="Customer or questionnaire name">
-          <label class="mini" style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--paper-dim)">Load a .csv or .txt <input type="file" id="qrFile" accept=".csv,.txt,text/csv,text/plain" aria-label="Questionnaire file" data-change-action="App.qrLoadFile"></label>
+          <input class="mini" id="qrCustomer" placeholder="Customer name (optional)" aria-label="Customer name">
+          <label class="mini" style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--paper-dim)">Load their Excel, CSV or text file <input type="file" id="qrFile" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" aria-label="Questionnaire file" data-change-action="App.qrLoadFile"></label>
         </div>
-        <textarea class="mini" id="qrInput" style="width:100%;min-height:140px;font-family:Manrope" aria-label="Questions" placeholder="Paste questions, one per line, or a CSV with a Question column.&#10;Do you enforce MFA for all users?&#10;Is customer data encrypted at rest?&#10;How often are backups tested?"></textarea>
-        <p style="font-size:12px;color:var(--paper-faint);margin:8px 0 12px">Excel questionnaires: save the sheet as CSV first. Nothing you paste here leaves your browser unless you choose AI drafting, which goes only to your own Azure OpenAI resource.</p>
+        <textarea class="mini" id="qrInput" style="width:100%;min-height:110px;font-family:Manrope" aria-label="Questions" placeholder="Or paste the questions here, from Excel or one per line."></textarea>
+        <p style="font-size:12px;color:var(--paper-faint);margin:8px 0 12px">Nothing you load leaves your browser unless you choose AI drafting, which goes only to your own Azure OpenAI resource.</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
           <button class="btn sm" data-action="App.qrAnalyse">Match evidence</button>
           <button class="btn ghost sm" data-action="App.qrClear">Clear</button>
@@ -1654,7 +1654,7 @@
       </div>
       <div id="qrWorkspace"></div>
       <h2 style="margin:28px 0 6px">Answer library</h2>
-      <p style="color:var(--paper-dim);font-size:13px;max-width:78ch;margin:0 0 12px">Approved answers are reused the next time a similar question comes in. Each one records what the evidence said when it was approved, so a reused answer is flagged if your posture has changed since.</p>
+      <p style="color:var(--paper-dim);font-size:13px;max-width:78ch;margin:0 0 12px">Approved answers are reused when the identical question comes in again. A similar question is offered as a starting point, never filled in for you. Each answer records what the evidence said when it was approved.</p>
       <div style="margin-bottom:12px;display:flex;gap:10px"><button class="btn ghost sm" data-action="App.exportCsv" data-id="answers">Export CSV</button></div>
       <div class="card" style="padding:0 10px"><table><thead><tr><th scope="col">ID</th><th scope="col">Question</th><th scope="col">Approved answer</th><th scope="col">Evidence at approval</th><th scope="col">Approved</th><th scope="col"></th></tr></thead><tbody id="ansRows"></tbody></table></div>
     </section>

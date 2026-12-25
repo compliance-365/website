@@ -138,7 +138,7 @@ describe('in the browser', { skip: skipReason || false }, () => {
     await page.goto(baseUrl + '/checkpoint/index.html', { waitUntil: 'domcontentloaded' });
     const resid = page.locator('#gate .resid');
     await resid.waitFor({ state: 'attached' });
-    assert.match(await resid.textContent(), /We receive only licence checks and error and setup-health reports/);
+    assert.match(await resid.textContent(), /Checkpoint sends us only a licence check and technical health reports/);
     assert.equal(await resid.locator('a', { hasText: 'Privacy Policy' }).getAttribute('href'), '/privacy/');
     assert.equal(await resid.locator('a', { hasText: 'Terms' }).getAttribute('href'), '/terms/');
     await page.close();

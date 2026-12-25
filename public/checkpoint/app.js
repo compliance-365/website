@@ -1095,13 +1095,13 @@ function showModal(opts) {
        policy they have just been sent. Launching and chasing campaigns
        IS a practitioner action, so those two are gated normally. */
     'launchCampaign', 'remindCampaign', 'assignTraining', 'remindTraining', 'assignInductionTraining',
-    'emailStatusUpdate', 'addAudit', 'completeAudit', 'raiseAuditFinding', 'acceptAuditSuggestion', 'acceptAuditConforms', 'requestAuditEvidence', 'sendAuditInvites', 'useRetestAsEffectiveness', 'checkAccounts', 'expectAccount', 'startAccessReview', 'decideAccess', 'acceptAccessSuggestions', 'confirmAccessAll', 'sendAccessReview', 'finishAccessReview', 'cancelAccessReview', 'recordRestoreTest', 'editRestoreSets', 'fileChangeSample', 'removeCopiedEvidence', 'phishFollowUp', 'chooseReviewGroups', 'planIntegratedAudit', 'auditInterviewRecap', 'useInterviewNote', 'dismissInterviewDraft', 'recordReview', 'mrSave', 'mrField', 'mrVerdict', 'mrAddAction', 'mrRemoveAction', 'mrToggleSignOff', 'mrSaveDraft', 'mrDiscard', 'signOffReview',
+    'emailStatusUpdate', 'addAudit', 'completeAudit', 'raiseAuditFinding', 'acceptAuditSuggestion', 'acceptAuditConforms', 'requestAuditEvidence', 'sendAuditInvites', 'useRetestAsEffectiveness', 'checkAccounts', 'expectAccount', 'startAccessReview', 'decideAccess', 'acceptAccessSuggestions', 'confirmAccessAll', 'sendAccessReview', 'finishAccessReview', 'cancelAccessReview', 'recordRestoreTest', 'editRestoreSets', 'fileChangeSample', 'removeCopiedEvidence', 'phishFollowUp', 'chooseReviewGroups', 'planIntegratedAudit', 'auditInterviewRecap', 'useInterviewNote', 'dismissInterviewDraft', 'recordReview', 'mrSave', 'mrRetryActions', 'finishReview', 'retryMeetingReview', 'mrAcceptSuggestion', 'mrDismissSuggestion', 'mrCopyAgenda', 'mrField', 'mrVerdict', 'mrAddAction', 'mrRemoveAction', 'mrToggleSignOff', 'mrSaveDraft', 'mrDiscard', 'signOffReview',
     'recordCertificate', 'recordCertAudit', 'raiseCertFinding', 'planInternalAudits',
     'addManualObjective', 'editObjective', 'deleteObjective', 'addLibraryObjectives', 'logUnloggedChanges', 'logSelfApprovalCorrections',
     /* Approving writes to the Answer library; AI drafting is gated for
        the same reason aiInterpretEvidence is. Matching evidence and
        exporting are read-only and open to a Viewer. */
-    'qrApprove', 'qrApproveAll', 'qrDraftWithAi', 'qrUseSuggestion', 'editAnswer', 'deleteAnswer',
+    'qrApprove', 'qrApproveReady', 'qrPrepareReply', 'qrDraftWithAi', 'qrUseSuggestion', 'editAnswer', 'deleteAnswer',
     'addManualAsset', 'syncAssets', 'editAsset', 'seedLegalBaseline', 'addLegalReq', 'editLegalReq',
     'addIncident', 'updateIncidentDetails', 'recordIncidentAssessment', 'closeIncident',
     'addCalItem', 'completeCalItem', 'editCalItem', 'setupOperatingRhythm', 'regenerateForPractice', 'adoptSuggestedObjectives', 'adoptSuggestedOpportunities', 'planAuditProgramme', 'annexAcceptScanProven', 'setAuditResult', 'setAuditNote', 'fileReviewMinutes', 'fileAuditReport', 'fileClauseSnapshots', 'toggleOwnerDigest', 'sendOwnerRemindersNow', 'requestAnnexEvidence', 'bookCertificationAudit', 'grantAuditorAccess', 'removeAuditorAccess', 'setRiskAppetite', 'setScanCadence',
@@ -1150,7 +1150,7 @@ function showModal(opts) {
      Viewer rather than left visible-but-dead-ended, since there's
      nothing useful behind them once the submit button is disabled. */
   var HIDE_ACTIONS = new Set([
-    'toggleAddAction', 'toggleAddAudit', 'toggleAddReview', 'recordManagementReview', 'addInformationAssets', 'dismissAssetPlumbing', 'bulkAssetOwner', 'markAssetsOutOfScope', 'bringAssetIntoScope', 'importBaseline', 'emailTicket', 'setTicketEmail', 'setPartnerName', 'uploadPartnerLogo', 'clearPartnerLogo', 'toggleAddCalItem', 'toggleAddIncident',
+    'toggleAddAction', 'toggleAddAudit', 'toggleAddReview', 'recordManagementReview', 'finishReview', 'mrRetryActions', 'retryMeetingReview', 'addInformationAssets', 'dismissAssetPlumbing', 'bulkAssetOwner', 'markAssetsOutOfScope', 'bringAssetIntoScope', 'importBaseline', 'emailTicket', 'setTicketEmail', 'setPartnerName', 'uploadPartnerLogo', 'clearPartnerLogo', 'toggleAddCalItem', 'toggleAddIncident',
     'toggleAddVendor', 'toggleAddAiSystem', 'toggleAddRisk', 'toggleNewCampaign', 'toggleNewTraining',
     'toggleAddObjective', 'toggleAddAsset', 'toggleObjectiveLibrary'
   ]);
@@ -2942,7 +2942,7 @@ function showModal(opts) {
   /* Phones: register tables show as one card per row. Each cell gets
      its column heading as data-label, which the stylesheet prints
      beside the value (see .stack-tbl in styles.css). */
-  var STACK_TABLES = ['riskRows', 'actRows', 'vendorRows', 'aiRows', 'soaRows', 'clauseRows', 'docRows', 'auditRows', 'incidentRows', 'objRows', 'assetRows', 'legalRows', 'ropaRows', 'calRows'];
+  var STACK_TABLES = ['riskRows', 'actRows', 'vendorRows', 'aiRows', 'soaRows', 'clauseRows', 'docRows', 'auditRows', 'incidentRows', 'objRows', 'assetRows', 'legalRows', 'ropaRows', 'calRows', 'reviewRows'];
   var _phoneMq = window.matchMedia ? window.matchMedia('(max-width:600px)') : null;
   function labelStackTables() {
     if (!_phoneMq || !_phoneMq.matches) return;
@@ -3665,7 +3665,7 @@ function showModal(opts) {
         dashboard: { intro: 'Held ' + fmtDateY(r.date) + '.' + (rec.chair ? ' Chair: ' + rec.chair + '.' : '') + ' Attendees: ' + (r.attendees || 'not recorded') + '. Next review due ' + (r.nextDue ? fmtDateY(r.nextDue) : 'not set') + '.' },
         sections: [
           { heading: 'Inputs considered (Clause 9.3.2)', html: inputsHtml, pageBreak: false }
-        ].concat(conclHtml ? [{ heading: 'Is the ISMS suitable, adequate and effective? (Clause 9.3)', html: conclHtml, pageBreak: false }] : []).concat([
+        ].concat(conclHtml ? [{ heading: 'Is the ' + mrSys() + ' suitable, adequate and effective? (Clause 9.3)', html: conclHtml, pageBreak: false }] : []).concat([
           { heading: 'Decisions, changes and resources (Clause 9.3.3)', html: outHtml, pageBreak: false },
           { heading: 'Actions agreed', pageBreak: false, html: acts.length ? '<table class="rpt-table"><thead><tr><th>ID</th><th>Action</th><th>Owner</th><th>Due</th><th>Status</th></tr></thead><tbody>' +
             acts.map(function (a) { return '<tr><td class="rpt-idc">' + esc(a.id) + '</td><td>' + esc(a.title) + '</td><td>' + esc(a.owner || '') + '</td><td>' + (a.due ? fmtDateY(a.due) : '') + '</td><td>' + esc(actionStatusLabel(a.status)) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p>No actions raised.</p>' },
@@ -5119,7 +5119,7 @@ function showModal(opts) {
         fwControls.filter(function (c) { return !c.app && c.just; }).map(function (c) {
           return '<li>Exclusion justification for ' + esc(c.id) + ' (' + esc(c.t) + ') — recorded: ' + esc(c.just) + '</li>';
         }).join('') +
-        '<li>Evidence of management review — generate the Management Review Pack quarterly to satisfy this directly.</li>' +
+        '<li>Evidence of management review — generate the Management Review Pack at the interval you have set (currently ' + mrIntervalText() + ') to satisfy this directly.</li>' +
         (activeFw === 'iso27001' ? '<li>Restore-test evidence for A.8.13 — ' + (S.actions.find(function (a) { return a.control === 'A.8.13' && a.status !== 'Done'; }) ? '⚠ open action outstanding' : '✓ no open actions') + '.</li>' : '') +
         '<li>Residual-risk acceptance sign-off for all risks scoring Medium+ after treatment.</li></ul>';
       sections.push({ heading: 'What the auditor will ask', html: auditorAskHtml, pageBreak: false });
@@ -5155,7 +5155,7 @@ function showModal(opts) {
       if (capaOutstanding) recs.push('Complete the corrective-action loop on ' + capaOutstanding + ' nonconformit' + (capaOutstanding > 1 ? 'ies' : 'y') + ' — root cause and verified effectiveness, not just a fix (Clause 10.2).');
       if (crit) recs.push('Treat the ' + crit + ' open High/Critical residual risk' + (crit > 1 ? 's' : '') + ' — auditors will ask for documented risk-acceptance sign-off on anything left at Medium or above.');
       if (od) recs.push('Clear the ' + od + ' overdue action' + (od > 1 ? 's' : '') + ' — auditors read overdue remediation as a control-effectiveness concern, not just a project-management one.');
-      recs.push('Generate the Management Review Pack each quarter to keep the management-review requirement satisfied continuously, not assembled the week before audit.');
+      recs.push('Generate the Management Review Pack at the interval you have set (currently ' + mrIntervalText() + ') to keep the management-review requirement satisfied continuously, not assembled the week before audit.');
       sections.push({ heading: 'Recommendations', html: '<ul class="rpt-plain">' + recs.map(function (r) { return '<li>' + r + '</li>'; }).join('') + '</ul>', pageBreak: false });
 
       var readyStatusCounts = controlStatusCounts(fwControls);
@@ -5336,7 +5336,7 @@ function showModal(opts) {
              citing "clause 9.3.2" with no qualification would read as a
              (wrong) claim that the standard being audited has a clause
              9.3.2 of its own. */
-          intro: 'Prepared for the quarterly management review.' +
+          intro: 'Prepared for the management review (held ' + mrIntervalText() + ').' +
             (activeFw === 'iso27001'
               ? ' Inputs per clause 9.3.2; minutes and decisions to be appended as the record of review.'
               : ' Inputs are captured using this app\'s ISO 27001 Clause 9.3.2-based review-input structure — the same structure every framework\'s management review is recorded against — regardless of the framework this pack is scoped to. Minutes and decisions to be appended as the record of review.'),
@@ -6173,7 +6173,9 @@ function showModal(opts) {
     var tocItems = [];
     body = body.replace(/<h2>/g, function () { tocItems.push(tocItems.length + 1); return '<h2 id="s' + tocItems.length + '">'; });
     var tocLabels = [];
-    body.replace(/<h2 id="s(\d+)">([\s\S]*?)<\/h2>/g, function (m, n, inner) { tocLabels.push({ n: n, label: inner.replace(/<[^>]+>/g, '') }); return m; });
+    /* Each heading is a fixed icon span followed by the label, already escaped by sectionHeading(). The contents entry is that label: the text
+       after the icon, taken by position rather than by stripping tags out of HTML. */
+    body.replace(/<h2 id="s(\d+)">([\s\S]*?)<\/h2>/g, function (m, n, inner) { tocLabels.push({ n: n, label: inner.slice(inner.lastIndexOf('</span>') + 7) }); return m; });
     var tocHtml = '<nav class="toc" aria-label="Contents"><div class="dc-h">Contents</div><ol>' +
       tocLabels.map(function (x) { return '<li><a href="#s' + x.n + '"><span class="toc-n">' + (x.n < 10 ? '0' : '') + x.n + '</span><span class="toc-l">' + x.label + '</span></a></li>'; }).join('') + '</ol></nav>';
     body = frontHtml + tocHtml + glanceHtml + body;
@@ -6942,10 +6944,42 @@ function showModal(opts) {
     /* Store.appendAudit() does the S.auditLog.unshift() itself (both
        stores), same as every other addX()/appendX() in this app —
        don't duplicate it here or every entry gets logged twice. */
-    Store.appendAudit(entry).catch(function (e) {
+    return Store.appendAudit(entry).catch(function (e) {
       console.error(e);
       toastError('<b>Audit log entry not recorded:</b> ' + esc(e.message || e));
     });
+  }
+
+  /* 1.309.14: corrects five ISO 27001 to NIST CSF links that NIST does not
+     list (lib NIST_LINK_CORRECTIONS). Runs once the records have loaded, for
+     a person who can save. Touches a row only when its "Related controls"
+     text is exactly what Checkpoint shipped, and re-checks that against
+     SharePoint just before writing, so a person's own edit, or another
+     window's change, is never overwritten. Sends nothing but that one text:
+     no status, owner, note or evidence. Each change is written to the audit
+     log with the exact text before and after so it can be put back. A failed
+     save changes nothing on screen and logs nothing; it is tried again on the
+     next load. Rows it leaves alone are only reported in the console. */
+  async function healNistLinks() {
+    if (READONLY || !S || !S.controls || typeof Store.correctControlMap !== 'function') return 0;
+    /* Only for a tenant that holds NIST CSF. An ISO 27001-only tenant sees
+       nothing change (no write, no audit entry, same SoA export); the
+       correction is made on the first load after it adds NIST. */
+    if (!S.entitlements || !S.entitlements.nistcsf) return 0;
+    var plan = window.CheckpointLib.planNistLinkCorrections(S.controls);
+    if (plan.left.length) console.warn('Related controls not corrected (text differs from what Checkpoint shipped):', plan.left.map(function (l) { return l.fw + '|' + l.code; }).join(', '));
+    var done = 0;
+    for (var i = 0; i < plan.changes.length; i++) {
+      var ch = plan.changes[i];
+      try {
+        var res = await Store.correctControlMap(ch.c, ch.from, ch.to);
+        if (res !== 'changed') continue;
+        ch.c.map = ch.to;
+        await audit('Related controls corrected (NIST mapping)', 'Control', ch.fw + '|' + ch.code, ch.from, ch.to + ' (' + ch.link + '; Checkpoint corrected a link NIST does not list)');
+        done++;
+      } catch (e) { console.warn('Related controls not corrected for ' + ch.fw + '|' + ch.code + ':', e); }
+    }
+    return done;
   }
   /* A message written for the person (store.js userError(): say, a link
      longer than SharePoint takes) is shown as "Not saved" and is not
@@ -14134,6 +14168,22 @@ function showModal(opts) {
   /* Creates one internal audit finding in the Actions register, linked
      to the audit: the modal is pre-filled from `preset` ({ title, type,
      control }). Returns the action, or null when cancelled. */
+  /* The finding a failed save left unlinked, for one audit line in this
+     window only: set when the finding saved but the save that links it to
+     its audit did not. Nothing is guessed from titles, so a finding from an
+     earlier audit, a closed one or a second finding on the same clause is
+     never taken for it. After a reload nothing is remembered and a new
+     finding is raised (the message shown says to check the first). */
+  var _unlinkedFindings = {};
+  function auditOrphanFinding(a, key) {
+    var id = _unlinkedFindings[a.id + '|' + key];
+    if (!id) return null;
+    var act = (S.actions || []).find(function (x) { return x.id === id; });
+    if (!act || act.src !== 'Internal audit' || act.status === 'Done' || act.status === 'Cancelled') { delete _unlinkedFindings[a.id + '|' + key]; return null; }
+    var linked = false;
+    (S.audits || []).forEach(function (au) { Object.keys(au.results || {}).forEach(function (k) { var rr = au.results[k]; if (rr && rr.ref === id) linked = true; }); });
+    return linked ? null : act;
+  }
   async function createAuditFinding(a, preset) {
     preset = preset || {};
     var v = await showModal({
@@ -14181,6 +14231,7 @@ function showModal(opts) {
       toast('<b>' + act.id + '</b> (' + esc(v.type) + ') raised from ' + a.id);
     } catch (e) {
       warn(e); busy(false);
+      if (findingSaved && preset.key) _unlinkedFindings[a.id + '|' + preset.key] = act.id;
       if (findingSaved) toastError('<b>' + esc(act.id) + '</b> was raised in the Actions register, but a later save failed, so it may not be linked to the audit or risk. Do not raise it again: open ' + esc(act.id) + ' and check its links. <i>Sync issue: ' + esc((e && e.message) || e) + '</i>');
       return null;
     }
@@ -14756,20 +14807,28 @@ function showModal(opts) {
       (nx ? '<div class="sr-next"><b>Meeting ' + nx.n + '</b> · ' + esc(secReviewLabel(nx.n)) + ' · ' + fmtDate(nx.date) + ' at ' + esc((rec && rec.time) || s.time || '10:00') + ' · ' + mins + ' min · chair ' + esc(s.chair || '—') + '</div>' : '') +
       '<div class="src">' + state + (s.autoSend === 'true' ? ' · sent automatically' : '') + ' · held as the management review every ' + (mrEvery === 12 ? '12 months' : mrEvery + ' months') + '</div></div>' +
       '<div class="sr-btns">' +
-        '<button class="btn sm" data-action="App.openSecurityReview" data-id="' + esc(rec ? rec.id : 'next') + '">' + (rec ? 'Open agenda' : 'Preview agenda') + '</button>' +
+        '<button class="btn ghost sm" data-action="App.openSecurityReview" data-id="' + esc(rec ? rec.id : 'next') + '">' + (rec ? 'Open agenda' : 'Preview agenda') + '</button>' +
         (READONLY ? '' : (rec && rec.status !== 'Sent' ? '<button class="btn ghost sm" data-action="App.sendSecurityReview" data-id="' + esc(rec.id) + '">Send to attendees</button>' : '') +
           (rec ? '<button class="btn ghost sm" data-action="App.recordSecurityReview" data-id="' + esc(rec.id) + '">Record minutes</button>' : '') +
           (needsInvite ? '<button class="btn ghost sm" data-action="App.sendNextSecReviewInvite">Send the invite</button><button class="btn quiet sm" data-action="App.markSecReviewBooked">Already in calendars</button>' : '') +
           '<button class="btn quiet sm" data-action="App.setupSecurityReview">Settings</button>') +
       '</div></div>' +
-      srCoverageHtml(s, nx) +
+      (trend.length >= 2 || held.length ? '<details class="sr-past"><summary>Trends and past meetings</summary>' : '') +
       (trend.length >= 2 ? '<div class="sr-trend">' + srSpark(trend, 'score', 'Posture score', true) + srSpark(trend, 'overdue', 'Overdue actions', false) + srSpark(trend, 'aboveAppetite', 'Risks above appetite', false) + srSpark(trend, 'incidents', 'Incidents a month', false) + '</div>' : '') +
+      (!held.length && trend.length >= 2 ? '</details>' : '') +
       (held.length ? '<table class="sr-hist"><tbody>' + held.slice(0, 6).map(function (r) {
         return '<tr><td class="src">' + esc(r.id) + '</td><td>' + fmtDate(r.date) + '</td><td class="src">' + esc(secReviewLabel(r.n)) + '</td><td class="src">' + (r.outcome ? '<span class="sr-outcome-cell">' + esc(r.outcome) + '</span> · ' : '') + (r.actions || []).length + ' decision' + ((r.actions || []).length === 1 ? '' : 's') + (r.reviewId ? ' · ' + esc(r.reviewId) : '') + '</td>' +
           '<td style="text-align:right"><button class="btn quiet sm" data-action="App.openSecurityReview" data-id="' + esc(r.id) + '">Open</button></td></tr>';
-      }).join('') + '</tbody></table>' +
+      }).join('') + '</tbody></table></details>' +
         '<div class="sr-btns sr-records"><button class="btn quiet sm" data-action="App.report" data-id="chairsummary">The month in brief</button>' + (!READONLY && Store.kind === 'sharepoint' && rec ? '<button class="btn quiet sm" data-action="App.sendChairSummary" data-id="' + esc(rec.id) + '">' + (rec.chairSummarySent ? 'Send it to the chair again' : 'Send it to the chair') + '</button>' : '') + '<button class="btn quiet sm" data-action="App.report" data-id="changelog">What changed</button><button class="btn quiet sm" data-action="App.secTopMgmtDoc">Top management record</button><button class="btn quiet sm" data-action="App.secYearDoc">Year of reviews</button>' +
         (!READONLY && Store.kind === 'sharepoint' ? '<button class="btn quiet sm" data-action="App.fileSecYear">File the year as Clause 9.3 evidence</button>' : '') + '</div>' : '') + '</div>';
+  }
+  function renderMrCoverage() {
+    var el = document.getElementById('mrCoverage');
+    if (!el) return;
+    var s = secReviewSetup() || {};
+    var nx = null; try { nx = s.chair ? secReviewNext() : null; } catch (e) { nx = null; }
+    el.innerHTML = srCoverageHtml(s, nx);
   }
   /* Clause 9.3.2 a to g over the last 12 months: which meeting covered
      each input, and when the conclusion on the ISMS was last recorded.
@@ -16056,10 +16115,10 @@ function showModal(opts) {
   function soaDocumentControlSection(fw) {
     var st = soaApprovalFor(fw);
     var status = !st.latest ? 'Draft. No version has been approved yet.' :
-      st.current ? 'Version ' + st.latest.version + ', approved by ' + st.latest.by + ' on ' + fmtDateY(st.latest.date) + '.' :
-      'Draft of version ' + st.nextVersion + '. Version ' + st.latest.version + ' was approved by ' + st.latest.by + ' on ' + fmtDateY(st.latest.date) + '; ' + st.diff.total + ' change' + (st.diff.total === 1 ? '' : 's') + ' since: ' + st.lines.join('; ') + '.';
+      st.current ? 'Version ' + st.latest.version + ', approved by ' + st.latest.by + ' on ' + fmtDateY(st.latest.date) + soaEnteredNote(st.latest) + '.' :
+      'Draft of version ' + st.nextVersion + '. Version ' + st.latest.version + ' was approved by ' + st.latest.by + ' on ' + fmtDateY(st.latest.date) + soaEnteredNote(st.latest) + '; ' + st.diff.total + ' change' + (st.diff.total === 1 ? '' : 's') + ' since: ' + st.lines.join('; ') + '.';
     var hist = st.history.length ? '<table class="rpt-table"><thead><tr><th>Version</th><th>Approved by</th><th>Date</th><th>What changed</th></tr></thead><tbody>' +
-      st.history.map(function (v) { return '<tr><td>' + v.version + '</td><td>' + esc(v.by) + '</td><td>' + esc(fmtDateY(v.date)) + '</td><td>' + esc((v.changes || []).join('; ')) + (v.note ? '<div class="rpt-just">' + esc(v.note) + '</div>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '';
+      st.history.map(function (v) { return '<tr><td>' + v.version + '</td><td>' + esc(v.by) + '</td><td>' + esc(fmtDateY(v.date)) + esc(soaEnteredNote(v)) + '</td><td>' + esc((v.changes || []).join('; ')) + (v.note ? '<div class="rpt-just">' + esc(v.note) + '</div>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '';
     return { heading: 'Approval status and changes', pageBreak: false, html: '<p class="rpt-plain"><b>Status:</b> ' + esc(status) + '</p>' + hist };
   }
 
@@ -16072,6 +16131,14 @@ function showModal(opts) {
       status: st.current ? 'Approved (version ' + st.latest.version + ')' : 'Draft of version ' + st.nextVersion + ' (version ' + st.latest.version + ' approved)',
       approver: st.latest.by
     };
+  }
+  /* When an approval was entered well after its date, say so. Approvals
+     recorded before 1.309.15 have no entered date, so nothing is shown. */
+  function soaEnteredNote(v) {
+    var ent = String((v && v.entered) || '').slice(0, 10), d = String((v && v.date) || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ent) || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return '';
+    var late = Math.round((Date.parse(ent) - Date.parse(d)) / 86400000);
+    return late > 30 ? ' (entered ' + fmtDateY(ent) + ', ' + (late >= 60 ? Math.round(late / 30) + ' months' : late + ' days') + ' later)' : '';
   }
   function soaApprovalFor(fw) {
     var L = window.CheckpointLib;
@@ -16089,16 +16156,16 @@ function showModal(opts) {
       head = '<b>Not yet approved</b> <span class="src">An auditor asks for the approved Statement of Applicability, with its version and approval date (Clause 6.1.3 d and 7.5).</span>';
     } else if (st.current) {
       cls = 'soa-appr-ok';
-      head = '<b>Version ' + st.latest.version + ' approved</b> <span class="src">by ' + esc(st.latest.by) + ' on ' + esc(fmtDateY(st.latest.date)) + '. No changes since.</span>';
+      head = '<b>Version ' + st.latest.version + ' approved</b> <span class="src">by ' + esc(st.latest.by) + ' on ' + esc(fmtDateY(st.latest.date)) + esc(soaEnteredNote(st.latest)) + '. No changes since.</span>';
     } else {
       cls = 'soa-appr-due';
-      head = '<b>Version ' + st.latest.version + ' approved, ' + st.diff.total + ' change' + (st.diff.total === 1 ? '' : 's') + ' since</b> <span class="src">by ' + esc(st.latest.by) + ' on ' + esc(fmtDateY(st.latest.date)) + '. Approve version ' + st.nextVersion + ' once the changes are settled.</span>';
+      head = '<b>Version ' + st.latest.version + ' approved, ' + st.diff.total + ' change' + (st.diff.total === 1 ? '' : 's') + ' since</b> <span class="src">by ' + esc(st.latest.by) + ' on ' + esc(fmtDateY(st.latest.date)) + esc(soaEnteredNote(st.latest)) + '. Approve version ' + st.nextVersion + ' once the changes are settled.</span>';
     }
     var h = '<details class="card soa-appr ' + cls + '"' + (!st.current ? ' open' : '') + '><summary>' + head + '</summary>';
     if (st.lines.length) h += '<ul class="ev-check-list soa-appr-changes">' + st.lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>';
     if (st.history.length) {
       h += '<table class="soa-appr-hist"><thead><tr><th>Version</th><th>Approved by</th><th>Date</th><th>What changed</th></tr></thead><tbody>' +
-        st.history.map(function (v) { return '<tr><td>' + v.version + '</td><td>' + esc(v.by) + '</td><td>' + esc(fmtDateY(v.date)) + '</td><td>' + esc((v.changes || []).join('; ')) + (v.note ? '<div class="src">' + esc(v.note) + '</div>' : '') + '</td></tr>'; }).join('') + '</tbody></table>';
+        st.history.map(function (v) { return '<tr><td>' + v.version + '</td><td>' + esc(v.by) + '</td><td>' + esc(fmtDateY(v.date)) + esc(soaEnteredNote(v)) + '</td><td>' + esc((v.changes || []).join('; ')) + (v.note ? '<div class="src">' + esc(v.note) + '</div>' : '') + '</td></tr>'; }).join('') + '</tbody></table>';
     }
     if (!READONLY && !st.current) h += '<div style="margin-top:8px"><button class="btn sm" data-action="App.approveSoa" data-id="' + esc(fw) + '">Approve version ' + st.nextVersion + '</button></div>';
     el.innerHTML = h + '</details>';
@@ -18590,24 +18657,27 @@ function showModal(opts) {
     renderIncidentPicture();
   }
   function renderReviewsDashboard() {
-    var el = document.getElementById('reviewKpiRow');
+    var el = document.getElementById('mrStatusCard');
     if (!el) return;
-    var reviews = S.reviews || [];
-    var today = window.CheckpointLib.todayStr();
-    var last = reviews.slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); })[0];
-    /* The latest review sets when the next one is due; an older review's
-       date is superseded once a later one is held. */
-    var nextDue = (last && last.nextDue) || '';
-    var overdue = nextDue && nextDue < today ? 1 : 0;
-    el.innerHTML =
-      kpiTile({ value: reviews.length, label: 'Reviews recorded',
-        sub: reviews.length ? 'ISO 27001 clause 9.3' : 'clause 9.3 expects reviews at planned intervals' }) +
-      kpiTile({ value: last && last.date ? daysSince(last.date) : 0, label: 'Days since the last review',
-        sub: last && last.date ? 'last held ' + fmtDate(last.date) : 'none held yet',
-        tone: last && last.date && daysSince(last.date) > 365 ? 'warn' : '' }) +
-      kpiTile({ value: overdue, label: 'Next review overdue', tone: 'fail',
-        sub: nextDue ? 'next due ' + fmtDate(nextDue) : 'no next review scheduled' });
-    runCountUps(el);
+    var L = window.CheckpointLib, today = L.todayStr();
+    var last = (S.reviews || []).slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); })[0];
+    var dr = mrDraftLoad(), st = last ? L.mrReviewStatus(last, today) : null;
+    var head, sub = '', tone = '', second = '';
+    if (!last) {
+      head = 'No management review has been recorded.';
+      sub = 'Clause 9.3 expects top management to review the ' + mrSys() + ' ' + mrIntervalText() + '.';
+      tone = 'warn';
+    } else {
+      var word = st.state === 'incomplete' ? 'Incomplete.' : st.state === 'awaiting' ? 'Waiting for sign-off.' : 'Complete.';
+      head = 'Last review: ' + fmtDateY(last.date) + ' (' + last.id + '). ' + word;
+      var nd = last.nextDue || '', days = nd ? Math.round((Date.parse(nd) - Date.parse(today)) / 86400000) : null;
+      sub = (st.state === 'incomplete' ? st.missing[0].replace(/\.$/, '') + '. ' : '') + (nd ? (days < 0 ? 'The next review was due ' + fmtDateY(nd) + ', ' + (-days) + ' day' + (days === -1 ? '' : 's') + ' ago.' : 'The next review is due ' + fmtDateY(nd) + ', in ' + days + ' day' + (days === 1 ? '' : 's') + '.') : 'No next review is scheduled.');
+      tone = st.state === 'incomplete' || (nd && days < 0) ? 'warn' : '';
+      second = st.state === 'complete' ? '' : '<button class="btn ghost sm" data-action="App.openReview" data-id="' + esc(last.id) + '">' + (st.state === 'incomplete' ? 'See what is missing' : 'Open ' + esc(last.id)) + '</button>';
+    }
+    el.className = 'card mr-status' + (tone ? ' mr-' + tone : '');
+    el.innerHTML = '<p class="mr-head">' + esc(head) + '</p><p class="src mr-sub">' + esc(sub) + '</p>' +
+      '<div class="mr-status-b"><button class="btn" data-action="App.recordManagementReview">' + (dr ? 'Continue the review in progress' : 'Hold a review') + '</button>' + second + '</div>';
   }
   function objectiveStatusCls(status) {
     if (status === 'Achieved' || status === 'On track') return 'st-Implemented';
@@ -19461,6 +19531,7 @@ function showModal(opts) {
      customer's document, and what is worth keeping from it (approved
      answers) is saved to the Answer library as each one is approved.
      Export before leaving the page if the whole set is needed. */
+  var _qrBook = null; /* the customer's .xlsx in memory: { name, bytes, book, layouts, skipped } */
   var _qr = null; /* { customer, items: [assessQuestion() result + { answer, source, aiDraft, approvedId }] } */
 
   /* Everything assessQuestion() needs, read from S only — lib.js never
@@ -19516,14 +19587,38 @@ function showModal(opts) {
      document, and the 4 MB save fault makes big new rows a risk. It
      survives leaving the page and a reload, and goes when the tab closes
      or on Clear. */
+  /* Matches a list of { id, question, src } to the evidence and shows it. */
+  function qrStart(rows, customer) {
+    var ctx = qrContext();
+    _qr = {
+      customer: (document.getElementById('qrCustomer').value || customer || '').trim(),
+      items: rows.map(function (row) {
+        var r = window.CheckpointLib.assessQuestion(row.question, ctx);
+        r.answer = r.draft; r.id = row.id || ''; if (row.src) r.src = row.src;
+        if (ctx.staleNote && window.CheckpointLib.matchQuestionTopics(row.question).some(function (t) { return t.checks.length; })) r.evidence.push(ctx.staleNote);
+        return r;
+      })
+    };
+    var yes = _qr.items.filter(function (i) { return i.verdict === 'Yes'; }).length;
+    audit('Questionnaire matched to evidence', 'Questionnaire', _qr.customer || '', '', rows.length + ' question(s), ' + yes + ' evidenced');
+    renderQrWorkspace(true);
+    document.getElementById('qrWorkspace').scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+  }
+
   function qrDraftKey() {
     var acc = (typeof Graph !== 'undefined' && Graph.getAccount && Graph.getAccount()) || null;
     return 'cp.qr.draft.' + (Store.kind || '') + '.' + ((acc && (acc.tenantId || acc.homeAccountId)) || '');
   }
   function qrSaveDraft() {
     try {
-      if (!_qr || !_qr.items.length) { sessionStorage.removeItem(qrDraftKey()); return; }
+      if (!_qr || !_qr.items.length) { sessionStorage.removeItem(qrDraftKey()); sessionStorage.removeItem(qrDraftKey() + '.book'); return; }
       sessionStorage.setItem(qrDraftKey(), JSON.stringify(_qr));
+      if (_qrBook && !_qrBook.saved && _qrBook.bytes.length < 1500000) {
+        var bin = '', b = _qrBook.bytes;
+        for (var i = 0; i < b.length; i += 8192) bin += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+        sessionStorage.setItem(qrDraftKey() + '.book', JSON.stringify({ name: _qrBook.name, skipped: _qrBook.skipped, data: btoa(bin) }));
+        _qrBook.saved = true;
+      }
     } catch (e) { /* storage full or off: the draft stays in memory only */ }
   }
   function qrRestoreDraft() {
@@ -19534,6 +19629,15 @@ function showModal(opts) {
       if (d && Array.isArray(d.items) && d.items.length) {
         _qr = d;
         var name = document.getElementById('qrCustomer'); if (name && !name.value) name.value = d.customer || '';
+        var braw = sessionStorage.getItem(qrDraftKey() + '.book');
+        if (braw && !_qrBook) {
+          var bk = JSON.parse(braw), bin = atob(bk.data), bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          window.CheckpointLib.readQuestionnaireWorkbook(bytes).then(function (book) {
+            _qrBook = { name: bk.name, bytes: bytes, book: book, layouts: window.CheckpointLib.questionnaireLayouts(book), skipped: bk.skipped || 0, saved: true };
+            renderQrWorkspace(true);
+          }).catch(function () { /* the file is gone: answers stay, CSV still works */ });
+        }
       }
     } catch (e) { /* unreadable draft: start fresh */ }
   }
@@ -19549,40 +19653,106 @@ function showModal(opts) {
     if (!_qr || !_qr.items.length) { el.innerHTML = ''; return; }
     qrSaveDraft();
     var items = _qr.items;
-    var count = function (fn) { return items.filter(fn).length; };
-    var aiReady = !!(S.entitlements && S.entitlements.ai) && (function () { var c = aiGetConfig(); return c.enabled && c.endpoint && c.deployment; })();
-    var aiNote = (S.entitlements && S.entitlements.ai)
-      ? (aiReady ? '<button class="btn ghost sm" id="qrAiBtn" data-action="App.qrDraftWithAi">Draft with AI</button>' : '<span style="font-size:var(--fs-2);color:var(--paper-faint)">AI drafting is available once the AI assistant is configured (AI tools).</span>')
-      : '<span style="font-size:var(--fs-2);color:var(--paper-faint)">The AI add-on can draft prose for the remaining answers from this same evidence.</span>';
+    var n = { ready: 0, check: 0, you: 0, done: 0 };
+    items.forEach(function (it) { n[qrState(it)]++; });
+    var aiOn = !!(S.entitlements && S.entitlements.ai) && (function () { var c = aiGetConfig(); return c.enabled && c.endpoint && c.deployment; })();
+    var parts = [];
+    if (n.ready) parts.push(n.ready + ' ready to send');
+    if (n.check) parts.push(n.check + ' to check');
+    if (n.you) parts.push(n.you + ' only you can answer');
+    if (n.done) parts.push(n.done + ' approved');
+    var fileLabel = _qrBook ? 'Download the completed file' : 'Download answers (CSV)';
+    var primary = n.ready ? '<button class="btn" data-action="App.qrApproveReady">Approve the ' + n.ready + ' ready answer' + (n.ready === 1 ? '' : 's') + '</button>'
+      : (n.done && !n.check && !n.you) ? '<button class="btn" data-action="App.qrDownloadFilled">' + fileLabel + '</button>' : '';
+    var layoutNote = _qrBook && _qrBook.layouts.length ? '<div class="src" style="margin-top:4px">' + _qrBook.layouts.map(function (l) {
+      return esc(l.sheet) + ': questions in column ' + colLettersUi(l.questionCol) + ', answers in ' + [l.selectCol >= 0 ? colLettersUi(l.selectCol) + ' (drop-down)' : '', l.commentCol >= 0 ? colLettersUi(l.commentCol) : ''].filter(Boolean).join(' and ');
+    }).join(' · ') + (_qrBook.skipped ? ' · ' + _qrBook.skipped + ' already answered by the customer, left alone' : '') + '</div>' : '';
     el.innerHTML =
-      '<div class="grid kpis" style="margin:0 0 16px">' +
-        kpiTile({ value: items.length, label: 'Questions', sub: _qr.customer ? _qr.customer : 'this questionnaire' }) +
-        kpiTile({ value: count(function (i) { return i.verdict === 'Yes'; }), label: 'Evidenced', meter: { value: count(function (i) { return i.verdict === 'Yes'; }), max: items.length }, sub: 'evidence says yes' }) +
-        kpiTile({ value: count(function (i) { return i.verdict === 'Partial' || i.verdict === 'No'; }), label: 'Gaps to answer carefully', tone: 'warn', sub: 'partial or not in place' }) +
-        kpiTile({ value: count(function (i) { return i.source === 'library'; }), label: 'Reused answers', sub: count(function (i) { return i.evidenceChanged; }) ? count(function (i) { return i.evidenceChanged; }) + ' with changed evidence' : 'from the answer library' }) +
-      '</div>' +
+      '<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px"><div><b style="font-size:17px;color:var(--paper)">' + esc(_qr.customer || 'This questionnaire') + ' · ' + items.length + ' question' + (items.length === 1 ? '' : 's') + '</b>' +
+        '<div class="src" style="margin-top:4px">' + esc(parts.join(' · ')) + (_qr.sentTo ? ' · reply sent to ' + esc(_qr.sentTo) : '') + '</div>' + layoutNote + '</div>' + primary + '</div>' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">' +
-        '<button class="btn sm" data-action="App.qrApproveAll">Approve all answered</button>' +
-        '<button class="btn ghost sm" data-action="App.qrExport">Export answers (CSV)</button>' + aiNote +
+        (n.done ? '<button class="btn ghost sm" data-action="App.qrDownloadFilled">' + fileLabel + '</button><button class="btn ghost sm" data-action="App.qrPrepareReply">Send the reply</button><button class="btn ghost sm" data-action="App.qrCopyReply">Copy the reply text</button>' : '') +
+        '<button class="btn ghost sm" data-action="App.qrExport">Answers as CSV</button>' +
+        (aiOn && (n.check + n.you) ? '<button class="btn ghost sm" id="qrAiBtn" data-action="App.qrDraftWithAi">Draft the rest with AI</button>' : '') +
       '</div>' +
-      '<div class="card" style="padding:0 10px;margin-bottom:8px"><table><thead><tr><th scope="col">#</th><th scope="col">Question</th><th scope="col">Evidence</th><th scope="col" style="min-width:320px">Answer</th><th scope="col"></th></tr></thead><tbody>' +
+      '<div class="card" style="padding:0 10px;margin-bottom:8px"><table><thead><tr><th scope="col">Question</th><th scope="col">Status</th><th scope="col" style="min-width:340px">Answer</th><th scope="col"></th></tr></thead><tbody>' +
       items.map(function (it, i) {
+        var st = qrState(it);
         var detail = (it.evidence.length ? '<ul style="margin:6px 0 0 16px;padding:0">' + it.evidence.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>' : '<div style="margin-top:6px">No matching control, check or register record.</div>');
         return '<tr>' +
-          '<td class="src">' + (i + 1) + '</td>' +
-          '<td style="color:var(--paper);max-width:320px">' + esc(it.question) +
-            (it.topics.length ? '<div class="src" style="margin-top:4px">' + esc(it.topics.join(' · ')) + '</div>' : '') + '</td>' +
-          '<td><span class="chip ' + qrVerdictCls(it.verdict) + '">' + esc(it.verdict) + '</span>' +
-            '<details style="margin-top:6px;font-size:var(--fs-2);color:var(--paper-dim)"><summary>Why</summary>' + detail + '</details></td>' +
-          '<td><textarea class="mini" id="qrAns-' + i + '" aria-label="Answer to question ' + (i + 1) + '" style="width:100%;min-height:74px;font-family:Manrope"' + (it.approvedId ? ' readonly' : '') + ' placeholder="' + (it.verdict === 'Yes' ? '' : 'The evidence does not support a yes on its own. Write what is true.') + '">' + esc(it.answer || '') + '</textarea>' +
-            '<div class="src" style="margin-top:4px' + (it.evidenceChanged && !it.approvedId ? ';color:var(--fail)' : '') + '">' + esc(qrSourceLabel(it)) + '</div>' +
+          '<td style="color:var(--paper);max-width:300px">' + (it.id ? '<span class="src">' + esc(it.id) + '</span> ' : '') + esc(it.question) + '</td>' +
+          '<td><span class="chip ' + QR_STATE_CHIP[st] + '">' + QR_STATE_LABEL[st] + '</span>' +
+            '<div class="src" style="margin-top:6px;max-width:230px">' + esc(qrReason(it, st)) + '</div>' +
+            '<details style="margin-top:6px;font-size:var(--fs-2);color:var(--paper-dim)"><summary>Show the evidence</summary>' + detail + '</details></td>' +
+          '<td><textarea class="mini" id="qrAns-' + i + '" aria-label="Answer to question ' + (i + 1) + '" style="width:100%;min-height:64px;font-family:Manrope"' + (it.approvedId ? ' readonly' : '') + ' placeholder="' + (it.verdict === 'Yes' ? '' : 'Write what is true. Nothing is drafted for you here.') + '">' + esc(it.answer || '') + '</textarea>' +
+            '<div class="src" style="margin-top:4px">' + esc(qrSourceLabel(it)) + '</div>' +
             (it.approvedId ? '<div class="src" style="margin-top:2px">Approved. To change it, edit it in the Answer library below.</div>' : '') +
-            (!it.approvedId ? (it.reuseWarnings || []).map(function (w) { return '<div class="src" style="margin-top:2px;color:var(--warn)">' + esc(w) + '</div>'; }).join('') : '') +
-            (!it.approvedId && it.suggestion ? '<div class="src" style="margin-top:6px;padding:8px;border:1px dashed var(--line);border-radius:6px">A similar question is in your library (' + esc(it.suggestion.id) + ': ' + esc(it.suggestion.question) + '). It may not mean the same thing, so it is not used for you. <button class="btn ghost sm" data-action="App.qrUseSuggestion" data-id="' + i + '">Use as a starting point</button></div>' : '') +
-            it.cautions.map(function (c) { return '<div class="src" style="margin-top:2px;color:var(--warn)">' + esc(c) + '</div>'; }).join('') + '</td>' +
+            (!it.approvedId && it.suggestion ? '<div class="src" style="margin-top:6px;padding:8px;border:1px dashed var(--line);border-radius:6px">A similar question is in your library (' + esc(it.suggestion.id) + ': ' + esc(it.suggestion.question) + '). It may not mean the same thing, so it is not used for you. <button class="btn ghost sm" data-action="App.qrUseSuggestion" data-id="' + i + '">Use as a starting point</button></div>' : '') + '</td>' +
           '<td style="white-space:nowrap">' + (it.approvedId ? '' : '<button class="btn ghost sm" data-action="App.qrApprove" data-id="' + i + '">Approve</button>') + '</td>' +
         '</tr>';
       }).join('') + '</tbody></table></div>';
+  }
+
+  /* Ready: the evidence says yes, or it is the identical approved question with nothing to doubt.
+     Check this: anything a person should read first. Only you can say: no answer to give. */
+  var QR_STATE_LABEL = { ready: 'Ready to send', check: 'Check this', you: 'Only you can say', done: 'Approved' };
+  var QR_STATE_CHIP = { ready: 'st-Implemented', check: 'st-Intreatment', you: 'st-Notstarted', done: 'st-Implemented' };
+  function qrState(it) {
+    if (it.approvedId) return 'done';
+    if (!String(it.answer || '').trim()) return 'you';
+    if (it.source === 'evidence' && it.verdict === 'Yes') return 'ready';
+    if (it.source === 'library' && it.verdict === 'Yes' && !it.evidenceChanged && !(it.reuseWarnings || []).length && it.answer === it.draft) return 'ready';
+    return 'check';
+  }
+  function qrReason(it, st) {
+    if (st === 'done') return 'Saved to your answer library.';
+    if (st === 'ready') return it.source === 'library' ? 'Same question you approved before. The evidence still says yes.' : 'Your records and scan say yes.';
+    if (st === 'you') return (it.cautions && it.cautions[0]) || (it.verdict === 'Partial' ? 'Only partly in place. Write what is true.' : 'Checkpoint cannot see this. Write what is true.');
+    if (it.evidenceChanged) return 'The evidence has changed since you approved this.';
+    if ((it.reuseWarnings || []).length) return it.reuseWarnings[0];
+    if (it.verdict !== 'Yes') return 'The evidence says ' + it.verdict + '. Read it before you approve.';
+    return 'Written or changed by you or AI. Read it before you approve.';
+  }
+  function colLettersUi(n) { return window.CheckpointLib.colLetters(n); }
+  function qrCsvRows() {
+    return [['Number', 'Question', 'Answer', 'Evidence verdict', 'Evidence', 'Source', 'Needs confirming']].concat(_qr.items.map(function (it, i) {
+      return [it.id || (i + 1), it.question, it.answer || '', it.verdict, it.evidence.join(' | '), qrSourceLabel(it), it.cautions.join(' ')];
+    }));
+  }
+  /* The file that goes to the customer: their own workbook with approved answers, or a CSV of the approved answers. */
+  async function qrReplyFile() {
+    if (_qrBook) { var r = await qrBuildFilledFile(); return { name: r.name, bytes: r.bytes, type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', filled: r.filled, left: r.left }; }
+    var L = window.CheckpointLib, approved = _qr.items.filter(function (it) { return it.approvedId && String(it.answer || '').trim(); });
+    var rows = [['Number', 'Question', 'Answer']].concat(approved.map(function (it, i) { return [it.id || (i + 1), it.question, it.answer]; }));
+    var text = '\uFEFF' + L.toCsv(L.csvSafeRows(rows));
+    return { name: (_qr.customer || 'questionnaire').replace(/[^\w.-]+/g, '-').slice(0, 60) + '-answers.csv', bytes: new TextEncoder().encode(text), type: 'text/csv', filled: approved.length, left: _qr.items.length - approved.length };
+  }
+  function qrWho() { var acc = (typeof Graph !== 'undefined' && Graph.getAccount && Graph.getAccount()) || null; return (acc && (acc.name || acc.username)) || (Store.kind === 'demo' ? 'Demo user' : 'Practitioner'); }
+  function qrReplyDefaults(file) {
+    var total = _qr.items.length;
+    return 'Hello,\n\nThank you for your security questionnaire. Our completed responses are attached.\n\n' + file.filled + ' of ' + total + ' questions are answered in the attached file.' +
+      (file.left ? ' The other ' + file.left + ' we will come back to you on, or you are welcome to ask us about them.' : '') + '\n\nPlease let us know if you have any questions.\n\nKind regards,\n' + qrWho() + '\n' + clientDisplayLabel();
+  }
+  function qrBase64(bytes) { var bin = ''; for (var i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(bin); }
+  async function qrSha(bytes) { try { var h = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)); return Array.prototype.map.call(h, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('').slice(0, 16); } catch (e) { return ''; } }
+  /* Writes the approved answers into the customer's workbook. Only approved answers go in. A drop-down gets a word from the customer's own list, and only when the answer starts with it. */
+  async function qrBuildFilledFile() {
+    var L = window.CheckpointLib, fills = [], left = 0, filled = 0;
+    _qr.items.forEach(function (it) {
+      if (!it.src) return;
+      var lay = _qrBook.layouts.find(function (l) { return l.sheet === it.src.sheet; });
+      if (!lay || !it.approvedId || !String(it.answer || '').trim()) { left++; return; }
+      var wrote = false, item = lay.items.find(function (x) { return x.row === it.src.row; });
+      if (lay.selectCol >= 0) {
+        var word = L.selectWordFor(it.answer, item && item.options);
+        if (word) { fills.push({ sheet: lay.sheet, row: it.src.row, col: lay.selectCol, value: word }); wrote = true; }
+      }
+      if (lay.commentCol >= 0) { fills.push({ sheet: lay.sheet, row: it.src.row, col: lay.commentCol, value: it.answer }); wrote = true; }
+      if (wrote) filled++; else left++;
+    });
+    var bytes = await L.fillQuestionnaireWorkbook(_qrBook.book, fills);
+    var base = _qrBook.name.replace(/\.xlsx$/i, '');
+    return { name: base + ' - answered.xlsx', bytes: bytes, filled: filled, left: left };
   }
 
   function renderAnswerLibrary() {
@@ -19759,6 +19929,23 @@ function showModal(opts) {
         (n.note ? '<p style="font-size:12px;line-height:1.6;margin:4px 0 0"><b>Discussed:</b> ' + esc(n.note) + '</p>' : '') + '</div>';
     }).join('');
   }
+  /* How complete a review is, in words, with what is missing and a way to
+     finish it. Older reviews are shown as they are: nothing is rewritten. */
+  function reviewStatusHtml(r) {
+    var L = window.CheckpointLib, st = L.mrReviewStatus(r, L.todayStr()), rec = L.parseReviewRecord(r.record), out = '';
+    var chip = st.state === 'incomplete' ? '<span class="chip sev-High">Incomplete</span>' : st.state === 'awaiting' ? '<span class="chip st-Intreatment">Awaiting sign-off</span>' : '<span class="chip st-Implemented">Complete</span>';
+    out += '<div class="d-sec"><h4>Status</h4><p style="margin:0 0 6px">' + chip + '</p>';
+    if (st.missing.length) out += '<ul class="src" style="margin:4px 0 8px 18px">' + st.missing.map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('') + '</ul>' +
+      '<p class="src">This review stays as it was recorded. To finish the job, hold a new review that follows it.</p>' +
+      (READONLY ? '' : '<button class="btn sm" data-action="App.finishReview" data-id="' + esc(r.id) + '">Hold a review that follows this one</button>');
+    if (st.follows) out += '<p class="src">Follows ' + esc(st.follows) + '.</p>';
+    if (st.entered) out += '<p class="src">Held ' + esc(fmtDateY(r.date)) + '. Entered ' + esc(fmtDateY(st.entered)) + (st.late > 30 ? ' (' + (st.late >= 60 ? Math.round(st.late / 30) + ' months' : st.late + ' days') + ' after the meeting)' : '') + '.</p>';
+    out += '</div>';
+    var pend = rec.actionsPending || [];
+    if (pend.length) out += '<div class="d-sec"><h4>Actions not yet in the Actions register</h4><ul class="src" style="margin:4px 0 8px 18px">' + pend.map(function (p) { return '<li>' + esc(p.title) + (p.owner ? ' · ' + esc(p.owner) : '') + (p.due ? ' · due ' + esc(fmtDateY(p.due)) : '') + '</li>'; }).join('') + '</ul>' +
+      (READONLY ? '' : '<button class="btn sm" data-action="App.mrRetryActions" data-id="' + esc(r.id) + '">Add them now</button>') + '</div>';
+    return out;
+  }
   /* Chair, conclusion, outputs and sign-off of a review recorded with
      the structured record; nothing for older reviews. */
   function reviewRecordHtml(r) {
@@ -19766,7 +19953,7 @@ function showModal(opts) {
     if (!rec.v) return '';
     var cl = L.mrConclusionLabel(rec);
     return '<div class="d-sec"><h4>Chair</h4><p style="font-size:var(--fs-2);color:var(--paper-dim)">' + esc(rec.chair || 'Not recorded') + '</p></div>' +
-      '<div class="d-sec"><h4>Is the ISMS suitable, adequate and effective? (Clause 9.3)</h4>' +
+      '<div class="d-sec"><h4>Is the ' + esc(mrSys()) + ' suitable, adequate and effective? (Clause 9.3)</h4>' +
         L.MR_CONCLUSIONS.map(function (x) { var c = (rec.conclusion || {})[x.key] || {}; return '<div class="d-kv"><span>' + esc(x.label) + '</span><b>' + esc(L.MR_ANSWERS[c.answer] || '—') + (c.comment ? '<span class="src"> · ' + esc(c.comment) + '</span>' : '') + '</b></div>'; }).join('') +
         '<p class="src" style="margin-top:6px">' + esc(cl.text) + '</p></div>' +
       '<div class="d-sec"><h4>Sign-off</h4><p style="font-size:var(--fs-2);color:var(--paper-dim)">' + (rec.signedOffBy ? 'Signed off by ' + esc(rec.signedOffBy) + ' on ' + esc(fmtDateY(rec.signedOffDate)) : 'Awaiting sign-off by the chair') + '</p></div>';
@@ -19785,11 +19972,119 @@ function showModal(opts) {
      and picked up again by anyone. All four steps are in the DOM; only
      the current one shows. */
   var MR_STEPS = ['Meeting', 'Inputs', 'Outputs', 'Finish'];
+  /* The registers, boiled down for the suggestion rules (lib mrSuggestions). */
+  function mrSuggestionData() {
+    var L = window.CheckpointLib, today = L.todayStr(), setup = secReviewSetup() || {};
+    var live = function (a) { return a.status !== 'Done' && a.status !== 'Cancelled'; };
+    var od = (S.actions || []).filter(overdue).sort(function (a, b) { return String(a.due || '').localeCompare(String(b.due || '')); });
+    var above = (S.risks || []).filter(function (r) { if (r.status === 'Closed' || r.acceptedBy) return false; var q = residual(r), b = band(q.L * q.I); return b === 'Critical' || b === 'High'; })
+      .map(function (r) { var q = residual(r); return { id: r.id, title: r.title, owner: r.owner, band: band(q.L * q.I) }; });
+    var objs = (S.objectives || []).filter(function (o) { return o.status === 'At risk' || o.status === 'Missed' || (o.status !== 'Achieved' && o.due && o.due < today); });
+    var ncs = (S.actions || []).filter(function (a) { return a.type && a.type.indexOf('Non-conformity') === 0 && live(a) && !L.capaStatus(a).complete; });
+    var incs = (S.incidents || []).filter(function (n) { return L.incidentIsReal(n) && !L.incidentIsFinished(n) && /high|critical/i.test(n.severity || ''); });
+    var done = (S.audits || []).some(function (a) { return a.status === 'Completed'; });
+    return {
+      today: today, defaultOwner: setup.owner || setup.chair || '',
+      overdueActions: od.map(function (a) { return { id: a.id, title: a.title, due: a.due ? fmtDateY(a.due) : 'no date' }; }),
+      riskAbove: above, objectivesBad: objs.map(function (o) { return { id: o.id, title: o.title, owner: o.owner, status: o.status }; }),
+      openNCs: ncs.map(function (a) { return { id: a.id, title: a.title, owner: a.owner }; }),
+      openIncidents: incs.map(function (n) { return { id: n.id, title: n.title, owner: n.owner, severity: n.severity }; }),
+      legalToConfirm: (S.legal || []).filter(function (l) { return l && l.applies !== 'Yes' && l.applies !== 'No'; }).length,
+      noScan: !(S.scans || []).length, noAudit: !done
+    };
+  }
+  /* What changed since the last review, in plain sentences. A figure that
+     is not held says so rather than being filled in. */
+  function mrSinceLines() {
+    var L = window.CheckpointLib, lines = [];
+    var prev = (S.reviews || []).slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); })[0];
+    var since = prev && prev.date ? prev.date : daysFrom(-365);
+    lines.push(prev ? 'Since the last review on ' + fmtDateY(prev.date) + ':' : 'No earlier review is recorded, so this covers the last 12 months:');
+    var scans = S.scans || [], last = scans[scans.length - 1], before = scans.filter(function (x) { return String(x.date || '').slice(0, 10) <= since; }).pop();
+    lines.push(!last ? 'No posture scan has been run, so there is no posture figure.' : before ? 'The posture score moved from ' + before.score + ' to ' + last.score + ' out of 100.' : 'The posture score is ' + last.score + ' out of 100 (no earlier scan to compare with).');
+    var inc = (S.incidents || []).filter(function (n) { return L.incidentIsReal(n) && String(n.detected || '').slice(0, 10) >= since; });
+    lines.push(inc.length ? inc.length + ' security incident' + (inc.length === 1 ? '' : 's') + ' (' + inc.filter(function (n) { return !L.incidentIsFinished(n); }).length + ' still open).' : 'No security incidents were recorded.');
+    var od = (S.actions || []).filter(overdue).length;
+    lines.push(od ? od + ' action' + (od === 1 ? ' is' : 's are') + ' overdue.' : 'No actions are overdue.');
+    var openRisks = (S.risks || []).filter(function (r) { return r.status !== 'Closed'; }).length;
+    lines.push(openRisks + ' open risk' + (openRisks === 1 ? '' : 's') + ', ' + mrSuggestionData().riskAbove.length + ' still High or Critical after treatment and not accepted.');
+    var objs = S.objectives || [];
+    lines.push(objs.length ? objs.filter(function (o) { return o.status === 'Achieved'; }).length + ' of ' + objs.length + ' objectives are achieved.' : 'No objectives are on the register.');
+    var ch = L.ismsChangeLines(L.ismsChangeLog(S.auditLog || [], since), 3);
+    lines.push(ch.length ? 'Changes to the management system: ' + ch.join('; ') + '.' : 'No changes to the management system were logged.');
+    return lines;
+  }
+  /* Suggested decisions, from the records. Drafts only: a person accepts,
+     changes or dismisses each one, and nothing is created until the review
+     is saved. */
+  function mrSuggestionsHtml(d) {
+    var L = window.CheckpointLib, taken = {}, gone = d.dismissed || {};
+    (d.actions || []).forEach(function (a) { if (a.from) taken[a.from] = 1; });
+    var list = L.mrSuggestions(mrSuggestionData()).filter(function (x) { return !taken[x.key] && !gone[x.key]; });
+    if (!list.length) return '<h4 class="mr-h">Suggested by your records</h4><p class="src">' + ((d.dismissed && Object.keys(d.dismissed).length) || Object.keys(taken).length ? 'Nothing else is suggested.' : 'Nothing in your records calls for an action right now.') + '</p>';
+    return '<h4 class="mr-h">Suggested by your records <span class="chip">Draft</span></h4><p class="src">Nothing is added until you accept it. After you accept one you can change its wording, owner and date below.</p>' +
+      '<div class="mr-sugg">' + list.map(function (x, n) {
+        var more = n === 5 ? '<details class="mr-sugg-more"><summary>Show ' + (list.length - 5) + ' more</summary>' : '';
+        return more + '<div class="mr-sg"><div><b>' + esc(x.title) + '</b><div class="src">' + esc(x.why) + ' Suggested owner: ' + esc(x.owner || 'not known, choose one') + '. Suggested date: ' + esc(fmtDateY(x.due)) + '.</div></div>' +
+          '<div class="mr-sg-b"><button class="btn ghost sm" data-action="App.mrAcceptSuggestion" data-id="' + esc(x.key) + '">Accept</button><button class="btn quiet sm" data-action="App.mrDismissSuggestion" data-id="' + esc(x.key) + '">Not now</button></div></div>';
+      }).join('') + (list.length > 5 ? '</details>' : '') + '</div>';
+  }
+  /* "1 action(s)" reads badly: write "1 action" or "8 actions". */
+  function mrPlural(t) {
+    return String(t).replace(/(\d+) ((?:[a-z,]+ )*?[a-z]+)\(s\)/g, function (m, n, w) { return n + ' ' + (n === '1' ? w : w + 's'); });
+  }
+  /* The review interval as the client has set it, never a fixed word. */
+  function mrIntervalText() {
+    var m = parseInt((secReviewSetup() || {}).mrEvery, 10) || parseInt(S.settings && S.settings.managementReviewMonths, 10) || 12;
+    return m === 12 ? 'every year' : m === 1 ? 'every month' : 'every ' + m + ' months';
+  }
+  /* ISMS, AIMS or PIMS, by the standards the client holds. */
+  function mrSys() { return window.CheckpointLib.mrSystemName(entitledFrameworks()); }
+  function mrWord(t) { return window.CheckpointLib.mrWording(t, mrSys()); }
+  /* Creates the actions a review agreed. Safe to run again: an action
+     already in the register for this review is skipped, so a retry after a
+     failed save never makes a second copy. If another window has since
+     used a planned number, the action gets the next free one. Returns the
+     actions that are in the register and the ones that still are not. */
+  async function mrCreateActions(reviewId, planned) {
+    var src = 'Management review ' + reviewId, done = [], failed = [];
+    for (var i = 0; i < planned.length; i++) {
+      var p = planned[i];
+      var have = (S.actions || []).find(function (a) { return a.id === p.id; });
+      if (have && have.src === src) { done.push(p.id); continue; }
+      var id = have ? nextRegId(S.actions, 'ACT-') : p.id;
+      if (id !== p.id) p.was = p.id;
+      var u = directoryUser(p.owner);
+      var act = { id: id, title: String(p.title).trim(), type: 'Action', risk: '', control: '', pr: 'Medium',
+        owner: u ? u.name : (String(p.owner || '').trim() || 'Unassigned'), ownerEmail: u ? (u.mail || u.upn || '') : '', due: p.due, status: 'Open', evidenceUrl: '', src: src };
+      try { await Store.addAction(act); p.id = id; done.push(id); audit('Action raised', 'Action', id, '', 'From management review ' + reviewId + ': ' + act.title); }
+      catch (e) { warn(e); failed.push(p); }
+    }
+    return { done: done, failed: failed };
+  }
+  /* Create the planned actions, then record in the review which ones are
+     in the register and which are still to add. Returns how many are still
+     missing. */
+  async function mrFinishActions(r, planned) {
+    var rec = window.CheckpointLib.parseReviewRecord(r.record);
+    var res = await mrCreateActions(r.id, planned);
+    /* Every id this review already lists stays; an id another window took
+       is swapped for the one the action really got. */
+    var ids = (rec.actionIds || []).slice();
+    planned.forEach(function (p) { var i = ids.indexOf(p.was || p.id); if (i < 0) ids.push(p.id); else ids[i] = p.id; });
+    rec.actionIds = ids;
+    if (res.failed.length) rec.actionsPending = res.failed.map(function (p) { return { id: p.id, title: p.title, owner: p.owner, due: p.due }; });
+    else delete rec.actionsPending;
+    r.record = JSON.stringify(rec);
+    r.decisions = window.CheckpointLib.mrDecisionsText(rec, rec.actionIds);
+    try { await Store.updateReview(r); } catch (e) { warn(e); }
+    return res.failed.length;
+  }
   var _mrSaveTimer = null;
   function mrDraftLoad() {
     try { var o = JSON.parse((S.settings && S.settings.mrDraft) || 'null'); return o && typeof o === 'object' ? o : null; } catch (e) { return null; }
   }
-  function mrNewDraft() {
+  function mrNewDraft(follows) {
     var setup = secReviewSetup() || {};
     var last = (S.reviews || []).slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); })[0];
     return {
@@ -19798,7 +20093,7 @@ function showModal(opts) {
       nextDue: daysFrom(Math.round((parseInt(S.settings && S.settings.managementReviewMonths, 10) || 12) * 365 / 12)),
       chair: setup.chair || '', attendees: last ? last.attendees || '' : [setup.chair, setup.owner].filter(Boolean).join(', '),
       facts: App.autoReviewInputs(), inputNotes: {}, conclusion: {},
-      improvements: '', changes: '', resources: '', actions: [], suggested: {}, signOff: false
+      improvements: '', changes: '', resources: '', actions: [], suggested: {}, signOff: false, follows: follows || ''
     };
   }
   function mrSaveDraftSoon() {
@@ -19824,7 +20119,7 @@ function showModal(opts) {
     var d = window._mr;
     if (!el || !d) return;
     var L = window.CheckpointLib;
-    var missing = L.mrReadiness(d);
+    var missing = L.mrReadiness(d, mrSys());
     var stepDone = [
       !!(String(d.chair).trim() && String(d.attendees).trim()),
       L.MR_INPUT_SECTIONS.every(function (x) { return d.inputNotes[x.key] && d.inputNotes[x.key].verdict; }),
@@ -19838,17 +20133,20 @@ function showModal(opts) {
     }).join('') + '<div class="mr-save"><span class="src" id="mrSaved">' + (d.savedAt ? 'Draft saved' : 'Not saved yet') + '</span><button class="btn ghost sm" data-action="App.mrSaveDraft">Save draft</button><button class="btn ghost sm" data-action="App.mrDiscard">Discard</button></div></div>';
 
     var s1 = '<div class="mr-pane" data-step="1"' + show(1) + '>' +
-      '<p class="src">Set up the meeting. ISO 27001 Clause 9.3 needs top management to review the ISMS, so the chair should be your CEO, managing director or another member of top management.</p>' +
+      (d.follows ? '<p class="src"><b>This review follows ' + esc(d.follows) + '</b>, which is left as it was. It will say so on the record.</p>' : '') +
+      '<p class="src">Set up the meeting. Clause 9.3 needs top management to review the ' + esc(mrSys()) + ', so the chair should be your CEO, managing director or another member of top management.</p>' +
       '<div class="grid" style="grid-template-columns:1fr 1fr;gap:12px">' +
         '<label class="mr-lbl">Date held<input class="mini" id="naReviewDate" type="date" value="' + esc(d.date) + '" data-change-action="App.mrField" data-id="date"></label>' +
         '<label class="mr-lbl">Next review due<input class="mini" id="naReviewNextDue" type="date" value="' + esc(d.nextDue) + '" data-change-action="App.mrField" data-id="nextDue"></label>' +
         '<label class="mr-lbl">Chair (top management)<input class="mini" id="naReviewChair" list="peopleList" value="' + esc(d.chair) + '" placeholder="Start typing a name" data-change-action="App.mrField" data-id="chair"></label>' +
         '<label class="mr-lbl">Attendees<input class="mini" id="naReviewAttendees" list="peopleList" value="' + esc(d.attendees) + '" placeholder="Names, separated by commas" data-change-action="App.mrField" data-id="attendees"></label>' +
       '</div>' +
+      '<details class="mr-agenda"><summary>Draft agenda <span class="chip">Draft</span></summary><pre class="mr-pre">' + esc(L.mrAgendaText(d, mrSys())) + '</pre><button class="btn ghost sm" data-action="App.mrCopyAgenda">Copy the agenda</button></details>' +
       '<div class="mr-nav"><button class="btn ghost sm" data-action="App.report" data-id="mgmt">Open the review pack</button><span></span><button class="btn sm" data-action="App.mrStep" data-id="2">Next: inputs</button></div></div>';
 
-    var prior = L.mrPriorActions(S.actions || [], (S.reviews || []).slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); })[0]);
+    var prior = L.mrPriorActions(S.actions || [], (S.reviews || []).slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); })[0], true);
     var s2 = '<div class="mr-pane" data-step="2"' + show(2) + '>' +
+      '<div class="card mr-since"><b>What changed <span class="chip">Draft summary, from your records</span></b><ul>' + mrSinceLines().map(function (t, i) { return i === 0 ? '</ul><p class="src" style="margin:4px 0">' + esc(t) + '</p><ul>' : '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>' +
       '<p class="src">Go through each input in turn. The facts come from your records; correct them if needed. Mark each one, and note what was discussed and concluded.</p>' +
       L.MR_INPUT_SECTIONS.map(function (x) {
         var n = d.inputNotes[x.key] || {};
@@ -19862,17 +20160,18 @@ function showModal(opts) {
       '<div class="mr-nav"><button class="btn ghost sm" data-action="App.mrStep" data-id="1">Back</button><span></span><button class="btn sm" data-action="App.mrStep" data-id="3">Next: outputs</button></div></div>';
 
     var s3 = '<div class="mr-pane" data-step="3"' + show(3) + '>' +
-      '<h4 class="mr-h">Is the ISMS still suitable, adequate and effective? <span class="src">(Clause 9.3)</span></h4>' +
+      '<h4 class="mr-h">Is the ' + esc(mrSys()) + ' still suitable, adequate and effective? <span class="src">(Clause 9.3)</span></h4>' +
       L.MR_CONCLUSIONS.map(function (x) {
         var c = d.conclusion[x.key] || {};
-        return '<div class="mr-concl"><div><b>' + esc(x.label) + '</b><div class="src">' + esc(x.q) + '</div></div>' +
+        return '<div class="mr-concl"><div><b>' + esc(x.label) + '</b><div class="src">' + esc(mrWord(x.q)) + '</div></div>' +
           '<select class="mini" id="naMRc_' + x.key + '" data-change-action="App.mrField" data-id="conclusion.' + x.key + '.answer"><option value="">Choose</option>' + Object.keys(L.MR_ANSWERS).map(function (k) { return '<option value="' + k + '"' + (c.answer === k ? ' selected' : '') + '>' + L.MR_ANSWERS[k] + '</option>'; }).join('') + '</select>' +
           '<input class="mini" id="naMRcc_' + x.key + '" value="' + esc(c.comment || '') + '" placeholder="' + (c.answer && c.answer !== 'yes' ? 'Why, and what will change (required)' : 'Comment (optional)') + '" data-change-action="App.mrField" data-id="conclusion.' + x.key + '.comment"></div>';
       }).join('') +
       '<h4 class="mr-h">Decisions <span class="src">(Clause 9.3.3)</span></h4>' +
       '<div class="mr-lbl">Opportunities for improvement agreed</div>' + ta('naReviewDecisions', 'improvements', d.improvements, 2, 'e.g. Roll out phishing-resistant MFA to the finance team') +
-      '<div class="mr-lbl">Changes to the ISMS</div>' + ta('naReviewChanges', 'changes', d.changes, 2, 'e.g. Add the new Perth office to scope; none') +
+      '<div class="mr-lbl">Changes to the ' + esc(mrSys()) + '</div>' + ta('naReviewChanges', 'changes', d.changes, 2, 'e.g. Add the new Perth office to scope; none') +
       '<div class="mr-lbl">Resources (Clauses 5.1 and 7.1)</div>' + ta('naReviewResources', 'resources', d.resources, 2, 'e.g. Current resources are sufficient; ISMS owner has one day a week') +
+      mrSuggestionsHtml(d) +
       '<h4 class="mr-h">Actions agreed</h4>' +
       '<div class="mr-actions">' + (d.actions.length ? d.actions.map(function (a, i) {
         return '<div class="mr-act"><input class="mini" id="naMRa_' + i + '" value="' + esc(a.title || '') + '" placeholder="What will be done" data-change-action="App.mrField" data-id="actions.' + i + '.title">' +
@@ -19890,19 +20189,27 @@ function showModal(opts) {
       '<div class="mr-summary"><div><span class="src">Held</span><b>' + esc(fmtDateY(d.date)) + '</b></div><div><span class="src">Chair</span><b>' + esc(d.chair || '—') + '</b></div><div><span class="src">Conclusion</span><b class="mr-cl-' + cl.state + '">' + esc(cl.text) + '</b></div><div><span class="src">Actions</span><b>' + d.actions.filter(function (a) { return String(a.title || '').trim(); }).length + '</b></div><div><span class="src">Next review</span><b>' + esc(d.nextDue ? fmtDateY(d.nextDue) : '—') + '</b></div></div>' +
       '<div class="card mr-sign"><b>Sign-off</b><p class="src">' + (isChair ? 'You are the chair. Approving here records your name and today’s date on the minutes.' : 'The chair (' + esc(d.chair || 'not named yet') + ') signs off the minutes. If they are not signed in now, save the review and they can sign off from it later; it appears in their My tasks.') + '</p>' +
         (isChair ? '<button class="f-pill' + (d.signOff ? ' on' : '') + '" aria-pressed="' + !!d.signOff + '" data-action="App.mrToggleSignOff">' + (d.signOff ? '✓ I approve these minutes' : 'I approve these minutes') + '</button>' : '') + '</div>' +
+      (d.date && d.date < window.CheckpointLib.addDaysIso(window.CheckpointLib.todayStr(), -30) ? '<p class="src" style="color:var(--warn)">This review was held ' + esc(fmtDateY(d.date)) + ', and is being entered today. The minutes will show both dates.</p>' : '') +
       '<p class="src">Saving creates the actions in the Actions register, files the minutes as Clause 9.3 evidence, and books the next review on the compliance calendar.</p>' +
       '<div class="mr-nav"><button class="btn ghost sm" data-action="App.mrStep" data-id="3">Back</button><span></span><button class="btn" data-action="App.mrSave"' + (missing.length ? ' disabled' : '') + '>Save review and file minutes</button></div></div>';
 
     el.innerHTML = tabs + s1 + s2 + s3 + s4;
+    mrGrow(el);
   }
+  /* Make each text box as tall as its text, so nothing is cut off mid-sentence. */
+  function mrGrow(root) {
+    Array.prototype.forEach.call((root || document).querySelectorAll('textarea.mini'), function (t) { t.style.height = 'auto'; if (t.scrollHeight > t.clientHeight) t.style.height = (t.scrollHeight + 2) + 'px'; });
+  }
+  document.addEventListener('input', function (e) { if (e.target && e.target.matches && e.target.matches('#addReviewPanel textarea.mini')) mrGrow(e.target.parentNode); });
 
   function renderReviews() {
     var wrap = document.getElementById('reviewRows');
     if (!wrap) return;
     renderReviewsDashboard();
     renderSecurityReviewCard();
+    renderMrCoverage();
     var dr = mrDraftLoad(), panel = document.getElementById('addReviewPanel'), startBtn = document.querySelector('#v-reviews [data-action="App.recordManagementReview"]');
-    if (startBtn) startBtn.textContent = dr ? 'Continue the review in progress' : 'Record a management review';
+    if (startBtn) startBtn.textContent = dr ? 'Continue the review in progress' : 'Hold a review';
     if (panel && panel.style.display !== 'none' && window._mr) renderMrWizard();
     var reviews = S.reviews || [];
     if (!reviews.length) {
@@ -19915,9 +20222,11 @@ function showModal(opts) {
       var cl = L.mrConclusionLabel(rec);
       var ids = (rec.actionIds || []).concat(String(r.decisions || '').match(/\bACT-\d+\b/g) || []).filter(function (x, i, a) { return a.indexOf(x) === i; });
       var open = ids.filter(function (id) { var a = (S.actions || []).find(function (x) { return x.id === id; }); return a && a.status !== 'Done' && a.status !== 'Cancelled'; }).length;
-      return '<tr data-action="App.openReview" data-id="' + r.id + '" style="cursor:pointer"><td class="id-t">' + r.id + '</td><td>' + fmtDateY(r.date) + '</td>' +
+      var rst = L.mrReviewStatus(r, L.todayStr());
+      var lateTxt = rst.late > 30 ? '<div class="src">Entered ' + (rst.late >= 60 ? Math.round(rst.late / 30) + ' months' : rst.late + ' days') + ' later</div>' : '';
+      return '<tr data-action="App.openReview" data-id="' + r.id + '" style="cursor:pointer"><td class="id-t">' + r.id + (rst.follows ? '<div class="src">Follows ' + esc(rst.follows) + '</div>' : '') + '</td><td>' + fmtDateY(r.date) + lateTxt + '</td>' +
         '<td style="color:var(--paper)">' + esc(rec.chair || '—') + '<div class="src">' + esc(r.attendees || '') + '</div></td>' +
-        '<td>' + (cl.state === 'none' ? '<span class="src">Not recorded</span>' : '<span class="chip ' + (cl.state === 'ok' ? 'st-Implemented' : 'sev-High') + '">' + esc(cl.state === 'ok' ? 'Suitable, adequate, effective' : 'Concerns') + '</span>') + '</td>' +
+        '<td>' + (rst.state === 'incomplete' ? '<span class="chip sev-High">Incomplete</span><div class="src">' + esc(rst.missing[0]) + (rst.missing.length > 1 ? ' (+' + (rst.missing.length - 1) + ' more)' : '') + '</div>' : cl.state === 'none' ? '<span class="src">Not recorded</span>' : '<span class="chip ' + (cl.state === 'ok' ? 'st-Implemented' : 'sev-High') + '">' + esc(cl.state === 'ok' ? 'Suitable, adequate, effective' : 'Concerns') + '</span>') + '</td>' +
         '<td>' + (ids.length ? ids.length + ' raised' + (open ? '<div class="src">' + open + ' still open</div>' : '<div class="src">all closed</div>') : '<span class="src">None</span>') + '</td>' +
         '<td>' + (rec.signedOffBy ? '<span class="chip st-Implemented">Signed off</span><div class="src">' + esc(rec.signedOffBy) + '</div>' : rec.v ? '<span class="chip st-Intreatment">Awaiting sign-off</span>' : '<span class="src">—</span>') + '</td>' +
         '<td>' + (r.nextDue ? fmtDateY(r.nextDue) : '—') + '</td></tr>';
@@ -22279,6 +22588,9 @@ function showModal(opts) {
     selftest: renderSelfTest,
     aitools: renderAiTools,
   };
+  /* The screens' drawing functions by name. Looked up with Map.get, so a name that is not one of the app's own screens (constructor,
+     toString, a crafted ?view= value) finds nothing, whatever the object it came from inherits. */
+  var VIEW_RENDERER_MAP = new Map(Object.keys(VIEW_RENDERERS).map(function (k) { return [k, VIEW_RENDERERS[k]]; }));
   /* Views whose markup is static in index.html and derives nothing —
      listed so "absent from VIEW_RENDERERS" always means "static on
      purpose", never "forgotten". */
@@ -22287,8 +22599,8 @@ function showModal(opts) {
     /* Nothing to draw until the registers have loaded: renderAll() draws
        every screen once they have (1.244.0). */
     if (!S) return;
-    var fn = Object.prototype.hasOwnProperty.call(VIEW_RENDERERS, v) ? VIEW_RENDERERS[v] : null;
-    if (fn) { fn(); return; }
+    var fn = VIEW_RENDERER_MAP.get(v);
+    if (typeof fn === 'function') { fn(); return; }
     if (!STATIC_VIEWS[v]) warn('renderView: no renderer registered for view "' + v + '"');
   }
 
@@ -24295,12 +24607,19 @@ function showModal(opts) {
         title: 'Complete action',
         message: 'This is recorded as the final entry in ' + a.id + '\'s progress log — an auditor reading it should see exactly what was done.',
         fields: [
-          { id: 'ev', label: 'Evidence note for the audit trail', type: 'textarea', value: 'Configuration export captured to Evidence library', placeholder: 'e.g. CA policy export saved to Evidence/A.8.5' },
+          { id: 'ev', label: 'Evidence note for the audit trail', type: 'textarea', value: '', placeholder: 'e.g. CA policy export saved to Evidence/A.8.5' },
           { id: 'url', label: 'Evidence link (optional)', value: a.evidenceUrl || '', placeholder: 'https://…' },
           { id: 'file', label: 'Or upload the evidence file (up to 4 MB, saved to Documents › Evidence)', type: 'file' }
         ],
         confirmText: 'Complete',
-        validate: function (v) { return (!v.url || isSafeUrl(v.url)) ? null : 'Evidence link must start with http:// or https://'; }
+        /* A nonconformity needs something to show it was put right. The
+           note used to arrive pre-filled with "Configuration export
+           captured", which was recorded even when nothing was. */
+        validate: function (v) {
+          if (v.url && !isSafeUrl(v.url)) return 'Evidence link must start with http:// or https://';
+          if (window.CheckpointLib.capaStatus(a).isNc && !String(v.ev || '').trim() && !v.url && !v.file) return 'Say what was done, or add the evidence link or file. A nonconformity needs something to show it was put right.';
+          return null;
+        }
       });
       if (!vals) return;
       var r = risk(a.risk);
@@ -25493,12 +25812,16 @@ function showModal(opts) {
           { id: 'note', label: 'Note (optional)', type: 'textarea', placeholder: 'e.g. Approved at management review MR-004.' }
         ],
         confirmText: 'Approve version ' + st.nextVersion,
-        validate: function (x) { return x.by ? null : 'Enter who approved it.'; }
+        validate: function (x) {
+          if (!x.by) return 'Enter who approved it.';
+          if (x.date && x.date > window.CheckpointLib.todayStr()) return 'The approval date cannot be in the future. Enter the day it was approved.';
+          return null;
+        }
       });
       if (!v) return;
       busy(true);
       try {
-        var res = L.addSoaApproval((S.settings && S.settings.soaApprovals) || '[]', { fw: fw, by: v.by, date: v.date || window.CheckpointLib.todayStr(), note: v.note, snap: snap });
+        var res = L.addSoaApproval((S.settings && S.settings.soaApprovals) || '[]', { fw: fw, by: v.by, date: v.date || window.CheckpointLib.todayStr(), entered: window.CheckpointLib.todayStr(), note: v.note, snap: snap });
         var json = JSON.stringify(res.list);
         S.settings.soaApprovals = json;
         await Store.setSetting('soaApprovals', json);
@@ -29516,10 +29839,31 @@ function showModal(opts) {
         validate: function (v) {
           if (v.status === 'Approved' && !v.approvedBy) return 'An approved document needs an approver recorded — Clause 7.5.2 c).';
           if (v.status === 'Approved' && !v.version) return 'An approved document needs a version.';
+          if (v.status === 'Approved' && v.approvalDate && v.approvalDate > window.CheckpointLib.todayStr()) return 'The approval date cannot be in the future. Enter the day it was approved.';
           return null;
         }
       });
       if (!vals) return;
+      /* Marking a document Approved here used to skip every check normal
+         approval makes (1.309.15). A document Checkpoint generated is
+         approved the normal way: the other details are saved, the status
+         is left as it was, and the approval opens. An uploaded document
+         goes through the same second-reviewer and own-work checks. */
+      var becomingApproved = vals.status === 'Approved' && docStatusOf(d) !== 'Approved';
+      var routeToApproval = false, sodNote = '';
+      if (becomingApproved && generated) {
+        routeToApproval = true;
+        vals.status = docStatusOf(d) || 'Draft'; vals.approvedBy = d.approvedBy || ''; vals.approvalDate = d.approvalDate || '';
+      } else if (becomingApproved) {
+        var tplForGate = templateForDoc(d);
+        var needsRev = docReviewNeeded(d.name, tplForGate);
+        var standingRev = needsRev ? window.CheckpointLib.docSignoffReviewState(S.auditLog, d.name).current : null;
+        var revWhy = window.CheckpointLib.reviewGateReason({ needed: needsRev, review: standingRev, approver: vals.approvedBy });
+        if (revWhy) { await showModal({ title: 'Review needed first', message: revWhy + '\n\nYour approval settings (Settings \u2192 Approvals) ask for a second person to check this document before it is approved. Nothing was saved.', confirmText: 'Close', cancelText: 'Cancel' }); return; }
+        var sodF = segregationFinding('Document', d.name);
+        if (!(await segregationGate(sodF, 'this document'))) return;
+        sodNote = segregationNote(sodF);
+      }
       var before = [d.owner, d.version, docStatusOf(d), d.nextReview, d.approvedBy].join(' | ');
       var prevTpl = isOwnDoc(d) ? d.tplId : '';
       if ('replaces' in vals) {
@@ -29539,11 +29883,16 @@ function showModal(opts) {
       }
       var ownNote = isOwnDoc(d) && d.tplId ? await applyOwnDocument(d) : '';
       audit('Document details changed', 'Document', d.name, before,
-        [vals.owner, vals.version, vals.status, vals.nextReview, vals.approvedBy].join(' | '));
+        [vals.owner, vals.version, vals.status, vals.nextReview, vals.approvedBy].join(' | ') + (becomingApproved && !routeToApproval ? ' · approved from the document details, not from the approval step' : '') + sodNote);
       if (vals.status !== 'Superseded') await syncPolicyReviewCalendar(d.name, vals.nextReview, vals.owner);
       renderDocuments();
       renderDash();
       toast('Register updated for <b>' + esc(d.name) + '</b>.' + (ownNote ? ' ' + ownNote + '.' : ''));
+      if (routeToApproval) {
+        toast('Details saved. A document is approved from the Approve button so the checks run, so it is opening now.');
+        await App.approveTemplate((d.category || 'Policies & Procedures') + '|' + d.name);
+        return;
+      }
       if (vals.status === 'Approved' && before.split(' | ').slice(1, 3).join('|') !== [vals.version, 'Approved'].join('|')) await offerAcknowledgement(d);
     },
 
@@ -30725,12 +31074,21 @@ function showModal(opts) {
       });
       if (!vals) return;
       var prevStatus = a.status;
+      var prevAudit = { summary: a.summary, findingRefs: a.findingRefs, completed: a.completed };
       a.summary = vals.summary;
       a.findingRefs = vals.refs ? vals.refs.split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [];
       if (sum) sum.refs.forEach(function (r) { if (a.findingRefs.indexOf(r) === -1) a.findingRefs.push(r); });
       a.completed = window.CheckpointLib.todayStr();
       a.status = 'Completed';
-      try { await Store.updateAudit(a); } catch (e) { warn(e); }
+      try { await Store.updateAudit(a); } catch (e) {
+        /* Not saved, so not complete: nothing is filed as evidence and no
+           summary is offered for an audit SharePoint still holds as planned. */
+        warn(e);
+        a.status = prevStatus; a.summary = prevAudit.summary; a.findingRefs = prevAudit.findingRefs; a.completed = prevAudit.completed;
+        toastError('<b>' + esc(a.id) + ' was not marked complete.</b> The save failed, so no report was filed and nothing was sent. Choose Complete again when it saves.');
+        renderAudits(); renderNavCounts(); renderDash();
+        return;
+      }
       log('<b>' + a.id + '</b> internal audit completed.' + (a.findingRefs.length ? ' Findings: ' + esc(a.findingRefs.join(', ')) + '.' : ''));
       toast('<b>' + a.id + '</b> marked complete');
       audit('Internal audit completed', 'Audit', a.id, prevStatus, 'Completed: ' + a.summary);
@@ -31672,48 +32030,163 @@ function showModal(opts) {
     },
 
     /* ---------- Security questionnaires ---------- */
-    qrLoadFile: function () {
+    qrLoadFile: async function () {
       var input = document.getElementById('qrFile');
       var file = input && input.files && input.files[0];
       if (!file) return;
-      if (file.size > 2 * 1024 * 1024) { toast('That file is over 2 MB — save just the questions column as CSV'); input.value = ''; return; }
+      var name = document.getElementById('qrCustomer');
+      var label = file.name.replace(/\.(csv|txt|xlsx)$/i, '');
+      if (/\.xlsx$/i.test(file.name)) {
+        if (file.size > 10 * 1024 * 1024) { toast('That file is over 10 MB. Save a copy with just the questions.'); input.value = ''; return; }
+        busy(true);
+        try {
+          var bytes = new Uint8Array(await file.arrayBuffer());
+          var book = await window.CheckpointLib.readQuestionnaireWorkbook(bytes);
+          var layouts = window.CheckpointLib.questionnaireLayouts(book);
+          if (!layouts.length) { toast('Checkpoint could not find questions in <b>' + esc(file.name) + '</b>. Paste them into the box instead.'); input.value = ''; busy(false); return; }
+          var skipped = 0, list = [];
+          layouts.forEach(function (l) { l.items.forEach(function (it) { if (it.already) { skipped++; return; } list.push({ id: it.id, question: it.question, src: { sheet: l.sheet, row: it.row } }); }); });
+          if (!list.length) { toast('Every question in <b>' + esc(file.name) + '</b> already has an answer.'); input.value = ''; busy(false); return; }
+          _qrBook = { name: file.name, bytes: bytes, book: book, layouts: layouts, skipped: skipped, saved: false };
+          if (name && !name.value) name.value = label;
+          qrStart(list, label);
+        } catch (e) { toast(esc(e && e.message ? e.message : 'That file could not be read.')); }
+        busy(false);
+        return;
+      }
+      if (file.size > 2 * 1024 * 1024) { toast('That file is over 2 MB. Save just the questions column as CSV.'); input.value = ''; return; }
       var reader = new FileReader();
       reader.onload = function () {
+        _qrBook = null;
         document.getElementById('qrInput').value = String(reader.result || '');
-        var name = document.getElementById('qrCustomer');
-        if (name && !name.value) name.value = file.name.replace(/\.(csv|txt)$/i, '');
-        toast('<b>' + esc(file.name) + '</b> loaded — press Match evidence');
+        if (name && !name.value) name.value = label;
+        toast('<b>' + esc(file.name) + '</b> loaded. Press Match evidence.');
       };
       reader.readAsText(file);
     },
 
     qrAnalyse: function () {
-      var questions = window.CheckpointLib.parseQuestionnaireInput(document.getElementById('qrInput').value);
-      if (!questions.length) { toast('Paste at least one question first'); return; }
-      if (questions.length > 500) { toast('Only the first 500 questions were loaded'); questions = questions.slice(0, 500); }
-      var ctx = qrContext();
-      _qr = {
-        customer: (document.getElementById('qrCustomer').value || '').trim(),
-        items: questions.map(function (q) {
-          var r = window.CheckpointLib.assessQuestion(q, ctx);
-          r.answer = r.draft;
-          if (ctx.staleNote && window.CheckpointLib.matchQuestionTopics(q).some(function (t) { return t.checks.length; })) r.evidence.push(ctx.staleNote);
-          return r;
-        })
-      };
-      var yes = _qr.items.filter(function (i) { return i.verdict === 'Yes'; }).length;
-      audit('Questionnaire matched to evidence', 'Questionnaire', _qr.customer || '', '', questions.length + ' question(s), ' + yes + ' evidenced');
-      renderQrWorkspace(true);
-      document.getElementById('qrWorkspace').scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+      var rows = window.CheckpointLib.parseQuestionTable(document.getElementById('qrInput').value);
+      if (!rows.length) { toast('Paste at least one question first'); return; }
+      if (rows.length > 500) { toast('Only the first 500 questions were loaded'); rows = rows.slice(0, 500); }
+      _qrBook = null;
+      qrStart(rows, (document.getElementById('qrCustomer').value || '').trim());
     },
 
     qrClear: function () {
-      _qr = null;
-      try { sessionStorage.removeItem(qrDraftKey()); } catch (e) { /* ignore */ }
+      _qr = null; _qrBook = null;
+      try { sessionStorage.removeItem(qrDraftKey()); sessionStorage.removeItem(qrDraftKey() + '.book'); } catch (e) { /* ignore */ }
       document.getElementById('qrInput').value = '';
       document.getElementById('qrCustomer').value = '';
       var f = document.getElementById('qrFile'); if (f) f.value = '';
       renderQrWorkspace();
+    },
+
+    /* Approves only the answers marked Ready (the evidence says yes, or the identical question was approved before). */
+    qrApproveReady: async function () {
+      qrSyncEdits();
+      if (!_qr) return;
+      var todo = _qr.items.filter(function (it) { return qrState(it) === 'ready'; });
+      if (!todo.length) { toast('Nothing is marked ready'); return; }
+      var ok = await showModal({ title: 'Approve ' + todo.length + ' answer' + (todo.length === 1 ? '' : 's') + '?', message: 'These answers go to the customer as statements from your organisation. Each is saved to your answer library with today\'s evidence verdict. The ones marked Check this or Only you can say are not touched.', confirmText: 'Approve', cancelText: 'Cancel' });
+      if (!ok) return;
+      busy(true);
+      var done = 0;
+      for (var i = 0; i < todo.length; i++) { try { await qrApproveItem(todo[i]); done++; } catch (e) { warn(e); } }
+      busy(false);
+      toast('<b>' + done + '</b> answer(s) approved');
+      renderQuestionnaires();
+    },
+
+    /* The customer's own file with the approved answers written in, or a CSV when the questions were pasted. */
+    qrDownloadFilled: async function () {
+      qrSyncEdits();
+      if (!_qr) return;
+      if (!_qrBook) { App.qrExport(); return; }
+      busy(true);
+      try {
+        var res = await qrBuildFilledFile();
+        downloadBlob(res.name, new Blob([res.bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+        audit('Questionnaire file completed', 'Questionnaire', _qr.customer || '', '', res.name + ': ' + res.filled + ' answer(s) written, ' + res.left + ' left blank');
+        toast('<b>' + esc(res.name) + '</b> downloaded. ' + res.filled + ' answer' + (res.filled === 1 ? '' : 's') + ' written' + (res.left ? ', ' + res.left + ' left blank for you' : '') + '.');
+      } catch (e) { warn(e); }
+      busy(false);
+    },
+
+    /* The reply to the customer, ready to review. A person reads the recipient, message and file, then presses Send. It goes from their own mailbox (the Mail.Send permission Checkpoint already uses for status emails). Nothing is logged as sent unless Microsoft accepted it. */
+    qrPrepareReply: async function () {
+      qrSyncEdits();
+      if (!_qr) return;
+      var approved = _qr.items.filter(function (it) { return it.approvedId; }).length;
+      if (!approved) { toast('Approve at least one answer first'); return; }
+      if (Store.kind === 'demo') { toast('Sending isn\'t available in demo mode. Use "Copy the reply text" instead.'); return; }
+      busy(true);
+      var file;
+      try { file = await qrReplyFile(); } catch (e) { warn(e); busy(false); return; }
+      busy(false);
+      var kb = Math.max(1, Math.round(file.bytes.length / 1024));
+      if (file.bytes.length > 2200000) { await showModal({ title: 'This file is too big to send from here', message: 'It is ' + kb + ' KB. Press "Copy the reply text": it downloads the file and copies the message, so you can attach it in Outlook yourself.', confirmText: 'OK' }); return; }
+      var v = await showModal({
+        title: 'Check the reply, then send it',
+        message: 'It is sent from your own mailbox and you will find it in Sent Items. Only the ' + file.filled + ' approved answer' + (file.filled === 1 ? ' is' : 's are') + ' in the file.' + (file.left ? ' ' + file.left + ' are left blank.' : ''),
+        table: { header: ['Attachment', 'Size'], rows: [[file.name, kb + ' KB']] },
+        fields: [
+          { id: 'to', label: 'To (the customer\'s email address)', placeholder: 'name@customer.example' },
+          { id: 'subject', label: 'Subject', value: 'Security questionnaire: ' + (_qr.customer || 'our responses') },
+          { id: 'body', label: 'Message', type: 'textarea', value: qrReplyDefaults(file) }
+        ],
+        confirmText: 'Send',
+        validate: function (f) {
+          if (!f.to) return 'Enter the customer\'s email address.';
+          var bad = f.to.split(',').map(function (x) { return x.trim(); }).filter(Boolean).find(function (a) { return !isValidEmail(a); });
+          if (bad) return '"' + bad + '" doesn\'t look like a valid email address.';
+          return f.subject && f.body ? null : 'Add a subject and a message.';
+        }
+      });
+      if (!v) return;
+      var html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">' + esc(v.body).replace(/\n/g, '<br>') + '</div>';
+      var att = [{ '@odata.type': '#microsoft.graph.fileAttachment', name: file.name, contentType: file.type, contentBytes: qrBase64(file.bytes) }];
+      busy(true);
+      try {
+        await Graph.sendMail(v.to.trim(), v.subject, html, att);
+      } catch (e) {
+        busy(false);
+        toast('Not sent: ' + esc(e && e.message ? e.message : 'Microsoft refused it') + '. Nothing was logged as sent. Use "Copy the reply text" and send it from Outlook.');
+        return;
+      }
+      var sha = await qrSha(file.bytes), who = qrWho(), today = window.CheckpointLib.todayStr();
+      var copyNote = 'copy saved';
+      try {
+        /* Date, time and a piece of the file's fingerprint, so two replies never overwrite each other's saved copy. */
+        var clock = new Date().toISOString().slice(11, 19).replace(/:/g, '');
+        var stamp = today + ' ' + clock + ' ' + sha.slice(0, 6) + ' ' + (_qr.customer || 'questionnaire').replace(/[^\w.-]+/g, '-').slice(0, 40);
+        await Store.uploadQuestionnaireCopy(stamp + ' - ' + file.name, new Blob([file.bytes], { type: file.type }));
+        await Store.uploadQuestionnaireCopy(stamp + ' - message.txt', new Blob(['To: ' + v.to.trim() + '\nSubject: ' + v.subject + '\nSent by: ' + who + ' on ' + today + '\nAttachment: ' + file.name + ' (' + kb + ' KB, SHA-256 ' + sha + ')\n\n' + v.body], { type: 'text/plain' }));
+      } catch (e) {
+        copyNote = 'copy NOT saved: ' + (e && e.message ? e.message : 'upload failed');
+        downloadBlob(file.name, new Blob([file.bytes], { type: file.type }));
+      }
+      audit('Questionnaire reply sent', 'Questionnaire', _qr.customer || '', '', 'Approved and sent by ' + who + ' to ' + v.to.trim() + '; subject "' + v.subject + '"; ' + file.name + ' (' + kb + ' KB, SHA-256 ' + sha + '); ' + file.filled + ' answers, ' + file.left + ' blank; ' + copyNote);
+      _qr.sentTo = v.to.trim(); qrSaveDraft();
+      busy(false);
+      toast('Reply sent to <b>' + esc(v.to.trim()) + '</b>' + (copyNote === 'copy saved' ? '. A copy is in Documents, ' + esc(window.CheckpointLib.QUESTIONNAIRE_ROOT) + '.' : '. The copy could not be saved, so the file was downloaded for you to keep.'));
+      renderQrWorkspace(true);
+    },
+
+    /* The same reply without sending: the file downloads and the message is copied, to paste into Outlook. */
+    qrCopyReply: async function () {
+      qrSyncEdits();
+      if (!_qr || !_qr.items.some(function (it) { return it.approvedId; })) { toast('Approve at least one answer first'); return; }
+      busy(true);
+      try {
+        var file = await qrReplyFile();
+        downloadBlob(file.name, new Blob([file.bytes], { type: file.type }));
+        var text = qrReplyDefaults(file);
+        try { await navigator.clipboard.writeText(text); toast('<b>' + esc(file.name) + '</b> downloaded and the reply text copied. Attach the file in Outlook and paste.'); }
+        catch (e) { await showModal({ title: 'Reply text', message: text, confirmText: 'Done' }); }
+        audit('Questionnaire reply prepared (not sent from Checkpoint)', 'Questionnaire', _qr.customer || '', '', file.name + ': ' + file.filled + ' answers, ' + file.left + ' blank');
+      } catch (e) { warn(e); }
+      busy(false);
     },
 
     /* A similar (not identical) library answer, copied in only when the
@@ -31737,30 +32210,10 @@ function showModal(opts) {
       renderQuestionnaires();
     },
 
-    qrApproveAll: async function () {
-      qrSyncEdits();
-      if (!_qr) return;
-      var todo = _qr.items.filter(function (it) { return !it.approvedId && String(it.answer || '').trim(); });
-      if (!todo.length) { toast('Nothing to approve — every answered question is already in the library'); return; }
-      var changed = todo.filter(function (it) { return it.evidenceChanged; }).length;
-      var ok = await showModal({ title: 'Approve ' + todo.length + ' answer(s)?', message: 'Each answer is saved to the answer library with today\'s evidence verdict, for reuse on future questionnaires.' + (changed ? ' ' + changed + ' of them reuse an answer whose evidence has changed since it was approved. Check those first.' : ''), confirmText: 'Approve', cancelText: 'Cancel' });
-      if (!ok) return;
-      busy(true);
-      var n = 0;
-      for (var i = 0; i < todo.length; i++) {
-        try { await qrApproveItem(todo[i]); n++; } catch (e) { warn(e); }
-      }
-      busy(false);
-      toast('<b>' + n + '</b> answer(s) approved to the library');
-      renderQuestionnaires();
-    },
-
     qrExport: function () {
       qrSyncEdits();
       if (!_qr) return;
-      var rows = [['#', 'Question', 'Answer', 'Evidence verdict', 'Evidence', 'Source', 'Needs confirming']].concat(_qr.items.map(function (it, i) {
-        return [i + 1, it.question, it.answer || '', it.verdict, it.evidence.join(' | '), qrSourceLabel(it), it.cautions.join(' ')];
-      }));
+      var rows = qrCsvRows();
       var name = (_qr.customer || 'questionnaire').replace(/[^\w.-]+/g, '-').slice(0, 60) + '-answers.csv';
       downloadTextFile(name, 'text/csv;charset=utf-8', window.CheckpointLib.toCsv(window.CheckpointLib.csvSafeRows(rows)));
       audit('Questionnaire answers exported (CSV)', 'Questionnaire', _qr.customer || '', '', _qr.items.length + ' question(s)');
@@ -32296,13 +32749,25 @@ function showModal(opts) {
       var ln = window.CheckpointLib.auditWorkpackLines(auditWorkpackFor(a)).find(function (x) { return x.key === key; });
       if (ln && ln.kind !== 'follow') r.ev = ln.evidenceUrl || '';
       if (!value) delete a.results[key];
+      /* A finding already raised for this line whose link to the audit did
+         not save is linked again, never raised a second time (1.309.15). */
+      if (value && value !== 'C' && !r.ref) {
+        var orphan = auditOrphanFinding(a, key);
+        if (orphan) {
+          delete _unlinkedFindings[a.id + '|' + key];
+          r.ref = orphan.id;
+          if ((a.findingRefs || []).indexOf(orphan.id) === -1) a.findingRefs = (a.findingRefs || []).concat([orphan.id]);
+          toast('<b>' + esc(orphan.id) + '</b> was already raised for this line, so it is linked again instead of raising a second one.');
+        }
+      }
       if (value && value !== 'C' && !r.ref) {
         var kind = key.split('|')[0], id = key.split('|').slice(1).join('|');
         var act = await createAuditFinding(a, {
           type: value === 'Major' ? 'Non-conformity (Major)' : value === 'Minor' ? 'Non-conformity (Minor)' : 'Observation',
           title: (kind === 'clause' ? 'Clause ' : kind === 'control' ? '' : 'Follow-up of ') + id + ': ' + window.CheckpointLib.shortFinding(r.note || '', 200),
           detail: String(r.note || '').length > 200 ? r.note : '',
-          control: kind === 'control' ? id : ''
+          control: kind === 'control' ? id : '',
+          key: key
         });
         if (act) r.ref = act.id;
         else { delete r.r; delete r.auto; }
@@ -32644,6 +33109,23 @@ function showModal(opts) {
       if (!_dirUsers && !_dirLoading) loadDirectory();
       renderMrWizard();
     },
+    mrAcceptSuggestion: function (key) {
+      var d = window._mr; if (!d) return;
+      var x = window.CheckpointLib.mrSuggestions(mrSuggestionData()).find(function (y) { return y.key === key; });
+      if (!x || d.actions.some(function (a) { return a.from === key; })) return;
+      d.actions.push({ title: x.title.slice(0, 200), owner: x.owner || '', due: x.due, from: key });
+      mrSaveDraftSoon(); renderMrWizard();
+    },
+    mrDismissSuggestion: function (key) {
+      var d = window._mr; if (!d) return;
+      d.dismissed = d.dismissed || {}; d.dismissed[key] = 1;
+      mrSaveDraftSoon(); renderMrWizard();
+    },
+    mrCopyAgenda: function () {
+      var d = window._mr; if (!d) return;
+      var t = window.CheckpointLib.mrAgendaText(d, mrSys());
+      try { navigator.clipboard.writeText(t).then(function () { toast('Agenda copied'); }, function () { toast('Could not copy. Select the text and copy it.', 'error'); }); } catch (e) { toast('Could not copy. Select the text and copy it.', 'error'); }
+    },
     mrStep: function (n) {
       if (!window._mr) return;
       window._mr.step = Math.max(1, Math.min(4, Number(n) || 1));
@@ -32722,8 +33204,16 @@ function showModal(opts) {
       var lastAuditRec = (S.audits || []).filter(function (a) { return a.status === 'Completed'; }).sort(function (a, b) { return (b.completed || '').localeCompare(a.completed || ''); })[0];
       var prevReview = (S.reviews || []).slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); })[0];
       var accepted = openRisks.filter(function (r) { return r.acceptedBy; }).length;
+      var objs = S.objectives || [], objDone = objs.filter(function (o) { return o.status === 'Achieved'; }).length;
+      var objRisk = objs.filter(function (o) { return o.status !== 'Achieved' && o.status !== 'Closed' && /risk|behind|off/i.test(o.status || ''); }).length;
+      var objLine = objs.length ? 'Objectives: ' + objDone + ' of ' + objs.length + ' achieved' + (objRisk ? ', ' + objRisk + ' at risk' : '') + '. ' : 'No objectives on the register. ';
+      var fwHeld = entitledFrameworks();
+      var aiLine = fwHeld.indexOf('iso42001') > -1 ? 'AI systems on the register: ' + (S.aiSystems || []).length + '.' : '';
       var since = prevReview && prevReview.date ? prevReview.date : daysFrom(-365);
       var sinceTxt = prevReview ? 'Since the last review' : 'In the last 12 months';
+      var privComplaints = (S.privacyRequests || []).filter(function (q) { return q.type === 'Complaint' && String(q.received || '').slice(0, 10) >= since; }).length;
+      var privOpen = (S.privacyRequests || []).filter(function (q) { return !q.closed && q.status !== 'Closed' && q.status !== 'Completed'; }).length;
+      var privLine = fwHeld.indexOf('iso27701') > -1 ? 'Privacy requests open: ' + privOpen + '.' : '';
       var logSince = (S.auditLog || []).filter(function (e) { return String(e.entryDateTime || '').slice(0, 10) >= since; });
       var countLog = function (re) { return logSince.filter(function (e) { return re.test(e.action || ''); }).length; };
       var newRisks = countLog(/^Risk (added|created|raised|approved)|suggested risk|Proposed risk/i);
@@ -32740,7 +33230,7 @@ function showModal(opts) {
       var att = window.CheckpointLib.attestationCampaigns(S.attestations || [])[0];
       var ys = window.CheckpointLib.securityReviewYearSummary(secReviews(), since);
       var changeLines = window.CheckpointLib.ismsChangeLines(window.CheckpointLib.ismsChangeLog(S.auditLog || [], since), 2);
-      return {
+      var facts = {
         issues: sinceTxt + ': ' + newRisks + ' risk(s) added to the register (including from the posture scan and scope & context), ' +
           (profileChanged ? profileChanged + ' change(s) to the scope or scope & context answers. ' : 'no change to the scope or scope & context answers recorded. ') +
           (changeLines.length ? 'Changes to the management system (the ISMS change log has the detail): ' + changeLines.join('; ') + '. ' : '') +
@@ -32748,20 +33238,25 @@ function showModal(opts) {
         interestedParties: legalRows + ' legal, regulatory and contractual requirement(s) apply' + (legalConfirm ? ', ' + legalConfirm + ' still to confirm' : '') + '; ' +
           legalAdded + ' change(s) to the register ' + sinceTxt.toLowerCase() + '.' +
           (S.settings && S.settings.orgCustomerDemand === 'contract' ? ' Customers require certification or security terms in contracts.' : S.settings && S.settings.orgCustomerDemand === 'often' ? ' Customers often ask for security evidence.' : ''),
-        feedback: incSince.length + ' security incident(s) ' + sinceTxt.toLowerCase() + (incSince.length ? ' (' + incSince.filter(function (n) { return !window.CheckpointLib.incidentIsFinished(n); }).length + ' still open)' : '') + '; ' +
-          auditFind + ' audit finding(s) and nonconformit' + (auditFind === 1 ? 'y' : 'ies') + ' recorded; ' + certFind + ' certification body finding(s).' +
-          (att ? ' Latest policy acknowledgement: ' + att.pct + '% of staff.' : ''),
+        feedback: (privComplaints ? privComplaints + ' privacy complaint(s) ' + sinceTxt.toLowerCase() + '. ' : (entitledFrameworks().indexOf('iso27701') > -1 || (S.privacyRequests || []).length ? 'No privacy complaints ' + sinceTxt.toLowerCase() + '. ' : '')) +
+          (att ? 'Latest policy acknowledgement: ' + att.pct + '% of staff. ' : '') +
+          'Checkpoint does not hold what customers, staff, suppliers or regulators have said. Record here what was raised with the business, or that nothing was.',
         improvement: opps.length + ' open opportunit' + (opps.length === 1 ? 'y' : 'ies') + (opps.length ? ' (' + opps.slice(0, 3).map(function (o) { return o.title; }).join('; ') + ')' : '') + '. ' +
           (S.lastResults ? failing + ' posture check(s) failing at the last scan. ' : '') +
           (practice ? practice + ' document(s) where the written practice and the console differ.' : 'Documents match the console’s settings.'),
         priorActions: (prevReview ? 'Previous review ' + prevReview.id + ' (' + fmtDate(prevReview.date) + '). ' : 'No previous management review on record. ') +
           openActs.length + ' action(s) currently open, ' + od + ' overdue.' + (ys ? ' ' + ys.text : ''),
         performance: 'Posture score ' + (last ? last.score + '/100' : 'no scan run') + '. ' + (readiness ? readiness + '. ' : '') +
+          incSince.length + ' security incident(s) ' + sinceTxt.toLowerCase() + (incSince.length ? ' (' + incSince.filter(function (n) { return !window.CheckpointLib.incidentIsFinished(n); }).length + ' still open)' : '') + '. ' +
+          auditFind + ' audit finding(s) and nonconformit' + (auditFind === 1 ? 'y' : 'ies') + ' recorded; ' + certFind + ' certification body finding(s). ' +
+          objLine + (aiLine ? aiLine + ' ' : '') + (privLine ? privLine + ' ' : '') +
           openNCs.length + ' open nonconformit' + (openNCs.length === 1 ? 'y' : 'ies') + ' of ' + ncs.length + ' raised' + (capaOutstanding ? ' (' + capaOutstanding + ' with corrective action still outstanding)' : '') + '. ' +
           (lastAuditRec ? 'Last internal audit ' + fmtDate(lastAuditRec.completed) + ' (' + lastAuditRec.scope + ').' : 'No internal audit on record.') + (ys && ys.performance ? ' Across the leadership security meetings: ' + ys.performance + '.' : '') + (ys && ys.outcomeText ? ' Meeting outcomes: ' + ys.outcomeText + '.' : '') + (ys && ys.held ? ' ' + (function () { var tm = window.CheckpointLib.topManagementRecord({ since: since, setup: secReviewSetup() || {}, reviews: secReviews(), risks: [], managementReviews: [] }); return tm.meetings.filter(function (m) { return m.quorum; }).length + ' of ' + tm.meetings.length + ' security reviews held with the chair and the ISMS owner present.'; })() : ''),
         riskStatus: openRisks.length + ' risk(s) under management, ' + crit + ' at High/Critical residual. ' +
           accepted + ' residual risk(s) with documented owner acceptance.' + (ys && ys.risk ? ' Across the leadership security meetings: ' + ys.risk + '.' : '')
       };
+      Object.keys(facts).forEach(function (k) { facts[k] = mrPlural(facts[k]); });
+      return facts;
     },
 
     /* ---------- Monthly security review ---------- */
@@ -32911,6 +33406,7 @@ function showModal(opts) {
           (rec ? btn('App.secReviewDoc', 'Agenda document', true) : '') +
           (rec ? btn('App.downloadSecurityReviewIcs', 'Calendar invite', true) : '') +
           (rec && !held ? btn('App.recordSecurityReview', 'Record minutes', true) : '') +
+          (rec && held && rec.reviewFailed && !rec.reviewId && !READONLY ? btn('App.retryMeetingReview', 'Record the management review', true) : '') +
           (held ? btn('App.secReviewMinutesDoc', 'Minutes document', true) + btn('App.sendSecurityReviewMinutes', rec.minutesSentAt ? 'Send minutes again' : 'Send minutes', true) : '') + '</div>') +
         (rec && rec.sentAt ? '<p class="src">Agenda sent ' + fmtDate(rec.sentAt) + ' to ' + esc(rec.sentTo || '') + (rec.agendaFiled ? ' · filed as Clause 9.1 evidence' : '') + '</p>' : '') +
         (held && view.outcome ? '<p class="sr-outcome"><b>Outcome:</b> ' + esc(view.outcome) + '</p>' : '') +
@@ -33261,11 +33757,12 @@ function showModal(opts) {
       var back = function (key) { window._srPreview = null; if (key && window._srDraft) window._srDraft.focus = key; App.openSecurityReview(id); };
       var heldOn = m.heldOn, present = m.present, outcome = m.outcome || srOutcomeSuggestion(rec, m);
       if (!present) { back(); toast('Record who was present.'); return; }
+      if (heldOn && heldOn > window.CheckpointLib.todayStr()) { back(); toast('The meeting date is in the future. Enter the date it was held.'); return; }
       /* The management review meeting needs the chair's conclusion. */
       var L = window.CheckpointLib, concl = null, signOff = false;
       if (a.kind === 'mr') {
         concl = d.concl || srReadConclusion();
-        var gap = L.mrReadiness({ chair: s.chair || 'x', attendees: present, inputNotes: L.MR_INPUT_SECTIONS.reduce(function (o, x) { o[x.key] = { verdict: 'noted' }; return o; }, {}), conclusion: concl, actions: [] });
+        var gap = L.mrReadiness({ date: heldOn, chair: s.chair || 'x', attendees: present, inputNotes: L.MR_INPUT_SECTIONS.reduce(function (o, x) { o[x.key] = { verdict: 'noted' }; return o; }, {}), conclusion: concl, actions: [] });
         if (gap.length) { back('mr'); toast('Still to do: ' + esc(gap[0])); return; }
         signOff = !!d.sign && mrIsChair({ chair: s.chair });
       }
@@ -33288,7 +33785,7 @@ function showModal(opts) {
       /* A management review meeting is also recorded as the Clause 9.3
          review: the 9.3.2 inputs as they stood, what was said against
          each, the chair's conclusion and the actions raised. */
-      var reviewId = '', reviewFull = null;
+      var reviewId = '', reviewFull = null, reviewFailed = false;
       var covered = a.items.map(function (i) { return i.key; }).concat(a.quietKeys || []);
       if (a.kind === 'mr') {
         var maxR = regMax(S.reviews, 'MR-');
@@ -33303,10 +33800,16 @@ function showModal(opts) {
         });
         var today2 = window.CheckpointLib.todayStr();
         var mrRec = { v: 2, chair: s.chair || '', inputNotes: inputNotes, conclusion: concl, improvements: notes.decisions || '', changes: changesTxt, resources: resourcesTxt,
-          actionIds: raised.slice(), signedOffBy: signOff ? myDisplayName() : '', signedOffDate: signOff ? today2 : '', meeting: rec.id };
+          actionIds: raised.slice(), signedOffBy: signOff ? myDisplayName() : '', signedOffDate: signOff ? today2 : '', meeting: rec.id, enteredOn: today2 };
         var mr = { id: 'MR-' + String(maxR + 1).padStart(3, '0'), date: heldOn, attendees: present, inputs: L.serializeReviewInputs(auto),
           decisions: L.mrDecisionsText(mrRec, raised), nextDue: L.addMonthsIso(heldOn, Number(s.mrEvery) || 12), record: JSON.stringify(mrRec) };
-        try { await Store.addReview(mr); reviewId = mr.id; reviewFull = mr; audit('Management review recorded', 'Review', mr.id, '', fmtDate(mr.date) + ', chair ' + (s.chair || '') + '. ' + L.mrConclusionLabel(mrRec).text + ' (security review ' + rec.id + ')' + (signOff ? '. Signed off by ' + mrRec.signedOffBy : '')); } catch (e) { warn(e); }
+        var mrTries = 0, mrErr = null;
+        while (!reviewId && mrTries < 2) {
+          mrTries++;
+          try { await Store.addReview(mr); reviewId = mr.id; reviewFull = mr; mrErr = null; } catch (e) { warn(e); mrErr = e; }
+        }
+        if (mrErr) { reviewFailed = true; audit('Management review not saved', 'SecurityReview', id, '', 'The minutes were saved; the Clause 9.3 review record could not be'); }
+        if (reviewId) try { audit('Management review recorded', 'Review', mr.id, '', fmtDate(mr.date) + ', chair ' + (s.chair || '') + '. ' + L.mrConclusionLabel(mrRec).text + ' (security review ' + rec.id + ')' + (signOff ? '. Signed off by ' + mrRec.signedOffBy : '')); } catch (e) { warn(e); }
       }
       var saved = await updateSecReview(id, function (r) {
         if (!r.pack) r.pack = secReviewPack();
@@ -33317,13 +33820,15 @@ function showModal(opts) {
         r.attendance = { absent: attendance.absent, quorum: attendance.quorum };
         r.actions = raised.slice(); r.decisionItem = Object.assign(r.decisionItem || {}, byItem);
         if (reviewId) r.reviewId = reviewId;
+        if (reviewFailed) r.reviewFailed = true;
         r.covered = covered;
         if (concl) { r.conclusion = concl; r.changes = changesTxt; r.resources = resourcesTxt; }
       });
       audit('Security review held', 'SecurityReview', id, '', heldOn + ' — ' + present + (attendance.quorum ? '' : '; held without ' + attendance.absent.join(', ')) + (outcome ? '; outcome: ' + outcome : '') + (raised.length ? '; actions ' + raised.join(', ') : '') + (reviewId ? '; management review ' + reviewId : ''));
       window._srMinutes = null; window._srDraft = null; window._srPreview = null;
       busy(false);
-      toast('<b>' + esc(id) + '</b> minutes saved' + (raised.length ? ', ' + raised.length + ' action' + (raised.length === 1 ? '' : 's') + ' raised' : '') + (reviewId ? ', recorded as ' + reviewId : ''));
+      if (reviewFailed) toast('The minutes are saved, but the management review record was <b>not</b> saved. The review is not recorded under Clause 9.3 until it is. Record it again from this meeting.', 'error');
+      else toast('<b>' + esc(id) + '</b> minutes saved' + (raised.length ? ', ' + raised.length + ' action' + (raised.length === 1 ? '' : 's') + ' raised' : '') + (reviewId ? ', recorded as ' + reviewId : ''));
       renderSecurityReviewCard(); renderActions(); renderReviews(); renderNavCounts(); renderDash();
       App.openSecurityReview(id);
       if (reviewFull) await bookNextManagementReview(reviewFull, s.chair || '');
@@ -33344,45 +33849,112 @@ function showModal(opts) {
         App.openSecurityReview(id);
       }
     },
+    /* The minutes were saved but the Clause 9.3 review record was not.
+       Rebuild it from what the meeting kept. Figures are read now, and the
+       record says when it was entered, so nothing looks held earlier than
+       it was. */
+    retryMeetingReview: async function (id) {
+      var rec = secReviewById(id);
+      if (!rec || rec.reviewId || !rec.conclusion) return;
+      var L = window.CheckpointLib, s = secReviewSetup() || {};
+      var covered = rec.covered || [];
+      var notes = rec.itemNotes || {}, raised = rec.actions || [], byItem = rec.decisionItem || {};
+      var itemOf = { priorActions: ['actions', 'escalations'], issues: ['issues'], interestedParties: ['context'], performance: ['incidents', 'posture', 'audits', 'objectives'], feedback: ['context'], riskStatus: ['risks'], improvement: ['decisions'] };
+      var inputNotes = {};
+      L.MR_INPUT_SECTIONS.forEach(function (x) {
+        var keys = itemOf[x.key] || [];
+        var said = keys.map(function (k) { return notes[k]; }).filter(Boolean).join(' ');
+        var acted = raised.some(function (aid) { return keys.indexOf((rec.decisionItem || {})[aid] || byItem[aid]) !== -1; });
+        inputNotes[x.key] = { verdict: acted ? 'action' : 'noted', note: said.slice(0, 1000) };
+      });
+      var today = L.todayStr();
+      var mrRec = { v: 2, chair: s.chair || '', inputNotes: inputNotes, conclusion: rec.conclusion, improvements: notes.decisions || '', changes: rec.changes || '', resources: rec.resources || '',
+        actionIds: raised.slice(), signedOffBy: '', signedOffDate: '', meeting: rec.id, enteredOn: today };
+      var mr = { id: 'MR-' + String(regMax(S.reviews, 'MR-') + 1).padStart(3, '0'), date: rec.date, attendees: rec.present || '', inputs: L.serializeReviewInputs(App.autoReviewInputs()),
+        decisions: L.mrDecisionsText(mrRec, raised), nextDue: L.addMonthsIso(rec.date, Number(s.mrEvery) || 12), record: JSON.stringify(mrRec) };
+      busy(true);
+      try { await Store.addReview(mr); } catch (e) { warn(e); busy(false); toast('Could not save the management review record. Nothing was changed: try again.', 'error'); return; }
+      audit('Management review recorded', 'Review', mr.id, '', fmtDate(mr.date) + ', chair ' + mrRec.chair + '. ' + L.mrConclusionLabel(mrRec).text + ' (security review ' + rec.id + ', entered ' + fmtDate(today) + ')');
+      await updateSecReview(id, function (r) { r.reviewId = mr.id; delete r.reviewFailed; });
+      busy(false);
+      toast('<b>' + esc(mr.id) + '</b> recorded. It needs the chair to sign it off.');
+      renderSecurityReviewCard(); renderReviews(); renderNavCounts(); renderDash();
+      App.openSecurityReview(id);
+    },
     mrSave: async function () {
       var d = window._mr, L = window.CheckpointLib;
-      if (!d) return;
-      var missing = L.mrReadiness(d);
+      if (!d || window._mrSaving) return;
+      var missing = L.mrReadiness(d, mrSys());
       if (missing.length) { toast('Still to do: ' + esc(missing[0])); App.mrStep(4); return; }
-      var today = window.CheckpointLib.todayStr();
-      var maxR = regMax(S.reviews, 'MR-');
-      var id = 'MR-' + String(maxR + 1).padStart(3, '0');
-      busy(true);
-      var raised = [];
-      var acts = d.actions.filter(function (a) { return String(a.title || '').trim(); });
-      for (var i = 0; i < acts.length; i++) {
-        var u = directoryUser(acts[i].owner);
-        var act = { id: nextRegId(S.actions, 'ACT-'), title: String(acts[i].title).trim(), type: 'Action', risk: '', control: '', pr: 'Medium',
-          owner: u ? u.name : (String(acts[i].owner || '').trim() || 'Unassigned'), ownerEmail: u ? (u.mail || u.upn || '') : '', due: acts[i].due, status: 'Open', evidenceUrl: '', src: 'Management review ' + id };
-        try { await Store.addAction(act); raised.push(act.id); audit('Action raised', 'Action', act.id, '', 'From management review ' + id + ': ' + act.title); } catch (e) { warn(e); }
-      }
-      var me = myDisplayName() || '';
-      var rec = {
-        v: 2, chair: String(d.chair).trim(), inputNotes: d.inputNotes, conclusion: d.conclusion,
-        improvements: String(d.improvements || '').trim(), changes: String(d.changes || '').trim(), resources: String(d.resources || '').trim(),
-        actionIds: raised, signedOffBy: d.signOff && mrIsChair(d) ? me : '', signedOffDate: d.signOff && mrIsChair(d) ? today : ''
-      };
-      var r = { id: id, date: d.date || today, attendees: String(d.attendees).trim(), inputs: L.serializeReviewInputs(d.facts || {}), decisions: L.mrDecisionsText(rec, raised), nextDue: d.nextDue || '', record: JSON.stringify(rec) };
+      window._mrSaving = true;
       try {
-        await Store.addReview(r);
-        audit('Management review recorded', 'Review', r.id, '', fmtDate(r.date) + ', chair ' + rec.chair + '. ' + L.mrConclusionLabel(rec).text + (rec.signedOffBy ? '. Signed off by ' + rec.signedOffBy : ''));
-        log('<b>' + r.id + '</b> management review recorded (' + fmtDate(r.date) + ').');
-      } catch (e) { warn(e); busy(false); toast('Could not save the review. The draft is kept.', 'error'); return; }
-      await bookNextManagementReview(r, rec.chair);
-      window._mr = null;
-      S.settings.mrDraft = '';
-      try { await Store.setSetting('mrDraft', ''); } catch (e) { warn(e); }
+        var today = L.todayStr();
+        var id = 'MR-' + String(regMax(S.reviews, 'MR-') + 1).padStart(3, '0');
+        busy(true);
+        /* The review is saved first, with the actions it agreed written into
+           it, then the actions. If a save fails part-way nothing is left
+           pointing nowhere, and "Add them now" finishes the job without
+           making a second copy. */
+        var acts = d.actions.filter(function (a) { return String(a.title || '').trim(); });
+        var base = regMax(S.actions, 'ACT-');
+        var planned = acts.map(function (a, i) { return { id: 'ACT-' + String(base + 1 + i).padStart(3, '0'), title: String(a.title).trim(), owner: a.owner || '', due: a.due }; });
+        var me = myDisplayName() || '';
+        var rec = {
+          v: 2, chair: String(d.chair).trim(), inputNotes: d.inputNotes, conclusion: d.conclusion,
+          improvements: String(d.improvements || '').trim(), changes: String(d.changes || '').trim(), resources: String(d.resources || '').trim(),
+          actionIds: planned.map(function (p) { return p.id; }), signedOffBy: d.signOff && mrIsChair(d) ? me : '', signedOffDate: d.signOff && mrIsChair(d) ? today : '',
+          enteredOn: today
+        };
+        if (d.follows) rec.follows = d.follows;
+        if (planned.length) rec.actionsPending = planned.map(function (p) { return { id: p.id, title: p.title, owner: p.owner, due: p.due }; });
+        var r = { id: id, date: d.date || today, attendees: String(d.attendees).trim(), inputs: L.serializeReviewInputs(d.facts || {}), decisions: L.mrDecisionsText(rec, rec.actionIds), nextDue: d.nextDue || '', record: JSON.stringify(rec) };
+        try {
+          await Store.addReview(r);
+          audit('Management review recorded', 'Review', r.id, '', fmtDate(r.date) + ', chair ' + rec.chair + '. ' + L.mrConclusionLabel(rec).text + (rec.signedOffBy ? '. Signed off by ' + rec.signedOffBy : '') + (d.date && d.date < today ? '. Entered ' + fmtDate(today) : ''));
+          log('<b>' + r.id + '</b> management review recorded (' + fmtDate(r.date) + ').');
+        } catch (e) { warn(e); busy(false); toast('Could not save the review, so nothing was created. The draft is kept: try again.', 'error'); return; }
+        /* The review exists now: the draft is finished with. */
+        window._mr = null;
+        S.settings.mrDraft = '';
+        try { await Store.setSetting('mrDraft', ''); } catch (e) { warn(e); }
+        var failedN = await mrFinishActions(r, planned);
+        await bookNextManagementReview(r, rec.chair);
+        busy(false);
+        document.getElementById('addReviewPanel').style.display = 'none';
+        if (Store.kind !== 'demo') { try { await App.fileReviewMinutes(r.id); } catch (e) { warn(e); } }
+        if (failedN) toast('<b>' + r.id + '</b> saved, but ' + failedN + ' of ' + planned.length + ' action' + (planned.length === 1 ? ' was' : 's were') + ' not added to the Actions register yet. ' + (failedN === 1 ? 'It is' : 'They are') + ' safe on the review. Reload the page, open the review and choose Add them now.', 'error');
+        else toast('<b>' + r.id + '</b> saved' + (planned.length ? ', ' + planned.length + ' action' + (planned.length === 1 ? '' : 's') + ' raised' : '') + (Store.kind !== 'demo' ? ', minutes filed as Clause 9.3 evidence' : ''));
+        renderReviews(); renderActions(); renderNavCounts(); renderDash();
+        App.openReview(r.id);
+      } finally { window._mrSaving = false; }
+    },
+    /* Add the agreed actions that did not reach the register, without
+       copying the ones that did. */
+    mrRetryActions: async function (id) {
+      var r = (S.reviews || []).find(function (x) { return x.id === id; });
+      if (!r) return;
+      var rec = window.CheckpointLib.parseReviewRecord(r.record);
+      if (!(rec.actionsPending || []).length) { toast('Nothing left to add.'); return; }
+      busy(true);
+      var failed = await mrFinishActions(r, rec.actionsPending.map(function (p) { return Object.assign({}, p); }));
       busy(false);
-      document.getElementById('addReviewPanel').style.display = 'none';
-      if (Store.kind !== 'demo') { try { await App.fileReviewMinutes(r.id); } catch (e) { warn(e); } }
-      toast('<b>' + r.id + '</b> saved' + (raised.length ? ', ' + raised.length + ' action' + (raised.length === 1 ? '' : 's') + ' raised' : '') + (Store.kind !== 'demo' ? ', minutes filed as Clause 9.3 evidence' : ''));
-      renderReviews(); renderNavCounts(); renderDash();
-      App.openReview(r.id);
+      toast(failed ? failed + ' action' + (failed === 1 ? '' : 's') + ' still could not be added. ' + (failed === 1 ? 'It is' : 'They are') + ' safe on the review. Reload the page, then choose Add them now.' : 'The agreed actions are in the Actions register', failed ? 'error' : undefined);
+      renderReviews(); renderActions(); renderNavCounts();
+      App.openReview(id);
+    },
+    /* Start a new review that follows an unfinished one. The unfinished
+       review is left exactly as it was. */
+    finishReview: function (id) {
+      if (mrDraftLoad()) { toast('A review is already in progress. Continue it from the Management review page.'); App.go('reviews'); return; }
+      App.go('reviews');
+      var panel = document.getElementById('addReviewPanel');
+      if (!panel) return;
+      window._mr = mrNewDraft(id);
+      if (!_dirUsers && !_dirLoading) loadDirectory();
+      panel.style.display = 'block';
+      mrSaveDraftNow();
+      renderMrWizard();
+      closeDrawerUi();
     },
     recordReview: function () { return App.mrSave(); },
     /* The chair approves the minutes of a saved review. */
@@ -33406,7 +33978,7 @@ function showModal(opts) {
       document.getElementById('drawer').innerHTML =
         '<button class="x" data-action="App.closeDrawer">' + icon('close') + '</button>' +
         '<div class="id-t">' + r.id + '</div><h2>Management review — ' + fmtDate(r.date) + '</h2>' +
-        reviewRecordHtml(r) +
+        reviewStatusHtml(r) + reviewRecordHtml(r) +
         '<div class="d-sec"><h4>Attendees</h4><p style="font-size:var(--fs-2);color:var(--paper-dim)">' + esc(r.attendees) + '</p></div>' +
         '<div class="d-sec"><h4>Inputs at time of review (Clause 9.3.2)</h4>' + reviewInputsHtml(r.inputs, window.CheckpointLib.parseReviewRecord(r.record).inputNotes) + '</div>' +
         '<div class="d-sec"><h4>Decisions & actions agreed</h4><p style="font-size:var(--fs-2);color:var(--paper-dim);line-height:1.7">' + (r.decisions ? esc(r.decisions) : 'None recorded') + '</p></div>' +
@@ -36329,6 +36901,7 @@ function showModal(opts) {
     /* In the background: the console is usable while SharePoint is read. */
     renderEvidenceFolderNote();
     renderSetupHealth();
+    if (Store.kind === 'sharepoint') healNistLinks().catch(function (e) { console.warn(e); });
     /* Setup health runs after the evidence-folder sync so its folder
        line reflects this session, not "not checked yet". */
     (Store.kind === 'sharepoint' ? syncEvidenceFolders() : Promise.resolve())

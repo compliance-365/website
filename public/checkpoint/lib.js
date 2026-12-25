@@ -2474,6 +2474,283 @@
     }).filter(function (s) { return s.length > 3; });
   }
 
+  /* ===== The customer's own questionnaire workbook (.xlsx) =====
+     Reads a buyer's Excel file (CAIQ, SIG or their own form), finds the
+     question, number, answer and comment columns, and writes answers back
+     into THAT file. Only the answer cells are changed: every other part
+     of the file (questions, formatting, merged cells, drop-downs, other
+     sheets) is copied byte for byte. Strings only, no formulas. Works on
+     the file's own ZIP and XML, so there is no library to trust and
+     nothing leaves the browser. */
+  function xlsxStream(kind, bytes) {
+    var s = new Blob([bytes]).stream().pipeThrough(kind === 'inflate' ? new DecompressionStream('deflate-raw') : new CompressionStream('deflate-raw'));
+    return new Response(s).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+  }
+  function zipRead(bytes) {
+    var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    var eocd = -1;
+    for (var i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) { if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
+    if (eocd < 0) throw new Error('This is not an Excel (.xlsx) file.');
+    var count = dv.getUint16(eocd + 10, true), cdOff = dv.getUint32(eocd + 16, true), cdSize = dv.getUint32(eocd + 12, true);
+    var dec = new TextDecoder(), entries = [], p = cdOff;
+    for (var n = 0; n < count; n++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('This Excel file looks damaged.');
+      var nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+      entries.push({
+        name: dec.decode(bytes.subarray(p + 46, p + 46 + nl)), flags: dv.getUint16(p + 8, true), method: dv.getUint16(p + 10, true),
+        crc: dv.getUint32(p + 16, true), csize: dv.getUint32(p + 20, true), usize: dv.getUint32(p + 24, true),
+        localOffset: dv.getUint32(p + 42, true), central: bytes.slice(p, p + 46 + nl + el + cl)
+      });
+      p += 46 + nl + el + cl;
+    }
+    var sorted = entries.slice().sort(function (a, b) { return a.localOffset - b.localOffset; });
+    sorted.forEach(function (e, k) { e.localEnd = k + 1 < sorted.length ? sorted[k + 1].localOffset : cdOff; });
+    return { entries: entries, cdOff: cdOff, cdSize: cdSize, bytes: bytes, dv: dv };
+  }
+  async function zipText(zip, name) {
+    var e = zip.entries.find(function (x) { return x.name === name; });
+    if (!e) return null;
+    var dv = zip.dv, o = e.localOffset, start = o + 30 + dv.getUint16(o + 26, true) + dv.getUint16(o + 28, true);
+    var raw = zip.bytes.subarray(start, start + e.csize);
+    var data = e.method === 8 ? await xlsxStream('inflate', raw) : e.method === 0 ? raw : null;
+    if (!data) throw new Error('This Excel file uses a compression Checkpoint cannot read.');
+    return new TextDecoder().decode(data);
+  }
+  /* Rebuilds the ZIP with some parts replaced; every other part's bytes are copied as they were. */
+  async function zipRewrite(zip, changed) {
+    var enc = new TextEncoder(), parts = [], central = [], offset = 0, bytes = zip.bytes;
+    var order = zip.entries.slice().sort(function (a, b) { return a.localOffset - b.localOffset; });
+    for (var i = 0; i < order.length; i++) {
+      var e = order[i], block, cen = e.central.slice();
+      if (changed[e.name] != null) {
+        var data = enc.encode(changed[e.name]), comp = await xlsxStream('deflate', data), crc = crc32(data), nameBytes = enc.encode(e.name);
+        var useComp = comp.length < data.length;
+        var payload = useComp ? comp : data, method = useComp ? 8 : 0;
+        var lh = [].concat(u32(0x04034b50), u16(20), u16(e.flags & 0x0800), u16(method), u16(0), u16(0x21), u32(crc), u32(payload.length), u32(data.length), u16(nameBytes.length), u16(0));
+        block = Uint8Array.from(lh.concat(Array.from(nameBytes), Array.from(payload)));
+        var cdv = new DataView(cen.buffer);
+        cdv.setUint16(8, e.flags & 0x0800, true); cdv.setUint16(10, method, true); cdv.setUint32(16, crc, true); cdv.setUint32(20, payload.length, true); cdv.setUint32(24, data.length, true);
+      } else {
+        block = bytes.subarray(e.localOffset, e.localEnd);
+      }
+      new DataView(cen.buffer).setUint32(42, offset, true);
+      parts.push(block); central.push(cen); offset += block.length;
+    }
+    var cdLen = central.reduce(function (s, c) { return s + c.length; }, 0);
+    var eocd = Uint8Array.from([].concat(u32(0x06054b50), u16(0), u16(0), u16(order.length), u16(order.length), u32(cdLen), u32(offset), u16(0)));
+    var out = new Uint8Array(offset + cdLen + eocd.length), pos = 0;
+    parts.concat(central, [eocd]).forEach(function (b) { out.set(b, pos); pos += b.length; });
+    return out;
+  }
+  function xmlUnesc(s) {
+    return String(s).replace(/&#x([0-9a-f]+);/gi, function (m, h) { return String.fromCodePoint(parseInt(h, 16)); }).replace(/&#(\d+);/g, function (m, d) { return String.fromCodePoint(parseInt(d, 10)); })
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+  }
+  function xmlAttr(tag, name) { var m = new RegExp('\\s' + name + '="([^"]*)"').exec(tag); return m ? xmlUnesc(m[1]) : ''; }
+  function xmlTextOf(inner) {
+    var out = '', re = /<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g, m;
+    inner = inner.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '');
+    while ((m = re.exec(inner))) out += xmlUnesc(m[1]);
+    return out;
+  }
+  function colNum(letters) { var n = 0; for (var i = 0; i < letters.length; i++) n = n * 26 + (letters.charCodeAt(i) - 64); return n - 1; }
+  function cellRef(ref) { var m = /^\$?([A-Z]+)\$?(\d+)$/.exec(ref); return m ? { col: colNum(m[1]), row: parseInt(m[2], 10) } : null; }
+  function rangeOf(ref) { var p = String(ref).split(':'), a = cellRef(p[0]), b = cellRef(p[1] || p[0]); return a && b ? { c1: a.col, r1: a.row, c2: b.col, r2: b.row } : null; }
+
+  /* Reads the workbook into plain grids. async: needs to inflate the XML parts. */
+  async function readQuestionnaireWorkbook(bytes) {
+    var zip = zipRead(bytes);
+    var wb = await zipText(zip, 'xl/workbook.xml'), rels = await zipText(zip, 'xl/_rels/workbook.xml.rels');
+    if (!wb || !rels) throw new Error('This is not an Excel (.xlsx) file.');
+    var shared = [], ss = await zipText(zip, 'xl/sharedStrings.xml');
+    if (ss) (ss.match(/<si\b[\s\S]*?<\/si>/g) || []).forEach(function (si) { shared.push(xmlTextOf(si)); });
+    var target = {};
+    (rels.match(/<Relationship\b[^>]*>/g) || []).forEach(function (t) { var tg = xmlAttr(t, 'Target'); target[xmlAttr(t, 'Id')] = tg.charAt(0) === '/' ? tg.slice(1) : 'xl/' + tg; });
+    var sheets = [];
+    (wb.match(/<sheet\b[^>]*>/g) || []).forEach(function (t) {
+      var rid = xmlAttr(t, 'r:id');
+      sheets.push({ name: xmlAttr(t, 'name'), hidden: /^(hidden|veryHidden)$/.test(xmlAttr(t, 'state')), path: target[rid] });
+    });
+    var sheetOf = {};
+    for (var i = 0; i < sheets.length; i++) {
+      var sh = sheets[i];
+      sh.xml = sh.path ? await zipText(zip, sh.path) : null;
+      sh.cells = {}; sh.rows = {}; sh.merges = []; sh.lists = []; sh.maxRow = 0; sh.maxCol = 0; sh.protectedSheet = false;
+      if (!sh.xml) continue;
+      sh.protectedSheet = /<sheetProtection\b[^>]*\ssheet="(1|true)"/.test(sh.xml);
+      var re = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, m;
+      while ((m = re.exec(sh.xml))) {
+        var ref = xmlAttr(m[1], 'r'), rc = cellRef(ref); if (!rc) continue;
+        var t = xmlAttr(m[1], 't'), inner = m[2] || '', v = (/<v>([\s\S]*?)<\/v>/.exec(inner) || [])[1], text = '';
+        if (t === 's') text = shared[parseInt(v, 10)] || '';
+        else if (t === 'inlineStr') text = xmlTextOf(inner);
+        else if (v != null) text = xmlUnesc(v);
+        text = String(text).replace(/\r\n?/g, '\n').trim();
+        if (!sh.cells[rc.row]) sh.cells[rc.row] = {};
+        sh.cells[rc.row][rc.col] = text;
+        if (text) { if (rc.row > sh.maxRow) sh.maxRow = rc.row; if (rc.col > sh.maxCol) sh.maxCol = rc.col; }
+      }
+      (sh.xml.match(/<mergeCell\b[^>]*>/g) || []).forEach(function (t) { var r = rangeOf(xmlAttr(t, 'ref')); if (r) sh.merges.push(r); });
+      sheetOf[sh.name] = sh;
+    }
+    /* Drop-down lists: a typed list ("Yes,No,NA") or a range on any sheet. */
+    sheets.forEach(function (sh) {
+      if (!sh.xml) return;
+      (sh.xml.match(/<dataValidation\b[\s\S]*?<\/dataValidation>/g) || []).forEach(function (dv) {
+        if (xmlAttr(dv, 'type') !== 'list') return;
+        var f = (/<formula1>([\s\S]*?)<\/formula1>/.exec(dv) || [])[1]; if (f == null) return;
+        f = xmlUnesc(f); var values = null;
+        if (/^".*"$/.test(f)) values = f.slice(1, -1).split(',').map(function (x) { return x.trim(); });
+        else {
+          var rm = /^(?:'?([^'!]+)'?!)?(\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?)$/.exec(f);
+          var src = rm ? (rm[1] ? sheetOf[rm[1]] : sh) : null, rg = rm && rangeOf(rm[2]);
+          if (src && rg) { values = []; for (var r = rg.r1; r <= rg.r2; r++) for (var c = rg.c1; c <= rg.c2; c++) { var x = src.cells[r] && src.cells[r][c]; if (x) values.push(x); } }
+        }
+        if (!values || !values.length) return;
+        xmlAttr(dv, 'sqref').split(/\s+/).forEach(function (sq) { var rg = rangeOf(sq); if (rg) sh.lists.push({ c1: rg.c1, r1: rg.r1, c2: rg.c2, r2: rg.r2, values: values }); });
+      });
+    });
+    return { zip: zip, sheets: sheets, bytes: bytes };
+  }
+  function sheetCell(sh, r, c) { return (sh.cells[r] && sh.cells[r][c]) || ''; }
+  function cellMerge(sh, r, c) { for (var i = 0; i < sh.merges.length; i++) { var m = sh.merges[i]; if (r >= m.r1 && r <= m.r2 && c >= m.c1 && c <= m.c2) return m; } return null; }
+  function listAt(sh, r, c) { for (var i = 0; i < sh.lists.length; i++) { var l = sh.lists[i]; if (r >= l.r1 && r <= l.r2 && c >= l.c1 && c <= l.c2) return l.values; } return null; }
+
+  var QX_Q = /^(question|questions|question\s*\/\s*request|question text|control (question|specification|description|text)|requirement|requirements|query|security (question|requirement)s?|assessment question|request|description of (the )?(question|requirement))$/i;
+  var QX_ID = /^(question\s*(id|no\.?|number|ref)|id|ref\.?|reference|no\.?|number|control\s*id|item|item no\.?|#|q#|q no\.?)$/i;
+  var QX_ANS = /^((caiq|vendor|supplier|your|csp|company)\s+)?(response|answer|yes\s*\/\s*no.*|compliance|compliant\??(\s*\(.*\))?|implemented\??|in place\??|status)$/i;
+  var QX_COM = /(comment|additional (information|detail)s?|explanation|implementation (description|detail)|csp implementation|notes?|justification|supporting|further detail)/i;
+  /* Finds where the questions and answers are on one sheet. Returns null when it holds no questionnaire. */
+  function detectQuestionLayout(sh) {
+    var hdr = 0, cols = null, r, c;
+    for (r = 1; r <= Math.min(60, sh.maxRow); r++) {
+      var found = { q: -1, id: -1, ans: -1, com: -1 }, filled = 0;
+      for (c = 0; c <= sh.maxCol; c++) {
+        var t = sheetCell(sh, r, c).replace(/\s+/g, ' '); if (!t) continue; filled++;
+        if (t.length > 60) continue;
+        if (found.id < 0 && QX_ID.test(t)) found.id = c;
+        else if (found.q < 0 && (QX_Q.test(t) || /\bquestions?\b/i.test(t) && t.length < 30)) found.q = c;
+        else if (found.com < 0 && QX_COM.test(t) && !QX_ANS.test(t)) found.com = c;
+        else if (found.ans < 0 && QX_ANS.test(t)) found.ans = c;
+      }
+      if (found.q >= 0 && filled >= 2) { hdr = r; cols = found; break; }
+    }
+    if (!hdr) return null;
+    var items = [], answered = 0, rowsSeen = 0;
+    for (r = hdr + 1; r <= sh.maxRow; r++) {
+      var q = sheetCell(sh, r, cols.q), id = cols.id >= 0 ? sheetCell(sh, r, cols.id) : '';
+      if (!q || q.length < 4) continue;
+      var others = 0; for (c = 0; c <= sh.maxCol; c++) if (c !== cols.q && sheetCell(sh, r, c)) others++;
+      var mg = cellMerge(sh, r, cols.q);
+      if ((mg && mg.c2 > mg.c1 && !id && others === 0) || (!id && others === 0 && q.indexOf('?') < 0 && q.length < 70 && !/^(do|does|is|are|how|what|which|has|have|can|will|describe|please)\b/i.test(q))) continue; /* a section heading */
+      rowsSeen++;
+      var item = { row: r, id: id, question: q };
+      items.push(item);
+    }
+    if (!items.length) return null;
+    /* Answer cells: the drop-down column and the comment column. With only one answer-like column, a drop-down list makes it the Yes/No column, otherwise it takes the written answer. */
+    var sel = cols.ans, com = cols.com;
+    var listCol = function (col) { return col >= 0 && items.some(function (it) { return listAt(sh, it.row, col); }); };
+    if (sel >= 0 && !listCol(sel) && com < 0) { com = sel; sel = -1; }
+    if (sel < 0 && com < 0) { for (c = 0; c <= sh.maxCol + 2; c++) { if (c !== cols.q && c !== cols.id && items.every(function (it) { return !sheetCell(sh, it.row, c); })) { com = c; break; } } }
+    var note = [];
+    if (sh.protectedSheet) note.push('This sheet is protected, so the answer cells may be locked in Excel.');
+    items.forEach(function (it) {
+      var s = sel >= 0 ? sheetCell(sh, it.row, sel) : '', cm = com >= 0 ? sheetCell(sh, it.row, com) : '';
+      it.already = !!(s || cm); if (it.already) answered++;
+      it.options = sel >= 0 ? listAt(sh, it.row, sel) : null;
+    });
+    return { sheet: sh.name, headerRow: hdr, questionCol: cols.q, idCol: cols.id, selectCol: sel, commentCol: com, items: items, alreadyAnswered: answered, notes: note };
+  }
+  /* Every sheet in the workbook that holds a questionnaire. */
+  function questionnaireLayouts(book) {
+    var out = [];
+    book.sheets.forEach(function (sh) { if (sh.hidden || !sh.xml) return; var l = detectQuestionLayout(sh); if (l) out.push(l); });
+    return out;
+  }
+  function colLetters(n) { var s = ''; n++; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+  /* Chooses the drop-down word for an answer, only when the answer itself starts with it. */
+  function selectWordFor(answer, options) {
+    var a = String(answer || '').trim().toLowerCase(), want = /^yes\b/.test(a) ? 'yes' : /^no\b/.test(a) ? 'no' : /^(n\/a|na|not applicable)\b/.test(a) ? 'na' : '';
+    if (!want) return '';
+    var pick = function (re) { return (options || []).find(function (o) { return re.test(o); }); };
+    if (options && options.length) return pick(want === 'yes' ? /^yes$/i : want === 'no' ? /^no$/i : /^(n\/?a|not applicable)$/i) || '';
+    return want === 'yes' ? 'Yes' : want === 'no' ? 'No' : 'N/A';
+  }
+  /* Sets one cell's text in a sheet's XML, keeping its style, in the right place in its row. */
+  function setCellXml(xml, ref, text) {
+    var rc = cellRef(ref), esc = xmlEsc(String(text).slice(0, 32000));
+    var rowRe = new RegExp('<row\\b([^>]*?\\sr="' + rc.row + '"[^>]*?)(\\/>|>([\\s\\S]*?)<\\/row>)');
+    var rm = rowRe.exec(xml);
+    function cellXml(style) { return '<c r="' + ref + '"' + (style ? ' s="' + style + '"' : '') + ' t="inlineStr"><is><t xml:space="preserve">' + esc + '</t></is></c>'; }
+    if (!rm) {
+      var rows = xml.match(/<row\b[^>]*>/g) || [], before = null;
+      rows.forEach(function (t) { var n = parseInt(xmlAttr(t, 'r'), 10); if (n < rc.row) before = n; });
+      var newRow = '<row r="' + rc.row + '">' + cellXml('') + '</row>';
+      if (before == null) return xml.replace(/<sheetData\s*>/, function (m) { return m + newRow; }).replace(/<sheetData\s*\/>/, '<sheetData>' + newRow + '</sheetData>');
+      var prevRe = new RegExp('(<row\\b[^>]*?\\sr="' + before + '"[^>]*?(?:\\/>|>[\\s\\S]*?<\\/row>))');
+      return xml.replace(prevRe, function (m) { return m + newRow; });
+    }
+    var attrs = rm[1].replace(/\sspans="[^"]*"/, ''), body = rm[3] || '', cells = [], cre = /<c\b([^>]*?)(\/>|>[\s\S]*?<\/c>)/g, cm, done = false, out = '';
+    while ((cm = cre.exec(body))) cells.push({ col: cellRef(xmlAttr(cm[1], 'r')).col, xml: cm[0], attrs: cm[1] });
+    cells.forEach(function (c) {
+      if (c.col === rc.col) { out += cellXml(xmlAttr(c.attrs, 's')); done = true; }
+      else { if (!done && c.col > rc.col) { out += cellXml(''); done = true; } out += c.xml; }
+    });
+    if (!done) out += cellXml('');
+    /* Anything in the row that is not a cell (rare): keep it, found by position rather than by stripping text. */
+    var extra = '', at = 0;
+    cells.forEach(function (c) { var i = body.indexOf(c.xml, at); if (i < 0) return; extra += body.slice(at, i); at = i + c.xml.length; });
+    extra += body.slice(at);
+    return xml.replace(rm[0], '<row' + attrs + '>' + out + extra + '</row>');
+  }
+  /* fills: [{ sheet, row, col, value }]. Returns the customer's workbook with only those cells changed. */
+  async function fillQuestionnaireWorkbook(book, fills) {
+    var bySheet = {};
+    fills.forEach(function (f) { (bySheet[f.sheet] = bySheet[f.sheet] || []).push(f); });
+    var changed = {};
+    Object.keys(bySheet).forEach(function (name) {
+      var sh = book.sheets.find(function (s) { return s.name === name; });
+      if (!sh || !sh.xml) throw new Error('The sheet "' + name + '" is not in the file.');
+      var xml = sh.xml;
+      bySheet[name].forEach(function (f) {
+        var mg = cellMerge(sh, f.row, f.col), r = mg ? mg.r1 : f.row, c = mg ? mg.c1 : f.col;
+        xml = setCellXml(xml, colLetters(c) + r, f.value);
+      });
+      changed[sh.path] = xml;
+    });
+    return zipRewrite(book.zip, changed);
+  }
+
+  /* A pasted table or a CSV, with the customer's question numbers kept. Reads comma, semicolon and tab separated text (Excel copies as tabs), quoted cells and line breaks inside a cell. Returns [{ id, question }]. */
+  function parseQuestionTable(text) {
+    text = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+    if (!text.trim()) return [];
+    var first = text.split('\n').filter(function (l) { return l.trim(); }).slice(0, 5);
+    var best = ',', bestN = 0;
+    [',', '\t', ';'].forEach(function (d) { var n = Math.min.apply(null, first.map(function (l) { return l.split(d).length - 1; })); if (n > bestN) { bestN = n; best = d; } });
+    if (!bestN) return parseQuestionnaireInput(text).map(function (q) { return { id: '', question: q }; });
+    var rows = [], row = [], cur = '', q = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (q) { if (ch === '"' && text[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+      else if (ch === '"' && cur === '') q = true;
+      else if (ch === best) { row.push(cur.trim()); cur = ''; }
+      else if (ch === '\n') { row.push(cur.trim()); cur = ''; if (row.some(Boolean)) rows.push(row); row = []; }
+      else cur += ch;
+    }
+    row.push(cur.trim()); if (row.some(Boolean)) rows.push(row);
+    var header = rows[0].map(function (h) { return h.toLowerCase(); });
+    var qc = header.findIndex(function (h) { return QX_Q.test(h) || /\bquestion|requirement|query\b/.test(h); }), idc = header.findIndex(function (h) { return QX_ID.test(h); });
+    var body = rows.slice(1);
+    if (qc < 0) {
+      var avg = header.map(function (_, k) { return rows.reduce(function (s, r) { return s + String(r[k] || '').length; }, 0) / rows.length; });
+      qc = avg.indexOf(Math.max.apply(null, avg)); body = rows;
+      if (idc < 0 && qc > 0 && rows.slice(0, 8).every(function (r) { return /^[A-Za-z]{0,6}[-. ]?\d+([.\-]\d+)*[a-z]?$/.test(r[qc - 1] || ''); })) idc = qc - 1;
+    }
+    return body.map(function (r) { return { id: idc >= 0 ? String(r[idc] || '') : '', question: String(r[qc] || '').replace(/\s+/g, ' ').trim() }; }).filter(function (x) { return x.question.length > 3; });
+  }
+
   /* Builds one question's evidence pack and verdict.
      ctx = {
        controls:   [{ id, t, app, st, evidenceUrl, verified }]  — ISO 27001 SoA rows
@@ -3786,15 +4063,28 @@
      Mirrors backupCheckResult()'s recency logic: a PLANNED audit is not
      a review that happened, so only a COMPLETED one counts, and it has
      to be within cadence (default annual) to still be current. */
+  /* An internal audit counts as held (Clause 9.2) only if it recorded
+     something: at least one result against the workpack, or a written
+     summary of its outcome. A bare "Completed" with neither is not
+     evidence an audit took place (1.309.15). Nothing stored is changed:
+     older audits that hold a summary or results count as before.
+     Duplicated exactly in azure/PostureMonitor/index.js. */
+  function auditHeld(a) {
+    if (!a || a.status !== 'Completed') return false;
+    var res = a.results && typeof a.results === 'object' ? a.results : {};
+    var n = Object.keys(res).filter(function (k) { return res[k] && res[k].r; }).length;
+    return n > 0 || !!String(a.summary || '').trim();
+  }
   function independentReviewResult(audits, today, cadenceDays) {
     cadenceDays = cadenceDays > 0 ? cadenceDays : 365;
     var list = (audits || []).filter(function (a) { return a; });
     if (!list.length) {
       return { result: 'manual', note: 'No internal audits recorded in Checkpoint\'s audit programme — schedule one, or keep independent-review evidence in whatever system you use.' };
     }
-    var completed = list.filter(function (a) { return a.status === 'Completed' && a.completed; });
+    var completed = list.filter(function (a) { return auditHeld(a) && a.completed; });
     if (!completed.length) {
-      return { result: 'review', note: list.length + ' internal audit(s) scheduled, but none completed yet.' };
+      var bare = list.filter(function (a) { return a.status === 'Completed' && a.completed; }).length;
+      return { result: 'review', note: bare ? bare + ' internal audit(s) marked completed, but none recorded a result or a summary, so they do not show an audit took place. Open it and record what was audited.' : list.length + ' internal audit(s) scheduled, but none completed yet.' };
     }
     var mostRecent = completed.reduce(function (m, a) { return !m || a.completed > m.completed ? a : m; }, null);
     var age = daysBetweenDateStr(mostRecent.completed, today);
@@ -4390,6 +4680,46 @@
   ["iso27001|A.5.15~nistcsf|PR.AA", "iso27001|A.5.16~nistcsf|PR.AA", "iso27001|A.5.19~nistcsf|GV.SC", "iso27001|A.5.1~nistcsf|GV.PO", "iso27001|A.5.23~nistcsf|PR.DS", "iso27001|A.5.25~nistcsf|DE.AE", "iso27001|A.5.29~nistcsf|RC.RP", "iso27001|A.5.2~nistcsf|GV.RR", "iso27001|A.5.30~nistcsf|RC.RP", "iso27001|A.5.7~nistcsf|ID.RA", "iso27001|A.5.9~nistcsf|ID.AM", "iso27001|A.6.3~nistcsf|PR.AT", "iso27001|A.8.12~nistcsf|PR.DS", "iso27001|A.8.13~nistcsf|PR.DS", "iso27001|A.8.14~nistcsf|PR.IR", "iso27001|A.8.16~nistcsf|DE.CM", "iso27001|A.8.20~nistcsf|PR.IR", "iso27001|A.8.22~nistcsf|PR.IR", "iso27001|A.8.24~nistcsf|PR.DS", "iso27001|A.8.2~nistcsf|PR.AA", "iso27001|A.8.5~nistcsf|PR.AA", "iso27001|A.8.9~nistcsf|PR.PS"].forEach(function (k) { NIST_LISTED_LINKS[k] = 1; });
   function isNistListedLink(a, b) {
     return NIST_LISTED_LINKS[sameControlKey(a.fw + '|' + a.id, b.fw + '|' + b.id)] === 1;
+  }
+
+  /* Five ISO 27001 to NIST CSF links the NIST reference mapping does not
+     list and that read wrongly (review of 25 Dec 2026). Tenants keep their
+     own copy of every control's "Related controls" text (MapsTo), so fixing
+     the shipped text only reaches new tenants. This table says, for each row,
+     the exact text Checkpoint itself shipped in the past (`from`) and the
+     corrected text (`to`). A row is changed only when its text equals `from`
+     character for character: anything else was written by a person, or is a
+     form we cannot read, and is left alone and reported. `drop` is the link
+     being taken out, used only to report a row we left alone. */
+  var NIST_LINK_CORRECTIONS = [
+    { fw: 'iso27001', code: 'A.5.27', link: 'A.5.27 to RC.CO (now ID.IM)', drop: { fw: 'nistcsf', code: 'RC.CO' }, from: 'NIST RC.CO', to: 'NIST ID.IM' },
+    { fw: 'iso27001', code: 'A.8.1', link: 'A.8.1 to PR.DS (now PR.PS)', drop: { fw: 'nistcsf', code: 'PR.DS' }, from: 'NIST PR.DS \u00b7 ISO27701 A.3.22', to: 'NIST PR.PS \u00b7 ISO27701 A.3.22' },
+    { fw: 'iso27001', code: 'A.8.1', link: 'A.8.1 to PR.DS (now PR.PS)', drop: { fw: 'nistcsf', code: 'PR.DS' }, from: 'NIST PR.DS', to: 'NIST PR.PS' },
+    { fw: 'nistcsf', code: 'GV.OC', link: 'A.5.1 to GV.OC (removed)', drop: { fw: 'iso27001', code: 'A.5.1' }, from: 'ISO27001 A.5.1 \u00b7 DISP.3', to: 'DISP.3' },
+    { fw: 'nistcsf', code: 'GV.RM', link: 'A.5.1 to GV.RM (removed)', drop: { fw: 'iso27001', code: 'A.5.1' }, from: 'ISO27001 A.5.1 \u00b7 DISP.4', to: 'DISP.4' },
+    { fw: 'nistcsf', code: 'RC.CO', link: 'A.5.30 and A.5.27 to RC.CO (removed)', drop: { fw: 'iso27001', code: 'A.5.30' }, from: 'ISO27001 A.5.30 \u00b7 A.5.27', to: '' }
+  ];
+  /* controls: the tenant's own rows ({fw, id, map}). Returns what would
+     change (`changes`, each with the exact before and after text) and the
+     rows that still name an old link but do not match what we shipped
+     (`left`). Pure: it changes nothing. */
+  function planNistLinkCorrections(controls) {
+    var changes = [], left = [];
+    (controls || []).forEach(function (c) {
+      var rules = NIST_LINK_CORRECTIONS.filter(function (r) { return r.fw === c.fw && r.code === c.id; });
+      if (!rules.length) return;
+      var m = c.map || '';
+      var hit = rules.filter(function (r) { return r.from === m; })[0];
+      if (hit) { changes.push({ c: c, fw: c.fw, code: c.id, link: hit.link, from: m, to: hit.to }); return; }
+      if (rules.some(function (r) { return r.to === m; })) return;
+      var names = parseMapTokens(m);
+      var still = rules.filter(function (r) { return names.some(function (t) { return t.fw === r.drop.fw && t.code === r.drop.code; }); })[0];
+      if (still) left.push({ c: c, fw: c.fw, code: c.id, link: still.link, map: m });
+      /* A row that does not name the old link at all (an older, coarser
+         form such as "NIST GV", or one a person has changed) holds nothing
+         to take out and is not touched or reported. */
+    });
+    return { changes: changes, left: left };
   }
 
   /* The Cross-framework mapping page, as data. Rows are the controls of one
@@ -10724,6 +11054,44 @@
     if (kind === 'mr') k = k.concat(['context', 'issues', 'audits', 'resources', 'mr']);
     return k;
   }
+  /* Which agenda keys a recorded management review covers: each Clause
+     9.3.2 input it holds (structured inputs, or a verdict against it), the
+     resources decision, and the conclusion when all three answers are in.
+     A review whose inputs are one block of free text covers none of them
+     by itself: nobody can tell which inputs the text addressed. */
+  var MR_COVER_KEYS = { priorActions: ['actions'], issues: ['issues', 'scope'], interestedParties: [], feedback: [], performance: ['incidents', 'posture', 'audits', 'objectives'], riskStatus: ['risks'], improvement: ['decisions'] };
+  function mrReviewState(r) {
+    var rec = parseReviewRecord(r && r.record), parsed = parseReviewInputs(r && r.inputs), notes = rec.inputNotes || {};
+    var legacy = !!parsed.legacy;
+    var recorded = function (k) { return !legacy && !!(String(parsed[k] || '').trim() || (notes[k] && notes[k].verdict)); };
+    var missingInputs = MR_INPUT_SECTIONS.filter(function (x) { return !recorded(x.key); });
+    var concluded = mrConclusionLabel(rec).state !== 'none';
+    return { rec: rec, legacy: legacy, recorded: recorded, missingInputs: missingInputs, concluded: concluded };
+  }
+  function mrReviewCovered(r) {
+    var st = mrReviewState(r), out = [];
+    Object.keys(MR_COVER_KEYS).forEach(function (k) { if (st.recorded(k)) out = out.concat(MR_COVER_KEYS[k]); });
+    if (st.recorded('interestedParties') && st.recorded('feedback')) out.push('context');
+    if (String(st.rec.resources || '').trim()) out.push('resources');
+    if (st.concluded) out.push('mr');
+    return out;
+  }
+  /* complete: every input and the conclusion are recorded. awaiting:
+     complete but the chair has not signed off. incomplete lists what is
+     missing, in plain words, so it can be shown and finished with a
+     follow-up review. Nothing here changes a review. late: days between
+     the review date and the day it was entered, only when the entered date
+     was recorded (older reviews have none, so nothing is guessed). */
+  function mrReviewStatus(r, today) {
+    var st = mrReviewState(r), missing = [];
+    if (st.legacy) missing.push('This review doesn’t show what was covered under each heading.');
+    else if (st.missingInputs.length) missing.push('Inputs not recorded: ' + st.missingInputs.map(function (x) { return x.clause.replace('9.3.2 ', ''); }).join(', '));
+    if (!st.concluded) missing.push('No conclusion on whether it is suitable, adequate and effective');
+    var late = null, ent = String(st.rec.enteredOn || '').slice(0, 10), held = String((r && r.date) || '').slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(ent) && /^\d{4}-\d{2}-\d{2}$/.test(held)) late = Math.round((Date.parse(ent) - Date.parse(held)) / 86400000);
+    var state = missing.length ? 'incomplete' : (st.rec.v && !st.rec.signedOffBy ? 'awaiting' : 'complete');
+    return { state: state, missing: missing, late: late, entered: ent, follows: st.rec.follows || '' };
+  }
   /* The last date each agenda key was covered: held meetings, plus
      management reviews recorded on their own (which cover everything). */
   function securityReviewLastCovered(meetings, reviews, mrEvery) {
@@ -10733,8 +11101,11 @@
       securityReviewCovered(r, mrEvery).forEach(function (k) { mark(k, String(r.date).slice(0, 10), r.id); });
     });
     var every = ['actions', 'risks', 'incidents', 'posture', 'decisions', 'scope', 'objectives', 'context', 'issues', 'audits', 'resources', 'mr'];
+    /* A management review counts for the inputs and the conclusion it
+       actually recorded, and nothing else (1.309.14). Before, any review
+       row, even a bare date, ticked all of Clause 9.3. */
     (reviews || []).filter(function (r) { return r && r.date; }).forEach(function (r) {
-      every.forEach(function (k) { mark(k, String(r.date).slice(0, 10), r.id); });
+      mrReviewCovered(r).forEach(function (k) { mark(k, String(r.date).slice(0, 10), r.id); });
     });
     return last;
   }
@@ -11328,6 +11699,7 @@
      scheduled monitor writes one a week; "Back up now" writes one on
      demand. The same builder is copied into azure/lib/backup.js. */
   var BACKUP_ROOT = 'Checkpoint backups';
+  var QUESTIONNAIRE_ROOT = 'Questionnaires sent';
   var BACKUP_SECRET_RE = /secret|token|password|api.?key|webhook|credential/i;
   function backupStrip(v) {
     if (Array.isArray(v)) return v.map(backupStrip);
@@ -11782,7 +12154,7 @@
     auditor: { what: 'For the certification body’s auditor: where each piece of evidence is, in audit order. Read-only.', you: 'Follow the order a Stage 1 and Stage 2 audit usually works through.', terms: [] },
     auditlog: { what: 'A read-only record of who changed what and when.', you: 'Search it when an auditor asks who changed something. It is evidence for ISO 27001 A.8.15 and SOC 2 CC7.2, and is separate from the Activity feed on the Dashboard.', terms: [] },
     trustcenter: { what: 'A public page for customers and prospects, built from your own records.', note: 'Publishing is your decision: Checkpoint never publishes anything itself.', you: 'Put the page on your own website and add a badge that links to it. Every statement is taken from your records; nothing is claimed that they do not evidence.', terms: [] },
-    questionnaires: { what: 'Answer a customer’s security questionnaire from what you can actually show.', note: 'A draft is only written where the evidence says yes.', you: 'Each question is matched to your Statement of Applicability, your latest posture scan and answers you have already approved. Everything else shows its verdict and the facts behind it.', terms: [] },
+    questionnaires: { what: 'Answer a customer’s security questionnaire from what your records can prove.', note: 'Only you can say the rest.', you: 'Load their Excel file. Each question is matched to your controls, your latest scan and answers you have approved before. You read the ones marked Check this, then send their own file back.', terms: [] },
     auditorpack: { what: 'One file for an external auditor to open from a SharePoint sharing link, with no licence needed.', note: 'Link expiry and access are set in SharePoint when you create the link, not by Checkpoint.', you: 'It assembles the current Statement of Applicability, an evidence index, a recent audit log excerpt and the latest management review record.', terms: [] },
     aitools: { what: 'Drafting help and audit rehearsal, grounded in your own registers.', note: 'Every result is an AI-assisted draft to review before use. Nothing here writes to a register.', you: 'It runs against your own Azure OpenAI resource in your tenant (see AI-SETUP.md); nothing is sent to Compliance365 or any third party, and each tool only reads what you choose to include.', terms: [] },
     selftest: { what: 'Built-in logic checks, available in demo mode only.', note: 'Not a substitute for the manual acceptance pass in ACCEPTANCE.md.', you: 'It covers registry integrity, scoring, residual calculation, entitlement checks, the report charts and CSV escaping.', terms: [] },
@@ -12928,9 +13300,23 @@
     try { var o = JSON.parse(str || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
   }
   /* What still stands between a draft and a complete record. */
-  function mrReadiness(d) {
+  /* What the management system is called in the client's own wording:
+     ISMS (ISO 27001), AIMS (ISO 42001) or PIMS (ISO 27701). */
+  function mrSystemName(fws) {
+    fws = fws || [];
+    if (!fws.length || fws.indexOf('iso27001') > -1) return 'ISMS';
+    var a = fws.indexOf('iso42001') > -1, p = fws.indexOf('iso27701') > -1;
+    if (a && p) return 'management system';
+    return a ? 'AIMS' : p ? 'PIMS' : 'ISMS';
+  }
+  function mrWording(text, sys) { return String(text || '').replace(/\bISMS\b/g, sys || 'ISMS'); }
+  function mrReadiness(d, sys) {
     d = d || {};
+    sys = sys || 'ISMS';
     var missing = [];
+    var todayIso = todayStr();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d.date || ''))) missing.push('Enter the date the review was held');
+    else if (d.date > todayIso) missing.push('The review date is in the future. Enter the date it was held');
     if (!String(d.chair || '').trim()) missing.push('Name the chair (top management)');
     if (!String(d.attendees || '').trim()) missing.push('List who attended');
     var notes = d.inputNotes || {};
@@ -12938,9 +13324,9 @@
     if (undecided.length) missing.push('Mark each input as noted or action needed (' + undecided.map(function (x) { return x.clause.replace('9.3.2 ', ''); }).join(', ') + ' left)');
     var c = d.conclusion || {};
     var unanswered = MR_CONCLUSIONS.filter(function (x) { return !(c[x.key] && MR_ANSWERS[c[x.key].answer]); });
-    if (unanswered.length) missing.push('Answer whether the ISMS is ' + unanswered.map(function (x) { return x.label.toLowerCase(); }).join(', '));
+    if (unanswered.length) missing.push('Answer whether the ' + sys + ' is ' + unanswered.map(function (x) { return x.label.toLowerCase(); }).join(', '));
     var weak = MR_CONCLUSIONS.filter(function (x) { return c[x.key] && (c[x.key].answer === 'no' || c[x.key].answer === 'partly') && !String(c[x.key].comment || '').trim(); });
-    if (weak.length) missing.push('Say why the ISMS is not fully ' + weak.map(function (x) { return x.label.toLowerCase(); }).join(' or '));
+    if (weak.length) missing.push('Say why the ' + sys + ' is not fully ' + weak.map(function (x) { return x.label.toLowerCase(); }).join(' or '));
     var needAction = MR_INPUT_SECTIONS.filter(function (x) { return notes[x.key] && notes[x.key].verdict === 'action'; });
     var actions = (d.actions || []).filter(function (a) { return a && String(a.title || '').trim(); });
     if (needAction.length && !actions.length) missing.push('Add the actions agreed for the inputs marked "action needed"');
@@ -12967,12 +13353,60 @@
     return lines.join('\n');
   }
   /* The actions raised at the previous review, for input a). */
-  function mrPriorActions(actions, prev) {
-    if (!prev) return [];
-    var rec = parseReviewRecord(prev.record);
-    var ids = (rec.actionIds || []).concat(String(prev.decisions || '').match(/\bACT-\d+\b/g) || []);
-    var src = 'Management review ' + prev.id;
-    return (actions || []).filter(function (a) { return ids.indexOf(a.id) >= 0 || a.src === src; });
+  function mrPriorActions(actions, prev, carryOpen) {
+    if (!prev && !carryOpen) return [];
+    var ids = [], src = '';
+    if (prev) {
+      var rec = parseReviewRecord(prev.record);
+      ids = (rec.actionIds || []).concat(String(prev.decisions || '').match(/\bACT-\d+\b/g) || []);
+      src = 'Management review ' + prev.id;
+    }
+    return (actions || []).filter(function (a) {
+      if (prev && (ids.indexOf(a.id) >= 0 || a.src === src)) return true;
+      /* Still open from an earlier review: carried forward until closed. */
+      return !!carryOpen && /^Management review /.test(a.src || '') && !DONE_ACTION(a);
+    });
+  }
+  /* What the records suggest the review should decide. Each suggestion is
+     a draft: a person accepts, changes or dismisses it, and nothing is
+     created until the review is saved. data is built from the registers by
+     the app: overdueActions, riskAbove, objectivesBad, openNCs,
+     openIncidents, legalToConfirm, noScan, noAudit, defaultOwner, today.
+     Rules on the client's own data; no AI. */
+  function mrSuggestions(data) {
+    data = data || {};
+    var today = data.today, owner0 = data.defaultOwner || '', out = [];
+    var due = function (days) { return addDaysIso(today, days); };
+    var add = function (key, input, title, why, owner, days) { out.push({ key: key, input: input, title: title, why: why, owner: owner || owner0, due: due(days) }); };
+    var od = data.overdueActions || [];
+    if (od.length) add('actions-overdue', 'priorActions', 'Clear the ' + od.length + ' overdue action' + (od.length === 1 ? '' : 's') + ', starting with ' + od[0].id,
+      od.length + ' overdue; the oldest is ' + od[0].id + ' ' + od[0].title + ' (due ' + od[0].due + ').', owner0, 14);
+    (data.riskAbove || []).slice(0, 5).forEach(function (r) {
+      add('risk:' + r.id, 'riskStatus', 'Treat or accept ' + r.id + ': ' + r.title, r.id + ' is ' + String(r.band || 'high').toLowerCase() + ' after treatment and has not been accepted by its owner.', r.owner, r.band === 'Critical' ? 14 : 30);
+    });
+    (data.objectivesBad || []).slice(0, 5).forEach(function (o) {
+      add('obj:' + o.id, 'performance', 'Agree what gets the objective back on track: ' + o.title, o.id + ' is ' + String(o.status || 'behind').toLowerCase() + '.', o.owner, 30);
+    });
+    (data.openNCs || []).slice(0, 5).forEach(function (n) {
+      add('nc:' + n.id, 'performance', 'Finish the corrective action for ' + n.id + ': ' + n.title, n.id + ' is an open nonconformity with the corrective action not yet complete.', n.owner, 30);
+    });
+    (data.openIncidents || []).slice(0, 3).forEach(function (n) {
+      add('inc:' + n.id, 'performance', 'Close out incident ' + n.id + ': ' + n.title, n.id + ' is a ' + String(n.severity || 'serious').toLowerCase() + ' incident that is still open.', n.owner, 14);
+    });
+    if (data.legalToConfirm) add('legal', 'interestedParties', 'Confirm the ' + data.legalToConfirm + ' legal requirement' + (data.legalToConfirm === 1 ? '' : 's') + ' still to confirm', data.legalToConfirm + ' on the legal register are still marked to confirm.', owner0, 30);
+    if (data.noScan) add('scan', 'performance', 'Run the first security posture scan', 'No posture scan has been run, so there is no technical figure to review.', owner0, 14);
+    if (data.noAudit) add('audit', 'performance', 'Plan the internal audit', 'No completed internal audit is on record.', owner0, 30);
+    return out.slice(0, 12);
+  }
+  /* The draft agenda for a review held on its own, in the order of the
+     clause, with the figure for each input. */
+  function mrAgendaText(d, sys) {
+    d = d || {}; var facts = d.facts || {};
+    var lines = ['Management review of the ' + (sys || 'ISMS') + ' (DRAFT agenda)', 'Date: ' + (d.date || 'to be set') + '. Chair: ' + (d.chair || 'to be named') + '.', ''];
+    MR_INPUT_SECTIONS.forEach(function (x, i) { lines.push((i + 1) + '. ' + x.label + ' (' + x.clause + ')'); lines.push('   ' + (facts[x.key] || 'No figure recorded: raise it at the meeting.')); });
+    lines.push('8. Conclusion: is the ' + (sys || 'ISMS') + ' suitable, adequate and effective? (9.3)');
+    lines.push('9. Decisions: improvements, changes, resources, actions (9.3.3)');
+    return lines.join('\n');
   }
 
   var MR_INPUT_SECTIONS = [
@@ -21060,7 +21494,7 @@
     var state = soaApprovalState(list, rec.fw, rec.snap);
     var entry = {
       fw: rec.fw, version: state.nextVersion, by: String(rec.by || '').trim(), date: rec.date,
-      note: String(rec.note || '').trim(), changes: state.latest ? state.lines : ['First approved version'],
+      note: String(rec.note || '').trim(), entered: rec.entered || '', changes: state.latest ? state.lines : ['First approved version'],
       count: Object.keys(rec.snap || {}).length, snap: rec.snap
     };
     list.push(entry);
@@ -21388,7 +21822,7 @@
     dlpPoliciesResult: dlpPoliciesResult, crossTenantPolicyResult: crossTenantPolicyResult, appCreationResult: appCreationResult, nsgOpenAdminPorts: nsgOpenAdminPorts, adminConsentFlowResult: adminConsentFlowResult, securityContactsResult: securityContactsResult, azureBasicsResult: azureBasicsResult, ediscoveryResult: ediscoveryResult, appProtectionResult: appProtectionResult, updateRingsResult: updateRingsResult, pimPolicyResult: pimPolicyResult, enrolmentResult: enrolmentResult, caPolicyNarrowing: caPolicyNarrowing, secureScoreMaxByName: secureScoreMaxByName, secureScoreHitsPct: secureScoreHitsPct, riskyServicePrincipalResult: riskyServicePrincipalResult, mdiHealthResult: mdiHealthResult, authMethodsResult: authMethodsResult, userConsentResult: userConsentResult, externalCollabResult: externalCollabResult, caLocationResult: caLocationResult,
     band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, newRiskPlan: newRiskPlan, NEW_RISK_ACTION_NEEDED: NEW_RISK_ACTION_NEEDED, riskLibrary: riskLibrary, libraryRiskDraft: libraryRiskDraft, registerSizeNote: registerSizeNote, riskPlanGaps: riskPlanGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, caInsiderRiskResult: caInsiderRiskResult, oauthConsentRiskResult: oauthConsentRiskResult, ownAppGrantSummary: ownAppGrantSummary, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, SOA_NOTE_HELP: SOA_NOTE_HELP, tidySoaNote: tidySoaNote, checkSignalSource: checkSignalSource, dispositionHeadline: dispositionHeadline, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
     suggestVendorCriticality: suggestVendorCriticality, parseMapTokens: parseMapTokens,
-    sharedEvidenceClosure: sharedEvidenceClosure, sharedEvidencePlan: sharedEvidencePlan, SAME_CONTROL_LINKS: SAME_CONTROL_LINKS, NIST_LISTED_LINKS: NIST_LISTED_LINKS, crossMapView: crossMapView, isPrivacyProcessControl: isPrivacyProcessControl, pimsCoreDocs: pimsCoreDocs, privacyRunning: privacyRunning, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
+    sharedEvidenceClosure: sharedEvidenceClosure, sharedEvidencePlan: sharedEvidencePlan, SAME_CONTROL_LINKS: SAME_CONTROL_LINKS, NIST_LISTED_LINKS: NIST_LISTED_LINKS, NIST_LINK_CORRECTIONS: NIST_LINK_CORRECTIONS, planNistLinkCorrections: planNistLinkCorrections, crossMapView: crossMapView, isPrivacyProcessControl: isPrivacyProcessControl, pimsCoreDocs: pimsCoreDocs, privacyRunning: privacyRunning, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
     controlsForCheck: controlsForCheck, operatingEffectiveness: operatingEffectiveness,
     scanResultsChanged: scanResultsChanged, scanDrift: scanDrift,
     legacyAuthObservedResult: legacyAuthObservedResult, privRoleChangeResult: privRoleChangeResult,
@@ -21410,7 +21844,7 @@
     FINANCIAL_CURRENCIES: FINANCIAL_CURRENCIES, financialCurrency: financialCurrency,
     parseFxRates: parseFxRates, fxRate: fxRate, fxConvert: fxConvert, ecbDailyXmlToRates: ecbDailyXmlToRates, parseFinancialThresholdsText: parseFinancialThresholdsText,
     financialThresholdsText: financialThresholdsText, riskFinancialGuidance: riskFinancialGuidance, frequencyOverrideLevel: frequencyOverrideLevel,
-    toCsv: toCsv, csvSafeRows: csvSafeRows, irapControlsMatrix: irapControlsMatrix, irapEvidenceIndex: irapEvidenceIndex, irapEvidenceQuality: irapEvidenceQuality, ismScanEvidence: ismScanEvidence, buildSspAnnexXlsx: buildSspAnnexXlsx, ismReleaseLabel: ismReleaseLabel, irapPoam: irapPoam, irapDeterminations: irapDeterminations, irapAcceptedRisks: irapAcceptedRisks, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
+    toCsv: toCsv, csvSafeRows: csvSafeRows, QUESTIONNAIRE_ROOT: QUESTIONNAIRE_ROOT, readQuestionnaireWorkbook: readQuestionnaireWorkbook, questionnaireLayouts: questionnaireLayouts, detectQuestionLayout: detectQuestionLayout, fillQuestionnaireWorkbook: fillQuestionnaireWorkbook, selectWordFor: selectWordFor, parseQuestionTable: parseQuestionTable, colLetters: colLetters, irapControlsMatrix: irapControlsMatrix, irapEvidenceIndex: irapEvidenceIndex, irapEvidenceQuality: irapEvidenceQuality, ismScanEvidence: ismScanEvidence, buildSspAnnexXlsx: buildSspAnnexXlsx, ismReleaseLabel: ismReleaseLabel, irapPoam: irapPoam, irapDeterminations: irapDeterminations, irapAcceptedRisks: irapAcceptedRisks, buildZip: buildZip, buildPolicyDocx: buildPolicyDocx,
     canonicalJson: canonicalJson, base64ToBytes: base64ToBytes, bytesToBase64: bytesToBase64,
     verifyEntitlementSignature: verifyEntitlementSignature, signEntitlementPayload: signEntitlementPayload,
     evaluateEntitlement: evaluateEntitlement, reconcileActivationSources: reconcileActivationSources, addDaysToDateStr: addDaysToDateStr, todayStr: todayStr, textFingerprint: textFingerprint, inputTokensIn: inputTokensIn, restoreTemplateTokens: restoreTemplateTokens,
@@ -21432,7 +21866,7 @@
     segregationOfDutiesResult: segregationOfDutiesResult,
     recurringActivityState: recurringActivityState, backupCheckResult: backupCheckResult,
     bcpCheckResult: bcpCheckResult, supplierCheckResult: supplierCheckResult, policyCheckResult: policyCheckResult,
-    independentReviewResult: independentReviewResult, incidentLessonsResult: incidentLessonsResult,
+    independentReviewResult: independentReviewResult, auditHeld: auditHeld, incidentLessonsResult: incidentLessonsResult,
     objectivesCheckResult: objectivesCheckResult,
     capaStatus: capaStatus, MR_INPUT_SECTIONS: MR_INPUT_SECTIONS, parseReviewActionLines: parseReviewActionLines, splitMinuteText: splitMinuteText, minuteNotedText: minuteNotedText, securityReviewOutcomeDraft: securityReviewOutcomeDraft, securityReviewSinceLast: securityReviewSinceLast, securityReviewInvitees: securityReviewInvitees, securityReviewAttendanceText: securityReviewAttendanceText, minutesProgress: minutesProgress, CLAUSE_SNAPSHOTS: CLAUSE_SNAPSHOTS,
     nextBestActions: nextBestActions, controlToCheckIds: controlToCheckIds, overdueDaysOf: overdueDaysOf,
@@ -21454,7 +21888,7 @@
     ndbNoticeDrafts: ndbNoticeDrafts, auditRequestView: auditRequestView, DOC_REVIEW_LEVELS: DOC_REVIEW_LEVELS, parseDocReview: parseDocReview, docReviewAfter: docReviewAfter, docSignoffReviewState: docSignoffReviewState, docNeedsReview: docNeedsReview, reviewGateReason: reviewGateReason, reviewerConflictReason: reviewerConflictReason,
     incidentRiskKey: incidentRiskKey, incidentRiskSuggestion: incidentRiskSuggestion, supplierQuestionnaireSummary: supplierQuestionnaireSummary, supplierAnswerChecks: supplierAnswerChecks, supplierAnswerNotes: supplierAnswerNotes, questionnaireChaseState: questionnaireChaseState, supplierQuestionnaireGaps: supplierQuestionnaireGaps, supplierGapStatus: supplierGapStatus, SUPPLIER_GAP_RULES: SUPPLIER_GAP_RULES,
     securityReviewCovered: securityReviewCovered, securityReviewLastCovered: securityReviewLastCovered, securityReviewPeriodic: securityReviewPeriodic, securityReviewCoverage: securityReviewCoverage,
-    SECURITY_REVIEW_PERIODIC: SECURITY_REVIEW_PERIODIC, SECURITY_REVIEW_COVERAGE: SECURITY_REVIEW_COVERAGE, MR_CONCLUSIONS: MR_CONCLUSIONS, MR_ANSWERS: MR_ANSWERS, parseReviewRecord: parseReviewRecord, mrReadiness: mrReadiness, mrConclusionLabel: mrConclusionLabel, mrDecisionsText: mrDecisionsText, mrPriorActions: mrPriorActions, THREAT_TRIAGE_LABELS: THREAT_TRIAGE_LABELS, threatIntelTriage: threatIntelTriage, threatIntelFilter: threatIntelFilter, TRUST_AREAS: TRUST_AREAS, trustCenterModel: trustCenterModel, trustCenterHtml: trustCenterHtml, trustBadgeHtml: trustBadgeHtml, trustEmbedUrl: trustEmbedUrl, trustEmbedSnippet: trustEmbedSnippet, trustSnapshot: trustSnapshot, dashDoNext: dashDoNext, pursuedFrameworks: pursuedFrameworks, pulseSummary: pulseSummary, chairSummary: chairSummary, chairSummaryHtml: chairSummaryHtml, stage2DryRun: stage2DryRun, vendorRenewalState: vendorRenewalState, vendorNotesText: vendorNotesText, validateVendorRenewal: validateVendorRenewal, vendorRenewalNote: vendorRenewalNote, riskWeightedAuditPlan: riskWeightedAuditPlan, ismsHealthScore: ismsHealthScore, securityReviewsMissed: securityReviewsMissed, AUDITOR_QUESTIONS: AUDITOR_QUESTIONS, auditorQuestionBank: auditorQuestionBank, evidenceValidity: evidenceValidity, clauseCadenceGaps: clauseCadenceGaps, srNamePresent: srNamePresent, securityReviewAttendance: securityReviewAttendance, securityReviewAbsences: securityReviewAbsences, topManagementRecord: topManagementRecord, securityReviewInviteText: securityReviewInviteText, securityReviewEscalationLines: securityReviewEscalationLines, securityReviewQuiet: securityReviewQuiet, securityReviewStatus: securityReviewStatus, securityReviewFollowUps: securityReviewFollowUps, securityReviewFollowUpHtml: securityReviewFollowUpHtml, SECURITY_REVIEW_LENGTH: SECURITY_REVIEW_LENGTH,
+    SECURITY_REVIEW_PERIODIC: SECURITY_REVIEW_PERIODIC, SECURITY_REVIEW_COVERAGE: SECURITY_REVIEW_COVERAGE, mrReviewStatus: mrReviewStatus, mrSuggestions: mrSuggestions, mrAgendaText: mrAgendaText, mrReviewCovered: mrReviewCovered, mrReviewState: mrReviewState, MR_COVER_KEYS: MR_COVER_KEYS, mrSystemName: mrSystemName, mrWording: mrWording, MR_CONCLUSIONS: MR_CONCLUSIONS, MR_ANSWERS: MR_ANSWERS, parseReviewRecord: parseReviewRecord, mrReadiness: mrReadiness, mrConclusionLabel: mrConclusionLabel, mrDecisionsText: mrDecisionsText, mrPriorActions: mrPriorActions, THREAT_TRIAGE_LABELS: THREAT_TRIAGE_LABELS, threatIntelTriage: threatIntelTriage, threatIntelFilter: threatIntelFilter, TRUST_AREAS: TRUST_AREAS, trustCenterModel: trustCenterModel, trustCenterHtml: trustCenterHtml, trustBadgeHtml: trustBadgeHtml, trustEmbedUrl: trustEmbedUrl, trustEmbedSnippet: trustEmbedSnippet, trustSnapshot: trustSnapshot, dashDoNext: dashDoNext, pursuedFrameworks: pursuedFrameworks, pulseSummary: pulseSummary, chairSummary: chairSummary, chairSummaryHtml: chairSummaryHtml, stage2DryRun: stage2DryRun, vendorRenewalState: vendorRenewalState, vendorNotesText: vendorNotesText, validateVendorRenewal: validateVendorRenewal, vendorRenewalNote: vendorRenewalNote, riskWeightedAuditPlan: riskWeightedAuditPlan, ismsHealthScore: ismsHealthScore, securityReviewsMissed: securityReviewsMissed, AUDITOR_QUESTIONS: AUDITOR_QUESTIONS, auditorQuestionBank: auditorQuestionBank, evidenceValidity: evidenceValidity, clauseCadenceGaps: clauseCadenceGaps, srNamePresent: srNamePresent, securityReviewAttendance: securityReviewAttendance, securityReviewAbsences: securityReviewAbsences, topManagementRecord: topManagementRecord, securityReviewInviteText: securityReviewInviteText, securityReviewEscalationLines: securityReviewEscalationLines, securityReviewQuiet: securityReviewQuiet, securityReviewStatus: securityReviewStatus, securityReviewFollowUps: securityReviewFollowUps, securityReviewFollowUpHtml: securityReviewFollowUpHtml, SECURITY_REVIEW_LENGTH: SECURITY_REVIEW_LENGTH,
     addDaysIso: addDaysIso, securityReviewKind: securityReviewKind, parseSecurityReviewItems: parseSecurityReviewItems, securityReviewItemsText: securityReviewItemsText,
     wallTimeToUtc: wallTimeToUtc, securityReviewDue: securityReviewDue, securityReviewMinutesHtml: securityReviewMinutesHtml, SECURITY_REVIEW_KIND_LABEL: SECURITY_REVIEW_KIND_LABEL, securityReviewDayIn: securityReviewDayIn, nextSecurityReviewDate: nextSecurityReviewDate, workingDaysBefore: workingDaysBefore,
     buildSecurityReviewPack: buildSecurityReviewPack, securityReviewFacts: securityReviewFacts, securityReviewAgenda: securityReviewAgenda,

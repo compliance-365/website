@@ -49,6 +49,9 @@ describe('the player', { skip: skipReason || false }, () => {
   test('opens on the video; Read it instead, Watch the video and Take the check all work; nothing is written', async () => {
     const robot = await openRobotWindows(browser, base, { count: 1 });
     const [a] = robot.pages;
+    /* The Welcome tour opens 400 ms after a window's first full render and can land after closeModal, replacing a dialog
+       this test has just opened. These tests are not about the tour, so the window has already seen it. */
+    for (const pg of robot.pages) await pg.addInitScript(() => { const g = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { return String(k).indexOf('cpWelcomeSeen') === 0 ? '1' : g.call(this, k); }; });
     try {
       await robot.open(a); await robot.ready(a); await closeModal(a);
       await a.evaluate(async (logo) => { await window.SpStore.load(); await window.SpStore.setSetting('clientDisplayName', 'Meridian Health'); await window.SpStore.setSetting('clientLogoUrl', logo); }, LOGO);
@@ -94,10 +97,15 @@ describe('the player', { skip: skipReason || false }, () => {
   test('the quick version and courses with no video are unchanged', async () => {
     const robot = await openRobotWindows(browser, base, { count: 1 });
     const [a] = robot.pages;
+    /* The Welcome tour opens 400 ms after a window's first full render and can land after closeModal, replacing a dialog
+       this test has just opened. These tests are not about the tour, so the window has already seen it. */
+    for (const pg of robot.pages) await pg.addInitScript(() => { const g = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { return String(k).indexOf('cpWelcomeSeen') === 0 ? '1' : g.call(this, k); }; });
     try {
       await robot.open(a); await robot.ready(a); await closeModal(a);
       await a.evaluate(() => { window.App.go('training'); });
       await a.waitForSelector('#courseCatalogue .tr-course');
+      // Every course now has a video, so take one away in this page to see a course without.
+      await a.evaluate(() => { delete window.TRAINING_VIDEOS['security-awareness']; });
       await a.evaluate(() => window.App.openCourse('security-awareness'));
       await a.waitForSelector('.tr-lesson');
       assert.equal(await a.locator('#trVideoFrame, [data-action="App.courseWatchVideo"]').count(), 0);
