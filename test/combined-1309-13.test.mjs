@@ -74,6 +74,18 @@ const reads = (page) => page.evaluate(async () => {
   }
   return out;
 });
+/* A newer build reads fields an older one has no idea of (supplier exit plan, incident contained date, training account ID).
+   On a tenant the older build wrote they must be blank; then they are set aside and every other field must match exactly. */
+const blank = (v) => v === '' || v === false || v === 0 || v == null || (Array.isArray(v) && !v.length) || (typeof v === 'object' && Object.values(v).every(blank));
+function sameButNewBlankFields(newer, older, what) {
+  const out = {};
+  for (const k of Object.keys(newer)) out[k] = newer[k].map((row, i) => {
+    const c = Object.assign({}, row), o = (older[k] || [])[i] || {};
+    for (const f of Object.keys(c)) if (!(f in o)) { assert.ok(blank(c[f]), what + ': ' + k + '[' + i + '].' + f + ' is not blank: ' + JSON.stringify(c[f])); delete c[f]; }
+    return c;
+  });
+  return out;
+}
 const watchDeletes = (T) => { const seen = { deletes: [], real: T.route }; T.route = (m, u, b) => { if (m === 'DELETE') seen.deletes.push(u); return seen.real(m, u, b); }; return seen; };
 
 const ANSWERS = [
@@ -126,7 +138,7 @@ for (const ver of Object.keys(OLD)) {
       assert.ok(train.cols.some((c) => c.name === 'UserId'), 'the Training list gained its UserId column');
       assert.ok(Object.values(T.lists).find((l) => l.name === 'Checkpoint Attestations').cols.some((c) => c.name === 'UserId'));
       assert.deepEqual(T.problems, [], 'no write named a column that does not exist');
-      assert.deepEqual(await reads(a), oldRead, 'this build reads every record exactly as ' + ver + ' did');
+      assert.deepEqual(sameButNewBlankFields(await reads(a), oldRead, 'opened'), oldRead, 'this build reads every record exactly as ' + ver + ' did (new fields blank)');
       assert.deepEqual(a._errors, []);
       // Approve a new answer for real, then go back.
       await a.evaluate(() => { window.App.go('questionnaires'); });
@@ -138,12 +150,16 @@ for (const ver of Object.keys(OLD)) {
       assert.deepEqual(diffTenant(before, after).filter((x) => !x.startsWith('Checkpoint Answers/') && !x.startsWith('Checkpoint AuditLog/') && !x.startsWith('Checkpoint Activity/')), [], 'approving one answer changed nothing else');
       assert.equal(Object.keys(after['Checkpoint Answers']).length, ANSWERS.length + 1, 'one answer added, none replaced');
       const newRead = await reads(a);
+      await until(() => false, 1500);
       await robot.close();
+      const afterClosed = tenant(T);
       const back = await openRobotWindows(browser, oldBase[ver], { count: 1, tenant: T });
       const m2 = T.writes.length;
       await back.open(back.pages[0]); await back.ready(back.pages[0]);
-      assert.deepEqual(await reads(back.pages[0]), newRead, ver + ' reads what this build saved, exactly as this build does');
-      assert.deepEqual(diffTenant(after, tenant(T)), [], 'opening it in ' + ver + ' changes nothing');
+      const backRead = await reads(back.pages[0]);
+      assert.deepEqual(backRead, sameButNewBlankFields(newRead, backRead, 'go back'), ver + ' reads what this build saved, exactly as this build does (new fields blank)');
+      const backDiff = diffTenant(afterClosed, tenant(T));
+      assert.deepEqual(backDiff, [], 'opening it in ' + ver + ' changes nothing');
       assert.deepEqual(T.writes.slice(m2).filter((w) => /Answers|Training|Attestations/.test(w.list)), []);
       await back.close();
     });
