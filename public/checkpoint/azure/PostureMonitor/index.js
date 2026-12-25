@@ -582,8 +582,19 @@ function bcpCheckResult(calendar, docs, today) {
   return { result: 'pass', note: 'BCP/DR plan approved and in review cadence, with failover testing current.' };
 }
 
+/* A supplier whose relationship has ended (the Exit column holds JSON
+   with ended: true) is kept in the register but is not checked, and is
+   never sent a reminder. Same rule as lib.js supplierEnded(). */
+function vendorExit(raw) {
+  let o = raw;
+  if (typeof raw === 'string') { try { o = raw ? JSON.parse(raw) : {}; } catch (e) { o = {}; } }
+  return o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+}
+function supplierEnded(v) {
+  return !!(v && ((v.exit && v.exit.ended === true) || v.status === 'Retired' || v.status === 'Offboarded'));
+}
 function supplierCheckResult(vendors, today) {
-  const list = (vendors || []).filter(v => v);
+  const list = (vendors || []).filter(v => v && !supplierEnded(v));
   if (!list.length) return { result: 'manual', note: 'No suppliers recorded in Checkpoint\'s supplier register — add them, or keep supplier assurance evidence in whatever system you use.' };
   const overdue = list.filter(v => v.nextReviewDue && v.nextReviewDue < today);
   const keyOverdue = overdue.filter(v => v.criticality === 'Critical' || v.criticality === 'High');
@@ -710,7 +721,7 @@ async function runRegisterChecks(g, gAll, context, siteId, optional, settings, r
       const items = await g(`/sites/${siteId}/lists/${optional.Vendors}/items?$expand=fields&$top=999`);
       vendors = (items.value || []).map(i => {
         const f = i.fields || {};
-        return { criticality: f.Criticality || 'Medium', lastReviewed: f.LastReviewed || '', nextReviewDue: f.NextReviewDue || '' };
+        return { criticality: f.Criticality || 'Medium', lastReviewed: f.LastReviewed || '', nextReviewDue: f.NextReviewDue || '', exit: vendorExit(f.Exit) };
       });
     } catch (e) { context.log.error('Checkpoint posture monitor: could not read the supplier register: ' + (e && e.message ? e.message : e)); }
   }
@@ -2440,6 +2451,7 @@ async function runGovernanceSweep(g, gAll, context, siteId, lists, optional, set
     vendorRows = rows;
 
     rows.forEach(v => {
+      if (vendorExit(v.Exit).ended) return;
       const name = v.Service || v.RefId || '(unnamed supplier)';
 
       if (v.NextReviewDue) {
@@ -2531,6 +2543,7 @@ async function runGovernanceSweep(g, gAll, context, siteId, lists, optional, set
   let questionnaireReminders = 0;
   for (const v of vendorRows) {
     if (!optional.Vendors) break;
+    if (vendorExit(v.Exit).ended) continue;
     const st = questionnaireChaseState({ status: v.QuestionnaireStatus, sentDate: v.QuestionnaireSentDate, contactEmail: v.ContactEmail, notes: v.Notes }, today);
     if (!st.due) continue;
     const link = buildVendorLink(v._itemId);
@@ -2557,6 +2570,7 @@ async function runGovernanceSweep(g, gAll, context, siteId, lists, optional, set
   let renewalsRequested = 0;
   for (const v of vendorRows) {
     if (!v.CertExpiryDate || !v.ContactEmail || !optional.Vendors) continue;
+    if (vendorExit(v.Exit).ended) continue;
     const days = daysBetween(today, v.CertExpiryDate);
     if (days > VENDOR_WARN_DAYS || days < -30) continue;
     if (!vendorRenewalState(v.Notes, today).canRequest) continue;
@@ -3069,7 +3083,7 @@ async function buildScheduledReviewPack(g, gAll, context, siteId, optional, toda
   const incidents = (await read(optional.Incidents)).map(f => ({ id: f.RefId || '', title: f.Title || '', severity: f.Severity || '', status: f.Status || 'Open', detected: String(f.DetectedDate || '').slice(0, 10), risks: String(f.RiskRefs || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 4) }));
   const inc = incidents.filter(n => n.detected >= since);
   const risks = (await read(optional.Risks)).filter(f => (f.Status || 'Open') !== 'Closed');
-  const vendors = await read(optional.Vendors);
+  const vendors = (await read(optional.Vendors)).filter(v => !vendorExit(v.Exit).ended);
   const soon = SR.addDaysIso(today, 60), month = SR.addDaysIso(today, 30);
   const calendar = await read(optional.Calendar);
   const access = calendar.filter(c => /\[rhythm:access-review\]/.test(c.Notes || '') || c.Category === 'Access control review').map(c => String(c.LastCompleted || '')).sort().pop() || '';
@@ -3395,7 +3409,7 @@ module.exports.__test = {
   configureTeams, buildTeamsCard, buildDigestTeamsCard, checkpointLink, notifyTeams, sendDigest, announceTeamsConnection, recordTeamsStatus, teamsUrlFingerprint,
   configureSlack, slackWebhookOk, slackText, buildSlackMessage, buildDigestSlackMessage, notifySlack, announceSlackConnection, recordSlackStatus,
   securityDefaultsOverride, securityDefaultsAdvice, crossTenantPolicyResult, appCreationResult, adminConsentFlowResult, securityContactsResult, caInsiderRiskResult, ediscoveryResult, appProtectionResult, caPolicyNarrowing, ownAppGrantSummary, updateRingsResult, enrolmentResult, pimPolicyResult, secureScoreMaxByName, secureScoreHitsPct, riskyServicePrincipalResult, mdiHealthResult, authMethodsResult, userConsentResult, externalCollabResult, caLocationResult, licencePlanSet, hasLicencePlan, runPostureChecks, runRegisterChecks, readDocumentRegister,
-  backupCheckResult, bcpCheckResult, supplierCheckResult, policyCheckResult, independentReviewResult, incidentLessonsResult,
+  backupCheckResult, bcpCheckResult, supplierCheckResult, supplierEnded, vendorExit, policyCheckResult, independentReviewResult, incidentLessonsResult,
   recurringActivityState, documentRegisterSummary, documentReviewState,
   SCORED_CHECK_IDS, REGISTER_CHECK_IDS, CHECK_LABELS, buildEvidenceLink, EVIDENCE_PAGE_URL, isDowngrade, keyChanges, gCapped, PRIV_ROLE_ACTIVITY_EXCLUDE,
   buildVendorLink, VENDOR_QUESTIONNAIRE_PAGE_URL, runWeeklyBackup, chaseAcknowledgements, supplierQuestionnaireEmail

@@ -12,6 +12,18 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.308.3',
+    date: '2026-12-24',
+    entries: [
+      'Suppliers: you can now end a relationship with a supplier (ISO 27001 A.5.19 to A.5.22). Open the supplier and press End relationship. Record the date, whether their access was removed, what happened to your data, a reason and an evidence link if you have one. Nothing is deleted. The record and its history stay, and Reopen puts it back. An ended supplier comes off the supplier risk map, the overdue reviews, the review reminders and the public sub-processor list. A new Ended filter on the supplier list shows them.',
+      'Suppliers: a Critical or High cloud supplier with no exit plan is now flagged on its record (ISO 27001 A.5.23). Use Exit plan to say how you would leave them: how your data comes back, what replaces them and how long it takes. The supplier risk map itself is unchanged.',
+      'Suppliers: review intervals are now settings (Critical 12, High 12, Medium 24, Low 36 months to start with) instead of fixed in the app. Change them under Settings. Existing review dates are not changed; the new interval applies to the next review you record.',
+      'Incidents: you can link an incident to the supplier involved (Update, then Supplier involved). The supplier record lists its incidents and the incident links back to the supplier.',
+      'The Incidents export now includes the Contained date and the supplier involved, as two new columns at the end. The existing columns keep their order.',
+      'For monitor users: reminders and checks for ended suppliers stop once the monitor package is updated to this version.',
+    ],
+  },
+  {
     version: '1.308.2',
     date: '2026-12-24',
     entries: [
