@@ -19,7 +19,7 @@ test('Settings has a Frameworks & licence tab that leads to the framework settin
 });
 
 test('one button records a management review and asks where it was held', () => {
-  assert.match(html, /data-action="App.recordManagementReview">Record a management review</);
+  assert.match(app, /data-action="App.recordManagementReview">' \+ \(dr \? 'Continue the review in progress' : 'Hold a review'\)/);
   assert.match(app, /recordManagementReview: async function \(\) \{[\s\S]{0,900}At the leadership security meeting/);
   assert.doesNotMatch(html, /Record a review held outside the meeting/);
 });

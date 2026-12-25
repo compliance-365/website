@@ -13022,12 +13022,60 @@
     return lines.join('\n');
   }
   /* The actions raised at the previous review, for input a). */
-  function mrPriorActions(actions, prev) {
-    if (!prev) return [];
-    var rec = parseReviewRecord(prev.record);
-    var ids = (rec.actionIds || []).concat(String(prev.decisions || '').match(/\bACT-\d+\b/g) || []);
-    var src = 'Management review ' + prev.id;
-    return (actions || []).filter(function (a) { return ids.indexOf(a.id) >= 0 || a.src === src; });
+  function mrPriorActions(actions, prev, carryOpen) {
+    if (!prev && !carryOpen) return [];
+    var ids = [], src = '';
+    if (prev) {
+      var rec = parseReviewRecord(prev.record);
+      ids = (rec.actionIds || []).concat(String(prev.decisions || '').match(/\bACT-\d+\b/g) || []);
+      src = 'Management review ' + prev.id;
+    }
+    return (actions || []).filter(function (a) {
+      if (prev && (ids.indexOf(a.id) >= 0 || a.src === src)) return true;
+      /* Still open from an earlier review: carried forward until closed. */
+      return !!carryOpen && /^Management review /.test(a.src || '') && !DONE_ACTION(a);
+    });
+  }
+  /* What the records suggest the review should decide. Each suggestion is
+     a draft: a person accepts, changes or dismisses it, and nothing is
+     created until the review is saved. data is built from the registers by
+     the app: overdueActions, riskAbove, objectivesBad, openNCs,
+     openIncidents, legalToConfirm, noScan, noAudit, defaultOwner, today.
+     Rules on the client's own data; no AI. */
+  function mrSuggestions(data) {
+    data = data || {};
+    var today = data.today, owner0 = data.defaultOwner || '', out = [];
+    var due = function (days) { return addDaysIso(today, days); };
+    var add = function (key, input, title, why, owner, days) { out.push({ key: key, input: input, title: title, why: why, owner: owner || owner0, due: due(days) }); };
+    var od = data.overdueActions || [];
+    if (od.length) add('actions-overdue', 'priorActions', 'Clear the ' + od.length + ' overdue action' + (od.length === 1 ? '' : 's') + ', starting with ' + od[0].id,
+      od.length + ' overdue; the oldest is ' + od[0].id + ' ' + od[0].title + ' (due ' + od[0].due + ').', owner0, 14);
+    (data.riskAbove || []).slice(0, 5).forEach(function (r) {
+      add('risk:' + r.id, 'riskStatus', 'Treat or accept ' + r.id + ': ' + r.title, r.id + ' is ' + String(r.band || 'high').toLowerCase() + ' after treatment and has not been accepted by its owner.', r.owner, r.band === 'Critical' ? 14 : 30);
+    });
+    (data.objectivesBad || []).slice(0, 5).forEach(function (o) {
+      add('obj:' + o.id, 'performance', 'Agree what gets the objective back on track: ' + o.title, o.id + ' is ' + String(o.status || 'behind').toLowerCase() + '.', o.owner, 30);
+    });
+    (data.openNCs || []).slice(0, 5).forEach(function (n) {
+      add('nc:' + n.id, 'performance', 'Finish the corrective action for ' + n.id + ': ' + n.title, n.id + ' is an open nonconformity with the corrective action not yet complete.', n.owner, 30);
+    });
+    (data.openIncidents || []).slice(0, 3).forEach(function (n) {
+      add('inc:' + n.id, 'performance', 'Close out incident ' + n.id + ': ' + n.title, n.id + ' is a ' + String(n.severity || 'serious').toLowerCase() + ' incident that is still open.', n.owner, 14);
+    });
+    if (data.legalToConfirm) add('legal', 'interestedParties', 'Confirm the ' + data.legalToConfirm + ' legal requirement' + (data.legalToConfirm === 1 ? '' : 's') + ' still to confirm', data.legalToConfirm + ' on the legal register are still marked to confirm.', owner0, 30);
+    if (data.noScan) add('scan', 'performance', 'Run the first security posture scan', 'No posture scan has been run, so there is no technical figure to review.', owner0, 14);
+    if (data.noAudit) add('audit', 'performance', 'Plan the internal audit', 'No completed internal audit is on record.', owner0, 30);
+    return out.slice(0, 12);
+  }
+  /* The draft agenda for a review held on its own, in the order of the
+     clause, with the figure for each input. */
+  function mrAgendaText(d, sys) {
+    d = d || {}; var facts = d.facts || {};
+    var lines = ['Management review of the ' + (sys || 'ISMS') + ' (DRAFT agenda)', 'Date: ' + (d.date || 'to be set') + '. Chair: ' + (d.chair || 'to be named') + '.', ''];
+    MR_INPUT_SECTIONS.forEach(function (x, i) { lines.push((i + 1) + '. ' + x.label + ' (' + x.clause + ')'); lines.push('   ' + (facts[x.key] || 'No figure recorded: raise it at the meeting.')); });
+    lines.push('8. Conclusion: is the ' + (sys || 'ISMS') + ' suitable, adequate and effective? (9.3)');
+    lines.push('9. Decisions: improvements, changes, resources, actions (9.3.3)');
+    return lines.join('\n');
   }
 
   var MR_INPUT_SECTIONS = [
@@ -21509,7 +21557,7 @@
     ndbNoticeDrafts: ndbNoticeDrafts, auditRequestView: auditRequestView, DOC_REVIEW_LEVELS: DOC_REVIEW_LEVELS, parseDocReview: parseDocReview, docReviewAfter: docReviewAfter, docSignoffReviewState: docSignoffReviewState, docNeedsReview: docNeedsReview, reviewGateReason: reviewGateReason, reviewerConflictReason: reviewerConflictReason,
     incidentRiskKey: incidentRiskKey, incidentRiskSuggestion: incidentRiskSuggestion, supplierQuestionnaireSummary: supplierQuestionnaireSummary, supplierAnswerChecks: supplierAnswerChecks, supplierAnswerNotes: supplierAnswerNotes, questionnaireChaseState: questionnaireChaseState, supplierQuestionnaireGaps: supplierQuestionnaireGaps, supplierGapStatus: supplierGapStatus, SUPPLIER_GAP_RULES: SUPPLIER_GAP_RULES,
     securityReviewCovered: securityReviewCovered, securityReviewLastCovered: securityReviewLastCovered, securityReviewPeriodic: securityReviewPeriodic, securityReviewCoverage: securityReviewCoverage,
-    SECURITY_REVIEW_PERIODIC: SECURITY_REVIEW_PERIODIC, SECURITY_REVIEW_COVERAGE: SECURITY_REVIEW_COVERAGE, mrReviewStatus: mrReviewStatus, mrReviewCovered: mrReviewCovered, mrReviewState: mrReviewState, MR_COVER_KEYS: MR_COVER_KEYS, mrSystemName: mrSystemName, mrWording: mrWording, MR_CONCLUSIONS: MR_CONCLUSIONS, MR_ANSWERS: MR_ANSWERS, parseReviewRecord: parseReviewRecord, mrReadiness: mrReadiness, mrConclusionLabel: mrConclusionLabel, mrDecisionsText: mrDecisionsText, mrPriorActions: mrPriorActions, THREAT_TRIAGE_LABELS: THREAT_TRIAGE_LABELS, threatIntelTriage: threatIntelTriage, threatIntelFilter: threatIntelFilter, TRUST_AREAS: TRUST_AREAS, trustCenterModel: trustCenterModel, trustCenterHtml: trustCenterHtml, trustBadgeHtml: trustBadgeHtml, trustEmbedUrl: trustEmbedUrl, trustEmbedSnippet: trustEmbedSnippet, trustSnapshot: trustSnapshot, dashDoNext: dashDoNext, pursuedFrameworks: pursuedFrameworks, pulseSummary: pulseSummary, chairSummary: chairSummary, chairSummaryHtml: chairSummaryHtml, stage2DryRun: stage2DryRun, vendorRenewalState: vendorRenewalState, vendorNotesText: vendorNotesText, validateVendorRenewal: validateVendorRenewal, vendorRenewalNote: vendorRenewalNote, riskWeightedAuditPlan: riskWeightedAuditPlan, ismsHealthScore: ismsHealthScore, securityReviewsMissed: securityReviewsMissed, AUDITOR_QUESTIONS: AUDITOR_QUESTIONS, auditorQuestionBank: auditorQuestionBank, evidenceValidity: evidenceValidity, clauseCadenceGaps: clauseCadenceGaps, srNamePresent: srNamePresent, securityReviewAttendance: securityReviewAttendance, securityReviewAbsences: securityReviewAbsences, topManagementRecord: topManagementRecord, securityReviewInviteText: securityReviewInviteText, securityReviewEscalationLines: securityReviewEscalationLines, securityReviewQuiet: securityReviewQuiet, securityReviewStatus: securityReviewStatus, securityReviewFollowUps: securityReviewFollowUps, securityReviewFollowUpHtml: securityReviewFollowUpHtml, SECURITY_REVIEW_LENGTH: SECURITY_REVIEW_LENGTH,
+    SECURITY_REVIEW_PERIODIC: SECURITY_REVIEW_PERIODIC, SECURITY_REVIEW_COVERAGE: SECURITY_REVIEW_COVERAGE, mrReviewStatus: mrReviewStatus, mrSuggestions: mrSuggestions, mrAgendaText: mrAgendaText, mrReviewCovered: mrReviewCovered, mrReviewState: mrReviewState, MR_COVER_KEYS: MR_COVER_KEYS, mrSystemName: mrSystemName, mrWording: mrWording, MR_CONCLUSIONS: MR_CONCLUSIONS, MR_ANSWERS: MR_ANSWERS, parseReviewRecord: parseReviewRecord, mrReadiness: mrReadiness, mrConclusionLabel: mrConclusionLabel, mrDecisionsText: mrDecisionsText, mrPriorActions: mrPriorActions, THREAT_TRIAGE_LABELS: THREAT_TRIAGE_LABELS, threatIntelTriage: threatIntelTriage, threatIntelFilter: threatIntelFilter, TRUST_AREAS: TRUST_AREAS, trustCenterModel: trustCenterModel, trustCenterHtml: trustCenterHtml, trustBadgeHtml: trustBadgeHtml, trustEmbedUrl: trustEmbedUrl, trustEmbedSnippet: trustEmbedSnippet, trustSnapshot: trustSnapshot, dashDoNext: dashDoNext, pursuedFrameworks: pursuedFrameworks, pulseSummary: pulseSummary, chairSummary: chairSummary, chairSummaryHtml: chairSummaryHtml, stage2DryRun: stage2DryRun, vendorRenewalState: vendorRenewalState, vendorNotesText: vendorNotesText, validateVendorRenewal: validateVendorRenewal, vendorRenewalNote: vendorRenewalNote, riskWeightedAuditPlan: riskWeightedAuditPlan, ismsHealthScore: ismsHealthScore, securityReviewsMissed: securityReviewsMissed, AUDITOR_QUESTIONS: AUDITOR_QUESTIONS, auditorQuestionBank: auditorQuestionBank, evidenceValidity: evidenceValidity, clauseCadenceGaps: clauseCadenceGaps, srNamePresent: srNamePresent, securityReviewAttendance: securityReviewAttendance, securityReviewAbsences: securityReviewAbsences, topManagementRecord: topManagementRecord, securityReviewInviteText: securityReviewInviteText, securityReviewEscalationLines: securityReviewEscalationLines, securityReviewQuiet: securityReviewQuiet, securityReviewStatus: securityReviewStatus, securityReviewFollowUps: securityReviewFollowUps, securityReviewFollowUpHtml: securityReviewFollowUpHtml, SECURITY_REVIEW_LENGTH: SECURITY_REVIEW_LENGTH,
     addDaysIso: addDaysIso, securityReviewKind: securityReviewKind, parseSecurityReviewItems: parseSecurityReviewItems, securityReviewItemsText: securityReviewItemsText,
     wallTimeToUtc: wallTimeToUtc, securityReviewDue: securityReviewDue, securityReviewMinutesHtml: securityReviewMinutesHtml, SECURITY_REVIEW_KIND_LABEL: SECURITY_REVIEW_KIND_LABEL, securityReviewDayIn: securityReviewDayIn, nextSecurityReviewDate: nextSecurityReviewDate, workingDaysBefore: workingDaysBefore,
     buildSecurityReviewPack: buildSecurityReviewPack, securityReviewFacts: securityReviewFacts, securityReviewAgenda: securityReviewAgenda,
