@@ -1117,7 +1117,7 @@ function showModal(opts) {
     /* bulk equivalents of the per-row actions above — same writes, same
        gating, so a Viewer can't reach them either */
     'editTrainingProfile', 'recordToolboxTalk', 'assignRefresher',
-    'recordIsmDetermination', 'setAiAdditionalControls', 'setupSecurityReview', 'sendNextSecReviewInvite', 'markSecReviewBooked', 'srSuggestOutcome', 'srPasteRecap', 'prepareSecurityReview', 'sendSecurityReview', 'recordSecurityReview', 'srRiskDecision', 'treatSupplierGaps', 'linkIncidentRisk', 'saveSecurityReviewMinutes', 'sendSecurityReviewMinutes', 'srMoveItem', 'srSkipItem', 'srRestoreItems', 'srAddItem', 'srAddDecision', 'srEscalate', 'fileSecYear', 'setMyNotifyPref', 'securityReviewWalkthrough', 'planRiskAudits', 'acceptVendorRenewal', 'sendChairSummary', 'sendPolicyForAck', 'fileWhoDoes', 'assessThreat', 'fileThreatIntel', 'agreeRiskAppetite', 'setStage1Target', 'replanFromToday', 'topMgmtInterview', 'markClauseImplemented', 'backupNow', 'setBackupEnabled', 'setAckChase', 'setPremises', 'applyExclusionSuggestion', 'dismissExclusionSuggestion', 'retireAsset', 'keepAsset', 'restoreAsset', 'handOver', 'registerReviewKeep', 'registerReviewChange', 'registerReviewRetire', 'checkEvidence', 'runMockAudit', 'requestApproval', 'approveRequested', 'addAuditRequest', 'answerAuditRequest', 'closeAuditRequest', 'draftNdbNotice', 'requestReview', 'reviewRequested', 'recordDocReview', 'setDocReviewLevel', 'toggleRiskAcceptSecond', 'requestRiskAcceptance', 'acceptRequestedRisk', 'setActionField', 'applyTicketSync', 'linkTicket', 'matchOwners', 'reviewNoChange', 'discoverVendors', 'addDiscoveredVendor', 'dismissVendorCandidate', 'vendorTierChanged', 'approveAllProposed', 'approveCriticalProposed', 'dismissGroup', 'groupExistingRisks', 'dismissAllProposed', 'confirmAllSuggestions', 'dismissAllSuggestions',
+    'recordIsmDetermination', 'setAiAdditionalControls', 'setupSecurityReview', 'sendNextSecReviewInvite', 'markSecReviewBooked', 'srSuggestOutcome', 'srPasteRecap', 'prepareSecurityReview', 'sendSecurityReview', 'recordSecurityReview', 'srRiskDecision', 'treatSupplierGaps', 'linkIncidentRisk', 'saveSecurityReviewMinutes', 'sendSecurityReviewMinutes', 'srMoveItem', 'srSkipItem', 'srRestoreItems', 'srAddItem', 'srAddDecision', 'srEscalate', 'fileSecYear', 'setMyNotifyPref', 'securityReviewWalkthrough', 'planRiskAudits', 'acceptVendorRenewal', 'sendChairSummary', 'sendPolicyForAck', 'fileWhoDoes', 'assessThreat', 'fileThreatIntel', 'assessThreatBatch', 'agreeRiskAppetite', 'setStage1Target', 'replanFromToday', 'topMgmtInterview', 'markClauseImplemented', 'backupNow', 'setBackupEnabled', 'setAckChase', 'setPremises', 'applyExclusionSuggestion', 'dismissExclusionSuggestion', 'retireAsset', 'keepAsset', 'restoreAsset', 'handOver', 'registerReviewKeep', 'registerReviewChange', 'registerReviewRetire', 'checkEvidence', 'runMockAudit', 'requestApproval', 'approveRequested', 'addAuditRequest', 'answerAuditRequest', 'closeAuditRequest', 'draftNdbNotice', 'requestReview', 'reviewRequested', 'recordDocReview', 'setDocReviewLevel', 'toggleRiskAcceptSecond', 'requestRiskAcceptance', 'acceptRequestedRisk', 'setActionField', 'applyTicketSync', 'linkTicket', 'matchOwners', 'reviewNoChange', 'discoverVendors', 'addDiscoveredVendor', 'dismissVendorCandidate', 'vendorTierChanged', 'approveAllProposed', 'approveCriticalProposed', 'dismissGroup', 'groupExistingRisks', 'dismissAllProposed', 'confirmAllSuggestions', 'dismissAllSuggestions',
     'reset', 'rerunSetup',
     'setReportClassification', 'setDocGuidanceNotes', 'uploadClientLogo', 'clearClientLogo',
     'aiSaveConfig', 'addManualRisk',
@@ -20324,6 +20324,7 @@ function showModal(opts) {
     try { var o = JSON.parse((S.settings && S.settings.threatIntelTriage) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
   }
   var _tiFilter = 'all';
+  var _tiSel = {}; /* advisories ticked for a batch assessment (this visit only; nothing is stored until a person confirms) */
   function renderThreatIntelItems(el, rawItems, industryId, stackTags, updatedAt, isSample) {
     var L = window.CheckpointLib, today = window.CheckpointLib.todayStr();
     var ranked = L.rankThreatIntelItems(rawItems, { industryId: industryId, stackTags: stackTags });
@@ -20349,6 +20350,10 @@ function showModal(opts) {
       }).join('') + '</div>' +
       '<div class="ti-src">' + (isSample ? '<span class="chip st-Intreatment">Sample data, demo mode</span>' : 'Source: CISA Known Exploited Vulnerabilities' + (updatedAt ? ' · updated ' + esc(fmtDateY(String(updatedAt).slice(0, 10))) : '')) +
       (READONLY ? '' : ' <button class="btn ghost sm" data-action="App.fileThreatIntel">File as A.5.7 evidence</button>') + '</div></div>' +
+      (READONLY || !shown.some(function (x) { return !x.assessment; }) ? '' :
+        '<div class="ti-batch src" style="margin:0 0 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">Not relevant to what you run? Tick several advisories, then assess them together with a reason. ' +
+        '<button class="btn ghost sm" data-action="App.threatSelectShown">Tick all shown</button>' +
+        (Object.keys(_tiSel).length ? ' <button class="btn sm" data-action="App.assessThreatBatch">Assess ' + Object.keys(_tiSel).length + ' selected</button> <button class="btn ghost sm" data-action="App.threatSelectClear">Clear</button>' : '') + '</div>') +
       (summary && summary.message ? '<p class="src" style="margin:0 0 10px">' + esc(summary.message) + '</p>' : '');
     var rows = shown.map(function (it) {
       var a = it.assessment;
@@ -20358,8 +20363,9 @@ function showModal(opts) {
         : '<span class="chip ti-st-awaiting">Awaiting assessment</span>';
       var btn = READONLY ? '' : '<button class="btn ' + (a ? 'ghost ' : '') + 'sm" data-action="App.assessThreat" data-id="' + esc(it.cveId) + '">' + (a ? 'Change' : 'Assess') + '</button>';
       var cve = it.url && isSafeUrl(it.url) ? '<a href="' + esc(it.url) + '" target="_blank" rel="noopener" style="color:var(--gold-light)">' + esc(it.cveId) + ' \u2197</a>' : esc(it.cveId);
+      var tick = (!a && !READONLY) ? '<label class="ti-tick" style="display:block;margin-bottom:6px"><input type="checkbox" data-change-action="App.toggleThreatSel" data-id="' + esc(it.cveId) + '"' + (_tiSel[it.cveId] ? ' checked' : '') + ' aria-label="Select ' + esc(it.cveId) + ' for batch assessment"></label>' : '';
       return '<div class="card ti-row ti-' + it.priority + (a ? ' ti-done' : '') + '">' +
-        '<div class="ti-pri"><span class="chip ' + (it.priority === 'Critical' ? 'sev-Critical' : it.priority === 'High' ? 'sev-High' : '') + '">' + esc(it.priority) + '</span></div>' +
+        '<div class="ti-pri">' + tick + '<span class="chip ' + (it.priority === 'Critical' ? 'sev-Critical' : it.priority === 'High' ? 'sev-High' : '') + '">' + esc(it.priority) + '</span></div>' +
         '<div class="ti-main"><b>' + esc(it.vendor) + ' — ' + esc(it.product) + '</b>' +
           (it.relevant ? ' <span class="chip st-Implemented">Relevant to you</span>' : '') + (it.knownRansomwareUse ? ' <span class="chip sev-Critical">Known ransomware use</span>' : '') +
           '<p>' + esc(it.name) + (it.description ? ': ' + esc(it.description) : '') + '</p>' +
@@ -28658,6 +28664,72 @@ function showModal(opts) {
       toast('Risk appetite agreed: <b>' + esc(v.level) + '</b>');
       renderDash(); renderFrameworksAdmin(); if (document.getElementById('v-build') && document.getElementById('v-build').classList.contains('on')) renderBuild();
     },
+    toggleThreatSel: function (id) {
+      if (!id) return;
+      if (_tiSel[id]) delete _tiSel[id]; else _tiSel[id] = true;
+      var el = document.getElementById('tiListWrap');
+      if (el && window._tiItems) renderThreatIntelItems(el, window._tiItems, orgProfileValue('orgIndustry'), currentStackTags(), (window._tiMeta || {}).updatedAt, (window._tiMeta || {}).isSample);
+    },
+    threatSelectShown: function () {
+      var L = window.CheckpointLib, view = L.threatIntelTriage(window._tiItems || [], threatTriage(), L.todayStr());
+      var shown = L.threatIntelFilter(view.items, _tiFilter).filter(function (x) { return !x.assessment; }).slice(0, L.THREAT_BATCH_MAX);
+      _tiSel = {}; shown.forEach(function (x) { _tiSel[x.cveId] = true; });
+      App.toggleThreatSelRefresh();
+    },
+    threatSelectClear: function () { _tiSel = {}; App.toggleThreatSelRefresh(); },
+    toggleThreatSelRefresh: function () {
+      var el = document.getElementById('tiListWrap');
+      if (el && window._tiItems) renderThreatIntelItems(el, window._tiItems, orgProfileValue('orgIndustry'), currentStackTags(), (window._tiMeta || {}).updatedAt, (window._tiMeta || {}).isSample);
+    },
+    /* Several advisories that do not apply, in one decision: the person chooses
+       the outcome and writes the reason, which is kept on each advisory and
+       logged once per advisory. "Affects us" is never offered here. */
+    assessThreatBatch: async function () {
+      var L = window.CheckpointLib, today = L.todayStr();
+      var ids = Object.keys(_tiSel);
+      var items = window._tiItems || [];
+      var chosen = ids.map(function (id) { return items.find(function (x) { return x.cveId === id; }); }).filter(Boolean);
+      if (!chosen.length) { toast('Tick the advisories first'); return; }
+      var v = await showModal({
+        title: 'Assess ' + chosen.length + ' advisories together',
+        message: 'This is for advisories that do not apply to you. Anything that affects you is assessed one at a time, so it gets its own action. Your reason is saved on each advisory and each decision is logged.',
+        table: { caption: 'Advisories in this batch', header: ['Advisory', 'Product', 'Fix-by'], rows: chosen.map(function (x) { return [x.cveId, x.vendor + ' — ' + x.product, x.dueDate || '']; }), wrap: true },
+        fields: [
+          { id: 'outcome', label: 'Outcome for all of them', type: 'select', value: 'na', options: [{ value: 'na', label: 'No: we do not run these' }, { value: 'patched', label: 'We run them, and they are already patched or mitigated' }] },
+          { id: 'reason', label: 'What did you check? (kept on each advisory)', type: 'textarea', value: '', placeholder: 'e.g. Checked the asset register and the Microsoft 365 admin centre: we have no Mitel or Acronis products' },
+          { id: 'confirm', label: 'I checked each advisory above against what we run', type: 'checkbox', value: false }
+        ],
+        confirmText: 'Record for ' + chosen.length,
+        validate: function (x) {
+          if (!x.confirm) return 'Tick the box to confirm you checked each one.';
+          var plan = L.threatBatchPlan(items, ids, x.outcome, x.reason, threatTriage(), myDisplayName(), today);
+          return plan.ok ? null : plan.error;
+        }
+      });
+      if (!v) return;
+      var plan = L.threatBatchPlan(items, ids, v.outcome, v.reason, threatTriage(), myDisplayName() || 'Unknown', today);
+      if (!plan.ok) { toast(esc(plan.error)); return; }
+      busy(true);
+      try {
+        var all = threatTriage();
+        Object.keys(plan.records).forEach(function (id) { all[id] = plan.records[id]; });
+        var keys = Object.keys(all);
+        if (keys.length > 300) keys.sort(function (x, y) { return String(all[x].date).localeCompare(String(all[y].date)); }).slice(0, keys.length - 300).forEach(function (k) { delete all[k]; });
+        var json = JSON.stringify(all);
+        var prevJson = S.settings.threatIntelTriage;
+        /* Not set on S.settings first: the store takes the value from the call, and needs the old one to tell what another window changed. */
+        try { await Store.setSetting('threatIntelTriage', json); }
+        catch (e) { S.settings.threatIntelTriage = prevJson; throw e; }
+        Object.keys(plan.records).forEach(function (id) {
+          audit('Threat advisory assessed', 'Threat intel', id, 'Not assessed', L.THREAT_TRIAGE_LABELS[v.outcome] + ' (batch of ' + ids.length + '): ' + plan.records[id].note.replace(/^Batch of \d+: /, ''));
+        });
+        _tiSel = {};
+        toast(ids.length + ' advisories recorded');
+      } catch (e) { warn(e); toastError('Could not save. Nothing was recorded.'); }
+      busy(false);
+      App.toggleThreatSelRefresh();
+      renderNavCounts();
+    },
     filterThreat: function (key) {
       _tiFilter = (key === _tiFilter && key !== 'all') ? 'all' : (key || 'all');
       var el = document.getElementById('tiListWrap');
@@ -28750,7 +28822,7 @@ function showModal(opts) {
         var keys = Object.keys(all);
         if (keys.length > 300) keys.sort(function (x, y) { return String(all[x].date).localeCompare(String(all[y].date)); }).slice(0, keys.length - 300).forEach(function (k) { delete all[k]; });
         var json = JSON.stringify(all);
-        S.settings.threatIntelTriage = json;
+        /* Not set on S.settings first: the store takes the value from the call, and needs the old one to tell what another window changed (1.308.2). */
         await Store.setSetting('threatIntelTriage', json);
         audit('Threat advisory assessed', 'Threat intel', cveId, prev ? window.CheckpointLib.THREAT_TRIAGE_LABELS[prev.status] || '' : 'Not assessed', window.CheckpointLib.THREAT_TRIAGE_LABELS[v.status] + (rec.note ? ': ' + rec.note : ''));
         toast(cveId + ': ' + esc(window.CheckpointLib.THREAT_TRIAGE_LABELS[v.status]) + (rec.actionId && v.status === 'affected' ? ', action <b>' + esc(rec.actionId) + '</b>' : ''));
