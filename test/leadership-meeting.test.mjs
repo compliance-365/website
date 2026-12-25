@@ -30,8 +30,16 @@ describe('yearly topics', () => {
     assert.match(changed[0].reason, /The interested parties register changed on 20 Feb 2026, last reviewed 14 Oct 2025/);
     assert.deepEqual(changed[0].facts, ['5 interested parties']);
   });
-  test('a management review recorded on its own covers every topic', () => {
-    assert.deepEqual(L.securityReviewPeriodic([], [{ id: 'MR-001', date: '2026-06-01' }], '2026-10-09', 12), []);
+  test('a management review covers only the topics it recorded (1.309.14)', () => {
+    const inputs = {}; for (const x of L.MR_INPUT_SECTIONS) inputs[x.key] = 'recorded';
+    const concl = { suitable: { answer: 'yes' }, adequate: { answer: 'yes' }, effective: { answer: 'yes' } };
+    const full = { id: 'MR-001', date: '2026-06-01', inputs: JSON.stringify(inputs), record: JSON.stringify({ v: 2, conclusion: concl, resources: 'enough' }) };
+    assert.deepEqual(L.securityReviewPeriodic([], [full], '2026-10-09', 12), [], 'a complete review covers every topic');
+    const bare = { id: 'MR-002', date: '2026-06-01' };
+    assert.ok(L.securityReviewPeriodic([], [bare], '2026-10-09', 12).every((x) => x.never), 'a bare date covers nothing');
+    const cov = L.securityReviewCoverage([], [bare], '2026-10-09', 12);
+    assert.equal(cov.complete, false); assert.equal(cov.conclusion.ok, false);
+    assert.ok(cov.rows.every((r) => !r.ok));
   });
   test('on the agenda with their own time; never-covered topics wait for the management review meeting', () => {
     const never = L.securityReviewPeriodic([], [], '2026-10-09', 12);
@@ -80,9 +88,10 @@ describe('Clause 9.3.2 coverage', () => {
     assert.equal(c.complete, true);
   });
   test('the scheduled function decides the same way', () => {
-    for (const k of ['securityReviewCovered', 'securityReviewLastCovered', 'securityReviewPeriodic', 'securityReviewCoverage']) assert.equal(String(Az[k]), String(L[k]), k);
+    for (const k of ['securityReviewCovered', 'securityReviewLastCovered', 'securityReviewPeriodic', 'securityReviewCoverage', 'parseReviewRecord', 'parseReviewInputs', 'mrConclusionLabel', 'mrReviewState', 'mrReviewCovered']) assert.equal(String(Az[k]), String(L[k]), k);
     assert.deepEqual(Az.SECURITY_REVIEW_PERIODIC, L.SECURITY_REVIEW_PERIODIC);
     assert.deepEqual(Az.SECURITY_REVIEW_COVERAGE, L.SECURITY_REVIEW_COVERAGE);
+    assert.deepEqual(Az.MR_COVER_KEYS, L.MR_COVER_KEYS);
   });
 });
 
@@ -125,15 +134,16 @@ describe('in the browser', { skip: skipReason || false }, () => {
     await page.evaluate(() => window.App.go('reviews'));
     await page.waitForSelector('#secReviewCard .sr-card');
     const first = await page.evaluate(() => {
-      const card = document.getElementById('secReviewCard'), btn = document.querySelector('#v-reviews [data-action="App.recordManagementReview"]');
-      return !!(card.compareDocumentPosition(btn) & Node.DOCUMENT_POSITION_FOLLOWING);
+      const status = document.getElementById('mrStatusCard'), card = document.getElementById('secReviewCard');
+      return !!(status.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING);
     });
-    assert.ok(first, 'the meeting comes before the separate-review button');
+    assert.ok(first, 'one sentence on where the review stands comes first, the meeting after it');
     const card = await page.locator('#secReviewCard').innerText();
     assert.match(card, /Leadership security meeting/i);
-    assert.match(card, /Clause 9\.3 coverage, last 12 months/i);
-    assert.equal(await page.locator('#secReviewCard .sr-cov-cell').count(), 8, 'a to g and the conclusion');
-    assert.equal((await page.locator('#v-reviews [data-action="App.recordManagementReview"]').textContent()).trim(), 'Record a management review');
+    await page.locator('#v-reviews details.mr-more >> nth=0').evaluate((d) => { d.open = true; });
+    assert.match(await page.locator('#mrCoverage').innerText(), /Clause 9\.3 coverage, last 12 months/i);
+    assert.equal(await page.locator('#mrCoverage .sr-cov-cell').count(), 8, 'a to g and the conclusion');
+    assert.equal((await page.locator('#v-reviews [data-action="App.recordManagementReview"]').textContent()).trim(), 'Hold a review');
 
     await page.click('#secReviewCard button[data-action="App.openSecurityReview"]');
     if (await page.locator('#drawer button[data-action="App.prepareSecurityReview"]').count()) await page.click('#drawer button[data-action="App.prepareSecurityReview"]');
@@ -166,6 +176,7 @@ describe('in the browser', { skip: skipReason || false }, () => {
     assert.match(await page.locator('#drawer').innerText(), /Accepted by [^\n]*: Cost of treatment outweighs the exposure/);
     assert.equal(await page.locator('#drawer [data-action="App.srRiskDecision"][data-id*="|' + rid + '|"]').count(), 0, 'decided once');
 
+    await page.fill('#srHeldOn', await page.evaluate(() => window.CheckpointLib.todayStr()));
     await page.click('#drawer button[data-action="App.saveSecurityReviewMinutes"]');
     await page.waitForTimeout(600);
     const held = await page.locator('#drawer').innerText();

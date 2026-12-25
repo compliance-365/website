@@ -24,6 +24,20 @@ window.CHECKPOINT_CHANGELOG = [
     ]
   },
   {
+    version: '1.309.17',
+    date: '2026-12-25',
+    entries: [
+      'Management review: a review now counts only for what it recorded. Before, saving any review, even one with just a date, ticked every part of Clause 9.3 green. Now each input and the conclusion are ticked only if that review recorded them. A review with no conclusion shows as Incomplete, says what is missing, and has a button to hold a new review that follows it. Reviews already recorded are not changed in any way.',
+      'Management review: the review is saved first and its actions after. If a save fails part-way, nothing is left pointing nowhere, and \u201cAdd them now\u201d finishes the job without making a second copy of an action.',
+      'Management review held at the leadership meeting: if the review record does not save, you are told so plainly, and you can record it again from the meeting. Before, it said the minutes were saved and said nothing more.',
+      'Dates: a review cannot be dated in the future. A review entered long after the meeting is allowed, but the record shows the date it was entered. Older reviews have no entered date, so nothing is shown for them.',
+      'Management review page, simpler: one sentence says where the review stands (last held, complete, incomplete or waiting for sign-off, and when the next is due, using the interval you set) with one button, Hold a review. Then one list of reviews with a status for each. The leadership security meeting, the Clause 9.3 coverage and the reports are all still there, lower down.',
+      'Management review, more done for you: the form now opens with a draft summary of what changed since the last review (and says so when a figure is not held), a draft agenda you can copy, and last review\u2019s open actions carried forward. Step 3 suggests decisions and actions from your records (overdue actions, risks above appetite, objectives at risk, open findings and serious incidents), each with a suggested owner and date. Nothing is added until you accept it, and you still hold the review, choose the conclusion and sign off. The conclusion is never filled in for you.',
+      'Wording: ISO 42001 and ISO 27701 clients see AIMS and PIMS instead of ISMS on the review form and minutes. Documents say the review is held at the interval you have set, not \u201cquarterly\u201d. Performance now includes objectives, and feedback from interested parties no longer repeats the incident and audit counts.',
+      'Management review, tidier: counts read \u201c8 actions\u201d and \u201c1 action\u201d, text boxes grow to show everything written in them, the top five suggestions show first with the rest under \u201cShow more\u201d, only one button stands out on each step, and the reviews list becomes cards on a phone. An older review that has no per-heading record now says \u201cThis review doesn\u2019t show what was covered under each heading.\u201d',
+    ]
+  },
+  {
     version: '1.309.16',
     date: '2026-12-25',
     entries: [

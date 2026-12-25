@@ -147,6 +147,7 @@ describe('in the browser', { skip: skipReason || false }, () => {
     await page.goto(baseUrl + '/checkpoint/index.html?demo=1', { waitUntil: 'networkidle' });
     await page.evaluate(() => window.App.go('reviews'));
     await page.waitForSelector('#secReviewCard .sr-card');
+    await page.evaluate(() => document.querySelectorAll('#secReviewCard details').forEach((d) => { d.open = true; }));
     const card = await page.locator('#secReviewCard').innerText();
     assert.match(card, /Meeting 3/);
     assert.match(card, /Posture score/i, 'the trend shows');
@@ -166,6 +167,7 @@ describe('in the browser', { skip: skipReason || false }, () => {
     await page.fill('#drawer #srNote-posture', 'Score up after MFA rollout.');
     await page.click('#drawer .sr-m[data-key="actions"] .sr-m-head');
     await page.fill('#drawer #srNote-actions', 'Decision: Enforce MFA for contractors - Sam Okafor - 2026-11-30');
+    await page.evaluate(() => { const t = window.CheckpointLib.todayStr(), el = document.getElementById('srHeldOn'); if (el) el.value = t; if (window._srDraft) window._srDraft.srHeldOn = t; });
     await page.click('#drawer button[data-action="App.saveSecurityReviewMinutes"]');
     await page.waitForTimeout(500);
     const drawer = await page.locator('#drawer').innerText();

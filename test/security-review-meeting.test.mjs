@@ -176,12 +176,14 @@ describe('in the browser', { skip: skipReason || false }, () => {
     assert.match(preview, /Supplier clauses still the top risk/);
     assert.match(preview, /New 1[\s\S]*Send the security schedule to the remaining suppliers[\s\S]*K\. Patel/);
     assert.doesNotMatch(preview, /Decision:/, 'decision lines are actions, not part of the note');
+    await page.evaluate(() => { const t = window.CheckpointLib.todayStr(), el = document.getElementById('srHeldOn'); if (el) el.value = t; if (window._srDraft) window._srDraft.srHeldOn = t; });
     await page.click('#drawer button[data-action="App.saveSecurityReviewMinutes"]');
     await page.waitForTimeout(600);
     const drawer = await page.locator('#drawer').innerText();
     assert.match(drawer, /Outcome: On track; phishing programme slipped/);
     assert.match(drawer, /Supplier clauses still the top risk/);
     assert.match(drawer, /Send the security schedule to the remaining suppliers/);
+    await page.evaluate(() => document.querySelectorAll('#secReviewCard details').forEach((d) => { d.open = true; }));
     assert.match(await page.locator('#secReviewCard').innerText(), /On track; phishing programme slipped · 1 decision/);
     await page.evaluate(() => window.App.closeDrawer());
     await page.evaluate(() => window.App.go('actions'));

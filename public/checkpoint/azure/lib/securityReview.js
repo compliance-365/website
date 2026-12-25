@@ -91,6 +91,58 @@
     if (kind === 'mr') k = k.concat(['context', 'issues', 'audits', 'resources', 'mr']);
     return k;
   }
+  /* Management reviews count only for what they recorded (copied from lib.js). */
+  var MR_CONCLUSIONS = [
+    { key: 'suitable', label: 'Suitable', q: 'Is the ISMS still right for the business, its scope and its risks?' },
+    { key: 'adequate', label: 'Adequate', q: 'Does it have what it needs: people, time, budget, tools and controls?' },
+    { key: 'effective', label: 'Effective', q: 'Is it achieving its objectives and reducing risk?' }
+  ];
+  var MR_ANSWERS = { yes: 'Yes', partly: 'Partly', no: 'No' };
+  function parseReviewRecord(str) {
+    if (str && typeof str === 'object') return str;
+    try { var o = JSON.parse(str || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+  }
+  var MR_INPUT_SECTIONS = [
+    { key: 'priorActions', clause: '9.3.2 a', label: 'Status of actions from previous management reviews' },
+    { key: 'issues', clause: '9.3.2 b', label: 'Changes in external and internal issues relevant to the ISMS' },
+    { key: 'interestedParties', clause: '9.3.2 c', label: 'Changes in needs and expectations of interested parties' },
+    { key: 'performance', clause: '9.3.2 d', label: 'Security performance: nonconformities & corrective actions, monitoring & measurement, audit results, fulfilment of objectives' },
+    { key: 'feedback', clause: '9.3.2 e', label: 'Feedback from interested parties' },
+    { key: 'riskStatus', clause: '9.3.2 f', label: 'Results of risk assessment and status of the risk treatment plan' },
+    { key: 'improvement', clause: '9.3.2 g', label: 'Opportunities for continual improvement' }
+  ];
+  function parseReviewInputs(str) {
+    if (!str) return {};
+    try {
+      var o = JSON.parse(str);
+      if (o && typeof o === 'object' && !Array.isArray(o)) return o;
+    } catch (e) { /* not JSON — a pre-structured free-text review */ }
+    return { legacy: String(str) };
+  }
+  function mrConclusionLabel(rec) {
+    var c = (rec && rec.conclusion) || {};
+    var ans = MR_CONCLUSIONS.map(function (x) { return c[x.key] && c[x.key].answer; });
+    if (ans.some(function (a) { return !MR_ANSWERS[a]; })) return { state: 'none', text: 'No conclusion recorded' };
+    if (ans.every(function (a) { return a === 'yes'; })) return { state: 'ok', text: 'Suitable, adequate and effective' };
+    return { state: 'concerns', text: MR_CONCLUSIONS.filter(function (x, i) { return ans[i] !== 'yes'; }).map(function (x, i) { return x.label + ': ' + MR_ANSWERS[c[x.key].answer].toLowerCase(); }).join('; ') };
+  }
+  var MR_COVER_KEYS = { priorActions: ['actions'], issues: ['issues', 'scope'], interestedParties: [], feedback: [], performance: ['incidents', 'posture', 'audits', 'objectives'], riskStatus: ['risks'], improvement: ['decisions'] };
+  function mrReviewState(r) {
+    var rec = parseReviewRecord(r && r.record), parsed = parseReviewInputs(r && r.inputs), notes = rec.inputNotes || {};
+    var legacy = !!parsed.legacy;
+    var recorded = function (k) { return !legacy && !!(String(parsed[k] || '').trim() || (notes[k] && notes[k].verdict)); };
+    var missingInputs = MR_INPUT_SECTIONS.filter(function (x) { return !recorded(x.key); });
+    var concluded = mrConclusionLabel(rec).state !== 'none';
+    return { rec: rec, legacy: legacy, recorded: recorded, missingInputs: missingInputs, concluded: concluded };
+  }
+  function mrReviewCovered(r) {
+    var st = mrReviewState(r), out = [];
+    Object.keys(MR_COVER_KEYS).forEach(function (k) { if (st.recorded(k)) out = out.concat(MR_COVER_KEYS[k]); });
+    if (st.recorded('interestedParties') && st.recorded('feedback')) out.push('context');
+    if (String(st.rec.resources || '').trim()) out.push('resources');
+    if (st.concluded) out.push('mr');
+    return out;
+  }
   /* The last date each agenda key was covered: held meetings, plus
      management reviews recorded on their own (which cover everything). */
   function securityReviewLastCovered(meetings, reviews, mrEvery) {
@@ -100,8 +152,11 @@
       securityReviewCovered(r, mrEvery).forEach(function (k) { mark(k, String(r.date).slice(0, 10), r.id); });
     });
     var every = ['actions', 'risks', 'incidents', 'posture', 'decisions', 'scope', 'objectives', 'context', 'issues', 'audits', 'resources', 'mr'];
+    /* A management review counts for the inputs and the conclusion it
+       actually recorded, and nothing else (1.309.14). Before, any review
+       row, even a bare date, ticked all of Clause 9.3. */
     (reviews || []).filter(function (r) { return r && r.date; }).forEach(function (r) {
-      every.forEach(function (k) { mark(k, String(r.date).slice(0, 10), r.id); });
+      mrReviewCovered(r).forEach(function (k) { mark(k, String(r.date).slice(0, 10), r.id); });
     });
     return last;
   }
@@ -546,6 +601,7 @@
 
 module.exports = {
   SUPPLIER_GAP_RULES, supplierQuestionnaireGaps, supplierGapStatus,
+  parseReviewRecord, parseReviewInputs, mrConclusionLabel, mrReviewState, mrReviewCovered, MR_COVER_KEYS,
   srDate, addDaysIso, securityReviewCovered, securityReviewLastCovered, securityReviewPeriodic, securityReviewCoverage, SECURITY_REVIEW_PERIODIC, SECURITY_REVIEW_COVERAGE, securityReviewKind, securityReviewQuiet, securityReviewStatus, securityReviewFollowUps, securityReviewFollowUpHtml, securityReviewDayIn, nextSecurityReviewDate, workingDaysBefore, securityReviewFacts, securityReviewAgenda, securityReviewDue, securityReviewEmailHtml, securityReviewIcs, securityReviewInviteAttached, securityReviewInviteText, srNamePresent, securityReviewAttendance, securityReviewAbsences, securityReviewTrend, chairSummary, chairSummaryHtml, wallTimeToUtc,
   SECURITY_REVIEW_LENGTH, SECURITY_REVIEW_AGENDA, SECURITY_REVIEW_QUARTERLY, SECURITY_REVIEW_KICKOFF, SECURITY_REVIEW_KIND_LABEL, DONE_ACTION
 };
