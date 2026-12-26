@@ -12880,7 +12880,7 @@
     { key: 'review', label: 'Review' }, { key: 'cert', label: 'Certificate' },
     { key: 'questionnaire', label: 'Questionnaire' }, { key: 'contract', label: 'Contract' }, { key: 'dpa', label: 'DPA' }
   ];
-  function supplierAssurance(vendors, today) {
+  function supplierAssurance(vendors, today, providers) {
     var plural = function (n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); };
     var items = activeSuppliers(vendors).map(function (v) {
       var rank = SUPPLIER_CRIT_RANK[v.criticality] || 2;
@@ -12903,6 +12903,7 @@
       else c.questionnaire = low ? { state: 'na', note: 'Not needed for a Low supplier' } : { state: 'gap', note: 'Not sent' };
       c.contract = v.contract ? { state: 'ok', note: 'Security terms in contract' } : low ? { state: 'na', note: 'Not needed for a Low supplier' } : { state: 'gap', note: 'No contract with security terms recorded' };
       c.dpa = !vendorHandlesPersonalData(v) ? { state: 'na', note: 'No personal information' } : v.dpa ? { state: 'ok', note: 'Agreement in place' } : { state: 'gap', note: 'Personal information, no agreement' };
+      c = applySupplierBasis(c, v, today, providers);
       var applies = 0, score = 0, gaps = [];
       SUPPLIER_CHECKS.forEach(function (k) {
         var s = c[k.key].state;
@@ -12913,7 +12914,7 @@
       });
       var pct = applies ? Math.round(score / applies * 100) : 100;
       var zone = major ? (pct < 60 ? 'focus' : 'assured') : (pct < 60 ? 'check' : 'fine');
-      return { id: v.id, name: v.name || v.id, criticality: v.criticality || 'Medium', rank: rank, checks: c, pct: pct, zone: zone, gaps: gaps };
+      return { id: v.id, name: v.name || v.id, criticality: v.criticality || 'Medium', rank: rank, checks: c, pct: pct, zone: zone, gaps: gaps, kind: supplierBasis(v.basis).kind };
     });
     var ZORDER = { focus: 0, check: 1, assured: 2, fine: 3 };
     items.sort(function (a, b) { return ZORDER[a.zone] - ZORDER[b.zone] || b.rank - a.rank || a.pct - b.pct || String(a.id).localeCompare(String(b.id)); });
@@ -13232,6 +13233,237 @@
       ok: true, errors: [], lastReviewed: d, nextReviewDue: next, reviewStatus: 'Reviewed', overdue: next < today,
       assessed: { by: by, date: d, evidenceUrl: url, confirmed: true, recordedBy: who || '', recordedDate: today }
     };
+  }
+  /* ===== Supplier assurance (1.312.0), ISO 27001 A.5.19 to A.5.23 =====
+     Three kinds of supplier, and each kind is asked for what it can give:
+       large  a big provider (Microsoft, AWS, GitHub...) that will never fill in a
+              questionnaire. A person reads what the provider publishes, looks at
+              their own settings and signs off. No questionnaire. (A.5.22, A.5.23)
+       data   anyone else who holds the organisation's data or can reach its
+              systems. Needs a questionnaire; its own certificate or report can
+              stand in once a person has read it and confirmed it covers the use.
+       low    holds no data and has no access. A one-line reason is enough.
+     The kind is a SUGGESTION until a person confirms it. A suggestion never
+     writes anything and never changes a score. Only a confirmed kind is stored,
+     in the Vendors "Basis" column (blank on every existing row), and a confirmed
+     kind can only make a supplier look the same or better than before, never worse.
+     The provider list holds public facts that Compliance365 read from the
+     provider's own pages on the date shown. It links to proof and never copies a
+     report. It is never a certificate of anything: a person still decides. */
+  var SUPPLIER_KIND_LABELS = { large: 'Large provider', data: 'Holds your data or reaches your systems', low: 'Low risk' };
+  var SUPPLIER_KINDS = ['large', 'data', 'low'];
+  var SUPPLIER_LOW_MIN_REASON = 10;
+  var PROVIDER_STALE_DAYS = 120;
+  var SUPPLIER_DATA_CATEGORIES_HELD = ['Health information', 'Customer PII', 'Financial / payment data', 'Credentials & secrets', 'Production system access', 'Employee data', 'Company confidential'];
+  /* Only facts a person read on the provider's own public page on `checked`.
+     validTo/period stay blank where the public page does not show them: the
+     certificate itself says. access: public (anyone can open it), signin (a
+     sign-in with a free account), request (ask the provider), customer (customers only). */
+  var SUPPLIER_PROVIDERS = [
+    { id: 'microsoft', name: 'Microsoft', aliases: ['microsoft', 'microsoft 365', 'office 365', 'azure', 'm365'], checked: '2026-12-26', checkedBy: 'Compliance365',
+      services: 'Microsoft 365, Azure, Dynamics 365 and Power Platform',
+      proofs: [
+        { type: 'ISO/IEC 27001:2022', scope: 'Azure, Dynamics 365, Power Platform and select Microsoft 365 cloud services. Check the services you use are in scope.', validTo: '', period: '', access: 'public', url: 'https://learn.microsoft.com/en-us/azure/compliance/offerings/offering-iso-27001', note: 'The certificate itself is on the Microsoft Service Trust Portal.' },
+        { type: 'SOC 2 Type 2', scope: 'Azure, Dynamics 365 and other Microsoft cloud services. Read the report for what is covered.', validTo: '', period: '', access: 'public', url: 'https://learn.microsoft.com/en-us/azure/compliance/offerings/offering-soc-2', note: 'The report itself is on the Microsoft Service Trust Portal (SOC reports).' }
+      ],
+      yourSide: { ids: ['mfa-all', 'mfa-priv', 'legacy', 'admins', 'sharing', 'logging'] },
+      checklist: [] },
+    { id: 'aws', name: 'AWS', aliases: ['aws', 'amazon web services', 'amazon aws'], checked: '2026-12-26', checkedBy: 'Compliance365',
+      services: 'Amazon Web Services',
+      proofs: [
+        { type: 'ISO/IEC 27001:2022', scope: 'Specified AWS services and facilities. The certificate lists the Regions; a separate AWS page lists the services.', validTo: '', period: '', access: 'public', url: 'https://aws.amazon.com/compliance/iso-27001-faqs/', note: 'The certificate is a public PDF linked from that page. Read its dates there.' },
+        { type: 'SOC 2 (Security, Availability, Confidentiality, Privacy)', scope: 'The full report is for AWS customers through AWS Artifact. A public SOC 3 summary is also published.', validTo: '', period: '', access: 'customer', url: 'https://aws.amazon.com/compliance/soc-faqs/', note: 'Open it in AWS Artifact with your own AWS sign-in.' }
+      ],
+      yourSide: { prefix: 'aws-' }, checklist: [] },
+    { id: 'github', name: 'GitHub', aliases: ['github', 'github enterprise', 'github copilot'], checked: '2026-12-26', checkedBy: 'Compliance365',
+      services: 'GitHub.com and GitHub Enterprise Cloud',
+      proofs: [
+        { type: 'SOC 1, SOC 2 Type 2, ISO/IEC 27001:2022 and CSA STAR', scope: 'Listed in GitHub\'s documentation as available in enterprise settings.', validTo: '', period: '', access: 'customer', url: 'https://docs.github.com/en/enterprise-cloud@latest/admin/overview/accessing-compliance-reports-for-your-enterprise', note: 'Enterprise owners open the reports under Compliance in enterprise settings. On other plans you may only see this public page.' }
+      ],
+      yourSide: { prefix: 'gh-' }, checklist: [] },
+    { id: 'google', name: 'Google', aliases: ['google', 'google workspace', 'google cloud', 'gcp'], checked: '2026-12-26', checkedBy: 'Compliance365',
+      services: 'Google Workspace and Google Cloud',
+      proofs: [
+        { type: 'ISO/IEC 27001:2022', scope: 'The services listed on the page, for Google Cloud, Google Workspace and Apigee.', validTo: '', period: '', access: 'request', url: 'https://cloud.google.com/security/compliance/iso-27001', note: 'Ask for the certificate through Google\'s Compliance Reports Manager.' }
+      ],
+      yourSide: { ids: [] }, checklist: ['Who has admin rights, and is two-step sign-in required for everyone?', 'Is sharing outside the organisation limited?', 'Is there a record of what data is kept there?'] },
+    { id: 'xero', name: 'Xero', aliases: ['xero'], checked: '2026-12-26', checkedBy: 'Compliance365',
+      services: 'Xero accounting',
+      proofs: [
+        { type: 'ISO/IEC 27001:2022 and SOC 2', scope: 'Xero\'s accounting system.', validTo: '', period: '', access: 'customer', url: 'https://www.xero.com/au/about/security/', note: 'Xero customers sign in to download them. Without a login, use the request form on that page.' }
+      ],
+      yourSide: { ids: [] }, checklist: ['Who has access, and is anyone listed who has left?', 'Is multi-factor sign-in on for every user?', 'Is access for your accountant or bookkeeper still needed?'] }
+  ];
+
+  function supplierBasis(raw) {
+    var o = raw;
+    if (typeof raw === 'string') { try { o = raw ? JSON.parse(raw) : {}; } catch (e) { o = {}; } }
+    if (!o || typeof o !== 'object' || Array.isArray(o)) o = {};
+    var str = function (x) { return typeof x === 'string' ? x : ''; };
+    return { kind: SUPPLIER_KINDS.indexOf(o.kind) > -1 ? o.kind : '', providerId: str(o.providerId), listChecked: str(o.listChecked),
+      reason: str(o.reason), confirmedBy: str(o.confirmedBy), confirmedDate: str(o.confirmedDate) };
+  }
+  function supplierBasisJson(b) {
+    var e = supplierBasis(b), out = {};
+    if (!e.kind) return '';
+    Object.keys(e).forEach(function (k) { if (e[k] !== '') out[k] = e[k]; });
+    return JSON.stringify(out);
+  }
+  function supplierProviderById(providers, id) {
+    var l = providers || SUPPLIER_PROVIDERS;
+    for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i];
+    return null;
+  }
+  /* The list entry a supplier's name points to, or null. The name has to start
+     with the provider's name or an alias, as whole words, so "Microsoft 365" and
+     "Microsoft Australia Pty Ltd" match and "Smicrosoftware" does not. */
+  function supplierProviderMatch(v, providers) {
+    var n = ' ' + normaliseVendorName(v && v.name) + ' ';
+    if (n.trim() === '') return null;
+    var l = providers || SUPPLIER_PROVIDERS;
+    for (var i = 0; i < l.length; i++) {
+      var names = [l[i].name].concat(l[i].aliases || []);
+      for (var j = 0; j < names.length; j++) {
+        var a = normaliseVendorName(names[j]);
+        if (a && n.indexOf(' ' + a + ' ') === 0) return l[i];
+      }
+    }
+    return null;
+  }
+  /* What the app would suggest for a supplier. Display only. A supplier with no
+     data classification gets no suggestion: the person says what it is. */
+  function supplierKindSuggestion(v, providers) {
+    if (!v || supplierEnded(v)) return null;
+    var p = supplierProviderMatch(v, providers);
+    if (p) return { kind: 'large', providerId: p.id, reason: 'On the large provider list as ' + p.name + '.' };
+    var t = v.tier || {};
+    var cats = v.dataCategories || [];
+    var why = [];
+    if (t.personal) why.push('personal information');
+    if (t.confidential) why.push('confidential information');
+    if (t.prod) why.push('production access');
+    cats.forEach(function (c) { if (SUPPLIER_DATA_CATEGORIES_HELD.indexOf(c) > -1 && why.indexOf(c.toLowerCase()) === -1) why.push(c.toLowerCase()); });
+    if (why.length) return { kind: 'data', providerId: '', reason: 'Recorded as holding or reaching: ' + why.join(', ') + '.' };
+    if (cats.length && cats.every(function (c) { return c === 'Public / non-sensitive only'; })) return { kind: 'low', providerId: '', reason: 'Recorded as public information only.' };
+    return null;
+  }
+  /* Active suppliers nobody has sorted yet, with what the app would suggest. */
+  function supplierSortingList(vendors, providers) {
+    return activeSuppliers(vendors).filter(function (v) { return !supplierBasis(v.basis).kind; }).map(function (v) {
+      return { id: v.id, name: v.name || v.id, criticality: v.criticality || '', suggestion: supplierKindSuggestion(v, providers) };
+    });
+  }
+  /* Checks a person's choice of kind and works out what to save. Only the Basis
+     column changes. For a Low supplier that has never been reviewed, or is overdue,
+     the reason also counts as the review from today; a supplier already reviewed
+     and in date keeps every review field exactly as it is. */
+  function supplierBasisPlan(v, input, who, today, monthsMap, providers) {
+    var errors = [];
+    var kind = String((input && input.kind) || '');
+    if (SUPPLIER_KINDS.indexOf(kind) === -1) errors.push('Choose what kind of supplier this is.');
+    var reason = String((input && input.reason) || '').trim();
+    var pid = String((input && input.providerId) || '');
+    if (kind === 'low') {
+      if (reason.length < SUPPLIER_LOW_MIN_REASON) errors.push('Give a reason of at least ' + SUPPLIER_LOW_MIN_REASON + ' characters, for example "Supplies stationery, holds no data and has no access".');
+      if (reason.length > 200) errors.push('Keep the reason under 200 characters.');
+    }
+    if (kind === 'large' && pid && !supplierProviderById(providers, pid)) errors.push('That provider is not on the list.');
+    if (errors.length) return { ok: false, errors: errors };
+    var entry = kind === 'large' && pid ? supplierProviderById(providers, pid) : null;
+    var basis = { kind: kind, providerId: kind === 'large' ? pid : '', listChecked: entry ? entry.checked : '', reason: kind === 'low' ? reason : '', confirmedBy: who || '', confirmedDate: today };
+    var review = null;
+    if (kind === 'low' && (!v || !v.lastReviewed || (v.nextReviewDue && v.nextReviewDue < today))) {
+      var next = vendorNextReview({ criticality: v && v.criticality, lastReviewed: today, certExpiryDate: v && v.certExpiryDate }, today, monthsMap);
+      review = { lastReviewed: today, nextReviewDue: next, reviewStatus: 'Reviewed' };
+    }
+    return { ok: true, errors: [], basis: basis, review: review };
+  }
+  /* How fresh a list entry is. Never green when it is old. */
+  function providerEntryState(entry, today, maxDays) {
+    if (!entry || !entry.checked) return { state: 'unconfirmed', days: null, note: 'Not checked' };
+    var days = daysBetweenDateStr(entry.checked, today);
+    var limit = maxDays || PROVIDER_STALE_DAYS;
+    if (days > limit) return { state: 'stale', days: days, note: 'Not confirmed since ' + entry.checked + '. Look at the provider\'s page again.' };
+    var expired = (entry.proofs || []).filter(function (p) { return p.validTo && p.validTo < today; })[0];
+    if (expired) return { state: 'stale', days: days, note: expired.type + ' ran out on ' + expired.validTo + '.' };
+    return { state: 'current', days: days, checked: entry.checked, note: 'Checked ' + entry.checked };
+  }
+  /* The supplier has been signed off by a person from the provider page. */
+  function providerSignedOff(v) {
+    var a = supplierAssessed(v && v.assessed);
+    return !!(a.confirmed && a.date && a.date === (v && v.lastReviewed));
+  }
+  /* "Your side" for a provider: the Checkpoint checks that describe how the
+     organisation has set that service up. defs are the check definitions
+     (id, label), resultOf(def) returns pass, review, fail, manual or null.
+     A check Checkpoint could not measure is counted as not measured, never as clear. */
+  function providerYourSide(entry, defs, resultOf) {
+    var ys = (entry && entry.yourSide) || {};
+    var want = (defs || []).filter(function (d) {
+      if (ys.ids && ys.ids.indexOf(d.id) > -1) return true;
+      return !!(ys.prefix && String(d.id).indexOf(ys.prefix) === 0);
+    });
+    var rows = want.map(function (d) {
+      var r = resultOf ? resultOf(d) : null;
+      var state = r === 'pass' ? 'ok' : r === 'fail' ? 'fail' : r === 'review' ? 'warn' : 'unknown';
+      return { id: d.id, label: d.label, state: state };
+    });
+    var measured = rows.filter(function (r) { return r.state !== 'unknown'; });
+    return { rows: rows, measured: measured.length, ok: rows.filter(function (r) { return r.state === 'ok'; }).length,
+      toFix: rows.filter(function (r) { return r.state === 'fail' || r.state === 'warn'; }).length,
+      notMeasured: rows.length - measured.length, checklist: (entry && entry.checklist) || [] };
+  }
+  /* The one sentence at the top of the provider page. The count of settings to
+     fix comes from the rows listed, never typed in. */
+  function providerHeadline(name, entryState, side) {
+    var mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var nice = function (iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? parseInt(m[3], 10) + ' ' + mon[parseInt(m[2], 10) - 1] + ' ' + m[1] : iso; };
+    var first = entryState.state === 'current' ? name + '\'s published assurance was checked on ' + nice(entryState.checked) + '.'
+      : name + '\'s published assurance needs another look.';
+    var second = side.measured === 0 ? ' Checkpoint cannot measure your own settings here.'
+      : side.toFix ? ' ' + side.toFix + ' of your own settings ' + (side.toFix === 1 ? 'needs' : 'need') + ' fixing.'
+      : ' Your own settings that Checkpoint measures are clear.';
+    return first + second;
+  }
+  /* Signing off a large provider: a person read the published assurance and
+     looked at their own settings. Saved through the same "Already assessed?"
+     record, so it counts as the review from today by the supplier's own interval
+     and can never move a last review backwards. Both boxes must be ticked. */
+  function providerSignOffPlan(v, entry, input, who, today, monthsMap) {
+    var errors = [];
+    if (!(input && input.readAssurance === true)) errors.push('Tick the box to confirm you read their published assurance and it covers the services you use.');
+    if (!(input && input.checkedSide === true)) errors.push('Tick the box to confirm you know which settings are yours to look after.');
+    var by, url;
+    if (entry) {
+      by = 'Provider assurance: ' + entry.name + ', ' + (entry.proofs || []).map(function (p) { return p.type; }).join(' and ') + ' (list checked ' + entry.checked + ')';
+      url = ((entry.proofs || [])[0] || {}).url || '';
+    } else {
+      by = String((input && input.by) || '').trim();
+      url = String((input && input.evidenceUrl) || '').trim();
+    }
+    if (errors.length) return { ok: false, errors: errors };
+    var p = supplierAssessedPlan(v, { by: by.slice(0, 200), date: today, evidenceUrl: url, confirmed: true }, who, today, monthsMap);
+    if (!p.ok) return p;
+    p.basis = { kind: 'large', providerId: entry ? entry.id : '', listChecked: entry ? entry.checked : '', reason: '', confirmedBy: who || '', confirmedDate: today };
+    return p;
+  }
+  /* Applies a confirmed kind to one supplier's five checks. It only ever turns a
+     check into "not needed" or "ok"; it never makes one worse. */
+  function applySupplierBasis(c, v, today, providers) {
+    var b = supplierBasis(v && v.basis);
+    if (!b.kind) return c;
+    var na = function (note) { return { state: 'na', note: note }; };
+    if (b.kind === 'low') {
+      ['cert', 'questionnaire', 'contract'].forEach(function (k) { if (c[k].state === 'gap') c[k] = na('Not needed: low risk, reason recorded'); });
+    } else if (b.kind === 'large') {
+      if (c.questionnaire.state === 'gap') c.questionnaire = na('Not needed: a large provider does not answer questionnaires');
+      var entry = supplierProviderById(providers, b.providerId);
+      if (c.cert.state !== 'ok' && providerSignedOff(v) && entry && providerEntryState(entry, today).state === 'current') c.cert = { state: 'ok', note: 'Published assurance read and signed off' };
+    } else if (b.kind === 'data') {
+      var a = supplierAssessed(v.assessed);
+      if (c.questionnaire.state !== 'ok' && a.confirmed && a.evidenceUrl && a.date) c.questionnaire = { state: 'ok', note: 'Their own certificate or report, read and confirmed' };
+    }
+    return c;
   }
   function supplierEnded(v) {
     return !!(v && ((v.exit && v.exit.ended === true) || v.status === 'Retired' || v.status === 'Offboarded'));
@@ -22059,7 +22291,7 @@
     suggestedExclusions: suggestedExclusions, suggestedJustification: suggestedJustification, exclusionConflicts: exclusionConflicts, exclusionsStatement: exclusionsStatement,
     ASSET_RETIRE_REASONS: ASSET_RETIRE_REASONS, ASSET_DISPOSAL_METHODS: ASSET_DISPOSAL_METHODS,
     retirementGaps: retirementGaps, retiredAssets: retiredAssets, parseRetirement: parseRetirement,
-    departedOwners: departedOwners, registerReviewQueue: registerReviewQueue, supplierExit: supplierExit, supplierExitJson: supplierExitJson, supplierAssessed: supplierAssessed, supplierAssessedJson: supplierAssessedJson, supplierAssessedPlan: supplierAssessedPlan, supplierEnded: supplierEnded, activeSuppliers: activeSuppliers, supplierExitOpenItems: supplierExitOpenItems, supplierEndPlan: supplierEndPlan, supplierReopenExit: supplierReopenExit, supplierExitPlanGaps: supplierExitPlanGaps, supplierIsCloud: supplierIsCloud, supplierReviewMonths: supplierReviewMonths, SUPPLIER_ACCESS_OPTIONS: SUPPLIER_ACCESS_OPTIONS, SUPPLIER_END_MIN_REASON: SUPPLIER_END_MIN_REASON, SUPPLIER_DATA_OPTIONS: SUPPLIER_DATA_OPTIONS, recordHistory: recordHistory, evidenceTargets: evidenceTargets, evidenceCheckIssues: evidenceCheckIssues, isSharePointUrl: isSharePointUrl, seededPick: seededPick, mockAudit: mockAudit, riskTreatmentProgress: riskTreatmentProgress, riskHeatPair: riskHeatPair, riskJourney: riskJourney, cellSpread: cellSpread, controlMap: controlMap, certRoad: certRoad, supplierAssurance: supplierAssurance, supplierTimeline: supplierTimeline, SUPPLIER_CHECKS: SUPPLIER_CHECKS, frameworkPortfolio: frameworkPortfolio, evidenceFreshness: evidenceFreshness, FRESH_BANDS: FRESH_BANDS, actionsAtAGlance: actionsAtAGlance, riskTarget: riskTarget, riskRerateProposal: riskRerateProposal, actionOwnerLoad: actionOwnerLoad, riskNeedsReassessment: riskNeedsReassessment, registerTidy: registerTidy, vendorHandlesPersonalData: vendorHandlesPersonalData, vendorCriticalityFromTier: vendorCriticalityFromTier, VENDOR_REVIEW_MONTHS: VENDOR_REVIEW_MONTHS, vendorNextReview: vendorNextReview, normaliseVendorName: normaliseVendorName, vendorCandidates: vendorCandidates, matchOwners: matchOwners, fuzzyOwnerMatch: fuzzyOwnerMatch, BUSINESS_RISKS: BUSINESS_RISKS, BUSINESS_RISK_OF: BUSINESS_RISK_OF, businessRiskKeyFor: businessRiskKeyFor, businessRiskDef: businessRiskDef, isBusinessRisk: isBusinessRisk, riskFindings: riskFindings, groupProposals: groupProposals, groupExistingRisks: groupExistingRisks, registerSizeAfterGrouping: registerSizeAfterGrouping, checkHeadline: checkHeadline, scanFixFirst: scanFixFirst, AI_CHECKS: AI_CHECKS, INCIDENT_CHECKS: INCIDENT_CHECKS, aiSystemInsights: aiSystemInsights, incidentInsights: incidentInsights,
+    departedOwners: departedOwners, registerReviewQueue: registerReviewQueue, supplierExit: supplierExit, supplierExitJson: supplierExitJson, supplierAssessed: supplierAssessed, SUPPLIER_PROVIDERS: SUPPLIER_PROVIDERS, SUPPLIER_KINDS: SUPPLIER_KINDS, SUPPLIER_KIND_LABELS: SUPPLIER_KIND_LABELS, SUPPLIER_LOW_MIN_REASON: SUPPLIER_LOW_MIN_REASON, PROVIDER_STALE_DAYS: PROVIDER_STALE_DAYS, supplierBasis: supplierBasis, supplierBasisJson: supplierBasisJson, supplierProviderById: supplierProviderById, supplierProviderMatch: supplierProviderMatch, supplierKindSuggestion: supplierKindSuggestion, supplierSortingList: supplierSortingList, supplierBasisPlan: supplierBasisPlan, providerEntryState: providerEntryState, providerSignedOff: providerSignedOff, providerYourSide: providerYourSide, providerHeadline: providerHeadline, providerSignOffPlan: providerSignOffPlan, supplierAssessedJson: supplierAssessedJson, supplierAssessedPlan: supplierAssessedPlan, supplierEnded: supplierEnded, activeSuppliers: activeSuppliers, supplierExitOpenItems: supplierExitOpenItems, supplierEndPlan: supplierEndPlan, supplierReopenExit: supplierReopenExit, supplierExitPlanGaps: supplierExitPlanGaps, supplierIsCloud: supplierIsCloud, supplierReviewMonths: supplierReviewMonths, SUPPLIER_ACCESS_OPTIONS: SUPPLIER_ACCESS_OPTIONS, SUPPLIER_END_MIN_REASON: SUPPLIER_END_MIN_REASON, SUPPLIER_DATA_OPTIONS: SUPPLIER_DATA_OPTIONS, recordHistory: recordHistory, evidenceTargets: evidenceTargets, evidenceCheckIssues: evidenceCheckIssues, isSharePointUrl: isSharePointUrl, seededPick: seededPick, mockAudit: mockAudit, riskTreatmentProgress: riskTreatmentProgress, riskHeatPair: riskHeatPair, riskJourney: riskJourney, cellSpread: cellSpread, controlMap: controlMap, certRoad: certRoad, supplierAssurance: supplierAssurance, supplierTimeline: supplierTimeline, SUPPLIER_CHECKS: SUPPLIER_CHECKS, frameworkPortfolio: frameworkPortfolio, evidenceFreshness: evidenceFreshness, FRESH_BANDS: FRESH_BANDS, actionsAtAGlance: actionsAtAGlance, riskTarget: riskTarget, riskRerateProposal: riskRerateProposal, actionOwnerLoad: actionOwnerLoad, riskNeedsReassessment: riskNeedsReassessment, registerTidy: registerTidy, vendorHandlesPersonalData: vendorHandlesPersonalData, vendorCriticalityFromTier: vendorCriticalityFromTier, VENDOR_REVIEW_MONTHS: VENDOR_REVIEW_MONTHS, vendorNextReview: vendorNextReview, normaliseVendorName: normaliseVendorName, vendorCandidates: vendorCandidates, matchOwners: matchOwners, fuzzyOwnerMatch: fuzzyOwnerMatch, BUSINESS_RISKS: BUSINESS_RISKS, BUSINESS_RISK_OF: BUSINESS_RISK_OF, businessRiskKeyFor: businessRiskKeyFor, businessRiskDef: businessRiskDef, isBusinessRisk: isBusinessRisk, riskFindings: riskFindings, groupProposals: groupProposals, groupExistingRisks: groupExistingRisks, registerSizeAfterGrouping: registerSizeAfterGrouping, checkHeadline: checkHeadline, scanFixFirst: scanFixFirst, AI_CHECKS: AI_CHECKS, INCIDENT_CHECKS: INCIDENT_CHECKS, aiSystemInsights: aiSystemInsights, incidentInsights: incidentInsights,
     isRetryableGraphStatus: isRetryableGraphStatus, graphRetryDelayMs: graphRetryDelayMs,
     parseReviewInputs: parseReviewInputs, serializeReviewInputs: serializeReviewInputs,
     isDevBypassActive: isDevBypassActive,
