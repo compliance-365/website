@@ -13881,10 +13881,7 @@
      past this date is flagged. */
   function essentialsReviewDue(rec, months) {
     if (!rec || !rec.on || ESS_RATINGS.indexOf(rec.r) < 1) return '';
-    var d = new Date(String(rec.on).slice(0, 10) + 'T00:00:00Z');
-    if (isNaN(d)) return '';
-    d.setUTCMonth(d.getUTCMonth() + (Number(months) || 12));
-    return d.toISOString().slice(0, 10);
+    return addMonthsIso(rec.on, Number(months) || 12);
   }
   function essentialsStale(model, ratings, today, months) {
     var out = [];
@@ -20244,7 +20241,17 @@
     var m = meta || {};
     var esc = function (s) { return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); };
     var dt = function (d, hm) { return d.replace(/-/g, '') + 'T' + hm.replace(':', '') + '00'; };
-    var fold = function (line) { var out = []; while (line.length > 74) { out.push(line.slice(0, 74)); line = ' ' + line.slice(74); } out.push(line); return out.join('\r\n'); };
+    var octets = function (ch) { var c = ch.codePointAt(0); return c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; };
+    var fold = function (line) {
+      var out = [], cur = '', n = 0;
+      Array.from(line).forEach(function (ch) {
+        var w = octets(ch);
+        if (n + w > 75) { out.push(cur); cur = ' '; n = 1; }
+        cur += ch; n += w;
+      });
+      out.push(cur);
+      return out.join('\r\n');
+    };
     var slots = (plan.slots || []).filter(function (s) { return s.kind !== 'break' && s.kind !== 'prep' && (!who || s.kind !== 'interview' || s.who === who); });
     var ev = [];
     slots.forEach(function (s, i) {

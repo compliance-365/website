@@ -14393,6 +14393,7 @@ function showModal(opts) {
     for (var i = 0; i < send.length; i++) {
       try { await Graph.sendMail(send[i].to, 'Your security tasks \u2014 ' + label, window.CheckpointLib.ownerDigestHtml(send[i].o, label, location.origin + location.pathname)); sent++; } catch (e) { warn(e); }
     }
+    if (send.length && !sent) { if (!quiet) toast('The reminders could not be sent. Nothing was recorded, so Checkpoint will try again.'); return; }
     S.settings.ownerDigestLastSent = today;
     try { await Store.setSetting('ownerDigestLastSent', today); } catch (e) { warn(e); }
     audit('Owner reminders sent', 'Setting', 'ownerDigestLastSent', '', sent + ' owner(s)' + (unmatched.length ? '; not matched: ' + unmatched.join(', ') : ''));
