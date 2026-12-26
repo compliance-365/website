@@ -11784,9 +11784,11 @@
       '  evidence-index.csv      each control and clause with its evidence link (' + withUrl + ' of ' + ev.length + ' have one). The files themselves stay in SharePoint.',
       (d.csvs || []).length ? '  *.csv                   each register as a spreadsheet, the same as Export all.' : '',
       '',
-      'Restoring:',
-      '  Risks, actions, suppliers and assets can be re-imported with Import CSV on each register.',
-      '  For a full restore of every register from checkpoint-backup.json, contact Compliance365 support.',
+      'About restoring:',
+      '  This zip is a copy to keep and read. It is not a restore point, and Checkpoint does not restore from it by itself.',
+      '  A lost record is recovered first from your SharePoint Recycle Bin or its version history.',
+      '  Risks, actions, suppliers and assets can be re-imported with Import CSV on each register (each gets a new ID).',
+      '  To put other records back from checkpoint-backup.json, contact Compliance365 support. We run a restore tool with you; it never deletes anything.',
       '',
       'Record counts: ' + Object.keys(counts).map(function (k) { return k + ' ' + counts[k]; }).join(', ')
     ].filter(function (l, i, a) { return l !== '' || a[i - 1] !== ''; }).join('\r\n');
