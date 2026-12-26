@@ -503,7 +503,7 @@ the site's Documents library. The zip holds every `Checkpoint …` list's
 items and the Settings (keys that look like secrets, such as webhook URLs
 and API keys, are left out) as `checkpoint-backup.json`, an
 `evidence-index.csv` of each control and clause with its evidence link,
-and a README saying how to restore. The evidence files themselves are
+and a README saying what the zip holds and that it is a reference copy, not a restore point. The evidence files themselves are
 already in SharePoint and are not copied. It keeps the newest 13 dated
 backups (`backupKeep` in Settings; `0` keeps everything) and deletes
 older ones from that folder only. `backupEnabled` = `false` turns it off.
