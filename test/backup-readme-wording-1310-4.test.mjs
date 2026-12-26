@@ -14,7 +14,7 @@ test('both README texts say reference copy, not a restore point, and match each 
   assert.equal(block(monitor), block(app));
   assert.match(block(app), /not a restore point/);
   assert.match(block(app), /Recycle Bin or your SharePoint version history|Recycle Bin or its version history/);
-  assert.match(block(app), /restore tool with you; it never deletes anything/);
+  assert.match(block(app), /restore tool with you; it never deletes anything\. It cannot restore SharePoint files, the privacy register and privacy requests, audit requests, policy drafts, the activity log or Microsoft 365 check history/);
 });
 test('nothing still promises a full restore from the zip', () => {
   for (const src of [app, monitor]) assert.doesNotMatch(src, /For a full restore of every register/);
@@ -23,4 +23,6 @@ test('nothing still promises a full restore from the zip', () => {
 test('Settings and the security answer call a backup a reference copy', () => {
   assert.match(read('public/checkpoint/index.html'), /not a restore point: a lost record is recovered from your SharePoint Recycle Bin/);
   assert.match(read('src/data/checkpoint-security-answers.json'), /A backup is a reference copy, not a restore point/);
+  assert.match(read('src/data/checkpoint-security-answers.json'), /put most other register records back.*It cannot restore SharePoint files, the privacy register/);
+  assert.match(read('public/checkpoint/index.html'), /put most other register records back with you using a restore tool \(not SharePoint files, the privacy register/);
 });
