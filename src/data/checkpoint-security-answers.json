@@ -217,7 +217,7 @@
         },
         {
           "q": "Are there backups?",
-          "a": "With the scheduled monitor, a dated backup of every register, the settings and an index of your evidence is saved weekly into your own SharePoint, keeping the newest 13. You can also back up on demand."
+          "a": "With the scheduled monitor, a dated backup of every register, the settings and an index of your evidence is saved weekly into your own SharePoint, keeping the newest 13. You can also back up on demand. A backup is a reference copy, not a restore point. A lost record is recovered from SharePoint's own Recycle Bin and version history, and Compliance365 can put most other register records back with you using a restore tool, which never deletes anything. It cannot restore SharePoint files, the privacy register and privacy requests, audit requests, policy drafts, the activity log or Microsoft 365 check history."
         },
         {
           "q": "What happens when we stop using Checkpoint?",
