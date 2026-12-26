@@ -8523,7 +8523,9 @@ function showModal(opts) {
     var me = [myDisplayName(), myUpn()].filter(Boolean).map(function (x) { return String(x).toLowerCase(); });
     var up = [];
     var nx = secReviewNext();
-    if (nx && nx.date) up.push({ label: 'the leadership security meeting', date: nx.date });
+    /* Only a meeting still to come, and not on the staff page: staff are
+       not asked to the meeting, and a date already passed is not "next". */
+    if (nx && nx.date && nx.date >= today && !RESTRICTED_ACCESS) up.push({ label: 'the leadership security meeting', date: nx.date });
     (S.calendar || []).forEach(function (c) {
       if (c.nextDue && c.nextDue >= today && c.owner && me.indexOf(String(c.owner).toLowerCase()) !== -1 && window.CheckpointLib.calendarItemLive(c)) up.push({ label: c.title, date: String(c.nextDue).slice(0, 10) });
     });

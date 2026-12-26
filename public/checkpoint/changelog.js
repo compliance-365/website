@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.310.4',
+    date: '2026-12-26',
+    entries: [
+      'The "Next for you" line on My tasks no longer tells staff about the leadership security meeting, because staff are not asked to it. A meeting date that has already passed is no longer called "the next thing" for anyone.'
+    ]
+  },
+  {
     version: '1.310.3',
     date: '2026-12-26',
     entries: [
