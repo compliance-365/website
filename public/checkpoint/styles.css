@@ -3312,3 +3312,8 @@ button.cm-tile:hover,button.cm-tile:focus-visible{outline:2px solid var(--gold-l
 .mr-sugg-more{display:flex;flex-direction:column;gap:8px}
 .mr-sugg-more>summary{cursor:pointer;color:var(--paper-dim);font-size:var(--fs-2);padding:2px 0}
 .mr-sugg textarea.mini,#addReviewPanel textarea.mini{overflow:hidden}
+
+/* A plain link with no class of its own (for example a help-file link in a
+   card) was the browser's dark blue on the dark theme. Zero specificity, so
+   any rule that styles a link still wins. */
+:where(a:not([class])){color:var(--gold-light);text-decoration:underline}
