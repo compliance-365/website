@@ -3928,6 +3928,15 @@ window.SpStore = (function () {
     window.CheckpointLib.idFloorsFrom([fields.RefId], idFloors);
     return id;
   }
+  /* Columns added by later releases (Incidents ContainedDate and SupplierRef, Vendors Exit, Training and
+     Attestations UserId). A blank one is left out of a NEW row, so a person who cannot add columns (not a
+     site owner) is not stopped from saving before an owner has opened this version once. A value that is set
+     is always written, and clearing a value that was saved is still written, because an update sends any
+     field that differs from what was last read (changedFields). */
+  function leaveOutBlank(fields, names) {
+    names.forEach(function (n) { if (fields[n] === '' || fields[n] == null) delete fields[n]; });
+    return fields;
+  }
   async function addItem(k, fields) {
     checkTextLimits(k, fields);
     var guarded = !!(fields.RefId && GUARDED_LISTS[k]);
@@ -4744,7 +4753,7 @@ window.SpStore = (function () {
       a.ack = true;
     },
     addVendor: async function (v) {
-      v._sp = await addItem('Vendors', {
+      v._sp = await addItem('Vendors', leaveOutBlank({
         Title: v.name, RefId: v.id, Service: v.service, DataAccessed: v.dataAccessed || '',
         Criticality: v.criticality, ReviewStatus: v.reviewStatus, LastReviewed: v.lastReviewed || '',
         NextReviewDue: v.nextReviewDue || '', Certifications: v.certifications || '', Owner: v.owner,
@@ -4755,7 +4764,7 @@ window.SpStore = (function () {
         CertExpiryDate: v.certExpiryDate || '', Tier: v.tier ? JSON.stringify(v.tier) : '',
         ContractInPlace: !!v.contract, DpaInPlace: !!v.dpa, Apps: csv(v.apps || []), Subservice: v.subservice || '', Csocs: v.csocs || '',
         Exit: window.CheckpointLib.supplierExitJson(v.exit)
-      });
+      }, ['Exit']));
       S.vendors.push(v);
     },
     updateVendor: async function (v) {
@@ -5028,13 +5037,13 @@ window.SpStore = (function () {
       await checkIdFree('Attestations', rows.map(function (a) { return a.id; }));
       for (var i = 0; i < rows.length; i++) {
         var a = rows[i];
-        a._sp = await addItem('Attestations', {
+        a._sp = await addItem('Attestations', leaveOutBlank({
           Title: a.id, RefId: a.id, Campaign: a.campaign, DocName: a.docName,
           DocVersion: a.docVersion || '', DocUrl: a.docUrl || '',
           UserUpn: a.upn, UserName: a.userName || '', UserId: a.userId || '',
           AssignedDate: a.assigned, AcknowledgedDate: a.acknowledged || '',
           Status: a.status || 'Assigned', Note: a.note || ''
-        });
+        }, ['UserId']));
         S.attestations.push(a);
         if (onProgress) onProgress(i + 1, rows.length);
       }
@@ -5048,14 +5057,14 @@ window.SpStore = (function () {
       await checkIdFree('Training', rows.map(function (t) { return t.id; }));
       for (var i = 0; i < rows.length; i++) {
         var t = rows[i];
-        t._sp = await addItem('Training', {
+        t._sp = await addItem('Training', leaveOutBlank({
           Title: t.id, RefId: t.id, Campaign: t.campaign,
           CourseId: t.courseId, CourseTitle: t.courseTitle, CourseVersion: t.courseVersion,
           UserUpn: t.upn, UserName: t.userName || '', UserId: t.userId || '',
           AssignedDate: t.assigned, DueDate: t.due || '', CompletedDate: t.completed || '',
           Status: t.status || 'Assigned', Score: t.score || '', Attempts: t.attempts || 0,
           Source: t.source || 'campaign', Note: t.note || ''
-        });
+        }, ['UserId']));
         S.training.push(t);
         if (onProgress) onProgress(i + 1, rows.length);
       }
@@ -5079,7 +5088,7 @@ window.SpStore = (function () {
       await patchItem('Audits', a._sp, { CompletedDate: a.completed || '', Status: a.status, Summary: a.summary || '', FindingRefs: csv(a.findingRefs), Results: JSON.stringify(a.results || {}) });
     },
     addIncident: async function (n) {
-      n._sp = await addItem('Incidents', incidentFields(n));
+      n._sp = await addItem('Incidents', leaveOutBlank(incidentFields(n), ['ContainedDate', 'SupplierRef']));
       S.incidents.push(n);
     },
     updateIncident: async function (n) {
