@@ -120,7 +120,11 @@ async function wireWindow(page, T, name, realScan) {
   page.on('pageerror', (e) => page._errors.push({ window: name, message: String(e && e.message || e), stack: String(e && e.stack || '').split('\n').slice(0, 4).join(' | ') }));
   page.on('dialog', (d) => d.accept().catch(() => {}));
   page.on('popup', (p) => p.close().catch(() => {}));
-  await page.exposeFunction('__fakeSp', (method, url, body) => {
+  /* ROBOT_SLOW=1: every SharePoint call waits a random 0 to 120 ms before it is answered, so replies arrive late and out of
+     order, as on a busy network. Found needed on 26 Dec 2026: a slow look-up for an earlier pick overwrote a later one. */
+  const slow = !!process.env.ROBOT_SLOW;
+  await page.exposeFunction('__fakeSp', async (method, url, body) => {
+    if (slow) await new Promise((r) => setTimeout(r, Math.random() * 120));
     try { return { ok: T.route(method, url, body) }; } catch (e) { return { err: e && e.status ? e.status : String(e) }; }
   });
   // Error reports the app would email to Compliance365.
