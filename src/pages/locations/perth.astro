@@ -3,11 +3,12 @@ import Base from '../../layouts/BaseLayout.astro';
 import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
 import CinematicBackground from '../../components/CinematicBackground.astro';
+import CityIso27001 from '../../components/CityIso27001.astro';
 
 const base = import.meta.env.BASE_URL || '/';
 const ctaUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled';
 
-const pageTitle = 'ISO 27001 Consultant Perth & WA: Get Certified | Compliance365';
+const pageTitle = 'ISO 27001 Certification Consultants Perth & WA | Compliance365';
 const pageDesc = 'ISO 27001 certification consulting for Perth and WA businesses in mining, defence and government, plus Essential Eight and DISP/IRAP. Fixed price.';
 
 const serviceLd = {
@@ -66,7 +67,7 @@ const faqLd = {
       name: 'What do WA mining and resources companies need for cyber compliance?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'WA mining and resources companies face a specific risk profile: operational technology (OT) and industrial control systems (ICS) are increasingly converged with corporate IT networks, creating pathways for ransomware and nation-state attackers to reach mine operations directly. Essential Eight is highly relevant here — its controls around application control, patching, and privileged access management directly address OT/IT convergence risk. ISO 27001 is increasingly required by enterprise mining customers and joint venture partners as a procurement gate. Companies supplying technology or professional services to BHP, Rio Tinto, Fortescue, or Woodside routinely face ISO 27001 requirements in contracts.'
+        text: 'WA mining and resources companies face a specific risk profile: operational technology (OT) and industrial control systems (ICS) are increasingly converged with corporate IT networks, creating pathways for ransomware and nation-state attackers to reach mine operations directly. Essential Eight is highly relevant here — its controls around application control, patching, and privileged access management help on the corporate IT side of that boundary. ASD designed it for internet-connected IT networks, so OT needs its own controls. Large operators often ask technology and services suppliers to show how they manage security, and ISO 27001 is a recognised way to answer. Check what your contract names.'
       }
     },
     {
@@ -74,7 +75,7 @@ const faqLd = {
       name: 'What does the WA Government require from ICT suppliers?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'WA Government ICT suppliers are increasingly required to demonstrate ISO 27001 certification or documented Essential Eight maturity as part of tender evaluation under the WA Digital Ready for Business framework and agency procurement policies. State government agencies, including those in health, education, and transport, are tightening supplier security requirements in response to recent public sector cyber incidents. Holding ISO 27001 positions WA ICT suppliers to pass security qualification gates in state procurement panels without lengthy security questionnaires.'
+        text: 'It depends on the agency and the contract. The WA Government Cyber Security Policy sets requirements for agencies, and agencies can pass them on to suppliers. ISO 27001 certification or an evidenced Essential Eight maturity level gives you a ready answer to the security questions in a tender. Check what each tender names.'
       }
     }
   ]
@@ -98,15 +99,15 @@ const faqLd = {
     <div class="svc-hero-inner">
       <div class="svc-hero-copy">
       <p class="eyebrow">Perth · Western Australia · Australia-Wide</p>
-      <h1 style="max-width:860px;">ISO 27001 & compliance consulting for Perth businesses.</h1>
+      <h1 style="max-width:860px;">ISO 27001 certification consulting in Perth, plus Essential Eight and DISP.</h1>
       <p class="section-lead" style="max-width:720px;">
         We deliver ISO 27001, Essential Eight, DISP/IRAP, and ISO 42001 for Perth's mining, defence, government, and technology businesses — fixed-price, audit-ready in 10–14 weeks, inside your existing Microsoft 365 environment. Remote-first delivery with Perth on-site capability.
       </p>
       <ul class="trust-signals">
         <li>Remote & on-site delivery</li>
-        <li>10–14 weeks to certificate</li>
+        <li>Typically audit-ready in 10–14 weeks</li>
         <li>Fixed-price</li>
-        <li>Mining & defence specialists</li>
+        <li>Internal audit before certification</li>
       </ul>
       <div class="hero-ctas" style="margin-top:2rem;">
         <a href={ctaUrl} class="btn-hdk-primary">Book a free scoping call</a>
@@ -121,6 +122,10 @@ const faqLd = {
     </div>
   </section>
 
+  <CityIso27001 city="Perth">
+    In Perth the request often comes from a mining or resources operator, a WA Government agency or a Defence prime. If your work touches a site's operational systems, decide early whether those are in scope, because that changes the size of the job more than headcount does.
+  </CityIso27001>
+
   <!-- PERTH CONTEXT -->
   <section class="section" style="background:#FAF7F1;">
     <div class="container">
@@ -132,19 +137,19 @@ const faqLd = {
       <div class="grid-2" style="max-width:960px;margin:3rem auto 0;">
         <div class="card spot">
           <h3>Mining & resources sector</h3>
-          <p class="muted small">WA's resources sector is a major target for ransomware and nation-state attackers because operational technology (OT) — mine control systems, SCADA, and industrial automation — is increasingly converged with corporate IT networks. A ransomware event that crosses from IT into OT can halt production at scale. Essential Eight is highly relevant: its controls around application control, patching, and privileged access management address the OT/IT convergence risk directly. ISO 27001 is increasingly required by enterprise mining primes (BHP, Rio Tinto, Fortescue, Woodside) from technology and professional services suppliers in contracts and panel arrangements.</p>
+          <p class="muted small">WA's resources sector is a major target for ransomware and nation-state attackers because operational technology (OT) — mine control systems, SCADA, and industrial automation — is increasingly converged with corporate IT networks. A ransomware event that crosses from IT into OT can halt production at scale. Essential Eight helps on the corporate IT side of that boundary, through application control, patching and privileged access. ASD designed it for internet-connected IT networks, so OT needs its own controls. Large operators often ask suppliers to show how they manage security, and ISO 27001 is a recognised way to answer.</p>
         </div>
         <div class="card spot">
           <h3>WA Government procurement</h3>
-          <p class="muted small">WA Government ICT suppliers face growing security requirements under the WA Digital Ready for Business framework and agency procurement policies. State government agencies in health, education, and infrastructure are tightening supplier security gates following public sector cyber incidents across Australia. Holding ISO 27001 certification or demonstrated Essential Eight maturity positions WA suppliers to clear security qualification criteria in state procurement panels without lengthy, bespoke security questionnaires for each tender. CCIWA members supplying to government and WA exporters facing enterprise procurement gates encounter these requirements directly.</p>
+          <p class="muted small">The WA Government Cyber Security Policy sets requirements for agencies, and agencies can pass them on to suppliers through contracts. ISO 27001 certification or an evidenced Essential Eight maturity level gives you a ready answer to the security questions in a tender, instead of starting again each time.</p>
         </div>
         <div class="card spot">
           <h3>Defence & shipbuilding</h3>
-          <p class="muted small">WA hosts significant defence industry, anchored by Austal's shipbuilding operations at Henderson. Austal's contracts with the Royal Australian Navy, the US Navy, and partners including Lockheed Martin, HII, and CASC create compliance obligations across the supply chain. Defence Industry Security Program (DISP) membership is required for companies working on classified defence contracts. ISM alignment and Essential Eight ML2 are the standard technical baseline. Perth companies in the defence supply chain — maritime, electronics, and professional services — face these requirements whether they are primes or sub-contractors.</p>
+          <p class="muted small">WA hosts significant defence industry, anchored by Austal's shipbuilding operations at Henderson. Defence Industry Security Program (DISP) membership is required for companies working on classified Defence contracts, and Defence requires Essential Eight ML2 of every member. Perth companies in the defence supply chain — maritime, electronics, and professional services — face these requirements whether they are primes or sub-contractors.</p>
         </div>
         <div class="card spot">
           <h3>University research & biotech</h3>
-          <p class="muted small">Curtin University, UWA, and their affiliated research institutes handle sensitive research data, international collaborations, and government-funded research subject to the Australian Government's Research Security framework. Biotech companies commercialising research — particularly those with US NIH grants or international pharma partnerships — face ISO 27001 requirements from enterprise partners and grant conditions. The WA biotech sector is growing and ISO 27001 is becoming a standard requirement in enterprise licensing and partnership agreements for WA-headquartered life sciences businesses.</p>
+          <p class="muted small">Curtin University, UWA, and their affiliated research institutes handle sensitive research data, international collaborations, and government-funded research that can attract extra security conditions. Biotech companies commercialising research — particularly those with US NIH grants or international pharma partnerships — can be asked by partners or funders to show how research data is protected. ISO 27001 is one recognised way to do that.</p>
         </div>
       </div>
     </div>
@@ -157,12 +162,12 @@ const faqLd = {
       <div class="grid-3" style="margin-top:3rem;">
         <div class="card feature spot">
           <h3><a href={`${base}services/iso27001/`} style="color:inherit;text-decoration:none;">ISO 27001 Certification</a></h3>
-          <p class="muted small">Full ISMS build and Stage 1/Stage 2 audit support. 10–14 weeks for most Perth mid-market organisations. Evidence in SharePoint, controls via Entra/Intune/Defender. Required by mining primes, WA Government procurement panels, and enterprise partners across sectors. No ongoing third-party platform licence.</p>
+          <p class="muted small">Full ISMS build and Stage 1/Stage 2 audit support. 10–14 weeks for most Perth mid-market organisations. Evidence in SharePoint, controls via Entra/Intune/Defender. Useful when an operator, agency or enterprise customer asks for independent proof. No ongoing third-party platform licence.</p>
           <a href={`${base}services/iso27001/`} style="color:var(--accent-ink);font-weight:700;font-size:.875rem;">Learn more →</a>
         </div>
         <div class="card feature spot">
           <h3><a href={`${base}services/essential-eight/`} style="color:inherit;text-decoration:none;">Essential Eight</a></h3>
-          <p class="muted small">ASD Essential Eight maturity uplift to ML1, ML2, or ML3. Directly addresses OT/IT convergence risk for mining and industrial companies. Required for WA Government ICT suppliers and defence contractors. Delivered using Intune, Defender, and Entra — tools already included in most Microsoft 365 licences.</p>
+          <p class="muted small">ASD Essential Eight maturity uplift to ML1, ML2, or ML3. Defence requires ML2 of DISP members, and WA Government customers may ask about your level. Delivered using Intune, Defender, and Entra — tools many Microsoft 365 licences already include.</p>
           <a href={`${base}services/essential-eight/`} style="color:var(--accent-ink);font-weight:700;font-size:.875rem;">Learn more →</a>
         </div>
         <div class="card feature spot">
@@ -172,17 +177,17 @@ const faqLd = {
         </div>
         <div class="card feature spot">
           <h3><a href={`${base}services/iso42001/`} style="color:inherit;text-decoration:none;">ISO 42001 AI Governance</a></h3>
-          <p class="muted small">AI Management System for Perth businesses deploying AI in mining operations, predictive maintenance, or resource exploration. Enterprise mining customers and WA Government are beginning to require AI governance frameworks from technology suppliers. ISO 42001 is the internationally recognised standard.</p>
+          <p class="muted small">AI Management System for Perth businesses deploying AI in mining operations, predictive maintenance, or resource exploration. Customers are starting to ask suppliers how they govern AI. ISO 42001 is the internationally recognised standard.</p>
           <a href={`${base}services/iso42001/`} style="color:var(--accent-ink);font-weight:700;font-size:.875rem;">Learn more →</a>
         </div>
         <div class="card feature spot">
           <h3><a href={`${base}services/iso27701/`} style="color:inherit;text-decoration:none;">ISO 27701 Privacy</a></h3>
-          <p class="muted small">Privacy Information Management System aligned to the Privacy Act 1988 and Australian Privacy Principles. Relevant for Perth biotech, health, and professional services businesses handling personal information at scale. Delivered as an extension to ISO 27001 — same control set, minimal additional effort.</p>
+          <p class="muted small">Privacy Information Management System aligned to the Privacy Act 1988 and Australian Privacy Principles. Relevant for Perth biotech, health, and professional services businesses handling personal information at scale. Delivered as an extension to ISO 27001 — it builds on the same management system.</p>
           <a href={`${base}services/iso27701/`} style="color:var(--accent-ink);font-weight:700;font-size:.875rem;">Learn more →</a>
         </div>
         <div class="card feature spot">
           <h3><a href={`${base}services/nist-csf/`} style="color:inherit;text-decoration:none;">NIST CSF 2.0</a></h3>
-          <p class="muted small">NIST Cybersecurity Framework for Perth businesses with US customers, US joint venture partners, or US defence contracts. Perth's resources and defence sectors both have significant US exposure — NIST CSF alignment is increasingly expected alongside or instead of ISO 27001 in US-governed contracts and procurement.</p>
+          <p class="muted small">NIST Cybersecurity Framework for Perth businesses with US customers, US joint venture partners, or US defence contracts. Perth's resources and defence sectors both have significant US exposure, so US partners may ask for NIST CSF alongside or instead of ISO 27001.</p>
           <a href={`${base}services/nist-csf/`} style="color:var(--accent-ink);font-weight:700;font-size:.875rem;">Learn more →</a>
         </div>
       </div>
@@ -208,15 +213,15 @@ const faqLd = {
         </div>
         <div class="card spot">
           <h3>What do WA mining companies typically need?</h3>
-          <p class="muted small">Mining and resources companies typically need two things: Essential Eight maturity uplift to address OT/IT convergence risk in mine operations, and ISO 27001 to satisfy procurement requirements from enterprise mining primes and joint venture partners. These are often delivered together — the control overlap is substantial, and a combined engagement is 30–40% cheaper than running them sequentially. Companies supplying to BHP, Rio Tinto, Fortescue, or Woodside should expect ISO 27001 to appear as a requirement in new contract negotiations.</p>
+          <p class="muted small">Usually two things: Essential Eight uplift on the corporate IT that connects to site systems, and ISO 27001 to answer security questions from operators and joint venture partners. These are often delivered together — some controls and evidence are shared, so running them together avoids doing that work twice. Check what each contract names before you start.</p>
         </div>
         <div class="card spot">
           <h3>What does the WA Government require from ICT suppliers?</h3>
-          <p class="muted small">WA Government agencies are increasingly requiring ICT suppliers to hold ISO 27001 certification or demonstrate Essential Eight maturity as a condition of tender qualification under WA procurement policy. The WA Digital Ready for Business framework and agency-level security policies are tightening. Holding ISO 27001 allows WA ICT suppliers to clear the security gate in government tenders without completing bespoke security questionnaires for each agency — a significant commercial efficiency for businesses supplying multiple WA Government customers.</p>
+          <p class="muted small">It depends on the agency and the contract. The WA Government Cyber Security Policy sets requirements for agencies, and agencies can pass them on to suppliers. ISO 27001 certification or an evidenced Essential Eight maturity level gives you a ready answer to the security questions in a tender. Check what each tender names.</p>
         </div>
         <div class="card spot">
           <h3>How much does it cost and how long does it take?</h3>
-          <p class="muted small">Most Perth mid-market organisations (50–200 staff) complete ISO 27001 in 10–14 weeks at $40k–$80k fixed-price. Essential Eight uplift to ML2 typically runs 6–10 weeks depending on current maturity. Combined ISO 27001 + Essential Eight engagements are the most common shape for Perth technology and resources-sector businesses — one engagement, both certifications, 30–40% cheaper than running them separately. A 30-minute scoping call gives you a precise estimate for your environment.</p>
+          <p class="muted small">Most Perth mid-market organisations (50–200 staff) are audit-ready for ISO 27001 in 10–14 weeks, at $35k–$70k fixed-price. The certification body's fee is separate, typically $8k–$25k. Essential Eight uplift to ML2 depends on where you start. Doing the two together means shared evidence is collected once. Only ISO 27001 ends in a certificate. A 30-minute scoping call gives you a precise estimate for your environment.</p>
         </div>
       </div>
     </div>
@@ -234,7 +239,7 @@ const faqLd = {
         <div class="card spot">
           <p style="font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:var(--accent-ink);margin:0 0 6px;">ISO 27001 + Essential 8</p>
           <h3 style="margin:0 0 .5rem;">WA Government agencies</h3>
-          <p class="muted small" style="margin:0;">The WA Government Cyber Security Policy, overseen by the Office of Digital Government, sets expectations for agencies and flows down to their suppliers. ISO 27001 plus evidenced Essential Eight maturity is the combination that survives procurement review.</p>
+          <p class="muted small" style="margin:0;">The WA Government Cyber Security Policy, overseen by the Office of Digital Government, sets expectations for agencies and flows down to their suppliers. ISO 27001 plus evidenced Essential Eight maturity gives you evidence to answer with.</p>
         </div>
         <div class="card spot">
           <p style="font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:var(--accent-ink);margin:0 0 6px;">ISO 27001 + Essential 8 ML2</p>

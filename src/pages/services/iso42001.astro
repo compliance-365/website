@@ -46,7 +46,7 @@ const faqLd = {
       name: 'What is ISO 42001 and why does it matter now?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'ISO 42001 is the international standard for AI Management Systems, published in late 2023. It provides a structured framework for governing AI responsibly — covering AI policy, model inventory, risk and impact assessment, human oversight, and monitoring. It matters now because enterprise procurement teams, cyber insurers, and the EU AI Act are all converging on ISO 42001 as the credible evidence base for AI governance — and in Australia, where the government has chosen voluntary guidance over a mandatory AI Act, that same evidence is exactly what buyers and insurers are asking for anyway. Organisations implementing now have the evidence ready before the December 2027 high-risk tranche and whatever their next tender asks for.'
+        text: 'ISO 42001 is the international standard for AI Management Systems, published in late 2023. It provides a structured framework for governing AI responsibly — covering AI policy, model inventory, risk and impact assessment, human oversight, and monitoring. It matters now because customers are starting to ask suppliers how they govern AI, and the EU AI Act applies to some Australian suppliers. Australia has chosen voluntary guidance over a mandatory AI Act, so here the push usually comes from customers rather than the law. ISO 42001 gives you one recognised way to show how your AI is governed.'
       }
     },
     {
@@ -62,7 +62,7 @@ const faqLd = {
       name: 'How much does ISO 42001 implementation cost?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Our fixed-price ISO 42001 engagements range from $18k for under-50-staff scope to $100k for 500+ staff enterprise scope. Because ISO 42001 builds on the same management system structure as ISO 27001, organisations already certified to ISO 27001 typically see 30–40% lower implementation cost for ISO 42001 due to shared controls and evidence. Certification body fees (if formal certification is pursued) are separate and paid directly to your auditor.'
+        text: 'Our fixed-price ISO 42001 engagements range from $18k for under-50-staff scope to $100k for 500+ staff enterprise scope. Because ISO 42001 builds on the same management system structure as ISO 27001, our price is typically 30–40% lower if you are already certified to ISO 27001, because the policies, risk process and evidence are shared. Certification body fees (if formal certification is pursued) are separate and paid directly to your auditor.'
       }
     },
     {
@@ -70,7 +70,7 @@ const faqLd = {
       name: 'Do we need new tools or a dedicated AI governance platform?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'No. We implement your AI Management System inside your existing Microsoft 365 environment, on Checkpoint — our own console, included in the engagement — SharePoint for model inventory and risk registers, Purview for audit trails, Power Automate for monitoring workflows. Some third-party GRC platforms have started releasing AI governance modules but they are immature and add significant annual licence cost. Building inside M365 keeps evidence where your team already works and avoids ongoing vendor dependency.'
+        text: 'No. We implement your AI Management System inside your existing Microsoft 365 environment, on Checkpoint — our own console, included in the engagement — SharePoint for model inventory and risk registers, Purview for audit trails, Power Automate for monitoring workflows. A separate AI governance platform is optional, not a requirement of the standard. Building inside Microsoft 365 keeps the evidence where your team already works.'
       }
     },
     {
@@ -78,7 +78,7 @@ const faqLd = {
       name: 'Does ISO 42001 cover the EU AI Act?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'ISO 42001 is closely aligned with the principles and requirements of the EU AI Act and provides a strong foundation for compliance. For Australian organisations supplying software, services, or AI-enabled products to EU-domiciled customers, the EU AI Act reaches you regardless of where you are incorporated. Obligations are already applying in stages (AI literacy and prohibitions since February 2025, general-purpose AI rules since August 2025, transparency duties since August 2026); high-risk system obligations, including conformity assessment, were deferred to December 2027. ISO 42001-aligned AIMS is the fastest path to demonstrating readiness for either.'
+        text: 'Partly. ISO 42001 covers much of the same ground as the EU AI Act, such as risk assessment, oversight and record keeping, but certification does not prove you comply with the Act. For Australian organisations supplying software, services, or AI-enabled products to EU-domiciled customers, the EU AI Act reaches you regardless of where you are incorporated. Obligations are already applying in stages (AI literacy and prohibitions since February 2025, general-purpose AI rules since August 2025, transparency duties since August 2026); high-risk system obligations, including conformity assessment, were deferred to December 2027. An AI management system gives you a structured way to prepare for both.'
       }
     },
     {
@@ -94,7 +94,7 @@ const faqLd = {
       name: 'Can ISO 42001 sit alongside ISO 27001 and ISO 27701?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Yes. ISO 42001 is designed to integrate with ISO 27001 (information security) and ISO 27701 (privacy) using the same Annex SL high-level structure. We deliver integrated management systems where policy, risk, evidence, and audit infrastructure are shared across all three standards. Combined engagements typically reduce total cost by 30–40% versus running them sequentially.'
+        text: 'Yes. ISO 42001 is designed to integrate with ISO 27001 (information security) and ISO 27701 (privacy) using the same Annex SL high-level structure. We deliver integrated management systems where policy, risk, evidence, and audit infrastructure are shared across all three standards. Doing them together usually costs less than running them one after another, because the shared work is done once.'
       }
     }
     ,
@@ -103,7 +103,7 @@ const faqLd = {
       name: 'Do we need formal external certification for ISO 42001?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'No. ISO 42001 can be implemented as an internal governance framework without external certification. The documentation and governance structure still satisfies enterprise procurement and provides a defensible posture for regulators. We build whichever path fits: internal governance only, or the full certification route with an accredited certification body.'
+        text: 'No. ISO 42001 can be implemented as an internal governance framework without external certification. The documents and records still help you answer customer and regulator questions, although some customers may ask for the certificate. We build whichever path fits: internal governance only, or the full certification route with an accredited certification body.'
       }
     },
     {
@@ -176,28 +176,28 @@ const faqLd = {
   <!-- WHY NOW — the urgency argument -->
   <section class="section" style="background:#FAF7F1;">
     <div class="container">
-      <h2 class="center">Three pressures converging. One framework that answers all of them.</h2>
+      <h2 class="center">Three reasons customers ask about AI governance</h2>
       <p class="muted center" style="max-width:760px;margin:1.5rem auto 3rem;">
-        Most Australian organisations are using more AI than they realise — and the questions are starting to arrive from three directions at once. ISO 42001 is the structured answer that addresses all three with a single programme.
+        Most Australian organisations are using more AI than they realise — and the questions come from three directions. ISO 42001 gives you one programme and one set of records to answer them from.
       </p>
 
       <div class="grid-3" style="margin-top:3rem;">
         <div class="card feature spot">
           <h3>Australian regulatory direction</h3>
           <p class="muted small">
-            The Australian Government's National AI Plan (December 2025) confirmed there will be no standalone AI Act — AI is governed through existing law, sector regulators and the National AI Centre's voluntary guidance instead. APRA, ASIC and the OAIC have each issued AI-specific guidance for the sectors they regulate, and government agencies already carry their own mandatory AI obligations. ISO 42001 maps directly onto that guidance, so implementing it now means the evidence exists whichever regulator — or customer — asks for it.
+            The Australian Government's National AI Plan (December 2025) confirmed there will be no standalone AI Act — AI is governed through existing law, sector regulators and the National AI Centre's voluntary guidance instead. APRA, ASIC and the OAIC have each issued AI-specific guidance for the sectors they regulate, and government agencies already carry their own mandatory AI obligations. ISO 42001 covers much of the same ground, so the records you build are useful whichever regulator or customer asks.
           </p>
         </div>
         <div class="card feature spot">
           <h3>Enterprise procurement is asking</h3>
           <p class="muted small">
-            88% of organisations now use AI in at least one business function — but only 8% have a comprehensive governance framework in place. Large enterprise and government buyers know that gap exists, which is why standard vendor questionnaires (CAIQ, SIG Lite) now carry a dedicated AI section: model provenance, training data rights, who reviews AI outputs. Without a documented AI Management System, you respond with vague assurances. With ISO 42001, you respond with auditable evidence — and you win the comparison against vendors who don't have either.
+            Supplier questionnaires increasingly ask about AI: which models you use, what data they were trained on, and who reviews the output. Without a documented system you can only offer assurances. With an AI management system you can answer with records: an inventory, risk assessments and named owners.
           </p>
         </div>
         <div class="card feature spot">
           <h3>EU AI Act supply chain reach</h3>
           <p class="muted small">
-            If you supply software, services, or AI-enabled products into Europe — or work with EU-domiciled enterprise customers — the EU AI Act reaches you regardless of where you're incorporated. AI literacy, the prohibitions, general-purpose AI rules and the Article 50 transparency duties already apply; high-risk (Annex III) obligations, including conformity assessment, were deferred a further 16 months to December 2027, so the first obligations are already in force while the heaviest tranche is still ahead. ISO 42001 is the fastest path to demonstrating alignment and avoiding contractual exposure either way.
+            If you supply software, services, or AI-enabled products into Europe — or work with EU-domiciled enterprise customers — the EU AI Act reaches you regardless of where you're incorporated. AI literacy, the prohibitions, general-purpose AI rules and the Article 50 transparency duties already apply; high-risk (Annex III) obligations, including conformity assessment, were deferred a further 16 months to December 2027, so the first obligations are already in force while the heaviest tranche is still ahead. ISO 42001 gives you a structured way to prepare, but it does not replace legal advice on whether the Act applies to you.
           </p>
         </div>
       </div>
@@ -212,7 +212,7 @@ const faqLd = {
     <div class="container">
       <h2 class="center">Where the requirement actually stands</h2>
       <p class="muted center" style="max-width:760px;margin:1.5rem auto 3rem;">
-        AI governance has moved from something buyers might ask about to something they do. One tranche of EU AI Act obligations is already live; the one that carries the heaviest documentation burden lands in December 2027.
+        One tranche of EU AI Act obligations is already live; the one that carries the heaviest documentation burden lands in December 2027.
       </p>
 
       <div class="grid-2" style="max-width:960px;margin:0 auto;gap:2rem;align-items:stretch;">
@@ -221,10 +221,10 @@ const faqLd = {
           <h3 style="margin:0 0 1.25rem;">Already being asked</h3>
           <ul class="muted" style="padding-left:1.2rem;line-height:2;margin:0;">
             <li>EU AI Act prohibitions and AI literacy (Feb 2025), general-purpose AI rules (Aug 2025) and transparency duties (Aug 2026)</li>
-            <li>AI sections in standard vendor questionnaires (CAIQ, SIG Lite)</li>
+            <li>AI questions in some supplier questionnaires</li>
             <li>APRA, ASIC and OAIC sector guidance in effect</li>
-            <li>Insurers asking how AI use is governed at renewal</li>
-            <li>Contractual AI warranties appearing in enterprise MSAs</li>
+            <li>Some insurers asking how AI use is governed</li>
+            <li>AI terms in some customer contracts</li>
           </ul>
           <div style="margin-top:1.5rem;padding-top:1.25rem;border-top:1px solid #DDD8CF;">
             <p style="margin:0;font-size:0.85rem;color:#6B6860;">What this needs:</p>
@@ -308,9 +308,9 @@ const faqLd = {
   <section class="section">
     <div class="container">
       <details class="acc-section">
-        <summary><h2 class="center">AI governance is converging into one global expectation</h2></summary>
+        <summary><h2 class="center">How different countries regulate AI</h2></summary>
       <p class="muted center" style="max-width:820px;margin:1.5rem auto;">
-        Different regulators are taking different routes, but they're converging on the same underlying ask: know what AI you're running, who's accountable for it, and how you'd catch it going wrong. ISO 42001 is the one certifiable answer that satisfies all of them at once.
+        Regulators are taking different routes, but they ask similar questions: what AI are you running, who is accountable for it, and how would you catch it going wrong? ISO 42001 helps you answer those questions once. It does not replace any country's own rules.
       </p>
 
       <div class="grid-2" style="max-width:960px;margin:3rem auto 0;">
@@ -328,7 +328,7 @@ const faqLd = {
         </div>
         <div class="card spot">
           <h3>Australia's approach — voluntary, not mandatory</h3>
-          <p class="muted small">Australia deliberately chose not to legislate mandatory AI guardrails — the December 2025 National AI Plan governs AI through existing law and the National AI Centre's voluntary Guidance for AI Adoption (October 2025, which replaced the 2024 Voluntary AI Safety Standard) instead. Government agencies carry their own mandatory obligations, and the guidance's six essential practices — decide who is accountable, understand impacts and plan accordingly, measure and manage risks, share essential information, test and monitor, maintain human control — map directly onto ISO 42001. With no local law forcing the issue, the real pressure is coming from enterprise procurement, insurers and EU-domiciled customers who ask for exactly this evidence today.</p>
+          <p class="muted small">Australia deliberately chose not to legislate mandatory AI guardrails — the December 2025 National AI Plan governs AI through existing law and the National AI Centre's voluntary Guidance for AI Adoption (October 2025, which replaced the 2024 Voluntary AI Safety Standard) instead. Government agencies carry their own mandatory obligations, and the guidance's six essential practices — decide who is accountable, understand impacts and plan accordingly, measure and manage risks, share essential information, test and monitor, maintain human control — map directly onto ISO 42001. With no AI-specific law here, the push usually comes from customers, including those in the EU.</p>
         </div>
       </div>
       </details>
@@ -353,7 +353,7 @@ const faqLd = {
         <div class="card spot">
           <h3>You sell into Europe or EU-linked customers</h3>
           <p class="muted small">
-            EU AI Act obligations are already applying in stages — AI literacy and prohibitions since February 2025, general-purpose AI rules since August 2025, transparency duties since August 2026 — and the high-risk (Annex III) obligations, with their conformity assessments, follow in December 2027. If you supply EU customers — directly or indirectly — your contracts are already requiring evidence of alignment, and will do so well before the December 2027 tranche. ISO 42001 is the most credible international standard for demonstrating it.
+            EU AI Act obligations are already applying in stages — AI literacy and prohibitions since February 2025, general-purpose AI rules since August 2025, transparency duties since August 2026 — and the high-risk (Annex III) obligations, with their conformity assessments, follow in December 2027. If you supply EU customers — directly or indirectly — your customers may ask for evidence before the December 2027 tranche. ISO 42001 is a recognised international standard you can point to.
           </p>
         </div>
         <div class="card spot">
@@ -442,13 +442,13 @@ const faqLd = {
         <details class="acc-item">
           <summary>What does it cost?</summary>
           <p class="acc-body">
-            Fixed-price, ranging $18k–$100k depending on company size and number of AI systems in scope. Organisations already ISO 27001 certified typically see 30–40% lower cost due to shared management system structure.
+            Fixed-price, ranging $18k–$100k depending on company size and number of AI systems in scope. If you are already ISO 27001 certified, our price is typically 30–40% lower because the management system is shared.
           </p>
         </details>
         <details class="acc-item">
           <summary>Do we need a dedicated AI governance platform?</summary>
           <p class="acc-body">
-            No. We build inside your existing Microsoft 365 environment, on Checkpoint — our own console, included in the engagement. SharePoint registers, Purview audit trails, Power Automate workflows. Some third-party GRC platforms have started releasing AI modules but they're immature and add annual licence cost. M365-native is the more durable approach.
+            No. We build inside your existing Microsoft 365 environment, on Checkpoint — our own console, included in the engagement. SharePoint registers, Purview audit trails, Power Automate workflows. A separate AI governance platform is optional, not a requirement of the standard.
           </p>
         </details>
         <details class="acc-item">
@@ -460,19 +460,19 @@ const faqLd = {
         <details class="acc-item">
           <summary>Does this cover the EU AI Act?</summary>
           <p class="acc-body">
-            ISO 42001 is closely aligned with the EU AI Act and provides a strong foundation for compliance. For Australian organisations supplying EU customers, ISO 42001 is the fastest path to demonstrating alignment — the first obligations (AI literacy, prohibitions, general-purpose AI rules, transparency duties) already apply, though high-risk system obligations, including conformity assessment, were deferred to December 2027.
+            Partly. ISO 42001 covers much of the same ground, but certification does not prove you comply with the Act. If you supply EU customers, it is a structured way to prepare — the first obligations (AI literacy, prohibitions, general-purpose AI rules, transparency duties) already apply, though high-risk system obligations, including conformity assessment, were deferred to December 2027.
           </p>
         </details>
         <details class="acc-item">
           <summary>Can we combine with ISO 27001 or ISO 27701?</summary>
           <p class="acc-body">
-            Yes — and we recommend it. ISO 42001 uses the same Annex SL structure, so policy, risk, evidence, and audit infrastructure can be shared. Combined engagements typically reduce total cost by 30–40% versus sequential delivery.
+            Yes — and we recommend it. ISO 42001 uses the same Annex SL structure, so policy, risk, evidence, and audit infrastructure can be shared. Doing them together usually costs less than one after another, because the shared work is done once.
           </p>
         </details>
         <details class="acc-item">
           <summary>Do we need formal external certification?</summary>
           <p class="acc-body">
-            No — and for many organisations, formal certification isn't the right objective. ISO 42001 can be implemented and maintained as an internal governance framework without pursuing external certification. The evidence, documentation, and governance structure still satisfy enterprise procurement requirements and provide a defensible posture for regulators. We build whichever path fits your situation: internal governance only, or the full certification route with an accredited certification body.
+            No — and for many organisations, formal certification isn't the right objective. ISO 42001 can be implemented and maintained as an internal governance framework without pursuing external certification. The evidence, documentation, and governance structure still help you answer customer and regulator questions, although some customers may ask for the certificate. We build whichever path fits your situation: internal governance only, or the full certification route with an accredited certification body.
           </p>
         </details>
         <details class="acc-item">
@@ -528,9 +528,9 @@ const faqLd = {
       <div class="grid-2" style="align-items:start;gap:2.5rem;">
         <div>
           <p style="font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:2px;color:var(--accent-ink);margin-bottom:1rem;">Why Compliance365</p>
-          <h2>Nobody else gives you a live EU AI Act classifier tied to your actual AI inventory.</h2>
+          <h2>A live EU AI Act classifier, tied to your own AI inventory.</h2>
           <p class="muted">
-            Every AI governance platform will sell you a policy template. Checkpoint — the console included with this engagement — auto-classifies every AI system in your register against Article 5, Annex III and Article 50 the moment you document it, and shows you exactly which ISO 42001 controls it evidences and which EU AI Act obligations apply. Not a static PDF matrix you fill in once before audit and never open again — live, and it updates the moment the system changes.
+            Checkpoint — the console included with this engagement — auto-classifies every AI system in your register against Article 5, Annex III and Article 50 the moment you document it, and shows you exactly which ISO 42001 controls it evidences and which EU AI Act obligations apply. It updates when the system's details change, so it isn't a one-off document you fill in before the audit.
           </p>
           <p class="muted">
             Try the classifier on the right with a real AI system you use today. It's the same engine, not a marketing simplification of it.
@@ -548,7 +548,7 @@ const faqLd = {
     <div class="container center">
       <h2>Related frameworks</h2>
       <p class="muted" style="margin:1rem auto 2rem;max-width:680px;">
-        ISO 42001 integrates directly with the rest of your management system. Most clients combine it with ISO 27001 and ISO 27701 for shared evidence and reduced total cost.
+        ISO 42001 integrates directly with the rest of your management system. It can be combined with ISO 27001 and ISO 27701 so the evidence is shared.
       </p>
 
       <div class="pill-row" style="justify-content:center;flex-wrap:wrap;">
@@ -574,7 +574,7 @@ const faqLd = {
     <div class="container">
       <h2>Ready to put AI governance on the record?</h2>
       <p>
-        A free 30-minute call will tell you whether ISO 42001 is the right framework for your AI exposure, what the fastest path to readiness looks like, and what it would cost. No sales pitch. If you don't need it yet, we'll tell you.
+        A free 30-minute call will tell you whether ISO 42001 is the right framework for your AI exposure, what getting ready involves, and what it would cost. No sales pitch. If you don't need it yet, we'll tell you.
       </p>
 
       <div class="final-buttons">

@@ -10,6 +10,7 @@
 import Base from '../../layouts/BaseLayout.astro';
 import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
+import RffrChange from '../../components/RffrChange.astro';
 import DigestSignup from '../../components/DigestSignup.astro';
 import CinematicBackground from '../../components/CinematicBackground.astro';
 import rffr from '../../data/rffr-controls.json';
@@ -84,11 +85,11 @@ const faqs = [
   },
   {
     q: 'What is RFFR accreditation?',
-    a: `It is the department's acceptance that your information security management system (ISMS) adequately protects participant data. You show it through a Statement of Applicability that addresses the ISM controls for OFFICIAL and OFFICIAL: Sensitive information (${c.ismTotal} in the current SoA) plus the RFFR obligations from the deeds. Category 1 providers also certify the ISMS to ISO/IEC 27001.`,
+    a: `It is the department's acceptance that your information security management system (ISMS) adequately protects participant data. You show it through a Provider Security Plan and its annex or, for a stage due before 1 July 2027, the earlier Statement of Applicability. That earlier document addresses the ISM controls for OFFICIAL and OFFICIAL: Sensitive information (${c.ismTotal} in the June 2026 template) plus the RFFR obligations from the deeds. Category 1 providers also certify the ISMS to ISO/IEC 27001.`,
   },
   {
     q: 'How is my RFFR category decided?',
-    a: 'Mainly by caseload: the number of people receiving services from you and your subcontractors, across all your deeds. 2,000 or more a year is Category 1. The department also weighs risk factors such as your IT environment, outsourcing, subcontracting and security maturity, and can re-categorise you if things change.',
+    a: 'Since 1 October 2026 the department assigns Category 1, 2, 3 or 4. It looks at the services you deliver, the type and volume of information you handle, your IT environment, your size, your supply chain and any past incidents. Before that it went mainly on caseload, with 2,000 or more people a year in Category 1. It can re-categorise you if things change.',
   },
   {
     q: 'What are the RFFR milestones?',
@@ -125,7 +126,7 @@ const articleLd = {
   headline: pageTitle,
   description: pageDesc,
   datePublished: '2026-11-29',
-  dateModified: '2026-11-29',
+  dateModified: '2026-12-26',
   author: { '@type': 'Organization', name: 'Compliance365', url: 'https://www.compliance365.com.au' },
   publisher: { '@type': 'Organization', name: 'Compliance365', url: 'https://www.compliance365.com.au' },
   about: [{ '@type': 'Thing', name: 'Right Fit For Risk' }, { '@type': 'Thing', name: 'Information Security Manual' }],
@@ -165,13 +166,13 @@ const breadcrumbLd = {
   <section class="svc-hero">
     <CinematicBackground static />
     <div class="container svc-hero-copy" style="position:relative;z-index:1;">
-      <p class="eyebrow">RFFR · DEWR · Guide · Updated November 2026</p>
+      <p class="eyebrow">RFFR · DEWR · Guide · Updated December 2026</p>
       <h1 style="max-width:960px;">What is RFFR? Right Fit For Risk accreditation, explained.</h1>
       <p class="section-lead" style="max-width:780px;">
         Right Fit For Risk (RFFR) is the cyber security accreditation the Department of Employment and Workplace Relations (DEWR) requires of Employment Services providers. It's a condition of the deed. This guide covers who needs it, how your category is set, the stages and milestones, and what it takes to stay accredited.
       </p>
       <div class="hero-ctas">
-        <a href={`${base}services/rffr/`} class="btn-hdk-primary">How we deliver RFFR</a>
+        <a href={`${base}services/rffr/`} class="btn-hdk-primary">RFFR accreditation support</a>
         <a href={ctaUrl} class="btn-hdk-ghost">Book a scoping call</a>
       </div>
     </div>
@@ -184,7 +185,7 @@ const breadcrumbLd = {
         Employment Services providers hold sensitive personal information about the people they help. RFFR is how DEWR checks that each provider protects it. You build an information security management system (ISMS) and record, in a Statement of Applicability (SoA), how you meet each requirement. The department then assesses what you submit and, if it's satisfied, accredits you.
       </p>
       <p class="muted">
-        The SoA has three parts: the RFFR obligations that come from the program deeds, the controls from the Australian Government Information Security Manual (ISM) that apply to OFFICIAL and OFFICIAL: Sensitive information, and, for Category 1, the ISO/IEC 27001 Annex A controls. The current SoA holds {c.ismTotal} ISM controls and {c.deeds} deed obligations. You can browse every one in our <a href={`${base}resources/rffr-soa-controls/`}>RFFR SoA control library</a>.
+        The SoA has three parts: the RFFR obligations that come from the program deeds, the controls from the Australian Government Information Security Manual (ISM) that apply to OFFICIAL and OFFICIAL: Sensitive information, and, for Category 1, the ISO/IEC 27001 Annex A controls. The June 2026 SoA holds {c.ismTotal} ISM controls and {c.deeds} deed obligations. You can browse every one in our <a href={`${base}resources/rffr-soa-controls/`}>RFFR SoA control library</a>.
       </p>
       <p class="muted">
         RFFR sits under DEWR's External Systems Assurance Framework (ESAF), which sets the security and privacy requirements for provider IT systems used to deliver Services. RFFR is the process for meeting them. It applies to the head provider and flows down the supply chain. Subcontractors and third-party IT vendors that collect, store or process Services data carry it too.
@@ -192,9 +193,12 @@ const breadcrumbLd = {
     </div>
   </section>
 
+  <RffrChange />
+
   <section class="section" id="categories" style="background:#FAF7F1;">
     <div class="container" style="max-width:1000px;">
-      <h2>How your category is set</h2>
+      <h2>How your category was set before October 2026</h2>
+      <p class="muted">These are the earlier categories. They still matter if you submit the earlier documents for a stage due before 1 July 2027.</p>
       <p class="muted" style="max-width:760px;">
         The department sets your category mainly on caseload: the number of people receiving services from you and your subcontractors, across all your deeds. It also weighs risk factors such as your IT environment, outsourcing, subcontracting and security maturity, and can re-categorise you if your circumstances change.
       </p>
@@ -222,9 +226,9 @@ const breadcrumbLd = {
 
   <section class="section" id="soa">
     <div class="container" style="max-width:900px;">
-      <h2>Inside the RFFR Statement of Applicability</h2>
+      <h2>Inside the earlier RFFR Statement of Applicability</h2>
       <p class="muted">
-        DEWR publishes an Excel SoA template and updates it shortly after each quarterly ISM release. The current one is based on the ISM ({soa.ism}). Use the latest version: the template itself says to fetch a new one if yours is more than three months old. Category 1 completes three worksheets and Category 2A completes two.
+        DEWR publishes an Excel SoA template and updates it shortly after each quarterly ISM release. The one described here is based on the ISM ({soa.ism}). Use the latest version: the template itself says to fetch a new one if yours is more than three months old. Category 1 completes three worksheets and Category 2A completes two.
       </p>
       <div class="grid-2" style="margin-top:1.5rem;">
         <div class="card" style="border-left:4px solid #BE4A1E;">
@@ -237,7 +241,7 @@ const breadcrumbLd = {
         <div class="card">
           <h3>2. ISM controls</h3>
           <p class="muted small">
-            Every ISM control for Non-Classified and OFFICIAL: Sensitive information: {c.ismTotal} in the current template, {soa.updated} of them new or changed in the {soa.ism} release. {c.rffrCore} are flagged as supporting the RFFR Core Expectations, so do those first. The Essential Eight maturity levels are shown against each control for reference.
+            Every ISM control for Non-Classified and OFFICIAL: Sensitive information: {c.ismTotal} in that template, {soa.updated} of them new or changed in the {soa.ism} release. {c.rffrCore} are flagged as supporting the RFFR Core Expectations, so do those first. The Essential Eight maturity levels are shown against each control for reference.
           </p>
           <p class="muted small">
             {soa.preNa} controls come pre-marked "Not applicable" for a typical provider. Don't take that as given: the template says you must confirm each one against your own risk assessment.
@@ -362,7 +366,7 @@ const breadcrumbLd = {
       </p>
       <div class="final-buttons">
         <a href={ctaUrl} class="btn-hdk-primary">Book a 30-min call</a>
-        <a href={`${base}services/rffr/`} class="btn-hdk-ghost">How we deliver RFFR</a>
+        <a href={`${base}services/rffr/`} class="btn-hdk-ghost">RFFR accreditation support</a>
       </div>
     </div>
   </section>
