@@ -8955,7 +8955,20 @@ function showModal(opts) {
     var seen = false;
     try { seen = !!localStorage.getItem(welcomeSeenKey()); } catch (e) { seen = false; }
     if (seen && !demoAsk) return;
-    setTimeout(function () { App.showWelcome(); }, 400);
+    /* Never on top of a dialog the person has already opened: a dialog
+       replaces whatever is showing, so the tour would wipe it (and what was
+       typed in it). It waits, then shows once the dialog is closed. */
+    var tries = 0;
+    var showWhenFree = function () {
+      var box = document.getElementById('modalBox');
+      if (box && box.classList.contains('open')) {
+        /* Still busy after four minutes: leave it. It is not marked as seen, so the next load shows it. */
+        if (tries++ < 240) setTimeout(showWhenFree, 1000);
+        return;
+      }
+      App.showWelcome();
+    };
+    setTimeout(showWhenFree, 400);
   }
   function isTopManagement() {
     var s = secReviewSetup() || {};
