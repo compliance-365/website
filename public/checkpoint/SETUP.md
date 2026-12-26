@@ -488,9 +488,15 @@ that person's own record of their own competence, so they have to be
 able to write it.
 
 That means the wider staff population needs **Contribute** on
-`Checkpoint Attestations` and `Checkpoint Training`, and **Read** on
+`Checkpoint Attestations` and `Checkpoint Training`, **Read** on
 `Checkpoint Documents` so they can open the policy they are being asked
-to acknowledge. Nothing else.
+to acknowledge, and **Read** on `Checkpoint Settings` and
+`Checkpoint Entitlements` (Checkpoint reads the licence and the staff
+list of tasks from them when it opens; since 1.310.5 a staff session
+reads these four lists and no other register). Nothing else.
+**Before 1.310.5 a staff member with only the first three permissions
+could not open Checkpoint at all**; clients who made staff site Members
+got around it by giving them Edit on every register.
 
 1. In the same **Advanced permissions settings** screen as §5a, **Create
    group** → name it `Checkpoint Staff` → add everyone who will be
@@ -499,7 +505,7 @@ to acknowledge. Nothing else.
 2. Break inheritance on `Checkpoint Attestations` and
    `Checkpoint Training`, and grant `Checkpoint Staff` **Contribute** on
    both.
-3. Grant `Checkpoint Staff` **Read** on `Checkpoint Documents`.
+3. Grant `Checkpoint Staff` **Read** on `Checkpoint Documents`, `Checkpoint Settings` and `Checkpoint Entitlements`. Settings holds organisation-wide settings, so check it holds no secrets you do not want staff to read (Checkpoint leaves webhook and API keys out of backups; they are in this list).
 4. Grant nothing else. A member of `Checkpoint Staff` who is not also a
    Practitioner or Viewer sees only the trimmed Staff view (§ 5a) and can
    acknowledge their own policies; every other list is Contribute/Read

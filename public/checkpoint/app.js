@@ -6946,6 +6946,8 @@ function showModal(opts) {
        don't duplicate it here or every entry gets logged twice. */
     return Store.appendAudit(entry).catch(function (e) {
       console.error(e);
+      /* Staff may not be allowed to add to the audit log: their own record already shows what they did. */
+      if (Store.isStaffMode && Store.isStaffMode()) return;
       toastError('<b>Audit log entry not recorded:</b> ' + esc(e.message || e));
     });
   }
@@ -15346,7 +15348,7 @@ function showModal(opts) {
     var meKey = String(myUpn() || myDisplayName() || '').toLowerCase();
     var digestOn = (S.settings || {}).ownerDigestEnabled === 'true';
     var pref = meKey && notifyPrefs()[meKey] === 'weekly' ? 'weekly' : 'immediate';
-    var prefHtml = meKey && !(Store.kind === 'demo' && window._myTasksAs) ? '<p class="src my-notify">Email me about new tasks <select class="mini" data-change-action="App.setMyNotifyPref" aria-label="How to email me">' +
+    var prefHtml = meKey && !(Store.kind === 'demo' && window._myTasksAs) && !(Store.isStaffMode && Store.isStaffMode()) ? '<p class="src my-notify">Email me about new tasks <select class="mini" data-change-action="App.setMyNotifyPref" aria-label="How to email me">' +
       '<option value="immediate"' + (pref === 'immediate' ? ' selected' : '') + '>as they happen</option><option value="weekly"' + (pref === 'weekly' ? ' selected' : '') + (digestOn ? '' : ' disabled') + '>in one weekly email</option></select>' +
       (digestOn ? '' : ' <span>(the weekly email is off in Settings, so new tasks are emailed as they happen)</span>') + '</p>' : '';
     /* The demo's "viewing as" and the email preference are settings, not
@@ -22710,7 +22712,8 @@ function showModal(opts) {
   }
   async function saveProgressSnapshot() {
     try {
-      if (!Store || Store.kind !== 'sharepoint' || READONLY || !S) return;
+      /* Staff load only a few lists, so their copy of the registers is empty: they must never overwrite the shared snapshot. */
+      if (!Store || Store.kind !== 'sharepoint' || READONLY || RESTRICTED_ACCESS || !S) return;
       /* The plan counts the documents: wait for the register (its load
          schedules the snapshot again). */
       if (docRegisterState() !== 'ready') return;
@@ -36170,7 +36173,7 @@ function showModal(opts) {
     startDemo: async function () {
       _demoStartedAt = Date.now();
       Store = window.DemoStore;
-      S = await Store.load();
+      S = Store.kind === 'sharepoint' ? await loadRegistersForSession() : await Store.load();
       restoreFullControlTitles();
       await detectAppCapabilities();
       await detectAppReadOnly();
@@ -37079,6 +37082,22 @@ function showModal(opts) {
     };
   }
 
+  /* Staff load only what they are allowed to read (My tasks, policy
+     acknowledgement, training). The role is already being read; if it is
+     staff the staff load runs straight away. If the full load is refused
+     (403 on a register) the person can only be staff, so it runs again the
+     staff way. Practitioners and Viewers load exactly as before. */
+  async function loadRegistersForSession(onStatus) {
+    if (!Store.setStaffMode) return Store.load(onStatus);
+    try { var preRole = await Graph.detectRole(); if (preRole && preRole.restricted) Store.setStaffMode(true); } catch (e) { /* the full load decides */ }
+    try { return await Store.load(onStatus); }
+    catch (e) {
+      if (!(e && e.status === 403) || Store.isStaffMode()) throw e;
+      Store.setStaffMode(true);
+      return Store.load(onStatus);
+    }
+  }
+
   /* Sets READONLY and RESTRICTED_ACCESS from Graph.detectRole() (see
      graph.js — reads Entra ID group membership, "Checkpoint
      Viewers"/"Checkpoint Practitioners" first; if neither matches, falls
@@ -37104,6 +37123,8 @@ function showModal(opts) {
       VIEWER_READONLY = !!role.readOnly;
       RESTRICTED_ACCESS = !!role.restricted;
     } catch (e) { warn(e); VIEWER_READONLY = false; RESTRICTED_ACCESS = false; }
+    /* Loaded the staff way (by role, or because the registers were refused): staff view. */
+    if (Store.isStaffMode && Store.isStaffMode()) { RESTRICTED_ACCESS = true; VIEWER_READONLY = false; }
     recomputeReadOnly();
   }
 
@@ -38140,7 +38161,7 @@ function showModal(opts) {
     signInProgress('registers');
 
     try {
-      S = await Store.load(function (m) { if (status) status.textContent = m; });
+      S = await loadRegistersForSession(function (m) { if (status) status.textContent = m; });
       restoreFullControlTitles();
       loadTiming('registers');
     } catch (e) {

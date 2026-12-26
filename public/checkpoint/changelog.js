@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.310.5',
+    date: '2026-12-26',
+    entries: [
+      'Staff can now open Checkpoint with only the access the setup guide gives them. Before, a staff member who had edit access to just the policy acknowledgement and training lists (and read access to the policy library) stayed on "Loading" and saw nothing, because Checkpoint tried to read every register first. Staff now load only what My tasks, policy acknowledgement and training need. Practitioners and Viewers load exactly as before.',
+      'Staff no longer see the "Email me about new tasks" choice (it saved to a shared settings list that staff do not have access to), and a staff session no longer tries to update the shared progress snapshot. Staff are still emailed as new tasks arrive.'
+    ]
+  },
+  {
     version: '1.310.3',
     date: '2026-12-26',
     entries: [

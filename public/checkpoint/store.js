@@ -3326,6 +3326,11 @@ window.SpStore = (function () {
   }
 
   var docLibraryId = null, docDriveId = null;
+  /* Staff session (see Graph.detectRole): reads only what My tasks, policy
+     acknowledgement and training need. Everyone else loads every register
+     exactly as before. */
+  var staffMode = false;
+  var STAFF_KEYS = ['Settings', 'Entitlements', 'Attestations', 'Training'];
 
   /* Refuses to create a single new SharePoint list unless a verified
      activation for THIS tenant is in memory (window.CHECKPOINT_ACTIVATION,
@@ -3345,6 +3350,25 @@ window.SpStore = (function () {
   function assertActivationAuthorizesProvisioning(name) {
     if (!window.CHECKPOINT_ACTIVATION || !window.CHECKPOINT_ACTIVATION.verified) {
       throw new Error('Provisioning is blocked: "' + name + '" doesn\'t exist yet in this tenant, and creating it requires a verified Compliance365 activation — see the Frameworks/Settings view.');
+    }
+  }
+
+  /* Staff sessions never create or repair anything: they only look up the
+     lists they are allowed to read. SharePoint hides lists a person cannot
+     open, so a missing list is simply absent here. */
+  async function findListsReadOnly() {
+    var existing = await siteLists();
+    for (var k in DEFS) {
+      var found = existing.find(function (l) { return l.displayName === listName(k); });
+      if (found) lists[k] = found.id;
+    }
+    var doc = existing.find(function (l) { return l.displayName === listName('Documents'); });
+    if (doc) {
+      docLibraryId = doc.id;
+      try {
+        var dl = await Graph.g('/sites/' + siteId + '/lists/' + docLibraryId + '?$expand=drive', provisionOpts);
+        docDriveId = dl.drive && dl.drive.id;
+      } catch (e) { /* the library may not be readable: policies then open from their saved link */ }
     }
   }
 
@@ -4244,15 +4268,23 @@ window.SpStore = (function () {
        at least once this session. */
     getSiteId: function () { return siteId; },
     getSiteHostname: function () { return resolvedHost; },
+    setStaffMode: function (on) { staffMode = !!on; },
+    isStaffMode: function () { return staffMode; },
     load: async function (onStatus) {
       await resolveSite();
-      await ensureLists(onStatus);
+      if (staffMode) {
+        await findListsReadOnly();
+        /* A tenant that is not set up yet has nothing for staff to read: load the normal way (which creates lists only when allowed). */
+        if (STAFF_KEYS.some(function (k) { return !lists[k]; })) { staffMode = false; await ensureLists(onStatus); }
+      } else await ensureLists(onStatus);
 
       /* Every register at once (a few requests at a time), not one
          after another: the lists in sequence were most of the wait after
          sign-in. Controls and Clauses were just read by the self-heal
          above and are reused rather than fetched twice. */
-      var got = await loadItems(['Risks', 'Actions', 'ActionUpdates', 'Controls', 'Clauses', 'Scans', 'Activity', 'Entitlements', 'Settings', 'Audits', 'Reviews', 'Objectives', 'Answers', 'Assets', 'LegalRegister', 'ProcessingActivities', 'PrivacyRequests', 'Calendar', 'AuditLog', 'Alerts', 'Vendors', 'AISystems', 'Attestations', 'Training', 'PolicyDrafts', 'Incidents', 'CheckDispositions', 'TicketLinks', 'AuditRequests']);
+      var ALL_KEYS = ['Risks', 'Actions', 'ActionUpdates', 'Controls', 'Clauses', 'Scans', 'Activity', 'Entitlements', 'Settings', 'Audits', 'Reviews', 'Objectives', 'Answers', 'Assets', 'LegalRegister', 'ProcessingActivities', 'PrivacyRequests', 'Calendar', 'AuditLog', 'Alerts', 'Vendors', 'AISystems', 'Attestations', 'Training', 'PolicyDrafts', 'Incidents', 'CheckDispositions', 'TicketLinks', 'AuditRequests'];
+      var got = await loadItems(staffMode ? STAFF_KEYS : ALL_KEYS);
+      if (staffMode) ALL_KEYS.forEach(function (k) { if (!got[k]) got[k] = []; });
       rawBase = {};
       Object.keys(got).forEach(function (k) {
         (got[k] || []).forEach(function (i) {
