@@ -37,6 +37,30 @@ const faqLd = {
   mainEntity: [
     {
       '@type': 'Question',
+      name: "What is RFFR Milestone 3?",
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: "It is the implementation and accreditation stage: your controls are in place and the department assesses you. Under its updated External Systems Assurance Framework, DEWR formally calls it the Accreditation stage, so you will see both names. DEWR's Statement of Applicability template says it expects very few outstanding controls by then, so nearly every applicable control should already be working."
+      }
+    },
+    {
+      '@type': 'Question',
+      name: "Do you work with RFFR providers outside Brisbane?",
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: "Yes. We are based in Brisbane and most of the work is done remotely, inside your own Microsoft 365, so it runs the same way wherever your sites are. Workshops can be in person when that helps."
+      }
+    },
+    {
+      '@type': 'Question',
+      name: "Can you guarantee RFFR accreditation?",
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: "No. The department decides whether to accredit you, and no consultant can promise that. We get your management system, controls, evidence and Statement of Applicability ready, tell you plainly what is still open, and help you answer the department's questions."
+      }
+    },
+    {
+      '@type': 'Question',
       name: 'What is Right Fit For Risk (RFFR)?',
       acceptedAnswer: {
         '@type': 'Answer',
@@ -96,8 +120,8 @@ const faqLd = {
 ---
 
 <Base
-  title="RFFR Accreditation Support: Right Fit For Risk | Compliance365"
-  description={`Right Fit For Risk (RFFR) accreditation for DEWR Employment Services providers across Australia: the full ISM SoA (${c.ismTotal} controls) on an ISO 27001 ISMS.`}
+  title="RFFR Accreditation Consultant: Right Fit For Risk Australia"
+  description="RFFR accreditation support for employment services providers across Australia: ISM Statement of Applicability, milestones, ISO 27001 and yearly upkeep."
   ogImage="https://www.compliance365.com.au/og/og-rffr.png"
   schema={[serviceLd, faqLd]}
   breadcrumbs={[
@@ -116,7 +140,7 @@ const faqLd = {
     <div class="svc-hero-inner">
       <div class="svc-hero-copy">
         <p class="eyebrow">Right Fit For Risk · DEWR · ISM June 2026 · Employment Services</p>
-        <h1>RFFR, built through the ISMS — <em>not bolted on beside it.</em></h1>
+        <h1>Right Fit For Risk (RFFR) accreditation support, <em>built on one ISMS.</em></h1>
         <p class="section-lead">
           Right Fit For Risk is an ISM Statement of Applicability delivered on an ISO 27001-aligned ISMS with Essential Eight uplift. We build that ISMS once and use it to manage all three obligations — the {c.ismTotal} ISM controls, the {c.deeds} program-deed requirements, and (for Category 1) ISO 27001 certification — with every register living inside <em>your</em> Microsoft 365 tenant and the technical baseline assessed directly from it.
         </p>
@@ -158,7 +182,7 @@ const faqLd = {
           <span class="rffr-fit-num">1</span>
           <h3>You deliver a DEWR employment or workforce program</h3>
           <p class="muted small">
-            You hold — or are bidding for — a deed to deliver Workforce Australia, Disability Employment Services (DES), ParentsNext, Transition to Work, the Community Development Program, Self-Employment Assistance or a similar DEWR service, and that deed requires cyber-security accreditation.
+            You hold — or are bidding for — a deed to deliver Workforce Australia, Inclusive Employment Australia (which replaced Disability Employment Services on 1 November 2025), Transition to Work, Self-Employment Assistance or a similar service, and that deed requires cyber-security accreditation.
           </p>
         </div>
         <div class="rffr-fit-card">
@@ -200,6 +224,29 @@ const faqLd = {
           <p class="muted small">No. Every register lives in your own Microsoft 365 tenant and posture checks run in the browser — nothing is copied to a vendor platform. That directly supports RFFR's onshore-data obligation.</p>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- WHO DOES WHAT -->
+  <section class="section" id="who-does-what">
+    <div class="container">
+      <h2 class="center">Who does what in RFFR accreditation</h2>
+      <p class="muted center" style="max-width:760px;margin:1.5rem auto;">Right Fit For Risk accreditation is a condition of your deed with the Department of Employment and Workplace Relations (DEWR). There are three parties, and only one of them can accredit you.</p>
+      <div class="grid-3" style="margin-top:2.5rem;">
+        <div class="card spot">
+          <h3>You</h3>
+          <p class="muted small">Run the management system, own the controls, and submit the Statement of Applicability at each milestone. The obligation stays with you, even when a managed service provider runs the control.</p>
+        </div>
+        <div class="card spot">
+          <h3>The department</h3>
+          <p class="muted small">Sets your category, mainly on caseload. Reviews what you submit and decides whether to accredit you. It then expects updated documents every year and full re-accreditation every three years.</p>
+        </div>
+        <div class="card spot">
+          <h3>Us</h3>
+          <p class="muted small">Build the system with you, write each control entry to match what you do, close the gaps, and check it all before you submit. A control marked "Not applicable" without a real reason gets sent back, so we test those first.</p>
+        </div>
+      </div>
+      <p class="muted small center" style="max-width:760px;margin:2rem auto 0;">Category 1 providers also need ISO 27001 certification from an independent body. See <a href={`${base}resources/rffr-guide/`}>how RFFR categories, stages and milestones work</a>, with links to DEWR's own pages, or <a href={`${base}services/iso27001/`}>ISO 27001 certification consulting</a>.</p>
     </div>
   </section>
 
@@ -354,6 +401,18 @@ const faqLd = {
     <div class="container">
       <h2 class="center">Common questions</h2>
       <div style="max-width:760px;margin:3rem auto 0;">
+        <details class="acc-item">
+          <summary>What is RFFR Milestone 3?</summary>
+          <p class="acc-body">It is the implementation and accreditation stage: your controls are in place and the department assesses you. Under its updated External Systems Assurance Framework, DEWR formally calls it the Accreditation stage, so you will see both names. DEWR's Statement of Applicability template says it expects very few outstanding controls by then, so nearly every applicable control should already be working.</p>
+        </details>
+        <details class="acc-item">
+          <summary>Do you work with RFFR providers outside Brisbane?</summary>
+          <p class="acc-body">Yes. We are based in Brisbane and most of the work is done remotely, inside your own Microsoft 365, so it runs the same way wherever your sites are. Workshops can be in person when that helps.</p>
+        </details>
+        <details class="acc-item">
+          <summary>Can you guarantee RFFR accreditation?</summary>
+          <p class="acc-body">No. The department decides whether to accredit you, and no consultant can promise that. We get your management system, controls, evidence and Statement of Applicability ready, tell you plainly what is still open, and help you answer the department's questions.</p>
+        </details>
         <details class="acc-item">
           <summary>What is RFFR, exactly?</summary>
           <p class="acc-body">

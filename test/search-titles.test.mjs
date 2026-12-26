@@ -120,3 +120,34 @@ test('the RFFR guide describes the SoA template as DEWR issues it', () => {
     assert.match(src, fact);
   }
 });
+
+// Service pages rework (Matt, 26 Dec 2026): each page's title names the search
+// it should win, and pages that used to compete point at one main page.
+for (const [file, title] of [
+  ['src/pages/services/iso27001.astro', /ISO 27001 Certification Consulting Australia/],
+  ['src/pages/services/internal-audit.astro', /ISO 27001 Internal Audit Services Australia/],
+  ['src/pages/services/irap.astro', /IRAP Assessment Readiness Australia/],
+  ['src/pages/services/disp-ism-irap.astro', /DISP Membership Readiness/],
+  ['src/pages/services/rffr.astro', /RFFR Accreditation.*Right Fit For Risk/],
+  ['src/pages/services/is18.astro', /IS18 Compliance.*Annual Return/],
+]) {
+  test(`${file}: title names the search and fits in Google`, () => {
+    const t = readFileSync(new URL('../' + file, import.meta.url), 'utf8').match(/\n {2}title="([^"]+)"/)[1];
+    assert.match(t, title);
+    assert.ok(t.length <= 65, `${t.length} characters`);
+  });
+}
+
+test('each city page explains who does what, and never says we certify', () => {
+  for (const c of ['adelaide', 'brisbane', 'canberra', 'melbourne', 'perth', 'sydney']) {
+    const s = readFileSync(new URL(`../src/pages/locations/${c}.astro`, import.meta.url), 'utf8');
+    assert.match(s, /<CityIso27001 city=/, c);
+    assert.doesNotMatch(s, /weeks to certificate|30–40%/, c);
+  }
+});
+
+test('the DISP page sends IRAP work to the IRAP page and its timeline agrees with it', () => {
+  const s = readFileSync(new URL('../src/pages/services/disp-ism-irap.astro', import.meta.url), 'utf8');
+  assert.match(s, /services\/irap\//);
+  assert.doesNotMatch(s, /10–16 weeks|failing IRAP|ASD-authorised/);
+});
