@@ -195,7 +195,9 @@ describe('in the browser', { skip: skipReason || false }, () => {
     assert.equal(await page.locator('#checkList .chk-detail').count(), 0, 'checks start as one line each');
     await page.locator('#scanFixFirst .fix-row').first().click();
     await page.waitForSelector('#checkList .chk-detail');
-    assert.match(await page.locator('#checkList .chk-detail').first().innerText(), /How to fix/i);
+    /* 1.311.0: an opened check opens with a plain heading and numbered steps (was a "How to fix" label). */
+    assert.ok(await page.locator('#checkList .chk-detail .chk-heading').count() > 0, 'plain heading');
+    assert.ok(await page.locator('#checkList .chk-detail .chk-steps li').count() > 0, 'numbered steps');
     await page.click('#scanTiles .scan-tile[data-id="red"]');
     const shown = await page.locator('#checkList .check-row-group').count();
     assert.ok(shown > 0 && shown < 49, 'filtered to failing checks: ' + shown);

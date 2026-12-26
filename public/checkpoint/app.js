@@ -1067,7 +1067,7 @@ function showModal(opts) {
     'approve', 'dismiss', 'complete', 'addActionUpdate', 'addManualAction', 'setActionEvidence',
     'editAction', 'reopenAction', 'deleteAction', 'recordCapa', 'editRisk', 'acceptRisk', 'addTreatmentAction', 'approveSoa',
     'closeRisk', 'reopenRisk', 'deleteRisk', 'addOpportunity', 'editOpportunity', 'reviewOpportunity', 'deleteOpportunity', 'editRiskFinancials', 'setFinancialScale', 'markRiskReviewed', 'recordAssessedResidual', 'confirmTargetResidual',
-    'saveVendor', 'endVendor', 'reopenVendor', 'editVendorExitPlan', 'sendVendorQuestionnaire', 'recordVendorQuestionnaire', 'requestVendorQuestionnaireLink', 'markVendorReviewed', 'toggleVendorPublicListed',
+    'saveVendor', 'endVendor', 'reopenVendor', 'editVendorExitPlan', 'sendVendorQuestionnaire', 'recordVendorQuestionnaire', 'requestVendorQuestionnaireLink', 'markVendorReviewed', 'assessedElsewhere', 'toggleVendorPublicListed',
     'saveAiSystem', 'advanceAiImpactStatus', 'toggleSoc2Pack', 'addSubservice', 'editSubservice', 'editCuecs', 'editSoc2Description', 'soc2BridgeLetter', 'addRopa', 'editRopa', 'openRopa', 'openPia', 'piaAddRow', 'piaRemoveRow', 'savePia', 'piaReport', 'addPrivacyRequest', 'editPrivacyRequest', 'openAiImpact', 'aiIaAddRow', 'aiIaRemoveRow', 'saveAiImpact', 'aiIaRaiseRisk', 'aiImpactReport', 'addAiCandidate', 'dismissAiCandidate',
     'toggleApp', 'setSt', 'verifyControl', 'setControlEvidence', 'setControlJustification', 'setControlInclusionNote', 'restoreFromAuditLog', 'fixDuplicateIds', 'setControlOwner', 'applySharedEvidence',
     'setClauseStatus', 'verifyClause', 'setClauseEvidence', 'setClauseOwner', 'confirmClauseRequirement', 'removeClauseRequirement',
@@ -10082,7 +10082,7 @@ function showModal(opts) {
     var head = d.disp ? window.CheckpointLib.dispositionHeadline(d.disp, src) : window.CheckpointLib.checkHeadline(noteText, 80);
     var main = '<button class="check-row chk-main' + (instant ? ' show' : '') + '" data-action="App.toggleCheckRow" data-id="' + esc(c.id) + '" aria-expanded="' + open + '">' +
       '<span class="chip ' + d.cls + '">' + esc(d.lbl) + '</span>' +
-      '<span class="lbl">' + esc(c.label) + (head ? '<span class="chk-head">' + esc(head) + '</span>' : '') + '</span>' +
+      '<span class="lbl">' + esc(c.label) + (head && !open ? '<span class="chk-head">' + esc(head) + '</span>' : '') + '</span>' +
       '<span class="check-area-chevron" style="' + (open ? 'transform:rotate(180deg)' : '') + '">' + icon('chevron') + '</span></button>';
     if (!open) return '<div class="check-row-group" data-check="' + esc(c.id) + '">' + main + '</div>';
     var t = c.tpl && TPL[c.tpl];
@@ -10090,16 +10090,46 @@ function showModal(opts) {
     var biz = bizKey && window.CheckpointLib.businessRiskDef(bizKey);
     var inReg = biz && (S.risks || []).find(function (r) { return r.status !== 'Closed' && (r.tpl === bizKey || window.CheckpointLib.riskFindings(r).indexOf(c.tpl) !== -1); });
     var pending = c.tpl && (S.proposed || []).indexOf(c.tpl) !== -1;
+    /* 1.311.0 — an opened result says what is wrong in plain words,
+       names the records involved, and offers one main next step. Display
+       only: nothing here reads or changes a result, score or status. */
+    var L = window.CheckpointLib;
+    var fix = L.checkFixTarget(c);
+    var recs = null, heading = '';
+    if (c.id === 'supplier' && d.rag !== 'green' && !d.disp) {
+      recs = L.supplierCheckRecords(activeVendors(), L.todayStr());
+      heading = L.supplierCheckHeading(recs);
+      if (!recs.items.length) recs = null;
+    }
+    if (!heading) heading = L.checkHeadline(noteText, 110);
+    var showSteps = t && d.rag !== 'green' && !d.disp && !recs;
+    var controls = t && t.risk && t.risk.controls && t.risk.controls.length ? t.risk.controls : null;
+    var more = !recs && noteText && noteText.replace(/\s+/g, ' ').trim().replace(/\.$/, '') !== heading ? noteText : '';
+    var primary = '';
+    var proposalBtn = pending && !READONLY ? '<button class="btn sm" data-action="App.showProposal" data-id="' + esc(bizKey || c.tpl) + '">Review the proposal</button>' : '';
+    if (recs) primary = '<button class="btn sm" data-action="App.openVendor" data-id="' + esc(recs.items[0].id) + '">Review ' + esc(recs.items[0].name) + '</button>';
+    else if (fix && fix.kind === 'view') primary = '<button class="btn sm" data-action="App.go" data-id="' + esc(fix.view) + '">' + esc(fix.label) + '</button>';
+    else if (fix && fix.kind === 'url') primary = '<a class="btn sm" href="' + esc(fix.url) + '" target="_blank" rel="noopener noreferrer">' + esc(fix.label) + ' ↗</a>';
+    else primary = proposalBtn;
+    var quiet = [];
+    if (proposalBtn && primary !== proposalBtn) quiet.push('<button class="chk-link" data-action="App.showProposal" data-id="' + esc(bizKey || c.tpl) + '">Review the proposal</button>');
+    if (recs && fix && fix.kind === 'view') quiet.push('<button class="chk-link" data-action="App.go" data-id="' + esc(fix.view) + '">' + esc(fix.label) + '</button>');
+    if (!READONLY) quiet.push('<button class="chk-link" data-action="App.setDisposition" data-id="' + esc(c.id) + '">' + (d.disp ? 'Edit coverage' : 'Covered another way?') + '</button>');
+    if (aiOn) quiet.push('<button class="chk-link" data-action="App.explainCheck" data-id="' + esc(c.id) + '">Explain this</button>');
     var detail = '<div class="chk-detail">' +
-      (noteText ? '<p class="chk-note">' + esc(noteText) + '</p>' : '<p class="chk-note src">' + (d.r === null ? 'Not scanned yet. Run a scan to check this.' : 'No further detail from this check.') + '</p>') +
+      (heading ? '<p class="chk-heading">' + esc(heading) + '</p>' : '<p class="chk-note src">' + (d.r === null ? 'Not scanned yet. Run a scan to check this.' : 'No further detail from this check.') + '</p>') +
+      (recs ? '<div class="chk-items">' + recs.items.map(function (i) {
+        return '<div class="chk-item"><span class="chk-item-n">' + esc(i.name) + (i.meta ? ' <span class="src">· ' + esc(i.meta) + '</span>' : '') + '</span>' +
+          '<span class="chk-tag">' + esc(i.tag) + '</span>' +
+          (READONLY ? '' : '<button class="chk-link" data-action="App.assessedElsewhere" data-id="' + esc(i.id) + '">Already assessed?</button>') +
+          '<button class="btn ghost sm" data-action="App.openVendor" data-id="' + esc(i.id) + '">Review</button></div>';
+      }).join('') + '</div>' : '') +
       (d.disp ? '<div class="src">Not scored from ' + esc(src) + ' signal' + (d.disp.reviewDue ? ' · review due ' + esc(d.disp.reviewDue) : ' · no review date set') + '</div>' : '') +
-      (t && d.rag !== 'green' ? '<div class="src" style="margin:8px 0 2px">How to fix</div><ul class="prop-actions">' + t.actions.map(function (a) { return '<li>' + esc(a.t) + '</li>'; }).join('') + '</ul>' : '') +
-      (biz ? '<div class="src" style="margin-top:6px">Feeds the business risk: <b>' + esc(biz.title) + '</b>' + (inReg ? ' (' + esc(inReg.id) + ' in the register)' : pending ? ' (proposed below)' : '') + '</div>' : '') +
-      '<div class="chk-btns">' +
-      (pending && !READONLY ? '<button class="btn sm" data-action="App.showProposal" data-id="' + esc(bizKey || c.tpl) + '">Review the proposal</button>' : '') +
-      (READONLY ? '' : '<button class="btn ' + (d.disp ? 'ghost' : 'quiet') + ' sm" data-action="App.setDisposition" data-id="' + esc(c.id) + '">' + (d.disp ? 'Edit coverage' : 'Covered another way?') + '</button>') +
-      (aiOn ? '<button class="btn ghost sm" data-action="App.explainCheck" data-id="' + esc(c.id) + '">Explain this</button>' : '') +
-      '</div>' +
+      (biz ? '<p class="chk-why">Why it matters: ' + esc(biz.title) + (inReg ? ' (' + esc(inReg.id) + ' in the register)' : pending ? ' (proposed below)' : '') + '</p>' : '') +
+      (showSteps ? '<ol class="chk-steps">' + t.actions.map(function (a) { return '<li>' + esc(a.t) + '</li>'; }).join('') + '</ol>' : '') +
+      (more ? '<details class="chk-more"><summary>Full detail from the scan</summary><p class="chk-note">' + esc(more) + '</p></details>' : '') +
+      '<div class="chk-btns">' + primary + quiet.join('') + '</div>' +
+      (controls ? '<div class="src chk-controls">Controls: ' + esc(controls.join(', ')) + '</div>' : '') +
       '<div id="checkExplain-' + esc(c.id) + '">' + (_checkExplainCache[c.id] ? '<div class="card" style="margin:8px 0;font-size:12.5px"><div class="chip st-Intreatment" style="margin-bottom:6px">' + esc(window.CheckpointAI ? window.CheckpointAI.DISCLAIMER : '') + '</div>' + escAiText(_checkExplainCache[c.id]) + '</div>' : '') + '</div>' +
       '</div>';
     return '<div class="check-row-group open" data-check="' + esc(c.id) + '">' + main + detail + '</div>';
@@ -10215,7 +10245,8 @@ function showModal(opts) {
     var st = S.settings || {}, on = copilotOn();
     var when = st.copilotBriefingAt ? fmtDate(String(st.copilotBriefingAt).slice(0, 10)) : '';
     el.innerHTML = '<div class="fw-admin-row"><div><b>Microsoft 365 Copilot</b><p>Ask Copilot about your compliance position: what is overdue, when the next audit is, what to fix first. ' +
-      'Checkpoint keeps a dated briefing in its SharePoint site, and a Checkpoint agent in Copilot answers from it and from your policies. Copilot only shows each person what they can already open.</p></div>' +
+      'Checkpoint keeps a dated briefing in its SharePoint site, and a Checkpoint agent in Copilot answers from it and from your policies. Copilot only shows each person what they can already open.</p>' +
+      '<p class="src" style="margin-top:6px"><b>Who can read it:</b> the briefing is a Word file in your Checkpoint SharePoint site. Anyone who can open that site can read it, including your top risks.</p></div>' +
       (READONLY ? '' : '<button class="toggle' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" aria-label="Keep the Copilot briefing" data-action="App.toggleCopilot"></button>') + '</div>' +
       (on ? '<p class="src" style="margin-top:8px">' + (when ? 'Briefing last written ' + when + (st.copilotBriefingUrl && isSafeUrl(st.copilotBriefingUrl) ? ' (<a href="' + esc(st.copilotBriefingUrl) + '" target="_blank" rel="noopener">open</a>)' : '') + '. It refreshes after each scan, and daily when Checkpoint is opened.' : 'No briefing written yet.') + '</p>' +
         '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">' +
@@ -26472,6 +26503,7 @@ function showModal(opts) {
         '<div class="d-sec"><h4>Review</h4>' +
         '<div class="d-kv"><span>Status</span><b><span class="chip st-' + v.reviewStatus.replace(/ /g, '') + '">' + esc(v.reviewStatus) + '</span></b></div>' +
         '<div class="d-kv"><span>Last reviewed</span><b>' + (v.lastReviewed ? fmtDate(v.lastReviewed) : 'Never') + '</b></div>' +
+        (function () { var a = window.CheckpointLib.supplierAssessed(v.assessed); return a.date && a.date === v.lastReviewed ? '<div class="d-kv"><span>Assessed elsewhere</span><b style="font-weight:400">' + esc(a.by) + (/^https:\/\//i.test(a.evidenceUrl) ? ' · <a href="' + esc(a.evidenceUrl) + '" target="_blank" rel="noopener noreferrer">evidence</a>' : '') + (a.recordedBy ? ' · recorded by ' + esc(a.recordedBy) : '') + '</b></div>' : ''; })() +
         '<div class="d-kv"><span>Next review due</span><b style="' + (od ? 'color:var(--fail)' : '') + '">' + (v.nextReviewDue ? fmtDate(v.nextReviewDue) + (od ? ' ' + icon('flag') + ' overdue' : '') : 'Not set') + '</b></div>' +
         '<div class="d-kv"><span>Owner</span><b>' + esc(v.owner) + '</b></div>' +
         '<div class="d-kv"><span>Certifications</span><b>' + esc(v.certifications || '—') + '</b></div>' +
@@ -26509,7 +26541,8 @@ function showModal(opts) {
         (window.CheckpointLib.supplierEnded(v) || v.questionnaireStatus === 'Link requested' ? '' :
           '<button class="btn ghost sm" data-action="App.requestVendorQuestionnaireLink" data-id="' + v.id + '">Request self-service link</button>') +
         (window.CheckpointLib.supplierEnded(v) ? '' : '<button class="btn ghost sm" data-action="App.recordVendorQuestionnaire" data-id="' + v.id + '">Record answers</button>' +
-        '<button class="btn sm" data-action="App.markVendorReviewed" data-id="' + v.id + '">Mark reviewed</button>') +
+        '<button class="btn sm" data-action="App.markVendorReviewed" data-id="' + v.id + '">Mark reviewed</button>' +
+        (READONLY ? '' : '<button class="btn ghost sm" data-action="App.assessedElsewhere" data-id="' + v.id + '">Already assessed?</button>')) +
         '<button class="btn ghost sm" data-action="App.editVendor" data-id="' + v.id + '">Edit</button>' +
         (!READONLY && !window.CheckpointLib.supplierEnded(v) ? '<button class="btn ghost sm" data-action="App.editVendorExitPlan" data-id="' + v.id + '">Exit plan</button>' +
           '<button class="btn ghost sm" data-action="App.endVendor" data-id="' + v.id + '">End relationship</button>' : '') +
@@ -26818,6 +26851,61 @@ function showModal(opts) {
       toast('<b>' + v.id + '</b> exit plan saved');
       renderVendors();
       App.openVendor(id);
+    },
+
+    /* A supplier that was already assessed somewhere else: another system,
+       an auditor, or the supplier's own ISO 27001 certificate or SOC 2
+       report. Counts as the review from the day it was really done, so the
+       next one falls due from that day. A person has to confirm they read
+       the evidence (A.5.19, A.5.22). */
+    assessedElsewhere: async function (id) {
+      var L = window.CheckpointLib;
+      var v = (S.vendors || []).find(function (x) { return x.id === id; });
+      if (!v) return;
+      var today = L.todayStr();
+      var who = (typeof myDisplayName === 'function' && myDisplayName()) || '';
+      var read = function (vals) {
+        return { by: vals.by, date: vals.date, evidenceUrl: vals.evidenceUrl, confirmed: vals.confirmed === 'yes' || vals.confirmed === true };
+      };
+      var vals = await showModal({
+        title: 'Already assessed: ' + v.name,
+        message: 'Record a review that was done somewhere else. It counts from the day it was done.',
+        fields: [
+          { id: 'by', label: 'Who assessed it?', type: 'text', value: '', placeholder: 'Their ISO 27001 certificate (issued by BSI)' },
+          { id: 'date', label: 'Date it was done', type: 'date', value: '' },
+          { id: 'evidenceUrl', label: 'Link to the evidence', type: 'text', value: '', placeholder: 'https://' },
+          { id: 'confirmed', type: 'checkbox', value: false, label: 'I have read it. It covers what ' + v.name + ' does for us.' }
+        ],
+        confirmText: 'Save as reviewed',
+        validate: function (x) {
+          var plan = L.supplierAssessedPlan(v, read(x), who, today, supplierMonths());
+          return plan.ok ? null : plan.errors[0];
+        }
+      });
+      if (!vals) return;
+      var plan = L.supplierAssessedPlan(v, read(vals), who, today, supplierMonths());
+      if (!plan.ok) { toastError(plan.errors[0]); return; }
+      var prev = { lastReviewed: v.lastReviewed, nextReviewDue: v.nextReviewDue, reviewStatus: v.reviewStatus, assessed: v.assessed };
+      v.lastReviewed = plan.lastReviewed;
+      v.nextReviewDue = plan.nextReviewDue;
+      v.reviewStatus = plan.reviewStatus;
+      v.assessed = plan.assessed;
+      busy(true);
+      try {
+        await Store.updateVendor(v);
+      } catch (e) {
+        v.lastReviewed = prev.lastReviewed; v.nextReviewDue = prev.nextReviewDue; v.reviewStatus = prev.reviewStatus; v.assessed = prev.assessed;
+        busy(false); warn(e); toastError('Could not save. The supplier was not changed.'); return;
+      }
+      try { await syncVendorCalendar(v); } catch (e) { warn(e); }
+      audit('Supplier assessed elsewhere', 'Vendor', v.id, (prev.lastReviewed || 'never reviewed') + ' / due ' + (prev.nextReviewDue || 'unset'),
+        'Assessed ' + plan.lastReviewed + ' by ' + plan.assessed.by + ' (' + plan.assessed.evidenceUrl + ') / due ' + plan.nextReviewDue);
+      busy(false);
+      log('<b>' + esc(v.id) + '</b> recorded as assessed elsewhere on ' + fmtDate(plan.lastReviewed) + ' — next review ' + fmtDate(plan.nextReviewDue) + '.');
+      toast('<b>' + esc(v.id) + '</b> marked reviewed' + (plan.overdue ? ' (that review is already past due)' : ''));
+      renderVendors(); renderNavCounts(); renderCalendar(); renderDash();
+      if (document.getElementById('drawer').classList.contains('open')) App.openVendor(id);
+      if (document.getElementById('checkList')) { renderScanChecks(true); }
     },
 
     markVendorReviewed: async function (id) {
