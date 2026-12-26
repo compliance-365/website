@@ -118,10 +118,18 @@
     if (typeof v === 'boolean') return v ? 'true' : '';
     return String(v);
   }
-  function differingFields(backupRec, liveRec) {
-    var out = [];
+  /* Controls: SharePoint holds a title to 255 characters, so the app shows the full title from its own copy, and the 30 withdrawn
+     ISM rows carry in-memory-only fields (withdrawnIsm, and the Applicable and Justification the app derives from it). None of
+     those is a saved value, so none is a difference (found on the first real-tenant run, 26 Dec 2026: 167 false differences). */
+  function ignoredFor(key, rec) {
+    if (key !== 'controls' && key !== 'clauses') return null;
+    return function (k) { return k === 't' || k === 'withdrawnIsm' || (rec && rec.withdrawnIsm && (k === 'app' || k === 'just')); };
+  }
+  function differingFields(backupRec, liveRec, key) {
+    var out = [], skip = ignoredFor(key, backupRec);
     Object.keys(backupRec || {}).forEach(function (k) {
       if (k.charAt(0) === '_' || k.charAt(0) === '@') return;
+      if (skip && skip(k)) return;
       if (plain(backupRec[k]) !== plain(liveRec ? liveRec[k] : undefined)) out.push(k);
     });
     return out;
@@ -147,7 +155,7 @@
         seen[id] = true;
         var cur = liveById[id];
         if (!cur) { res.missing.push(rec); return; }
-        var fields = differingFields(rec, cur);
+        var fields = differingFields(rec, cur, def.key);
         if (fields.length) res.different.push({ id: id, backup: rec, live: cur, fields: fields });
         else res.same++;
       });
