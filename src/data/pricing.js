@@ -125,10 +125,11 @@ export const MODULES = [
 // The modules shown on /pricing/ and offered at checkout.
 export const LISTED_MODULES = MODULES.filter((m) => m.listed !== false);
 
-// Optional add-on, flat price regardless of headcount tier.
-export const ADDONS = [
-  { id: 'ai', name: 'AI assistant', tag: 'Compliance copilot, mock auditor, questionnaire assistant', price: 1200 }
-];
+// Optional add-ons, flat price regardless of headcount tier. Empty since
+// 26 Dec 2026: the Azure OpenAI "AI assistant" ($1,200) is no longer sold
+// or advertised. The code and the Paddle/lambda price ids stay so existing
+// links still resolve; add an entry here only if a new add-on is launched.
+export const ADDONS = [];
 
 // Published Enterprise (250+ staff) pricing — deliberately NOT wired into
 // computeQuote()/checkout. Headcount above 250 is open-ended, so a flat
@@ -149,9 +150,8 @@ export const ENTERPRISE = {
   billingPeriod: 'Annual, invoiced (PO and multi-year terms available)',
   startingPrice: 14999,       // per framework/year, standard frameworks
   startingPriceSoc2: 17999,   // SOC 2 carries the same premium over standard as it does at Micro/Growth
-  addonPrice: ADDONS.find((a) => a.id === 'ai').price,
   features: [
-    'The full Checkpoint experience for every framework — control set, continuous evidence, posture scanning, reports and AI tools',
+    'The full Checkpoint experience for every framework — control set, continuous evidence, posture scanning and reports',
     'Multiple Microsoft 365 tenants or legal entities under one engagement',
     'Sign-in via your organisation’s existing Microsoft Entra ID — no separate credentials or directory to manage',
     'Dedicated onboarding session with a named Compliance365 contact',

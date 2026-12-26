@@ -35,16 +35,17 @@ describe('computeQuote() — self-serve pricing', () => {
     assert.equal(q.total, 26997);
   });
 
-  test('the bundle discount never applies to add-ons', () => {
+  test('no add-ons are sold: an old link asking for the retired AI add-on adds nothing', () => {
     const q = computeQuote(['iso27001', 'essential8', 'iso42001', 'iso27701'], ['ai'], 'growth');
-    assert.equal(q.discount.amount, Math.round(9999 * 4 * 0.1));
-    assert.equal(q.total, 9999 * 4 - q.discount.amount + 1200);
+    assert.equal(q.addonTotal, 0);
+    assert.deepEqual(q.addonLines, []);
+    assert.equal(q.total, 9999 * 4 - q.discount.amount);
   });
 
-  test('add-ons are added on top of the module subtotal', () => {
+  test('the quote is just the module subtotal', () => {
     const q = computeQuote(['iso27001', 'soc2'], ['ai'], 'micro');
-    assert.equal(q.addonTotal, 1200);
-    assert.equal(q.total, (7000 + 8999) + 1200);
+    assert.equal(q.addonTotal, 0);
+    assert.equal(q.total, 7000 + 8999);
   });
 
   test('enterprise tier is always custom — no fabricated total', () => {
