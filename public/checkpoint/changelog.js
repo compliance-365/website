@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.310.2',
+    date: '2026-12-26',
+    entries: [
+      'A new incident, supplier, training assignment or policy assignment now saves even when the person saving cannot add columns to the SharePoint lists. Until a SharePoint site owner opens this version once, the newer columns (Contained, Supplier involved, exit plan, account ID) may not exist yet; blank values for them are no longer sent. Anything you fill in is still saved, and clearing a saved value is still saved.'
+    ]
+  },
+  {
     version: '1.310.1',
     date: '2026-12-26',
     entries: [
