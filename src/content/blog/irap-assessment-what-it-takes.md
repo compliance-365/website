@@ -5,6 +5,7 @@ description: "What drives the effort and timeline of an IRAP assessment, why rea
 date: 2026-12-02
 author: "Compliance365"
 tags: ["IRAP", "ISM", "Government", "Cloud", "Australia"]
+lastModified: 2026-12-27
 image: "/assets/blog-irap-what-it-takes.svg"
 ---
 
@@ -102,6 +103,19 @@ For cloud services, the Protective Security Policy Framework expects Commonwealt
 
 The cheapest way to handle the next assessment is to keep your control register and evidence current in between, rather than rebuilding it every two years.
 
+## Buying a service? How to check a vendor's IRAP status
+
+There is no IRAP certification to look up, so a badge or the words "IRAP certified" tell you little. ASD's consumer guide says providers should not claim their service is certified or approved by ASD or IRAP. Before you buy:
+
+1. **Ask for the full report and the controls matrix.** A cover letter is not enough. The matrix lists each ISM control that applies, its status and the reason.
+2. **Check the scope.** The services you plan to use need to be named in the report. A provider may have had only some of its products assessed.
+3. **Check the classification.** An assessment at OFFICIAL: Sensitive does not cover PROTECTED information.
+4. **Check the date.** For cloud services, the Protective Security Policy Framework expects an assessment within the previous 24 months.
+5. **Check the assessor.** They should be on ASD's list of IRAP assessors, and independent of whoever designed the system or prepared it for assessment.
+6. **Read the findings.** There is no pass or fail. Look at what was not in place, what the provider plans to do, and which controls are left for you.
+
+Your authorising officer then decides whether to accept the risks. Source: [ASD, IRAP consumer guide](https://www.cyber.gov.au/irap/irap-consumer-guide).
+
 <hr style="margin:36px 0;border:0;border-top:1px solid #DDD8CF" />
 
 ## The short version
@@ -111,6 +125,7 @@ The cheapest way to handle the next assessment is to keep your control register 
 | Is there an IRAP certificate? | No. The assessor writes a report and controls matrix, and your customer decides whether to accept the risks |
 | What does it involve? | Readiness, the independent assessment, and your own staff time |
 | Does ISO 27001 count? | Only a little. Its SoA is not a system security plan |
+| How do you check a vendor? | Ask for the full report and controls matrix, then check scope, classification, date and assessor |
 | Can one firm do both? | Not for the same system. The assessor must be independent |
 | Biggest driver of effort? | The system boundary, then the classification |
 | How long? | Months for readiness, then weeks to months for the assessment |
