@@ -41,7 +41,7 @@ after(async () => { if (browser) await browser.close(); servers.forEach((s) => s
 const until = async (fn, ms) => { for (let i = 0; i < (ms || 8000) / 50 && !(await fn()); i++) await new Promise((r) => setTimeout(r, 50)); };
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const closeModal = (p) => p.evaluate(() => { const m = document.getElementById('modalBox'), o = document.getElementById('modalOverlay'); if (m) m.classList.remove('open'); if (o) o.classList.remove('open'); });
-const tenant = (T) => Object.fromEntries(Object.values(T.lists).map((l) => [l.name, Object.fromEntries(Object.values(l.items).map((i) => [i.id, clone(i.fields)]))]));
+const tenant = (T) => Object.fromEntries(Object.values(T.lists).filter((l) => l.name !== 'Checkpoint StaffInfo' /* 1.310.5: the new small staff list is checked in staff-load-1310-5 */).map((l) => [l.name, Object.fromEntries(Object.values(l.items).map((i) => [i.id, clone(i.fields)]))]));
 function diffTenant(before, after) {
   const out = [];
   for (const name of new Set(Object.keys(before).concat(Object.keys(after)))) {
@@ -107,7 +107,9 @@ describe('a tenant built on ' + VER, { skip: skipReason || false }, () => {
     for (const id of ['MR-001', 'MR-002', 'MR-003']) { await a.evaluate((id) => window.App.openReview(id), id); await a.waitForTimeout(150); }
     await a.evaluate(() => window.App.closeDrawer());
     await a.waitForTimeout(1200);
-    assert.deepEqual(T.writes.slice(mark), [], 'opening wrote to SharePoint: ' + JSON.stringify(T.writes.slice(mark)).slice(0, 300));
+    /* 1.310.5: the first open also creates and fills the small Checkpoint StaffInfo list; nothing else may be written. */
+    const opened = T.writes.slice(mark).filter((w) => w.list !== 'Checkpoint StaffInfo');
+    assert.deepEqual(opened, [], 'opening wrote to SharePoint: ' + JSON.stringify(opened).slice(0, 300));
     assert.deepEqual(deletes, []);
     assert.deepEqual(diffTenant(before, tenant(T)), [], 'every field of every row is unchanged');
     assert.deepEqual(T.problems, []);

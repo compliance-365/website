@@ -178,7 +178,7 @@ after(async () => {
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const until = async (fn, ms) => { for (let i = 0; i < (ms || 10000) / 50 && !(await fn()); i++) await new Promise((r) => setTimeout(r, 50)); };
-const tenant = (T) => Object.fromEntries(Object.values(T.lists).map((l) => [l.name, Object.fromEntries(Object.values(l.items).map((i) => [i.id, clone(i.fields)]))]));
+const tenant = (T) => Object.fromEntries(Object.values(T.lists).filter((l) => l.name !== 'Checkpoint StaffInfo' /* 1.310.5: the new small staff list is checked in staff-load-1310-5 */).map((l) => [l.name, Object.fromEntries(Object.values(l.items).map((i) => [i.id, clone(i.fields)]))]));
 function diffTenant(before, after) {
   const out = [];
   for (const name of new Set(Object.keys(before).concat(Object.keys(after)))) {

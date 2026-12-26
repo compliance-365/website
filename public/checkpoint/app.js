@@ -6952,6 +6952,8 @@ function showModal(opts) {
        don't duplicate it here or every entry gets logged twice. */
     return Store.appendAudit(entry).catch(function (e) {
       console.error(e);
+      /* Staff may not be allowed to add to the audit log: their own record already shows what they did. */
+      if (Store.isStaffMode && Store.isStaffMode()) return;
       toastError('<b>Audit log entry not recorded:</b> ' + esc(e.message || e));
     });
   }
@@ -15354,7 +15356,7 @@ function showModal(opts) {
     var meKey = String(myUpn() || myDisplayName() || '').toLowerCase();
     var digestOn = (S.settings || {}).ownerDigestEnabled === 'true';
     var pref = meKey && notifyPrefs()[meKey] === 'weekly' ? 'weekly' : 'immediate';
-    var prefHtml = meKey && !(Store.kind === 'demo' && window._myTasksAs) ? '<p class="src my-notify">Email me about new tasks <select class="mini" data-change-action="App.setMyNotifyPref" aria-label="How to email me">' +
+    var prefHtml = meKey && !(Store.kind === 'demo' && window._myTasksAs) && !(Store.isStaffMode && Store.isStaffMode()) ? '<p class="src my-notify">Email me about new tasks <select class="mini" data-change-action="App.setMyNotifyPref" aria-label="How to email me">' +
       '<option value="immediate"' + (pref === 'immediate' ? ' selected' : '') + '>as they happen</option><option value="weekly"' + (pref === 'weekly' ? ' selected' : '') + (digestOn ? '' : ' disabled') + '>in one weekly email</option></select>' +
       (digestOn ? '' : ' <span>(the weekly email is off in Settings, so new tasks are emailed as they happen)</span>') + '</p>' : '';
     /* The demo's "viewing as" and the email preference are settings, not
@@ -22718,7 +22720,8 @@ function showModal(opts) {
   }
   async function saveProgressSnapshot() {
     try {
-      if (!Store || Store.kind !== 'sharepoint' || READONLY || !S) return;
+      /* Staff load only a few lists, so their copy of the registers is empty: they must never overwrite the shared snapshot. */
+      if (!Store || Store.kind !== 'sharepoint' || READONLY || RESTRICTED_ACCESS || !S) return;
       /* The plan counts the documents: wait for the register (its load
          schedules the snapshot again). */
       if (docRegisterState() !== 'ready') return;
@@ -36178,7 +36181,8 @@ function showModal(opts) {
     startDemo: async function () {
       _demoStartedAt = Date.now();
       Store = window.DemoStore;
-      S = await Store.load();
+      try { S = Store.kind === 'sharepoint' ? await loadRegistersForSession() : await Store.load(); }
+      catch (e) { if (e && (e.loadRefused || e.staffBlocked)) { showLoadRefusedScreen(e); return; } throw e; }
       restoreFullControlTitles();
       await detectAppCapabilities();
       await detectAppReadOnly();
@@ -36981,6 +36985,8 @@ function showModal(opts) {
   function checkForNewVersion() {
     var current = window.CHECKPOINT_VERSION;
     if (!current || !S || !S.settings) return;
+    /* Staff have no right to the shared Settings list (and only a copy of a few values in memory): never read or write it. */
+    if (RESTRICTED_ACCESS || (Store.isStaffMode && Store.isStaffMode())) return;
     var lastSeen = S.settings.lastSeenVersion;
     if (lastSeen && lastSeen !== current) {
       toast('Checkpoint updated to <b>v' + esc(current) + '</b> — <a href="#" data-action="App.openChangelog" style="color:inherit;text-decoration:underline">see what\'s new</a>');
@@ -37087,6 +37093,39 @@ function showModal(opts) {
     };
   }
 
+  /* Staff load only what they are allowed to read (My tasks, policy
+     acknowledgement, training). The role is already being read; if it is
+     staff the staff load runs straight away. If the full load is refused
+     (403 on a register) the person can only be staff, so it runs again the
+     staff way. Practitioners and Viewers load exactly as before. */
+  async function loadRegistersForSession(onStatus) {
+    if (!Store.setStaffMode) return Store.load(onStatus);
+    try { var preRole = await Graph.detectRole(); if (preRole && preRole.restricted) Store.setStaffMode(true); } catch (e) { /* the full load decides */ }
+    try { return await Store.load(onStatus); }
+    catch (e) {
+      if (!(e && e.status === 403) || Store.isStaffMode()) throw e;
+      /* Refused on one list, or a one-off refusal, is not staff: say which list, and write nothing. */
+      if (await Store.canReadRegisters()) { e.loadRefused = true; throw e; }
+      Store.setStaffMode(true);
+      return Store.load(onStatus);
+    }
+  }
+  function showLoadRefusedScreen(e) {
+    ['gate', 'wizard', 'appShell', 'notActivated', 'accessRevoked'].forEach(function (id) { var x = document.getElementById(id); if (x) x.style.display = 'none'; });
+    var el = document.getElementById('loadRefused');
+    if (!el) return;
+    el.style.display = 'flex';
+    var t = document.getElementById('loadRefusedText');
+    var h = el.querySelector('h1');
+    if (e && e.staffBlocked) {
+      if (h) h.textContent = 'Checkpoint cannot open for this account';
+      if (t) t.textContent = 'Your account cannot read the information Checkpoint needs to show your tasks. Nothing was changed. Please ask the person who runs Checkpoint for your organisation to check your access, or contact Compliance365 support.';
+      return;
+    }
+    if (h) h.textContent = 'Checkpoint could not read one of its lists';
+    if (t) t.textContent = 'Microsoft refused Checkpoint access to the list "' + (e && e.refusedList || 'one of the registers') + '". Nothing was opened and nothing was changed. If you are a practitioner, check your permissions on that list in SharePoint, or reload to try again. If it keeps happening, ask the person who runs Checkpoint for your organisation.';
+  }
+
   /* Sets READONLY and RESTRICTED_ACCESS from Graph.detectRole() (see
      graph.js — reads Entra ID group membership, "Checkpoint
      Viewers"/"Checkpoint Practitioners" first; if neither matches, falls
@@ -37112,6 +37151,8 @@ function showModal(opts) {
       VIEWER_READONLY = !!role.readOnly;
       RESTRICTED_ACCESS = !!role.restricted;
     } catch (e) { warn(e); VIEWER_READONLY = false; RESTRICTED_ACCESS = false; }
+    /* Loaded the staff way (by role, or because the registers were refused): staff view. */
+    if (Store.isStaffMode && Store.isStaffMode()) { RESTRICTED_ACCESS = true; VIEWER_READONLY = false; }
     recomputeReadOnly();
   }
 
@@ -38148,10 +38189,11 @@ function showModal(opts) {
     signInProgress('registers');
 
     try {
-      S = await Store.load(function (m) { if (status) status.textContent = m; });
+      S = await loadRegistersForSession(function (m) { if (status) status.textContent = m; });
       restoreFullControlTitles();
       loadTiming('registers');
     } catch (e) {
+      if (e && (e.loadRefused || e.staffBlocked)) { busy(false); showLoadRefusedScreen(e); return; }
       /* Only reachable if ensureLists() refused to create a list this
          tenant is missing and window.CHECKPOINT_ACTIVATION.verified
          wasn't set above — i.e. neither this browser's localStorage nor

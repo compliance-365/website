@@ -225,8 +225,12 @@ export async function openRobotWindows(browser, baseUrl, opts) {
        its status menus), as a person would before working. On a slow
        machine networkidle can come first. */
     ready: async (page) => {
-      await page.evaluate(() => window.App && window.App.go && window.App.go('soa')).catch(() => {});
-      await page.waitForSelector('select[data-change-action="App.setSt"]', { state: 'attached', timeout: 30000 });
+      /* A staff session loads only My tasks, policies and training (1.310.5), so it has no SoA to wait for. */
+      await page.waitForFunction(() => {
+        if (window.SpStore && window.SpStore.isStaffMode && window.SpStore.isStaffMode()) { const b = document.getElementById('myTasksBody'); return !!(b && b.innerText.length > 0); }
+        if (window.App && window.App.go) window.App.go('soa');
+        return !!document.querySelector('select[data-change-action="App.setSt"]');
+      }, null, { timeout: 30000, polling: 200 });
     },
     close: async () => { for (const p of pages) await p.context().close().catch(() => {}); }
   };

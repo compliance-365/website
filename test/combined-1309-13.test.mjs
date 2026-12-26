@@ -52,7 +52,7 @@ const until = async (fn, ms) => { for (let i = 0; i < (ms || 8000) / 50 && !(awa
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const closeModal = (p) => p.evaluate(() => { const m = document.getElementById('modalBox'), o = document.getElementById('modalOverlay'); if (m) m.classList.remove('open'); if (o) o.classList.remove('open'); });
 /* Every row of every list as SharePoint holds it: { list: { rowId: fields } }. */
-const tenant = (T) => Object.fromEntries(Object.values(T.lists).map((l) => [l.name, Object.fromEntries(Object.values(l.items).map((i) => [i.id, clone(i.fields)]))]));
+const tenant = (T) => Object.fromEntries(Object.values(T.lists).filter((l) => l.name !== 'Checkpoint StaffInfo' /* 1.310.5: the new small staff list is checked in staff-load-1310-5 */).map((l) => [l.name, Object.fromEntries(Object.values(l.items).map((i) => [i.id, clone(i.fields)]))]));
 function diffTenant(before, after) {
   const out = [];
   for (const name of new Set(Object.keys(before).concat(Object.keys(after)))) {
@@ -131,7 +131,9 @@ for (const ver of Object.keys(OLD)) {
       const [a] = robot.pages;
       await robot.open(a); await robot.ready(a); await closeModal(a);
       await walk(a); await until(() => false, 1500);
-      assert.deepEqual(T.writes.slice(mark), [], 'opening wrote to SharePoint: ' + JSON.stringify(T.writes.slice(mark)).slice(0, 300));
+      /* 1.310.5: the first open also creates and fills the small Checkpoint StaffInfo list; nothing else may be written. */
+      const opened = T.writes.slice(mark).filter((w) => w.list !== 'Checkpoint StaffInfo');
+      assert.deepEqual(opened, [], 'opening wrote to SharePoint: ' + JSON.stringify(opened).slice(0, 300));
       assert.deepEqual(del.deletes, []);
       assert.deepEqual(diffTenant(before, tenant(T)), [], 'every field of every row is unchanged');
       const train = Object.values(T.lists).find((l) => l.name === 'Checkpoint Training');

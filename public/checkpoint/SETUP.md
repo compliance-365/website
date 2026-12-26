@@ -488,9 +488,19 @@ that person's own record of their own competence, so they have to be
 able to write it.
 
 That means the wider staff population needs **Contribute** on
-`Checkpoint Attestations` and `Checkpoint Training`, and **Read** on
+`Checkpoint Attestations` and `Checkpoint Training`, **Read** on
 `Checkpoint Documents` so they can open the policy they are being asked
-to acknowledge. Nothing else.
+to acknowledge, and **Read** on `Checkpoint StaffInfo` and
+`Checkpoint Entitlements`. `Checkpoint StaffInfo` is a small list
+Checkpoint fills in itself the first time an owner opens it (1.310.5): a
+copy of eight named values from Settings (the licence file, theme, logo
+and name, brand colour, partner name and training profile). Webhook
+addresses, approvers, auditor access and pending requests are never
+copied. Settings stays the only source, and staff need **no access to
+Settings**. A staff session reads these four lists and no other register.
+**Before 1.310.5 a staff member with only the first three permissions
+could not open Checkpoint at all**; clients who made staff site Members
+got around it by giving them Edit on every register.
 
 1. In the same **Advanced permissions settings** screen as §5a, **Create
    group** → name it `Checkpoint Staff` → add everyone who will be
@@ -499,7 +509,7 @@ to acknowledge. Nothing else.
 2. Break inheritance on `Checkpoint Attestations` and
    `Checkpoint Training`, and grant `Checkpoint Staff` **Contribute** on
    both.
-3. Grant `Checkpoint Staff` **Read** on `Checkpoint Documents`.
+3. Grant `Checkpoint Staff` **Read** on `Checkpoint Documents`, `Checkpoint StaffInfo` and `Checkpoint Entitlements`. Do not grant anything on `Checkpoint Settings` or `Checkpoint AuditLog` (the acknowledgement is kept in the Attestations and Training rows themselves; an audit line is written only where staff already have add rights). If `Checkpoint StaffInfo` does not exist yet, an owner must open Checkpoint once after the upgrade.
 4. Grant nothing else. A member of `Checkpoint Staff` who is not also a
    Practitioner or Viewer sees only the trimmed Staff view (§ 5a) and can
    acknowledge their own policies; every other list is Contribute/Read
