@@ -82,6 +82,32 @@ test('the ISO 27001 cost guide opens with the answer and makes no claim we canno
   }
 });
 
+test('the Essential Eight page is about reaching ML2, with the DISP requirement sourced', () => {
+  const src = read('src/pages/services/essential-eight.astro');
+  const [, title] = src.match(/<Base\s+title="([^"]*)"/);
+  const [, desc] = src.match(/<Base[\s\S]*?description="([^"]*)"/);
+  assert.match(title, /Essential Eight ML2/);
+  assert.match(title, /DISP/);
+  assert.ok(title.length <= 65 && desc.length <= 160, `${title.length} / ${desc.length}`);
+  assert.match(src, /What is Essential Eight Maturity Level 2\?/);
+  assert.match(src, /id="disp-ml2"/);
+  assert.match(src, /DISP-member-requirements-factsheet\.pdf/, 'cites Defence');
+  assert.match(src, /cyber\.gov\.au\/sites\/default\/files\/2026-10\/Essential%20Eight%20maturity%20model%20FAQ/, 'cites ASD');
+  assert.equal((src.match(/Do DISP members need Essential Eight ML2\?/g) || []).length, 2, 'on the page and in the FAQ data');
+  // Wrong or unsourced, removed Dec 2026. ASD does not recommend ML2 for everyone, and ML1 is not a half-finished ML2.
+  for (const gone of [/ASD-recommended baseline/, /partially implemented/, /30–40%/, /closer than you think/, /Self-attestation isn't sufficient/]) {
+    assert.doesNotMatch(src, gone);
+  }
+});
+
+test('the ISO 42001 page makes no claim we cannot source', () => {
+  const src = read('src/pages/services/iso42001.astro');
+  for (const gone of [/88%/, /only 8%/, /immature/, /satisfies all of them/, /fastest path to demonstrating/, /Nobody else gives you/, /Combined engagements typically reduce total cost/]) {
+    assert.doesNotMatch(src, gone);
+  }
+  assert.equal((src.match(/certification does not prove you comply with the Act/g) || []).length, 2, 'on the page and in the FAQ data');
+});
+
 test('the RFFR guide describes the SoA template as DEWR issues it', () => {
   const src = read('src/pages/resources/rffr-guide.astro');
   const rffr = JSON.parse(read('src/data/rffr-controls.json'));
