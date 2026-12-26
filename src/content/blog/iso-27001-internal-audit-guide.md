@@ -44,4 +44,4 @@ Complete the first full internal audit and a management review before Stage 2. O
 
 ## Independence
 
-If we helped you build the system, we say so, and you may prefer an outside auditor for the internal audit. We can run the audit where that independence is not an issue. See our [internal audit service](/services/internal-audit/) for how it works.
+If we helped you build the system, we say so, and you may prefer an outside auditor for the internal audit. We can run the audit where that independence is not an issue. See our [ISO 27001 internal audit services](/services/internal-audit/) for how it works.

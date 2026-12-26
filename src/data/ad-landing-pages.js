@@ -71,12 +71,12 @@ export const AD_LANDING_PAGES = [
     description: `ISO 42001 AI management system inside your Microsoft 365: on Checkpoint from ${licenceFrom('iso42001')} a year, or delivered at a fixed price in 8–12 weeks.`,
     eyebrow: 'ISO 42001 AI governance · Australia',
     h1: 'AI governance your customers will accept. <em>In 8–12 weeks.</em>',
-    lead: 'Enterprise procurement teams and cyber insurers now ask how you govern AI, including Copilot, ChatGPT and the models in your product. An ISO 42001 AI management system inside your Microsoft 365 answers them. Run it yourself on Checkpoint, or have us build it for a fixed price.',
+    lead: 'Customers are starting to ask how you govern AI, including Copilot, ChatGPT and the models in your product. An ISO 42001 AI management system inside your Microsoft 365 answers them. Run it yourself on Checkpoint, or have us build it for a fixed price.',
     trust: [`Starting from ${licenceFrom('iso42001')} a year`, '8–12 weeks', '30–40% less if you hold ISO 27001', 'Certification optional'],
     outcomes: [
       { h: 'Answer AI questionnaires with evidence', p: 'An AI inventory, risk and impact assessments, and human oversight records you can hand to a buyer instead of a promise.' },
       { h: 'Find the AI you didn’t know you had', p: 'A structured inventory of every AI system in use, including third-party tools and shadow AI, tiered by actual risk.' },
-      { h: 'Ready for the EU AI Act', p: 'If you sell to EU customers, ISO 42001 is the fastest way to show readiness before high-risk obligations apply in December 2027.' },
+      { h: 'Ready for the EU AI Act', p: 'If you sell to EU customers, ISO 42001 is a structured way to prepare before high-risk obligations apply in December 2027.' },
     ],
     steps: [
       { h: 'AI inventory', p: 'Every AI system you build, buy or embed, with an owner and a risk tier.' },
@@ -92,10 +92,10 @@ export const AD_LANDING_PAGES = [
     caseStudy: { slug: 'healthtech-integrated-isms-aims-pims', label: 'Healthcare technology: ISO 42001 added to an existing ISMS' },
     faqs: [
       { q: 'Can we do it ourselves?', a: `Yes. Checkpoint guides your team through the AI inventory, risk assessments and policies inside your own Microsoft 365. It is ${licenceFrom('iso42001')} a year for under 50 staff, with a ${TRIAL_DAYS}-day free trial, and you can book expert days for the impact workshop.` },
-      { q: 'Do we need formal certification?', a: 'No. ISO 42001 can run as an internal governance framework and still satisfy enterprise procurement. We build whichever path fits.' },
+      { q: 'Do we need formal certification?', a: 'No. ISO 42001 can run as an internal governance framework and still help you answer customer questions. We build whichever path fits.' },
       { q: 'Does it cover tools like Microsoft Copilot and OpenAI?', a: 'Yes. It applies to AI you develop, AI you buy, and AI embedded in your products. Your vendor owns the model; you own the use case and its oversight.' },
       { q: 'Do we need a new AI governance platform?', a: 'No. We implement it inside your existing Microsoft 365, on Checkpoint, our own console, included in the engagement.' },
-      { q: 'Can it sit alongside ISO 27001 and ISO 27701?', a: 'Yes. All three share the same structure, so policy, risk, evidence and audit are shared. Combined engagements are typically 30–40% cheaper.' },
+      { q: 'Can it sit alongside ISO 27001 and ISO 27701?', a: 'Yes. All three share the same structure, so policy, risk, evidence and audit are shared, and doing them together usually costs less.' },
     ],
     servicePage: 'services/iso42001/',
     checklist: { href: 'checklist/iso42001/', name: 'ISO 42001 readiness score' },

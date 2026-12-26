@@ -31,7 +31,7 @@ This covers your overall security governance structure — whether you have a de
 Assessment of your physical security arrangements — visitor management, secure storage for classified material, clean desk policy, and the physical security of any areas where classified work is performed. At higher DISP levels, this includes requirements for Tempest-compliant secure rooms if you're handling PROTECTED or above material on-site.
 
 **3. ICT security**
-This is where most of the technical uplift effort concentrates. DISP ICT security requirements are aligned with the Australian Government's Information Security Manual (ISM) and its Essential Eight baseline. The specific requirements scale with the classification level of information you need to handle. At the base level, the expectation is generally Essential Eight ML2. For PROTECTED-level handling, requirements extend significantly.
+This is where most of the technical uplift effort concentrates. DISP ICT security requirements are aligned with the Australian Government's Information Security Manual (ISM) and its Essential Eight baseline. The specific requirements scale with the classification level of information you need to handle. Every member must meet or exceed [Essential Eight ML2](/services/essential-eight/#disp-ml2) across the corporate systems they use to correspond with Defence. For PROTECTED-level handling, requirements extend significantly.
 
 **4. Industrial security**
 How you protect classified assets, subcontract obligations, offshore restrictions, and supply chain security. Relevant if you're subcontracting or if you have offshore development or processing.
