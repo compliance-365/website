@@ -27,6 +27,8 @@ This matters, because the goal is not to pass. It is a clear, credible report th
 
 ## Two jobs, not one
 
+(If you want help with the first one, see our [IRAP assessment readiness service](/services/irap/).)
+
 Most of the confusion about IRAP comes from treating it as one job. It is two, and ASD's rules keep them apart.
 
 - **Readiness.** Defining the system, determining which ISM controls apply to it, implementing them, documenting them and gathering the evidence.
