@@ -9986,7 +9986,7 @@ function showModal(opts) {
       if (!byArea[c.area]) { byArea[c.area] = []; areas.push(c.area); }
       byArea[c.area].push(c);
     });
-    var aiOn = !!(S.entitlements && S.entitlements.ai);
+    var aiOn = aiReady();
 
     /* Totals for the filter pills, counted over exactly the same set the
        rows below are drawn from (relevantCheckDefs()), so a pill never
@@ -10655,7 +10655,7 @@ function showModal(opts) {
       w.innerHTML = S.lastResults ? '<div class="card" style="color:var(--paper-dim);font-size:var(--fs-2)">No new findings require risk treatment. The register already covers the current posture.</div>' : '';
       return;
     }
-    var aiOn = !!(S.entitlements && S.entitlements.ai);
+    var aiOn = aiReady();
     var crit = groups.filter(function (g) { return band(g.score) === 'Critical'; });
     var nFindings = groups.reduce(function (n, g) { return n + g.tpls.length; }, 0);
     var bulkBar = READONLY ? '' :
@@ -21686,6 +21686,15 @@ function showModal(opts) {
       apiVersion: '2024-08-01-preview'
     };
   }
+  /* Licensed AND set up. A button that can only answer "not configured, see
+     AI-SETUP.md" is a dead end for the person who clicked it, so the AI
+     buttons on results pages show only when the assistant really works.
+     The AI tools page itself stays visible to licensed tenants: it is where
+     it is set up. */
+  function aiReady() {
+    var c = aiGetConfig();
+    return !!(S.entitlements && S.entitlements.ai) && !!(c.enabled && c.endpoint && c.deployment);
+  }
 
   function aiInitOnce() {
     if (typeof window.CheckpointAI === 'undefined') return;
@@ -22541,7 +22550,7 @@ function showModal(opts) {
     var copilotNav = document.getElementById('navCopilot');
     if (copilotNav) copilotNav.style.display = aiAssistantOn ? '' : 'none';
     var riskAiDraftRow = document.getElementById('riskAiDraftRow');
-    if (riskAiDraftRow) riskAiDraftRow.style.display = aiAssistantOn ? '' : 'none';
+    if (riskAiDraftRow) riskAiDraftRow.style.display = aiReady() ? '' : 'none';
     var tplAiTailorRow = document.getElementById('tplAiTailorRow');
     if (tplAiTailorRow) tplAiTailorRow.style.display = aiAssistantOn ? '' : 'none';
     /* Evidence interpretation lives in the Documents view rather than

@@ -16,7 +16,16 @@ window.CHECKPOINT_CHANGELOG = [
     date: '2026-12-26',
     entries: [
       'Opening a result on the Posture scan page is now simpler. It says the problem in plain words, with the real number, and gives one main button for the next step: the supplier register, the right screen in Checkpoint, or the right Microsoft, AWS or GitHub admin site. The steps are numbered, the control numbers sit at the bottom, and the full scan detail is one click away. Nothing about how a check is scored has changed.',
-      'The Supplier security assessments check now names the suppliers that need a review, with a Review button on each one. It lists Critical and High suppliers first.'
+      'The Supplier security assessments check now names the suppliers that need a review, with a Review button on each one. It lists Critical and High suppliers first.',
+      'New "Already assessed?" on each supplier that needs a review. Use it when the supplier was already checked somewhere else: another system, an auditor, or their own ISO 27001 certificate or SOC 2 report. You record who assessed it, the date it was really done and a link to the evidence, and you confirm you read it. It counts as the review from that date and falls due again after your usual interval. A certificate on its own does not count.'
+    ]
+  },
+  {
+    version: '1.310.5',
+    date: '2026-12-26',
+    entries: [
+      'The "Explain this" button on posture scan checks, the "AI insight" button on proposed risks and the "AI draft" row on a new risk now show only when the AI assistant is set up. Before, pressing them on a tenant without it opened a message that sent you to a setup file.',
+      'Plain links, such as a help-file link in a message, now use the page\'s link colour. They were dark blue on the dark theme and hard to read.'
     ]
   },
   {
