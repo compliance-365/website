@@ -13466,7 +13466,9 @@
     if (!b.kind) return c;
     var na = function (note) { return { state: 'na', note: note }; };
     if (b.kind === 'low') {
-      ['review', 'cert', 'questionnaire', 'contract'].forEach(function (k) { if (c[k] && c[k].state === 'gap') c[k] = na('No assessment needed: low risk, reason recorded'); });
+      ['cert', 'questionnaire', 'contract'].forEach(function (k) { if (c[k] && c[k].state === 'gap') c[k] = na('No assessment needed: low risk, reason recorded'); });
+      /* Only a supplier that never had a review date stops counting the review as a gap. A review date that has passed still counts as overdue, as it does in the queue and the calendar. */
+      if (c.review && c.review.state === 'gap' && !v.nextReviewDue) c.review = na('No assessment needed: low risk, reason recorded');
     } else if (b.kind === 'large') {
       if (c.questionnaire.state === 'gap') c.questionnaire = na('Not needed: a large provider does not answer questionnaires');
       var entry = supplierProviderById(providers, b.providerId);

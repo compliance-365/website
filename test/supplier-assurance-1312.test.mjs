@@ -98,7 +98,9 @@ describe('supplier kinds (pure)', () => {
     assert.equal(overdue.review, null, 'an overdue supplier stays overdue');
     const od = V({ criticality: 'Medium', lastReviewed: '2025-01-01', nextReviewDue: '2026-01-01', reviewStatus: 'Overdue', basis: overdue.basis });
     const odItem = L.supplierAssurance([od], TODAY).items[0], odPlain = L.supplierAssurance([Object.assign({}, od, { basis: null })], TODAY).items[0];
-    assert.notEqual(odItem.checks.review.state, 'gap', 'a confirmed Low supplier is not counted as a review gap');
+    assert.equal(odItem.checks.review.state, 'gap', 'a review date that has passed still counts as overdue, like the queue and the calendar');
+    const nv = L.supplierAssurance([V({ criticality: 'Medium', basis: overdue.basis })], TODAY).items[0];
+    assert.equal(nv.checks.review.state, 'na', 'a Low supplier that never had a review date is not counted as a review gap');
     assert.ok(odItem.pct >= odPlain.pct);
     const v = V({ criticality: 'Low' }); const i = { kind: 'low', reason: 'Supplies stationery, holds no data' }; const a = JSON.stringify([v, i]);
     L.supplierBasisPlan(v, i, 'Matt', TODAY, MONTHS); assert.equal(JSON.stringify([v, i]), a, 'the input is not changed');
