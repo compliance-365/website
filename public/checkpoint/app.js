@@ -10082,7 +10082,7 @@ function showModal(opts) {
     var head = d.disp ? window.CheckpointLib.dispositionHeadline(d.disp, src) : window.CheckpointLib.checkHeadline(noteText, 80);
     var main = '<button class="check-row chk-main' + (instant ? ' show' : '') + '" data-action="App.toggleCheckRow" data-id="' + esc(c.id) + '" aria-expanded="' + open + '">' +
       '<span class="chip ' + d.cls + '">' + esc(d.lbl) + '</span>' +
-      '<span class="lbl">' + esc(c.label) + (head ? '<span class="chk-head">' + esc(head) + '</span>' : '') + '</span>' +
+      '<span class="lbl">' + esc(c.label) + (head && !open ? '<span class="chk-head">' + esc(head) + '</span>' : '') + '</span>' +
       '<span class="check-area-chevron" style="' + (open ? 'transform:rotate(180deg)' : '') + '">' + icon('chevron') + '</span></button>';
     if (!open) return '<div class="check-row-group" data-check="' + esc(c.id) + '">' + main + '</div>';
     var t = c.tpl && TPL[c.tpl];
@@ -10090,16 +10090,45 @@ function showModal(opts) {
     var biz = bizKey && window.CheckpointLib.businessRiskDef(bizKey);
     var inReg = biz && (S.risks || []).find(function (r) { return r.status !== 'Closed' && (r.tpl === bizKey || window.CheckpointLib.riskFindings(r).indexOf(c.tpl) !== -1); });
     var pending = c.tpl && (S.proposed || []).indexOf(c.tpl) !== -1;
+    /* 1.311.0 — an opened result says what is wrong in plain words,
+       names the records involved, and offers one main next step. Display
+       only: nothing here reads or changes a result, score or status. */
+    var L = window.CheckpointLib;
+    var fix = L.checkFixTarget(c);
+    var recs = null, heading = '';
+    if (c.id === 'supplier' && d.rag !== 'green' && !d.disp) {
+      recs = L.supplierCheckRecords(activeVendors(), L.todayStr());
+      heading = L.supplierCheckHeading(recs);
+      if (!recs.items.length) recs = null;
+    }
+    if (!heading) heading = L.checkHeadline(noteText, 110);
+    var showSteps = t && d.rag !== 'green' && !d.disp && !recs;
+    var controls = t && t.risk && t.risk.controls && t.risk.controls.length ? t.risk.controls : null;
+    var more = !recs && noteText && noteText.replace(/\s+/g, ' ').trim().replace(/\.$/, '') !== heading ? noteText : '';
+    var primary = '';
+    var proposalBtn = pending && !READONLY ? '<button class="btn sm" data-action="App.showProposal" data-id="' + esc(bizKey || c.tpl) + '">Review the proposal</button>' : '';
+    if (recs) primary = '<button class="btn sm" data-action="App.openVendor" data-id="' + esc(recs.items[0].id) + '">Review ' + esc(recs.items[0].name) + '</button>';
+    else if (fix && fix.kind === 'view') primary = '<button class="btn sm" data-action="App.go" data-id="' + esc(fix.view) + '">' + esc(fix.label) + '</button>';
+    else if (fix && fix.kind === 'url') primary = '<a class="btn sm" href="' + esc(fix.url) + '" target="_blank" rel="noopener noreferrer">' + esc(fix.label) + ' ↗</a>';
+    else primary = proposalBtn;
+    var quiet = [];
+    if (proposalBtn && primary !== proposalBtn) quiet.push('<button class="chk-link" data-action="App.showProposal" data-id="' + esc(bizKey || c.tpl) + '">Review the proposal</button>');
+    if (recs && fix && fix.kind === 'view') quiet.push('<button class="chk-link" data-action="App.go" data-id="' + esc(fix.view) + '">' + esc(fix.label) + '</button>');
+    if (!READONLY) quiet.push('<button class="chk-link" data-action="App.setDisposition" data-id="' + esc(c.id) + '">' + (d.disp ? 'Edit coverage' : 'Covered another way?') + '</button>');
+    if (aiOn) quiet.push('<button class="chk-link" data-action="App.explainCheck" data-id="' + esc(c.id) + '">Explain this</button>');
     var detail = '<div class="chk-detail">' +
-      (noteText ? '<p class="chk-note">' + esc(noteText) + '</p>' : '<p class="chk-note src">' + (d.r === null ? 'Not scanned yet. Run a scan to check this.' : 'No further detail from this check.') + '</p>') +
+      (heading ? '<p class="chk-heading">' + esc(heading) + '</p>' : '<p class="chk-note src">' + (d.r === null ? 'Not scanned yet. Run a scan to check this.' : 'No further detail from this check.') + '</p>') +
+      (recs ? '<div class="chk-items">' + recs.items.map(function (i) {
+        return '<div class="chk-item"><span class="chk-item-n">' + esc(i.name) + (i.meta ? ' <span class="src">· ' + esc(i.meta) + '</span>' : '') + '</span>' +
+          '<span class="chk-tag">' + esc(i.tag) + '</span>' +
+          '<button class="btn ghost sm" data-action="App.openVendor" data-id="' + esc(i.id) + '">Review</button></div>';
+      }).join('') + '</div>' : '') +
       (d.disp ? '<div class="src">Not scored from ' + esc(src) + ' signal' + (d.disp.reviewDue ? ' · review due ' + esc(d.disp.reviewDue) : ' · no review date set') + '</div>' : '') +
-      (t && d.rag !== 'green' ? '<div class="src" style="margin:8px 0 2px">How to fix</div><ul class="prop-actions">' + t.actions.map(function (a) { return '<li>' + esc(a.t) + '</li>'; }).join('') + '</ul>' : '') +
-      (biz ? '<div class="src" style="margin-top:6px">Feeds the business risk: <b>' + esc(biz.title) + '</b>' + (inReg ? ' (' + esc(inReg.id) + ' in the register)' : pending ? ' (proposed below)' : '') + '</div>' : '') +
-      '<div class="chk-btns">' +
-      (pending && !READONLY ? '<button class="btn sm" data-action="App.showProposal" data-id="' + esc(bizKey || c.tpl) + '">Review the proposal</button>' : '') +
-      (READONLY ? '' : '<button class="btn ' + (d.disp ? 'ghost' : 'quiet') + ' sm" data-action="App.setDisposition" data-id="' + esc(c.id) + '">' + (d.disp ? 'Edit coverage' : 'Covered another way?') + '</button>') +
-      (aiOn ? '<button class="btn ghost sm" data-action="App.explainCheck" data-id="' + esc(c.id) + '">Explain this</button>' : '') +
-      '</div>' +
+      (biz ? '<p class="chk-why">Why it matters: ' + esc(biz.title) + (inReg ? ' (' + esc(inReg.id) + ' in the register)' : pending ? ' (proposed below)' : '') + '</p>' : '') +
+      (showSteps ? '<ol class="chk-steps">' + t.actions.map(function (a) { return '<li>' + esc(a.t) + '</li>'; }).join('') + '</ol>' : '') +
+      (more ? '<details class="chk-more"><summary>Full detail from the scan</summary><p class="chk-note">' + esc(more) + '</p></details>' : '') +
+      '<div class="chk-btns">' + primary + quiet.join('') + '</div>' +
+      (controls ? '<div class="src chk-controls">Controls: ' + esc(controls.join(', ')) + '</div>' : '') +
       '<div id="checkExplain-' + esc(c.id) + '">' + (_checkExplainCache[c.id] ? '<div class="card" style="margin:8px 0;font-size:12.5px"><div class="chip st-Intreatment" style="margin-bottom:6px">' + esc(window.CheckpointAI ? window.CheckpointAI.DISCLAIMER : '') + '</div>' + escAiText(_checkExplainCache[c.id]) + '</div>' : '') + '</div>' +
       '</div>';
     return '<div class="check-row-group open" data-check="' + esc(c.id) + '">' + main + detail + '</div>';

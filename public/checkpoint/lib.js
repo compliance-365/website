@@ -3950,6 +3950,79 @@
     return { result: 'pass', note: 'All ' + list.length + ' recorded supplier(s) reviewed within cadence.' };
   }
 
+  /* The suppliers behind a failing or review-level supplier check, by name.
+     Display only: it applies exactly the rules supplierCheckResult() uses
+     and never changes a result. Suppliers rated Critical or High that were
+     never reviewed or are overdue come first; lower-rated ones are listed
+     only when no important supplier is the problem (1.311.0). */
+  function supplierCheckRecords(vendors, today) {
+    var list = (vendors || []).filter(function (v) { return v && !supplierEnded(v); });
+    var key = function (v) { return v.criticality === 'Critical' || v.criticality === 'High'; };
+    var rank = function (v) { return v.criticality === 'Critical' ? 0 : v.criticality === 'High' ? 1 : v.criticality === 'Medium' ? 2 : 3; };
+    var tagOf = function (v) {
+      if (!v.lastReviewed) return { never: true, tag: 'Never reviewed' };
+      if (v.nextReviewDue && v.nextReviewDue < today) return { never: false, tag: 'Overdue since ' + v.nextReviewDue };
+      return null;
+    };
+    var rows = [];
+    list.forEach(function (v) { var t = tagOf(v); if (t) rows.push({ v: v, never: t.never, tag: t.tag, key: key(v) }); });
+    var important = rows.filter(function (r) { return r.key; });
+    var pick = important.length ? important : rows;
+    pick.sort(function (a, b) { return rank(a.v) - rank(b.v) || String(a.v.name || '').localeCompare(String(b.v.name || '')); });
+    return {
+      important: important.length > 0,
+      total: list.length,
+      items: pick.map(function (r) { return { id: r.v.id, name: r.v.name || r.v.id, meta: r.v.criticality || '', tag: r.tag, never: r.never }; })
+    };
+  }
+
+  /* The plain-words heading for an opened supplier check. */
+  function supplierCheckHeading(rec) {
+    var n = rec.items.length;
+    if (!n) return '';
+    var allNever = rec.items.every(function (i) { return i.never; });
+    var noneNever = rec.items.every(function (i) { return !i.never; });
+    var who = (rec.important ? (n === 1 ? 'important supplier' : 'important suppliers') : (n === 1 ? 'supplier' : 'suppliers'));
+    var what = allNever ? (n === 1 ? 'has' : 'have') + ' never had a security review'
+      : noneNever ? (n === 1 ? 'is' : 'are') + ' overdue for a security review'
+      : (n === 1 ? 'needs' : 'need') + ' a security review';
+    return n + ' ' + who + ' ' + what;
+  }
+
+  /* Where "the one thing to do next" for a check sends the person.
+     Register-backed checks open the matching screen in Checkpoint. A
+     Microsoft, AWS or GitHub check opens that service's own admin site,
+     by area, because the scan knows the area but not the exact page. */
+  var CHECK_FIX_VIEW = {
+    supplier: { view: 'vendors', label: 'Open the supplier register' },
+    'ai-supplier': { view: 'vendors', label: 'Open the supplier register' },
+    'ai-inventory': { view: 'aisystems', label: 'Open AI systems' },
+    'ai-impact': { view: 'aisystems', label: 'Open AI systems' },
+    'ai-incidents': { view: 'incidents', label: 'Open incidents' },
+    'incident-lessons': { view: 'incidents', label: 'Open incidents' },
+    'audit-review': { view: 'audits', label: 'Open internal audits' },
+    training: { view: 'training', label: 'Open training' },
+    policy: { view: 'documents', label: 'Open documents' },
+    bcp: { view: 'documents', label: 'Open documents' }
+  };
+  var CHECK_FIX_PORTAL = {
+    'Identity': { url: 'https://entra.microsoft.com/', label: 'Open Microsoft Entra' },
+    'Devices': { url: 'https://intune.microsoft.com/', label: 'Open Microsoft Intune' },
+    'Email': { url: 'https://security.microsoft.com/', label: 'Open Microsoft Defender' },
+    'Monitoring': { url: 'https://security.microsoft.com/', label: 'Open Microsoft Defender' },
+    'Apps & Data': { url: 'https://admin.microsoft.com/', label: 'Open the Microsoft 365 admin centre' },
+    'Privacy': { url: 'https://purview.microsoft.com/', label: 'Open Microsoft Purview' },
+    'Cloud (Azure)': { url: 'https://portal.azure.com/', label: 'Open the Azure portal' },
+    'Cloud (AWS)': { url: 'https://console.aws.amazon.com/', label: 'Open the AWS console' },
+    'Secure development (GitHub)': { url: 'https://github.com/', label: 'Open GitHub' }
+  };
+  function checkFixTarget(c) {
+    if (!c) return null;
+    if (CHECK_FIX_VIEW[c.id]) return { kind: 'view', view: CHECK_FIX_VIEW[c.id].view, label: CHECK_FIX_VIEW[c.id].label };
+    var p = CHECK_FIX_PORTAL[c.area];
+    return p ? { kind: 'url', url: p.url, label: p.label } : null;
+  }
+
   /* ISO 42001 AI.4.2/AI.4.4: the AI tools staff have connected to
      Microsoft 365 are in the AI systems register. found is the scan's
      AI app discovery (name-matched service principals holding OAuth
@@ -21910,7 +21983,7 @@
     trainingCheckResult: trainingCheckResult, usersMissingInduction: usersMissingInduction,
     segregationOfDutiesResult: segregationOfDutiesResult,
     recurringActivityState: recurringActivityState, backupCheckResult: backupCheckResult,
-    bcpCheckResult: bcpCheckResult, supplierCheckResult: supplierCheckResult, policyCheckResult: policyCheckResult,
+    bcpCheckResult: bcpCheckResult, supplierCheckResult: supplierCheckResult, supplierCheckRecords: supplierCheckRecords, supplierCheckHeading: supplierCheckHeading, checkFixTarget: checkFixTarget, policyCheckResult: policyCheckResult,
     independentReviewResult: independentReviewResult, auditHeld: auditHeld, incidentLessonsResult: incidentLessonsResult,
     objectivesCheckResult: objectivesCheckResult,
     capaStatus: capaStatus, MR_INPUT_SECTIONS: MR_INPUT_SECTIONS, parseReviewActionLines: parseReviewActionLines, splitMinuteText: splitMinuteText, minuteNotedText: minuteNotedText, securityReviewOutcomeDraft: securityReviewOutcomeDraft, securityReviewSinceLast: securityReviewSinceLast, securityReviewInvitees: securityReviewInvitees, securityReviewAttendanceText: securityReviewAttendanceText, minutesProgress: minutesProgress, CLAUSE_SNAPSHOTS: CLAUSE_SNAPSHOTS,

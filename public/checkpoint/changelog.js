@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.311.0',
+    date: '2026-12-26',
+    entries: [
+      'Opening a result on the Posture scan page is now simpler. It says the problem in plain words, with the real number, and gives one main button for the next step: the supplier register, the right screen in Checkpoint, or the right Microsoft, AWS or GitHub admin site. The steps are numbered, the control numbers sit at the bottom, and the full scan detail is one click away. Nothing about how a check is scored has changed.',
+      'The Supplier security assessments check now names the suppliers that need a review, with a Review button on each one. It lists Critical and High suppliers first.'
+    ]
+  },
+  {
     version: '1.310.4',
     date: '2026-12-26',
     entries: [
