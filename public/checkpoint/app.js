@@ -1659,11 +1659,17 @@ function showModal(opts) {
      Australian spreadsheets produce, and rejects anything it cannot
      read rather than storing a date the calendar will silently drop. */
   function normaliseDate(v) {
-    var s = String(v).trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    var s = String(v).trim(), y, mo, d;
+    var iso = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
     var m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-    if (m) return m[3] + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[1]).padStart(2, '0');
-    return '';
+    if (iso) { y = +iso[1]; mo = +iso[2]; d = +iso[3]; }
+    else if (m) { y = +m[3]; mo = +m[2]; d = +m[1]; }
+    else return '';
+    /* Only a day that exists: 31/02/2027 or 2027-13-45 would otherwise be
+       saved and then show as "Invalid Date" on every screen that uses it. */
+    var t = new Date(Date.UTC(y, mo - 1, d));
+    if (t.getUTCFullYear() !== y || t.getUTCMonth() !== mo - 1 || t.getUTCDate() !== d) return '';
+    return String(y) + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
   }
   /* ISO 27005's "4 Ts" — replaced Mitigate/Accept/Transfer/Avoid, which
      were Checkpoint's own earlier wording for the same four decisions.

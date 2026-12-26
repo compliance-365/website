@@ -15,7 +15,8 @@ window.CHECKPOINT_CHANGELOG = [
     version: '1.310.4',
     date: '2026-12-26',
     entries: [
-      'The "Next for you" line on My tasks no longer tells staff about the leadership security meeting, because staff are not asked to it. A meeting date that has already passed is no longer called "the next thing" for anyone.'
+      'The "Next for you" line on My tasks no longer tells staff about the leadership security meeting, because staff are not asked to it. A meeting date that has already passed is no longer called "the next thing" for anyone.',
+      'Importing actions or suppliers from a spreadsheet now refuses a date that does not exist (for example 31/02/2027) and lists that row as skipped, instead of saving it and showing "Invalid Date" later.'
     ]
   },
   {
