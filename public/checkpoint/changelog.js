@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.310.5',
+    date: '2026-12-26',
+    entries: [
+      'The "Explain this" button on posture scan checks, the "AI insight" button on proposed risks and the "AI draft" row on a new risk now show only when the AI assistant is set up. Before, pressing them on a tenant without it opened a message that sent you to a setup file.',
+      'Plain links, such as a help-file link in a message, now use the page\'s link colour. They were dark blue on the dark theme and hard to read.'
+    ]
+  },
+  {
     version: '1.310.4',
     date: '2026-12-26',
     entries: [
