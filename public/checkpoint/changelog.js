@@ -12,6 +12,17 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.312.0',
+    date: '2026-12-27',
+    entries: [
+      'Big suppliers such as Microsoft, AWS and GitHub now have their own page, because they will never fill in a questionnaire. It shows what they publish (ISO 27001, SOC 2, with a link to the proof and the date we checked it) beside your own settings from the posture scan. You read it, tick two boxes and sign off. The page says "Not yet signed off" until a person does, and a certificate on its own never marks a supplier as approved.',
+      'Suppliers that hold your data or can reach your systems still get a questionnaire. Their own certificate or report can stand in once you have read it and confirmed it covers what they do for you. A supplier that holds no data and has no access needs only a one-line reason. Low risk is refused for any Critical or High supplier, and for any supplier recorded as holding data or reaching your systems, and the screen says why.',
+      'A new "Suppliers to sort" box on the Supplier risk page suggests which kind each supplier is. Nothing is saved until you press Confirm (for a Low-risk supplier you type your own reason), and confirming never changes a review date you have already recorded (a Low-risk supplier is recorded as \"no assessment needed\" with your name, the date and your reason, and its Reviewed status, Last reviewed and Next review stay exactly as they were).',
+      'The supplier risk map is unchanged. A confirmed kind can only keep a supplier\'s position or move it up, never down.',
+      'The list of big providers (Microsoft, AWS, GitHub, Google and Xero to start) holds only what we read on their own public pages, with the date. If a list entry is more than four months old, the page says so and asks you to look again.'
+    ]
+  },
+  {
     version: '1.311.0',
     date: '2026-12-26',
     entries: [
