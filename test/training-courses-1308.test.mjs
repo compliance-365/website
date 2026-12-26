@@ -250,6 +250,10 @@ describe('training records: a client built on 1.281.1 opens in this build', { sk
     for (let i = 0; i < answers.length; i++) await a.click(`#courseQuiz [data-id="${i}:${answers[i]}"]`);
     await a.click('[data-action="App.submitCourseQuiz"]');
     await until(() => (rows(robot, 'Training')['TRN-0100'] || {}).Status === 'Completed', 10000);
+    // The saved pass is marked with a Course complete panel and one obvious next step.
+    await a.waitForSelector('#trDone');
+    assert.match(await a.locator('#trDone').innerText(), /Course complete[\s\S]*Your Part in the Security Programme[\s\S]*recorded/);
+    assert.equal(await a.locator('#trDone .btn:not(.ghost)').count(), 1);
     const mine = rows(robot, 'Training')['TRN-0100'];
     assert.equal(mine.Status, 'Completed');
     assert.match(mine.QuizLog || '', /^\d{4}-\d{2}-\d{2}:(yp-\d\d\+,?){5}$/);

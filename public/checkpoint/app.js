@@ -18327,19 +18327,36 @@ function showModal(opts) {
         (answeredAll ? 'Submit answers' : 'Answer all ' + quiz.length + ' to submit') + '</button>';
     } else {
       var passed = correct >= st.passMark;
-      wrap.innerHTML += '<div class="card tr-result ' + (passed ? 'pass' : 'warn') + '">' +
+      /* A pass that is saved is a moment worth marking: a big "Course complete" panel
+         with one obvious next step. Anything else (not saved, not assigned, not
+         passed yet) keeps the plain card and never claims completion. */
+      var done = passed && st.recorded === true;
+      wrap.innerHTML += (done
+        ? '<div class="card tr-result pass tr-done" id="trDone" role="status">' +
+            '<div class="tr-done-badge">' + icon('check', { size: 34 }) + '</div>' +
+            '<div class="tr-done-title">Course complete</div>' +
+            '<div class="tr-done-course">' + esc(c.title) + '</div>' +
+            '<p class="tr-done-note">Your completion has been recorded. ' + correct + ' of ' + quiz.length + ' right.</p>' +
+            '<div class="tr-done-actions"><button class="btn" data-action="App.closeCourse">Back to training</button> ' +
+            '<button class="btn ghost sm" data-action="App.retryCourseQuiz">Try another set</button></div>' +
+          '</div>'
+        : '<div class="card tr-result ' + (passed ? 'pass' : 'warn') + '">' +
         '<div class="tr-result-big">' + (passed ? icon('check') : '') + ' ' + correct + ' of ' + quiz.length + (passed ? ': passed' : ': not yet') + '</div>' +
         '<p>' +
           (passed
-            ? (st.recorded === true ? 'Your completion has been recorded.'
-               : st.recorded === 'unassigned' ? 'This is not assigned to you, so no record was made. Read it as often as you like.'
+            ? (st.recorded === 'unassigned' ? 'This is not assigned to you, so no record was made. Read it as often as you like.'
                : st.recorded === false ? 'Your completion could NOT be saved. Try submitting again, or tell your ISMS contact.'
                : 'Recording your completion…')
             : 'Read the explanations above and try again. A retry asks a fresh mix of questions, and only a pass counts as completion.') +
         '</p>' +
         '<button class="btn ghost sm" data-action="App.retryCourseQuiz">' + (passed ? 'Try another set' : 'Try again') + '</button> ' +
         '<button class="btn ghost sm" data-action="App.closeCourse">Back to training</button>' +
-        '</div>';
+        '</div>');
+      if (done && !st._doneShown) {
+        st._doneShown = true;
+        var dn = document.getElementById('trDone');
+        if (dn && dn.scrollIntoView) { try { dn.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { dn.scrollIntoView(); } }
+      }
     }
   }
 
@@ -29034,7 +29051,7 @@ function showModal(opts) {
     retryCourseQuiz: function () {
       var st = window._courseState;
       if (!st) return;
-      st.answers = {}; st.submitted = false; st.recorded = undefined;
+      st.answers = {}; st.submitted = false; st.recorded = undefined; st._doneShown = false;
       st.seed = st.id + ':' + Date.now(); st.drawn = null;
       renderCourseStep();
     },

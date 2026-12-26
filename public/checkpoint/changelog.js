@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.310.5',
+    date: '2026-12-26',
+    entries: [
+      'Finishing a course now feels finished. When you pass the check and your completion is saved, a large "Course complete" panel appears with the course name, a tick and one clear button, "Back to training". "Try another set" is still there, but smaller. The page scrolls to it so you cannot miss it.',
+      'If the pass could not be saved, or the course is not assigned to you, you still see the plain result and the same messages as before, so Checkpoint never says "complete" when nothing was recorded.'
+    ]
+  },
+  {
     version: '1.310.4',
     date: '2026-12-26',
     entries: [

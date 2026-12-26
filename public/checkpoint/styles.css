@@ -2388,6 +2388,15 @@ body.nav-simple .nav-item.nav-later,body.nav-simple .nav-group.nav-later-group{d
 .tr-result.pass { border-left-color: var(--pass); }
 .tr-result-big { font-size:var(--fs-4); font-weight: 700; margin-bottom: 6px; }
 .tr-result.pass .tr-result-big { color: var(--pass); }
+/* The saved-pass moment: centred, one primary button. */
+.tr-done { text-align: center; padding: 34px 24px 30px; border: 2px solid var(--pass); border-left-width: 2px; background: color-mix(in srgb, var(--pass) 9%, var(--surface, transparent)); }
+.tr-done-badge { display: grid; place-items: center; width: 68px; height: 68px; margin: 0 auto 14px; border-radius: 50%; background: var(--pass); color: var(--ink, #111); }
+.tr-done-title { font-size: calc(var(--fs-4) * 1.35); font-weight: 800; color: var(--pass); letter-spacing: -.01em; }
+.tr-done-course { margin-top: 4px; font-size: var(--fs-3); color: var(--paper); }
+.tr-done-note { margin: 10px 0 20px; color: var(--paper-dim); }
+.tr-done-actions { display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap; }
+@media (prefers-reduced-motion: no-preference) { .tr-done-badge { animation: trDonePop .45s ease-out; } }
+@keyframes trDonePop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .tr-extras { grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .tr-card-head { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
 .tr-card-head b { color: var(--paper); }
