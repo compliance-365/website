@@ -367,16 +367,10 @@ const faqLd = {
       <div class="stat"><b>&lt;<span data-count="50">50</span><small>%</small></b><span>of the cost of the $165k, three-year platform-led quote</span></div>
       <div class="stat"><b><span data-count="60">60</span><small> days</small></b><span>from certification until all three deals closed</span></div>
     </div>
-    <div class="results-split">
-      <figure class="results-quote">
-        <blockquote><p>"SOC 2 was a direct sales blocker. Compliance365 delivered Type II readiness in weeks, at a fraction of the usual cost. The reusable evidence pack has since closed multiple six-figure deals."</p></blockquote>
-        <figcaption>VP Engineering — B2B SaaS Platform, Melbourne</figcaption>
-      </figure>
-      <dl class="results-notes">
-        <div><dt>The problem</dt><dd>Three enterprise deals were stuck in procurement, all waiting for <strong>SOC 2 Type II</strong>. Sales needed it in weeks, not months.</dd></div>
-        <div><dt>What we did</dt><dd>Mapped the requirements to the Microsoft 365 controls they already had, and kept the evidence in their own SharePoint through Checkpoint. <strong>No new platform to buy.</strong></dd></div>
-      </dl>
-    </div>
+    <dl class="results-notes">
+      <div><dt>The problem</dt><dd>Three enterprise deals were stuck in procurement, all waiting for <strong>SOC 2 Type II</strong>. Sales needed it in weeks, not months.</dd></div>
+      <div><dt>What we did</dt><dd>Mapped the requirements to the Microsoft 365 controls they already had, and kept the evidence in their own SharePoint through Checkpoint. <strong>No new platform to buy.</strong></dd></div>
+    </dl>
     <p style="margin-top:2rem;"><a class="home-more" href={`${base}case-studies/`}>See all case studies →</a></p>
   </div>
 </section>
@@ -1157,19 +1151,14 @@ const faqLd = {
   .stat b{display:block;font:500 clamp(2.6rem,5.6vw,5rem)/1 'Bricolage Grotesque','Helvetica Neue',Arial,sans-serif;letter-spacing:-.04em;color:#FAF7F1;font-variant-numeric:tabular-nums}
   .stat b small{font-size:.38em;letter-spacing:-.01em;color:#F0A97F;font-weight:500}
   .stat > span{display:block;margin-top:14px;font-size:15px;line-height:1.5;color:rgba(250,247,241,.7);max-width:26ch}
-  .results-split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(32px,6vw,72px);margin-top:3.5rem}
-  .results-quote{margin:0;padding-left:24px;border-left:2px solid #BE4A1E}
-  .results-quote blockquote{margin:0}
-  .results-quote p{font:500 clamp(1.2rem,2vw,1.7rem)/1.4 'Bricolage Grotesque','Helvetica Neue',Arial,sans-serif;letter-spacing:-.01em;color:#FAF7F1;margin:0 0 18px}
-  .results-quote figcaption{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#F0A97F}
-  .results-notes{margin:0;display:grid;gap:24px;align-content:start}
+  .results-notes{margin:3.5rem 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px clamp(32px,6vw,72px);align-content:start}
   .results-notes dt{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#F0A97F;margin-bottom:4px}
   .results-notes dd{margin:0;font-size:15px;line-height:1.65;color:rgba(250,247,241,.72)}
   .results-notes dd strong{color:#FAF7F1}
   @media(max-width:760px){
     .stat-band{grid-template-columns:1fr}
     .stat{padding:26px 0;border-right:0;border-bottom:1px solid rgba(255,255,255,.12)}.stat+.stat{padding-left:0}.stat:last-child{border-bottom:0}
-    .results-split{grid-template-columns:1fr}
+    .results-notes{grid-template-columns:1fr}
   }
 
   .dossier{background:#141416;border:1px solid rgba(255,255,255,.14);border-radius:8px;overflow:hidden;box-shadow:0 30px 60px rgba(0,0,0,.35);max-width:980px}
