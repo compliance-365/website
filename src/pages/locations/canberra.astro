@@ -67,7 +67,7 @@ const faqLd = {
       name: 'What is the difference between IRAP and ISO 27001 for Canberra businesses?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'IRAP (Infosec Registered Assessors Program) is the Australian Government\'s security assessment framework aligned to the ISM (Information Security Manual). It is required for systems processing government data classified at PROTECTED or above. ISO 27001 is an international standard for information security management systems, required by enterprise procurement and international customers. Many Canberra businesses need both — IRAP for government contracts and ISO 27001 for commercial enterprise customers. The two share significant control overlap and can be delivered simultaneously.'
+        text: 'IRAP (Infosec Registered Assessors Program) is the Australian Government\'s security assessment framework aligned to the ISM (Information Security Manual). It is required for systems processing government data classified at PROTECTED or above. ISO 27001 is an international standard for information security management systems, required by enterprise procurement and international customers. Many Canberra businesses need both — IRAP for government contracts and ISO 27001 for commercial enterprise customers. Some of the evidence overlaps, but ISO 27001 does not meet the ISM.'
       }
     },
     {
@@ -75,7 +75,7 @@ const faqLd = {
       name: 'Does Essential Eight ML2 satisfy Commonwealth Government security requirements?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Essential Eight ML2 is the baseline security maturity level required for most Commonwealth Government systems and ICT suppliers under the Protective Security Policy Framework (PSPF) and ASD guidance. For systems handling PROTECTED information, Essential Eight ML2 is typically the minimum — some systems require ML3. IRAP assessment confirms alignment to the ISM. We deliver Essential Eight uplift and IRAP readiness as a combined engagement for Canberra contractors.'
+        text: 'Not on its own. The Protective Security Policy Framework (PSPF) requires ML2 of non-corporate Commonwealth entities, and Defence requires it of DISP members. Suppliers should check what their contract names. A system handling PROTECTED information generally needs an IRAP assessment against the ISM as well, which covers far more than the Essential Eight.'
       }
     }
   ]
@@ -137,19 +137,19 @@ const faqLd = {
       <div class="grid-2" style="max-width:960px;margin:3rem auto 0;">
         <div class="card spot">
           <h3>Commonwealth Government procurement</h3>
-          <p class="muted small">Commonwealth agencies procure technology under the Digital Sourcing Framework and PSPF. Suppliers are expected to demonstrate Essential Eight ML2 as a baseline, with IRAP assessments required for systems handling PROTECTED information. ISO 27001 is increasingly asked for alongside these frameworks as assurance for security management over and above point-in-time technical controls.</p>
+          <p class="muted small">Commonwealth agencies procure technology under the Digital Sourcing Framework and PSPF. The PSPF requires non-corporate Commonwealth entities to meet Essential Eight ML2 themselves, so suppliers are often asked about their own level. Systems handling PROTECTED information generally need an IRAP assessment. ISO 27001 is increasingly asked for alongside these frameworks as assurance for security management over and above point-in-time technical controls.</p>
         </div>
         <div class="card spot">
           <h3>Defence industry & DISP</h3>
-          <p class="muted small">Canberra's defence contractor community — from large primes to specialist SMEs — must hold DISP membership and maintain ISM-aligned security programmes. Essential Eight ML2 is the standard technical baseline. For contractors handling foreign military sales or classified information, ML3 and IRAP assessment are required. We deliver DISP readiness, ISM alignment, and Essential Eight uplift as a combined programme.</p>
+          <p class="muted small">Canberra's defence contractor community — from large primes to specialist SMEs — often needs DISP membership and ISM-aligned security. Defence requires Essential Eight ML2 of DISP members, whatever their membership level. A contract can ask for more, so check what yours names. We deliver DISP readiness, ISM alignment, and Essential Eight uplift as a combined programme.</p>
         </div>
         <div class="card spot">
           <h3>APS agencies & GovTech suppliers</h3>
-          <p class="muted small">APS agencies and the GovTech sector in Canberra face the same PSPF and Essential Eight requirements as other Commonwealth entities. Technology suppliers to APS agencies — particularly those delivering SaaS, cloud platforms, or managed services — must demonstrate security maturity that matches the agency's risk appetite. ISO 27001 plus Essential Eight is the standard combination.</p>
+          <p class="muted small">APS agencies and the GovTech sector in Canberra face the same PSPF and Essential Eight requirements as other Commonwealth entities. Technology suppliers to APS agencies — particularly those delivering SaaS, cloud platforms, or managed services — should expect to show security that matches the agency's risk appetite. ISO 27001 plus Essential Eight is a common combination.</p>
         </div>
         <div class="card spot">
           <h3>Whole-of-government SaaS</h3>
-          <p class="muted small">Canberra SaaS companies building for whole-of-government markets face a distinctive requirement set: Essential Eight for ASD alignment, ISO 27001 for enterprise commercial customers, and potentially IRAP for systems accessing government data classified above OFFICIAL. Getting all three from a single control set is achievable — and significantly cheaper than three sequential programmes.</p>
+          <p class="muted small">Canberra SaaS companies building for whole-of-government markets face a distinctive requirement set: Essential Eight for ASD alignment, ISO 27001 for enterprise commercial customers, and potentially IRAP for systems accessing government data classified above OFFICIAL. The three can share one management system and much of the evidence, but the ISM controls still have to be addressed in their own right.</p>
         </div>
       </div>
     </div>
@@ -191,7 +191,7 @@ const faqLd = {
       </div>
 
       <p class="muted" style="max-width:860px;margin:1.5rem auto 0;font-size:.875rem;">
-        Most Canberra technology businesses need Essential Eight + ISO 27001 as a baseline, with IRAP and DISP added where Defence or PROTECTED-system work is in scope. We deliver combined programmes that use a single control set and evidence base for all applicable frameworks — significantly reducing cost and effort versus running them separately.
+        Most Canberra technology businesses need Essential Eight + ISO 27001 as a baseline, with IRAP and DISP added where Defence or PROTECTED-system work is in scope. We run them on one management system so shared evidence is collected once. Each framework is still met on its own terms.
       </p>
     </div>
   </section>
@@ -208,7 +208,7 @@ const faqLd = {
         </div>
         <div class="card feature spot">
           <h3><a href={`${base}services/essential-eight/`} style="color:inherit;text-decoration:none;">Essential Eight ML2 / ML3</a></h3>
-          <p class="muted small">ASD Essential Eight maturity uplift. Commonwealth baseline is ML2. Defence and high-risk systems require ML3. Delivered using Intune, Defender, and Entra — tools already included in your Microsoft 365 licence.</p>
+          <p class="muted small">ASD Essential Eight maturity uplift. ML2 is the PSPF level for non-corporate Commonwealth entities and the level Defence requires of DISP members. ML3 is for high-threat environments. Delivered using Intune, Defender, and Entra — tools many Microsoft 365 licences already include.</p>
           <a href={`${base}services/essential-eight/`} style="color:var(--accent-ink);font-weight:700;font-size:.875rem;">Learn more →</a>
         </div>
         <div class="card feature spot">
@@ -218,7 +218,7 @@ const faqLd = {
         </div>
         <div class="card feature spot">
           <h3><a href={`${base}services/iso42001/`} style="color:inherit;text-decoration:none;">ISO 42001 AI Governance</a></h3>
-          <p class="muted small">AI Management System for Canberra businesses building GovTech AI products. The Australian Government's AI Safety Standard and emerging APS AI policy expectations align closely with ISO 42001's requirements.</p>
+          <p class="muted small">AI Management System for Canberra businesses building GovTech AI products. ISO 42001 gives you a management system to point to when an agency asks how your AI is governed.</p>
           <a href={`${base}services/iso42001/`} style="color:var(--accent-ink);font-weight:700;font-size:.875rem;">Learn more →</a>
         </div>
         <div class="card feature spot">
@@ -254,15 +254,15 @@ const faqLd = {
         </div>
         <div class="card spot">
           <h3>What Essential Eight level do Commonwealth suppliers need?</h3>
-          <p class="muted small">ML2 is the baseline for most Commonwealth systems under current PSPF guidance. ML3 is required for systems with higher risk classifications. We assess your specific obligation and deliver uplift to the required level — not a level higher than necessary.</p>
+          <p class="muted small">It depends on the contract. The PSPF requires ML2 of non-corporate Commonwealth entities, and Defence requires it of DISP members. ASD suggests ML3 for critical infrastructure and other high-threat environments. We assess your specific obligation and deliver uplift to the required level — not a level higher than necessary.</p>
         </div>
         <div class="card spot">
           <h3>Can ISO 27001 and Essential Eight be delivered together?</h3>
-          <p class="muted small">Yes — and this is one of our most common Canberra engagements. The control overlap is substantial: most Essential Eight controls map directly to ISO 27001 Annex A controls. A combined engagement delivers both from a single control set and evidence base, so shared work is done once.</p>
+          <p class="muted small">Yes. Several Essential Eight strategies support ISO 27001 Annex A controls, such as patching, backups and access control. Running them together on one evidence base means the shared work is done once.</p>
         </div>
         <div class="card spot">
           <h3>How long does IRAP assessment readiness take?</h3>
-          <p class="muted small">IRAP readiness (preparing system security documentation, SSSP, and evidence for an independent IRAP assessor) typically takes 6–10 weeks depending on system complexity and current documentation maturity. The IRAP assessment itself is conducted by an independent assessor — we prepare you for it, not conduct it.</p>
+          <p class="muted small">IRAP readiness (preparing system security documentation, SSSP, and evidence for an independent IRAP assessor) usually takes three to six months when strong controls are already in place, and six to twelve months from scratch. The IRAP assessment itself is conducted by an independent assessor — we prepare you for it, not conduct it.</p>
         </div>
       </div>
     </div>
@@ -285,7 +285,7 @@ const faqLd = {
         <div class="card spot">
           <p style="font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:var(--accent-ink);margin:0 0 6px;">DISP + Essential 8 ML2/ML3</p>
           <h3 style="margin:0 0 .5rem;">Defence industry</h3>
-          <p class="muted small" style="margin:0;">Defence Industry Security Program membership is the entry condition for a great deal of Defence work. DISP references ISM controls, and Essential Eight maturity is the practical baseline underneath — commonly ML2, moving to ML3 for more sensitive scopes.</p>
+          <p class="muted small" style="margin:0;">Defence Industry Security Program membership is the entry condition for a great deal of Defence work. DISP references ISM controls, and Essential Eight maturity is the practical baseline underneath. Defence requires ML2 of every DISP member.</p>
         </div>
         <div class="card spot">
           <p style="font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:var(--accent-ink);margin:0 0 6px;">ISO 27001 + IRAP</p>
@@ -295,7 +295,7 @@ const faqLd = {
         <div class="card spot">
           <p style="font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:var(--accent-ink);margin:0 0 6px;">ISO 27001</p>
           <h3 style="margin:0 0 .5rem;">Commercial buyers of Canberra suppliers</h3>
-          <p class="muted small" style="margin:0;">IRAP is not a certification and does not travel well outside government procurement. Suppliers who work both sides typically hold ISO 27001 for commercial deals and IRAP readiness for Commonwealth ones, built from a single control set.</p>
+          <p class="muted small" style="margin:0;">IRAP is not a certification and does not travel well outside government procurement. Suppliers who work both sides typically hold ISO 27001 for commercial deals and IRAP readiness for Commonwealth ones, sharing evidence where they overlap.</p>
         </div>
       </div>
     </div>
