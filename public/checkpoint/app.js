@@ -1067,7 +1067,7 @@ function showModal(opts) {
     'approve', 'dismiss', 'complete', 'addActionUpdate', 'addManualAction', 'setActionEvidence',
     'editAction', 'reopenAction', 'deleteAction', 'recordCapa', 'editRisk', 'acceptRisk', 'addTreatmentAction', 'approveSoa',
     'closeRisk', 'reopenRisk', 'deleteRisk', 'addOpportunity', 'editOpportunity', 'reviewOpportunity', 'deleteOpportunity', 'editRiskFinancials', 'setFinancialScale', 'markRiskReviewed', 'recordAssessedResidual', 'confirmTargetResidual',
-    'saveVendor', 'endVendor', 'reopenVendor', 'editVendorExitPlan', 'sendVendorQuestionnaire', 'recordVendorQuestionnaire', 'requestVendorQuestionnaireLink', 'markVendorReviewed', 'toggleVendorPublicListed',
+    'saveVendor', 'endVendor', 'reopenVendor', 'editVendorExitPlan', 'sendVendorQuestionnaire', 'recordVendorQuestionnaire', 'requestVendorQuestionnaireLink', 'markVendorReviewed', 'assessedElsewhere', 'toggleVendorPublicListed',
     'saveAiSystem', 'advanceAiImpactStatus', 'toggleSoc2Pack', 'addSubservice', 'editSubservice', 'editCuecs', 'editSoc2Description', 'soc2BridgeLetter', 'addRopa', 'editRopa', 'openRopa', 'openPia', 'piaAddRow', 'piaRemoveRow', 'savePia', 'piaReport', 'addPrivacyRequest', 'editPrivacyRequest', 'openAiImpact', 'aiIaAddRow', 'aiIaRemoveRow', 'saveAiImpact', 'aiIaRaiseRisk', 'aiImpactReport', 'addAiCandidate', 'dismissAiCandidate',
     'toggleApp', 'setSt', 'verifyControl', 'setControlEvidence', 'setControlJustification', 'setControlInclusionNote', 'restoreFromAuditLog', 'fixDuplicateIds', 'setControlOwner', 'applySharedEvidence',
     'setClauseStatus', 'verifyClause', 'setClauseEvidence', 'setClauseOwner', 'confirmClauseRequirement', 'removeClauseRequirement',
@@ -10121,6 +10121,7 @@ function showModal(opts) {
       (recs ? '<div class="chk-items">' + recs.items.map(function (i) {
         return '<div class="chk-item"><span class="chk-item-n">' + esc(i.name) + (i.meta ? ' <span class="src">· ' + esc(i.meta) + '</span>' : '') + '</span>' +
           '<span class="chk-tag">' + esc(i.tag) + '</span>' +
+          (READONLY ? '' : '<button class="chk-link" data-action="App.assessedElsewhere" data-id="' + esc(i.id) + '">Already assessed?</button>') +
           '<button class="btn ghost sm" data-action="App.openVendor" data-id="' + esc(i.id) + '">Review</button></div>';
       }).join('') + '</div>' : '') +
       (d.disp ? '<div class="src">Not scored from ' + esc(src) + ' signal' + (d.disp.reviewDue ? ' · review due ' + esc(d.disp.reviewDue) : ' · no review date set') + '</div>' : '') +
@@ -26492,6 +26493,7 @@ function showModal(opts) {
         '<div class="d-sec"><h4>Review</h4>' +
         '<div class="d-kv"><span>Status</span><b><span class="chip st-' + v.reviewStatus.replace(/ /g, '') + '">' + esc(v.reviewStatus) + '</span></b></div>' +
         '<div class="d-kv"><span>Last reviewed</span><b>' + (v.lastReviewed ? fmtDate(v.lastReviewed) : 'Never') + '</b></div>' +
+        (function () { var a = window.CheckpointLib.supplierAssessed(v.assessed); return a.date && a.date === v.lastReviewed ? '<div class="d-kv"><span>Assessed elsewhere</span><b style="font-weight:400">' + esc(a.by) + (/^https:\/\//i.test(a.evidenceUrl) ? ' · <a href="' + esc(a.evidenceUrl) + '" target="_blank" rel="noopener noreferrer">evidence</a>' : '') + (a.recordedBy ? ' · recorded by ' + esc(a.recordedBy) : '') + '</b></div>' : ''; })() +
         '<div class="d-kv"><span>Next review due</span><b style="' + (od ? 'color:var(--fail)' : '') + '">' + (v.nextReviewDue ? fmtDate(v.nextReviewDue) + (od ? ' ' + icon('flag') + ' overdue' : '') : 'Not set') + '</b></div>' +
         '<div class="d-kv"><span>Owner</span><b>' + esc(v.owner) + '</b></div>' +
         '<div class="d-kv"><span>Certifications</span><b>' + esc(v.certifications || '—') + '</b></div>' +
@@ -26529,7 +26531,8 @@ function showModal(opts) {
         (window.CheckpointLib.supplierEnded(v) || v.questionnaireStatus === 'Link requested' ? '' :
           '<button class="btn ghost sm" data-action="App.requestVendorQuestionnaireLink" data-id="' + v.id + '">Request self-service link</button>') +
         (window.CheckpointLib.supplierEnded(v) ? '' : '<button class="btn ghost sm" data-action="App.recordVendorQuestionnaire" data-id="' + v.id + '">Record answers</button>' +
-        '<button class="btn sm" data-action="App.markVendorReviewed" data-id="' + v.id + '">Mark reviewed</button>') +
+        '<button class="btn sm" data-action="App.markVendorReviewed" data-id="' + v.id + '">Mark reviewed</button>' +
+        (READONLY ? '' : '<button class="btn ghost sm" data-action="App.assessedElsewhere" data-id="' + v.id + '">Already assessed?</button>')) +
         '<button class="btn ghost sm" data-action="App.editVendor" data-id="' + v.id + '">Edit</button>' +
         (!READONLY && !window.CheckpointLib.supplierEnded(v) ? '<button class="btn ghost sm" data-action="App.editVendorExitPlan" data-id="' + v.id + '">Exit plan</button>' +
           '<button class="btn ghost sm" data-action="App.endVendor" data-id="' + v.id + '">End relationship</button>' : '') +
@@ -26838,6 +26841,61 @@ function showModal(opts) {
       toast('<b>' + v.id + '</b> exit plan saved');
       renderVendors();
       App.openVendor(id);
+    },
+
+    /* A supplier that was already assessed somewhere else: another system,
+       an auditor, or the supplier's own ISO 27001 certificate or SOC 2
+       report. Counts as the review from the day it was really done, so the
+       next one falls due from that day. A person has to confirm they read
+       the evidence (A.5.19, A.5.22). */
+    assessedElsewhere: async function (id) {
+      var L = window.CheckpointLib;
+      var v = (S.vendors || []).find(function (x) { return x.id === id; });
+      if (!v) return;
+      var today = L.todayStr();
+      var who = (typeof myDisplayName === 'function' && myDisplayName()) || '';
+      var read = function (vals) {
+        return { by: vals.by, date: vals.date, evidenceUrl: vals.evidenceUrl, confirmed: vals.confirmed === 'yes' || vals.confirmed === true };
+      };
+      var vals = await showModal({
+        title: 'Already assessed: ' + v.name,
+        message: 'Record a review that was done somewhere else. It counts from the day it was done.',
+        fields: [
+          { id: 'by', label: 'Who assessed it?', type: 'text', value: '', placeholder: 'Their ISO 27001 certificate (issued by BSI)' },
+          { id: 'date', label: 'Date it was done', type: 'date', value: '' },
+          { id: 'evidenceUrl', label: 'Link to the evidence', type: 'text', value: '', placeholder: 'https://' },
+          { id: 'confirmed', type: 'checkbox', value: false, label: 'I have read it. It covers what ' + v.name + ' does for us.' }
+        ],
+        confirmText: 'Save as reviewed',
+        validate: function (x) {
+          var plan = L.supplierAssessedPlan(v, read(x), who, today, supplierMonths());
+          return plan.ok ? null : plan.errors[0];
+        }
+      });
+      if (!vals) return;
+      var plan = L.supplierAssessedPlan(v, read(vals), who, today, supplierMonths());
+      if (!plan.ok) { toastError(plan.errors[0]); return; }
+      var prev = { lastReviewed: v.lastReviewed, nextReviewDue: v.nextReviewDue, reviewStatus: v.reviewStatus, assessed: v.assessed };
+      v.lastReviewed = plan.lastReviewed;
+      v.nextReviewDue = plan.nextReviewDue;
+      v.reviewStatus = plan.reviewStatus;
+      v.assessed = plan.assessed;
+      busy(true);
+      try {
+        await Store.updateVendor(v);
+      } catch (e) {
+        v.lastReviewed = prev.lastReviewed; v.nextReviewDue = prev.nextReviewDue; v.reviewStatus = prev.reviewStatus; v.assessed = prev.assessed;
+        busy(false); warn(e); toastError('Could not save. The supplier was not changed.'); return;
+      }
+      try { await syncVendorCalendar(v); } catch (e) { warn(e); }
+      audit('Supplier assessed elsewhere', 'Vendor', v.id, (prev.lastReviewed || 'never reviewed') + ' / due ' + (prev.nextReviewDue || 'unset'),
+        'Assessed ' + plan.lastReviewed + ' by ' + plan.assessed.by + ' (' + plan.assessed.evidenceUrl + ') / due ' + plan.nextReviewDue);
+      busy(false);
+      log('<b>' + esc(v.id) + '</b> recorded as assessed elsewhere on ' + fmtDate(plan.lastReviewed) + ' — next review ' + fmtDate(plan.nextReviewDue) + '.');
+      toast('<b>' + esc(v.id) + '</b> marked reviewed' + (plan.overdue ? ' (that review is already past due)' : ''));
+      renderVendors(); renderNavCounts(); renderCalendar(); renderDash();
+      if (document.getElementById('drawer').classList.contains('open')) App.openVendor(id);
+      if (document.getElementById('checkList')) { renderScanChecks(true); }
     },
 
     markVendorReviewed: async function (id) {

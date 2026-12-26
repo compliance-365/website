@@ -13189,6 +13189,50 @@
     Object.keys(e).forEach(function (k) { if (e[k] !== '' && e[k] !== false) out[k] = e[k]; });
     return Object.keys(out).length ? JSON.stringify(out) : '';
   }
+  /* A review that was done somewhere else (another system, an auditor, the
+     supplier's own ISO 27001 certificate or SOC 2 report), recorded against
+     the supplier (1.311.0). Stored as JSON in the Vendors "Assessed" column,
+     blank on every existing row. */
+  function supplierAssessed(raw) {
+    var o = raw;
+    if (typeof raw === 'string') { try { o = raw ? JSON.parse(raw) : {}; } catch (e) { o = {}; } }
+    if (!o || typeof o !== 'object' || Array.isArray(o)) o = {};
+    var str = function (x) { return typeof x === 'string' ? x : ''; };
+    return { by: str(o.by), date: str(o.date), evidenceUrl: str(o.evidenceUrl), confirmed: o.confirmed === true, recordedBy: str(o.recordedBy), recordedDate: str(o.recordedDate) };
+  }
+  function supplierAssessedJson(a) {
+    var e = supplierAssessed(a), out = {};
+    Object.keys(e).forEach(function (k) { if (e[k] !== '' && e[k] !== false) out[k] = e[k]; });
+    return Object.keys(out).length ? JSON.stringify(out) : '';
+  }
+  /* Checks the person's answers and works out what to save. The review
+     counts from the day it was really done, so the next one falls due from
+     that day, by the organisation's own interval for this supplier's rating
+     (brought forward to a certificate's expiry when that comes first). A
+     certificate or report alone never counts: the person must confirm they
+     read it. A review older than the one already recorded is refused, so
+     this can never move a supplier's last review backwards. */
+  function supplierAssessedPlan(v, input, who, today, monthsMap) {
+    var errors = [];
+    var by = String((input && input.by) || '').trim();
+    if (by.length < 3) errors.push('Say who assessed it, for example "Their ISO 27001 certificate (issued by BSI)".');
+    if (by.length > 200) errors.push('Keep "who assessed it" under 200 characters.');
+    var d = String((input && input.date) || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d))) errors.push('Give the date it was done (YYYY-MM-DD).');
+    else if (d > today) errors.push('That date is in the future. Give the day the review was done.');
+    var url = String((input && input.evidenceUrl) || '').trim();
+    if (!url) errors.push('Add a link to the evidence.');
+    else if (!/^https:\/\//i.test(url)) errors.push('The evidence link must start with https://');
+    if (url.length > 500) errors.push('The evidence link is too long.');
+    if (!(input && input.confirmed === true)) errors.push('Tick the box to confirm you read it and it covers what this supplier does for you.');
+    if (!errors.length && v && v.lastReviewed && String(v.lastReviewed).slice(0, 10) > d) errors.push('This supplier was already reviewed on ' + String(v.lastReviewed).slice(0, 10) + ', which is more recent.');
+    if (errors.length) return { ok: false, errors: errors };
+    var next = vendorNextReview({ criticality: v && v.criticality, lastReviewed: d, certExpiryDate: v && v.certExpiryDate }, today, monthsMap);
+    return {
+      ok: true, errors: [], lastReviewed: d, nextReviewDue: next, reviewStatus: 'Reviewed', overdue: next < today,
+      assessed: { by: by, date: d, evidenceUrl: url, confirmed: true, recordedBy: who || '', recordedDate: today }
+    };
+  }
   function supplierEnded(v) {
     return !!(v && ((v.exit && v.exit.ended === true) || v.status === 'Retired' || v.status === 'Offboarded'));
   }
@@ -22015,7 +22059,7 @@
     suggestedExclusions: suggestedExclusions, suggestedJustification: suggestedJustification, exclusionConflicts: exclusionConflicts, exclusionsStatement: exclusionsStatement,
     ASSET_RETIRE_REASONS: ASSET_RETIRE_REASONS, ASSET_DISPOSAL_METHODS: ASSET_DISPOSAL_METHODS,
     retirementGaps: retirementGaps, retiredAssets: retiredAssets, parseRetirement: parseRetirement,
-    departedOwners: departedOwners, registerReviewQueue: registerReviewQueue, supplierExit: supplierExit, supplierExitJson: supplierExitJson, supplierEnded: supplierEnded, activeSuppliers: activeSuppliers, supplierExitOpenItems: supplierExitOpenItems, supplierEndPlan: supplierEndPlan, supplierReopenExit: supplierReopenExit, supplierExitPlanGaps: supplierExitPlanGaps, supplierIsCloud: supplierIsCloud, supplierReviewMonths: supplierReviewMonths, SUPPLIER_ACCESS_OPTIONS: SUPPLIER_ACCESS_OPTIONS, SUPPLIER_END_MIN_REASON: SUPPLIER_END_MIN_REASON, SUPPLIER_DATA_OPTIONS: SUPPLIER_DATA_OPTIONS, recordHistory: recordHistory, evidenceTargets: evidenceTargets, evidenceCheckIssues: evidenceCheckIssues, isSharePointUrl: isSharePointUrl, seededPick: seededPick, mockAudit: mockAudit, riskTreatmentProgress: riskTreatmentProgress, riskHeatPair: riskHeatPair, riskJourney: riskJourney, cellSpread: cellSpread, controlMap: controlMap, certRoad: certRoad, supplierAssurance: supplierAssurance, supplierTimeline: supplierTimeline, SUPPLIER_CHECKS: SUPPLIER_CHECKS, frameworkPortfolio: frameworkPortfolio, evidenceFreshness: evidenceFreshness, FRESH_BANDS: FRESH_BANDS, actionsAtAGlance: actionsAtAGlance, riskTarget: riskTarget, riskRerateProposal: riskRerateProposal, actionOwnerLoad: actionOwnerLoad, riskNeedsReassessment: riskNeedsReassessment, registerTidy: registerTidy, vendorHandlesPersonalData: vendorHandlesPersonalData, vendorCriticalityFromTier: vendorCriticalityFromTier, VENDOR_REVIEW_MONTHS: VENDOR_REVIEW_MONTHS, vendorNextReview: vendorNextReview, normaliseVendorName: normaliseVendorName, vendorCandidates: vendorCandidates, matchOwners: matchOwners, fuzzyOwnerMatch: fuzzyOwnerMatch, BUSINESS_RISKS: BUSINESS_RISKS, BUSINESS_RISK_OF: BUSINESS_RISK_OF, businessRiskKeyFor: businessRiskKeyFor, businessRiskDef: businessRiskDef, isBusinessRisk: isBusinessRisk, riskFindings: riskFindings, groupProposals: groupProposals, groupExistingRisks: groupExistingRisks, registerSizeAfterGrouping: registerSizeAfterGrouping, checkHeadline: checkHeadline, scanFixFirst: scanFixFirst, AI_CHECKS: AI_CHECKS, INCIDENT_CHECKS: INCIDENT_CHECKS, aiSystemInsights: aiSystemInsights, incidentInsights: incidentInsights,
+    departedOwners: departedOwners, registerReviewQueue: registerReviewQueue, supplierExit: supplierExit, supplierExitJson: supplierExitJson, supplierAssessed: supplierAssessed, supplierAssessedJson: supplierAssessedJson, supplierAssessedPlan: supplierAssessedPlan, supplierEnded: supplierEnded, activeSuppliers: activeSuppliers, supplierExitOpenItems: supplierExitOpenItems, supplierEndPlan: supplierEndPlan, supplierReopenExit: supplierReopenExit, supplierExitPlanGaps: supplierExitPlanGaps, supplierIsCloud: supplierIsCloud, supplierReviewMonths: supplierReviewMonths, SUPPLIER_ACCESS_OPTIONS: SUPPLIER_ACCESS_OPTIONS, SUPPLIER_END_MIN_REASON: SUPPLIER_END_MIN_REASON, SUPPLIER_DATA_OPTIONS: SUPPLIER_DATA_OPTIONS, recordHistory: recordHistory, evidenceTargets: evidenceTargets, evidenceCheckIssues: evidenceCheckIssues, isSharePointUrl: isSharePointUrl, seededPick: seededPick, mockAudit: mockAudit, riskTreatmentProgress: riskTreatmentProgress, riskHeatPair: riskHeatPair, riskJourney: riskJourney, cellSpread: cellSpread, controlMap: controlMap, certRoad: certRoad, supplierAssurance: supplierAssurance, supplierTimeline: supplierTimeline, SUPPLIER_CHECKS: SUPPLIER_CHECKS, frameworkPortfolio: frameworkPortfolio, evidenceFreshness: evidenceFreshness, FRESH_BANDS: FRESH_BANDS, actionsAtAGlance: actionsAtAGlance, riskTarget: riskTarget, riskRerateProposal: riskRerateProposal, actionOwnerLoad: actionOwnerLoad, riskNeedsReassessment: riskNeedsReassessment, registerTidy: registerTidy, vendorHandlesPersonalData: vendorHandlesPersonalData, vendorCriticalityFromTier: vendorCriticalityFromTier, VENDOR_REVIEW_MONTHS: VENDOR_REVIEW_MONTHS, vendorNextReview: vendorNextReview, normaliseVendorName: normaliseVendorName, vendorCandidates: vendorCandidates, matchOwners: matchOwners, fuzzyOwnerMatch: fuzzyOwnerMatch, BUSINESS_RISKS: BUSINESS_RISKS, BUSINESS_RISK_OF: BUSINESS_RISK_OF, businessRiskKeyFor: businessRiskKeyFor, businessRiskDef: businessRiskDef, isBusinessRisk: isBusinessRisk, riskFindings: riskFindings, groupProposals: groupProposals, groupExistingRisks: groupExistingRisks, registerSizeAfterGrouping: registerSizeAfterGrouping, checkHeadline: checkHeadline, scanFixFirst: scanFixFirst, AI_CHECKS: AI_CHECKS, INCIDENT_CHECKS: INCIDENT_CHECKS, aiSystemInsights: aiSystemInsights, incidentInsights: incidentInsights,
     isRetryableGraphStatus: isRetryableGraphStatus, graphRetryDelayMs: graphRetryDelayMs,
     parseReviewInputs: parseReviewInputs, serializeReviewInputs: serializeReviewInputs,
     isDevBypassActive: isDevBypassActive,
