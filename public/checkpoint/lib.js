@@ -13386,11 +13386,8 @@
     if (errors.length) return { ok: false, errors: errors };
     var entry = kind === 'large' && pid ? supplierProviderById(providers, pid) : null;
     var basis = { kind: kind, providerId: kind === 'large' ? pid : '', listChecked: entry ? entry.checked : '', reason: kind === 'low' ? reason : '', confirmedBy: who || '', confirmedDate: today };
+    /* A kind never reviews anything. Low risk records "no assessment needed" with the person's reason; every review field stays as it was. */
     var review = null;
-    if (kind === 'low' && (!v || !v.lastReviewed || (v.nextReviewDue && v.nextReviewDue < today))) {
-      var next = vendorNextReview({ criticality: v && v.criticality, lastReviewed: today, certExpiryDate: v && v.certExpiryDate }, today, monthsMap);
-      review = { lastReviewed: today, nextReviewDue: next, reviewStatus: 'Reviewed' };
-    }
     return { ok: true, errors: [], basis: basis, review: review };
   }
   /* How fresh a list entry is. Never green when it is old. */
@@ -13469,7 +13466,7 @@
     if (!b.kind) return c;
     var na = function (note) { return { state: 'na', note: note }; };
     if (b.kind === 'low') {
-      ['cert', 'questionnaire', 'contract'].forEach(function (k) { if (c[k].state === 'gap') c[k] = na('Not needed: low risk, reason recorded'); });
+      ['review', 'cert', 'questionnaire', 'contract'].forEach(function (k) { if (c[k] && c[k].state === 'gap') c[k] = na('No assessment needed: low risk, reason recorded'); });
     } else if (b.kind === 'large') {
       if (c.questionnaire.state === 'gap') c.questionnaire = na('Not needed: a large provider does not answer questionnaires');
       var entry = supplierProviderById(providers, b.providerId);

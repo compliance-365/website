@@ -84,7 +84,7 @@ describe('supplier kinds (pure)', () => {
     assert.equal(L.supplierBasisPlan(V({ criticality: 'Low' }), low, 'Matt', TODAY, MONTHS).ok, true);
     assert.equal(L.supplierBasisPlan(V({ criticality: 'Medium', dataCategories: ['Public / non-sensitive only'] }), low, 'Matt', TODAY, MONTHS).ok, true);
   });
-  test('confirming a kind: rules, and the review is untouched unless the supplier was never reviewed or is overdue', () => {
+  test('confirming a kind: rules, and no kind ever changes a review field', () => {
     for (const bad of [{ kind: '' }, { kind: 'nope' }, { kind: 'low', reason: 'short' }, { kind: 'low', reason: 'x'.repeat(201) }, { kind: 'large', providerId: 'nobody' }]) assert.equal(L.supplierBasisPlan(V(), bad, '', TODAY, MONTHS).ok, false, JSON.stringify(bad));
     const low = { kind: 'low', reason: 'Supplies stationery, holds no data' };
     const reviewed = V({ criticality: 'Medium', lastReviewed: '2026-08-01', nextReviewDue: '2028-08-01', reviewStatus: 'Reviewed' });
@@ -92,9 +92,14 @@ describe('supplier kinds (pure)', () => {
     assert.equal(L.supplierBasisPlan(reviewed, { kind: 'data' }, '', TODAY, MONTHS).review, null);
     assert.equal(L.supplierBasisPlan(reviewed, { kind: 'large', providerId: 'microsoft' }, '', TODAY, MONTHS).review, null, 'a large provider is only reviewed when a person signs off');
     const never = L.supplierBasisPlan(V({ criticality: 'Low' }), low, '', TODAY, MONTHS);
-    assert.deepEqual(never.review, { lastReviewed: TODAY, nextReviewDue: '2030-01-10', reviewStatus: 'Reviewed' });
+    assert.equal(never.review, null, 'a Low-risk confirmation never marks a supplier Reviewed');
+    assert.equal(never.basis.confirmedDate, TODAY); assert.equal(never.basis.reason, low.reason);
     const overdue = L.supplierBasisPlan(V({ criticality: 'Medium', lastReviewed: '2025-01-01', nextReviewDue: '2026-01-01' }), low, '', TODAY, MONTHS);
-    assert.equal(overdue.review.lastReviewed, TODAY);
+    assert.equal(overdue.review, null, 'an overdue supplier stays overdue');
+    const od = V({ criticality: 'Medium', lastReviewed: '2025-01-01', nextReviewDue: '2026-01-01', reviewStatus: 'Overdue', basis: overdue.basis });
+    const odItem = L.supplierAssurance([od], TODAY).items[0], odPlain = L.supplierAssurance([Object.assign({}, od, { basis: null })], TODAY).items[0];
+    assert.notEqual(odItem.checks.review.state, 'gap', 'a confirmed Low supplier is not counted as a review gap');
+    assert.ok(odItem.pct >= odPlain.pct);
     const v = V({ criticality: 'Low' }); const i = { kind: 'low', reason: 'Supplies stationery, holds no data' }; const a = JSON.stringify([v, i]);
     L.supplierBasisPlan(v, i, 'Matt', TODAY, MONTHS); assert.equal(JSON.stringify([v, i]), a, 'the input is not changed');
   });
@@ -306,7 +311,7 @@ describe('Supplier assurance in the app', { skip: skipReason || false }, () => {
     await robot.close();
   });
 
-  test('the Low-risk reason counts as the review only when the supplier was never reviewed or is overdue', async () => {
+  test('a Low-risk confirmation records the reason and never changes Reviewed, Last reviewed or Next review', async () => {
     const robot = await openRobotWindows(browser, nowBuild, { count: 1 });
     const [a] = robot.pages; await openReady(robot, a); await seedFromDemo(a);
     await mineGuardLike(a); await until(() => robot.items('Vendors').length >= 15);
@@ -336,7 +341,7 @@ describe('Supplier assurance in the app', { skip: skipReason || false }, () => {
     await a.locator('#modalBox.open').waitFor(); await closeModal(a);
     assert.deepEqual(changedFields(snap, rows(robot), 'VEN-108'), [], 'Confirm on a Low supplier does not review it');
     await low('VEN-108'); await until(() => !!rows(robot)['VEN-108'].Basis);
-    assert.deepEqual(changedFields(snap, rows(robot), 'VEN-108'), ['Basis', 'LastReviewed', 'NextReviewDue', 'ReviewStatus'].sort(), 'an overdue supplier is reviewed from today');
+    assert.deepEqual(changedFields(snap, rows(robot), 'VEN-108'), ['Basis'], 'an overdue Low supplier stays overdue: no review is recorded that did not happen');
     assert.deepEqual(a._errors, []);
     await robot.close();
   });

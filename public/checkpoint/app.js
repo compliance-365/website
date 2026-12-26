@@ -12299,7 +12299,7 @@ function showModal(opts) {
     if (plan.review) { try { await syncVendorCalendar(v); } catch (e) { warn(e); } }
     var was = L.supplierBasis(prev.basis);
     audit('Supplier kind confirmed', 'Vendor', v.id, was.kind ? L.SUPPLIER_KIND_LABELS[was.kind] : 'Not sorted',
-      L.SUPPLIER_KIND_LABELS[plan.basis.kind] + (plan.basis.providerId ? ' (' + plan.basis.providerId + ')' : '') + (plan.basis.reason ? ': ' + plan.basis.reason : '') + (plan.review ? ' / reviewed ' + plan.review.lastReviewed + ', due ' + plan.review.nextReviewDue : ''));
+      L.SUPPLIER_KIND_LABELS[plan.basis.kind] + (plan.basis.providerId ? ' (' + plan.basis.providerId + ')' : '') + (plan.basis.kind === 'low' ? ' (Low risk: ' + plan.basis.reason + ', no assessment needed)' : '') + (plan.review ? ' / reviewed ' + plan.review.lastReviewed + ', due ' + plan.review.nextReviewDue : ''));
     busy(false);
     log('<b>' + esc(v.id) + '</b> confirmed as: ' + esc(L.SUPPLIER_KIND_LABELS[plan.basis.kind]) + '.');
     toast('<b>' + esc(v.id) + '</b> sorted: ' + esc(L.SUPPLIER_KIND_LABELS[plan.basis.kind]));
