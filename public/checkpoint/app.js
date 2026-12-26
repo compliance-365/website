@@ -7039,9 +7039,34 @@ function showModal(opts) {
     'updateAuditRequest', 'updateReview', 'updateAsset', 'deleteAsset', 'deleteRopa',
     'updateLegal', 'deleteLegal', 'updateAnswer', 'deleteAnswer'
   ];
+  /* A new record whose number another window took first (1.310.6): the
+     same number can never be saved, so the record is given the next free
+     one and saved again, instead of waiting in the unsaved list for ever.
+     A record whose number is already used elsewhere before the save
+     (pinnedIds) is not renumbered: the person is told and nothing is
+     queued. */
+  var ID_TAKEN_LISTS = {
+    addRisk: 'risks', addAction: 'actions', addVendor: 'vendors', addAiSystem: 'aiSystems', addIncident: 'incidents',
+    addAsset: 'assets', addRopa: 'ropa', addPrivacyRequest: 'privacyRequests', addLegal: 'legal', addObjective: 'objectives',
+    addCalendarItem: 'calendar', addAudit: 'audits', addReview: 'reviews', addAuditRequest: 'auditRequests'
+  };
+  var pinnedIds = {};
+  function pinIds(ids) { var t = Date.now(); [].concat(ids || []).forEach(function (x) { if (x) pinnedIds[String(x)] = t; }); }
+  function renumberTakenId(method, rec, takenId) {
+    var key = ID_TAKEN_LISTS[method];
+    if (!key || !rec || typeof rec !== 'object' || !S) return false;
+    if (pinnedIds[String(rec.id)] && Date.now() - pinnedIds[String(rec.id)] < 120000) return false;
+    if (String(rec.id) !== String(takenId)) return false;
+    var m = /^([A-Za-z]+-)(\d+)$/.exec(String(rec.id));
+    if (!m) return false;
+    var next = regMax(S[key] || [], m[1]) + 1;
+    rec.id = m[1] + String(next).padStart(Math.max(3, m[2].length), '0');
+    return true;
+  }
   var WRITE_GUARD = window.CheckpointLib.createWriteGuard({
     methods: STORE_WRITE_METHODS,
     onChange: function () { renderUnsavedBanner(); },
+    onIdTaken: function (e, method, args) { return renumberTakenId(method, args[0], e.idTaken); },
     onRefused: function (e, method, args) { noteRefusedSave(e, method, args[0]); flushAfterSave(method, args[0], false); },
     onSaved: function (method, args) { clearRefusedSave(method, args[0]); flushAfterSave(method, args[0], true); }
   });
@@ -10486,6 +10511,7 @@ function showModal(opts) {
     var rid = nextRegId(S.risks, 'R-');
     var owner = (Graph.getAccount() && Graph.getAccount().name) || 'Practitioner';
     var actIds = t.actions.map(function (_, i) { return 'ACT-' + String(maxA + 1 + i).padStart(3, '0'); });
+    pinIds([rid].concat(actIds));
     var riskSaved = false, madeIds = [];
     try {
       /* The failed check is the vulnerability in the ISO/IEC 27005
@@ -10568,6 +10594,7 @@ function showModal(opts) {
         audit('Findings added to business risk', 'Risk', rid, before, g.tpls.length + ' finding(s): ' + g.tpls.join(', ') + '; inherent ' + r.L + '×' + r.I);
       } else {
         rid = nextRegId(S.risks, 'R-');
+        pinIds([rid]);
         r = { id: rid, title: g.biz.title, cat: g.biz.cat, cia: g.cia.slice(), src: src, L: g.L, I: g.I, controls: g.controls.slice(), owner: owner, status: 'Open', treat: 'Treat',
           actions: actIds, tpl: g.key, findings: g.tpls.slice(), threat: g.biz.threat, consequence: g.biz.consequence, vulnerability: vuln + ' (' + today + ')' };
         await Store.addRisk(r);
@@ -10970,6 +10997,7 @@ function showModal(opts) {
       await Store.updateRisk(target);
     } else {
       rid = nextRegId(S.risks, 'R-');
+      pinIds([rid]);
       target = { id: rid, title: g.biz.title, cat: g.biz.cat, cia: g.cia.slice(), src: 'Grouped', L: g.L, I: g.I, controls: g.controls.slice(),
         owner: g.owner || ((Graph.getAccount() && Graph.getAccount().name) || 'Practitioner'), status: 'Open', treat: 'Treat',
         actions: g.actions.slice(), tpl: g.key, findings: g.findings.slice(), threat: g.biz.threat, consequence: g.biz.consequence,
@@ -20115,7 +20143,7 @@ function showModal(opts) {
       var u = directoryUser(p.owner);
       var act = { id: id, title: String(p.title).trim(), type: 'Action', risk: '', control: '', pr: 'Medium',
         owner: u ? u.name : (String(p.owner || '').trim() || 'Unassigned'), ownerEmail: u ? (u.mail || u.upn || '') : '', due: p.due, status: 'Open', evidenceUrl: '', src: src };
-      try { await Store.addAction(act); p.id = id; done.push(id); audit('Action raised', 'Action', id, '', 'From management review ' + reviewId + ': ' + act.title); }
+      try { await Store.addAction(act); if (act.id !== id) p.was = p.was || id; p.id = act.id; done.push(act.id); audit('Action raised', 'Action', act.id, '', 'From management review ' + reviewId + ': ' + act.title); }
       catch (e) { warn(e); failed.push(p); }
     }
     return { done: done, failed: failed };
@@ -25350,6 +25378,7 @@ function showModal(opts) {
       var owner = document.getElementById('nrOwner').value.trim() || 'Unassigned';
       var actionLines = plan.actions;
       var actIds = actionLines.map(function (_, i) { return 'ACT-' + String(maxA + 1 + i).padStart(3, '0'); });
+      pinIds([rid].concat(actIds));
       var aiAssisted = !!window._riskDraftFromAi;
       var reviewer = (Graph.getAccount() && Graph.getAccount().name) || (Store.kind === 'demo' ? 'Demo user' : 'Practitioner');
       busy(true);
@@ -25637,6 +25666,7 @@ function showModal(opts) {
         } else {
           var maxO = regMax(S.opportunities, 'O-');
           var nid = 'O-' + String(maxO + 1).padStart(3, '0');
+          pinIds([nid]);
           var today = window.CheckpointLib.todayStr();
           var who = (Graph.getAccount() && Graph.getAccount().name) || (Store.kind === 'demo' ? 'Demo user' : 'Practitioner');
           await Store.addRisk({ id: nid, type: 'Opportunity', title: v.title, cat: v.cat || 'Uncategorised', src: 'Manual entry', L: parseInt(v.L, 10) || 3, I: parseInt(v.I, 10) || 3,
@@ -27236,6 +27266,7 @@ function showModal(opts) {
       busy(true);
       try {
         await Store.addRisk(r);
+        rid = r.id;
         e.risk = rid;
         audit('Risk raised from AI impact assessment', 'Risk', rid, a.id, r.title);
         toast('Risk <b>' + rid + '</b> added. Save the assessment to keep the link.');
@@ -34409,6 +34440,7 @@ function showModal(opts) {
       for (var i = 0; i < sugg.length; i++) {
         if (v['o' + i] !== 'yes') continue;
         var q = sugg[i].opp, nid = 'O-' + String(maxO + 1 + n).padStart(3, '0');
+        pinIds([nid]);
         try {
           await Store.addRisk({ id: nid, type: 'Opportunity', tpl: sugg[i].key, title: q.title, cat: q.cat, src: 'Scope & context', L: q.L, I: q.I,
             controls: [], cia: [], owner: v.owner.trim(), status: 'Open', treat: 'Pursue', actions: [], consequence: q.benefit, lastReviewed: today, lastReviewedBy: who });

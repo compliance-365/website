@@ -14968,6 +14968,7 @@
        (1.247.0). onSaved(method, args): any write that went through. */
     var onRefused = opts.onRefused || null;
     var onSaved = opts.onSaved || function () {};
+    var onIdTaken = opts.onIdTaken || null;
     var delay = opts.retryDelayMs == null ? 1500 : opts.retryDelayMs;
     var queue = {};
     function keyOf(method, args) {
@@ -15000,7 +15001,21 @@
           var self = this, args = Array.prototype.slice.call(arguments);
           var key = keyOf(name, args);
           var attempt = function () { return Promise.resolve().then(function () { return orig.apply(self, args); }); };
-          return attempt().then(function (r) { clear(key); onSaved(name, args); return r; }, function (e) {
+          var idTries = 0;
+          var run = function () { return attempt().then(function (r) { clear(key); onSaved(name, args); return r; }, function (e) {
+            /* The record's number was taken by another window. The same
+               number can never be saved, so it is never queued: the app may
+               give the record the next free number and the save goes again;
+               if it cannot, the person is told and nothing stays queued. */
+            if (e && e.idTaken) {
+              clear(key);
+              if (onIdTaken && idTries < 3) {
+                var renumbered = false;
+                try { renumbered = !!onIdTaken(e, name, args); } catch (x) { renumbered = false; }
+                if (renumbered) { idTries++; key = keyOf(name, args); return run(); }
+              }
+              return Promise.reject(e);
+            }
             if (e && e.staleWindow && onRefused) { clear(key); onRefused(e, name, args); return Promise.reject(e); }
             var retried = transient(e)
               ? new Promise(function (res) { setTimeout(res, delay); }).then(attempt)
@@ -15010,7 +15025,8 @@
               onChange();
               throw err;
             });
-          });
+          }); };
+          return run();
         };
       });
       return store;
