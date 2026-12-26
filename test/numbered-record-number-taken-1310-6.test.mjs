@@ -89,3 +89,52 @@ test('two windows take the same next number for each kind of record: both are sa
   assert.deepEqual(deletes, [], 'nothing deleted from SharePoint');
   await robot.close();
 });
+
+// A save that reached SharePoint but whose reply was lost must never turn into a second copy under a new number,
+// and a change to an existing record is never renumbered.
+const { openTwoWindows } = await import('./helpers/two-windows.mjs');
+const ACTION = (id, title) => ({ id, title, risk: '', control: 'A.5.1', pr: 'High', owner: 'x', due: '2027-01-31', status: 'Open', src: 'Manual' });
+async function faulty() {
+  const t = await openTwoWindows(browser, srv.baseUrl);
+  t.seed('Actions', [{ Title: 'Seed', RefId: 'ACT-900', Status: 'Open', Priority: 'High', Owner: 'x', DueDate: '2027-01-31' }]);
+  await t.load(t.a);
+  await t.a.evaluate(() => {
+    const G = window.Graph, orig = G.g;
+    window.__f = null;
+    G.g = async (url, opts) => {
+      const m = ((opts && opts.method) || 'GET').toUpperCase(), f = window.__f;
+      if (f && f.n > 0 && m === 'POST' && /\/items$/.test(url)) { f.n--; const r = await orig(url, opts); const e = new Error('Failed to fetch'); throw e; }
+      return orig(url, opts);
+    };
+  });
+  return t;
+}
+test('lost reply, then the row is found again: one row, same number', { skip: skipReason || false }, async () => {
+  const t = await faulty();
+  await t.a.evaluate(() => { window.__f = { n: 1 }; });
+  const res = await t.a.evaluate(async (a) => { try { await window.SpStore.addAction(a); return a.id; } catch (e) { return 'rejected: ' + e.message; } }, ACTION('ACT-001', 'Lost reply'));
+  assert.equal(res, 'ACT-001');
+  assert.equal(t.items('Actions').filter((f) => /Lost reply/.test(f.Title)).length, 1);
+  await t.close();
+});
+test('lost reply, row no longer matches: refused, never saved a second time under a new number', { skip: skipReason || false }, async () => {
+  const t = await faulty();
+  await t.a.evaluate(() => { window.__f = { n: 1 }; });
+  const p = t.a.evaluate(async (a) => { try { await window.SpStore.addAction(a); return a.id; } catch (e) { return 'rejected: ' + e.message; } }, ACTION('ACT-001', 'Lost reply'));
+  for (let i = 0; i < 100 && !t.items('Actions').some((f) => f.RefId === 'ACT-001'); i++) await new Promise((r) => setTimeout(r, 20));
+  t.items('Actions').find((f) => f.RefId === 'ACT-001').Title = 'Changed by someone else';
+  const res = await p;
+  assert.match(res, /rejected|ACT-001/);
+  assert.equal(t.items('Actions').filter((f) => f.Title === 'Lost reply').length, 0);
+  assert.equal(t.items('Actions').filter((f) => /^ACT-9(0[1-9])$/.test(f.RefId) || f.RefId === "ACT-002").length, 0, 'no copy under a new number');
+  await t.close();
+});
+test('an edit to an existing record is never renumbered', { skip: skipReason || false }, async () => {
+  const t = await faulty();
+  await t.a.evaluate(() => window.SpStore.load());
+  const out = await t.a.evaluate(async () => { const S = await window.SpStore.load(); const a = S.actions.find((x) => x.id === 'ACT-900'); a.title = 'Edited'; await window.SpStore.updateAction(a); return a.id; });
+  assert.equal(out, 'ACT-900');
+  assert.equal(t.items('Actions').filter((f) => f.RefId === 'ACT-900').length, 1);
+  assert.equal(t.items('Actions').find((f) => f.RefId === 'ACT-900').Title, 'Edited');
+  await t.close();
+});

@@ -7066,7 +7066,7 @@ function showModal(opts) {
   var WRITE_GUARD = window.CheckpointLib.createWriteGuard({
     methods: STORE_WRITE_METHODS,
     onChange: function () { renderUnsavedBanner(); },
-    onIdTaken: function (e, method, args) { return renumberTakenId(method, args[0], e.idTaken); },
+    onIdTaken: function (e, method, args) { return !e.maybeOwnRow && renumberTakenId(method, args[0], e.idTaken); },
     onRefused: function (e, method, args) { noteRefusedSave(e, method, args[0]); flushAfterSave(method, args[0], false); },
     onSaved: function (method, args) { clearRefusedSave(method, args[0]); flushAfterSave(method, args[0], true); }
   });

@@ -3940,8 +3940,11 @@ window.SpStore = (function () {
   async function addItem(k, fields) {
     checkTextLimits(k, fields);
     var guarded = !!(fields.RefId && GUARDED_LISTS[k]);
+    var hadUncertain = guarded && !!uncertainAdds[k + '|' + fields.RefId];
     if (guarded) { var adopted = await adoptUncertainAdd(k, fields); if (adopted != null) return adopted; }
-    if (guarded) await checkIdFree(k, [fields.RefId]);
+    /* An earlier try of this very save may have reached SharePoint with its reply lost. If the number is
+       found taken now, it may be that row, so the caller must not save the record again under a new number. */
+    if (guarded) { try { await checkIdFree(k, [fields.RefId]); } catch (e) { if (hadUncertain && e && e.idTaken) e.maybeOwnRow = true; throw e; } }
     var j;
     try {
       j = await Graph.g('/sites/' + siteId + '/lists/' + lists[k] + '/items', {
