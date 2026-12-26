@@ -12404,7 +12404,7 @@ function showModal(opts) {
       }).join('');
     } else {
       var items = (m.side.checklist && m.side.checklist.length ? m.side.checklist : PROVIDER_DEFAULT_CHECKLIST);
-      mine = '<div class="src" style="margin:0 0 6px">Checkpoint does not measure this service. Check these yourself.</div>' +
+      mine = '<div class="src" style="margin:0 0 6px">No scan results yet. Run the posture scan, or check these yourself.</div>' +
         items.map(function (t) { return psRow(PS_NONE, esc(t), '', '', ''); }).join('');
     }
     return '<button class="x" data-action="App.closeDrawer">' + icon('close') + '</button>' +
@@ -27083,8 +27083,8 @@ function showModal(opts) {
       var v = (S.vendors || []).find(function (x) { return x.id === id; });
       if (!v || READONLY) return;
       var sug = L.supplierKindSuggestion(v);
-      if (!sug) { App.sortSupplier(id); return; }
-      var plan = L.supplierBasisPlan(v, { kind: sug.kind, providerId: sug.providerId, reason: sug.kind === 'low' ? sug.reason : '' }, (typeof myDisplayName === 'function' && myDisplayName()) || '', L.todayStr(), supplierMonths());
+      if (!sug || sug.kind === 'low') { App.sortSupplier(id); return; } /* Low risk needs the person's own reason, so a click alone never counts as a review */
+      var plan = L.supplierBasisPlan(v, { kind: sug.kind, providerId: sug.providerId, reason: '' }, (typeof myDisplayName === 'function' && myDisplayName()) || '', L.todayStr(), supplierMonths());
       if (!plan.ok) { toastError(plan.errors[0]); return; }
       await commitSupplierKind(v, plan);
     },

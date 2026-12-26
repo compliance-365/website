@@ -52,7 +52,7 @@ describe('supplier kinds (pure)', () => {
       assert.equal(L.supplierBasis(junk).kind, '');
       assert.equal(L.supplierBasisJson(junk), '');
     }
-    const plan = L.supplierBasisPlan(V(), { kind: 'low', reason: 'Supplies stationery, holds no data' }, 'Matt', TODAY, MONTHS);
+    const plan = L.supplierBasisPlan(V({ criticality: 'Low' }), { kind: 'low', reason: 'Supplies stationery, holds no data' }, 'Matt', TODAY, MONTHS);
     assert.deepEqual(L.supplierBasis(L.supplierBasisJson(plan.basis)), plan.basis);
   });
   test('the list matches names as whole words and only suggests; nothing is stored', () => {
@@ -70,21 +70,32 @@ describe('supplier kinds (pure)', () => {
     assert.equal(L.supplierKindSuggestion(V({ tier: { prod: true } })).kind, 'data');
     assert.equal(L.supplierKindSuggestion(V({ tier: { personal: true } })).kind, 'data');
     assert.equal(L.supplierKindSuggestion(V({ dataCategories: ['Credentials & secrets'] })).kind, 'data');
-    assert.equal(L.supplierKindSuggestion(V({ dataCategories: ['Public / non-sensitive only'] })).kind, 'low');
+    assert.equal(L.supplierKindSuggestion(V({ criticality: 'Low', dataCategories: ['Public / non-sensitive only'] })).kind, 'low');
+    assert.equal(L.supplierKindSuggestion(V({ criticality: 'High', dataCategories: ['Public / non-sensitive only'] })), null, 'a High supplier is never suggested as Low risk');
     assert.equal(L.supplierKindSuggestion(V({ dataCategories: ['Public / non-sensitive only', 'Employee data'] })).kind, 'data');
+  });
+  test('Low risk is refused for Critical or High suppliers and for anything holding data or reaching systems', () => {
+    const low = { kind: 'low', reason: 'Supplies stationery, holds no data' };
+    for (const x of [{ criticality: 'Critical' }, { criticality: 'High' }, { criticality: 'Low', tier: { prod: true } }, { criticality: 'Low', tier: { personal: true } }, { criticality: 'Low', tier: { confidential: true } }, { criticality: 'Low', dataCategories: ['Credentials & secrets'] }, { criticality: 'Low', dataCategories: ['Public / non-sensitive only', 'Employee data'] }]) {
+      const p = L.supplierBasisPlan(V(x), low, 'Matt', TODAY, MONTHS);
+      assert.equal(p.ok, false, JSON.stringify(x));
+      assert.match(p.errors[0], /can't be Low risk because/);
+    }
+    assert.equal(L.supplierBasisPlan(V({ criticality: 'Low' }), low, 'Matt', TODAY, MONTHS).ok, true);
+    assert.equal(L.supplierBasisPlan(V({ criticality: 'Medium', dataCategories: ['Public / non-sensitive only'] }), low, 'Matt', TODAY, MONTHS).ok, true);
   });
   test('confirming a kind: rules, and the review is untouched unless the supplier was never reviewed or is overdue', () => {
     for (const bad of [{ kind: '' }, { kind: 'nope' }, { kind: 'low', reason: 'short' }, { kind: 'low', reason: 'x'.repeat(201) }, { kind: 'large', providerId: 'nobody' }]) assert.equal(L.supplierBasisPlan(V(), bad, '', TODAY, MONTHS).ok, false, JSON.stringify(bad));
     const low = { kind: 'low', reason: 'Supplies stationery, holds no data' };
-    const reviewed = V({ lastReviewed: '2026-08-01', nextReviewDue: '2028-08-01', reviewStatus: 'Reviewed' });
+    const reviewed = V({ criticality: 'Medium', lastReviewed: '2026-08-01', nextReviewDue: '2028-08-01', reviewStatus: 'Reviewed' });
     assert.equal(L.supplierBasisPlan(reviewed, low, '', TODAY, MONTHS).review, null, 'an in-date review is left exactly as it is');
     assert.equal(L.supplierBasisPlan(reviewed, { kind: 'data' }, '', TODAY, MONTHS).review, null);
     assert.equal(L.supplierBasisPlan(reviewed, { kind: 'large', providerId: 'microsoft' }, '', TODAY, MONTHS).review, null, 'a large provider is only reviewed when a person signs off');
     const never = L.supplierBasisPlan(V({ criticality: 'Low' }), low, '', TODAY, MONTHS);
     assert.deepEqual(never.review, { lastReviewed: TODAY, nextReviewDue: '2030-01-10', reviewStatus: 'Reviewed' });
-    const overdue = L.supplierBasisPlan(V({ lastReviewed: '2025-01-01', nextReviewDue: '2026-01-01' }), low, '', TODAY, MONTHS);
+    const overdue = L.supplierBasisPlan(V({ criticality: 'Medium', lastReviewed: '2025-01-01', nextReviewDue: '2026-01-01' }), low, '', TODAY, MONTHS);
     assert.equal(overdue.review.lastReviewed, TODAY);
-    const v = V(); const i = { kind: 'low', reason: 'Supplies stationery, holds no data' }; const a = JSON.stringify([v, i]);
+    const v = V({ criticality: 'Low' }); const i = { kind: 'low', reason: 'Supplies stationery, holds no data' }; const a = JSON.stringify([v, i]);
     L.supplierBasisPlan(v, i, 'Matt', TODAY, MONTHS); assert.equal(JSON.stringify([v, i]), a, 'the input is not changed');
   });
 });
@@ -239,7 +250,8 @@ async function mineGuardLike(page) {
       base({ id: 'VEN-104', name: 'Part Way Co', reviewStatus: 'In progress', questionnaireStatus: 'Sent', questionnaireSentDate: day(-9), dataCategories: ['Company confidential'] }),
       base({ id: 'VEN-105', name: 'Overdue Co', criticality: 'Critical', reviewStatus: 'Overdue', lastReviewed: day(-500), nextReviewDue: day(-100), tier: { prod: true } }),
       base({ id: 'VEN-106', name: 'Small Consultancy With Access', dataCategories: ['Production system access'], tier: { prod: true }, contract: true }),
-      base({ id: 'VEN-107', name: 'Microsoft 365', criticality: 'Critical', dataCategories: ['Customer PII'] })
+      base({ id: 'VEN-107', name: 'Microsoft 365', criticality: 'Critical', dataCategories: ['Customer PII'] }),
+      base({ id: 'VEN-108', name: 'Stationery Overdue Co', criticality: 'Low', reviewStatus: 'Overdue', lastReviewed: day(-1200), nextReviewDue: day(-100), dataCategories: ['Public / non-sensitive only'] })
     ];
     for (const v of add) await window.SpStore.addVendor(v);
   });
@@ -309,8 +321,22 @@ describe('Supplier assurance in the app', { skip: skipReason || false }, () => {
     };
     await low('VEN-103'); await until(() => !!rows(robot)['VEN-103'].Basis);
     assert.deepEqual(changedFields(snap, rows(robot), 'VEN-103'), ['Basis'], 'a reviewed supplier keeps its review');
-    await low('VEN-105'); await until(() => !!rows(robot)['VEN-105'].Basis);
-    assert.deepEqual(changedFields(snap, rows(robot), 'VEN-105'), ['Basis', 'LastReviewed', 'NextReviewDue', 'ReviewStatus'].sort(), 'an overdue supplier is reviewed from today');
+    /* A Critical supplier with system access can't be called Low risk: the screen says why and nothing is saved. */
+    const w0 = robot.T.writes ? robot.T.writes.length : 0;
+    await a.evaluate(() => { window.App.sortSupplier('VEN-105'); });
+    const box = a.locator('#modalBox.open'); await box.waitFor();
+    await box.locator('.m-field select').first().selectOption('low');
+    await box.locator('.m-field input').last().fill('Supplies stationery, holds no data and has no access');
+    await box.locator('.m-btns .btn:not(.ghost)').click();
+    await until(async () => /can't be Low risk because/.test(await a.locator('#modalBox').innerText()));
+    await closeModal(a);
+    assert.deepEqual(changedFields(snap, rows(robot), 'VEN-105'), [], 'a Critical supplier with access is not marked Low risk');
+    /* One click on a suggested Low supplier only opens the question; it records nothing. */
+    await a.evaluate(() => { window.App.confirmSupplierKind('VEN-108'); });
+    await a.locator('#modalBox.open').waitFor(); await closeModal(a);
+    assert.deepEqual(changedFields(snap, rows(robot), 'VEN-108'), [], 'Confirm on a Low supplier does not review it');
+    await low('VEN-108'); await until(() => !!rows(robot)['VEN-108'].Basis);
+    assert.deepEqual(changedFields(snap, rows(robot), 'VEN-108'), ['Basis', 'LastReviewed', 'NextReviewDue', 'ReviewStatus'].sort(), 'an overdue supplier is reviewed from today');
     assert.deepEqual(a._errors, []);
     await robot.close();
   });
@@ -368,7 +394,7 @@ describe('Supplier assurance in the app', { skip: skipReason || false }, () => {
       await a.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
       await a.evaluate(() => window.App.openProvider('VEN-107'));
       const t = await a.locator('#drawer').innerText();
-      assert.match(t, /Xero's side/i); assert.match(t, /Checkpoint does not measure this service/); assert.match(t, /Checkpoint cannot measure your own settings here/);
+      assert.match(t, /Xero's side/i); assert.match(t, /No scan results yet/); assert.match(t, /Checkpoint cannot measure your own settings here/);
       assert.doesNotMatch(t, /(^|\n)Signed off/);
     }
     assert.deepEqual(a._errors, []);
@@ -406,9 +432,10 @@ describe('A tenant built on the live build (1.281.1) opens in this build with ev
     const ids = Object.keys(snap.v).filter((id) => snap.v[id].Title);
     for (const id of ids) {
       const before = rows(robot);
-      const ok = await a.evaluate(async (id) => { const L = window.CheckpointLib; const s = await window.SpStore.load(); const v = s.vendors.find((x) => x.id === id); return !!L.supplierKindSuggestion(v); }, id);
-      if (!ok) continue;
+      const sug = await a.evaluate(async (id) => { const L = window.CheckpointLib; const s = await window.SpStore.load(); const v = s.vendors.find((x) => x.id === id); const g = L.supplierKindSuggestion(v); return g && g.kind; }, id);
+      if (!sug) continue;
       await a.evaluate((id) => window.App.confirmSupplierKind(id), id);
+      if (sug === 'low') { await a.locator('#modalBox.open').waitFor(); await closeModal(a); assert.deepEqual(changedFields(before, rows(robot), id), [], id + ': a Low supplier needs the person\'s own reason'); continue; }
       await until(() => !!rows(robot)[id].Basis);
       const ch = changedFields(before, rows(robot), id);
       assert.ok(ch.every((c) => ['Basis', 'LastReviewed', 'NextReviewDue', 'ReviewStatus'].includes(c)), id + ' changed ' + ch);
