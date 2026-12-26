@@ -84,6 +84,14 @@ describe('the restore logic', () => {
     assert.equal(c.missing.length, 0); assert.equal(c.notPutBack.length, 1);
   });
 
+  test('a control\'s full title and the app\'s memory-only fields are not differences (167 false ones on the first real run)', () => {
+    const b = { registers: { controls: [{ id: 'DISP-ISM-0041', fw: 'dispirap', t: 'A long title that SharePoint cuts at 255 characters', st: 'Not started', app: false, just: 'withdrawn', withdrawnIsm: true }, { id: 'A.5.1', fw: 'iso27001', t: 'Policies', st: 'Implemented' }] }, settings: {} };
+    const live = { controls: [{ id: 'DISP-ISM-0041', fw: 'dispirap', t: 'A long title that SharePoint cuts at 2…', st: 'Not started', app: true, just: '' }, { id: 'A.5.1', fw: 'iso27001', t: 'Policies', st: 'In progress' }], settings: {} };
+    const c = R.planRestore(b, live).registers.find((r) => r.key === 'controls');
+    assert.deepEqual(c.different.map((d) => [d.id, d.fields]), [['iso27001|A.5.1', ['st']]]);
+    assert.equal(c.same, 1);
+  });
+
   test('numbers kept as text, and blank against false, are not differences', () => {
     assert.deepEqual(R.differingFields({ a: 3, b: '', c: false, d: [], e: { x: '' } }, { a: '3', b: null, d: undefined }), []);
     assert.deepEqual(R.differingFields({ a: 3, c: true }, { a: 4 }), ['a', 'c']);
