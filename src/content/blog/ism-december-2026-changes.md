@@ -78,7 +78,7 @@ If you use AI features in Microsoft 365 or other SaaS, check what your agreement
 5. **Check your AI contracts** for the model and training terms.
 6. **Update your Statement of Applicability** once you have read the exact control wording.
 
-If you are preparing for an IRAP assessment or DISP membership and want a second pair of eyes on these changes, see our [DISP, ISM and IRAP service](/services/disp-ism-irap/). [Checkpoint](/checkpoint-console/) keeps the registers, reviews and evidence these controls ask for in your own Microsoft 365. For the earlier changes, see our post on the [September 2026 ISM](/blog/ism-september-2026-changes/).
+If you are preparing for an IRAP assessment or DISP membership and want a second pair of eyes on these changes, see our [IRAP assessment readiness](/services/irap/) and [DISP membership readiness](/services/disp-ism-irap/) services. [Checkpoint](/checkpoint-console/) keeps the registers, reviews and evidence these controls ask for in your own Microsoft 365. For the earlier changes, see our post on the [September 2026 ISM](/blog/ism-september-2026-changes/).
 
 <hr style="margin:36px 0;border:0;border-top:1px solid #DDD8CF" />
 

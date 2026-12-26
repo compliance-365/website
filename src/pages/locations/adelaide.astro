@@ -3,6 +3,7 @@ import Base from '../../layouts/BaseLayout.astro';
 import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
 import CinematicBackground from '../../components/CinematicBackground.astro';
+import CityIso27001 from '../../components/CityIso27001.astro';
 
 const base = import.meta.env.BASE_URL || '/';
 const ctaUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled';
@@ -65,7 +66,7 @@ const faqLd = {
       name: 'What compliance frameworks do Adelaide defence suppliers need?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Adelaide defence suppliers joining the AUKUS or broader defence supply chain typically need: DISP (Defence Industry Security Program) membership, Essential Eight Maturity Level 2 as a technical prerequisite for DISP, and ISO 27001 for prime contractor procurement requirements. Many also need AGSVA-aligned personnel security processes. We help businesses navigate all of these from a single engagement where scope overlaps.'
+        text: 'Adelaide defence suppliers joining the AUKUS or broader defence supply chain typically need: DISP (Defence Industry Security Program) membership, Essential Eight Maturity Level 2 as a technical prerequisite for DISP, and sometimes ISO 27001, where a prime contractor asks for it. Many also need AGSVA-aligned personnel security processes. We help businesses navigate all of these from a single engagement where scope overlaps.'
       }
     },
     {
@@ -73,7 +74,7 @@ const faqLd = {
       name: 'What does DISP actually involve for a first-time Adelaide applicant?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'DISP (Defence Industry Security Program) requires a company to demonstrate governance over physical, personnel, and information security. For information security, DISP assessors expect Essential Eight Maturity Level 2 as a baseline. Applicants need a security policy framework, a Security Officer (FSO), appropriate personnel security clearance arrangements, and evidence of controls implementation. For most small and mid-size Adelaide defence suppliers going through DISP for the first time, the information security uplift is the most time-consuming element — typically 8–12 weeks of focused work.'
+        text: 'DISP (Defence Industry Security Program) requires a company to demonstrate governance over physical, personnel, and information security. For information security, DISP assessors expect Essential Eight Maturity Level 2 as a baseline. Applicants need a security policy framework, a Chief Security Officer and a Security Officer, appropriate personnel security clearance arrangements, and evidence of controls implementation. For most small and mid-size Adelaide defence suppliers going through DISP for the first time, the information security uplift is the most time-consuming element — typically 8–12 weeks of focused work.'
       }
     }
   ]
@@ -97,12 +98,12 @@ const faqLd = {
     <div class="svc-hero-inner">
       <div class="svc-hero-copy">
       <p class="eyebrow">Adelaide · South Australia · Australia-Wide</p>
-      <h1 style="max-width:860px;">DISP, Essential Eight & compliance consulting for Adelaide businesses.</h1>
+      <h1 style="max-width:860px;">DISP, ISO 27001 and Essential Eight consulting in Adelaide.</h1>
       <p class="section-lead" style="max-width:740px;">
-        Adelaide is Australia's defence industry capital. With AUKUS driving hundreds of new supply chain entrants and the Australian Space Agency headquartered in the city, demand for DISP, Essential Eight ML2, ISO 27001, and ISO 42001 has never been higher. We help Adelaide businesses get compliant — fixed-price, no surprises.
+        Adelaide is Australia's defence industry capital. With AUKUS driving hundreds of new supply chain entrants and the Australian Space Agency headquartered in the city, demand for DISP, Essential Eight ML2, ISO 27001, and ISO 42001 is growing. We help Adelaide businesses get compliant — fixed-price, no surprises.
       </p>
       <ul class="trust-signals">
-        <li>DISP readiness specialists</li>
+        <li>DISP readiness support</li>
         <li>Essential Eight ML2 in 8–12 weeks</li>
         <li>Fixed-price engagements</li>
         <li>Internal audit before certification</li>
@@ -120,6 +121,10 @@ const faqLd = {
     </div>
   </section>
 
+  <CityIso27001 city="Adelaide">
+    In Adelaide, ISO 27001 often sits beside DISP. DISP is Defence's own membership and ISO 27001 does not grant it, so suppliers with both Defence and commercial customers may need the two, planned together.
+  </CityIso27001>
+
   <!-- ADELAIDE CONTEXT -->
   <section class="section" style="background:#FAF7F1;">
     <div class="container">
@@ -131,19 +136,19 @@ const faqLd = {
       <div class="grid-2" style="max-width:960px;margin:3rem auto 0;">
         <div class="card spot">
           <h3>Defence & AUKUS supply chain</h3>
-          <p class="muted small">Adelaide is home to the Australian Submarine Corporation (the centrepiece of SSN-AUKUS), BAE Systems, Hanwha, Saab, Thales, and Lockheed Martin. The AUKUS submarine programme will draw hundreds of South Australian SMEs into the defence supply chain over the next decade — most for the first time. Every new entrant needs DISP membership, which requires Essential Eight Maturity Level 2 as its information security baseline. Many also need ISO 27001 to satisfy prime contractor procurement requirements.</p>
+          <p class="muted small">Adelaide is home to the Australian Submarine Corporation (the centrepiece of SSN-AUKUS), BAE Systems, Hanwha, Saab, Thales, and Lockheed Martin. The AUKUS submarine programme will draw hundreds of South Australian SMEs into the defence supply chain over the next decade — most for the first time. Many will need DISP membership, and Defence requires Essential Eight Maturity Level 2 of every member. Some primes ask for ISO 27001 too.</p>
         </div>
         <div class="card spot">
           <h3>Space sector</h3>
-          <p class="muted small">The Australian Space Agency is headquartered in Adelaide, alongside a growing cluster of space technology companies — Myriota, Fleet Space Technologies, Southern Launch, and Inovor Technologies among them. Space businesses pursuing Australian Government contracts or international partnerships need ISO 27001 for information security assurance, and increasingly ISO 42001 for AI governance as AI-driven autonomy and data processing become central to space operations.</p>
+          <p class="muted small">The Australian Space Agency is headquartered in Adelaide, alongside a growing cluster of space technology companies — Myriota, Fleet Space Technologies, Southern Launch, and Inovor Technologies among them. Space businesses pursuing government contracts or international partnerships can use ISO 27001 to show how they protect information, and ISO 42001 to show how they govern AI.</p>
         </div>
         <div class="card spot">
           <h3>SA Government ICT procurement</h3>
-          <p class="muted small">SA Government agencies — including the Department for Industry & Trade (DIT), SA Ambulance Service (SAAS), and SA Health — require ISO 27001 from ICT and technology suppliers as a procurement standard. The SA Government Cyber Security Framework aligns closely with the ASD Essential Eight, making Essential Eight ML2 a practical prerequisite for government ICT work across the state.</p>
+          <p class="muted small">The South Australian Cyber Security Framework sets requirements for agencies, and agencies can pass them on to suppliers through contracts. ISO 27001 gives you independently audited evidence to answer with, and an Essential Eight maturity level answers the technical questions. Check what each tender names.</p>
         </div>
         <div class="card spot">
           <h3>Healthcare & medical devices</h3>
-          <p class="muted small">Adelaide has a growing medtech and biotech sector, including Signostics, Scinai Immunotherapeutics, and spinouts from Flinders University and the University of Adelaide. Medical device manufacturers and digital health businesses handling patient data need ISO 27001 for clinical data protection obligations, and ISO 27701 where the Privacy Act 1988 and health information handling requirements apply.</p>
+          <p class="muted small">Adelaide has a growing medtech and biotech sector. Medical device manufacturers and digital health businesses holding patient data can use ISO 27001 to show how it is protected, and ISO 27701 to show how privacy is managed under the Privacy Act 1988.</p>
         </div>
       </div>
     </div>
@@ -156,12 +161,12 @@ const faqLd = {
       <div class="grid-3" style="margin-top:3rem;">
         <div class="card feature spot">
           <h3><a href={`${base}services/essential-eight/`} style="color:inherit;text-decoration:none;">Essential Eight (DISP prerequisite)</a></h3>
-          <p class="muted small">Essential Eight Maturity Level 2 is the information security baseline required for DISP membership and most defence prime procurement. We build your ML2 controls inside your existing Microsoft 365 environment — Entra ID, Intune, Defender — with evidence mapped to DISP assessor expectations. Typically 8–12 weeks for a focused Adelaide SME engagement.</p>
+          <p class="muted small">Essential Eight Maturity Level 2 is the level Defence requires of DISP members. We build your ML2 controls inside your existing Microsoft 365 environment — Entra ID, Intune, Defender — with evidence mapped to DISP assessor expectations. Typically 8–12 weeks for a focused Adelaide SME engagement.</p>
           <a href={`${base}services/essential-eight/`} style="color:var(--accent-ink);font-weight:700;font-size:.875rem;">Learn more →</a>
         </div>
         <div class="card feature spot">
           <h3><a href={`${base}services/iso27001/`} style="color:inherit;text-decoration:none;">ISO 27001 Certification</a></h3>
-          <p class="muted small">Full ISMS build and Stage 1/Stage 2 audit support. Required by SA Government ICT procurement, defence primes, and space sector customers. Evidence managed in SharePoint with controls via Entra, Intune, and Defender. 10–14 weeks for most Adelaide mid-market organisations. No ongoing third-party platform licence fees.</p>
+          <p class="muted small">Full ISMS build and Stage 1/Stage 2 audit support. Useful when a government, defence or space customer asks for independent proof. Evidence managed in SharePoint with controls via Entra, Intune, and Defender. 10–14 weeks for most Adelaide mid-market organisations. No ongoing third-party platform licence fees.</p>
           <a href={`${base}services/iso27001/`} style="color:var(--accent-ink);font-weight:700;font-size:.875rem;">Learn more →</a>
         </div>
         <div class="card feature spot">
@@ -176,12 +181,12 @@ const faqLd = {
         </div>
         <div class="card feature spot">
           <h3><a href={`${base}services/soc2/`} style="color:inherit;text-decoration:none;">SOC 2 Type II</a></h3>
-          <p class="muted small">SOC 2 readiness and audit coordination for Adelaide technology and SaaS companies with US enterprise customers. Space sector businesses and defence technology firms with US Government or US prime contractor relationships often need SOC 2 alongside ISO 27001 — one evidence set, two certifications.</p>
+          <p class="muted small">SOC 2 readiness and audit coordination for Adelaide technology and SaaS companies with US enterprise customers. Space sector businesses and defence technology firms with US Government or US prime contractor relationships often need SOC 2 alongside ISO 27001 — one evidence set, with a certificate for ISO 27001 and an auditor's report for SOC 2.</p>
           <a href={`${base}services/soc2/`} style="color:var(--accent-ink);font-weight:700;font-size:.875rem;">Learn more →</a>
         </div>
         <div class="card feature spot">
           <h3><a href={`${base}services/nist-csf/`} style="color:inherit;text-decoration:none;">NIST CSF 2.0</a></h3>
-          <p class="muted small">NIST Cybersecurity Framework implementation for Adelaide defence and space businesses with US partners, US Government contracts, or US prime contractor requirements. NIST CSF aligns closely with DISP's information security expectations and can satisfy both simultaneously in a combined engagement.</p>
+          <p class="muted small">NIST Cybersecurity Framework implementation for Adelaide defence and space businesses with US partners, US Government contracts, or US prime contractor requirements. It does not replace DISP or the Essential Eight, but some of the evidence can be shared.</p>
           <a href={`${base}services/nist-csf/`} style="color:var(--accent-ink);font-weight:700;font-size:.875rem;">Learn more →</a>
         </div>
       </div>
@@ -207,15 +212,15 @@ const faqLd = {
         </div>
         <div class="card spot">
           <h3>What do defence suppliers in Adelaide need for AUKUS work?</h3>
-          <p class="muted small">Most Adelaide businesses joining the AUKUS supply chain for the first time need DISP membership as a minimum requirement from the prime contractor. DISP requires Essential Eight Maturity Level 2 as its information security baseline. Beyond DISP, primes like ASC, BAE Systems, and Lockheed Martin typically require ISO 27001 certification from their tier-2 and tier-3 suppliers for any contract involving sensitive defence information. We help businesses work through DISP and ISO 27001 together where scope allows — significantly more efficient than sequential engagements.</p>
+          <p class="muted small">Most Adelaide businesses joining the AUKUS supply chain for the first time need DISP membership as a minimum requirement from the prime contractor. DISP requires Essential Eight Maturity Level 2 as its information security baseline. Beyond DISP, primes like ASC, BAE Systems, and Lockheed Martin may ask suppliers for ISO 27001 as well, so check what your contract names. We can work through DISP and ISO 27001 together where the scope allows, so shared work is done once.</p>
         </div>
         <div class="card spot">
           <h3>What's involved in DISP for a first-time applicant?</h3>
-          <p class="muted small">DISP (Defence Industry Security Program) is administered by the Department of Defence and requires demonstrated governance across physical security, personnel security, and information security. For most first-time Adelaide applicants, the information security workstream is the most substantive — Essential Eight ML2 controls must be implemented and evidenced before assessment. You also need a documented security policy framework, a nominated Facility Security Officer (FSO), and personnel clearance arrangements appropriate to the work you will be doing. We handle the information security workstream end-to-end and coordinate with your FSO on the broader DISP application.</p>
+          <p class="muted small">DISP (Defence Industry Security Program) is administered by the Department of Defence and requires demonstrated governance across physical security, personnel security, and information security. For most first-time Adelaide applicants, the information security workstream is the most substantive — Essential Eight ML2 controls must be implemented and evidenced before assessment. You also need a documented security policy framework, a nominated Chief Security Officer and Security Officer, and personnel clearance arrangements appropriate to the work you will be doing. We handle the information security workstream end-to-end and coordinate with your Security Officer on the broader DISP application.</p>
         </div>
         <div class="card spot">
           <h3>How does Essential Eight ML2 relate to DISP?</h3>
-          <p class="muted small">Essential Eight Maturity Level 2 is effectively a non-negotiable prerequisite for DISP membership. DISP assessors use the Essential Eight as their primary lens for evaluating information security maturity. An organisation without ML2 controls in place will not pass a DISP assessment. We build ML2 controls inside your existing Microsoft 365 environment — application control, patching, macro restrictions, MFA, and the remaining strategies — with evidence structured to satisfy DISP assessors directly. Most Adelaide SMEs reach ML2 in 8–12 weeks.</p>
+          <p class="muted small">Essential Eight Maturity Level 2 is a condition of DISP membership. Defence requires members to meet or exceed ML2 across the corporate systems they use to correspond with Defence, whatever their membership level. We build ML2 controls inside your existing Microsoft 365 environment — application control, patching, macro restrictions, MFA, and the remaining strategies — with evidence structured to satisfy DISP assessors directly. Most Adelaide SMEs reach ML2 in 8–12 weeks.</p>
         </div>
       </div>
     </div>

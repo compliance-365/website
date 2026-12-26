@@ -410,57 +410,6 @@ const tourPhases = [
   </div>
 </section>
 
-<!-- AI SECTION — the 7th step -->
-<section class="section ckpt-ai band-dark" id="ai" style="background:#141416;">
-  <div class="container">
-    <div class="ckpt-ai-grid">
-      <div>
-        <p class="tour-panel-step">Step 07 of 07</p>
-        <p class="ckpt-tour-eyebrow">AI, on your terms</p>
-        <h2 style="color:#FAF7F1;max-width:22ch;">Proposes. Never writes.</h2>
-        <p style="color:rgba(250,247,241,.68);margin-top:16px;font-size:15px;line-height:1.8;max-width:56ch;">
-          Checkpoint's AI drafts policy language, evidence descriptions, risk treatment notes and questionnaire answers — grounded in your own registers, never invented. It has no tool or function calling, so it cannot take an action; every response comes back as text and one line that never changes:
-        </p>
-        <p class="ckpt-ai-disclaimer">"AI-assisted draft — review before use."</p>
-        <p style="color:rgba(250,247,241,.68);margin-top:16px;font-size:15px;line-height:1.8;max-width:56ch;">
-          And it runs on <strong style="color:#FAF7F1;">your own Azure OpenAI resource</strong> — provisioned in your tenant, reached with your own Entra ID token. No API key, ever sent to us. No Compliance365-hosted endpoint in the loop at all.
-        </p>
-      </div>
-      <div class="ckpt-ai-rails">
-        <p class="ckpt-ai-rails-label">The governance rails</p>
-        <ul class="ckpt-ai-rails-list">
-          <li>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-lock"/></svg>
-            <div><b>Your Azure OpenAI, not ours</b><span>Chat completions only, against the resource you provisioned. No API key baked into the app — access is Entra RBAC on your own subscription.</span></div>
-          </li>
-          <li>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-cross"/></svg>
-            <div><b>No tool or function calling</b><span>The model literally cannot take an action. It returns text and a disclaimer — never a write, never an API call, never a side effect.</span></div>
-          </li>
-          <li>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-clipboard"/></svg>
-            <div><b>Grounded, or it says nothing</b><span>A fixed system prompt refuses to invent control references, risk IDs, dates or figures that aren't already in your own data.</span></div>
-          </li>
-          <li>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-shield"/></svg>
-            <div><b>Never claims an outcome</b><span>It will not state or imply a certification or audit has been passed — that determination belongs to your accredited auditor, always.</span></div>
-          </li>
-          <li>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-note"/></svg>
-            <div><b>Audited and rate-limited</b><span>Every request is logged and client-side rate-limited — the same one seam every AI feature is wrapped in, so nothing can skip the rails.</span></div>
-          </li>
-        </ul>
-      </div>
-    </div>
-    <div class="ckpt-ai-tools">
-      <div class="ckpt-ai-tool"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-chat"/></svg><span>AI assistant</span></div>
-      <div class="ckpt-ai-tool"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-ai-chip"/></svg><span>Compliance Copilot</span></div>
-      <div class="ckpt-ai-tool"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-note"/></svg><span>Questionnaire assistant</span></div>
-      <div class="ckpt-ai-tool"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-search"/></svg><span>Mock auditor</span></div>
-    </div>
-  </div>
-</section>
-
 <!-- ALSO INSIDE -->
 <section class="section" style="background:#FAF7F1;padding:3.5rem 0;">
   <div class="container">

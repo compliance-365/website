@@ -25,3 +25,11 @@ test('nobody from Compliance365 is named, and it is not marked up as a Review', 
   assert.doesNotMatch(block, /\bMatt\b|Nicholas|linkedin\.com\/in\//i);
   assert.doesNotMatch(home, /'@type': 'Review'|"@type":\s*"Review"/);
 });
+
+// Matt, 26 Dec 2026: no client testimonials until there is a real one, with
+// the client's written consent. Callum's partner quote is the only quote.
+test('no client quotes are published on the home or case studies pages', () => {
+  const cases = readFileSync(new URL('../src/pages/case-studies/index.astro', import.meta.url), 'utf8');
+  assert.equal((home.match(/<blockquote/g) || []).length, 1, "only Callum's quote on the home page");
+  assert.doesNotMatch(cases, /<blockquote|What clients say|'@type': 'Review'/);
+});

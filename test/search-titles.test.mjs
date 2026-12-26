@@ -59,6 +59,55 @@ test('the ISO 27001 cost guide adds up and answers the cost question', () => {
   assert.match(src, /How much does ISO 27001 certification cost in Australia\?/);
 });
 
+test('the ISO 27001 cost guide opens with the answer and makes no claim we cannot source', () => {
+  const src = read('src/pages/resources/iso27001-cost-australia.astro');
+  const title = src.match(/const pageTitle = '((?:[^'\\]|\\.)*)'/)[1].replace(/\\'/g, "'");
+  const desc = src.match(/const pageDesc = '((?:[^'\\]|\\.)*)'/)[1];
+  assert.match(title, /ISO 27001 Cost in Australia 2026/);
+  assert.ok(title.length <= 65 && desc.length <= 160, `${title.length} / ${desc.length}`);
+  const hero = src.slice(src.indexOf('<h1'), src.indexOf('AT A GLANCE'));
+  assert.match(hero, /ISO 27001 cost in Australia \(2026\)/);
+  assert.match(hero, /\$40,000–\$130,000/, 'the year-one answer is in the first screen');
+  assert.match(src, /What it costs, at a glance/);
+  for (const q of [/How do I get ISO 27001 certified in Australia\?/, /Who can certify us/, /Is “ISO accreditation” a cost I pay\?/]) {
+    assert.match(src, q);
+  }
+  // Removed 26 Dec 2026: competitor quotes and claims with no source behind them.
+  for (const gone of [/\$148,000/, /Big 4 firms? (quote|came in)/, /\$115,000/, /Checkpoint included/, /included in a Compliance365 engagement/, /A real engagement shape/]) {
+    assert.doesNotMatch(src, gone);
+  }
+  assert.match(src, /not an invoice from a real client/);
+  for (const p of ['src/pages/services/iso27001.astro', 'src/components/RelatedResources.astro']) {
+    assert.match(read(p), /resources\/iso27001-cost-australia/, `${p} links the guide`);
+  }
+});
+
+test('the Essential Eight page is about reaching ML2, with the DISP requirement sourced', () => {
+  const src = read('src/pages/services/essential-eight.astro');
+  const [, title] = src.match(/<Base\s+title="([^"]*)"/);
+  const [, desc] = src.match(/<Base[\s\S]*?description="([^"]*)"/);
+  assert.match(title, /Essential Eight ML2/);
+  assert.match(title, /DISP/);
+  assert.ok(title.length <= 65 && desc.length <= 160, `${title.length} / ${desc.length}`);
+  assert.match(src, /What is Essential Eight Maturity Level 2\?/);
+  assert.match(src, /id="disp-ml2"/);
+  assert.match(src, /DISP-member-requirements-factsheet\.pdf/, 'cites Defence');
+  assert.match(src, /cyber\.gov\.au\/sites\/default\/files\/2026-10\/Essential%20Eight%20maturity%20model%20FAQ/, 'cites ASD');
+  assert.equal((src.match(/Do DISP members need Essential Eight ML2\?/g) || []).length, 2, 'on the page and in the FAQ data');
+  // Wrong or unsourced, removed Dec 2026. ASD does not recommend ML2 for everyone, and ML1 is not a half-finished ML2.
+  for (const gone of [/ASD-recommended baseline/, /partially implemented/, /30–40%/, /closer than you think/, /Self-attestation isn't sufficient/]) {
+    assert.doesNotMatch(src, gone);
+  }
+});
+
+test('the ISO 42001 page makes no claim we cannot source', () => {
+  const src = read('src/pages/services/iso42001.astro');
+  for (const gone of [/88%/, /only 8%/, /immature/, /satisfies all of them/, /fastest path to demonstrating/, /Nobody else gives you/, /Combined engagements typically reduce total cost/]) {
+    assert.doesNotMatch(src, gone);
+  }
+  assert.equal((src.match(/certification does not prove you comply with the Act/g) || []).length, 2, 'on the page and in the FAQ data');
+});
+
 test('the RFFR guide describes the SoA template as DEWR issues it', () => {
   const src = read('src/pages/resources/rffr-guide.astro');
   const rffr = JSON.parse(read('src/data/rffr-controls.json'));
@@ -70,4 +119,35 @@ test('the RFFR guide describes the SoA template as DEWR issues it', () => {
   for (const fact of [/Category 1 completes three worksheets and Category 2A completes two/, /risk can't be transferred/, /very few outstanding controls at the final milestone/, /ISO\/IEC 27001:2022/, /What is RFFR Milestone 3\?/, /formally called the Accreditation stage/, /External Systems Assurance Framework \(ESAF\)/]) {
     assert.match(src, fact);
   }
+});
+
+// Service pages rework (Matt, 26 Dec 2026): each page's title names the search
+// it should win, and pages that used to compete point at one main page.
+for (const [file, title] of [
+  ['src/pages/services/iso27001.astro', /ISO 27001 Certification Consulting Australia/],
+  ['src/pages/services/internal-audit.astro', /ISO 27001 Internal Audit Services Australia/],
+  ['src/pages/services/irap.astro', /IRAP Assessment Readiness Australia/],
+  ['src/pages/services/disp-ism-irap.astro', /DISP Membership Readiness/],
+  ['src/pages/services/rffr.astro', /RFFR Accreditation.*Right Fit For Risk/],
+  ['src/pages/services/is18.astro', /IS18 Compliance.*Annual Return/],
+]) {
+  test(`${file}: title names the search and fits in Google`, () => {
+    const t = readFileSync(new URL('../' + file, import.meta.url), 'utf8').match(/\n {2}title="([^"]+)"/)[1];
+    assert.match(t, title);
+    assert.ok(t.length <= 65, `${t.length} characters`);
+  });
+}
+
+test('each city page explains who does what, and never says we certify', () => {
+  for (const c of ['adelaide', 'brisbane', 'canberra', 'melbourne', 'perth', 'sydney']) {
+    const s = readFileSync(new URL(`../src/pages/locations/${c}.astro`, import.meta.url), 'utf8');
+    assert.match(s, /<CityIso27001 city=/, c);
+    assert.doesNotMatch(s, /weeks to certificate|30–40%/, c);
+  }
+});
+
+test('the DISP page sends IRAP work to the IRAP page and its timeline agrees with it', () => {
+  const s = readFileSync(new URL('../src/pages/services/disp-ism-irap.astro', import.meta.url), 'utf8');
+  assert.match(s, /services\/irap\//);
+  assert.doesNotMatch(s, /10–16 weeks|failing IRAP|ASD-authorised/);
 });

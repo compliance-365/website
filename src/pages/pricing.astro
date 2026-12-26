@@ -95,7 +95,7 @@ const consultingPaths = [
     <p class="eyebrow" style="text-align:center;">Self-serve frameworks</p>
     <h2 style="text-align:center;margin-bottom:0.75rem;">One annual price per framework</h2>
     <p style="text-align:center;max-width:640px;margin:0 auto 2.5rem;color:var(--muted,#555);">
-      Every framework is the full Checkpoint experience — the control set, continuous evidence, posture scanning, reports and the AI tools. The only thing that changes with headcount is the audit/evidence scope, so there are two straightforward tiers.
+      Every framework is the full Checkpoint experience — the control set, continuous evidence, posture scanning and reports. The only thing that changes with headcount is the audit/evidence scope, so there are two straightforward tiers.
     </p>
 
     <div class="price-grid">
@@ -147,10 +147,6 @@ const consultingPaths = [
         <div class="ent-price-row">
           <span class="ent-price-label">SOC 2</span>
           <span class="ent-price-amount">From {fmtAud(ENTERPRISE.startingPriceSoc2)}<span class="ent-price-period">/yr</span></span>
-        </div>
-        <div class="ent-price-row">
-          <span class="ent-price-label">AI assistant add-on</span>
-          <span class="ent-price-amount">{fmtAud(ENTERPRISE.addonPrice)}<span class="ent-price-period">/yr</span></span>
         </div>
         <p class="ent-billing"><b>Billing:</b> {ENTERPRISE.billingPeriod}.</p>
       </div>
@@ -204,18 +200,6 @@ const consultingPaths = [
           </div>
         </div>
 
-        <div class="cfg-block">
-          <label class="cfg-label">Add-ons</label>
-          <div class="cfg-modules">
-            {ADDONS.map((a) => (
-              <label class="cfg-mod">
-                <input type="checkbox" class="cfg-addon-input" data-addon={a.id} />
-                <span class="cfg-mod-name">{a.name}</span>
-                <span class="cfg-mod-tag">{a.tag}</span>
-              </label>
-            ))}
-          </div>
-        </div>
       </div>
 
       <aside class="cfg-summary" aria-live="polite">

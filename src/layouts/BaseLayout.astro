@@ -474,8 +474,8 @@ const ldJson = JSON.stringify({ "@context": "https://schema.org", "@graph": full
       /* ── Typography polish ── */
       p, li, dd, blockquote { text-wrap: pretty; }
       .pt-amount, .price-tier, .stat b, .cmp-val, td, .tabular, .est-fig, [class*="price"], [class*="amount"] { font-variant-numeric: tabular-nums; }
-      .partner-quote blockquote, .results-quote blockquote, .d-quote { position: relative; }
-      .partner-quote blockquote::before, .results-quote blockquote::before, .d-quote::before {
+      .partner-quote blockquote, .d-quote { position: relative; }
+      .partner-quote blockquote::before, .d-quote::before {
         content: '\201C'; display: block; font: 600 4.5rem/0.7 'Bricolage Grotesque', Georgia, serif; color: #BE4A1E; margin: 0 0 .35rem -.05em;
       }
       .d-quote::before { padding: 0; }
