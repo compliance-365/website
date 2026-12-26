@@ -36174,7 +36174,7 @@ function showModal(opts) {
       _demoStartedAt = Date.now();
       Store = window.DemoStore;
       try { S = Store.kind === 'sharepoint' ? await loadRegistersForSession() : await Store.load(); }
-      catch (e) { if (e && e.loadRefused) { showLoadRefusedScreen(e); return; } throw e; }
+      catch (e) { if (e && (e.loadRefused || e.staffBlocked)) { showLoadRefusedScreen(e); return; } throw e; }
       restoreFullControlTitles();
       await detectAppCapabilities();
       await detectAppReadOnly();
@@ -36977,6 +36977,8 @@ function showModal(opts) {
   function checkForNewVersion() {
     var current = window.CHECKPOINT_VERSION;
     if (!current || !S || !S.settings) return;
+    /* Staff have no right to the shared Settings list (and only a copy of a few values in memory): never read or write it. */
+    if (RESTRICTED_ACCESS || (Store.isStaffMode && Store.isStaffMode())) return;
     var lastSeen = S.settings.lastSeenVersion;
     if (lastSeen && lastSeen !== current) {
       toast('Checkpoint updated to <b>v' + esc(current) + '</b> — <a href="#" data-action="App.openChangelog" style="color:inherit;text-decoration:underline">see what\'s new</a>');
@@ -37106,6 +37108,13 @@ function showModal(opts) {
     if (!el) return;
     el.style.display = 'flex';
     var t = document.getElementById('loadRefusedText');
+    var h = el.querySelector('h1');
+    if (e && e.staffBlocked) {
+      if (h) h.textContent = 'Checkpoint cannot open for this account';
+      if (t) t.textContent = 'Your account cannot read the information Checkpoint needs to show your tasks. Nothing was changed. Please ask the person who runs Checkpoint for your organisation to check your access, or contact Compliance365 support.';
+      return;
+    }
+    if (h) h.textContent = 'Checkpoint could not read one of its lists';
     if (t) t.textContent = 'Microsoft refused Checkpoint access to the list "' + (e && e.refusedList || 'one of the registers') + '". Nothing was opened and nothing was changed. If you are a practitioner, check your permissions on that list in SharePoint, or reload to try again. If it keeps happening, ask the person who runs Checkpoint for your organisation.';
   }
 
@@ -38176,7 +38185,7 @@ function showModal(opts) {
       restoreFullControlTitles();
       loadTiming('registers');
     } catch (e) {
-      if (e && e.loadRefused) { busy(false); showLoadRefusedScreen(e); return; }
+      if (e && (e.loadRefused || e.staffBlocked)) { busy(false); showLoadRefusedScreen(e); return; }
       /* Only reachable if ensureLists() refused to create a list this
          tenant is missing and window.CHECKPOINT_ACTIVATION.verified
          wasn't set above — i.e. neither this browser's localStorage nor

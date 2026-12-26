@@ -3330,7 +3330,13 @@ window.SpStore = (function () {
      acknowledgement and training need. Everyone else loads every register
      exactly as before. */
   var staffMode = false;
-  var STAFF_KEYS = ['Settings', 'Entitlements', 'Attestations', 'Training'];
+  var STAFF_KEYS = ['Entitlements', 'Attestations', 'Training'];
+  /* The small list staff read instead of Settings (1.310.5). Settings stays the only source of truth: the app never
+     reads a setting back from here. Only these named values are ever copied, so a setting added later (a webhook
+     address, an approver, an auditor window, a pending request) can never reach this list by accident. */
+  var STAFF_INFO_KEY = 'StaffInfo', STAFF_INFO_MARK = 'copiedAt';
+  var STAFF_INFO_ALLOW = ['entitlementFile', 'lightTheme', 'clientLogoUrl', 'partnerLogoUrl', 'partnerName', 'clientDisplayName', 'clientBrandColor', 'trainingProfile'];
+  var STAFF_INFO_COLUMNS = [{ name: 'SettingKey', text: {} }, { name: 'SettingValue', text: { allowMultipleLines: true } }];
 
   /* Refuses to create a single new SharePoint list unless a verified
      activation for THIS tenant is in memory (window.CHECKPOINT_ACTIVATION,
@@ -3353,6 +3359,63 @@ window.SpStore = (function () {
     }
   }
 
+  /* StaffInfo is optional: it is created the first time a person who is allowed to create lists opens Checkpoint, and
+     everything works without it. A person who cannot create it (not an owner) simply leaves it for the next owner. */
+  async function ensureStaffInfoList() {
+    try {
+      var existing = await siteLists();
+      var found = existing.find(function (l) { return l.displayName === listName(STAFF_INFO_KEY); });
+      if (found) { lists[STAFF_INFO_KEY] = found.id; return; }
+      assertActivationAuthorizesProvisioning(listName(STAFF_INFO_KEY));
+      var created = await Graph.g('/sites/' + siteId + '/lists', {
+        method: 'POST', body: { displayName: listName(STAFF_INFO_KEY), columns: STAFF_INFO_COLUMNS, list: { template: 'genericList' } },
+        scopes: CONFIG.scopesProvision
+      });
+      lists[STAFF_INFO_KEY] = created.id;
+      _listsCache = null;
+    } catch (e) { /* optional: not allowed here, or not ready; staff then read the Settings list as before */ }
+  }
+  /* Copies the named values from Settings into StaffInfo (one way only). Best effort: a failure changes nothing else. */
+  var _staffInfoBusy = false, _staffInfoAgain = false;
+  async function syncStaffInfo() {
+    if (staffMode || !lists[STAFF_INFO_KEY] || !S || !S.settings) return;
+    if (_staffInfoBusy) { _staffInfoAgain = true; return; }
+    _staffInfoBusy = true;
+    try {
+      var rows = await items(STAFF_INFO_KEY);
+      var have = {};
+      rows.forEach(function (r) { if (r.fields && r.fields.SettingKey) have[r.fields.SettingKey] = r; });
+      var changed = false;
+      for (var i = 0; i < STAFF_INFO_ALLOW.length; i++) {
+        var key = STAFF_INFO_ALLOW[i];
+        var want = S.settings[key] === undefined || S.settings[key] === null ? '' : String(S.settings[key]);
+        if (have[key]) { if (String(have[key].fields.SettingValue || '') !== want) { await patchItem(STAFF_INFO_KEY, have[key].id, { SettingValue: want }); changed = true; } }
+        else if (want !== '') { await addItem(STAFF_INFO_KEY, { Title: key, SettingKey: key, SettingValue: want }); changed = true; }
+      }
+      /* A marker row says the copy has been made (a blank licence file is a valid copy of a blank one). */
+      var stamp = new Date().toISOString();
+      if (!have[STAFF_INFO_MARK]) await addItem(STAFF_INFO_KEY, { Title: STAFF_INFO_MARK, SettingKey: STAFF_INFO_MARK, SettingValue: stamp });
+      else if (changed) await patchItem(STAFF_INFO_KEY, have[STAFF_INFO_MARK].id, { SettingValue: stamp });
+    } catch (e) { /* the staff view falls back to Settings */ }
+    finally { _staffInfoBusy = false; if (_staffInfoAgain) { _staffInfoAgain = false; syncStaffInfo(); } }
+  }
+  /* What a staff session knows of the settings: StaffInfo if it holds the licence file, else the allow-listed values of
+     Settings. A person who can read neither gets a plain message, not an endless "Loading". */
+  async function readStaffSettingsRows() {
+    function allowed(rows) { return (rows || []).filter(function (r) { return r.fields && STAFF_INFO_ALLOW.indexOf(r.fields.SettingKey) >= 0; }); }
+    if (lists[STAFF_INFO_KEY]) {
+      try {
+        var raw = await items(STAFF_INFO_KEY);
+        if (raw.some(function (r) { return r.fields && r.fields.SettingKey === STAFF_INFO_MARK; })) return allowed(raw);
+      } catch (e) { if (!(e && e.status === 403)) throw e; }
+    }
+    try { return allowed(await items('Settings')); }
+    catch (e) {
+      if (e && e.status === 403) { var b = new Error('This account cannot read the information Checkpoint needs.'); b.staffBlocked = true; b.status = 403; throw b; }
+      throw e;
+    }
+  }
+
   /* Staff sessions never create or repair anything: they only look up the
      lists they are allowed to read. SharePoint hides lists a person cannot
      open, so a missing list is simply absent here. */
@@ -3362,6 +3425,8 @@ window.SpStore = (function () {
       var found = existing.find(function (l) { return l.displayName === listName(k); });
       if (found) lists[k] = found.id;
     }
+    var info = existing.find(function (l) { return l.displayName === listName(STAFF_INFO_KEY); });
+    if (info) lists[STAFF_INFO_KEY] = info.id;
     var doc = existing.find(function (l) { return l.displayName === listName('Documents'); });
     if (doc) {
       docLibraryId = doc.id;
@@ -3440,6 +3505,7 @@ window.SpStore = (function () {
          than erroring on. */
       try { await ensureDocColumns(onStatus); } catch (e) { /* best-effort — see note above */ }
     })());
+    heals.push(ensureStaffInfoList());
     await Promise.all(heals);
   }
 
@@ -4271,6 +4337,7 @@ window.SpStore = (function () {
     getSiteHostname: function () { return resolvedHost; },
     setStaffMode: function (on) { staffMode = !!on; },
     isStaffMode: function () { return staffMode; },
+    STAFF_INFO_ALLOW: STAFF_INFO_ALLOW,
     /* True when at least one of the main registers can be read. A person refused on every one of them can only be staff;
        a person refused on one list is not, and is told which list. */
     canReadRegisters: async function () {
@@ -4287,7 +4354,7 @@ window.SpStore = (function () {
       if (staffMode) {
         await findListsReadOnly();
         /* A tenant that is not set up yet has nothing for staff to read: load the normal way (which creates lists only when allowed). */
-        if (STAFF_KEYS.some(function (k) { return !lists[k]; })) { staffMode = false; await ensureLists(onStatus); }
+        if (STAFF_KEYS.concat(['Settings']).some(function (k) { return !lists[k]; })) { staffMode = false; await ensureLists(onStatus); }
       } else await ensureLists(onStatus);
 
       /* Every register at once (a few requests at a time), not one
@@ -4296,6 +4363,7 @@ window.SpStore = (function () {
          above and are reused rather than fetched twice. */
       var ALL_KEYS = ['Risks', 'Actions', 'ActionUpdates', 'Controls', 'Clauses', 'Scans', 'Activity', 'Entitlements', 'Settings', 'Audits', 'Reviews', 'Objectives', 'Answers', 'Assets', 'LegalRegister', 'ProcessingActivities', 'PrivacyRequests', 'Calendar', 'AuditLog', 'Alerts', 'Vendors', 'AISystems', 'Attestations', 'Training', 'PolicyDrafts', 'Incidents', 'CheckDispositions', 'TicketLinks', 'AuditRequests'];
       var got = await loadItems(staffMode ? STAFF_KEYS : ALL_KEYS);
+      if (staffMode) got.Settings = await readStaffSettingsRows();
       if (staffMode) ALL_KEYS.forEach(function (k) { if (!got[k]) got[k] = []; });
       rawBase = {};
       Object.keys(got).forEach(function (k) {
@@ -4611,6 +4679,7 @@ window.SpStore = (function () {
         (got[listKey] || []).forEach(function (i) { if (i && i.createdDateTime) when[i.id] = i.createdDateTime; });
         (S[key] || []).forEach(function (r) { if (r && r._sp != null && when[r._sp]) r._created = when[r._sp]; });
       });
+      if (!staffMode) syncStaffInfo();
       return S;
     },
     /* Reads which IDs SharePoint holds for these lists now, so the next
@@ -4953,6 +5022,7 @@ window.SpStore = (function () {
         if (!healed) throw e;
         await write();
       }
+      if (STAFF_INFO_ALLOW.indexOf(key) >= 0) syncStaffInfo();
     },
     listDocuments: async function () {
       if (!docDriveId) return [];

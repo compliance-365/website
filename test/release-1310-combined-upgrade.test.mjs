@@ -46,7 +46,7 @@ const OLD = { a527: 'NIST RC.CO', a81: 'NIST PR.DS · ISO27701 A.3.22' };
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms) => { for (let i = 0; i < (ms || 10000) / 50 && !(await fn()); i++) await pause(50); };
 const clone = (x) => JSON.parse(JSON.stringify(x));
-const tenant = (T) => Object.fromEntries(Object.values(T.lists).map((l) => [l.name, Object.fromEntries(Object.values(l.items).map((i) => [i.id, clone(i.fields)]))]));
+const tenant = (T) => Object.fromEntries(Object.values(T.lists).filter((l) => l.name !== 'Checkpoint StaffInfo' /* 1.310.5: the new small staff list is checked in staff-load-1310-5 */).map((l) => [l.name, Object.fromEntries(Object.values(l.items).map((i) => [i.id, clone(i.fields)]))]));
 function diffTenant(before, after) {
   const out = [];
   for (const name of new Set(Object.keys(before).concat(Object.keys(after)))) {
