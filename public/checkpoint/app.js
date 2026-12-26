@@ -36173,7 +36173,8 @@ function showModal(opts) {
     startDemo: async function () {
       _demoStartedAt = Date.now();
       Store = window.DemoStore;
-      S = Store.kind === 'sharepoint' ? await loadRegistersForSession() : await Store.load();
+      try { S = Store.kind === 'sharepoint' ? await loadRegistersForSession() : await Store.load(); }
+      catch (e) { if (e && e.loadRefused) { showLoadRefusedScreen(e); return; } throw e; }
       restoreFullControlTitles();
       await detectAppCapabilities();
       await detectAppReadOnly();
@@ -37093,9 +37094,19 @@ function showModal(opts) {
     try { return await Store.load(onStatus); }
     catch (e) {
       if (!(e && e.status === 403) || Store.isStaffMode()) throw e;
+      /* Refused on one list, or a one-off refusal, is not staff: say which list, and write nothing. */
+      if (await Store.canReadRegisters()) { e.loadRefused = true; throw e; }
       Store.setStaffMode(true);
       return Store.load(onStatus);
     }
+  }
+  function showLoadRefusedScreen(e) {
+    ['gate', 'wizard', 'appShell', 'notActivated', 'accessRevoked'].forEach(function (id) { var x = document.getElementById(id); if (x) x.style.display = 'none'; });
+    var el = document.getElementById('loadRefused');
+    if (!el) return;
+    el.style.display = 'flex';
+    var t = document.getElementById('loadRefusedText');
+    if (t) t.textContent = 'Microsoft refused Checkpoint access to the list "' + (e && e.refusedList || 'one of the registers') + '". Nothing was opened and nothing was changed. If you are a practitioner, check your permissions on that list in SharePoint, or reload to try again. If it keeps happening, ask the person who runs Checkpoint for your organisation.';
   }
 
   /* Sets READONLY and RESTRICTED_ACCESS from Graph.detectRole() (see
@@ -38165,6 +38176,7 @@ function showModal(opts) {
       restoreFullControlTitles();
       loadTiming('registers');
     } catch (e) {
+      if (e && e.loadRefused) { busy(false); showLoadRefusedScreen(e); return; }
       /* Only reachable if ensureLists() refused to create a list this
          tenant is missing and window.CHECKPOINT_ACTIVATION.verified
          wasn't set above — i.e. neither this browser's localStorage nor

@@ -90,3 +90,42 @@ describe('practitioners are unchanged', { skip: skipReason || false, timeout: 18
     await robot.close();
   });
 });
+
+/* A practitioner refused on one list (or hit by a one-off 403) is not staff: they are told which list, nothing opens, nothing is written. */
+async function refusedWindow(shouldRefuse) {
+  const robot = await openRobotWindows(browser, srv.baseUrl, { count: 2 });
+  const [seed, win] = robot.pages;
+  await robot.open(seed); await robot.ready(seed); await seedFromDemo(seed);
+  await seed.waitForTimeout(3000); await seed.goto('about:blank');
+  const T = robot.T, orig = T.route.bind(T), seen = {};
+  T.route = (method, url, body) => {
+    const m = /\/lists\/([^/?]+)\/items/.exec(url);
+    const name = m && T.lists[m[1]] && T.lists[m[1]].name;
+    if (name && method === 'GET' && shouldRefuse(name, (seen[name] = (seen[name] || 0) + 1))) { const e = new Error('Access denied'); e.status = 403; throw e; }
+    return orig(method, url, body);
+  };
+  const w0 = (T.writes || []).length;
+  await robot.open(win);
+  await win.waitForFunction(() => { const g = document.getElementById('loadRefused'); return g && g.style.display !== 'none'; }, null, { timeout: 30000 });
+  return { robot, win, newWrites: () => (T.writes || []).slice(w0) };
+}
+
+describe('refused on one list is not staff', { skip: skipReason || false, timeout: 180000 }, () => {
+  test('a practitioner refused on one register is told which list, and nothing is written', async () => {
+    const { robot, win, newWrites } = await refusedWindow((name) => name === 'Checkpoint Vendors');
+    assert.match(await win.evaluate(() => document.getElementById('loadRefusedText').textContent), /Checkpoint Vendors/);
+    assert.equal(await win.evaluate(() => getComputedStyle(document.getElementById('appShell')).display), 'none');
+    assert.deepEqual(newWrites(), []);
+    assert.equal(await win.evaluate(() => window.SpStore.isStaffMode()), false, 'not put into the staff view');
+    await robot.close();
+  });
+
+  test('a one-off refusal on a register does the same, and a reload then opens normally', async () => {
+    const { robot, win, newWrites } = await refusedWindow((name, n) => name === 'Checkpoint Risks' && n === 1);
+    assert.match(await win.evaluate(() => document.getElementById('loadRefusedText').textContent), /Checkpoint Risks/);
+    assert.deepEqual(newWrites(), []);
+    await robot.open(win); await robot.ready(win);
+    assert.ok((await visibleNav(win)).length > 5, 'the full app opens after the reload');
+    await robot.close();
+  });
+});

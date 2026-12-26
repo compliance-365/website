@@ -4110,7 +4110,8 @@ window.SpStore = (function () {
       while (next < keys.length) {
         var k = keys[next++];
         if (prefetched[k]) { out[k] = prefetched[k]; delete prefetched[k]; continue; }
-        out[k] = await items(k);
+        try { out[k] = await items(k); }
+        catch (e) { if (e && e.status === 403 && !e.refusedList) e.refusedList = listName(k); throw e; }
       }
     }
     var pool = [];
@@ -4270,6 +4271,17 @@ window.SpStore = (function () {
     getSiteHostname: function () { return resolvedHost; },
     setStaffMode: function (on) { staffMode = !!on; },
     isStaffMode: function () { return staffMode; },
+    /* True when at least one of the main registers can be read. A person refused on every one of them can only be staff;
+       a person refused on one list is not, and is told which list. */
+    canReadRegisters: async function () {
+      var keys = ['Risks', 'Actions', 'Controls', 'Clauses', 'Scans', 'Vendors', 'Audits'];
+      for (var i = 0; i < keys.length; i++) {
+        if (!lists[keys[i]]) continue;
+        try { await Graph.g('/sites/' + siteId + '/lists/' + lists[keys[i]] + '/items?$top=1', provisionOpts); return true; }
+        catch (e) { if (!(e && e.status === 403)) return true; /* an error that is not a refusal: do not treat the person as staff */ }
+      }
+      return false;
+    },
     load: async function (onStatus) {
       await resolveSite();
       if (staffMode) {
