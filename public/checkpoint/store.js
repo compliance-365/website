@@ -3869,6 +3869,7 @@ window.SpStore = (function () {
   var GUARDED_LISTS = {};
   Object.keys(ID_LISTS).forEach(function (k) { if (!ID_LISTS[k].bulk) GUARDED_LISTS[ID_LISTS[k].list] = true; });
   var idFloors = {};
+  var ownLostReplyRef = null;
   async function readRefIds(k) {
     var rows = await Graph.gAll('/sites/' + siteId + '/lists/' + lists[k] + '/items?$select=id&$expand=fields($select=RefId)&$top=999', provisionOpts);
     var ids = rows.map(function (i) { return i.fields && i.fields.RefId; }).filter(Boolean);
@@ -3886,7 +3887,7 @@ window.SpStore = (function () {
   async function checkIdFree(k, ids) {
     var held = await readRefIds(k);
     var taken = (ids || []).filter(function (id) { return held.indexOf(id) !== -1; });
-    if (taken.length) throw idTakenError(taken[0]);
+    if (taken.length) { var te = idTakenError(taken[0]); if (ownLostReplyRef && ownLostReplyRef === taken[0]) te.maybeOwnRow = true; throw te; }
   }
   /* Two windows can both find a number free and both save it in the same
      moment (two CSV imports at once did, 1.249.0). After saving, the row
@@ -3944,7 +3945,8 @@ window.SpStore = (function () {
     if (guarded) { var adopted = await adoptUncertainAdd(k, fields); if (adopted != null) return adopted; }
     /* An earlier try of this very save may have reached SharePoint with its reply lost. If the number is
        found taken now, it may be that row, so the caller must not save the record again under a new number. */
-    if (guarded) { try { await checkIdFree(k, [fields.RefId]); } catch (e) { if (hadUncertain && e && e.idTaken) e.maybeOwnRow = true; throw e; } }
+    ownLostReplyRef = hadUncertain ? fields.RefId : null;
+    if (guarded) await checkIdFree(k, [fields.RefId]);
     var j;
     try {
       j = await Graph.g('/sites/' + siteId + '/lists/' + lists[k] + '/items', {
