@@ -115,6 +115,7 @@ describe('My training finds the right person', { skip: skipReason || false }, ()
       await a.evaluate(() => {
         document.getElementById('trainingCourse').value = 'managers-leaders';
         window._trainingAudience = [{ id: 'oid-111', upn: 'pat@contoso.com', name: 'Pat', mail: 'pat@contoso.com' }];
+        window._trainingAudienceKey = 'all'; /* 1.310.3: a kept list is only used for the pick it was looked up for ('everyone') */
         const n = document.getElementById('trainingNotify'); if (n) n.checked = false;
         window.App.assignTraining();
       });

@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.310.3',
+    date: '2026-12-26',
+    entries: [
+      'Assigning training or a policy now always goes to the group you have picked when you press the button. Before, a slow answer for an earlier group, or a group changed without pressing Preview, could send it to the wrong people. The confirmation box now names the group and the first six people, and the activity log records which group it was.',
+      'Deleting an answer from your questionnaire answer library now also takes it off any questionnaire you have open, so a deleted answer cannot go out in the reply. It goes back to "read it before you approve".'
+    ]
+  },
+  {
     version: '1.310.2',
     date: '2026-12-26',
     entries: [

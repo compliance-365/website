@@ -18404,6 +18404,23 @@ function showModal(opts) {
     return window.CheckpointLib.dedupeAudience(users);
   }
   function resolveCampaignAudience() { return resolveAudience('campaignAudience', 'campaignGroup'); }
+  /* What is picked right now: "everyone", or one group by its ID (two groups can share a name).
+     A list of recipients is only used when it was looked up for exactly this pick. */
+  function audienceKey(modeId, groupId) {
+    var m = document.getElementById(modeId), g = document.getElementById(groupId);
+    var mode = m ? m.value : 'all';
+    return mode === 'group' ? 'group:' + (g ? g.value : '') : 'all';
+  }
+  function audienceLabel(modeId, groupId) {
+    var m = document.getElementById(modeId), g = document.getElementById(groupId);
+    if (!m || m.value !== 'group' || !g) return 'everyone in the tenant';
+    var o = g.options[g.selectedIndex];
+    return 'the group "' + (o ? o.textContent : '') + '"';
+  }
+  function audienceNames(users) {
+    return users.slice(0, 6).map(function (u) { return u.name; }).join(', ') + (users.length > 6 ? ' and ' + (users.length - 6) + ' more' : '');
+  }
+  var _audSeq = { training: 0, campaign: 0 };
 
   function nextTrainingCampaignId() {
     var max = 0;
@@ -18516,7 +18533,7 @@ function showModal(opts) {
       await Store.addAttestations(rows, function (done, total) { say('Creating records… ' + done + ' of ' + total); });
     } catch (e) { return { campaignId: campaignId, rows: rows, error: e }; }
     audit('Attestation campaign launched', 'Attestation', campaignId, '(none)',
-      doc.name + ' v' + (doc.version || '—') + ' → ' + rows.length + ' recipients' + (opts.changeNote ? ' · what changed: ' + opts.changeNote : ''));
+      doc.name + ' v' + (doc.version || '—') + ' → ' + rows.length + ' recipients' + (opts.audience ? ' from ' + opts.audience : '') + (opts.changeNote ? ' · what changed: ' + opts.changeNote : ''));
     log('Attestation campaign <b>' + esc(campaignId) + '</b> launched for <b>' + esc(doc.name) + '</b> — ' + rows.length + ' recipients.');
     var sent = null;
     if (opts.notify) {
@@ -29197,15 +29214,19 @@ function showModal(opts) {
       document.getElementById('trainingGroup').style.display = mode === 'group' ? '' : 'none';
       var out = document.getElementById('trainingAudiencePreview');
       out.textContent = 'Resolving…';
+      var seq = ++_audSeq.training, key = audienceKey('trainingAudience', 'trainingGroup');
+      window._trainingAudience = null; window._trainingAudienceKey = '';
       try {
         var users = await resolveAudience('trainingAudience', 'trainingGroup');
-        window._trainingAudience = users;
+        if (seq !== _audSeq.training) return; /* a newer pick has taken over: its answer is the one that counts */
+        window._trainingAudience = users; window._trainingAudienceKey = key;
         out.innerHTML = users.length
           ? '<b style="color:var(--paper)">' + users.length + ' recipient' + (users.length === 1 ? '' : 's') + '</b> — ' +
             esc(users.slice(0, 6).map(function (u) { return u.name; }).join(', ')) + (users.length > 6 ? ' and ' + (users.length - 6) + ' more' : '')
           : 'No eligible recipients found for this audience.';
       } catch (e) {
         warn(e);
+        if (seq !== _audSeq.training) return;
         window._trainingAudience = null;
         out.innerHTML = '<span style="color:var(--fail)">Could not read the directory: ' + esc(e.message || e) + '</span>';
       }
@@ -29219,11 +29240,14 @@ function showModal(opts) {
       var statusEl = document.getElementById('trainingAssignStatus');
       var btn = document.getElementById('assignTrainingBtn');
 
-      var users = window._trainingAudience;
+      var pick = audienceKey('trainingAudience', 'trainingGroup'), fromLabel = audienceLabel('trainingAudience', 'trainingGroup');
+      var users = window._trainingAudienceKey === pick ? window._trainingAudience : null;
       if (!users) {
         statusEl.textContent = 'Resolving recipients…';
         try { users = await resolveAudience('trainingAudience', 'trainingGroup'); }
         catch (e) { warn(e); statusEl.innerHTML = '<span style="color:var(--fail)">Could not read the directory.</span>'; return; }
+        if (pick !== audienceKey('trainingAudience', 'trainingGroup')) { statusEl.textContent = ''; toast('The group changed while the people were being looked up. Press Assign again.'); return; }
+        window._trainingAudience = users; window._trainingAudienceKey = pick;
       }
       if (!users.length) { toast('That audience has no eligible recipients.'); return; }
 
@@ -29244,6 +29268,7 @@ function showModal(opts) {
       var ok = await showModal({
         title: 'Assign training',
         message: 'Assign "' + c.title + '" (v' + c.version + ') to ' + fresh.length + ' ' + (fresh.length === 1 ? 'person' : 'people') +
+          ' from ' + fromLabel + ' (' + audienceNames(fresh) + ')' +
           (skipped ? ' (' + skipped + ' already have it open and will be skipped)' : '') +
           (notify ? ', and email each of them' : '') + '?',
         confirmText: 'Assign', cancelText: 'Cancel'
@@ -29267,7 +29292,7 @@ function showModal(opts) {
         return;
       }
 
-      audit('Training assigned', 'Training', campaignId, '(none)', c.title + ' v' + c.version + ' → ' + rows.length + ' recipients');
+      audit('Training assigned', 'Training', campaignId, '(none)', c.title + ' v' + c.version + ' → ' + rows.length + ' recipients from ' + fromLabel);
       log('Training <b>' + esc(c.title) + '</b> assigned to ' + rows.length + ' people (' + esc(campaignId) + ').');
 
       if (notify) {
@@ -29381,9 +29406,12 @@ function showModal(opts) {
       groupSel.style.display = mode === 'group' ? '' : 'none';
       var out = document.getElementById('campaignAudiencePreview');
       out.textContent = 'Resolving…';
+      var seq = ++_audSeq.campaign, key = audienceKey('campaignAudience', 'campaignGroup');
+      window._campaignAudience = null; window._campaignAudienceKey = '';
       try {
         var users = await resolveCampaignAudience();
-        window._campaignAudience = users;
+        if (seq !== _audSeq.campaign) return; /* a newer pick has taken over */
+        window._campaignAudience = users; window._campaignAudienceKey = key;
         out.innerHTML = users.length
           ? '<b style="color:var(--paper)">' + users.length + ' recipient' + (users.length === 1 ? '' : 's') + '</b> — ' +
             esc(users.slice(0, 6).map(function (u) { return u.name; }).join(', ')) + (users.length > 6 ? ' and ' + (users.length - 6) + ' more' : '') +
@@ -29391,6 +29419,7 @@ function showModal(opts) {
           : 'No eligible recipients found for this audience.';
       } catch (e) {
         warn(e);
+        if (seq !== _audSeq.campaign) return;
         window._campaignAudience = null;
         out.innerHTML = '<span style="color:var(--fail)">Could not read the directory: ' + esc(e.message || e) + '</span>';
       }
@@ -29410,10 +29439,13 @@ function showModal(opts) {
       var statusEl = document.getElementById('campaignLaunchStatus');
       var btn = document.getElementById('launchCampaignBtn');
 
-      var users = window._campaignAudience;
+      var pick = audienceKey('campaignAudience', 'campaignGroup'), fromLabel = audienceLabel('campaignAudience', 'campaignGroup');
+      var users = window._campaignAudienceKey === pick ? window._campaignAudience : null;
       if (!users) {
         statusEl.textContent = 'Resolving recipients…';
         try { users = await resolveCampaignAudience(); } catch (e) { warn(e); statusEl.innerHTML = '<span style="color:var(--fail)">Could not read the directory.</span>'; return; }
+        if (pick !== audienceKey('campaignAudience', 'campaignGroup')) { statusEl.textContent = ''; toast('The group changed while the people were being looked up. Press Launch again.'); return; }
+        window._campaignAudience = users; window._campaignAudienceKey = pick;
       }
       if (!users.length) { toast('That audience has no eligible recipients.'); return; }
 
@@ -29421,7 +29453,7 @@ function showModal(opts) {
       var ok = await showModal({
         title: 'Launch attestation campaign',
         message: 'Assign "' + doc.name + '" (v' + (doc.version || '—') + ') to ' + users.length + ' ' +
-          (users.length === 1 ? 'person' : 'people') + (notify ? ', and email each of them a link' : '') + '?',
+          (users.length === 1 ? 'person' : 'people') + ' from ' + fromLabel + ' (' + audienceNames(users) + ')' + (notify ? ', and email each of them a link' : '') + '?',
         confirmText: 'Launch',
         cancelText: 'Cancel'
       });
@@ -29429,7 +29461,7 @@ function showModal(opts) {
 
       btn.disabled = true;
       var changeNote = ((document.getElementById('campaignChangeNote') || {}).value || '').trim();
-      var res = await createAttestationCampaign(doc, users, { notify: notify, changeNote: changeNote, onProgress: function (t) { statusEl.textContent = t; } });
+      var res = await createAttestationCampaign(doc, users, { notify: notify, changeNote: changeNote, audience: fromLabel, onProgress: function (t) { statusEl.textContent = t; } });
       if (res.error) {
         warn(res.error);
         statusEl.innerHTML = '<span style="color:var(--fail)">Stopped partway: ' + esc(res.error.message || res.error) + '. The records already created are listed below and the campaign can be re-run for whoever is missing.</span>';
@@ -32309,6 +32341,18 @@ function showModal(opts) {
       try {
         await Store.deleteAnswer(a);
         audit('Library answer deleted', 'Answer', a.id, a.question + ' — ' + a.answer, '');
+        /* A questionnaire draft held in this tab must not keep a deleted answer marked approved: the reply
+           file takes whatever is marked approved. It goes back to "read it before you approve". */
+        try {
+          qrRestoreDraft();
+          if (_qr && _qr.items) {
+            var back = 0;
+            _qr.items.forEach(function (it) {
+              if (it.approvedId === a.id || it.libraryId === a.id) { it.approvedId = ''; it.libraryId = null; it.source = 'none'; it.draft = ''; back++; }
+            });
+            if (back) { qrSaveDraft(); renderQrWorkspace(true); }
+          }
+        } catch (e2) { /* the draft is only held in this tab */ }
         toast('<b>' + a.id + '</b> deleted');
       } catch (e) { warn(e); }
       busy(false);
