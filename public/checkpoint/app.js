@@ -14237,7 +14237,18 @@ function showModal(opts) {
     busy(true);
     var findingSaved = false;
     try {
-      await Store.addAction(act);
+      /* Another window or person can take the next number between this window's last read and this save. The
+         save is refused ("already in use", nothing written), and the queued retry could never succeed, as it
+         would ask for the same number. So take the next free number and save the finding again, as the CSV
+         import does, rather than leave the person's typed finding unsaved. */
+      for (var tries = 0; ; tries++) {
+        try { await Store.addAction(act); break; }
+        catch (idErr) {
+          if (!(idErr && idErr.idTaken) || tries >= 3) throw idErr;
+          WRITE_GUARD.discardWhere(function (q) { return q.args && q.args[0] === act; });
+          act.id = nextRegId(S.actions, 'ACT-');
+        }
+      }
       findingSaved = true;
       /* Logged as soon as the action is saved (1.308.5), before the saves that link it and can still fail. */
       audit('Audit finding raised', 'Action', act.id, '', v.type + ' from ' + a.id + ': ' + v.title);

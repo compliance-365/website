@@ -15026,7 +15026,15 @@
         });
       }, Promise.resolve()).then(function () { onChange(); return Object.keys(queue).length; });
     }
-    return { wrap: wrap, pending: pending, count: function () { return Object.keys(queue).length; }, retryAll: retryAll };
+    /* Drops queued saves a caller has dealt with itself (it saved the same record again under a free number),
+       so the banner does not go on saying a change is unsaved. */
+    function discardWhere(pred) {
+      var n = 0;
+      Object.keys(queue).forEach(function (k) { if (pred(queue[k])) { delete queue[k]; n++; } });
+      if (n) onChange();
+      return n;
+    }
+    return { wrap: wrap, pending: pending, count: function () { return Object.keys(queue).length; }, retryAll: retryAll, discardWhere: discardWhere };
   }
 
   /* ============================================================
