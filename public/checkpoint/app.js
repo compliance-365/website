@@ -10245,7 +10245,8 @@ function showModal(opts) {
     var st = S.settings || {}, on = copilotOn();
     var when = st.copilotBriefingAt ? fmtDate(String(st.copilotBriefingAt).slice(0, 10)) : '';
     el.innerHTML = '<div class="fw-admin-row"><div><b>Microsoft 365 Copilot</b><p>Ask Copilot about your compliance position: what is overdue, when the next audit is, what to fix first. ' +
-      'Checkpoint keeps a dated briefing in its SharePoint site, and a Checkpoint agent in Copilot answers from it and from your policies. Copilot only shows each person what they can already open.</p></div>' +
+      'Checkpoint keeps a dated briefing in its SharePoint site, and a Checkpoint agent in Copilot answers from it and from your policies. Copilot only shows each person what they can already open.</p>' +
+      '<p class="src" style="margin-top:6px"><b>Who can read it:</b> the briefing is a Word file in your Checkpoint SharePoint site. Anyone who can open that site can read it, including your top risks.</p></div>' +
       (READONLY ? '' : '<button class="toggle' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" aria-label="Keep the Copilot briefing" data-action="App.toggleCopilot"></button>') + '</div>' +
       (on ? '<p class="src" style="margin-top:8px">' + (when ? 'Briefing last written ' + when + (st.copilotBriefingUrl && isSafeUrl(st.copilotBriefingUrl) ? ' (<a href="' + esc(st.copilotBriefingUrl) + '" target="_blank" rel="noopener">open</a>)' : '') + '. It refreshes after each scan, and daily when Checkpoint is opened.' : 'No briefing written yet.') + '</p>' +
         '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">' +
