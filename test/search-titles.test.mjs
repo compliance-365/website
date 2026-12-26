@@ -59,6 +59,29 @@ test('the ISO 27001 cost guide adds up and answers the cost question', () => {
   assert.match(src, /How much does ISO 27001 certification cost in Australia\?/);
 });
 
+test('the ISO 27001 cost guide opens with the answer and makes no claim we cannot source', () => {
+  const src = read('src/pages/resources/iso27001-cost-australia.astro');
+  const title = src.match(/const pageTitle = '((?:[^'\\]|\\.)*)'/)[1].replace(/\\'/g, "'");
+  const desc = src.match(/const pageDesc = '((?:[^'\\]|\\.)*)'/)[1];
+  assert.match(title, /ISO 27001 Cost in Australia 2026/);
+  assert.ok(title.length <= 65 && desc.length <= 160, `${title.length} / ${desc.length}`);
+  const hero = src.slice(src.indexOf('<h1'), src.indexOf('AT A GLANCE'));
+  assert.match(hero, /ISO 27001 cost in Australia \(2026\)/);
+  assert.match(hero, /\$40,000–\$130,000/, 'the year-one answer is in the first screen');
+  assert.match(src, /What it costs, at a glance/);
+  for (const q of [/How do I get ISO 27001 certified in Australia\?/, /Who can certify us/, /Is “ISO accreditation” a cost I pay\?/]) {
+    assert.match(src, q);
+  }
+  // Removed 26 Dec 2026: competitor quotes and claims with no source behind them.
+  for (const gone of [/\$148,000/, /Big 4 firms? (quote|came in)/, /\$115,000/, /Checkpoint included/, /included in a Compliance365 engagement/, /A real engagement shape/]) {
+    assert.doesNotMatch(src, gone);
+  }
+  assert.match(src, /not an invoice from a real client/);
+  for (const p of ['src/pages/services/iso27001.astro', 'src/components/RelatedResources.astro']) {
+    assert.match(read(p), /resources\/iso27001-cost-australia/, `${p} links the guide`);
+  }
+});
+
 test('the RFFR guide describes the SoA template as DEWR issues it', () => {
   const src = read('src/pages/resources/rffr-guide.astro');
   const rffr = JSON.parse(read('src/data/rffr-controls.json'));
