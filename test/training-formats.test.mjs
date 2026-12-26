@@ -183,7 +183,9 @@ describe('in the browser', { skip: skipReason || false }, () => {
     for (let i = 0; i < answers.length; i++) await page.click(`#courseQuiz [data-id="${i}:${answers[i]}"]`);
     await page.click('[data-action="App.submitCourseQuiz"]');
     await page.waitForTimeout(300);
-    assert.match(await page.locator('.tr-result').innerText(), /5 of 5: passed[\s\S]*recorded/);
+    assert.match(await page.locator('.tr-result').innerText(), /Course complete[\s\S]*recorded[\s\S]*5 of 5/, 'a saved pass shows the Course complete panel');
+    assert.equal(await page.locator('#trDone .btn:not(.ghost)').count(), 1, 'one obvious next step');
+    assert.equal(await page.locator('#trDone .btn:not(.ghost)').innerText(), 'Back to training');
     const mine = await page.evaluate(() => JSON.parse(localStorage.getItem('checkpoint-demo-v8')).training.find((t) => t.id === 'TRN-0008'));
     assert.equal(mine.status, 'Completed');
     assert.equal(mine.method, 'Online');
