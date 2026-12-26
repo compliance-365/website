@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<!-- Checkpoint restore tool. Runs only in the browser of the person using it:
+     the backup file is read here, and records go from here straight to that
+     person's own SharePoint through Microsoft Graph. Nothing is sent to
+     Compliance365 or anywhere else, which is why the policy below allows
+     connections to Microsoft and to this site only. It is not part of the
+     Checkpoint app and shares none of its pages; it loads the app's own
+     store code so each record is saved exactly as the app saves it. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://graph.microsoft.com https://login.microsoftonline.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>Restore a Checkpoint backup</title>
+<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg?v=4">
+<link rel="stylesheet" href="restore.css">
+</head>
+<body>
+<main>
+  <h1>Restore a Checkpoint backup</h1>
+  <p class="lead">Put back records that have been lost or changed by mistake, from one of Checkpoint's backup files. It <b>never deletes anything</b>. Your records go from this browser straight to your own SharePoint. Nothing is sent to Compliance365.</p>
+
+  <section id="s1" class="card">
+    <h2>1. Sign in</h2>
+    <p id="signedOut">Sign in with an account that can edit the Checkpoint site in SharePoint.</p>
+    <div id="signInRow" class="row">
+      <button id="btnSignIn" class="btn">Sign in with Microsoft</button>
+      <label class="small">Another organisation (guests only): <input id="tenantHint" type="text" placeholder="contoso.com" autocomplete="off"></label>
+    </div>
+    <p id="signedIn" hidden></p>
+    <div id="siteRow" class="row" hidden>
+      <label class="small">Checkpoint site: <input id="sitePath" type="text" placeholder="/sites/compliance" autocomplete="off"></label>
+      <button id="btnSite" class="btn ghost">Use this site</button>
+    </div>
+  </section>
+
+  <section id="s2" class="card dim">
+    <h2>2. Choose the backup</h2>
+    <p>In SharePoint, open <b>Documents</b>, then the <b>Checkpoint backups</b> folder, and download the dated .zip you want. Choose it here.</p>
+    <input id="file" type="file" accept=".zip,application/zip" disabled>
+    <p id="fileInfo" class="small"></p>
+  </section>
+
+  <section id="s3" class="card dim">
+    <h2>3. See what is different</h2>
+    <p>This only reads. Nothing is changed until step 4.</p>
+    <button id="btnCompare" class="btn" disabled>Compare with Checkpoint now</button>
+    <p id="compareMsg" class="small" role="status"></p>
+    <div id="result"></div>
+  </section>
+
+  <section id="s4" class="card dim">
+    <h2>4. Put records back</h2>
+    <p>First, a copy of what Checkpoint holds <b>now</b> downloads to your computer, so everything can be undone: it is a backup file this same tool can read. Then each missing record is saved exactly as Checkpoint saves it.</p>
+    <div class="row">
+      <button id="btnPutBack" class="btn" disabled>Put back the missing records</button>
+      <button id="btnPutDiff" class="btn ghost" disabled>Put back the values I ticked</button>
+    </div>
+    <p id="putMsg" class="small" role="status"></p>
+    <div id="done"></div>
+  </section>
+
+  <section class="card">
+    <h2>What this does not restore</h2>
+    <ul>
+      <li>Files in SharePoint (policies, evidence, reports): use SharePoint's recycle bin or version history. A backup holds a list of them, not the files.</li>
+      <li>The Microsoft 365 check history and the activity log. They stay in the backup, but old entries are never written back, because that would break the activity log's chain.</li>
+      <li>The privacy register (records of processing) and privacy requests: the backup holds them as spreadsheets only, which this tool does not read.</li>
+      <li>Audit requests, saved policy drafts, the decisions made on checks, ticket links and alerts: these are not in a backup at all.</li>
+      <li>Passwords, keys and webhook addresses. Backups leave them out.</li>
+    </ul>
+  </section>
+</main>
+<script src="/checkpoint/msal-browser.min.js?v=3.30.0"
+  integrity="sha384-YnOjsoOxSYo65h1BXWnSq24bFbqW8HfzMWSEQxYEMRmjW9Vl1J3HZI3iZxqNYvIi"
+  crossorigin="anonymous"></script>
+<script src="/checkpoint/config.js"></script>
+<script src="/checkpoint/version.js"></script>
+<script src="/checkpoint/lib.js"></script>
+<script src="/checkpoint/graph.js"></script>
+<script src="/checkpoint/store.js"></script>
+<script src="restore-lib.js"></script>
+<script src="restore.js"></script>
+</body>
+</html>

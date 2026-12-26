@@ -21,6 +21,15 @@ window.CHECKPOINT_CHANGELOG = [
     ]
   },
   {
+    version: '1.310.4',
+    date: '2026-12-26',
+    entries: [
+      'The "Next for you" line on My tasks no longer tells staff about the leadership security meeting, because staff are not asked to it. A meeting date that has already passed is no longer called "the next thing" for anyone.',
+      'Importing actions or suppliers from a spreadsheet now refuses a date that does not exist (for example 31/02/2027) and lists that row as skipped, instead of saving it and showing "Invalid Date" later.',
+      'The README inside every backup zip, the Backups text in Settings and the security answer on backups now say plainly that a backup is a copy to keep and read, not a restore point. A lost record is recovered from your SharePoint Recycle Bin or version history, and Compliance365 can put most other register records back with you using a restore tool (not files, the privacy register, audit requests, policy drafts, the activity log or check history).'
+    ]
+  },
+  {
     version: '1.310.3',
     date: '2026-12-26',
     entries: [
