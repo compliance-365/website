@@ -76,6 +76,8 @@ Certificates come from an independent certification body, not from us or from so
 4. **Pick a scope** and write it in one sentence.
 5. **Decide whether certification is worth the cost now,** or whether the first version of the records is enough for the next year.
 
+For a budget, see [what ISO 42001 costs in Australia](/resources/iso42001-cost-australia/). For the audit itself, see [how an ISO 42001 audit works](/resources/iso42001-audit-australia/).
+
 If you want help scoping it, see our [ISO 42001 service](/services/iso42001/) or [book a call](/book/). Our free [readiness checklist](/checklist/iso42001/) is a fast way to see where you stand. [Checkpoint](/checkpoint-console/) keeps the inventory, impact assessments and reviews in your own Microsoft 365.
 
 <hr style="margin:36px 0;border:0;border-top:1px solid #DDD8CF" />

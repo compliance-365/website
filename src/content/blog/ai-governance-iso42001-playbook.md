@@ -374,6 +374,8 @@ Most of the work involves organising information, clarifying responsibilities, a
 
 <ul>
   <li>See our <a href="/services/iso42001/">ISO 42001 certification consulting</a></li>
+  <li>Budget for it: <a href="/resources/iso42001-cost-australia/">what ISO 42001 costs in Australia</a></li>
+  <li>Prepare for the auditor: <a href="/resources/iso42001-audit-australia/">how an ISO 42001 audit works</a></li>
   <li>Read <a href="/resources/inside-statement-of-applicability/">how to write a Statement of Applicability</a></li>
   <li>Try the <a href="/checklist/iso42001/">ISO 42001 readiness checklist</a></li>
   <li>Book a <a href="/book/">15-minute intro call</a> to map your path to certification</li>

@@ -2,6 +2,7 @@
 import Base from '../../layouts/BaseLayout.astro';
 import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
+import FreeResources from '../../components/FreeResources.astro';
 import PageIndex from '../../components/PageIndex.astro';
 import CheckpointShot from '../../components/CheckpointShot.astro';
 import RelatedResources from '../../components/RelatedResources.astro';
@@ -122,6 +123,8 @@ const faqLd = {
       <CheckpointShot id="riskRegister" label="Your risk register, once it is across" />
     </div>
   </section>
+
+  <FreeResources fw="iso27001" />
 
   <!-- HOW IT RUNS -->
   <section class="section" id="how">

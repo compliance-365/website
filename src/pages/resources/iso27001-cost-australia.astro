@@ -7,9 +7,11 @@ import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
 import DigestSignup from '../../components/DigestSignup.astro';
 import CinematicBackground from '../../components/CinematicBackground.astro';
+import { FRAMEWORKS, audRange } from '../../data/cost-estimator.js';
 
 const base = import.meta.env.BASE_URL || '/';
 const ctaUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled';
+const soc2 = FRAMEWORKS.soc2;
 const scoreUrl = `${base}checklist/iso27001/`;
 
 const pageTitle = 'ISO 27001 Cost in Australia 2026: What You\'ll Really Pay';
@@ -399,6 +401,14 @@ const faqLd = {
     </div>
   </section>
 
+  <section class="section" id="soc2-too">
+    <div class="container" style="max-width:860px;">
+      <h2>What if you need SOC 2 as well?</h2>
+      <p>Budget for a second auditor. A CPA firm issues the SOC 2 report, typically {audRange(soc2.audit.published)} for Type I and {audRange(soc2.later.published)} for Type II, and Type II is usually repeated each year. Our SOC 2 readiness work costs {audRange(soc2.scopes[0].published)} on its own. Much of the evidence is shared with ISO 27001, so ask us to price the two together.</p>
+      <p class="muted">See <a href={`${base}services/soc2/`}>SOC 2 readiness</a>, or <a href={`${base}blog/iso27001-vs-soc2-australia/`}>which one to do first</a>.</p>
+    </div>
+  </section>
+
   <!-- HOW TO BUDGET REALISTICALLY -->
   <section class="section">
     <div class="container">
@@ -470,6 +480,7 @@ const faqLd = {
         <a class="pill" href={`${base}resources/automating-compliance/`}>Automating compliance evidence</a>
         <a class="pill" href={`${base}services/soc2/`}>SOC 2 readiness</a>
         <a class="pill" href={`${base}services/iso27701/`}>ISO 27701 (privacy)</a>
+        <a class="pill" href={`${base}resources/iso42001-cost-australia/`}>What ISO 42001 costs</a>
       </div>
     </div>
   </section>

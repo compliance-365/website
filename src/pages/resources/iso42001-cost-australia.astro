@@ -1,0 +1,217 @@
+---
+import Base from '../../layouts/BaseLayout.astro';
+import ReadinessScoreBox from '../../components/ReadinessScoreBox.astro';
+import CheckpointCallout from '../../components/CheckpointCallout.astro';
+import CostEstimator from '../../components/CostEstimator.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import DigestSignup from '../../components/DigestSignup.astro';
+import { FRAMEWORKS, SIZES, audRange, checkpointLicence, aud } from '../../data/cost-estimator.js';
+
+const base = import.meta.env.BASE_URL || '/';
+const ctaUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled';
+
+const pageTitle = 'ISO 42001 Certification Cost in Australia (2026 Prices)';
+const pageDesc = 'ISO 42001 costs $18k–$100k to get ready, by size, plus the audit fee. See our prices, what changes them, and what you pay after year one.';
+
+// Prices come from the cost estimator's data, so this table and the
+// estimator below it can't disagree.
+const F = FRAMEWORKS.iso42001;
+const bands = F.scopes[0].bands;
+const [lo, hi] = F.hasIso27001.factor;
+const r500 = (n) => Math.round(n / 500) * 500;
+const rows = SIZES.map((s) => {
+  const b = bands[s.id];
+  const lic = checkpointLicence('iso42001', s.id);
+  return {
+    size: s.label,
+    full: audRange(b),
+    plus: audRange([r500(b[0] * lo), r500(b[1] * hi)]),
+    lic: (lic.from ? 'From ' : '') + aud(lic.amount),
+  };
+});
+
+const faqs = [
+  {
+    q: 'How much does ISO 42001 certification cost in Australia?',
+    a: `There are two costs. Getting ready with our help is a fixed price: ${audRange(bands.s)} for a business under 50 staff, ${audRange(bands.m)} for 50–250 staff, and up to ${aud(bands.xl[1])} above 500 staff, ex GST. The certification audit is separate and paid to the certification body. One comparison site estimates $25,000–$50,000 for the larger bodies and sometimes $15,000–$20,000 for smaller ones.`,
+  },
+  {
+    q: 'Is ISO 42001 cheaper if we already have ISO 27001?',
+    a: 'Yes. Our price is typically 30–40% lower if you are already certified to ISO 27001. The document control, risk process, internal audit and management review are already running, so the new work is mostly the AI inventory, the impact assessments and the AI controls.',
+  },
+  {
+    q: 'Can we do ISO 42001 without a consultant?',
+    a: 'Yes. The standard does not ask for one. You need someone with the time to learn it, build the records and keep them going, and an internal auditor who did not do the work being audited. You can also run it yourself in our software, Checkpoint, and buy consulting days only where you get stuck.',
+  },
+  {
+    q: 'What does ISO 42001 cost each year after certification?',
+    a: 'Expect a surveillance audit in each of the next two years and a recertification audit before the three-year certificate ends. The same comparison site estimates a surveillance audit at about 30–40% of the first audit fee. Add your own time, internal audits, and any software licence.',
+  },
+  {
+    q: 'Do we have to pay for certification at all?',
+    a: 'No. You can build the management system and use it without a certificate. That saves the audit fee, and the records still help you answer customer questions. Pay for certification when a customer, tender or contract asks for the certificate.',
+  },
+];
+
+const schema = [
+  {
+    '@type': 'Article',
+    headline: pageTitle,
+    description: pageDesc,
+    datePublished: '2026-12-27',
+    dateModified: '2026-12-27',
+    author: { '@type': 'Organization', name: 'Compliance365', url: 'https://www.compliance365.com.au' },
+    publisher: { '@type': 'Organization', name: 'Compliance365', url: 'https://www.compliance365.com.au' },
+    about: [
+      { '@type': 'Thing', name: 'ISO/IEC 42001' },
+      { '@type': 'Thing', name: 'ISO 42001 certification cost in Australia' },
+    ],
+    isPartOf: { '@id': 'https://www.compliance365.com.au#website' },
+  },
+  {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.compliance365.com.au/' },
+      { '@type': 'ListItem', position: 2, name: 'Resources', item: 'https://www.compliance365.com.au/resources/' },
+      { '@type': 'ListItem', position: 3, name: 'ISO 42001 cost in Australia', item: 'https://www.compliance365.com.au/resources/iso42001-cost-australia/' },
+    ],
+  },
+  {
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  },
+];
+---
+
+<Base title={pageTitle} description={pageDesc} schema={schema}>
+  <Header />
+  <main id="main-content" tabindex="-1">
+
+  <section class="container section">
+    <p class="eyebrow">ISO 42001 · Cost guide · Updated December 2026</p>
+    <h1>What ISO 42001 certification costs in Australia</h1>
+    <div class="prose">
+      <p><strong>Short answer:</strong> plan for two bills. Getting ready with our help costs <strong>{audRange(bands.s)}</strong> for a business under 50 staff and <strong>{audRange(bands.m)}</strong> for 50–250 staff. The certification audit is a separate fee, paid to the certification body. If you already hold ISO 27001, our price is typically 30–40% lower.</p>
+      <p class="muted">Our prices are fixed, in Australian dollars, ex GST. We publish them so you can budget before you talk to anyone.</p>
+    </div>
+    <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+      <a class="btn btn-primary" href="#ce-iso42001">Estimate your cost</a>
+      <a class="btn btn-ghost" href={`${base}services/iso42001/`}>What the work includes</a>
+    </div>
+  </section>
+
+  <section class="container section-tight" id="prices">
+    <h2>Our ISO 42001 prices by size</h2>
+    <div class="tbl" tabindex="0" role="region" aria-label="ISO 42001 prices by organisation size">
+      <table>
+        <thead><tr><th scope="col">Your size</th><th scope="col">Starting fresh</th><th scope="col">Already ISO 27001 certified</th><th scope="col">Checkpoint licence, per year</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (<tr><th scope="row">{r.size}</th><td>{r.full}</td><td>{r.plus}</td><td>{r.lic}</td></tr>))}
+        </tbody>
+      </table>
+    </div>
+    <p class="muted src">Checkpoint is our software for running the system in your own Microsoft 365. Year one is included when we do the work with you. The licence is what you pay to keep using it after that, or to run ISO 42001 yourselves.</p>
+  </section>
+
+  <section class="container section" id="audit-fee">
+    <h2>What the certification audit costs</h2>
+    <div class="prose">
+      <p>We don't set this fee and we don't take a share of it. Each certification body quotes its own, so treat any figure you read as a guide until you have a quote in writing.</p>
+      <p>The most useful public estimate we found comes from the comparison site CertBetter. <a href="https://certbetter.com/blog/iso-42001-cost-what-ai-certification-actually-costs-in-2026" rel="noopener" target="_blank">It puts the first audit</a> at about $25,000–$50,000 with the larger bodies, and sometimes $15,000–$20,000 with a smaller one. It also allows $3,000–$5,000 for travel to regional sites. These are its figures, not ours.</p>
+      <p>Audit time is not a guess. <a href="https://www.iso.org/standard/42006" rel="noopener" target="_blank">ISO/IEC 42006</a>, published in July 2025, gives certification bodies rules for working out how long an ISO 42001 audit takes. Ask each body to show how it reached its number of days.</p>
+    </div>
+  </section>
+
+  <CostEstimator fw="iso42001" />
+
+  <section class="container section" id="drivers">
+    <h2>What pushes the price up or down</h2>
+    <div class="tbl" tabindex="0" role="region" aria-label="What changes the cost of ISO 42001">
+      <table>
+        <thead><tr><th scope="col">What changes it</th><th scope="col">Lower cost</th><th scope="col">Higher cost</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Your role with AI</th><td>You use tools such as Microsoft Copilot</td><td>You build or sell AI that affects people</td></tr>
+          <tr><th scope="row">AI systems in scope</th><td>One or two, clearly described</td><td>Many, owned by different teams</td></tr>
+          <tr><th scope="row">What you already run</th><td>ISO 27001, with audits up to date</td><td>No management system yet</td></tr>
+          <tr><th scope="row">Effect on people</th><td>Drafting and search inside the business</td><td>Health, hiring, credit or access to services</td></tr>
+          <tr><th scope="row">Sites and staff</th><td>One team, working remotely</td><td>Several sites or countries</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="container section-tight" id="hidden">
+    <h2>Costs people forget</h2>
+    <ul class="prose">
+      <li><strong>Your own time.</strong> Someone has to list the AI systems, answer questions about them and approve the policies. No consultant can do that part for you.</li>
+      <li><strong>The internal audit.</strong> Clause 9.2 requires one, by someone who is impartial. If nobody in the business fits, you pay for an outside auditor. See our <a href={`${base}services/internal-audit/`}>internal audit service</a>.</li>
+      <li><strong>Years two and three.</strong> The certificate runs for three years, with a surveillance audit each year in between.</li>
+      <li><strong>Fixing what the audit finds.</strong> Leave time and a little money between Stage 1 and Stage 2. Our <a href={`${base}resources/iso42001-audit-australia/`}>ISO 42001 audit guide</a> explains both.</li>
+    </ul>
+  </section>
+
+  <section class="container section-tight" id="save">
+    <h2>How to spend less</h2>
+    <ol class="prose">
+      <li><strong>Keep the scope honest and small.</strong> Certify the product or service your customers ask about first. You can widen it later.</li>
+      <li><strong>Finish the AI inventory before you ask for quotes.</strong> A clear list of systems gives you a tighter price. Here is <a href={`${base}resources/what-a-good-ai-inventory-looks-like/`}>what a good one looks like</a>.</li>
+      <li><strong>Share what ISO 27001 already gives you.</strong> One risk process, one internal audit programme and one management review can cover both. See <a href={`${base}services/integrated-iso/`}>running the standards together</a>.</li>
+      <li><strong>Ask for a combined audit.</strong> If one body certifies you to both standards, ask it to quote them together.</li>
+      <li><strong>Check yourself first.</strong> The <a href={`${base}checklist/iso42001/`}>free 18-question checklist</a> shows your gaps before you pay anyone.</li>
+    </ol>
+    <p class="muted src">For the information security standard on its own, see <a href={`${base}resources/iso27001-cost-australia/`}>what ISO 27001 costs in Australia</a>.</p>
+  </section>
+
+  <ReadinessScoreBox checklist="iso42001" />
+
+  <section class="container section" id="faq">
+    <h2>Common questions</h2>
+    <div class="prose" style="margin-top:1.5rem;">
+      {faqs.map((f) => (
+        <details class="acc-item">
+          <summary>{f.q}</summary>
+          <p class="acc-body">{f.a}</p>
+        </details>
+      ))}
+    </div>
+  </section>
+
+  <section class="container section-tight">
+    <h2>Read next</h2>
+    <div class="grid-3" style="margin-top:1rem;">
+      <a class="card spot next" href={`${base}resources/iso42001-audit-australia/`}><strong>How an ISO 42001 audit works</strong><span class="muted small">Stage 1, Stage 2, and who can certify you</span></a>
+      <a class="card spot next" href={`${base}services/iso42001/`}><strong>ISO 42001 consulting</strong><span class="muted small">What we build, and how long it takes</span></a>
+      <a class="card spot next" href={`${base}blog/ai-governance-iso42001-playbook/`}><strong>The ISO 42001 playbook</strong><span class="muted small">Build the management system step by step</span></a>
+    </div>
+  </section>
+
+  <section class="container section-tight" style="padding-bottom:50px;">
+    <div class="card spot" style="display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+      <div>
+        <h3 style="margin:0 0 6px">Want a fixed price for your business?</h3>
+        <p class="muted" style="margin:0">Tell us your size, your AI systems and whether you hold ISO 27001. We will give you a number you can budget on.</p>
+      </div>
+      <a class="btn btn-primary" href={ctaUrl} target="_blank" rel="noopener noreferrer">Book a free 30-min call</a>
+    </div>
+  </section>
+
+  <section class="container" style="padding-bottom:0;">
+    <DigestSignup source="resource-iso42001-cost-australia" />
+  </section>
+
+  <CheckpointCallout slug="iso-42001-software" topic="your whole ISO 42001 programme" />
+  </main>
+
+  <Footer />
+</Base>
+
+<style>
+  .prose { max-width: 820px; line-height: 1.7; }
+  .prose li { margin-bottom: .5rem; }
+  .src { max-width: 820px; font-size: .85rem; margin-top: 1rem; }
+  .next { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: inherit; }
+  .tbl { overflow-x: auto; margin-top: 1.25rem; }
+  .tbl table { width: 100%; min-width: 560px; border-collapse: collapse; }
+  .tbl th, .tbl td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid rgba(138, 129, 114, .35); line-height: 1.55; }
+</style>

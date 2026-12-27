@@ -210,7 +210,7 @@ const breadcrumbSchema = {
       <p class="muted" style="max-width:760px;">
         ASD has replaced the Essential Eight with the Essentials, but it has not set a date for the old framework to end. If a law, regulator or contract names the Essential Eight, you still have to meet it.
       </p>
-      <div class="grid-3" style="margin-top:1.5rem;">
+      <div class="grid-3 no-swipe" style="margin-top:1.5rem;">
         <div class="card">
           <h3>When will the Essential Eight be retired?</h3>
           <p class="muted small" style="margin-bottom:0;">ASD has not published a date. Its FAQ says it is consulting regulators and will advise on transition expectations later. The 12 and 24 month figures you may see quoted were estimates given to iTnews in June 2026, not a published ASD schedule.</p>
@@ -361,7 +361,7 @@ const breadcrumbSchema = {
       <div style="position:relative;max-width:800px;">
 
         <!-- Timeline item 1 -->
-        <div style="display:flex;gap:2rem;margin-bottom:2rem;align-items:flex-start;">
+        <div class="tl-row" style="display:flex;gap:2rem;margin-bottom:2rem;align-items:flex-start;">
           <div style="flex-shrink:0;width:120px;text-align:right;">
             <span style="font-size:0.75rem;font-weight:700;color:var(--accent-ink);text-transform:uppercase;letter-spacing:0.5px;">12 Jul 2026</span>
           </div>
@@ -376,7 +376,7 @@ const breadcrumbSchema = {
         </div>
 
         <!-- Timeline item 2 -->
-        <div style="display:flex;gap:2rem;margin-bottom:2rem;align-items:flex-start;">
+        <div class="tl-row" style="display:flex;gap:2rem;margin-bottom:2rem;align-items:flex-start;">
           <div style="flex-shrink:0;width:120px;text-align:right;">
             <span style="font-size:0.75rem;font-weight:700;color:var(--accent-ink);text-transform:uppercase;letter-spacing:0.5px;">15 Oct 2026</span>
           </div>
@@ -391,7 +391,7 @@ const breadcrumbSchema = {
         </div>
 
         <!-- Timeline item 3 -->
-        <div style="display:flex;gap:2rem;margin-bottom:2rem;align-items:flex-start;">
+        <div class="tl-row" style="display:flex;gap:2rem;margin-bottom:2rem;align-items:flex-start;">
           <div style="flex-shrink:0;width:120px;text-align:right;">
             <span style="font-size:0.75rem;font-weight:700;color:#6B6860;text-transform:uppercase;letter-spacing:0.5px;">~12 months</span>
           </div>
@@ -406,7 +406,7 @@ const breadcrumbSchema = {
         </div>
 
         <!-- Timeline item 4 -->
-        <div style="display:flex;gap:2rem;align-items:flex-start;">
+        <div class="tl-row" style="display:flex;gap:2rem;align-items:flex-start;">
           <div style="flex-shrink:0;width:120px;text-align:right;">
             <span style="font-size:0.75rem;font-weight:700;color:#6B6860;text-transform:uppercase;letter-spacing:0.5px;">~24 months</span>
           </div>
@@ -709,3 +709,12 @@ const breadcrumbSchema = {
 
   <Footer />
 </Base>
+
+<style>
+  /* On a phone the date sits above its card, so the row fits the screen. */
+  @media (max-width: 680px) {
+    .tl-row { flex-direction: column; gap: .5rem !important; }
+    .tl-row > div { width: 100% !important; text-align: left !important; }
+    .tl-row > div:nth-child(2):not(:last-child) { display: none !important; }
+  }
+</style>
