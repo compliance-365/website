@@ -1,0 +1,207 @@
+---
+import Base from '../../layouts/BaseLayout.astro';
+import ReadinessScoreBox from '../../components/ReadinessScoreBox.astro';
+import CheckpointCallout from '../../components/CheckpointCallout.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import DigestSignup from '../../components/DigestSignup.astro';
+
+const base = import.meta.env.BASE_URL || '/';
+const ctaUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled';
+
+const pageTitle = 'Who Needs ISO 42001 in Australia? A Plain Answer';
+const pageDesc = 'ISO 42001 is voluntary in Australia. See who gets asked for it, who can wait, five questions to decide, and what to do if you don\u2019t need the certificate.';
+
+const roles = [
+  { who: 'You build or sell AI that affects people', eg: 'Health, hiring, credit, insurance, education or access to services', verdict: 'Plan for it', why: 'Buyers will ask how you test it, who watches it and what happens when it is wrong. The certificate answers part of that once, for everyone.' },
+  { who: 'You sell software with AI features to large customers', eg: 'A SaaS product with a chat assistant, summaries or predictions', verdict: 'Likely, once customers ask', why: 'Start the records now. Certify when a deal or a renewal depends on it.' },
+  { who: 'You supply government, or a company that asks for ISO 42001', eg: 'Your contract, tender or supplier program names the standard', verdict: 'Check the wording', why: 'Some ask you to comply, some ask for a certificate, and some accept another assessment.' },
+  { who: 'You run staff on tools such as Microsoft Copilot or ChatGPT', eg: 'Drafting, search, meeting notes', verdict: 'Usually not the certificate', why: 'You need an AI policy, a list of the tools and rules about what data goes in. That is a small job, not a certification project.' },
+  { who: 'You are a small business with no customer asking', eg: 'No AI in what you sell', verdict: 'Not now', why: 'Spend the money on security first. Look again when a customer raises AI.' },
+];
+
+const asks = [
+  { who: 'Australian Government buyers', what: 'The Government\u2019s AI model clauses give agencies an optional clause that requires the seller to comply with ISO/IEC 42001:2023. An agency can choose a different clause, or none.', means: 'Read the draft contract. \u201cComply with\u201d is not the same as \u201cbe certified to\u201d. Ask which one they mean.', src: 'https://www.ags.gov.au/publications/express-law/el327', label: 'AGS Legal Update 327' },
+  { who: 'Microsoft, if you are its supplier', what: 'Suppliers that provide AI systems to Microsoft must show independent assurance. They can submit ISO 42001, or have an independent assessment against Microsoft\u2019s own AI requirements.', means: 'ISO 42001 is one of two ways to meet it, not the only one. This is about supplying Microsoft, not about using Microsoft 365.', src: 'https://cdn-dynmedia-1.microsoft.com/is/content/microsoftcorp/microsoft/accex/documents/presentations/FY26-SSPA-Program-Guide-v12_en-US.pdf', label: 'Microsoft SSPA Program Guide v12' },
+  { who: 'Banks, insurers and super funds', what: 'APRA wrote to the entities it regulates in April 2026. It expects an inventory of AI, clear accountability, and enough transparency and assurance over the AI services they buy. The letter doesn\u2019t mention ISO 42001.', means: 'If you sell to them, expect more questions about your AI. A certificate can help you answer, but APRA doesn\u2019t ask for one.', src: 'https://www.apra.gov.au/news-and-publications/apra-letter-industry-artificial-intelligence-ai', label: 'APRA letter on AI, 30 April 2026' },
+  { who: 'Customers in the European Union', what: 'The EU AI Act can apply to businesses outside the EU that sell AI into it. Rules for the main group of high-risk systems start on 2 December 2027.', means: 'ISO 42001 helps you keep the records in order. It does not prove you comply with the Act, so get legal advice on that.', src: 'https://ai-act-service-desk.ec.europa.eu/en/ai-act/timeline/timeline-implementation-eu-ai-act', label: 'European Commission timeline' },
+];
+
+const faqs = [
+  { q: 'Is ISO 42001 mandatory in Australia?', a: 'No. ISO 42001 is a voluntary standard, and Australia has no stand-alone AI Act. A customer, tender or contract can still require it, and then it is a condition of winning or keeping that work.' },
+  { q: 'Do we need ISO 42001 if we only use Microsoft Copilot or ChatGPT?', a: 'Usually not the certificate. The standard does cover organisations that only use AI, so you can certify if you want to. Most businesses in this position are better served by an AI policy, a list of the tools in use, rules about what data goes in, and a person who owns it.' },
+  { q: 'Is ISO 42001 worth it for a small business?', a: 'It is worth it when it wins or keeps work that costs more to lose than the certificate costs to get. If no customer is asking, keep simple records now and certify later. Nothing is wasted, because the same records are the core of the standard.' },
+  { q: 'Can we say we follow ISO 42001 without being certified?', a: 'You can say your AI management system is based on or aligned with ISO 42001, if that is true and you can show the records. Don\u2019t say you are certified until a certification body has issued the certificate.' },
+  { q: 'Will ISO 27001 do instead?', a: 'Not for AI questions. ISO 27001 covers information security. It doesn\u2019t ask you to assess how an AI system affects people. If you hold it already, much of the management system carries over to ISO 42001.' },
+  { q: 'How long does it take if a customer asks tomorrow?', a: 'Plan on a few months. You need the records, an internal audit and a management review, then a certification audit in two stages. Ask the customer whether a dated plan, an AI policy and an AI inventory will do in the meantime.' },
+];
+
+const url = 'https://www.compliance365.com.au/resources/who-needs-iso42001/';
+const schema = [
+  {
+    '@type': 'Article',
+    headline: pageTitle,
+    description: pageDesc,
+    datePublished: '2026-12-27',
+    dateModified: '2026-12-27',
+    author: { '@type': 'Organization', name: 'Compliance365', url: 'https://www.compliance365.com.au' },
+    publisher: { '@type': 'Organization', name: 'Compliance365', url: 'https://www.compliance365.com.au' },
+    about: [
+      { '@type': 'Thing', name: 'ISO/IEC 42001' },
+      { '@type': 'Thing', name: 'Who needs ISO 42001 certification' },
+    ],
+    isPartOf: { '@id': 'https://www.compliance365.com.au#website' },
+  },
+  {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.compliance365.com.au/' },
+      { '@type': 'ListItem', position: 2, name: 'Resources', item: 'https://www.compliance365.com.au/resources/' },
+      { '@type': 'ListItem', position: 3, name: 'Who needs ISO 42001', item: url },
+    ],
+  },
+  {
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  },
+];
+---
+
+<Base title={pageTitle} description={pageDesc} schema={schema}>
+  <Header />
+  <main id="main-content" tabindex="-1">
+
+  <section class="container section">
+    <p class="eyebrow">ISO 42001 · Guide · Updated December 2026</p>
+    <h1>Who needs ISO 42001?</h1>
+    <div class="prose">
+      <p><strong>Short answer:</strong> no law in Australia makes you get it. You need ISO 42001 when a customer, tender or contract asks for it, or when you build or sell AI that can affect people and buyers want proof that you manage it. If your staff only use tools like Microsoft Copilot, you probably need a policy and a short list of records, not a certificate.</p>
+      <p class="muted">ISO/IEC 42001 is the international standard for managing AI. <a href="https://www.iso.org/standard/81230.html" rel="noopener" target="_blank">ISO wrote it</a> for organisations of any size that develop, provide or use AI.</p>
+    </div>
+    <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+      <a class="btn btn-primary" href="#decide">Decide in five questions</a>
+      <a class="btn btn-ghost" href={`${base}checklist/iso42001/`}>Check your readiness, free</a>
+    </div>
+  </section>
+
+  <section class="container section-tight" id="by-type">
+    <h2>Find your situation</h2>
+    <div class="tbl" tabindex="0" role="region" aria-label="Who needs ISO 42001, by situation">
+      <table>
+        <thead><tr><th scope="col">Your situation</th><th scope="col">Do you need it?</th><th scope="col">Why</th></tr></thead>
+        <tbody>
+          {roles.map((r) => (<tr><th scope="row">{r.who}<span class="eg">{r.eg}</span></th><td><strong>{r.verdict}</strong></td><td>{r.why}</td></tr>))}
+        </tbody>
+      </table>
+    </div>
+    <p class="muted src">This is our view, not a rule in the standard.</p>
+  </section>
+
+  <section class="container section" id="who-asks">
+    <h2>Who is asking for it, and what they accept</h2>
+    <p class="prose">Read the exact words before you spend anything. Here is what four groups of buyers and regulators have published, checked in December 2026.</p>
+    <div class="asks">
+      {asks.map((a) => (
+        <div class="card">
+          <h3>{a.who}</h3>
+          <p>{a.what}</p>
+          <p><strong>What it means for you:</strong> {a.means}</p>
+          <p class="muted small">Source: <a href={a.src} rel="noopener" target="_blank">{a.label}</a></p>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="container section-tight" id="decide">
+    <h2>Five questions to decide</h2>
+    <ol class="prose">
+      <li><strong>Has anyone asked for it by name?</strong> Find the email, questionnaire or contract. If the answer is no, you have time.</li>
+      <li><strong>Do they want a certificate, or proof that you manage AI?</strong> Many questionnaires ask for a policy, an inventory and an assessment. You can supply those without a certificate.</li>
+      <li><strong>Is AI part of what you sell?</strong> If it is, customers will keep asking. If it only helps your staff, they mostly won't.</li>
+      <li><strong>Who gets hurt if it is wrong?</strong> A poor meeting summary is a nuisance. A wrong result about someone's health, job or money is not.</li>
+      <li><strong>What is the work worth?</strong> Compare the deals that depend on it with <a href={`${base}resources/iso42001-cost-australia/`}>what ISO 42001 costs</a>.</li>
+    </ol>
+    <div class="prose">
+      <p><strong>Yes to question 1, and they want a certificate:</strong> start now. <strong>Yes to questions 3 and 4 only:</strong> build the records this quarter and plan to certify. <strong>No to all of them:</strong> do the short list below and stop there.</p>
+    </div>
+  </section>
+
+  <section class="container section" id="not-yet">
+    <h2>If you don't need the certificate</h2>
+    <p class="prose">You still need to know what AI is in the business. Laws on privacy, consumer rights and discrimination apply to what you do with AI, just as they apply to everything else. The <a href="https://www.industry.gov.au/publications/national-ai-plan/keep-australians-safe" rel="noopener" target="_blank">National AI Plan</a> relies on those existing laws.</p>
+    <ol class="prose">
+      <li><strong>List the AI you use.</strong> Include the features switched on inside software you already pay for. Here is <a href={`${base}resources/what-a-good-ai-inventory-looks-like/`}>what a good AI inventory looks like</a>.</li>
+      <li><strong>Write a one-page AI policy.</strong> Say which tools are allowed and what data must never go in.</li>
+      <li><strong>Name an owner.</strong> One person who approves new tools and answers questions.</li>
+      <li><strong>Assess anything that affects people.</strong> Write down who could be harmed, and how you would notice.</li>
+      <li><strong>Check your privacy policy.</strong> If a computer program helps make decisions about people, our <a href={`${base}automated-decisions-checker/`}>automated decisions checker</a> shows what you may need to say.</li>
+    </ol>
+    <p class="prose">If a customer asks for ISO 42001 later, this is the first part of the work, already done.</p>
+  </section>
+
+  <section class="container section-tight" id="wrong-reasons">
+    <h2>Reasons not to get it</h2>
+    <ul class="prose">
+      <li><strong>"It makes our AI safe."</strong> It shows you manage AI properly. It doesn't test whether your product gives the right answer.</li>
+      <li><strong>"It makes us compliant with the law."</strong> It doesn't, here or in the EU.</li>
+      <li><strong>"Microsoft has it, so we're covered."</strong> A supplier's certificate covers the supplier. How you use the tool is still yours to manage.</li>
+      <li><strong>"Everyone will need it soon."</strong> Nobody can promise that. Decide on the customers you have.</li>
+    </ul>
+  </section>
+
+  <ReadinessScoreBox checklist="iso42001" />
+
+  <section class="container section" id="faq">
+    <h2>Common questions</h2>
+    <div class="prose" style="margin-top:1.5rem;">
+      {faqs.map((f) => (
+        <details class="acc-item">
+          <summary>{f.q}</summary>
+          <p class="acc-body">{f.a}</p>
+        </details>
+      ))}
+    </div>
+  </section>
+
+  <section class="container section-tight">
+    <h2>Read next</h2>
+    <div class="grid-3" style="margin-top:1rem;">
+      <a class="card spot next" href={`${base}resources/iso42001-vs-iso27001/`}><strong>ISO 42001 vs ISO 27001</strong><span class="muted small">Do you need both, and which comes first</span></a>
+      <a class="card spot next" href={`${base}resources/iso42001-cost-australia/`}><strong>What ISO 42001 costs</strong><span class="muted small">Our prices by size, plus the audit fee</span></a>
+      <a class="card spot next" href={`${base}services/iso42001/`}><strong>ISO 42001 consulting</strong><span class="muted small">What we build with you</span></a>
+    </div>
+  </section>
+
+  <section class="container section-tight" style="padding-bottom:50px;">
+    <div class="card spot" style="display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+      <div>
+        <h3 style="margin:0 0 6px">Not sure what your customer is asking for?</h3>
+        <p class="muted" style="margin:0">Bring the clause or the questionnaire to a call. If you don't need ISO 42001, we will say so.</p>
+      </div>
+      <a class="btn btn-primary" href={ctaUrl} target="_blank" rel="noopener noreferrer">Book a free 30-min call</a>
+    </div>
+  </section>
+
+  <section class="container" style="padding-bottom:0;">
+    <DigestSignup source="resource-who-needs-iso42001" />
+  </section>
+
+  <CheckpointCallout slug="iso-42001-software" topic="your whole ISO 42001 programme" />
+  </main>
+
+  <Footer />
+</Base>
+
+<style>
+  .prose { max-width: 820px; line-height: 1.7; }
+  .prose li { margin-bottom: .5rem; }
+  .src { max-width: 820px; font-size: .85rem; margin-top: 1rem; }
+  .next { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: inherit; }
+  .asks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; margin-top: 1.25rem; }
+  .asks h3 { margin: 0 0 8px; }
+  .asks p { line-height: 1.6; margin: 0 0 .75rem; }
+  .eg { display: block; font-weight: 400; font-size: .85rem; opacity: .75; margin-top: 4px; }
+  .tbl { overflow-x: auto; margin-top: 1.25rem; }
+  .tbl table { width: 100%; min-width: 620px; border-collapse: collapse; }
+  .tbl th, .tbl td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid rgba(138, 129, 114, .35); line-height: 1.55; }
+</style>

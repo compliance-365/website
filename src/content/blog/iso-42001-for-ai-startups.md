@@ -29,6 +29,8 @@ Probably not today, unless a customer is asking. Certification is not a legal re
 - **You sell into regulated or government buyers** who want evidence of governance, not a promise.
 - **You supply customers in the EU.** ISO 42001 is not the same as complying with the EU AI Act, and it does not make you compliant. It does give you the records that compliance work will need.
 
+For other kinds of business, see [who needs ISO 42001](/resources/who-needs-iso42001/).
+
 If none of that applies yet, a lighter first step is an AI policy, an inventory of the AI you use and build, and a simple risk and impact record. That is also the core of the standard, so nothing is wasted.
 
 ## A right-sized scope for a small team
