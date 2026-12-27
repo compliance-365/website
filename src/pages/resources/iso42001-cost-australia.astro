@@ -18,15 +18,12 @@ const pageDesc = 'ISO 42001 costs $18k–$100k to get ready, by size, plus the a
 // estimator below it can't disagree.
 const F = FRAMEWORKS.iso42001;
 const bands = F.scopes[0].bands;
-const [lo, hi] = F.hasIso27001.factor;
-const r500 = (n) => Math.round(n / 500) * 500;
 const rows = SIZES.map((s) => {
   const b = bands[s.id];
   const lic = checkpointLicence('iso42001', s.id);
   return {
     size: s.label,
     full: audRange(b),
-    plus: audRange([r500(b[0] * lo), r500(b[1] * hi)]),
     lic: (lic.from ? 'From ' : '') + aud(lic.amount),
   };
 });
@@ -105,12 +102,13 @@ const schema = [
     <h2>Our ISO 42001 prices by size</h2>
     <div class="tbl" tabindex="0" role="region" aria-label="ISO 42001 prices by organisation size">
       <table>
-        <thead><tr><th scope="col">Your size</th><th scope="col">Starting fresh</th><th scope="col">Already ISO 27001 certified</th><th scope="col">Checkpoint licence, per year</th></tr></thead>
+        <thead><tr><th scope="col">Your size</th><th scope="col">Our fixed price</th><th scope="col">Checkpoint licence, per year</th></tr></thead>
         <tbody>
-          {rows.map((r) => (<tr><th scope="row">{r.size}</th><td>{r.full}</td><td>{r.plus}</td><td>{r.lic}</td></tr>))}
+          {rows.map((r) => (<tr><th scope="row">{r.size}</th><td>{r.full}</td><td>{r.lic}</td></tr>))}
         </tbody>
       </table>
     </div>
+    <p class="prose" style="margin-top:1rem;">Already certified to ISO 27001? Our price is typically 30–40% lower, because the two standards share so much.</p>
     <p class="muted src">Checkpoint is our software for running the system in your own Microsoft 365. Year one is included when we do the work with you. The licence is what you pay to keep using it after that, or to run ISO 42001 yourselves.</p>
   </section>
 

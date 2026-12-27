@@ -31,6 +31,9 @@ test('the cost guide takes our prices from the estimator and names whose audit e
   assert.match(src, /bands\.s\)/);
   assert.match(src, /These are its figures, not ours/);
   assert.match(src, /certbetter\.com/);
+  // Matt, 27 Dec 2026: say 30–40% lower for ISO 27001 holders, but no dollar figures.
+  assert.match(src, /typically 30–40% lower/);
+  assert.doesNotMatch(src, /factor|r\.plus/);
 });
 
 test('the audit guide says consultants cannot certify and sources each accreditation', () => {
