@@ -105,7 +105,7 @@ export const AD_LANDING_PAGES = [
     framework: 'Essential Eight',
     module: 'asdessentials',
     title: 'Essential Eight Assessment & ML2 Uplift Australia | Compliance365',
-    description: `Essential Eight on the Microsoft 365 tools you already own: a fixed-price assessment in 2–3 weeks, or track ASD Essentials, its successor, on Checkpoint from ${licenceFrom('asdessentials')} a year.`,
+    description: `Fixed-price Essential Eight assessment in 2–3 weeks, on the Microsoft 365 you already own. Or track ASD Essentials in Checkpoint from ${licenceFrom('asdessentials')} a year.`,
     eyebrow: 'Essential Eight · Maturity Level 2',
     h1: 'Essential Eight ML2, <em>evidenced for your insurer and your customers.</em>',
     lead: 'Know your real maturity, then work to Maturity Level 2. On Microsoft 365 E5, many of the ML2 technical controls are already in licences you pay for. We configure them, roll them out safely and assemble the evidence.',

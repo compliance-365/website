@@ -12,6 +12,23 @@ const ctaUrl = base + 'book/';
 const pageTitle = 'ISO 27001 Statement of Applicability (SoA): How to Write One';
 const pageDesc =
   'What an ISO 27001 Statement of Applicability (SoA) is, what auditors check, what belongs in each column, and how to build one across ISO 27001 and ISO 42001.';
+
+const faqs = [
+  { q: 'What must a Statement of Applicability contain?', a: 'ISO 27001 Clause 6.1.3 d) asks for four things: the controls you have decided are necessary, why you included each one, whether each one is implemented, and why you left out any Annex A control. Owners, evidence links and review dates are not required, but they make the audit much easier.' },
+  { q: 'Is the SoA mandatory?', a: 'Yes. It is required by ISO 27001 Clause 6.1.3 d), and a certification body will not certify you without one. ISO 42001 also requires one for its AI controls, and ISO 27701 requires one for its privacy controls.' },
+  { q: 'How many controls are in an ISO 27001 SoA?', a: 'All 93 Annex A controls in ISO/IEC 27001:2022 need a decision, even the ones you exclude: 37 organisational, 8 people, 14 physical and 34 technological. You can also add controls of your own. The 2013 edition had 114, so a SoA with 114 rows is out of date.' },
+  { q: 'What is the difference between a SoA and a risk treatment plan?', a: 'The risk treatment plan says what you will do about each risk, who will do it and by when. The SoA lists the controls that result from those decisions and whether each is in place. You need both, and they have to agree with each other.' },
+  { q: 'Who approves the SoA?', a: 'ISO 27001 asks risk owners to approve the risk treatment plan and accept the residual risks. It does not name who signs the SoA. In practice, have the senior person accountable for the ISMS approve it, with a date and version number. Electronic sign-off in SharePoint with version history works well.' },
+  { q: 'How often does it need to be reviewed?', a: 'The standard sets no fixed interval. Most organisations review it at least once a year, and whenever the scope, the risks or the controls change. Your certificate refers to a version of the SoA, so tell your certification body about significant changes.' },
+  { q: 'Can we exclude controls without a finding?', a: 'Yes, if the control genuinely does not apply and you say why. A finding is likely if there is no justification, or if the exclusion contradicts your risk register, such as excluding access control while unauthorised access is listed as a risk.' },
+  { q: 'Can we share the SoA with customers?', a: 'You can, and some customers ask for it alongside the certificate. It shows how your security works, so share it under a confidentiality agreement, or send a version without the evidence links and internal notes.' },
+  { q: 'Does one SoA work for all three frameworks?', a: 'It can. One register can cover ISO 27001, ISO 27701 and ISO 42001, with shared controls evidenced once. Tag each row with the standard it belongs to, so each auditor can filter to the controls they are certifying.' },
+  { q: 'Does the SoA need to be a specific format?', a: 'No. The standard says what information it must contain, not how to lay it out. A spreadsheet, a SharePoint list or a document are all acceptable if they are controlled and current.' },
+];
+const faqLd = {
+  '@type': 'FAQPage',
+  mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+};
 ---
 
 <Base
@@ -23,7 +40,7 @@ const pageDesc =
       "headline": pageTitle,
       "description": pageDesc,
       "datePublished": "2026-05-17",
-      "dateModified": "2026-05-20",
+      "dateModified": "2026-12-27",
       "about": [
         {"@type":"Thing","name":"ISO 27001"},
         {"@type":"Thing","name":"ISO 27701"},
@@ -40,7 +57,8 @@ const pageDesc =
         {"@type":"ListItem","position":2,"name":"Resources","item":"https://www.compliance365.com.au/resources/"},
         {"@type":"ListItem","position":3,"name":"Inside a Statement of Applicability","item":"https://www.compliance365.com.au/resources/inside-statement-of-applicability/"}
       ]
-    }
+    },
+    faqLd
   ]}
 >
   <Header />
@@ -55,7 +73,7 @@ const pageDesc =
         <p class="eyebrow">Resource Guide</p>
         <h1>{pageTitle}</h1>
         <p class="section-lead">
-          The Statement of Applicability (SoA) is the document auditors read first and trust most. It connects your risk register to your controls, explains every inclusion and exclusion, and points directly to your evidence. A well-built SoA makes certification faster and ongoing assurance simpler.
+          The Statement of Applicability (SoA) is the list of every ISO 27001 Annex A control, showing which ones you use, why, whether each is in place, and why you left any out. It is mandatory for certification, and auditors use it to decide what to test.
         </p>
         <ul class="trust-signals">
           <li>ISO 27001</li>
@@ -66,7 +84,7 @@ const pageDesc =
         </ul>
         <div class="hero-ctas">
           <a href={ctaUrl} class="btn-hdk-primary">Book a free SoA assessment</a>
-          <a href={`${base}resources/`} class="btn-hdk-ghost">Back to resources</a>
+          <a href={`${base}services/iso27001/`} class="btn-hdk-ghost">See our ISO 27001 service</a>
         </div>
       </div>
       <div class="svc-hero-image">
@@ -87,21 +105,43 @@ const pageDesc =
     <div class="container">
       <h2>What is a Statement of Applicability?</h2>
       <p class="muted" style="max-width:820px;">
-        The Statement of Applicability (SoA) is a mandatory document in ISO 27001 (Clause 6.1.3), ISO 27701, and ISO 42001. It lists every control from the relevant Annex A, declares whether each control is applied or excluded, and justifies that decision with a reference to the risk register.
+        The Statement of Applicability (SoA) is a mandatory document in ISO 27001 (Clause 6.1.3), ISO 27701, and ISO 42001. It lists every control from the relevant Annex A, says whether you apply or exclude each one, and gives the reason.
       </p>
       <p class="muted" style="max-width:820px;">
         It is not a policy. It is not a risk register. It is the bridge between them — the document that shows an auditor, a procurement team, or a board member that your security, privacy, or AI governance programme is deliberately designed around real risks, not just implemented to satisfy a checklist.
       </p>
 
+      <h3>The four things ISO 27001 says it must contain</h3>
+      <ol class="muted" style="max-width:820px;padding-left:1.25rem;line-height:1.8;">
+        <li>The controls you have decided are necessary</li>
+        <li>Why you included each one (a risk, a law, a contract or a business need)</li>
+        <li>Whether each one is implemented yet</li>
+        <li>Why you left out any Annex A control</li>
+      </ol>
+
+      <h3 style="margin-top:2rem;">How to write one, step by step</h3>
+      <ol class="muted" style="max-width:820px;padding-left:1.25rem;line-height:1.8;">
+        <li><strong>Set the scope first.</strong> The SoA only covers what is inside your ISMS scope.</li>
+        <li><strong>Finish the risk assessment.</strong> Decide how you will treat each risk, and which controls that needs.</li>
+        <li><strong>Compare your controls with Annex A.</strong> Go through all 93, so nothing necessary is missed. This is the reason Annex A exists.</li>
+        <li><strong>Write one plain reason per row.</strong> One sentence is enough for an inclusion or an exclusion.</li>
+        <li><strong>Record the honest status.</strong> Mark a control implemented only if you could show an auditor the proof today.</li>
+        <li><strong>Add an owner and an evidence link.</strong> Not required by the standard, but it saves time at the audit.</li>
+        <li><strong>Approve it and give it a version number.</strong> The certificate refers to a version of your SoA.</li>
+      </ol>
+      <p class="muted" style="max-width:820px;">
+        Want it done with you? Building the SoA is part of our <a href={`${base}services/iso27001/`}>ISO 27001 certification consulting</a>. For budgets, see <a href={`${base}resources/iso27001-cost-australia/`}>what ISO 27001 costs in Australia</a>.
+      </p>
+
       <div style="background:rgba(190, 74, 30,0.06);border-left:4px solid #BE4A1E;border-radius:0 8px 8px 0;padding:18px 22px;margin:28px 0;max-width:820px;">
         <strong style="display:block;font-size:0.75rem;text-transform:uppercase;letter-spacing:1px;color:var(--accent-ink);margin-bottom:8px;">Why auditors start here</strong>
-        When a certification auditor sits down with your management system, the SoA is typically the second document they open — after your scope statement. It gives them an immediate map of your entire control environment: what you've implemented, what you've excluded, and why. A well-structured SoA can compress an audit's discovery phase from days to hours.
+        When a certification auditor sits down with your management system, the SoA is one of the first documents they open, along with your scope statement. It gives them a map of your controls: what you've implemented, what you've excluded, and why. They use it to choose what to test.
       </div>
 
       <div class="grid-3" style="margin-top:2.5rem;">
         <div class="card feature">
           <h3>Links risk to controls</h3>
-          <p class="muted small">Every included control traces back to a risk in your register. Every excluded control has a justified rationale. Auditors can verify your programme is intentional, not arbitrary.</p>
+          <p class="muted small">Every included control traces back to a risk, a law, a contract or a business need. Every excluded control has a justified rationale. Auditors can verify your programme is intentional, not arbitrary.</p>
         </div>
         <div class="card feature">
           <h3>Documents implementation</h3>
@@ -109,7 +149,7 @@ const pageDesc =
         </div>
         <div class="card feature">
           <h3>Enables ongoing assurance</h3>
-          <p class="muted small">A live SoA with review cadences and evidence locations turns annual certification audits into routine sampling exercises rather than months of preparation.</p>
+          <p class="muted small">A live SoA with review cadences and evidence locations makes each yearly audit far less work to prepare for.</p>
         </div>
       </div>
     </div>
@@ -166,7 +206,7 @@ const pageDesc =
           <div style="width:36px;height:36px;background:#BE4A1E;color:var(--on-accent);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0;">1</div>
           <div>
             <strong style="color:#0B0B0C;display:block;margin-bottom:4px;">Traceability to the risk register</strong>
-            <p class="muted small" style="margin:0;">For each included control, the auditor will check that it maps to a risk or objective in your register. If your SoA says "A.8.2 — Information Classification: Implemented" but there is no corresponding risk entry, that is a finding. The link must be explicit.</p>
+            <p class="muted small" style="margin:0;">For each included control, the auditor will check why it is there. If your SoA says "A.5.12 — Classification of information: Implemented" but no risk, law or contract explains why, expect questions. Make the link explicit.</p>
           </div>
         </div>
 
@@ -174,7 +214,7 @@ const pageDesc =
           <div style="width:36px;height:36px;background:#BE4A1E;color:var(--on-accent);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0;">2</div>
           <div>
             <strong style="color:#0B0B0C;display:block;margin-bottom:4px;">Justified exclusions</strong>
-            <p class="muted small" style="margin:0;">Excluding a control is not just permitted under ISO 27001 — it is expected for controls that genuinely do not apply to your context. What is not acceptable is "N/A" without explanation. Every excluded control needs a rationale: "Not applicable — organisation does not manufacture physical products" or "Compensating control in place: third-party penetration testing programme."</p>
+            <p class="muted small" style="margin:0;">Excluding a control is not just permitted under ISO 27001 — it is expected for controls that genuinely do not apply to your context. What is not acceptable is "N/A" without explanation. Every excluded control needs a rationale: "Not applicable: we do not outsource any software development."</p>
           </div>
         </div>
 
@@ -203,7 +243,7 @@ const pageDesc =
     <div class="container">
       <h2 class="center">Sample SoA table — ISO 27001, ISO 27701 &amp; ISO 42001 integrated</h2>
       <p class="muted center" style="max-width:880px;margin:1.5rem auto;">
-        This is the format auditors prefer — every control traceable, with status, owner, evidence location, and review cadence visible at a glance. Note how a single table covers all three frameworks, with shared controls (such as access management) appearing once rather than three times.
+        This is a format that works well at audit: every control traceable, with status, owner, evidence location, and review cadence visible at a glance. Note how a single table covers all three frameworks, with shared controls (such as access management) appearing once rather than three times.
       </p>
 
       <div class="soa-table-wrapper" style="overflow-x:auto;margin-top:2rem;">
@@ -242,8 +282,8 @@ const pageDesc =
               <td style="padding:12px 14px;color:var(--text-subtle);white-space:nowrap;">Quarterly</td>
             </tr>
             <tr style="border-bottom:1px solid #DDD8CF;">
-              <td style="padding:12px 14px;font-weight:600;color:#0B0B0C;white-space:nowrap;">A.8.2</td>
-              <td style="padding:12px 14px;">Classification of Information</td>
+              <td style="padding:12px 14px;font-weight:600;color:#0B0B0C;white-space:nowrap;">A.5.12</td>
+              <td style="padding:12px 14px;">Classification of information</td>
               <td style="padding:12px 14px;"><span style="background:rgba(190, 74, 30,0.1);color:var(--accent-ink);padding:2px 8px;border-radius:12px;font-size:0.75rem;font-weight:700;white-space:nowrap;">ISO 27001</span></td>
               <td style="padding:12px 14px;color:#6B6860;font-size:0.8rem;">Data leakage from unclassified sensitive content</td>
               <td style="padding:12px 14px;"><span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:12px;font-size:0.75rem;font-weight:700;">Implemented</span></td>
@@ -252,28 +292,28 @@ const pageDesc =
               <td style="padding:12px 14px;color:var(--text-subtle);white-space:nowrap;">Quarterly</td>
             </tr>
             <tr style="background:#faf5ff;border-bottom:1px solid #DDD8CF;">
-              <td style="padding:12px 14px;font-weight:600;color:#0B0B0C;white-space:nowrap;">7.2.1 (27701)</td>
-              <td style="padding:12px 14px;">Data Subject Rights Handling</td>
+              <td style="padding:12px 14px;font-weight:600;color:#0B0B0C;white-space:nowrap;">Controller (27701)</td>
+              <td style="padding:12px 14px;">Handling requests from individuals</td>
               <td style="padding:12px 14px;"><span style="background:#f3e8ff;color:#7c3aed;padding:2px 8px;border-radius:12px;font-size:0.75rem;font-weight:700;white-space:nowrap;">ISO 27701</span></td>
-              <td style="padding:12px 14px;color:#6B6860;font-size:0.8rem;">Privacy Act non-compliance — DSR not handled in time</td>
+              <td style="padding:12px 14px;color:#6B6860;font-size:0.8rem;">Privacy Act breach: access request not answered in time</td>
               <td style="padding:12px 14px;"><span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:12px;font-size:0.75rem;font-weight:700;">Implemented</span></td>
               <td style="padding:12px 14px;color:var(--text-subtle);">Privacy Officer</td>
               <td style="padding:12px 14px;color:#6B6860;font-size:0.8rem;font-family:monospace;">/Evidence/27701/DSR-Requests-Log.xlsx</td>
               <td style="padding:12px 14px;color:var(--text-subtle);white-space:nowrap;">Monthly</td>
             </tr>
             <tr style="background:#f0fdf4;border-bottom:1px solid #DDD8CF;">
-              <td style="padding:12px 14px;font-weight:600;color:#0B0B0C;white-space:nowrap;">6.1 (42001)</td>
-              <td style="padding:12px 14px;">AI Risk Assessment</td>
+              <td style="padding:12px 14px;font-weight:600;color:#0B0B0C;white-space:nowrap;">A.5.2 (42001)</td>
+              <td style="padding:12px 14px;">AI system impact assessment process</td>
               <td style="padding:12px 14px;"><span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:12px;font-size:0.75rem;font-weight:700;white-space:nowrap;">ISO 42001</span></td>
               <td style="padding:12px 14px;color:#6B6860;font-size:0.8rem;">Bias, drift, misuse in AI-assisted decision making</td>
               <td style="padding:12px 14px;"><span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:12px;font-size:0.75rem;font-weight:700;">Implemented</span></td>
               <td style="padding:12px 14px;color:var(--text-subtle);">AI Governance Lead</td>
-              <td style="padding:12px 14px;color:#6B6860;font-size:0.8rem;font-family:monospace;">/Evidence/42001/AI-Risk-Register.xlsx</td>
+              <td style="padding:12px 14px;color:#6B6860;font-size:0.8rem;font-family:monospace;">/Evidence/42001/AI-Impact-Assessments.xlsx</td>
               <td style="padding:12px 14px;color:var(--text-subtle);white-space:nowrap;">Quarterly</td>
             </tr>
             <tr style="background:#faf5ff;border-bottom:1px solid #DDD8CF;">
-              <td style="padding:12px 14px;font-weight:600;color:#0B0B0C;white-space:nowrap;">7.3.5 (27701)</td>
-              <td style="padding:12px 14px;">Privacy by Design</td>
+              <td style="padding:12px 14px;font-weight:600;color:#0B0B0C;white-space:nowrap;">Controller (27701)</td>
+              <td style="padding:12px 14px;">Privacy by design and by default</td>
               <td style="padding:12px 14px;"><span style="background:#f3e8ff;color:#7c3aed;padding:2px 8px;border-radius:12px;font-size:0.75rem;font-weight:700;white-space:nowrap;">ISO 27701</span></td>
               <td style="padding:12px 14px;color:#6B6860;font-size:0.8rem;">Privacy risk introduced at product design stage</td>
               <td style="padding:12px 14px;"><span style="background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:12px;font-size:0.75rem;font-weight:700;">In Progress</span></td>
@@ -285,10 +325,10 @@ const pageDesc =
               <td style="padding:12px 14px;font-weight:600;color:#0B0B0C;white-space:nowrap;">A.8.28</td>
               <td style="padding:12px 14px;">Secure Coding</td>
               <td style="padding:12px 14px;"><span style="background:rgba(190, 74, 30,0.1);color:var(--accent-ink);padding:2px 8px;border-radius:12px;font-size:0.75rem;font-weight:700;white-space:nowrap;">ISO 27001</span></td>
-              <td style="padding:12px 14px;color:#6B6860;font-size:0.8rem;">No in-house development — SaaS platform only</td>
+              <td style="padding:12px 14px;color:#6B6860;font-size:0.8rem;">We write no software; we only use SaaS products</td>
               <td style="padding:12px 14px;"><span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:12px;font-size:0.75rem;font-weight:700;">Excluded</span></td>
               <td style="padding:12px 14px;color:var(--text-subtle);">N/A</td>
-              <td style="padding:12px 14px;color:#6B6860;font-size:0.8rem;">Compensating: annual 3rd-party pen test</td>
+              <td style="padding:12px 14px;color:#6B6860;font-size:0.8rem;">Scope statement: no code written in-house</td>
               <td style="padding:12px 14px;color:var(--text-subtle);white-space:nowrap;">N/A</td>
             </tr>
           </tbody>
@@ -297,7 +337,7 @@ const pageDesc =
 
       <div style="background:rgba(190, 74, 30,0.06);border-left:4px solid #BE4A1E;border-radius:0 8px 8px 0;padding:16px 20px;margin-top:20px;">
         <strong style="display:block;font-size:0.75rem;text-transform:uppercase;letter-spacing:1px;color:var(--accent-ink);margin-bottom:6px;">Reading this table</strong>
-        <p style="margin:0;color:var(--text-subtle);font-size:0.9rem;">Four status values: <strong>Not Started</strong> (the default for every applicable control until work begins — an auditor expects to see some of these on any live SoA, not zero), <strong>Implemented</strong> (control operating with current evidence), <strong>In Progress</strong> (control being built — auditors accept this if it is tracked), <strong>Excluded</strong> (not applicable or compensating control in place — always requires a rationale). The colour coding by framework (blue for 27001, purple for 27701, green for 42001) makes cross-framework audits significantly faster.</p>
+        <p style="margin:0;color:var(--text-subtle);font-size:0.9rem;">Four status values: <strong>Not Started</strong> (needed, but no work done yet), <strong>In Progress</strong> (being built, with an owner and a date), <strong>Implemented</strong> (operating, with current evidence) and <strong>Excluded</strong> (does not apply, always with a reason). Be honest about the first two. Necessary controls that are still not in place at your Stage 2 audit are likely to be raised as findings, so talk to your certification body early if some will be late. The ISO 27701 rows use a description instead of a number, because the 2025 edition renumbered its controls.</p>
       </div>
     </div>
   </section>
@@ -307,7 +347,7 @@ const pageDesc =
     <div class="container">
       <h2 class="center">The integrated SoA — one document, three certifications</h2>
       <p class="muted center" style="max-width:820px;margin:1.5rem auto;">
-        This is one of the most significant efficiency gains available to Australian organisations pursuing multiple certifications. Instead of maintaining three separate SoA documents with overlapping controls, a single integrated SoA maps each control to every standard it satisfies — dramatically reducing maintenance overhead and audit preparation time.
+        If you are going for more than one certification, this saves real work. Instead of maintaining three separate SoA documents with overlapping controls, a single integrated SoA maps each control to every standard it satisfies, so there is less to maintain and less to prepare.
       </p>
 
       <div style="background:#BE4A1E;color:var(--on-accent);border-radius:12px;padding:32px 36px;margin:28px 0;max-width:900px;margin-left:auto;margin-right:auto;">
@@ -315,14 +355,14 @@ const pageDesc =
         <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:24px;align-items:center;text-align:center;">
           <div>
             <div style="font-size:0.8rem;opacity:0.75;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;">Three separate SoAs</div>
-            <div style="font-size:2.5rem;font-weight:800;line-height:1;">181</div>
-            <div style="font-size:0.8rem;opacity:0.75;margin-top:6px;">controls to maintain across ISO 27001 (93) + ISO 27701 (50) + ISO 42001 (38)</div>
+            <div style="font-size:2.5rem;font-weight:800;line-height:1;">209</div>
+            <div style="font-size:0.8rem;opacity:0.75;margin-top:6px;">controls to maintain across ISO 27001 (93) + ISO 27701:2025 (78) + ISO 42001 (38)</div>
           </div>
           <div style="font-size:2rem;opacity:0.5;">→</div>
           <div>
             <div style="font-size:0.8rem;opacity:0.75;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;">One integrated SoA</div>
-            <div style="font-size:2.5rem;font-weight:800;line-height:1;">~80</div>
-            <div style="font-size:0.8rem;opacity:0.75;margin-top:6px;">unique controls after shared controls are mapped once — access management, logging, incident response, risk assessment all appear across multiple frameworks</div>
+            <div style="font-size:2.5rem;font-weight:800;line-height:1;">180</div>
+            <div style="font-size:0.8rem;opacity:0.75;margin-top:6px;">rows at most, once ISO 27701's 29 shared security controls are matched to ISO 27001. If you are not a processor, or not a controller, it is fewer again</div>
           </div>
         </div>
       </div>
@@ -356,7 +396,7 @@ const pageDesc =
 
       <div style="background:#f0fdf4;border-left:4px solid #16a34a;border-radius:0 8px 8px 0;padding:16px 20px;margin-top:24px;max-width:820px;">
         <strong style="display:block;font-size:0.75rem;text-transform:uppercase;letter-spacing:1px;color:#15803d;margin-bottom:8px;">The practical benefit for certification</strong>
-        When an auditor reviews your integrated SoA, they can see that Access Control (ISO 27001 A.5.15) also satisfies privacy access rights requirements under ISO 27701 and AI system access governance under ISO 42001 — in a single row. Evidence is presented once, ownership is assigned once, and review cadence is maintained once. A separate audit for each certification takes a fraction of the time it would for three independent management systems.
+        When an auditor reviews your integrated SoA, they can see that Access Control (ISO 27001 A.5.15) also supports the access requirements for personal information under ISO 27701 and for AI systems under ISO 42001 — in a single row. The evidence, the owner and the review date are each kept once. Ask your certification body whether it can audit the standards together.
       </div>
     </div>
   </section>
@@ -385,8 +425,8 @@ const pageDesc =
           <p class="muted small">Each control's evidence pointer in the SoA links to a folder in SharePoint containing the timestamped artefacts for that control. Scheduled exports from Defender, Entra, and Intune feed directly into the relevant folders.</p>
           <ul class="muted small" style="padding-left:1.2rem;margin-top:0.75rem;line-height:1.8;">
             <li><code>/Evidence/ISO27001/A.5.15/</code> — Conditional Access export</li>
-            <li><code>/Evidence/ISO27701/7.2.1/</code> — DSR log and DPIA</li>
-            <li><code>/Evidence/ISO42001/6.1/</code> — AI risk register</li>
+            <li><code>/Evidence/ISO27701/Individual-requests/</code> — request log and DPIAs</li>
+            <li><code>/Evidence/ISO42001/A.5.2/</code> — AI impact assessments</li>
             <li>Automated exports from Defender, Entra ID, and Intune</li>
           </ul>
         </div>
@@ -411,16 +451,16 @@ const pageDesc =
         <div class="card" style="padding:1.25rem 1.5rem;">
           <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:0.5rem;">
             <strong style="color:#0B0B0C;">A.7 — Physical security controls</strong>
-            <span style="font-size:0.7rem;background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:8px;font-weight:700;">Excluded</span>
+            <span style="font-size:0.7rem;background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:8px;font-weight:700;">Exclude in part</span>
           </div>
-          <p class="muted small" style="margin:0;">Valid for fully cloud-hosted SaaS with no on-premises infrastructure. Justification: <em>"No physical premises within ISMS scope — all infrastructure hosted in Microsoft Azure data centres under Microsoft's physical security controls (evidenced by Azure compliance reports)."</em></p>
+          <p class="muted small" style="margin:0;">Rarely valid for the whole group. A business with no office can often exclude controls such as physical perimeters (A.7.1) and entry controls (A.7.2). It still needs the ones that cover laptops away from the office (A.7.9), storage media (A.7.10) and secure disposal (A.7.14). Example: <em>"A.7.2 excluded: no premises within the ISMS scope. Hosting is in Microsoft Azure, whose physical security we check through its audit reports under A.5.23."</em></p>
         </div>
         <div class="card" style="padding:1.25rem 1.5rem;">
           <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:0.5rem;">
             <strong style="color:#0B0B0C;">A.8.28 — Secure coding</strong>
             <span style="font-size:0.7rem;background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:8px;font-weight:700;">Excluded</span>
           </div>
-          <p class="muted small" style="margin:0;">Valid for organisations that do not develop software in-house. Justification: <em>"No in-house software development within ISMS scope. Compensating control: annual third-party penetration testing programme covering all externally facing systems."</em></p>
+          <p class="muted small" style="margin:0;">Valid for organisations that do not develop software in-house. Justification: <em>"No software, scripts or low-code apps are developed within the ISMS scope."</em></p>
         </div>
         <div class="card" style="padding:1.25rem 1.5rem;">
           <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:0.5rem;">
@@ -446,30 +486,12 @@ const pageDesc =
       <h2 class="center">SoA frequently asked questions</h2>
 
       <div class="grid-3" style="margin-top:2.5rem;">
-        <div class="card">
-          <h3>Is the SoA mandatory?</h3>
-          <p class="muted">Yes — it is a core requirement of ISO 27001 Clause 6.1.3. Without a current, approved SoA, you cannot achieve or maintain certification. It is also required (in adapted form) under ISO 27701 and ISO 42001.</p>
-        </div>
-        <div class="card">
-          <h3>Who approves the SoA?</h3>
-          <p class="muted">The SoA must be approved by management — typically the CISO, CTO, or equivalent senior role. The approval (with date and version) is one of the first things a certification auditor will check. Electronic sign-off in SharePoint with version history is fully acceptable.</p>
-        </div>
-        <div class="card">
-          <h3>How often does it need to be reviewed?</h3>
-          <p class="muted">At minimum annually, or whenever scope changes, significant new risks are identified, or a material change occurs to the control environment. In practice, a living SoA in SharePoint with control-level review cadences means it is always current rather than reviewed all at once.</p>
-        </div>
-        <div class="card">
-          <h3>Can we exclude controls without a finding?</h3>
-          <p class="muted">Yes — exclusion is not just permitted, it is expected for controls that genuinely do not apply to your context. What will generate a finding is an exclusion without documented justification, or an exclusion that contradicts your risk register (e.g. excluding access control while your risk register lists unauthorised access as a significant risk).</p>
-        </div>
-        <div class="card">
-          <h3>Does one SoA work for all three frameworks?</h3>
-          <p class="muted">Yes — and it is strongly recommended. An integrated SoA mapping ISO 27001, ISO 27701, and ISO 42001 controls reduces maintenance from ~181 individual control entries to approximately 80 unique controls, with shared controls (access, logging, incident management) mapped once and evidenced once.</p>
-        </div>
-        <div class="card">
-          <h3>Does the SoA need to be a specific format?</h3>
-          <p class="muted">No — the ISO 27001 standard specifies what information the SoA must contain (selected/excluded controls, inclusion justification, implementation status) but not the format. A well-structured SharePoint List is more auditor-friendly than a Word document, and significantly easier to maintain.</p>
-        </div>
+        {faqs.map((f) => (
+          <div class="card">
+            <h3>{f.q}</h3>
+            <p class="muted">{f.a}</p>
+          </div>
+        ))}
       </div>
     </div>
   </section>

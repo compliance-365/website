@@ -1,0 +1,234 @@
+---
+import Base from '../../layouts/BaseLayout.astro';
+import ReadinessScoreBox from '../../components/ReadinessScoreBox.astro';
+import CheckpointCallout from '../../components/CheckpointCallout.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import DigestSignup from '../../components/DigestSignup.astro';
+
+const base = import.meta.env.BASE_URL || '/';
+const ctaUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled';
+
+const pageTitle = 'ISO 42001 Audit in Australia: Stages, Evidence, Certifiers';
+const pageDesc = 'How an ISO 42001 audit works in Australia: internal audit, Stage 1 and Stage 2, the evidence auditors ask for, and who is accredited to certify you.';
+
+// Accreditations each body has announced and we could check, December 2026.
+const bodies = [
+  { name: 'Intertek SAI Global', by: 'JAS-ANZ, 2025', src: 'Intertek', url: 'https://www.intertek.com/news/2025/intertek-achieves-global-jas-anz-accreditation-for-isoiec-420012023-artificial-intelligence-management-system/' },
+  { name: 'A Good Certification Group', by: 'JAS-ANZ, reported September 2026', src: 'IT Brief', url: 'https://itbrief.com.au/story/a-good-certification-group-wins-ai-standard-accreditation' },
+  { name: 'BSI', by: 'UKAS, RvA and, from March 2026, ANAB', src: 'BSI', url: 'https://www.bsigroup.com/en-AU/insights-and-media/media-centre/press-releases/2026/march/bsi-secures-anab-accreditation-to-certify-isoiec-42001/' },
+];
+
+const evidence = [
+  ['4. Context', 'Which AI systems are covered? Do you develop, provide or use them?', 'A short scope statement, an AI system inventory, a list of interested parties'],
+  ['5. Leadership', 'Who is accountable for AI here?', 'An approved AI policy, named roles'],
+  ['6. Planning', 'How did you decide which AI risks matter?', 'AI risk assessment, treatment plan, Statement of Applicability, measurable objectives'],
+  ['7. Support', 'Do people know the rules for using AI?', 'Training records, controlled documents'],
+  ['8. Operation', 'Show me the impact assessment for this system. What changed as a result?', 'AI system impact assessments, change records, supplier checks'],
+  ['9. Performance', 'How do you know the system still works as intended?', 'Monitoring results, internal audit report, management review minutes'],
+  ['10. Improvement', 'What went wrong, and what did you do?', 'Corrective actions, AI incident records'],
+  ['Annex A', 'Why is this control in, and that one out?', 'A reason for each of the 38 controls, with evidence for those you apply'],
+];
+
+const faqs = [
+  {
+    q: 'What is an ISO 42001 audit?',
+    a: 'It is a check of your AI management system against ISO/IEC 42001. There are two kinds. An internal audit is your own check, required by clause 9.2. A certification audit is done by an independent certification body in two stages, and leads to the certificate.',
+  },
+  {
+    q: 'Who can certify us to ISO 42001 in Australia?',
+    a: 'An accredited certification body. JAS-ANZ is the accreditor for Australia and New Zealand. Intertek SAI Global and A Good Certification Group have announced JAS-ANZ accreditation for ISO 42001, and BSI is accredited by UKAS, RvA and ANAB. Consultants, including us, cannot issue the certificate.',
+  },
+  {
+    q: 'What is the difference between Stage 1 and Stage 2?',
+    a: 'Stage 1 checks that the system is designed and you are ready: scope, policy, AI inventory, risk and impact assessments, Statement of Applicability, internal audit and management review. Stage 2 checks that it works in practice, through interviews and records.',
+  },
+  {
+    q: 'Do we need an internal audit before ISO 42001 certification?',
+    a: 'Yes. Clause 9.2 requires internal audits at planned intervals, and clause 9.3 requires a management review. The certification body will expect to see at least one of each. The internal auditor must be impartial, so they can’t audit their own work.',
+  },
+  {
+    q: 'What happens if the auditor finds a problem?',
+    a: 'A minor nonconformity usually needs a plan to correct it. A major nonconformity has to be fixed and checked before the certificate is issued. Findings are normal and don’t mean you have failed. Record the cause, fix it, and keep the evidence.',
+  },
+  {
+    q: 'How long does it take to get ready for an ISO 42001 audit?',
+    a: 'Our projects usually take 8–12 weeks, or 6–8 weeks with one AI use case. After that you wait for the certification body’s audit dates, so ask about dates early.',
+  },
+  {
+    q: 'Does an ISO 42001 certificate prove we comply with the EU AI Act?',
+    a: 'No. It covers some of the same ground, such as risk, oversight and records, but it does not prove you comply with the Act.',
+  },
+];
+
+const schema = [
+  {
+    '@type': 'Article',
+    headline: pageTitle,
+    description: pageDesc,
+    datePublished: '2026-12-27',
+    dateModified: '2026-12-27',
+    author: { '@type': 'Organization', name: 'Compliance365', url: 'https://www.compliance365.com.au' },
+    publisher: { '@type': 'Organization', name: 'Compliance365', url: 'https://www.compliance365.com.au' },
+    about: [
+      { '@type': 'Thing', name: 'ISO/IEC 42001' },
+      { '@type': 'Thing', name: 'ISO 42001 audit' },
+    ],
+    isPartOf: { '@id': 'https://www.compliance365.com.au#website' },
+  },
+  {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.compliance365.com.au/' },
+      { '@type': 'ListItem', position: 2, name: 'Resources', item: 'https://www.compliance365.com.au/resources/' },
+      { '@type': 'ListItem', position: 3, name: 'ISO 42001 audit in Australia', item: 'https://www.compliance365.com.au/resources/iso42001-audit-australia/' },
+    ],
+  },
+  {
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  },
+];
+---
+
+<Base title={pageTitle} description={pageDesc} schema={schema}>
+  <Header />
+  <main id="main-content" tabindex="-1">
+
+  <section class="container section">
+    <p class="eyebrow">ISO 42001 · Audit guide · December 2026</p>
+    <h1>How an ISO 42001 audit works in Australia</h1>
+    <div class="prose">
+      <p><strong>Short answer:</strong> you audit yourself first, then an accredited certification body audits you in two stages. Stage 1 checks the system is ready. Stage 2 checks it works. Pass both and you get a certificate that lasts three years, with a shorter audit in each year between.</p>
+      <p class="muted">This guide covers who can do each audit, what they ask for, and where to look for problems first.</p>
+    </div>
+    <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+      <a class="btn btn-primary" href={`${base}checklist/iso42001/`}>Check your readiness free</a>
+      <a class="btn btn-ghost" href={`${base}services/internal-audit/`}>Get an internal audit</a>
+    </div>
+  </section>
+
+  <section class="container section-tight" id="stages">
+    <h2>The audits you will go through</h2>
+    <ol class="prose">
+      <li><strong>Internal audit.</strong> Your own check against the standard and your own rules. Clause 9.2 requires it. It can be done by someone in the business or an outside auditor, as long as they don't audit their own work.</li>
+      <li><strong>Stage 1.</strong> The certification body reads your documents, confirms the scope and decides if you are ready. You leave with a list of anything to fix before Stage 2.</li>
+      <li><strong>Stage 2.</strong> The auditor interviews people, samples records and follows AI systems from the inventory through to the evidence. This decides the certificate.</li>
+      <li><strong>Surveillance and recertification.</strong> A shorter audit in each of the next two years, then a full one before the certificate ends.</li>
+    </ol>
+  </section>
+
+  <section class="container section" id="who-can-certify">
+    <h2>Who can certify you in Australia</h2>
+    <p class="prose">Choose a body that is accredited for ISO 42001, not only for ISO 27001. JAS-ANZ is the accreditor for Australia and New Zealand. In September 2026 IT Brief reported that only four certification bodies held its ISO 42001 accreditation, so ask early about dates.</p>
+    <div class="tbl" tabindex="0" role="region" aria-label="Certification bodies for ISO 42001 in Australia">
+      <table>
+        <thead><tr><th scope="col">Body</th><th scope="col">Accredited for ISO 42001 by</th><th scope="col">Source</th></tr></thead>
+        <tbody>
+          {bodies.map((b) => (<tr><th scope="row">{b.name}</th><td>{b.by}</td><td><a href={b.url} rel="noopener" target="_blank">{b.src}</a></td></tr>))}
+        </tbody>
+      </table>
+    </div>
+    <p class="muted src">This is what we could check from public announcements in December 2026. It is not a full list or a recommendation. Ask any body for its current accreditation schedule before you sign.</p>
+    <div class="prose">
+      <h3>Four questions to ask before you choose</h3>
+      <ul>
+        <li>Who accredits you for ISO/IEC 42001, and can I see the schedule?</li>
+        <li>How did you work out the audit days under <a href="https://www.iso.org/standard/42006" rel="noopener" target="_blank">ISO/IEC 42006</a>?</li>
+        <li>What AI experience does the lead auditor have?</li>
+        <li>Can you audit ISO 27001 at the same visit, and what does that save?</li>
+      </ul>
+      <p>The body that certifies you can't also be your consultant. We get you ready and the certification body decides. Our guide to <a href={`${base}blog/choose-iso-27001-certification-body-australia/`}>choosing a certification body</a> covers the rest.</p>
+    </div>
+  </section>
+
+  <section class="container section-tight" id="evidence">
+    <h2>What the auditor will ask for</h2>
+    <p class="prose">Use this as your ISO 42001 audit checklist. If you can open the items on the right in front of the auditor, you are close.</p>
+    <div class="tbl" tabindex="0" role="region" aria-label="What an ISO 42001 auditor asks for, by clause">
+      <table>
+        <thead><tr><th scope="col">Clause</th><th scope="col">What the auditor asks</th><th scope="col">What to have ready</th></tr></thead>
+        <tbody>
+          {evidence.map(([c, ask, have]) => (<tr><th scope="row">{c}</th><td>{ask}</td><td>{have}</td></tr>))}
+        </tbody>
+      </table>
+    </div>
+    <p class="muted src">Our guides show what good looks like for <a href={`${base}resources/what-a-good-ai-inventory-looks-like/`}>the AI inventory</a>, <a href={`${base}resources/iso42001-policy-pack/`}>the policies</a> and <a href={`${base}resources/iso42001-reports/`}>the reports</a>.</p>
+  </section>
+
+  <section class="container section" id="problems">
+    <h2>Where to look first for problems</h2>
+    <ul class="prose">
+      <li><strong>AI nobody listed.</strong> A supplier switched on an AI feature, or a team signed up to a tool. If the auditor finds it before you do, the inventory is not under control.</li>
+      <li><strong>Impact assessments that stop at the business.</strong> The standard asks about the effect on individuals, groups and society, not only the risk to you.</li>
+      <li><strong>Policies that describe a different company.</strong> If the policy promises a monthly review, the auditor will ask for each month. Write what you really do.</li>
+      <li><strong>An internal audit by the person who built the system.</strong> It is not impartial, so it won't stand up.</li>
+      <li><strong>A Statement of Applicability with no reasons.</strong> Every control you leave out needs one. See <a href={`${base}resources/inside-statement-of-applicability/`}>how to write a Statement of Applicability</a>.</li>
+    </ul>
+  </section>
+
+  <section class="container section-tight" id="internal">
+    <h2>How to run the internal audit</h2>
+    <ol class="prose">
+      <li>Write a short audit programme: what you will check, when, and who will do it.</li>
+      <li>Pick two or three AI systems, including the one with the most effect on people.</li>
+      <li>Follow each one from the inventory to its risk assessment, impact assessment, controls and monitoring.</li>
+      <li>Check clauses 4 to 10, then the Annex A controls you say you apply.</li>
+      <li>Record each finding with the evidence you saw. Give it an owner and a date.</li>
+      <li>Take the results to your management review, and close what you can before Stage 1.</li>
+    </ol>
+    <p class="prose">If we helped you build the system, someone who wasn't part of that work should audit it, and we will tell you so. If we didn't, <a href={`${base}services/internal-audit/`}>we can do the internal audit for you</a>.</p>
+  </section>
+
+  <ReadinessScoreBox checklist="iso42001" />
+
+  <section class="container section" id="faq">
+    <h2>Common questions</h2>
+    <div class="prose" style="margin-top:1.5rem;">
+      {faqs.map((f) => (
+        <details class="acc-item">
+          <summary>{f.q}</summary>
+          <p class="acc-body">{f.a}</p>
+        </details>
+      ))}
+    </div>
+  </section>
+
+  <section class="container section-tight">
+    <h2>Read next</h2>
+    <div class="grid-3" style="margin-top:1rem;">
+      <a class="card spot next" href={`${base}services/internal-audit/`}><strong>Internal audit service</strong><span class="muted small">Independent audits for ISO 42001, 27001 and 27701</span></a>
+      <a class="card spot next" href={`${base}resources/iso42001-cost-australia/`}><strong>What ISO 42001 costs</strong><span class="muted small">Our prices by size, and the audit fee</span></a>
+      <a class="card spot next" href={`${base}services/iso42001/`}><strong>ISO 42001 consulting</strong><span class="muted small">We get you ready for the certification body</span></a>
+    </div>
+  </section>
+
+  <section class="container section-tight" style="padding-bottom:50px;">
+    <div class="card spot" style="display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+      <div>
+        <h3 style="margin:0 0 6px">Not sure you are ready for the auditor?</h3>
+        <p class="muted" style="margin:0">We can check your AI management system before the certification body does, or help you build it.</p>
+      </div>
+      <a class="btn btn-primary" href={ctaUrl} target="_blank" rel="noopener noreferrer">Book a free 30-min call</a>
+    </div>
+  </section>
+
+  <section class="container" style="padding-bottom:0;">
+    <DigestSignup source="resource-iso42001-audit-australia" />
+  </section>
+
+  <CheckpointCallout slug="iso-42001-software" topic="your whole ISO 42001 programme" />
+  </main>
+
+  <Footer />
+</Base>
+
+<style>
+  .prose { max-width: 820px; line-height: 1.7; }
+  .prose li { margin-bottom: .5rem; }
+  .src { max-width: 820px; font-size: .85rem; margin-top: 1rem; }
+  .next { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: inherit; }
+  .tbl { overflow-x: auto; margin-top: 1.25rem; }
+  .tbl table { width: 100%; min-width: 560px; border-collapse: collapse; }
+  .tbl th, .tbl td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid rgba(138, 129, 114, .35); line-height: 1.55; }
+</style>

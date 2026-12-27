@@ -1,0 +1,75 @@
+// The ISO 42001 cost and audit guides, and the free resources every service
+// page links to (Matt, 27 Dec 2026).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+
+const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const exists = (p) => existsSync(new URL('../' + p, import.meta.url));
+const COST = 'src/pages/resources/iso42001-cost-australia.astro';
+const AUDIT = 'src/pages/resources/iso42001-audit-australia.astro';
+
+for (const [file, words] of [[COST, /ISO 42001 Certification Cost in Australia/], [AUDIT, /ISO 42001 Audit in Australia/]]) {
+  test(`${file}: title and description fit, and other pages link to it`, () => {
+    const src = read(file);
+    const title = src.match(/const pageTitle = '([^']+)'/)[1];
+    const desc = src.match(/const pageDesc = '([^']+)'/)[1];
+    assert.match(title, words);
+    assert.ok(title.length <= 65, `title is ${title.length}`);
+    assert.ok(desc.length <= 160, `description is ${desc.length}`);
+    assert.match(src, /FAQPage/);
+    const slug = file.match(/([^/]+)\.astro$/)[1];
+    for (const p of ['src/pages/services/iso42001.astro', 'src/pages/resources/index.astro', 'src/components/RelatedResources.astro', 'src/components/FreeResources.astro', 'public/llms.txt', 'src/content/blog/ai-governance-iso42001-playbook.md']) {
+      assert.ok(read(p).includes(slug), `${p} links ${slug}`);
+    }
+  });
+}
+
+test('the cost guide takes our prices from the estimator and names whose audit estimate it quotes', () => {
+  const src = read(COST);
+  assert.match(src, /from '\.\.\/\.\.\/data\/cost-estimator\.js'/);
+  assert.match(src, /bands\.s\)/);
+  assert.match(src, /These are its figures, not ours/);
+  assert.match(src, /certbetter\.com/);
+  // Matt, 27 Dec 2026: say 30–40% lower for ISO 27001 holders, but no dollar figures.
+  assert.match(src, /typically 30–40% lower/);
+  assert.doesNotMatch(src, /factor|r\.plus/);
+});
+
+test('the audit guide says consultants cannot certify and sources each accreditation', () => {
+  const src = read(AUDIT);
+  assert.match(src, /Consultants, including us, cannot issue the certificate/);
+  assert.match(src, /does not prove you comply with the Act/);
+  const bodies = src.match(/const bodies = \[([\s\S]*?)\n\];/)[1].split('\n').filter((l) => l.includes('name:'));
+  assert.ok(bodies.length >= 3);
+  for (const b of bodies) assert.match(b, /url: 'https:\/\//);
+});
+
+test('every service page links its free resources, and every link exists', () => {
+  const comp = read('src/components/FreeResources.astro');
+  const pages = readdirSync(new URL('../src/pages/services/', import.meta.url)).filter((f) => f.endsWith('.astro') && f !== 'index.astro');
+  assert.ok(pages.length >= 14);
+  for (const f of pages) {
+    const fw = (read('src/pages/services/' + f).match(/<FreeResources fw="([^"]+)" \/>/) || [])[1];
+    assert.ok(fw, `${f} shows the free resources`);
+    assert.match(comp, new RegExp(`^  '?${fw}'?: \\[`, 'm'), `${fw} has a list`);
+  }
+  const urls = [...comp.matchAll(/u: '([^']+)'/g)].map((m) => m[1].split('#')[0].replace(/\/$/, ''));
+  assert.ok(urls.length > 20);
+  for (const u of urls) {
+    const ok = exists(`src/pages/${u}.astro`) || exists(`src/pages/${u}/index.astro`) || (u.startsWith('blog/') && exists(`src/content/${u}.md`));
+    assert.ok(ok, `${u} exists`);
+  }
+});
+
+test('the ISO 27001 pages answer "do we need SOC 2 too?"', () => {
+  for (const p of ['src/pages/services/iso27001.astro', 'src/pages/resources/iso27001-cost-australia.astro']) {
+    assert.match(read(p), /id="soc2-too"/, p);
+  }
+});
+
+test('the ASD Essentials timeline stacks on phones instead of pushing the page sideways', () => {
+  const src = read('src/pages/resources/asd-essentials-framework.astro');
+  assert.ok((src.match(/class="tl-row"/g) || []).length >= 4);
+  assert.match(src, /\.tl-row \{ flex-direction: column/);
+});

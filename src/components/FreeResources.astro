@@ -1,0 +1,103 @@
+---
+/*
+  FreeResources — the free, no-sign-up-to-start help for one framework,
+  placed high on its service page: the readiness checklist, the tools and
+  the guide people ask for most. RelatedResources, at the foot of the page,
+  is the full reading list; this is the short one for someone who wants to
+  help themselves first.
+  Usage:  <FreeResources fw="iso42001" />   Unknown fw renders nothing.
+*/
+import { CHECKLISTS } from '../data/checklists.js';
+const base = import.meta.env.BASE_URL || '/';
+const { fw } = Astro.props;
+
+const list = (slug, t) => {
+  const c = CHECKLISTS.find((x) => x.slug === slug);
+  return { k: 'Checklist', t, d: `${c.questions} questions, a score and a PDF of your gaps`, u: `checklist/${slug}/` };
+};
+const SCAN = { k: 'Tool', t: 'Microsoft 365 posture scan', d: 'A read-only check of your own tenant', u: 'posture-scan/' };
+const DOMAIN = { k: 'Tool', t: 'Check your domain', d: 'Can someone forge email in your name?', u: 'check-your-domain/' };
+const COST = { k: 'Tool', t: 'Cost estimator', d: 'Year one and three years, by size', u: 'cost-estimator/' };
+const OVERLAP = { k: 'Tool', t: 'Framework overlap calculator', d: 'See which controls you only do once', u: 'framework-overlap-calculator/' };
+const SOA = { k: 'Guide', t: 'How to write a Statement of Applicability', d: 'Step by step, with a sample table', u: 'resources/inside-statement-of-applicability/' };
+
+const MAP = {
+  iso27001: ['ISO 27001', [list('iso27001', 'ISO 27001 readiness checklist'),
+    { k: 'Guide', t: 'What ISO 27001 costs in Australia', d: 'Every cost, and what moves the price', u: 'resources/iso27001-cost-australia/' }, SOA,
+    { k: 'PDF', t: 'ISO 27001 on Microsoft 365', d: 'A control-by-control checklist to download', u: 'resources/iso-27001-microsoft-365-checklist/' }]],
+  iso42001: ['ISO 42001', [list('iso42001', 'ISO 42001 readiness checklist'),
+    { k: 'Guide', t: 'What ISO 42001 costs in Australia', d: 'Our prices by size, and the audit fee', u: 'resources/iso42001-cost-australia/' },
+    { k: 'Guide', t: 'How an ISO 42001 audit works', d: 'Who can certify you, and what they check', u: 'resources/iso42001-audit-australia/' },
+    { k: 'Guide', t: 'The ISO 42001 playbook', d: 'Build an AI management system step by step', u: 'blog/ai-governance-iso42001-playbook/' },
+    { k: 'Tool', t: 'EU AI Act classifier', d: 'Which tier is your AI system in?', u: 'services/iso42001/#ai-act-classifier' },
+    { k: 'Tool', t: 'Automated decisions checker', d: 'Does your privacy policy need to change?', u: 'automated-decisions-checker/' }]],
+  iso27701: ['ISO 27701', [list('iso27701', 'ISO 27701 privacy checklist'),
+    { k: 'Tool', t: 'Automated decisions checker', d: 'Does your privacy policy need to change?', u: 'automated-decisions-checker/' },
+    { k: 'Guide', t: 'What a good ROPA looks like', d: 'Records of processing, done properly', u: 'resources/what-a-good-ropa-looks-like/' },
+    { k: 'Guide', t: 'Privacy Act changes', d: 'What changed and what to do', u: 'resources/privacy-act-2024-readiness/' }]],
+  soc2: ['SOC 2', [list('soc2', 'SOC 2 readiness checklist'),
+    { k: 'Guide', t: 'ISO 27001 or SOC 2?', d: 'Which one your buyers want', u: 'blog/iso27001-vs-soc2-australia/' }, OVERLAP, COST]],
+  'essential-eight': ['Essential Eight', [list('essential-eight', 'Essential Eight checklist'), SCAN,
+    { k: 'Guide', t: 'The Essential Eight explained', d: 'All eight strategies and the maturity levels', u: 'resources/essential-eight-guide/' }, DOMAIN]],
+  'disp-ism-irap': ['DISP, ISM and IRAP', [list('disp-ism-irap', 'DISP and ISM checklist'),
+    { k: 'Guide', t: 'DISP requirements', d: 'What Defence asks suppliers for', u: 'blog/disp-certification-requirements-australia/' }, SCAN, DOMAIN]],
+  irap: ['IRAP', [list('disp-ism-irap', 'ISM and IRAP checklist'),
+    { k: 'Guide', t: 'What an IRAP assessment takes', d: 'What drives the effort', u: 'blog/irap-assessment-what-it-takes/' },
+    { k: 'Guide', t: 'ISM changes, December 2026', d: 'The latest release in plain English', u: 'blog/ism-december-2026-changes/' }, SCAN]],
+  is18: ['IS18', [list('is18', 'IS18 readiness check'),
+    { k: 'Guide', t: 'IS18 practitioner guide', d: 'The Queensland Government path', u: 'resources/is18-guide/' },
+    { k: 'Guide', t: 'IS18 and the Essential Eight', d: 'How the two fit together', u: 'resources/is18-vs-essential-eight/' },
+    { k: 'Tool', t: 'Compliance calendar', d: 'The dates to plan around', u: 'compliance-calendar/' }]],
+  'nist-csf': ['NIST CSF', [
+    { k: 'Guide', t: 'NIST CSF 2.0 in Australia', d: 'What it is, and what it is not', u: 'blog/nist-csf-guide-australia/' }, OVERLAP, SCAN, COST]],
+  rffr: ['RFFR', [
+    { k: 'Guide', t: 'What is RFFR?', d: 'Categories, milestones and maintenance', u: 'resources/rffr-guide/' },
+    { k: 'Reference', t: 'RFFR control library', d: 'Every ISM control in the RFFR SoA', u: 'resources/rffr-soa-controls/' },
+    list('iso27001', 'ISO 27001 readiness checklist'), SOA]],
+  cps234: ['CPS 234', [
+    { k: 'Tool', t: 'CPS 234 self-assessment', d: 'Score yourself against all 24 requirements', u: 'cps234-self-assessment/' },
+    { k: 'Tool', t: 'CPS 234 notification calculator', d: 'Your 72-hour and 10-day deadlines', u: 'cps234-notification-calculator/' },
+    { k: 'Guide', t: 'CPS 234 and ISO 27001', d: 'What overlaps and what is extra', u: 'resources/cps234-vs-iso27001/' }, SCAN]],
+  'internal-audit': ['internal audits', [
+    { k: 'Guide', t: 'ISO 27001 internal audit guide', d: 'What clause 9.2 asks for', u: 'blog/iso-27001-internal-audit-guide/' },
+    list('iso27001', 'ISO 27001 readiness checklist'), SOA,
+    { k: 'Guide', t: 'How an ISO 42001 audit works', d: 'Internal and certification audits', u: 'resources/iso42001-audit-australia/' }]],
+  integrated: ['more than one standard', [OVERLAP, SOA, list('iso27001', 'ISO 27001 readiness checklist'), list('iso42001', 'ISO 42001 readiness checklist')]],
+};
+const set = MAP[fw];
+---
+{set && (
+  <section class="fr-wrap" id="free-resources" aria-labelledby="fr-h">
+    <div class="container">
+      <h2 id="fr-h" class="fr-title">Free help with {set[0]}</h2>
+      <p class="fr-lead">Use these on your own, whether or not you ever talk to us.</p>
+      <div class="fr-grid">
+        {set[1].map((l) => (
+          <a class="fr-card" href={base + l.u}>
+            <span class="fr-k">{l.k}</span>
+            <span class="fr-t">{l.t}</span>
+            <span class="fr-d">{l.d}</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+)}
+
+<style>
+  .fr-wrap { padding: 3rem 0; background: #fff; border-top: 1px solid #DDD8CF; border-bottom: 1px solid #DDD8CF; }
+  .fr-title { font-size: clamp(1.35rem, 2.4vw, 1.75rem); margin: 0 0 6px; }
+  .fr-lead { color: #57534B; margin: 0 0 1.25rem; }
+  .fr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+  .fr-card { display: flex; flex-direction: column; gap: 3px; padding: 16px 18px; background: #FAF7F1; border: 1px solid #DDD8CF; border-radius: 10px; text-decoration: none; transition: border-color .2s; }
+  .fr-card:hover, .fr-card:focus-visible { border-color: #BE4A1E; }
+  .fr-k { font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accent-ink); }
+  .fr-t { font-weight: 700; font-size: .95rem; color: #0B0B0C; }
+  .fr-d { font-size: .84rem; color: #57534B; line-height: 1.45; }
+  @media (prefers-color-scheme: dark) {
+    .fr-wrap { background: #171513; border-color: rgba(250,247,241,.14); }
+    .fr-card { background: #1E1C1A; border-color: rgba(250,247,241,.14); }
+    .fr-t { color: #FAF7F1; }
+    .fr-lead, .fr-d { color: #C9C4B9; }
+  }
+</style>

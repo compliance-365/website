@@ -2,6 +2,7 @@
 import Base from '../../layouts/BaseLayout.astro';
 import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
+import FreeResources from '../../components/FreeResources.astro';
 import PageIndex from '../../components/PageIndex.astro';
 import RelatedResources from '../../components/RelatedResources.astro';
 import CostEstimator from '../../components/CostEstimator.astro';
@@ -197,6 +198,8 @@ const faqLd = {
       </p>
     </div>
   </section>
+
+  <FreeResources fw="iso27001" />
 
   <CostEstimator fw="iso27001" />
 
@@ -437,6 +440,15 @@ const faqLd = {
           </p>
         </div>
       </div>
+    </div>
+  </section>
+
+  <section class="section" id="soc2-too">
+    <div class="container" style="max-width:860px;">
+      <h2>Need SOC 2 as well?</h2>
+      <p>Some buyers, mostly in the United States, ask for a SOC 2 report instead of an ISO 27001 certificate. If you sell to both, plan them together. The access, change, supplier and incident controls do double duty, so you collect most of that evidence once.</p>
+      <p>The endings are different. ISO 27001 ends in a certificate from a certification body. SOC 2 ends in a report from a CPA firm, and the Type II report covers a period of months, so it can't be rushed.</p>
+      <p class="muted">If you only need one now, start with the one your next customer has asked for. Read <a href={`${base}blog/iso27001-vs-soc2-australia/`}>ISO 27001 or SOC 2 first?</a>, see our <a href={`${base}services/soc2/`}>SOC 2 readiness service</a>, or score yourself with the <a href={`${base}checklist/soc2/`}>free SOC 2 checklist</a>.</p>
     </div>
   </section>
 
