@@ -3057,7 +3057,9 @@ window.SpStore = (function () {
       // 1.308.3: JSON holding the exit plan and, once a supplier is ended, the end date, access, data and reason. Blank on every existing row.
       { name: 'Exit', text: { allowMultipleLines: true } },
       // 1.311.0: JSON holding a review that was done somewhere else (who, date, evidence link). Blank on every existing row.
-      { name: 'Assessed', text: { allowMultipleLines: true } }
+      { name: 'Assessed', text: { allowMultipleLines: true } },
+      // 1.312.0: JSON holding the kind of supplier a person confirmed (large provider, holds data or reaches systems, low risk). Blank on every existing row.
+      { name: 'Basis', text: { allowMultipleLines: true } }
     ],
     /* AI Governance (ISO 42001) — only shown/populated while iso42001 is
        entitled (app.js gates the nav item, the register view, and the
@@ -3584,7 +3586,7 @@ window.SpStore = (function () {
        provisioned before either existed has a Vendors list missing
        them, same "Field not recognized" failure class as the others in
        this map. */
-    Vendors: ['CertExpiryDate', 'QuestionnaireAnswers', 'QuestionnaireReceivedDate', 'Tier', 'ContractInPlace', 'DpaInPlace', 'Apps', 'PublicListed', 'DataCategories', 'CalRef', 'Subservice', 'Csocs', 'Exit', 'Assessed'],
+    Vendors: ['CertExpiryDate', 'QuestionnaireAnswers', 'QuestionnaireReceivedDate', 'Tier', 'ContractInPlace', 'DpaInPlace', 'Apps', 'PublicListed', 'DataCategories', 'CalRef', 'Subservice', 'Csocs', 'Exit', 'Assessed', 'Basis'],
     /* Requirements added with the clause requirement checklists. */
     Clauses: ['Requirements'],
     /* Results added with in-app internal audits: each workpack line's
@@ -4449,7 +4451,8 @@ window.SpStore = (function () {
             certExpiryDate: f.CertExpiryDate || '', tier: parseTier(f.Tier),
             contract: !!f.ContractInPlace, dpa: !!f.DpaInPlace, apps: uncsv(f.Apps), subservice: f.Subservice || '', csocs: f.Csocs || '',
             exit: window.CheckpointLib.supplierExit(f.Exit),
-            assessed: window.CheckpointLib.supplierAssessed(f.Assessed)
+            assessed: window.CheckpointLib.supplierAssessed(f.Assessed),
+            basis: window.CheckpointLib.supplierBasis(f.Basis)
           };
         }).sort(function (a, b) { return (a.id || '').localeCompare(b.id || ''); }),
         aiSystems: aiItems.map(function (i) {
@@ -4767,8 +4770,9 @@ window.SpStore = (function () {
         CertExpiryDate: v.certExpiryDate || '', Tier: v.tier ? JSON.stringify(v.tier) : '',
         ContractInPlace: !!v.contract, DpaInPlace: !!v.dpa, Apps: csv(v.apps || []), Subservice: v.subservice || '', Csocs: v.csocs || '',
         Exit: window.CheckpointLib.supplierExitJson(v.exit),
-        Assessed: window.CheckpointLib.supplierAssessedJson(v.assessed)
-      }, ['Exit', 'Assessed']));
+        Assessed: window.CheckpointLib.supplierAssessedJson(v.assessed),
+        Basis: window.CheckpointLib.supplierBasisJson(v.basis)
+      }, ['Exit', 'Assessed', 'Basis']));
       S.vendors.push(v);
     },
     updateVendor: async function (v) {
@@ -4783,7 +4787,8 @@ window.SpStore = (function () {
         CertExpiryDate: v.certExpiryDate || '', Tier: v.tier ? JSON.stringify(v.tier) : '',
         ContractInPlace: !!v.contract, DpaInPlace: !!v.dpa, Apps: csv(v.apps || []), Subservice: v.subservice || '', Csocs: v.csocs || '',
         Exit: window.CheckpointLib.supplierExitJson(v.exit),
-        Assessed: window.CheckpointLib.supplierAssessedJson(v.assessed)
+        Assessed: window.CheckpointLib.supplierAssessedJson(v.assessed),
+        Basis: window.CheckpointLib.supplierBasisJson(v.basis)
       });
     },
     addAiSystem: async function (a) {
