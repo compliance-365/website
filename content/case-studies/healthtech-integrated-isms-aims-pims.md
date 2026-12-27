@@ -35,7 +35,7 @@ readinessWeeks: 20
 ctaLabel: "Book a free 30-min call"
 seo:
   title: "Healthcare Tech: ISO 42001 Built on an Existing ISMS"
-  description: "How a healthcare technology provider added ISO 42001 AI governance and ISO 27701 privacy to an existing ISO 27001 ISMS in 20 weeks, against a contractual deadline."
+  description: "How a healthcare technology provider added ISO 42001 AI governance and ISO 27701 privacy to its ISO 27001 ISMS in 20 weeks, against a contractual deadline."
   keywords: ["ISO 42001 healthcare", "ISO 42001 on ISO 27001", "AIMS ISMS integration", "ISO 27701 healthcare technology", "AI governance contractual deadline"]
 ---
 

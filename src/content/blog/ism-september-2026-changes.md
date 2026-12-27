@@ -1,7 +1,7 @@
 ---
 title: "ISM September 2026: AI Agents, App Consent and Threat Hunting — What Changed"
 seoTitle: "ISM September 2026 Changes: What to Do Now"
-description: "The September 2026 ISM treats AI agents as identities, stops staff approving third-party apps and sets threat hunting every three months. What to change in Microsoft 365."
+description: "The September 2026 ISM treats AI agents as identities, stops staff approving third-party apps and sets quarterly threat hunting. What to change in M365."
 date: 2026-10-10
 author: "Compliance365"
 tags: ["ISM", "DISP", "IRAP", "AI Governance", "Microsoft 365", "Australia"]
