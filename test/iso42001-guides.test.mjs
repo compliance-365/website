@@ -149,3 +149,20 @@ test('the Annex A controls guide lists all 38 once, in our words, and other page
     assert.match(read(p), /iso42001-annex-a-controls/, p);
   }
 });
+
+test('the Microsoft 365 guide says settings are not compliance, sources its plan facts and other pages link to it', () => {
+  const src = read('src/pages/resources/iso42001-microsoft-365.astro');
+  const title = src.match(/const pageTitle = '([^']+)'/)[1];
+  const desc = src.match(/const pageDesc = '([^']+)'/)[1];
+  assert.match(title, /ISO 42001 on Microsoft 365/);
+  assert.ok(title.length <= 65 && desc.length <= 160, `${title.length} / ${desc.length}`);
+  assert.equal([...src.matchAll(/\{ id: '[^']+', name: '[^']+', refs: 'A\.[^']+', plan: '[^']+'/g)].length, 7, 'the page says seven steps');
+  assert.match(src, /No setting makes you compliant by itself/);
+  assert.match(src, /That doesn't cover you/);
+  // Every plan claim comes from a Microsoft page the reader can open.
+  for (const u of ['offering-iso-42001', 'audit-copilot', 'audit-solutions-overview', 'dlp-microsoft365-copilot-location-learn-about', 'sharepoint-advanced-management-licensing', 'guidance/Microsoft-Purview']) assert.ok(src.includes(u), u);
+  assert.doesNotMatch(src, /\$\d/);
+  for (const p of ['src/components/RelatedResources.astro', 'src/components/FreeResources.astro', 'src/pages/services/iso42001.astro', 'src/pages/resources/index.astro', 'src/pages/resources/iso42001-annex-a-controls.astro', 'src/content/blog/ai-governance-iso42001-playbook.md', 'public/llms.txt']) {
+    assert.match(read(p), /iso42001-microsoft-365/, p);
+  }
+});

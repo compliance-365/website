@@ -376,6 +376,7 @@ Most of the work involves organising information, clarifying responsibilities, a
   <li>See our <a href="/services/iso42001/">ISO 42001 certification consulting</a></li>
   <li>Not sure you need it? <a href="/resources/who-needs-iso42001/">Who needs ISO 42001</a></li>
   <li>Choosing between them? <a href="/resources/iso42001-vs-iso27001/">ISO 42001 vs ISO 27001</a></li>
+  <li>Use Copilot? <a href="/resources/iso42001-microsoft-365/">ISO 42001 on Microsoft 365</a>, step by step</li>
   <li>Budget for it: <a href="/resources/iso42001-cost-australia/">what ISO 42001 costs in Australia</a></li>
   <li>Prepare for the auditor: <a href="/resources/iso42001-audit-australia/">how an ISO 42001 audit works</a></li>
   <li>Read <a href="/resources/inside-statement-of-applicability/">how to write a Statement of Applicability</a></li>
