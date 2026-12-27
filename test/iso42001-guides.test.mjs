@@ -86,3 +86,21 @@ test('the ISO 42001 vs ISO 27001 guide answers which one, and prints no discount
     assert.match(read(p), /iso42001-vs-iso27001/, p);
   }
 });
+
+test('the "who needs ISO 42001" guide says it is voluntary, sources each buyer and prints no dollars', () => {
+  const src = read('src/pages/resources/who-needs-iso42001.astro');
+  const title = src.match(/const pageTitle = '([^']+)'/)[1];
+  const desc = src.match(/const pageDesc = '([^']+)'/)[1].replace(/\\u2019/g, '’');
+  assert.match(title, /Who Needs ISO 42001/);
+  assert.ok(title.length <= 65 && desc.length <= 160, `${title.length} / ${desc.length}`);
+  assert.match(src, /no law in Australia makes you get it/);
+  assert.match(src, /one of two ways to meet it, not the only one/);
+  assert.match(src, /does not prove you comply with the Act/);
+  const asks = src.match(/const asks = \[([\s\S]*?)\n\];/)[1].split('\n').filter((l) => l.includes('who:'));
+  assert.equal(asks.length, 4);
+  for (const a of asks) assert.match(a, /src: 'https:\/\//);
+  assert.doesNotMatch(src, /\$\d/);
+  for (const p of ['src/components/RelatedResources.astro', 'src/components/FreeResources.astro', 'src/pages/services/iso42001.astro', 'src/pages/resources/index.astro', 'public/llms.txt']) {
+    assert.match(read(p), /who-needs-iso42001/, p);
+  }
+});
