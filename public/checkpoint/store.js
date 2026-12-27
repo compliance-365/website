@@ -3886,12 +3886,13 @@ window.SpStore = (function () {
   function idTakenError(id) {
     var e = userError(id + ' is already in use: another Checkpoint window or person saved a record with that number since this window opened. Nothing was saved. Try again and Checkpoint will use the next free number.');
     e.idTaken = id;
+    if (ownLostReplyRef && ownLostReplyRef === id) e.maybeOwnRow = true;
     return e;
   }
   async function checkIdFree(k, ids) {
     var held = await readRefIds(k);
     var taken = (ids || []).filter(function (id) { return held.indexOf(id) !== -1; });
-    if (taken.length) { var te = idTakenError(taken[0]); if (ownLostReplyRef && ownLostReplyRef === taken[0]) te.maybeOwnRow = true; throw te; }
+    if (taken.length) throw idTakenError(taken[0]);
   }
   /* Two windows can both find a number free and both save it in the same
      moment (two CSV imports at once did, 1.249.0). After saving, the row
