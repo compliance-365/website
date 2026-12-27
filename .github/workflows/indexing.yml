@@ -11,34 +11,31 @@ on:
   # Manual run button
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   ping:
     # Run if deploy succeeded OR when triggered manually/scheduled
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Submit to IndexNow (Bing and others)
-        env:
-          SITE: https://www.compliance365.com.au
-          SITEMAP: https://www.compliance365.com.au/sitemap-index.xml
-          INDEXNOW_KEY: e3b2b2f8b1e94b2bb94a62d02ad6e8b7
-          INDEXNOW_KEY_LOC: https://www.compliance365.com.au/e3b2b2f8b1e94b2bb94a62d02ad6e8b7.txt
-        run: |
-          set -e
+      - name: Checkout
+        uses: actions/checkout@v4
 
-          # Google and Bing retired their sitemap "ping" URLs in 2023, so
-          # the old pings did nothing. Google reads the sitemap named in
-          # robots.txt and in Search Console; IndexNow (below) covers Bing.
+      # The list of pages last sent, so only new or changed ones go next time.
+      # Each run saves its own copy; restore-keys picks the latest.
+      - name: Restore the last list sent
+        uses: actions/cache@v4
+        with:
+          path: .indexnow-state.json
+          key: indexnow-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: indexnow-state-
 
-          echo "IndexNow: submit homepage + sitemap"
-          JSON=$(jq -n \
-            --arg host "${SITE#https://}" \
-            --arg key "$INDEXNOW_KEY" \
-            --arg keyLocation "$INDEXNOW_KEY_LOC" \
-            --argjson urlList "[\"$SITE/\",\"$SITEMAP\"]" \
-            '{host:$host, key:$key, keyLocation:$keyLocation, urlList:$urlList}')
-
-          curl -fsS -H "Content-Type: application/json" -d "$JSON" https://api.indexnow.org/indexnow || true
+      # Google and Bing retired their sitemap "ping" URLs in 2023. Google reads
+      # the sitemap named in robots.txt and Search Console; this covers Bing.
+      - name: Tell IndexNow (Bing and others) about new and changed pages
+        run: node scripts/indexnow-submit.mjs .indexnow-state.json
 
       - name: IndexNow for the international site (www.compliance365.io)
         # Only once .io serves the international build: until then it
