@@ -52,6 +52,14 @@ const faqLd = {
     },
     {
       '@type': 'Question',
+      name: 'Do DISP members need Essential Eight ML2?',
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: 'Yes. Defence requires DISP members to meet or exceed Essential Eight Maturity Level 2 across the corporate ICT systems they use to correspond with Defence, whatever their membership level.'
+      }
+    },
+    {
+      '@type': 'Question',
       name: 'How long does Essential Eight ML2 uplift actually take?',
       acceptedAnswer: {
         '@type': 'Answer',
@@ -63,7 +71,7 @@ const faqLd = {
       name: 'How much does Essential Eight ML2 uplift cost?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Our fixed-price Essential Eight ML2 uplift engagements range from $22k for under-50-staff scope to $120k for 500+ staff enterprise scope. A standalone Essential Eight assessment (2–3 weeks, ASD-mapped maturity report with prioritised roadmap) is fixed-price from $8k–$18k. Combined Essential Eight + ISO 27001 engagements typically reduce total cost by 30–40% versus running them separately.'
+        text: 'Our fixed-price Essential Eight ML2 uplift engagements range from $22k for under-50-staff scope to $120k for 500+ staff enterprise scope. A standalone Essential Eight assessment (2–3 weeks, ASD-mapped maturity report with prioritised roadmap) is fixed-price from $8k–$18k. Doing Essential Eight and ISO 27001 together usually costs less than running them separately, because evidence is shared.'
       }
     },
     {
@@ -79,7 +87,7 @@ const faqLd = {
       name: 'What maturity level should we target?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'ML2 is the ASD-recommended baseline for most Australian organisations and is increasingly the level required by cyber insurers, government procurement panels, and large enterprise customers in supply chain due diligence. ML3 is appropriate for high-risk environments, Commonwealth entities, and defence-adjacent organisations facing nation-state-level threats. ML1 is rarely a target — it represents minimal mitigation and is generally not sufficient for procurement or insurance purposes. Most mid-market clients target ML2 as the first structured programme objective.'
+        text: 'Start with what you are asked for. Defence requires ML2 of DISP members, and non-corporate Commonwealth entities have their own requirement under the PSPF. If nobody has set a level for you, ASD says ML1 may suit small to medium enterprises, ML2 large enterprises, and ML3 critical infrastructure and other high-threat environments. ASD also advises reaching each level before moving to the next.'
       }
     },
     {
@@ -87,7 +95,7 @@ const faqLd = {
       name: 'Is the Essential Eight mandatory for Australian businesses?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'For non-corporate Commonwealth entities, the Essential Eight is mandatory under the Protective Security Policy Framework (PSPF). For private sector organisations it is not legislatively mandated, but it is increasingly required by cyber insurers as a condition of coverage or premium reduction, referenced in SOCI Act obligations for critical infrastructure operators, and expected by enterprise and government customers in procurement questionnaires and supply chain due diligence.'
+        text: 'For non-corporate Commonwealth entities, the Essential Eight is mandatory under the Protective Security Policy Framework (PSPF). For private sector organisations it is not legislatively mandated, but it can be a contract condition. Defence requires Maturity Level 2 of DISP members, and some customers, tenders and insurers ask about it.'
       }
     },
     {
@@ -95,7 +103,7 @@ const faqLd = {
       name: 'Will the evidence stand up to an external assessor or insurance audit?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Yes. Every milestone evidence pack is assembled against ASD\'s published ML2 evidence requirements with a criteria-mapping index. Each pack passes a four-point internal QA review — completeness, defensibility, currency, and coherence — before sign-off. The evidence is designed to survive IRAP reviews, cyber insurance audits, customer due diligence questionnaires, and board-level scrutiny. We don\'t claim a control is complete until the evidence would pass an independent assessor.'
+        text: 'That is what it is built for, although the assessor always makes the decision. Each evidence pack is organised against ASD\'s published ML2 requirements, with an index, and reviewed before sign-off. We don\'t call a control complete until the evidence supports it.'
       }
     }
     ,
@@ -104,7 +112,7 @@ const faqLd = {
       name: 'What is the difference between Essential Eight ML1, ML2, and ML3?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'ML1 means controls are partially implemented — generally insufficient for insurance or procurement. ML2 is the ASD-recommended baseline: controls are implemented, tested, and evidenced against specific criteria. ML3 adds stricter requirements for MFA, privileged access, and application control — appropriate for high-risk environments, Commonwealth entities, and defence-adjacent organisations. Most mid-market clients target ML2 as the structured first objective.'
+        text: 'The three levels are based on how capable and determined the attacker is, not on how much of the job is finished. ML1 covers opportunistic attackers using widely available tools. ML2 covers attackers who will put more time and effort into a target. ML3 covers attackers who adapt and rely less on public tools. Each level adds requirements to the one below it.'
       }
     }
   ]
@@ -112,8 +120,8 @@ const faqLd = {
 ---
 
 <Base
-  title="Essential Eight ML2 Compliance & Assessment Australia"
-  description="Essential Eight assessment and Maturity Level 2 uplift for Australian organisations, done inside your existing Microsoft 365. Fixed price."
+  title="Essential Eight ML2 Assessment & Uplift Australia, incl. DISP"
+  description="Reach Essential Eight Maturity Level 2 (ML2), the level DISP members must meet. Assessment and uplift inside your Microsoft 365, at a fixed price."
   ogImage="https://www.compliance365.com.au/og/og-e8.png"
   schema={[serviceLd, faqLd]}
   breadcrumbs={[
@@ -140,14 +148,14 @@ const faqLd = {
     <div class="svc-hero-inner">
       <div class="svc-hero-copy">
         <p class="eyebrow">Essential Eight · Brisbane · Melbourne · Sydney · Australia-Wide</p>
-        <h1>Essential Eight ML2 — <em>you're closer than you think.</em></h1>
+        <h1>Essential Eight Maturity Level 2, <em>with the evidence to prove it.</em></h1>
         <p class="section-lead">
-          The Essential Eight — often written <strong>Essential 8</strong> or <strong>E8</strong> — is ASD's baseline set of eight mitigation strategies. Most Australian mid-market organisations on Microsoft 365 E5 already have much of the tooling they need for ML2. We assess where you actually sit, design the shortest path to ML2, and capture audit-ready evidence at every milestone.
+          The Essential Eight — often written <strong>Essential 8</strong> or <strong>E8</strong> — is the Australian Signals Directorate's set of eight baseline strategies against cyber attack. Maturity Level 2 (ML2) is the level Defence requires of Defence Industry Security Program (DISP) members. We assess where you sit today, close the gaps inside your Microsoft 365, and keep the evidence as we go.
         </p>
 
         <ul class="trust-signals">
           <li>Assessed first, then scoped to your starting point</li>
-          <li>ML2 = Maturity Level 2 (ASD baseline)</li>
+          <li>ML2 for DISP members and applicants</li>
           <li>Fixed-price</li>
           <li>M365 native</li>
           <li>ASD-mapped evidence</li>
@@ -170,31 +178,70 @@ const faqLd = {
   <CostEstimator fw="essential8" />
 
 
+  <!-- ML2 AND DISP -->
+  <section class="section" id="ml2">
+    <div class="container" style="max-width:860px;">
+      <h2>What is Essential Eight Maturity Level 2?</h2>
+      <p class="muted">
+        ASD measures each of the eight strategies at Maturity Level 1, 2 or 3 (ML1, ML2, ML3). The levels are based on the attacker you want to stop, and each one adds to the one below it.
+      </p>
+      <div style="overflow-x:auto;margin-top:1rem;">
+        <table style="width:100%;border-collapse:collapse;font-size:0.9rem;">
+          <thead>
+            <tr style="background:#BE4A1E;color:var(--on-accent);">
+              <th style="padding:0.75rem 1rem;text-align:left;font-weight:600;">Level</th>
+              <th style="padding:0.75rem 1rem;text-align:left;font-weight:600;">The attacker it is aimed at</th>
+              <th style="padding:0.75rem 1rem;text-align:left;font-weight:600;">Who ASD says it may suit</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="border-bottom:1px solid #DDD8CF;"><td style="padding:0.75rem 1rem;font-weight:600;">ML1</td><td style="padding:0.75rem 1rem;">Opportunistic, using widely available tools</td><td style="padding:0.75rem 1rem;">Small to medium enterprises</td></tr>
+            <tr style="border-bottom:1px solid #DDD8CF;background:rgba(190, 74, 30,0.06);"><td style="padding:0.75rem 1rem;font-weight:600;">ML2</td><td style="padding:0.75rem 1rem;">Will spend more time and effort on a target</td><td style="padding:0.75rem 1rem;">Large enterprises. Also required of DISP members</td></tr>
+            <tr><td style="padding:0.75rem 1rem;font-weight:600;">ML3</td><td style="padding:0.75rem 1rem;">Adapts, and relies less on public tools</td><td style="padding:0.75rem 1rem;">Critical infrastructure and other high-threat environments</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted small" style="margin-top:0.75rem;">Source: ASD's <a href="https://www.cyber.gov.au/sites/default/files/2026-10/Essential%20Eight%20maturity%20model%20FAQ%20%28October%202024%29.pdf" target="_blank" rel="noopener">Essential Eight maturity model FAQ</a>.</p>
+
+      <h2 id="disp-ml2" style="margin-top:3rem;">DISP and Essential Eight ML2</h2>
+      <p class="muted">
+        Defence Industry Security Program (DISP) members must meet or exceed Essential Eight Maturity Level 2 across the corporate ICT systems they use to correspond with Defence. The requirement is the same for every membership level. See Defence's <a href="https://www.defence.gov.au/sites/default/files/2026-08/DISP-member-requirements-factsheet.pdf" target="_blank" rel="noopener">DISP member requirements factsheet</a>.
+      </p>
+      <p class="muted">We suggest three steps for a DISP uplift:</p>
+      <ol class="muted" style="padding-left:1.2rem;line-height:1.8;">
+        <li><strong>Settle which systems count.</strong> List the corporate systems and devices you use with Defence before you spend money on them.</li>
+        <li><strong>Assess all eight strategies against ML2.</strong> You get a gap list in priority order, so the uplift is priced on facts.</li>
+        <li><strong>Close the gaps and keep the evidence.</strong> Save it as each change is made, ready for Defence's questions.</li>
+      </ol>
+      <p class="muted">Defence decides on your membership, and ML2 is only one part of it. See <a href={`${base}services/disp-ism-irap/`}>what else DISP asks for</a>, or score yourself with the free <a href={`${base}checklist/disp-ism-irap/`}>DISP readiness check</a>.</p>
+    </div>
+  </section>
+
   <!-- WHY ESSENTIAL EIGHT MATTERS -->
   <section class="section">
     <div class="container">
       <h2 class="center">Why Essential Eight matters right now</h2>
       <p class="muted center" style="max-width:760px;margin:1.5rem auto;">
-        Three Australian pressures converging in 2026 — and a framework that addresses all three.
+        Three places Australian organisations are asked about it.
       </p>
 
       <div class="grid-3" style="margin-top:3rem;">
         <div class="card feature spot">
-          <h3>Cyber insurance is hardening</h3>
+          <h3>Cyber insurance</h3>
           <p class="muted small">
-            Australian cyber insurers are tightening requirements rapidly. Essential Eight ML2 evidence is now a common condition of coverage or premium reduction for mid-market policies. Self-attestation isn't sufficient — insurers want assessor-grade evidence packs that hold up under post-incident scrutiny.
+            Insurers often ask about controls the Essential Eight covers, such as multi-factor authentication, backups and patching. Clear evidence makes those questions easier to answer accurately. Ask your broker what your insurer needs.
           </p>
         </div>
         <div class="card feature spot">
-          <h3>Government procurement gates</h3>
+          <h3>Defence and government supply chains</h3>
           <p class="muted small">
-            Federal, state, and government-adjacent procurement panels increasingly require Essential Eight maturity as a prerequisite — not just for direct contracts, but for supply chain due diligence. SOCI Act obligations for critical infrastructure operators reference Essential Eight explicitly.
+            Defence requires Maturity Level 2 of DISP members. Other government buyers may ask for your maturity level in a tender, so check the level each one names.
           </p>
         </div>
         <div class="card feature spot">
           <h3>Enterprise customer due diligence</h3>
           <p class="muted small">
-            Large enterprise customers running supply chain risk programmes are asking suppliers for documented Essential Eight maturity. Without evidence, you're either disqualified or stuck in remediation conversations that delay contracts by months.
+            Large customers may ask suppliers for their Essential Eight maturity. Having an assessment and its evidence ready saves a scramble when the questionnaire arrives.
           </p>
         </div>
       </div>
@@ -206,7 +253,7 @@ const faqLd = {
     <div class="container">
       <h2 class="center">The eight controls — and what they actually require</h2>
       <p class="muted center" style="max-width:820px;margin:1.5rem auto;">
-        Each control addresses a specific adversary technique. Together they form a layered defence that dramatically reduces the likelihood of successful compromise. We deliver all eight to ML2 — configured to ASD intent, evidenced against ASD criteria.
+        Each control addresses a specific adversary technique. Together they form a layered defence. We deliver all eight to ML2 — configured to ASD intent, evidenced against ASD criteria.
       </p>
 
       <div class="grid-3" style="margin-top:3rem;">
@@ -280,25 +327,25 @@ const faqLd = {
         <div class="card spot">
           <h3>Your cyber insurance renewal is approaching</h3>
           <p class="muted small">
-            Insurers are asking for Essential Eight ML2 evidence as a condition of coverage or premium reduction. Self-attestation isn't sufficient anymore. We deliver assessor-grade evidence packs that hold up under insurer due diligence.
+            Your insurer is asking about security controls and you want answers you can back up. We assess the eight strategies and organise the evidence behind each one.
           </p>
         </div>
         <div class="card spot">
-          <h3>You're on a government supply chain</h3>
+          <h3>You're in, or joining, the Defence supply chain</h3>
           <p class="muted small">
-            Federal, state, or defence-adjacent procurement requires Essential Eight maturity from suppliers. SOCI Act obligations reference it explicitly for critical infrastructure operators. Without it, you're disqualified at the questionnaire stage.
+            You need Maturity Level 2 for DISP membership, or a prime contractor has asked for it. We start with an assessment so you know the size of the job first.
           </p>
         </div>
         <div class="card spot">
           <h3>You're an enterprise supplier facing TPRM</h3>
           <p class="muted small">
-            Large enterprise customers running third-party risk management programmes are asking suppliers for documented Essential Eight maturity. ISO 27001 is increasingly expected as well, but Essential Eight is often the specific evidence procurement teams need to tick the box.
+            Large enterprise customers running third-party risk management programmes are asking suppliers for documented Essential Eight maturity. ISO 27001 may be asked for as well.
           </p>
         </div>
         <div class="card spot">
           <h3>You want ISO 27001 + Essential Eight together</h3>
           <p class="muted small">
-            Essential Eight and ISO 27001 controls overlap substantially. Combined engagements typically reduce total cost by 30–40% versus running them sequentially. Common for organisations that need both an Australian cyber baseline and an international security certification.
+            Essential Eight and ISO 27001 controls overlap substantially. Doing them together usually costs less than one after another. Common for organisations that need both an Australian cyber baseline and an international security certification.
           </p>
         </div>
       </div>
@@ -339,7 +386,7 @@ const faqLd = {
           <a href={ctaUrl} class="btn btn-outline">Book a call to scope</a>
         </div>
         <div class="card spot" style="border:2px solid #BE4A1E;">
-          <div style="display:inline-block;background:#BE4A1E;color:var(--on-accent);font-size:0.7rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:3px 10px;border-radius:12px;margin-bottom:1rem;">Most popular</div>
+          <div style="display:inline-block;background:#BE4A1E;color:var(--on-accent);font-size:0.7rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:3px 10px;border-radius:12px;margin-bottom:1rem;">Full uplift</div>
           <h3>ML2 Uplift Programme</h3>
           <p class="muted small" style="margin-bottom:1rem;">
             End-to-end delivery from current state to evidenced ML2 across all eight controls. Fixed-price from $22k–$120k depending on scope. 
@@ -425,6 +472,12 @@ const faqLd = {
           </p>
         </details>
         <details class="acc-item">
+          <summary>Do DISP members need Essential Eight ML2?</summary>
+          <p class="acc-body">
+            Yes. Defence requires DISP members to meet or exceed Essential Eight Maturity Level 2 across the corporate ICT systems they use to correspond with Defence, whatever their membership level.
+          </p>
+        </details>
+        <details class="acc-item">
           <summary>How long does ML2 actually take?</summary>
           <p class="acc-body">
             It depends on your starting point, your licensing (E5, or E3 with the Security add-on), how many devices are unmanaged and how much legacy estate you have. We assess honestly before scoping and give you a timeline before you commit.
@@ -433,7 +486,7 @@ const faqLd = {
         <details class="acc-item">
           <summary>What does it cost?</summary>
           <p class="acc-body">
-            Assessment: $8k–$18k fixed-price (2–3 weeks). ML2 uplift: $22k–$120k fixed-price depending on company size and scope. Combined with ISO 27001: 30–40% cheaper than running them separately.
+            Assessment: $8k–$18k fixed-price (2–3 weeks). ML2 uplift: $22k–$120k fixed-price depending on company size and scope. Doing it with ISO 27001 usually costs less than running them separately.
           </p>
         </details>
         <details class="acc-item">
@@ -445,25 +498,25 @@ const faqLd = {
         <details class="acc-item">
           <summary>What maturity level should we target?</summary>
           <p class="acc-body">
-            ML2 for most mid-market organisations — the level cyber insurers and procurement panels expect. ML3 for high-risk, government, or defence-adjacent environments. ML1 is rarely sufficient for procurement or insurance purposes.
+            Start with what you are asked for: Defence requires ML2 of DISP members. If nobody has set a level, ASD says ML1 may suit small to medium enterprises, ML2 large enterprises, and ML3 critical infrastructure and other high-threat environments.
           </p>
         </details>
         <details class="acc-item">
           <summary>Is it mandatory?</summary>
           <p class="acc-body">
-            Mandatory for non-corporate Commonwealth entities under the PSPF. For private sector: not legislatively mandated, but increasingly required by insurers, referenced in SOCI Act obligations, and expected by enterprise/government customers in due diligence.
+            Mandatory for non-corporate Commonwealth entities under the PSPF. For private sector: not mandated by law, but it can be a contract condition. Defence requires ML2 of DISP members, and some customers, tenders and insurers ask about it.
           </p>
         </details>
         <details class="acc-item">
           <summary>Will the evidence stand up to an auditor?</summary>
           <p class="acc-body">
-            Yes. Every evidence pack is assembled against ASD's published ML2 requirements with a criteria-mapping index. QA reviewed for completeness and defensibility. Designed to survive IRAP reviews, cyber insurance audits, and customer due diligence.
+            That is what it is built for, although the assessor always makes the decision. Each pack is organised against ASD's published ML2 requirements, with an index, and reviewed before sign-off.
           </p>
         </details>
         <details class="acc-item">
           <summary>What's the difference between ML1, ML2, and ML3?</summary>
           <p class="acc-body">
-            ML1 (Maturity Level 1) means controls are partially implemented with limited alignment to ASD intent — generally insufficient for cyber insurance or government procurement. ML2 is the ASD-recommended baseline: controls are implemented, tested, and evidenced against specific criteria. ML3 is ML2 with stronger requirements around multi-factor authentication, privileged access, and application control — appropriate for high-risk environments, Commonwealth entities, and defence-adjacent organisations. Most mid-market clients target ML2 as the structured first objective.
+            The three levels are based on how capable and determined the attacker is, not on how much of the job is finished. ML1 covers opportunistic attackers using widely available tools. ML2 covers attackers who will put more time and effort into a target. ML3 covers attackers who adapt and rely less on public tools. Each level adds requirements to the one below it.
           </p>
         </details>
       </div></div>

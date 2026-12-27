@@ -12,6 +12,27 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.312.0',
+    date: '2026-12-27',
+    entries: [
+      'Big suppliers such as Microsoft, AWS and GitHub now have their own page, because they will never fill in a questionnaire. It shows what they publish (ISO 27001, SOC 2, with a link to the proof and the date we checked it) beside your own settings from the posture scan. You read it, tick two boxes and sign off. The page says "Not yet signed off" until a person does, and a certificate on its own never marks a supplier as approved.',
+      'Suppliers that hold your data or can reach your systems still get a questionnaire. Their own certificate or report can stand in once you have read it and confirmed it covers what they do for you. A supplier that holds no data and has no access needs only a one-line reason. Low risk is refused for any Critical or High supplier, and for any supplier recorded as holding data or reaching your systems, and the screen says why.',
+      'A new "Suppliers to sort" box on the Supplier risk page suggests which kind each supplier is. Nothing is saved until you press Confirm (for a Low-risk supplier you type your own reason), and confirming never changes a review date you have already recorded (a Low-risk supplier is recorded as \"no assessment needed\" with your name, the date and your reason, and its Reviewed status, Last reviewed and Next review stay exactly as they were).',
+      'The supplier risk map is unchanged. A confirmed kind can only keep a supplier\'s position or move it up, never down.',
+      'The list of big providers (Microsoft, AWS, GitHub, Google and Xero to start) holds only what we read on their own public pages, with the date. If a list entry is more than four months old, the page says so and asks you to look again.'
+    ]
+  },
+  {
+    version: '1.311.0',
+    date: '2026-12-26',
+    entries: [
+      'Opening a result on the Posture scan page is now simpler. It says the problem in plain words, with the real number, and gives one main button for the next step: the supplier register, the right screen in Checkpoint, or the right Microsoft, AWS or GitHub admin site. The steps are numbered, the control numbers sit at the bottom, and the full scan detail is one click away. Nothing about how a check is scored has changed.',
+      'The Supplier security assessments check now names the suppliers that need a review, with a Review button on each one. It lists Critical and High suppliers first.',
+      'The Microsoft 365 Copilot setting now says who can read the briefing: it is a Word file in your Checkpoint SharePoint site, so anyone who can open that site can read it, including your top risks.',
+      'New "Already assessed?" on each supplier that needs a review. Use it when the supplier was already checked somewhere else: another system, an auditor, or their own ISO 27001 certificate or SOC 2 report. You record who assessed it, the date it was really done and a link to the evidence, and you confirm you read it. It counts as the review from that date and falls due again after your usual interval. A certificate on its own does not count.'
+    ]
+  },
+  {
     version: '1.310.5',
     date: '2026-12-26',
     entries: [

@@ -1384,7 +1384,18 @@ button.hs-tile:hover{border-color:var(--paper-faint)}
 .chk-head{color:var(--paper-faint);font-size:var(--fs-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chk-detail{padding:2px 6px 14px 84px;font-size:var(--fs-2);color:var(--paper-dim);line-height:1.6}
 .chk-note{margin:0 0 6px;overflow-wrap:anywhere}
-.chk-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chk-btns{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.chk-heading{margin:0 0 8px;font-size:var(--fs-3,15px);color:var(--paper)}
+.chk-items{margin:4px 0 8px}
+.chk-item{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line,rgba(255,255,255,.08))}
+.chk-item-n{flex:1;color:var(--paper)}
+.chk-tag{font-size:var(--fs-1);padding:1px 8px;border-radius:99px;background:rgba(217,114,107,.14);color:var(--fail)}
+.chk-why{margin:8px 0}
+.chk-steps{margin:6px 0 4px 18px;padding:0}.chk-steps li{margin:3px 0}
+.chk-more{margin:6px 0}.chk-more summary{cursor:pointer;color:var(--paper-faint)}
+.chk-btns a.btn{text-decoration:none}
+.chk-link{background:none;border:0;padding:0;font:inherit;color:var(--paper-dim);text-decoration:underline;cursor:pointer}.chk-link:hover{color:var(--paper)}
+.chk-controls{margin-top:10px}
 @media(max-width:700px){.chk-detail{padding-left:6px}}
 .fix-list{display:flex;flex-direction:column}
 .fix-row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 4px;border:none;border-bottom:1px solid var(--line);background:none;font:inherit;text-align:left;cursor:pointer;color:var(--paper)}

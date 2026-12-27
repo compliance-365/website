@@ -38,6 +38,10 @@ const faq = [
     a: 'For cloud services, the Protective Security Policy Framework expects Commonwealth entities to use providers that have had an IRAP assessment within the previous 24 months, against the latest ISM at the time. Assessors must use the latest ISM when they start, and ASD updates it regularly, so a report ages even if your system does not change. A significant change to the system is also a reason to reassess. Ask each customer what they expect.',
   },
   {
+    q: 'How do you check a vendor\'s IRAP status before buying?',
+    a: 'Ask for the full IRAP assessment report and the controls matrix, not a cover letter or a badge. Check that the report covers the services you will use, at the classification you need, and was done within the last 24 months. Check that the assessor is on ASD\'s list of IRAP assessors. IRAP does not certify or approve a product, so your own authorising officer still decides whether to accept the risks.',
+  },
+  {
     q: 'Where does our data live during the engagement?',
     a: 'In your own Microsoft 365 tenant. Checkpoint keeps no copy of your registers or evidence in a vendor database: the ISM control register, risks, evidence and audit trail are SharePoint lists in your tenant, and posture checks read Microsoft Graph in the browser at scan time. Nothing describing your system\'s security is copied to a third-party platform by Checkpoint. If you invite us or your MSP in as guests, the console keeps only scores, counts and key dates, which we delete on request.',
   },
@@ -70,8 +74,8 @@ const faqLd = {
 ---
 
 <Base
-  title="IRAP Readiness Australia: Assessment Prep | Compliance365"
-  description="IRAP readiness for cloud, SaaS and managed service providers selling to Australian Government. Independent ASD-endorsed assessors and realistic timelines."
+  title="IRAP Assessment Readiness Australia | Compliance365"
+  description="Get ready for an IRAP assessment: scope, ISM controls, system security plan and evidence, then an independent ASD-endorsed assessor. Realistic timelines."
   ogImage="https://www.compliance365.com.au/og/og-irap.png"
   schema={[serviceLd, faqLd]}
   breadcrumbs={[
@@ -90,7 +94,7 @@ const faqLd = {
     <div class="svc-hero-inner">
       <div class="svc-hero-copy">
         <p class="eyebrow">IRAP · ISM · Australian Government · Canberra · Brisbane</p>
-        <h1>IRAP readiness, <em>with no surprises at assessment.</em></h1>
+        <h1>IRAP assessment readiness, <em>so the assessor finds no surprises.</em></h1>
         <p class="section-lead">
           Government customers want an IRAP assessment before they put OFFICIAL: Sensitive or PROTECTED information on your system. We get your system, documents and evidence ready, then support you through an independent assessment. Compliance365 works with ASD-endorsed IRAP assessors, and we keep readiness and assessment separate, as ASD requires.
         </p>
