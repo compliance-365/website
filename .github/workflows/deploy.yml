@@ -23,6 +23,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Full history, so the sitemap can date each page by its own last
+          # change (scripts/page-lastmod.mjs). With only the latest commit,
+          # every page got the date of the deploy.
+          fetch-depth: 0
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
@@ -330,6 +335,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # sitemap dates, as in the build job
 
       - name: Setup Node
         uses: actions/setup-node@v4
