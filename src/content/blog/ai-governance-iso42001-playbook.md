@@ -6,17 +6,66 @@ date: 2025-10-17
 author: "Compliance365"
 tags: ["ISO 42001", "AI Governance", "Risk", "Microsoft 365", "AIMS", "Artificial Intelligence"]
 image: "/assets/blog-iso42001-v2.svg"
-lastModified: 2026-08-21
+lastModified: 2026-12-27
 ---
 
 <div style="background:#FAF7F1;border-radius:12px;padding:24px 28px;margin:24px 0;box-shadow:0 2px 8px rgba(0,0,0,0.04)">
-  <p><strong>ISO 42001</strong> is the world’s first AI management standard. Think of it as the AI version of ISO 27001 — focused not on technology, but on <strong>trust, control, and responsible use</strong>.</p>
+  <p><strong>ISO 42001 (ISO/IEC 42001:2023) is the international standard for an AI management system.</strong> It sets out how an organisation should decide which AI it uses, who is responsible, what could go wrong, and how it keeps control. It works like ISO 27001, but for AI, and you can be certified against it.</p>
 
-  <p>It helps organisations answer the questions that boards, customers, and regulators now ask:</p>
+  <p>To meet it, you need seven clauses of management system work (Clauses 4 to 10) and a decision on each of the 38 controls in Annex A. In practice that means an AI policy, a list of your AI systems, risk and impact assessments, human oversight, monitoring, an internal audit and a management review.</p>
 
-  <p style="font-size:1.05rem"><em>“What AI tools do we use?” “Who is responsible?” “Where does our data go?” “What could go wrong?” “How do we stay in control?”</em></p>
+  <p>This guide shows how to build each part with Microsoft 365, SharePoint and simple workflows. If you would rather have it done with you, see our <a href="/services/iso42001/">ISO 42001 certification consulting</a>.</p>
+</div>
 
-  <p>This article explains how any organisation can become <strong>ISO 42001-ready in weeks</strong> using Microsoft 365, SharePoint, and simple workflows — without a third-party platform.</p>
+<hr style="margin:36px 0;border:0;border-top:1px solid #DDD8CF" />
+
+<h2 style="color:#0B0B0C;font-size:1.6rem;font-weight:800;margin-top:2rem">What ISO 42001 requires</h2>
+
+<p>An auditor will look for these. Most are familiar if you already hold ISO 27001. The two that are new are the AI system impact assessment and the AI controls in Annex A.</p>
+
+<div style="background:#FAF7F1;border-radius:12px;padding:16px 20px;margin-top:12px;overflow-x:auto">
+  <table style="width:100%;border-collapse:collapse;font-size:0.96rem">
+    <thead style="background:#F5F0E8">
+      <tr>
+        <th style="text-align:left;padding:10px;border-bottom:2px solid #DDD8CF">Clause</th>
+        <th style="text-align:left;padding:10px;border-bottom:2px solid #DDD8CF">What you need to show</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td style="padding:8px 10px;border-bottom:1px solid #DDD8CF"><strong>4. Context</strong></td>
+        <td style="padding:8px 10px;border-bottom:1px solid #DDD8CF">A scope, and whether you develop, provide or use AI (many organisations do more than one)</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 10px;border-bottom:1px solid #DDD8CF"><strong>5. Leadership</strong></td>
+        <td style="padding:8px 10px;border-bottom:1px solid #DDD8CF">An AI policy approved by top management, with roles assigned</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 10px;border-bottom:1px solid #DDD8CF"><strong>6. Planning</strong></td>
+        <td style="padding:8px 10px;border-bottom:1px solid #DDD8CF">An AI risk assessment, a risk treatment plan, a Statement of Applicability, an AI system impact assessment process, and AI objectives</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 10px;border-bottom:1px solid #DDD8CF"><strong>7. Support</strong></td>
+        <td style="padding:8px 10px;border-bottom:1px solid #DDD8CF">Competent people, awareness training, and controlled documents</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 10px;border-bottom:1px solid #DDD8CF"><strong>8. Operation</strong></td>
+        <td style="padding:8px 10px;border-bottom:1px solid #DDD8CF">The risk and impact assessments actually carried out, and kept up to date</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 10px;border-bottom:1px solid #DDD8CF"><strong>9. Performance evaluation</strong></td>
+        <td style="padding:8px 10px;border-bottom:1px solid #DDD8CF">Monitoring results, an internal audit and a management review</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 10px;border-bottom:1px solid #DDD8CF"><strong>10. Improvement</strong></td>
+        <td style="padding:8px 10px;border-bottom:1px solid #DDD8CF">Problems recorded, corrected and checked</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 10px;border-bottom:1px solid #DDD8CF"><strong>Annex A</strong></td>
+        <td style="padding:8px 10px;border-bottom:1px solid #DDD8CF">A decision on each of 38 controls, such as AI policy, data quality, the AI system life cycle, information for users, and suppliers</td>
+      </tr>
+    </tbody>
+  </table>
 </div>
 
 <hr style="margin:36px 0;border:0;border-top:1px solid #DDD8CF" />
@@ -32,7 +81,7 @@ lastModified: 2026-08-21
   <li>How risky it is</li>
 </ul>
 
-<p>ISO 42001 starts by fixing that with an <strong>AI Register</strong> — your single source of truth.</p>
+<p>Start by fixing that with an <strong>AI register</strong>: one list of every AI system you use. The standard does not use the word “register”, but you can’t set a scope or assess risks without one.</p>
 
 <div style="background:#FAF7F1;border-radius:12px;padding:16px 20px;margin-top:12px">
   <table style="width:100%;border-collapse:collapse;font-size:0.96rem">
@@ -75,7 +124,7 @@ lastModified: 2026-08-21
   </table>
 </div>
 
-<p><strong>In practice:</strong> A basic SharePoint list or Power Apps form that supports versioning, is easy for teams to update, and can be exported monthly for audit evidence.</p>
+<p><strong>In practice:</strong> A basic SharePoint list or Power Apps form that keeps version history, is easy for teams to update, and can be exported for the auditor.</p>
 
 <blockquote style="background:#F6EEE8;border-left:4px solid #BE4A1E;padding:12px 18px;border-radius:8px">
   <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" style="vertical-align:-2px;margin-right:5px;color:#BE4A1E"><use href="#ic-insight"/></svg> <strong>Tip:</strong> Keep the register simple. It’s a governance tool, not a technical inventory.
@@ -93,7 +142,7 @@ lastModified: 2026-08-21
   <li>Review those decisions regularly</li>
 </ul>
 
-<p>A simple approach that works across most organisations uses four risk areas:</p>
+<p>Four risk areas are enough to get most organisations started:</p>
 
 <div style="background:#FAF7F1;border-radius:12px;padding:16px 20px;margin-top:12px">
   <table style="width:100%;border-collapse:collapse;font-size:0.96rem">
@@ -130,14 +179,28 @@ lastModified: 2026-08-21
 </div>
 
 <blockquote style="background:#ecfdf5;border-left:4px solid #10b981;padding:12px 18px;margin-top:14px;border-radius:8px">
-  <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" style="vertical-align:-2px;margin-right:5px;color:#10b981"><use href="#ic-check-seal"/></svg> <strong>Outcome:</strong> A practical risk record for every AI tool — understandable by any manager and easy to review quarterly.
+  <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" style="vertical-align:-2px;margin-right:5px;color:#10b981"><use href="#ic-check-seal"/></svg> <strong>Outcome:</strong> A practical risk record for every AI tool — understandable by any manager and easy to review.
 </blockquote>
+
+<h3 style="color:#0B0B0C;font-size:1.2rem;font-weight:800;margin-top:1.8rem">Don’t skip the AI system impact assessment</h3>
+
+<p>This is the part people miss, because ISO 27001 has nothing like it. A risk assessment asks what could go wrong <strong>for your organisation</strong>. An impact assessment asks what the AI could do <strong>to people and to society</strong>: someone wrongly refused a service, treated unfairly, or misled.</p>
+
+<p>For each AI system that affects people, write down:</p>
+<ul>
+  <li>What the system is for, and how it could reasonably be misused</li>
+  <li>Who is affected, including people who are not your customers</li>
+  <li>What harm or benefit is likely, and how serious it is</li>
+  <li>What you will do about it, and who agreed</li>
+</ul>
+
+<p>If the system handles personal information, do this alongside your privacy impact assessment so you only ask the questions once.</p>
 
 <hr style="margin:36px 0;border:0;border-top:1px solid #DDD8CF" />
 
 <h2 style="color:#0B0B0C;font-size:1.6rem;font-weight:800;margin-top:2rem"><span style="display:inline-flex;align-items:center;justify-content:center;min-width:1.6em;height:1.6em;padding:0 .2em;border-radius:6px;background:#BE4A1E;color:var(--on-accent);font-size:0.62em;font-weight:800;vertical-align:middle;margin-right:10px;font-family:Manrope,system-ui,sans-serif;">3</span> Make sure humans stay in control</h2>
 
-<p>ISO 42001 expects you to show where AI is allowed to act on its own and where humans must approve decisions. The principle is simple: <strong>no unsupervised AI for high-impact decisions</strong>.</p>
+<p>ISO 42001 expects you to decide how AI is used responsibly, including where a person must check the result. A sensible rule to adopt: <strong>no unsupervised AI for high-impact decisions</strong>.</p>
 
 <p>For each AI use case, decide:</p>
 <ul>
@@ -175,7 +238,7 @@ lastModified: 2026-08-21
   </table>
 </div>
 
-<p><strong>How to track approvals:</strong> Use Microsoft Teams Approvals or Power Automate approval flows and store results in SharePoint. This automatically creates audit-ready evidence.</p>
+<p><strong>How to track approvals:</strong> Use Microsoft Teams Approvals or Power Automate approval flows and store results in SharePoint. That gives you a dated record of each decision.</p>
 
 <blockquote style="background:#fef3c7;border-left:4px solid #f59e0b;padding:12px 18px;border-radius:8px">
   <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" style="vertical-align:-2px;margin-right:5px;color:#f59e0b"><use href="#ic-compass"/></svg> <strong>Goal:</strong> Clear records showing who approved what — and why.
@@ -210,7 +273,7 @@ lastModified: 2026-08-21
 
 <h2 style="color:#0B0B0C;font-size:1.6rem;font-weight:800;margin-top:2rem"><span style="display:inline-flex;align-items:center;justify-content:center;min-width:1.6em;height:1.6em;padding:0 .2em;border-radius:6px;background:#BE4A1E;color:var(--on-accent);font-size:0.62em;font-weight:800;vertical-align:middle;margin-right:10px;font-family:Manrope,system-ui,sans-serif;">5</span> Automate evidence using Microsoft 365</h2>
 
-<p>ISO 42001 does not require you to create endless manual documents. Most evidence can be generated automatically from tools you already use.</p>
+<p>ISO 42001 does not require you to create endless manual documents. Much of the evidence can come from tools you already use.</p>
 
 <ul>
   <li><strong>SharePoint:</strong> Version history shows when registers, policies, and assessments were updated.</li>
@@ -221,7 +284,7 @@ lastModified: 2026-08-21
 </ul>
 
 <blockquote style="background:#ecfdf5;border-left:4px solid #10b981;padding:12px 18px;border-radius:8px;margin-top:14px">
-  <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" style="vertical-align:-2px;margin-right:5px;color:#10b981"><use href="#ic-insight"/></svg> <strong>Result:</strong> Over 80% of required audit evidence can be automated using your existing Microsoft 365 environment.
+  <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" style="vertical-align:-2px;margin-right:5px;color:#10b981"><use href="#ic-insight"/></svg> <strong>What can’t be automated:</strong> The AI policy, the impact assessments and the management review are judgements. They need people, and an auditor will ask those people about them.
 </blockquote>
 
 <hr style="margin:36px 0;border:0;border-top:1px solid #DDD8CF" />
@@ -246,15 +309,15 @@ lastModified: 2026-08-21
 
 <h2 style="color:#0B0B0C;font-size:1.6rem;font-weight:800;margin-top:2rem"><span style="display:inline-flex;align-items:center;justify-content:center;min-width:1.6em;height:1.6em;padding:0 .2em;border-radius:6px;background:#BE4A1E;color:var(--on-accent);font-size:0.62em;font-weight:800;vertical-align:middle;margin-right:10px;font-family:Manrope,system-ui,sans-serif;">7</span> A realistic 12-week roadmap to ISO 42001 readiness</h2>
 
-<p>You don’t need a 12-month program to get started. Many organisations can become ISO 42001-ready in around three months.</p>
+<p>You don’t need a 12-month program to get started. This example suits an organisation with a small number of AI systems. More systems, or no existing management system, will take longer.</p>
 
 <div style="background:#FAF7F1;border-radius:12px;padding:16px 20px;margin-top:12px">
   <strong>Example roadmap:</strong>
   <ul style="margin:8px 0 0 20px">
     <li><strong>Weeks 1–2:</strong> Define AI policy, roles, and an AI governance group.</li>
-    <li><strong>Weeks 3–6:</strong> Build the AI Register and introduce a simple AI risk assessment process.</li>
+    <li><strong>Weeks 3–6:</strong> Build the AI register, then do the risk assessments and impact assessments.</li>
     <li><strong>Weeks 7–10:</strong> Implement human oversight, monitoring, and automated evidence capture.</li>
-    <li><strong>Weeks 11–12:</strong> Conduct a readiness review, close gaps, and finalise key AIMS documentation.</li>
+    <li><strong>Weeks 11–12:</strong> Complete the Statement of Applicability, an internal audit and a management review, then close the gaps they find.</li>
   </ul>
 </div>
 
@@ -266,27 +329,52 @@ Most of the work involves organising information, clarifying responsibilities, a
 
 <h2 style="color:#0B0B0C;font-size:1.6rem;font-weight:800;margin-top:2rem">Why this matters</h2>
 
-<p>The honest version, with real numbers rather than vague reassurance: <strong>88% of organisations now use AI in at least one business function, but only 8% have a comprehensive governance framework</strong>. IBM's breach data puts a sharper edge on that gap — 63% of breached organisations either have no AI governance policy, or one that's still being written. That's the population most companies are sitting in right now, whether or not anyone's said so out loud.</p>
-
-<p style="color:#57534B">Worth being precise about Australia specifically, since it changes what "regulatory readiness" actually means here: the government's National AI Plan (December 2025) confirmed there will be <strong>no standalone AI Act</strong> — AI is governed through existing law, sector regulators (APRA, ASIC, the OAIC) and the National AI Centre's voluntary guidance instead. So this isn't about a law that's coming for you. It's that enterprise procurement, insurers, and EU-domiciled customers are already asking for exactly this evidence today, law or no law — and vendor questionnaires (CAIQ, SIG Lite) now carry a dedicated AI section that checks alignment to ISO 42001 by name.</p>
+<p>Australia has no stand-alone AI Act. The Government’s National AI Plan (December 2025) keeps AI under existing law, the sector regulators and voluntary guidance. So the push here usually comes from customers: supplier questionnaires that ask which AI you use, what data it sees and who checks the output. If you supply customers in Europe, the EU AI Act may also apply to you.</p>
 
 <ul>
-  <li><strong>Board confidence:</strong> Demonstrates that AI is being managed, not left to chance — and that you're not part of the 92% still figuring it out.</li>
+  <li><strong>Board confidence:</strong> Demonstrates that AI is being managed, not left to chance.</li>
   <li><strong>Customer trust:</strong> Helps you answer AI-related questions in RFPs and due diligence with evidence, not assurances.</li>
-  <li><strong>Procurement readiness:</strong> Positions you for the AI section that's already in your buyers' questionnaires — not a hypothetical future law.</li>
+  <li><strong>Procurement readiness:</strong> Gives you ready answers when a buyer’s questionnaire asks about AI.</li>
   <li><strong>Operational clarity:</strong> Reduces confusion, duplication, and AI "shadow IT".</li>
 </ul>
 
 <div style="background:#f0fdfa;border-left:4px solid #10b981;padding:16px;border-radius:10px;margin:24px 0">
-  <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" style="vertical-align:-2px;margin-right:5px;color:#10b981"><use href="#ic-target"/></svg> <strong>Bottom line:</strong> ISO 42001 isn't a technical audit — it's a trust framework. If your organisation uses AI today, this is the simplest way to stay in control and show responsible governance to customers, insurers, and your own team, regardless of what any regulator ends up requiring.
+  <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" style="vertical-align:-2px;margin-right:5px;color:#10b981"><use href="#ic-target"/></svg> <strong>Bottom line:</strong> ISO 42001 checks how you manage AI, not how clever the technology is. If your organisation uses AI today, it is a recognised way to stay in control and to show customers how you do it.
 </div>
+
+<h2 style="color:#0B0B0C;font-size:1.6rem;font-weight:800;margin-top:2rem">ISO 42001: common questions</h2>
+
+<h3 style="color:#0B0B0C;font-size:1.1rem;font-weight:800;margin-top:1.4rem">Is ISO 42001 mandatory in Australia?</h3>
+
+<p>No. It is a voluntary standard, and Australia has no stand-alone AI Act. A customer or a contract can still require it.</p>
+
+<h3 style="color:#0B0B0C;font-size:1.1rem;font-weight:800;margin-top:1.4rem">Can you be certified to ISO 42001 in Australia?</h3>
+
+<p>Yes. JAS-ANZ, the accreditation body for Australia and New Zealand, has <a href="https://www.jasanz.org/stories/intertek-sai-global-first-accredited-under-jasanz-ai-scheme" rel="noopener" target="_blank">accredited certification bodies for ISO 42001</a>, starting with Intertek SAI Global. Check the JAS-ANZ register before you sign with anyone. A consultant can get you ready but can’t certify you.</p>
+
+<h3 style="color:#0B0B0C;font-size:1.1rem;font-weight:800;margin-top:1.4rem">Do we need ISO 27001 first?</h3>
+
+<p>No, ISO 42001 stands on its own. If you already hold ISO 27001 you have a head start, because the scope, document control, internal audit and management review work the same way.</p>
+
+<h3 style="color:#0B0B0C;font-size:1.1rem;font-weight:800;margin-top:1.4rem">Does it apply if we only use tools like Microsoft Copilot or ChatGPT?</h3>
+
+<p>It can. The standard covers organisations that use AI as well as those that build it. Your scope would then focus on choosing tools, what data goes into them, who checks the output, and your suppliers.</p>
+
+<h3 style="color:#0B0B0C;font-size:1.1rem;font-weight:800;margin-top:1.4rem">Does ISO 42001 mean we comply with the EU AI Act?</h3>
+
+<p>No. They cover some of the same ground, so the records help, but certification does not prove you comply with the Act.</p>
+
+<h3 style="color:#0B0B0C;font-size:1.1rem;font-weight:800;margin-top:1.4rem">How much does it cost?</h3>
+
+<p>It depends on how many AI systems are in scope and whether you already run a management system. Use the <a href="/services/iso42001/#ce-iso42001">cost estimator on our ISO 42001 page</a> for a range.</p>
 
 <h2 style="color:#0B0B0C;font-size:1.3rem;font-weight:800;margin-top:2rem">Next steps</h2>
 
 <p>If you want help standing up an AI governance framework or becoming ISO 42001-ready:</p>
 
 <ul>
-  <li>Explore our <a href="/services/iso42001/">ISO 42001 services</a></li>
+  <li>See our <a href="/services/iso42001/">ISO 42001 certification consulting</a></li>
+  <li>Read <a href="/resources/inside-statement-of-applicability/">how to write a Statement of Applicability</a></li>
   <li>Try the <a href="/checklist/iso42001/">ISO 42001 readiness checklist</a></li>
   <li>Book a <a href="/book/">15-minute intro call</a> to map your path to certification</li>
 </ul>

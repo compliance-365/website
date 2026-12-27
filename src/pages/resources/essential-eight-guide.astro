@@ -30,7 +30,7 @@ const articleSchema = {
     }
   },
   "datePublished": "2026-06-22",
-  "dateModified": "2026-10-15",
+  "dateModified": "2026-12-27",
   "url": "https://www.compliance365.com.au/resources/essential-eight-guide/"
 };
 
@@ -38,6 +38,14 @@ const faqSchema = {
   "@context": "https://schema.org",
   "@type": "FAQPage",
   "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Is the Essential Eight being replaced?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes, but not overnight. ASD published its successor, the Essentials, on 15 October 2026. ASD has not published a retirement date for the Essential Eight, and says to keep meeting any regulatory or contractual obligation that names it. Work you have already done carries across, but maturity ratings do not convert automatically."
+      }
+    },
     {
       "@type": "Question",
       "name": "Is the Essential Eight mandatory for private sector organisations?",
@@ -174,14 +182,14 @@ const breadcrumbSchema = {
   <section class="svc-hero">
     <CinematicBackground static />
     <div class="container svc-hero-copy" style="position:relative;z-index:1;">
-      <p class="eyebrow">Essential Eight · Complete Guide · Updated October 2026</p>
+      <p class="eyebrow">Essential Eight · Complete Guide · Updated December 2026</p>
       <h1 style="max-width:900px;">The Essential Eight explained — everything you need to know.</h1>
       <p class="section-lead" style="max-width:760px;">
         The Essential Eight — also written <strong>Essential 8</strong> or <strong>E8</strong> — is Australia's most widely applied cyber security framework, developed by the ASD (Australian Signals Directorate) and maintained by the ACSC. It is designed to protect organisations against the most common and damaging attack techniques observed in real Australian incidents. This guide covers what it is, who needs it, how the maturity model works, each of the eight controls in detail, and exactly how to achieve ML2 — the ASD-recommended baseline.
       </p>
       <ul class="trust-signals">
         <li>4,000+ words</li>
-        <li>Updated October 2026</li>
+        <li>Updated December 2026</li>
         <li>Covers ML1 / ML2 / ML3</li>
         <li>All 8 controls</li>
       </ul>
@@ -197,6 +205,17 @@ const breadcrumbSchema = {
     <div class="container" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
       <span style="background:#D97706;color:var(--on-status);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:3px 10px;border-radius:6px;white-space:nowrap;">Heads up</span>
       <p style="margin:0;font-size:14px;color:#A63A12;line-height:1.5;flex:1;">ASD published the <strong>Essentials</strong>, the successor to the Essential Eight, on <strong>15 October 2026</strong>. It replaces the single maturity level with area-by-area reporting, across chapters for enterprise IT, cloud and operational technology. The Essential Eight still applies wherever a contract or regulator names it, and existing E8 work counts — don't stop your programme. <a href={`${base}resources/asd-essentials-framework/`} style="color:#92400E;font-weight:700;text-decoration:underline;">Read our transition guide →</a></p>
+    </div>
+  </section>
+
+  <!-- SHORT ANSWER: is it being replaced? -->
+  <section class="section" id="being-replaced" style="padding-top:2.5rem;padding-bottom:0;">
+    <div class="container">
+      <div class="card" style="max-width:760px;">
+        <h2 style="font-size:1.35rem;margin-top:0;">Is the Essential Eight being replaced?</h2>
+        <p class="muted">Yes, but not overnight. ASD published its successor, the Essentials, on 15 October 2026. ASD has not published a retirement date for the Essential Eight, and says to keep meeting any regulatory or contractual obligation that names it. Work you have already done carries across, but maturity ratings do not convert automatically.</p>
+        <p class="muted small" style="margin-bottom:0;">Source: <a href="https://www.cyber.gov.au/essentials" rel="noopener" target="_blank">ASD, the Essentials</a>. Need to reach a maturity level for a contract or insurer? See our <a href={`${base}services/essential-eight/`}>Essential Eight assessment and uplift service</a>.</p>
+      </div>
     </div>
   </section>
 
@@ -234,16 +253,13 @@ const breadcrumbSchema = {
         The Essential Eight is a prioritised set of eight cyber security mitigation strategies developed by the Australian Signals Directorate (ASD) and maintained by the Australian Cyber Security Centre (ACSC). It is not a broad management standard — it is a focused, high-impact baseline designed to protect Australian organisations against the attack techniques that cause the most harm in practice.
       </p>
       <p class="muted">
-        The framework originated as the "Top 4" mitigation strategies — application control, patching applications, configuring Microsoft Office macros, and user application hardening. These four controls, when implemented correctly, were found to mitigate the majority of targeted cyber intrusions observed by the ACSC. Over time, as threat actors broadened their techniques, the ASD expanded the set to eight controls by adding: restricting administrative privileges, patching operating systems, multi-factor authentication, and regular backups.
+        The framework originated as the "Top 4" mitigation strategies — application control (then called application whitelisting), patching applications, patching operating systems, and restricting administrative privileges. In February 2017, ASD expanded the set to eight controls by adding: configuring Microsoft Office macros, user application hardening, multi-factor authentication, and regular backups.
       </p>
       <p class="muted">
         What makes the Essential Eight powerful is that it is grounded in real incident data. The ACSC responds to hundreds of cyber incidents in Australia each year, and the eight controls are a direct product of analysing which defensive measures, had they been in place, would have prevented or contained those incidents. This is not a theoretical framework built from first principles — it reflects what actually works against the techniques that adversaries actually use against Australian targets.
       </p>
       <p class="muted">
         It is important to understand what the Essential Eight is not. It is not a comprehensive information security management framework — that role belongs to ISO 27001 or the ISM (Information Security Manual). The Essential Eight addresses cyber attack prevention and recovery. It does not cover physical security, personnel security, governance structures, risk management processes, or the full scope of a security programme. Organisations that require a complete security management system will typically use the Essential Eight as the technical control baseline within a broader ISO 27001 or PSPF-aligned programme.
-      </p>
-      <p class="muted">
-        The ASD's own analysis estimates that organisations implementing all eight strategies to Maturity Level 2 would mitigate approximately 85% of the most common attack vectors observed in Australian incident response. That 85% figure is the reason the framework attracts so much attention — no other single framework delivers that level of risk reduction for the effort required.
       </p>
     </div>
   </section>

@@ -29,7 +29,7 @@ const articleSchema = {
     }
   },
   "datePublished": "2026-07-01",
-  "dateModified": "2026-10-15",
+  "dateModified": "2026-12-27",
   "url": "https://www.compliance365.com.au/resources/asd-essentials-framework/"
 };
 
@@ -37,6 +37,30 @@ const faqSchema = {
   "@context": "https://schema.org",
   "@type": "FAQPage",
   "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "When will the Essential Eight be retired?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "ASD has not published a date. Its FAQ says it is consulting regulators and will advise on transition expectations later. The 12 and 24 month figures you may see quoted were estimates given to iTnews in June 2026, not a published ASD schedule."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Should I start new Essential Eight work now?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Only if you need it. ASD says not to start work solely to reach a superseded Essential Eight target, unless a regulator, contract or other obligation still requires it, or the work addresses a material cyber security risk. If you are already part way through an approved programme, ASD says to keep going and check it against the Essentials as you go."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does my Essential Eight maturity level convert to an Essentials rating?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No, not automatically. The two measure different things. Your maturity level is a useful starting baseline, and much of the evidence can be reused, but each action in the Essentials is rated on how effective it is in each domain."
+      }
+    },
     {
       "@type": "Question",
       "name": "Should I stop my Essential Eight programme?",
@@ -157,7 +181,7 @@ const breadcrumbSchema = {
   <section class="svc-hero">
     <CinematicBackground static />
     <div class="container svc-hero-copy" style="position:relative;z-index:1;">
-      <p class="eyebrow">ASD Framework Update · Thought Leadership · Published 1 July 2026 · Updated 15 October 2026</p>
+      <p class="eyebrow">ASD Framework Update · Thought Leadership · Published 1 July 2026 · Updated 27 December 2026</p>
       <div style="display:inline-flex;align-items:center;gap:0.5rem;background:#f0fdf4;border:1px solid #16a34a;border-radius:20px;padding:0.35rem 0.9rem;margin-bottom:1.25rem;">
         <span style="width:8px;height:8px;border-radius:50%;background:#16a34a;display:inline-block;flex-shrink:0;"></span>
         <span style="font-size:0.8rem;font-weight:700;color:#15803d;letter-spacing:0.5px;">Published 15 October 2026 — enterprise IT, cloud and OT chapters</span>
@@ -168,7 +192,7 @@ const breadcrumbSchema = {
       </p>
       <ul class="trust-signals">
         <li>Verified facts only</li>
-        <li>Updated 15 October 2026</li>
+        <li>Updated 27 December 2026</li>
         <li>Covers transition timeline</li>
         <li>Practitioner-focused</li>
       </ul>
@@ -176,6 +200,31 @@ const breadcrumbSchema = {
         <a href={ctaUrl} class="btn-hdk-primary">Book a 30-min call</a>
         <a href={`${base}posture-scan/`} class="btn-hdk-ghost">Run a free posture scan</a>
       </div>
+    </div>
+  </section>
+
+  <!-- ASD'S CURRENT POSITION -->
+  <section class="section" id="asd-position" style="padding-bottom:1.5rem;">
+    <div class="container">
+      <h2>What ASD says today</h2>
+      <p class="muted" style="max-width:760px;">
+        ASD has replaced the Essential Eight with the Essentials, but it has not set a date for the old framework to end. If a law, regulator or contract names the Essential Eight, you still have to meet it.
+      </p>
+      <div class="grid-3" style="margin-top:1.5rem;">
+        <div class="card">
+          <h3>When will the Essential Eight be retired?</h3>
+          <p class="muted small" style="margin-bottom:0;">ASD has not published a date. Its FAQ says it is consulting regulators and will advise on transition expectations later. The 12 and 24 month figures you may see quoted were estimates given to iTnews in June 2026, not a published ASD schedule.</p>
+        </div>
+        <div class="card">
+          <h3>Should I start new Essential Eight work now?</h3>
+          <p class="muted small" style="margin-bottom:0;">Only if you need it. ASD says not to start work solely to reach a superseded Essential Eight target, unless a regulator, contract or other obligation still requires it, or the work addresses a material cyber security risk. If you are already part way through an approved programme, ASD says to keep going and check it against the Essentials as you go.</p>
+        </div>
+        <div class="card">
+          <h3>Does my Essential Eight maturity level convert to an Essentials rating?</h3>
+          <p class="muted small" style="margin-bottom:0;">No, not automatically. The two measure different things. Your maturity level is a useful starting baseline, and much of the evidence can be reused, but each action in the Essentials is rated on how effective it is in each domain.</p>
+        </div>
+      </div>
+      <p class="muted small" style="margin-top:1.25rem;">Sources: ASD, <a href="https://www.cyber.gov.au/sites/default/files/2026-10/Transitioning%20from%20the%20Essential%20Eight.pdf" rel="noopener" target="_blank">Transitioning from the Essential Eight</a> and <a href="https://www.cyber.gov.au/sites/default/files/2026-10/ASD%20Essentials%20overview%20-%20Frequently%20asked%20questions.pdf" rel="noopener" target="_blank">ASD Essentials overview: frequently asked questions</a> (October 2026). Checked 27 December 2026. If you need an assessment for a contract or insurer, see our <a href={`${base}services/essential-eight/`}>Essential Eight service</a>.</p>
     </div>
   </section>
 
@@ -187,6 +236,7 @@ const breadcrumbSchema = {
       <div class="card" style="border-left:4px solid #BE4A1E;max-width:760px;">
         <p style="font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;color:var(--accent-ink);margin:0 0 1rem;">Table of Contents</p>
         <ol style="margin:0;padding-left:1.25rem;display:grid;gap:0.6rem;">
+          <li><a href="#asd-position" style="color:var(--accent-ink);text-decoration:none;font-weight:500;">What ASD says today</a></li>
           <li><a href="#whats-happening" style="color:var(--accent-ink);text-decoration:none;font-weight:500;">What has been published</a></li>
           <li><a href="#essentials-explained" style="color:var(--accent-ink);text-decoration:none;font-weight:500;">The Essentials series explained</a></li>
           <li><a href="#timeline" style="color:var(--accent-ink);text-decoration:none;font-weight:500;">The transition timeline</a></li>
@@ -227,7 +277,7 @@ const breadcrumbSchema = {
       <div class="card" style="border-left:4px solid #16a34a;background:#f0fdf4;margin-top:2rem;">
         <p style="font-weight:700;color:#15803d;margin:0 0 0.5rem;">Sources</p>
         <p class="muted small" style="margin:0 0 0.5rem;"><a href="https://www.cyber.gov.au/essentials" rel="noopener" target="_blank">ASD, the Essentials</a>; <a href="https://www.cyber.gov.au/publication/what-is-the-essentials" rel="noopener" target="_blank">ASD, What is the Essentials? (published 15 October 2026)</a>; <a href="https://www.itnews.com.au/news/asds-essential-eight-replacement-moves-away-from-maturity-ladder-629637" rel="noopener" target="_blank">iTnews, ASD's Essential Eight replacement moves away from maturity ladder</a>; <a href="https://opengovasia.com/australia-expands-cyber-resilience-guidance-with-asd-essentials/" rel="noopener" target="_blank">OpenGov Asia, Australia expands cyber resilience guidance with ASD Essentials</a>; <a href="https://www.cyber.gov.au/about-us/view-all-content/news/consultation-on-evolution-of-essential-eight" rel="noopener" target="_blank">ASD, Consultation on evolution of Essential Eight</a> (June 2026); <a href="https://www.itnews.com.au/news/asd-to-retire-essential-eight-cyber-security-framework-within-next-two-years-626851" rel="noopener" target="_blank">iTnews, ASD to retire Essential Eight within next two years</a> (June 2026). Last reviewed 15 October 2026.</p>
-        <p class="muted small" style="margin:0;">This page states what ASD has published and what has been reported about it. Where something comes from news coverage rather than ASD itself, we say so. Our chapter-by-chapter mapping from the Essential Eight will follow once we have worked through each chapter in full.</p>
+        <p class="muted small" style="margin:0;">This page states what ASD has published and what has been reported about it. Where something comes from news coverage rather than ASD itself, we say so. Our <a href={`${base}resources/essential-eight-to-essentials-mapping/`}>mapping from the Essential Eight</a> covers enterprise IT.</p>
       </div>
     </div>
   </section>
@@ -350,7 +400,7 @@ const breadcrumbSchema = {
             <div style="width:2px;background:#DDD8CF;flex:1;min-height:40px;margin-top:4px;"></div>
           </div>
           <div class="card" style="flex:1;margin-bottom:0;">
-            <p style="font-weight:700;margin:0 0 0.4rem;">Essential Eight deprecation begins (approximate)</p>
+            <p style="font-weight:700;margin:0 0 0.4rem;">Essential Eight deprecation begins (June 2026 estimate, not an ASD date)</p>
             <p class="muted small" style="margin:0;">ASD told iTnews in June 2026 that it expected the Essential Eight to begin deprecation about 12 months after the announcement. ASD has not published a fixed date. Procurement panels and regulators are expected to start updating their requirements during this window. Essential Eight references in contracts will need to be reviewed and updated over time.</p>
           </div>
         </div>
@@ -364,8 +414,8 @@ const breadcrumbSchema = {
             <div style="width:16px;height:16px;border-radius:50%;background:#6B6860;border:3px solid white;box-shadow:0 0 0 2px #6B6860;flex-shrink:0;"></div>
           </div>
           <div class="card" style="flex:1;margin-bottom:0;">
-            <p style="font-weight:700;margin:0 0 0.4rem;">Essential Eight fully retired (approximate)</p>
-            <p class="muted small" style="margin:0;">ASD's June 2026 estimate was full retirement about 24 months after the announcement; when the Essentials becomes mandatory has not been settled. By this point, procurement panels and regulators should have updated their requirements to reference the Essentials series. Organisations will need Essentials series compliance documentation rather than Essential Eight evidence packs.</p>
+            <p style="font-weight:700;margin:0 0 0.4rem;">Essential Eight fully retired (June 2026 estimate, not an ASD date)</p>
+            <p class="muted small" style="margin:0;">ASD's June 2026 estimate was full retirement about 24 months after the announcement; when the Essentials becomes mandatory has not been settled. ASD's own October 2026 documents give no retirement date, so don't plan a contract or budget around this one.</p>
           </div>
         </div>
 
@@ -482,7 +532,7 @@ const breadcrumbSchema = {
             <li>Maintaining existing ML2 controls and evidence</li>
             <li>Meeting current procurement and insurance requirements</li>
             <li>Quarterly evidence reviews and control monitoring</li>
-            <li>Working toward ML2 if not yet achieved</li>
+            <li>Working toward ML2 if a regulator, contract or insurer requires it, or the work fixes a real risk</li>
           </ul>
         </div>
         <div class="card feature">
@@ -516,15 +566,14 @@ const breadcrumbSchema = {
             <li>You need cyber insurance and your insurer requires ML2 evidence</li>
             <li>You have a DISP or SOCI Act obligation to meet</li>
             <li>You have an enterprise customer running TPRM that references E8</li>
-            <li>Your board or executive team is asking for a cyber security baseline today</li>
-          </ul>
-          <p class="muted small" style="margin-top:1rem;">In all of these cases, starting on the Essential Eight now is correct. The controls carry forward to the Essentials series. You will not redo the work. The uplift you do today addresses the same outcomes the new framework will require.</p>
+                      </ul>
+          <p class="muted small" style="margin-top:1rem;">In all of these cases, starting on the Essential Eight now is correct. The controls carry forward to the Essentials series. Most of the work can be reused, though ASD asks you to check it against the Essentials and some of it will need strengthening.</p>
         </div>
 
         <div class="card feature">
-          <h3>You might align straight to the Essentials if:</h3>
+          <h3>Go straight to the Essentials if:</h3>
           <ul class="muted small" style="padding-left:1.25rem;display:grid;gap:0.5rem;margin-top:0.75rem;">
-            <li>You have no immediate procurement driver and a 12+ month runway</li>
+            <li>Nothing you have signed, and no regulator, requires the Essential Eight</li>
             <li>You operate in a cloud-native or OT environment where E8 is a poor fit and the new cloud or OT chapter fits better</li>
             <li>You have already done significant security uplift and are assessing which framework to formally align to</li>
           </ul>
