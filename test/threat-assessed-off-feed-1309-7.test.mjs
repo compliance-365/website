@@ -81,7 +81,10 @@ describe('Threat intel screen: assessed advisories that left the feed', { skip: 
     await a.locator('.ti-row').first().waitFor();
     assert.ok(urls.length && urls.every((u) => /[?&]feed=wide\b/.test(u)), 'asks for the wide feed: ' + urls.join(' '));
     const tile = a.locator('#tiKpiRow .kpi', { hasText: 'Affecting us' });
-    await until(async () => /^1\b/.test(await tile.innerText()), 6000); /* the number counts up */
+    /* Each tile first draws its final number, then counts up from 0 over 1.2 s (countUp in app.js), so for a moment
+       it reads 1, then 0, then 1 again. Wait out the count-up, then check the number it settles on. */
+    await until(async () => /^1\b/.test(await tile.innerText()), 6000);
+    await new Promise((r) => setTimeout(r, 1500));
     assert.match(await tile.innerText(), /^1\b/);
     await a.locator('button[data-action="App.filterThreat"][data-id="affected"]').first().click().catch(() => tile.click());
     const row = a.locator('.ti-row', { hasText: 'CVE-2026-65660' });
