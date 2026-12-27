@@ -1,7 +1,7 @@
 ---
 title: "Privacy Act Tranche 2: What the Draft Bill Means for Australian Businesses"
 seoTitle: "Privacy Act Tranche 2 Draft Bill: What It Means"
-description: "The tranche 2 Privacy Act exposure draft brings a fair and reasonable test, tighter consent and 72-hour breach statements. It isn't law yet. What to prepare now."
+description: "The tranche 2 Privacy Act draft brings a fair and reasonable test, tighter consent and 72-hour breach statements. It isn't law yet. What to prepare now."
 date: 2026-10-10
 author: "Compliance365"
 tags: ["Privacy Act", "APPs", "Data Breach", "ISO 27701", "Australia"]
