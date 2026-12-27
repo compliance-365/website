@@ -36,6 +36,18 @@ test('the cost guide takes our prices from the estimator and names whose audit e
   assert.doesNotMatch(src, /factor|r\.plus/);
 });
 
+test('the cost guide opens with a first-year total that matches our price plus the audit estimate', async () => {
+  const src = read(COST);
+  const { FRAMEWORKS } = await import('../src/data/cost-estimator.js');
+  const [lo, hi] = FRAMEWORKS.iso42001.scopes[0].bands.s;
+  const [auditLo, auditHi] = src.match(/AUDIT_ESTIMATE = \[(\d+), (\d+)\]/).slice(1).map(Number);
+  const k = (n) => `$${n / 1000}k`;
+  const desc = src.match(/const pageDesc = '([^']+)'/)[1];
+  assert.ok(desc.includes(`${k(lo + auditLo)}–${k(hi + auditHi)} in year one`), desc);
+  assert.ok(desc.includes(`${k(lo)}–${k(hi)} to get ready`), desc);
+  assert.ok(src.indexOf('{firstYear}</strong>') < src.indexOf('id="prices"'), 'the total is in the first lines');
+});
+
 test('the audit guide says consultants cannot certify and sources each accreditation', () => {
   const src = read(AUDIT);
   assert.match(src, /Consultants, including us, cannot issue the certificate/);
@@ -102,5 +114,20 @@ test('the "who needs ISO 42001" guide says it is voluntary, sources each buyer a
   assert.doesNotMatch(src, /\$\d/);
   for (const p of ['src/components/RelatedResources.astro', 'src/components/FreeResources.astro', 'src/pages/services/iso42001.astro', 'src/pages/resources/index.astro', 'public/llms.txt']) {
     assert.match(read(p), /who-needs-iso42001/, p);
+  }
+});
+
+test('the AI impact assessment guide has the template, a clearly made-up example and the right clauses', () => {
+  const src = read('src/pages/resources/ai-impact-assessment.astro');
+  const title = src.match(/const pageTitle = '([^']+)'/)[1];
+  const desc = src.match(/const pageDesc = '([^']+)'/)[1];
+  assert.match(title, /AI Impact Assessment/);
+  assert.ok(title.length <= 65 && desc.length <= 160, `${title.length} / ${desc.length}`);
+  assert.match(src, /This example is made up\./);
+  for (const c of [/6\.1\.4/, /8\.4/, /A\.5\.2/, /A\.5\.3/, /A\.5\.4/, /A\.5\.5/]) assert.match(src, c);
+  assert.equal(src.match(/const parts = \[([\s\S]*?)\n\];/)[1].trim().split('\n').length, 10, 'the page says ten headings');
+  assert.match(read('src/pages/resources/iso42001-vs-nist-ai-rmf-eu-ai-act.astro'), /Clause 6\.1\.4 — AI system impact assessment/);
+  for (const p of ['src/components/RelatedResources.astro', 'src/components/FreeResources.astro', 'src/pages/resources/index.astro', 'src/content/blog/ai-governance-iso42001-playbook.md', 'public/llms.txt']) {
+    assert.match(read(p), /ai-impact-assessment/, p);
   }
 });

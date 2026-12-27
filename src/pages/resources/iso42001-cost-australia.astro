@@ -12,12 +12,18 @@ const base = import.meta.env.BASE_URL || '/';
 const ctaUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled';
 
 const pageTitle = 'ISO 42001 Certification Cost in Australia (2026 Prices)';
-const pageDesc = 'ISO 42001 costs $18k–$100k to get ready, by size, plus the audit fee. See our prices, what changes them, and what you pay after year one.';
+const pageDesc = 'ISO 42001 costs a business under 50 staff about $33k–$78k in year one: $18k–$28k to get ready, plus the audit. See prices for every size.';
 
 // Prices come from the cost estimator's data, so this table and the
 // estimator below it can't disagree.
 const F = FRAMEWORKS.iso42001;
 const bands = F.scopes[0].bands;
+// First-year total for a business under 50 staff: our price plus CertBetter's
+// estimate of the first certification audit (its lowest smaller-body figure to
+// its highest larger-body figure). The description repeats the total; a test
+// checks that they agree.
+const AUDIT_ESTIMATE = [15000, 50000];
+const firstYear = audRange([bands.s[0] + AUDIT_ESTIMATE[0], bands.s[1] + AUDIT_ESTIMATE[1]]);
 const rows = SIZES.map((s) => {
   const b = bands[s.id];
   const lic = checkpointLicence('iso42001', s.id);
@@ -31,7 +37,7 @@ const rows = SIZES.map((s) => {
 const faqs = [
   {
     q: 'How much does ISO 42001 certification cost in Australia?',
-    a: `There are two costs. Getting ready with our help is a fixed price: ${audRange(bands.s)} for a business under 50 staff, ${audRange(bands.m)} for 50–250 staff, and up to ${aud(bands.xl[1])} above 500 staff, ex GST. The certification audit is separate and paid to the certification body. One comparison site estimates $25,000–$50,000 for the larger bodies and sometimes $15,000–$20,000 for smaller ones.`,
+    a: `For a business under 50 staff, plan for about ${firstYear} in the first year. That is our fixed price of ${audRange(bands.s)} to get you ready, ex GST, plus the certification audit, which the comparison site CertBetter estimates at $15,000–$50,000 depending on the certification body. Getting ready costs ${audRange(bands.m)} for 50–250 staff, and up to ${aud(bands.xl[1])} above 500 staff. Your own staff time is extra.`,
   },
   {
     q: 'Is ISO 42001 cheaper if we already have ISO 27001?',
@@ -89,7 +95,12 @@ const schema = [
     <p class="eyebrow">ISO 42001 · Cost guide · Updated December 2026</p>
     <h1>What ISO 42001 certification costs in Australia</h1>
     <div class="prose">
-      <p><strong>Short answer:</strong> plan for two bills. Getting ready with our help costs <strong>{audRange(bands.s)}</strong> for a business under 50 staff and <strong>{audRange(bands.m)}</strong> for 50–250 staff. The certification audit is a separate fee, paid to the certification body. If you already hold ISO 27001, our price is typically 30–40% lower.</p>
+      <p><strong>Short answer:</strong> ISO 42001 certification in Australia costs a business under 50 staff about <strong>{firstYear}</strong> in the first year. That is two bills:</p>
+      <ul>
+        <li><strong>Getting ready: {audRange(bands.s)}.</strong> This is our fixed price. For 50–250 staff it is {audRange(bands.m)}.</li>
+        <li><strong>The certification audit: about {audRange(AUDIT_ESTIMATE)}.</strong> You pay this to the certification body, not to us. The range is <a href="#audit-fee">CertBetter's estimate</a>, and depends on which body you choose.</li>
+      </ul>
+      <p>Your own staff time is extra. If you already hold ISO 27001, our price is typically 30–40% lower.</p>
       <p class="muted">Our prices are fixed, in Australian dollars, ex GST. We publish them so you can budget before you talk to anyone.</p>
     </div>
     <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">

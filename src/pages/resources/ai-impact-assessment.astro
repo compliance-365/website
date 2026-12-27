@@ -1,0 +1,232 @@
+---
+import Base from '../../layouts/BaseLayout.astro';
+import ReadinessScoreBox from '../../components/ReadinessScoreBox.astro';
+import CheckpointCallout from '../../components/CheckpointCallout.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import DigestSignup from '../../components/DigestSignup.astro';
+
+const base = import.meta.env.BASE_URL || '/';
+const ctaUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled';
+
+const pageTitle = 'AI Impact Assessment: Template and Worked Example';
+const pageDesc = 'How to do an AI impact assessment for ISO 42001: a six-question screen, a template you can copy, a filled-in example, and what auditors check.';
+
+const parts = [
+  ['The system', 'What is it for? Who supplies it? What must it never be used for?'],
+  ['The data', 'What goes in, where it came from, and whether it includes personal information.'],
+  ['Who is affected', 'The people it is used on, not only the people who use it. Include anyone who may find it harder to be treated fairly.'],
+  ['Benefits', 'What gets better, and for whom.'],
+  ['Harms', 'What could go wrong for those people, including likely misuse. Say how likely and how serious each one is.'],
+  ['Wider effects', 'Effects on jobs, communities or the environment. A sentence or two is enough for a small internal tool.'],
+  ['What you will do', 'The action for each harm, who owns it and the date.'],
+  ['Human checks', 'Who reviews the output, what they can change, and how someone can question a result.'],
+  ['Decision', 'Go ahead, go ahead with conditions, or stop. A name and a date.'],
+  ['Next review', 'A date, and the changes that would bring it forward.'],
+];
+
+const example = [
+  { harm: 'A good applicant is ranked low because their CV is laid out differently, or has a career break', who: 'Applicants', before: 'High', action: 'Rank on the job criteria only. A recruiter reads every application, including the lowest ranked.', after: 'Medium' },
+  { harm: 'Older applicants, or people whose first language isn\u2019t English, are ranked lower as a group', who: 'Groups of applicants', before: 'High', action: 'Test with 40 past applications before starting. Compare the ranking with the recruiters\u2019 own shortlists each quarter, and stop if a pattern appears.', after: 'Medium' },
+  { harm: 'Applicants don\u2019t know a computer ranked them', who: 'Applicants', before: 'Medium', action: 'Say so on the application page, with a contact for questions. Check the privacy policy.', after: 'Low' },
+  { harm: 'Recruiters start trusting the ranking and stop reading', who: 'Applicants and recruiters', before: 'High', action: 'Hide the score until the recruiter has recorded their own view. Check ten files a month.', after: 'Medium' },
+  { harm: 'The supplier uses CVs to train its model', who: 'Applicants', before: 'Medium', action: 'Turn training off, and get it in the contract before any CV is loaded.', after: 'Low' },
+];
+
+const faqs = [
+  { q: 'Does ISO 42001 require an AI impact assessment?', a: 'Yes. Clause 6.1.4 asks you to set a process for it, and clause 8.4 asks you to carry it out at planned times and when something significant changes. The Annex A controls in A.5 cover the process, the records, and the effects on people and on society.' },
+  { q: 'Is it the same as an AI risk assessment?', a: 'No. A risk assessment looks at what AI could do to your organisation and its goals. An impact assessment looks at what it could do to people and to society. The results of the impact assessment feed into the risk assessment.' },
+  { q: 'Is it the same as a privacy impact assessment?', a: 'No, but they overlap. A privacy impact assessment covers personal information. An AI impact assessment also covers fairness, safety, wrong answers and misuse, even when no personal information is involved. Do them together so you ask each question once.' },
+  { q: 'Do we need one for Microsoft Copilot or ChatGPT?', a: 'If your AI management system covers them, yes, but keep it in proportion. One page is enough for drafting and search. Do a full one if staff use the tool in decisions about people.' },
+  { q: 'Is there a standard for AI impact assessments?', a: 'Yes. ISO/IEC 42005, published in May 2025, gives guidance on how to do them and includes an example template. ISO 42001 is the one you can be certified to. You don\u2019t have to buy or follow ISO/IEC 42005 to meet it.' },
+  { q: 'How often should we redo it?', a: 'At the interval you set, and whenever something important changes: a new model or supplier, a new group of people, a new use, or a complaint or incident.' },
+];
+
+const url = 'https://www.compliance365.com.au/resources/ai-impact-assessment/';
+const schema = [
+  {
+    '@type': 'Article',
+    headline: pageTitle,
+    description: pageDesc,
+    datePublished: '2026-12-27',
+    dateModified: '2026-12-27',
+    author: { '@type': 'Organization', name: 'Compliance365', url: 'https://www.compliance365.com.au' },
+    publisher: { '@type': 'Organization', name: 'Compliance365', url: 'https://www.compliance365.com.au' },
+    about: [
+      { '@type': 'Thing', name: 'ISO/IEC 42001' },
+      { '@type': 'Thing', name: 'AI system impact assessment' },
+    ],
+    isPartOf: { '@id': 'https://www.compliance365.com.au#website' },
+  },
+  {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.compliance365.com.au/' },
+      { '@type': 'ListItem', position: 2, name: 'Resources', item: 'https://www.compliance365.com.au/resources/' },
+      { '@type': 'ListItem', position: 3, name: 'AI impact assessment', item: url },
+    ],
+  },
+  {
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  },
+];
+---
+
+<Base title={pageTitle} description={pageDesc} schema={schema}>
+  <Header />
+  <main id="main-content" tabindex="-1">
+
+  <section class="container section">
+    <p class="eyebrow">ISO 42001 · Guide and template · Updated December 2026</p>
+    <h1>AI impact assessment: a template and a worked example</h1>
+    <div class="prose">
+      <p><strong>Short answer:</strong> an AI impact assessment is a written record of how an AI system could affect people, what you will do about it, and who agreed. ISO 42001 requires one for the AI systems you cover. Start with a one-page screen. Do the full version only when the AI affects people in a way that matters.</p>
+    </div>
+    <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+      <a class="btn btn-primary" href="#template">Get the template</a>
+      <a class="btn btn-ghost" href="#example">See it filled in</a>
+    </div>
+  </section>
+
+  <section class="container section-tight" id="screen">
+    <h2>Step 1: screen it in six questions</h2>
+    <p class="prose">Ask these before anyone starts using a new AI tool.</p>
+    <ol class="prose">
+      <li>Does it help decide something about a person, such as a job, a loan, a price, care or access to a service?</li>
+      <li>Do customers or the public deal with it directly?</li>
+      <li>Could a wrong answer hurt someone's health, safety, money or rights?</li>
+      <li>Does it use sensitive information, such as health records?</li>
+      <li>Could it treat some groups of people worse than others?</li>
+      <li>Does it act without a person checking first?</li>
+    </ol>
+    <div class="prose">
+      <p><strong>Any yes:</strong> do the full assessment below. <strong>All no:</strong> keep the answers, with a name and a date. That is your record. For a drafting tool, write down that it makes no decisions about people, and why.</p>
+      <p class="muted">These six questions are ours. ISO 42001 leaves the method to you, so change them to suit your business.</p>
+    </div>
+  </section>
+
+  <section class="container section" id="template">
+    <h2>Step 2: the template</h2>
+    <p class="prose">Copy these ten headings into a Word document or a SharePoint list. Two pages is plenty for most systems.</p>
+    <div class="tbl" tabindex="0" role="region" aria-label="AI impact assessment template">
+      <table>
+        <thead><tr><th scope="col">Heading</th><th scope="col">What to write</th></tr></thead>
+        <tbody>
+          {parts.map(([h, d], i) => (<tr><th scope="row">{i + 1}. {h}</th><td>{d}</td></tr>))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="container section-tight" id="example">
+    <h2>Step 3: a filled-in example</h2>
+    <div class="prose">
+      <p class="muted"><strong>This example is made up.</strong> It is not a client, and the answers are not advice for your system.</p>
+      <p><strong>The system.</strong> A company with 120 staff wants an AI tool that reads job applications and ranks them against the job criteria. It must never reject anyone by itself.</p>
+      <p><strong>The data.</strong> CVs and cover letters. These are personal information, and some mention health or family.</p>
+      <p><strong>Who is affected.</strong> About 600 applicants a year, and four recruiters.</p>
+      <p><strong>Benefits.</strong> Applicants hear back sooner. Recruiters spend less time sorting.</p>
+    </div>
+    <div class="tbl" tabindex="0" role="region" aria-label="Harms and actions in the worked example">
+      <table class="wide">
+        <thead><tr><th scope="col">What could go wrong</th><th scope="col">For whom</th><th scope="col">Before</th><th scope="col">What we will do</th><th scope="col">After</th></tr></thead>
+        <tbody>
+          {example.map((r) => (<tr><th scope="row">{r.harm}</th><td>{r.who}</td><td>{r.before}</td><td>{r.action}</td><td>{r.after}</td></tr>))}
+        </tbody>
+      </table>
+    </div>
+    <div class="prose" style="margin-top:1.25rem;">
+      <p><strong>Wider effects.</strong> Small. No recruiter's job goes. The supplier publishes its energy use, and we have linked to it.</p>
+      <p><strong>Human checks.</strong> A recruiter makes every decision and can ignore the ranking. Applicants can ask for a person to look again.</p>
+      <p><strong>Decision.</strong> Go ahead with conditions, approved by the Head of People. No CV is loaded until the test is done and the contract is changed.</p>
+      <p><strong>Next review.</strong> In six months, or sooner if the supplier changes the model, we use it for a new kind of role, or an applicant complains.</p>
+      <p>Look at the "After" column. Three harms are still Medium. That is honest, and it is why the conditions and the review date matter. An assessment where everything ends up Low is hard to believe.</p>
+    </div>
+  </section>
+
+  <section class="container section" id="auditors">
+    <h2>What an auditor will look for</h2>
+    <ul class="prose">
+      <li><strong>A process, not only a form.</strong> When you do one, who does it, and who approves it (clause 6.1.4 and control A.5.2).</li>
+      <li><strong>Finished records.</strong> One for each AI system you cover, signed and dated (clause 8.4 and A.5.3).</li>
+      <li><strong>People outside the business.</strong> Harm to individuals and groups, not only harm to you (A.5.4).</li>
+      <li><strong>Society.</strong> At least a short, honest statement (A.5.5).</li>
+      <li><strong>Actions that got done.</strong> If the assessment says "test before starting", they will ask to see the test.</li>
+      <li><strong>A link to your risks.</strong> What you found should show up in the AI risk assessment.</li>
+    </ul>
+    <p class="prose">Our <a href={`${base}resources/iso42001-audit-australia/`}>ISO 42001 audit guide</a> covers the rest of the audit.</p>
+  </section>
+
+  <section class="container section-tight" id="mistakes">
+    <h2>Common mistakes</h2>
+    <ul class="prose">
+      <li><strong>Only asking the project team.</strong> Talk to someone who will be on the receiving end, or someone who works with them.</li>
+      <li><strong>Doing it after launch.</strong> By then the answer is always "go ahead".</li>
+      <li><strong>Copying the supplier's assessment.</strong> The supplier doesn't know who you will use it on.</li>
+      <li><strong>Never opening it again.</strong> Put the review date in a calendar someone checks.</li>
+    </ul>
+  </section>
+
+  <section class="container section-tight" id="government">
+    <h2>If you work with government</h2>
+    <div class="prose">
+      <p>Australian Government agencies have their own rules. Under the AI policy, <a href="https://www.digital.gov.au/ai/ai-in-government-policy/ai-use-case-impact-assessment" rel="noopener" target="_blank">agencies must assess the AI uses it covers</a> before they go live, and must have applied the rules to existing uses by 30 April 2027. They can use the Digital Transformation Agency's <a href="https://www.digital.gov.au/ai/impact-assessment-tool" rel="noopener" target="_blank">AI impact assessment tool</a>, which is public and worth reading. If you supply an agency, expect it to ask you for some of the answers.</p>
+      <p>Using AI to help make decisions about people? Your privacy policy may need to say so. Our <a href={`${base}automated-decisions-checker/`}>automated decisions checker</a> takes a few minutes.</p>
+    </div>
+  </section>
+
+  <ReadinessScoreBox checklist="iso42001" />
+
+  <section class="container section" id="faq">
+    <h2>Common questions</h2>
+    <div class="prose" style="margin-top:1.5rem;">
+      {faqs.map((f) => (
+        <details class="acc-item">
+          <summary>{f.q}</summary>
+          <p class="acc-body">{f.a}</p>
+        </details>
+      ))}
+    </div>
+    <p class="muted src">Sources: <a href="https://www.iso.org/standard/81230.html" rel="noopener" target="_blank">ISO/IEC 42001:2023</a> and <a href="https://www.iso.org/standard/42005" rel="noopener" target="_blank">ISO/IEC 42005:2025</a>. The template and example are our own words, not text from either standard.</p>
+  </section>
+
+  <section class="container section-tight">
+    <h2>Read next</h2>
+    <div class="grid-3" style="margin-top:1rem;">
+      <a class="card spot next" href={`${base}resources/what-a-good-ai-inventory-looks-like/`}><strong>What a good AI inventory looks like</strong><span class="muted small">List your AI systems before you assess them</span></a>
+      <a class="card spot next" href={`${base}blog/ai-governance-iso42001-playbook/`}><strong>The ISO 42001 playbook</strong><span class="muted small">Build the management system step by step</span></a>
+      <a class="card spot next" href={`${base}services/iso42001/`}><strong>ISO 42001 consulting</strong><span class="muted small">What we build with you</span></a>
+    </div>
+  </section>
+
+  <section class="container section-tight" style="padding-bottom:50px;">
+    <div class="card spot" style="display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+      <div>
+        <h3 style="margin:0 0 6px">Want a second pair of eyes on yours?</h3>
+        <p class="muted" style="margin:0">Bring one AI system to a call. We will tell you whether it needs the full assessment.</p>
+      </div>
+      <a class="btn btn-primary" href={ctaUrl} target="_blank" rel="noopener noreferrer">Book a free 30-min call</a>
+    </div>
+  </section>
+
+  <section class="container" style="padding-bottom:0;">
+    <DigestSignup source="resource-ai-impact-assessment" />
+  </section>
+
+  <CheckpointCallout slug="iso-42001-software" topic="your whole ISO 42001 programme" />
+  </main>
+
+  <Footer />
+</Base>
+
+<style>
+  .prose { max-width: 820px; line-height: 1.7; }
+  .prose li { margin-bottom: .5rem; }
+  .src { max-width: 820px; font-size: .85rem; margin-top: 1rem; }
+  .next { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: inherit; }
+  .tbl { overflow-x: auto; margin-top: 1.25rem; }
+  .tbl table { width: 100%; border-collapse: collapse; }
+  .tbl table.wide { min-width: 820px; }
+  .tbl th, .tbl td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid rgba(138, 129, 114, .35); line-height: 1.55; }
+</style>

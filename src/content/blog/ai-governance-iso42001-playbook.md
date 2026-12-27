@@ -194,7 +194,7 @@ lastModified: 2026-12-27
   <li>What you will do about it, and who agreed</li>
 </ul>
 
-<p>If the system handles personal information, do this alongside your privacy impact assessment so you only ask the questions once.</p>
+<p>If the system handles personal information, do this alongside your privacy impact assessment so you only ask the questions once. Our <a href="/resources/ai-impact-assessment/">AI impact assessment template</a> has a filled-in example.</p>
 
 <hr style="margin:36px 0;border:0;border-top:1px solid #DDD8CF" />
 
