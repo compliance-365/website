@@ -3873,6 +3873,7 @@ window.SpStore = (function () {
   var GUARDED_LISTS = {};
   Object.keys(ID_LISTS).forEach(function (k) { if (!ID_LISTS[k].bulk) GUARDED_LISTS[ID_LISTS[k].list] = true; });
   var idFloors = {};
+  var ownLostReplyRef = null;
   async function readRefIds(k) {
     var rows = await Graph.gAll('/sites/' + siteId + '/lists/' + lists[k] + '/items?$select=id&$expand=fields($select=RefId)&$top=999', provisionOpts);
     var ids = rows.map(function (i) { return i.fields && i.fields.RefId; }).filter(Boolean);
@@ -3885,6 +3886,7 @@ window.SpStore = (function () {
   function idTakenError(id) {
     var e = userError(id + ' is already in use: another Checkpoint window or person saved a record with that number since this window opened. Nothing was saved. Try again and Checkpoint will use the next free number.');
     e.idTaken = id;
+    if (ownLostReplyRef && ownLostReplyRef === id) e.maybeOwnRow = true;
     return e;
   }
   async function checkIdFree(k, ids) {
@@ -3944,7 +3946,11 @@ window.SpStore = (function () {
   async function addItem(k, fields) {
     checkTextLimits(k, fields);
     var guarded = !!(fields.RefId && GUARDED_LISTS[k]);
+    var hadUncertain = guarded && !!uncertainAdds[k + '|' + fields.RefId];
     if (guarded) { var adopted = await adoptUncertainAdd(k, fields); if (adopted != null) return adopted; }
+    /* An earlier try of this very save may have reached SharePoint with its reply lost. If the number is
+       found taken now, it may be that row, so the caller must not save the record again under a new number. */
+    ownLostReplyRef = hadUncertain ? fields.RefId : null;
     if (guarded) await checkIdFree(k, [fields.RefId]);
     var j;
     try {

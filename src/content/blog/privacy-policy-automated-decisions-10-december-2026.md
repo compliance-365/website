@@ -1,7 +1,7 @@
 ---
 title: "Automated Decisions and Your Privacy Policy: The 10 December 2026 Deadline"
 seoTitle: "Automated Decision Disclosure: 10 Dec 2026 Deadline"
-description: "Since 10 December 2026, privacy policies must explain when software makes or substantially informs significant decisions about people. Who is caught and what to write."
+description: "Since 10 December 2026, privacy policies must explain when software makes or informs significant decisions about people. Who is caught and what to write."
 date: 2026-10-10
 author: "Compliance365"
 tags: ["Privacy Act", "APP 1", "AI Governance", "Automated Decision-Making", "Australia"]

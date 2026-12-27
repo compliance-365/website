@@ -115,9 +115,15 @@ after(async () => { if (browser) await browser.close(); if (srv) srv.server.clos
 
 const closeModal = (p) => p.evaluate(() => { document.getElementById('modalBox').classList.remove('open'); document.getElementById('modalOverlay').classList.remove('open'); });
 
+/* The Welcome tour opens 400 ms after the first render, once per person per
+   browser, and can cover a dialog the test has just opened (the click then
+   finds it detached). These tests are about saving, so mark it as seen. */
+const welcomeSeen = async (robot) => { for (const pg of robot.pages) await pg.addInitScript(() => { const g = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { return String(k).indexOf('cpWelcomeSeen') === 0 ? '1' : g.call(this, k); }; }); };
+
 describe('two windows, in the app itself', { skip: skipReason || false }, () => {
   test('a status change refused in the older window leaves no audit entry and says reload', async () => {
     const robot = await openRobotWindows(browser, srv.baseUrl, { count: 2 });
+    await welcomeSeen(robot);
     const [a, b] = robot.pages;
     // One window sets the tenant up first, as in real life; the second
     // opens once it exists (two first-ever loads at once would each
@@ -151,6 +157,7 @@ describe('two windows, in the app itself', { skip: skipReason || false }, () => 
 
   test('an older window cannot delete a record another window has just changed', async () => {
     const robot = await openRobotWindows(browser, srv.baseUrl, { count: 2 });
+    await welcomeSeen(robot);
     const [a, b] = robot.pages;
     await robot.open(a); await robot.ready(a);
     await seedFromDemo(a);
@@ -171,6 +178,7 @@ describe('two windows, in the app itself', { skip: skipReason || false }, () => 
 
   test('deleting an action records the change on its risk too', async () => {
     const robot = await openRobotWindows(browser, srv.baseUrl, { count: 1 });
+    await welcomeSeen(robot);
     const [a] = robot.pages;
     await robot.open(a); await robot.ready(a); await seedFromDemo(a); await robot.open(a); await robot.ready(a); await closeModal(a);
     const linked = robot.items('Actions').find((f) => f.RiskRef && robot.items('Risks').some((r) => r.RefId === f.RiskRef && String(r.ActionRefs || '').includes(f.RefId)));

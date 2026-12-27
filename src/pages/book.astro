@@ -16,7 +16,7 @@ const API_URL = 'https://zzb9g575zh.execute-api.ap-southeast-2.amazonaws.com/Pro
   <main id="main-content" tabindex="-1">
 
   <section class="container section">
-    <div class="grid-2" style="align-items:start;gap:40px">
+    <div class="grid-2 book-grid" style="align-items:start;gap:40px">
       <!-- LEFT: Microsoft Bookings -->
       <div>
         <h1>Book a call</h1>
@@ -48,28 +48,28 @@ const API_URL = 'https://zzb9g575zh.execute-api.ap-southeast-2.amazonaws.com/Pro
 
         <div class="card spot" style="padding:22px;border-radius:16px;">
           <form id="quickMsgForm" novalidate style="display:grid;gap:12px;">
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;">
               <div style="display:flex;flex-direction:column;gap:4px">
                 <label for="qName" style="font-size:0.85rem;font-weight:600;color:var(--text-subtle)">Your name <span aria-hidden="true" style="color:#b91c1c">*</span></label>
                 <input id="qName" name="name" placeholder="Jane Smith" required
-                       style="padding:10px;border-radius:8px;border:1px solid #ccc;">
+                       style="padding:10px;border-radius:8px;border:1px solid #ccc;width:100%;min-width:0;box-sizing:border-box;">
               </div>
               <div style="display:flex;flex-direction:column;gap:4px">
                 <label for="qEmail" style="font-size:0.85rem;font-weight:600;color:var(--text-subtle)">Email <span aria-hidden="true" style="color:#b91c1c">*</span></label>
                 <input id="qEmail" name="email" type="email" placeholder="jane@company.com.au" required
-                       style="padding:10px;border-radius:8px;border:1px solid #ccc;">
+                       style="padding:10px;border-radius:8px;border:1px solid #ccc;width:100%;min-width:0;box-sizing:border-box;">
               </div>
             </div>
 
             <div style="display:flex;flex-direction:column;gap:4px">
               <label for="qCompany" style="font-size:0.85rem;font-weight:600;color:var(--text-subtle)">Company</label>
               <input id="qCompany" name="company" placeholder="Acme Pty Ltd"
-                     style="padding:10px;border-radius:8px;border:1px solid #ccc;">
+                     style="padding:10px;border-radius:8px;border:1px solid #ccc;width:100%;min-width:0;box-sizing:border-box;">
             </div>
             <div style="display:flex;flex-direction:column;gap:4px">
               <label for="qMessage" style="font-size:0.85rem;font-weight:600;color:var(--text-subtle)">Message</label>
               <textarea id="qMessage" name="message" placeholder="What do you need help with?" rows="6"
-                        style="padding:10px;border-radius:8px;border:1px solid #ccc;"></textarea>
+                        style="padding:10px;border-radius:8px;border:1px solid #ccc;width:100%;min-width:0;box-sizing:border-box;"></textarea>
             </div>
 
             <p id="qError" class="small" style="color:#b91c1c;display:none;margin:.4rem 0 0"></p>
@@ -141,3 +141,7 @@ const API_URL = 'https://zzb9g575zh.execute-api.ap-southeast-2.amazonaws.com/Pro
   });
 </script>
 </Base>
+
+<style>
+  .book-grid > * { min-width: 0; }
+</style>

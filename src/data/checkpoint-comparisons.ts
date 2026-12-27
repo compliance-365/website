@@ -76,7 +76,7 @@ export const comparisons: Comparison[] = [
     slug: 'microsoft-purview-compliance-manager',
     name: 'Microsoft Purview Compliance Manager',
     title: 'Checkpoint vs Microsoft Purview Compliance Manager',
-    description: 'How Checkpoint and Microsoft Purview Compliance Manager differ for ISO 27001 and Essential Eight: templates and licensing, the management system, and audit packs.',
+    description: 'How Checkpoint and Microsoft Purview Compliance Manager differ for ISO 27001 and Essential Eight: templates, licensing, the management system and audit packs.',
     h1: 'Checkpoint vs Microsoft Purview Compliance Manager',
     lead: 'Compliance Manager is part of Microsoft Purview and scores your tenant against regulation templates. Checkpoint runs the whole management system that a certification audit looks at. Many organisations use both. Here is how they differ.',
     rows: [
