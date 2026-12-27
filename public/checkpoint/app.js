@@ -1067,7 +1067,7 @@ function showModal(opts) {
     'approve', 'dismiss', 'complete', 'addActionUpdate', 'addManualAction', 'setActionEvidence',
     'editAction', 'reopenAction', 'deleteAction', 'recordCapa', 'editRisk', 'acceptRisk', 'addTreatmentAction', 'approveSoa',
     'closeRisk', 'reopenRisk', 'deleteRisk', 'addOpportunity', 'editOpportunity', 'reviewOpportunity', 'deleteOpportunity', 'editRiskFinancials', 'setFinancialScale', 'markRiskReviewed', 'recordAssessedResidual', 'confirmTargetResidual',
-    'saveVendor', 'endVendor', 'reopenVendor', 'editVendorExitPlan', 'sendVendorQuestionnaire', 'recordVendorQuestionnaire', 'requestVendorQuestionnaireLink', 'markVendorReviewed', 'assessedElsewhere', 'toggleVendorPublicListed',
+    'saveVendor', 'endVendor', 'reopenVendor', 'editVendorExitPlan', 'sendVendorQuestionnaire', 'recordVendorQuestionnaire', 'requestVendorQuestionnaireLink', 'markVendorReviewed', 'assessedElsewhere', 'confirmSupplierKind', 'sortSupplier', 'openProviderSignOff', 'saveProviderSignOff', 'toggleVendorPublicListed',
     'saveAiSystem', 'advanceAiImpactStatus', 'toggleSoc2Pack', 'addSubservice', 'editSubservice', 'editCuecs', 'editSoc2Description', 'soc2BridgeLetter', 'addRopa', 'editRopa', 'openRopa', 'openPia', 'piaAddRow', 'piaRemoveRow', 'savePia', 'piaReport', 'addPrivacyRequest', 'editPrivacyRequest', 'openAiImpact', 'aiIaAddRow', 'aiIaRemoveRow', 'saveAiImpact', 'aiIaRaiseRisk', 'aiImpactReport', 'addAiCandidate', 'dismissAiCandidate',
     'toggleApp', 'setSt', 'verifyControl', 'setControlEvidence', 'setControlJustification', 'setControlInclusionNote', 'restoreFromAuditLog', 'fixDuplicateIds', 'setControlOwner', 'applySharedEvidence',
     'setClauseStatus', 'verifyClause', 'setClauseEvidence', 'setClauseOwner', 'confirmClauseRequirement', 'removeClauseRequirement',
@@ -12282,6 +12282,168 @@ function showModal(opts) {
 
   function vendorOverdue(v) { return !window.CheckpointLib.supplierEnded(v) && !!(v.nextReviewDue && v.nextReviewDue < window.CheckpointLib.todayStr()); }
   /* Review intervals by criticality, from the organisation's settings. */
+  /* ===== Supplier assurance (1.312.0): screens and the one save =====
+     Opening any of these reads only. commitSupplierKind() is the only write for
+     sorting: the Basis column, and the review fields only when the plan says so. */
+  async function commitSupplierKind(v, plan) {
+    var L = window.CheckpointLib;
+    var prev = { basis: v.basis, lastReviewed: v.lastReviewed, nextReviewDue: v.nextReviewDue, reviewStatus: v.reviewStatus };
+    v.basis = plan.basis;
+    if (plan.review) { v.lastReviewed = plan.review.lastReviewed; v.nextReviewDue = plan.review.nextReviewDue; v.reviewStatus = plan.review.reviewStatus; }
+    busy(true);
+    try { await Store.updateVendor(v); }
+    catch (e) {
+      v.basis = prev.basis; v.lastReviewed = prev.lastReviewed; v.nextReviewDue = prev.nextReviewDue; v.reviewStatus = prev.reviewStatus;
+      busy(false); warn(e); toastError('Could not save. The supplier was not changed.'); return false;
+    }
+    if (plan.review) { try { await syncVendorCalendar(v); } catch (e) { warn(e); } }
+    var was = L.supplierBasis(prev.basis);
+    audit('Supplier kind confirmed', 'Vendor', v.id, was.kind ? L.SUPPLIER_KIND_LABELS[was.kind] : 'Not sorted',
+      L.SUPPLIER_KIND_LABELS[plan.basis.kind] + (plan.basis.providerId ? ' (' + plan.basis.providerId + ')' : '') + (plan.basis.kind === 'low' ? ' (Low risk: ' + plan.basis.reason + ', no assessment needed)' : '') + (plan.review ? ' / reviewed ' + plan.review.lastReviewed + ', due ' + plan.review.nextReviewDue : ''));
+    busy(false);
+    log('<b>' + esc(v.id) + '</b> confirmed as: ' + esc(L.SUPPLIER_KIND_LABELS[plan.basis.kind]) + '.');
+    toast('<b>' + esc(v.id) + '</b> sorted: ' + esc(L.SUPPLIER_KIND_LABELS[plan.basis.kind]));
+    renderVendors(); renderNavCounts(); renderCalendar(); renderDash();
+    if (document.getElementById('drawer').classList.contains('open')) App.openVendor(v.id);
+    if (document.getElementById('checkList')) { renderScanChecks(true); }
+    return true;
+  }
+
+  /* The banner on the supplier page: suppliers nobody has sorted yet, each with
+     what Checkpoint would suggest. Nothing here is saved until a person confirms. */
+  function renderVendorSort() {
+    var w = document.getElementById('vendorSortWrap');
+    if (!w) return;
+    var L = window.CheckpointLib;
+    var list = READONLY ? [] : L.supplierSortingList(S.vendors || []);
+    if (!list.length) { w.innerHTML = ''; return; }
+    var rows = list.map(function (i) {
+      var sug = i.suggestion;
+      return '<div class="chk-item"><span class="chk-item-n">' + esc(i.name) + (i.criticality ? ' <span class="src">· ' + esc(i.criticality) + '</span>' : '') +
+        '<span class="src" style="display:block">' + (sug ? 'Suggested: ' + esc(L.SUPPLIER_KIND_LABELS[sug.kind]) + '. ' + esc(sug.reason) : 'Not classified. Say what kind of supplier it is.') + '</span></span>' +
+        (sug ? '<button class="btn sm" data-action="App.confirmSupplierKind" data-id="' + esc(i.id) + '">Confirm</button>' : '') +
+        '<button class="btn ghost sm" data-action="App.sortSupplier" data-id="' + esc(i.id) + '">' + (sug ? 'Choose another' : 'Choose') + '</button></div>';
+    }).join('');
+    w.innerHTML = '<div class="card" style="margin-bottom:16px"><h3>' + (list.length === 1 ? '1 supplier to sort' : list.length + ' suppliers to sort') + '</h3>' +
+      '<p class="src" style="margin:0 0 6px">Big providers such as Microsoft are checked from what they publish. Suppliers that hold your data or reach your systems get a questionnaire. Nothing changes until you confirm.</p>' +
+      '<details' + (list.length <= 6 ? ' open' : '') + '><summary class="src" style="cursor:pointer">Show the list</summary><div class="chk-items">' + rows + '</div></details></div>';
+  }
+
+  /* "Supplier type" section in the supplier drawer. */
+  function supplierTypeHtml(v) {
+    var L = window.CheckpointLib;
+    if (L.supplierEnded(v)) return '';
+    var b = L.supplierBasis(v.basis), h = '<div class="d-sec"><h4>Supplier type</h4>';
+    if (b.kind) {
+      var entry = b.providerId ? L.supplierProviderById(null, b.providerId) : null;
+      h += '<div class="d-kv"><span>Type</span><b>' + esc(L.SUPPLIER_KIND_LABELS[b.kind]) + '</b></div>' +
+        (b.kind === 'large' ? '<div class="d-kv"><span>Published assurance</span><b style="font-weight:400">' + (entry ? 'On the list as ' + esc(entry.name) + ', checked ' + fmtDate(entry.checked) : 'Your own evidence link (not on our list)') + '</b></div>' : '') +
+        (b.kind === 'low' ? '<div class="d-kv"><span>Why no assessment is needed</span><b style="font-weight:400">' + esc(b.reason) + '</b></div>' : '') +
+        (b.confirmedDate ? '<div class="d-kv"><span>Confirmed</span><b style="font-weight:400">' + fmtDate(b.confirmedDate) + (b.confirmedBy ? ' by ' + esc(b.confirmedBy) : '') + '</b></div>' : '');
+      h += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">' +
+        (b.kind === 'large' ? '<button class="btn sm" data-action="App.openProvider" data-id="' + esc(v.id) + '">Open the provider page</button>' : '') +
+        (READONLY ? '' : '<button class="btn ghost sm" data-action="App.sortSupplier" data-id="' + esc(v.id) + '">Change</button>') + '</div>';
+    } else {
+      var sug = L.supplierKindSuggestion(v);
+      h += '<div class="d-kv"><span>Type</span><b style="font-weight:400">Not sorted yet</b></div>' +
+        (sug ? '<div class="d-kv"><span>Suggested</span><b style="font-weight:400">' + esc(L.SUPPLIER_KIND_LABELS[sug.kind]) + '. ' + esc(sug.reason) + '</b></div>' : '');
+      if (!READONLY) h += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">' +
+        (sug ? '<button class="btn sm" data-action="App.confirmSupplierKind" data-id="' + esc(v.id) + '">Confirm</button>' : '') +
+        '<button class="btn ghost sm" data-action="App.sortSupplier" data-id="' + esc(v.id) + '">' + (sug ? 'Choose another' : 'Choose') + '</button></div>';
+    }
+    return h + '</div>';
+  }
+
+  var PROVIDER_DEFAULT_CHECKLIST = ['Who has admin rights, and is multi-factor sign-in required for them?', 'Is access limited to the people who need it, and are leavers removed?', 'Is there a record of what data you keep there?'];
+  var PS_OK = '<svg width="16" height="16" viewBox="0 0 16 16" style="flex:none;color:var(--pass)" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 8.2l2.2 2.2L11 6.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var PS_WARN = '<svg width="16" height="16" viewBox="0 0 16 16" style="flex:none;color:var(--warn)" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 11v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  var PS_FAIL = '<svg width="16" height="16" viewBox="0 0 16 16" style="flex:none;color:var(--fail)" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 5.5l5 5M10.5 5.5l-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  var PS_NONE = '<svg width="16" height="16" viewBox="0 0 16 16" style="flex:none;color:var(--paper-faint)" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.5 2.5"/></svg>';
+  function psRow(ic, title, sub, when, link) {
+    return '<div style="display:grid;grid-template-columns:20px 1fr auto;gap:12px;align-items:start;padding:12px 0;border-top:1px solid var(--line)">' + ic +
+      '<div><div style="color:var(--paper);font-size:var(--fs-2);font-weight:600">' + title + '</div>' + (sub ? '<div class="src" style="margin-top:2px">' + sub + '</div>' : '') + '</div>' +
+      '<div style="text-align:right;font-size:var(--fs-2);color:var(--paper-dim);max-width:150px">' + (when || '') + (link ? '<div style="margin-top:2px">' + link + '</div>' : '') + '</div></div>';
+  }
+  function psPanel(title, sub, rows) {
+    return '<div class="card" style="padding:22px 24px"><div style="font-size:var(--fs-eyebrow);letter-spacing:.2em;text-transform:uppercase;color:var(--accent-ink);font-weight:700">' + title + '</div>' +
+      '<div class="src" style="margin:4px 0 10px">' + sub + '</div>' + rows + '</div>';
+  }
+  var PROVIDER_ACCESS_WORDS = { public: 'Public page', signin: 'Needs a sign-in', request: 'Ask the provider', customer: 'For customers' };
+  /* What the page for a large provider shows. Reads only. */
+  function providerModel(v) {
+    var L = window.CheckpointLib, today = L.todayStr();
+    var b = L.supplierBasis(v.basis);
+    var entry = b.providerId ? L.supplierProviderById(null, b.providerId) : null;
+    var state = entry ? L.providerEntryState(entry, today) : { state: 'unconfirmed', note: 'Not on our list', checked: '' };
+    var defs = relevantCheckDefs();
+    var side = L.providerYourSide(entry || {}, defs, function (d) { var r = checkResult(d); return r === 'pass' || r === 'fail' || r === 'review' ? r : null; });
+    return { b: b, entry: entry, state: state, side: side, signed: L.providerSignedOff(v), assessed: L.supplierAssessed(v.assessed) };
+  }
+  function providerPageHtml(v) {
+    var L = window.CheckpointLib, m = providerModel(v), name = m.entry ? m.entry.name : v.name;
+    var head = m.entry ? L.providerHeadline(name, m.state, m.side) : name + ': your own evidence. Checkpoint has no list entry for this provider, so you add the link at sign-off.';
+    var sub = m.signed ? 'Signed off' + (m.assessed.recordedBy ? ' by ' + esc(m.assessed.recordedBy) : '') + ' on ' + fmtDate(m.assessed.date) + '. Next review ' + (v.nextReviewDue ? fmtDate(v.nextReviewDue) : 'not set') + '.'
+      : 'Not yet signed off by a person.' + (m.entry ? ' List checked by Compliance365 on ' + fmtDate(m.entry.checked) + '.' : '');
+    var theirs;
+    if (m.entry) {
+      theirs = m.entry.proofs.map(function (p) {
+        var ic = m.state.state === 'current' ? PS_OK : PS_WARN;
+        return psRow(ic, esc(p.type), esc(p.scope) + (p.note ? ' ' + esc(p.note) : ''), (p.validTo ? 'To ' + fmtDate(p.validTo) : esc(PROVIDER_ACCESS_WORDS[p.access] || '')),
+          '<a class="chk-link" href="' + esc(p.url) + '" target="_blank" rel="noopener noreferrer">Open proof ↗</a>');
+      }).join('');
+      if (m.state.state !== 'current') theirs = '<div class="src" style="color:var(--warn);margin:0 0 6px">' + esc(m.state.note) + '</div>' + theirs;
+    } else theirs = psRow(PS_NONE, 'Your own evidence', 'Record the certificate or report you read, with a link, when you sign off.', '', '');
+    var terms = v.contract && (v.dpa || !L.vendorHandlesPersonalData(v)) ? psRow(PS_OK, 'Terms and data processing', 'Recorded as in place.', 'Recorded', '')
+      : psRow(PS_WARN, 'Terms and data processing', 'Not recorded. Tick them in Edit once you have read the provider\'s standard terms.', '', READONLY ? '' : '<button class="chk-link" data-action="App.editVendor" data-id="' + esc(v.id) + '">Edit</button>');
+    var mine;
+    if (m.side.rows.length && m.side.measured) {
+      mine = m.side.rows.map(function (r) {
+        var ic = r.state === 'ok' ? PS_OK : r.state === 'warn' ? PS_WARN : r.state === 'fail' ? PS_FAIL : PS_NONE;
+        return psRow(ic, esc(r.label), r.state === 'unknown' ? 'Not scanned yet.' : '', r.state === 'ok' ? 'Clear' : r.state === 'unknown' ? '' : 'Fix this',
+          r.state === 'warn' || r.state === 'fail' ? '<button class="chk-link" data-action="App.go" data-id="scan">Posture scan</button>' : '');
+      }).join('');
+    } else {
+      var items = (m.side.checklist && m.side.checklist.length ? m.side.checklist : PROVIDER_DEFAULT_CHECKLIST);
+      mine = '<div class="src" style="margin:0 0 6px">No scan results yet. Run the posture scan, or check these yourself.</div>' +
+        items.map(function (t) { return psRow(PS_NONE, esc(t), '', '', ''); }).join('');
+    }
+    return '<button class="x" data-action="App.closeDrawer">' + icon('close') + '</button>' +
+      '<div class="id-t">' + esc(v.id) + ' · ' + esc(L.SUPPLIER_KIND_LABELS.large) + ' · ' + esc(v.criticality) + '</div><h2>' + esc(v.name) + '</h2>' +
+      '<p style="color:var(--paper-dim);font-size:var(--fs-2);margin-top:6px">' + esc(m.entry ? m.entry.services : v.service) + '</p>' +
+      '<div class="card" style="margin:16px 0;padding:18px 22px;display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap"><div style="flex:1;min-width:240px">' +
+      '<div class="chk-heading" style="font-size:17px;margin:0 0 4px">' + esc(head) + '</div><div class="src">' + sub + '</div></div>' +
+      (READONLY ? '' : '<button class="btn" data-action="App.openProviderSignOff" data-id="' + esc(v.id) + '">' + (m.signed ? 'Sign off again' : 'Review and sign off') + '</button>') + '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px;align-items:stretch">' +
+      psPanel(esc(name) + '\'s side', 'What they publish. We link to it and never copy it.', theirs + terms) +
+      psPanel('Your side', m.side.rows.length && m.side.measured ? 'Your own settings, from your last scan.' : 'Your own settings.', mine) + '</div>' +
+      '<p class="src" style="margin-top:14px">A certificate does not approve a supplier. Sign-off records that a person read it and decided it fits how you use the service. ISO 27001 A.5.22 and A.5.23.</p>' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button class="btn ghost sm" data-action="App.openVendor" data-id="' + esc(v.id) + '">Supplier record</button></div>';
+  }
+  function providerSignOffHtml(v) {
+    var L = window.CheckpointLib, m = providerModel(v), name = m.entry ? m.entry.name : v.name, today = L.todayStr();
+    var who = (typeof myDisplayName === 'function' && myDisplayName()) || 'You';
+    var next = L.vendorNextReview({ criticality: v.criticality, lastReviewed: today, certExpiryDate: v.certExpiryDate }, today, supplierMonths());
+    var read = m.entry ? m.entry.proofs.map(function (p) {
+      return '<div class="d-kv"><span>' + esc(p.type) + '</span><b style="font-weight:400"><a class="chk-link" href="' + esc(p.url) + '" target="_blank" rel="noopener noreferrer">' + esc(PROVIDER_ACCESS_WORDS[p.access] || 'Open') + ' ↗</a></b></div>';
+    }).join('') + '<div class="d-kv"><span>List checked</span><b>' + fmtDate(m.entry.checked) + '</b></div>'
+      : '<div class="field"><label for="psBy">Which certificate or report did you read?</label><input class="mini" id="psBy" placeholder="Their ISO 27001 certificate (issued by BSI)"></div>' +
+        '<div class="field" style="margin-top:8px"><label for="psUrl">Link to it</label><input class="mini" id="psUrl" placeholder="https://"></div>';
+    return '<button class="x" data-action="App.closeDrawer">' + icon('close') + '</button>' +
+      '<div class="id-t">Sign off · ' + esc(v.criticality) + ' supplier</div><h2>' + esc(v.name) + '</h2>' +
+      '<p style="color:var(--paper-dim);font-size:var(--fs-2);margin-top:6px">You are confirming that you read ' + esc(name) + '\'s published assurance and that it fits how you use the service.</p>' +
+      (m.state.state === 'stale' ? '<p style="color:var(--warn);font-size:var(--fs-2)">' + esc(m.state.note) + '</p>' : '') +
+      '<div class="d-sec"><h4>What you read</h4>' + read + '</div>' +
+      '<div class="d-sec"><h4>What you confirm</h4>' +
+      '<label style="display:flex;gap:10px;align-items:flex-start;font-size:var(--fs-2);color:var(--paper);line-height:1.5;margin-bottom:10px"><input type="checkbox" id="psRead" data-change-action="App.providerSignOffTick" style="accent-color:var(--accent-fill);margin-top:3px"> I read the certificate or report summary, and it covers the services we use.</label>' +
+      '<label style="display:flex;gap:10px;align-items:flex-start;font-size:var(--fs-2);color:var(--paper);line-height:1.5"><input type="checkbox" id="psSide" data-change-action="App.providerSignOffTick" style="accent-color:var(--accent-fill);margin-top:3px"> I know which settings are ours to look after' +
+      (m.side.measured ? ' (' + m.side.toFix + ' to fix on the page)' : '') + '.</label></div>' +
+      '<div class="d-sec"><h4>Your record</h4><div class="d-kv"><span>Assessed by</span><b>' + esc(who) + '</b></div><div class="d-kv"><span>Date</span><b>' + fmtDate(today) + '</b></div>' +
+      '<div class="d-kv"><span>Next review</span><b>' + fmtDate(next) + '</b></div></div>' +
+      '<p class="src" style="margin-top:14px">A certificate does not approve a supplier. This records that a person looked and decided.</p>' +
+      '<div class="chk-btns" style="margin-top:16px"><button class="btn" id="psSave" data-action="App.saveProviderSignOff" data-id="' + esc(v.id) + '" disabled>Save sign-off</button>' +
+      '<button class="chk-link" data-action="App.openProvider" data-id="' + esc(v.id) + '">Cancel</button></div>';
+  }
+
   function supplierMonths() { return window.CheckpointLib.supplierReviewMonths(S.settings || {}); }
   function activeVendors() { return window.CheckpointLib.activeSuppliers(S.vendors || []); }
 
@@ -12770,6 +12932,7 @@ function showModal(opts) {
     var today = window.CheckpointLib.todayStr();
     var mapEl = document.getElementById('vendorMap');
     if (mapEl) { mapEl.innerHTML = vendorMapHtml(window.CheckpointLib.supplierAssurance(S.vendors || [], today)); initSvgTooltip(mapEl); }
+    renderVendorSort();
     var tlEl = document.getElementById('vendorTimeline');
     if (tlEl) { tlEl.innerHTML = vendorTimelineHtml(window.CheckpointLib.supplierTimeline(S.vendors || [], today)); initSvgTooltip(tlEl); }
     var chartEl = document.getElementById('vendorReviewChart');
@@ -26520,6 +26683,7 @@ function showModal(opts) {
         ((v.apps || []).length ? '<div class="d-kv"><span>Microsoft 365 apps</span><b>' + esc(v.apps.join(', ')) + '</b></div>' : '') +
         (v.tier ? '<div class="d-kv"><span>Tiering</span><b style="font-weight:400">' + [v.tier.prod ? 'production access' : '', v.tier.personal ? 'personal information' : '', v.tier.confidential ? 'confidential information' : '', v.tier.hard ? 'hard to replace' : ''].filter(Boolean).join(', ') + '</b></div>' : '') +
         (v.notes ? '<div class="d-kv"><span>Notes</span><b>' + esc(window.CheckpointLib.vendorNotesText(v.notes)) + '</b></div>' : '') + '</div>' +
+        supplierTypeHtml(v) +
         vendorRelationshipHtml(v) +
         vendorRenewalHtml(v) +
         '<div class="d-sec"><h4>Security questionnaire</h4>' +
@@ -26905,6 +27069,94 @@ function showModal(opts) {
       toast('<b>' + esc(v.id) + '</b> marked reviewed' + (plan.overdue ? ' (that review is already past due)' : ''));
       renderVendors(); renderNavCounts(); renderCalendar(); renderDash();
       if (document.getElementById('drawer').classList.contains('open')) App.openVendor(id);
+      if (document.getElementById('checkList')) { renderScanChecks(true); }
+    },
+
+    /* ===== Supplier assurance (1.312.0) =====
+       Sorting suppliers into large provider / holds your data or systems / low
+       risk, the large provider page (their side, your side) and the sign-off. Only
+       a person's confirmation writes anything, and only the Basis column (plus the
+       review fields when a person signs off, or confirms a never-reviewed Low
+       supplier). Opening any of these screens writes nothing. */
+    confirmSupplierKind: async function (id) {
+      var L = window.CheckpointLib;
+      var v = (S.vendors || []).find(function (x) { return x.id === id; });
+      if (!v || READONLY) return;
+      var sug = L.supplierKindSuggestion(v);
+      if (!sug || sug.kind === 'low') { App.sortSupplier(id); return; } /* Low risk needs the person's own reason, so a click alone never counts as a review */
+      var plan = L.supplierBasisPlan(v, { kind: sug.kind, providerId: sug.providerId, reason: '' }, (typeof myDisplayName === 'function' && myDisplayName()) || '', L.todayStr(), supplierMonths());
+      if (!plan.ok) { toastError(plan.errors[0]); return; }
+      await commitSupplierKind(v, plan);
+    },
+    sortSupplier: async function (id) {
+      var L = window.CheckpointLib;
+      var v = (S.vendors || []).find(function (x) { return x.id === id; });
+      if (!v || READONLY) return;
+      var cur = L.supplierBasis(v.basis), sug = L.supplierKindSuggestion(v) || { kind: '', providerId: '' };
+      var today = L.todayStr(), who = (typeof myDisplayName === 'function' && myDisplayName()) || '';
+      var read = function (x) { return { kind: x.kind, providerId: x.kind === 'large' ? x.providerId : '', reason: x.reason }; };
+      var vals = await showModal({
+        title: 'What kind of supplier is ' + v.name + '?',
+        message: 'This decides what Checkpoint asks for. Nothing else about the supplier changes.',
+        fields: [
+          { id: 'kind', label: 'Kind of supplier', type: 'select', value: cur.kind || sug.kind || 'data', options: L.SUPPLIER_KINDS.map(function (k) { return { value: k, label: L.SUPPLIER_KIND_LABELS[k] }; }) },
+          { id: 'providerId', label: 'Large provider: which one?', type: 'select', value: cur.providerId || sug.providerId || '', options: [{ value: '', label: 'Not on the list' }].concat(L.SUPPLIER_PROVIDERS.map(function (p) { return { value: p.id, label: p.name }; })) },
+          { id: 'reason', label: 'Low risk: why is no assessment needed?', type: 'text', value: cur.reason || '', placeholder: 'Supplies stationery, holds no data and has no access' }
+        ],
+        confirmText: 'Save',
+        validate: function (x) { var p = L.supplierBasisPlan(v, read(x), who, today, supplierMonths()); return p.ok ? null : p.errors[0]; }
+      });
+      if (!vals) return;
+      var plan = L.supplierBasisPlan(v, read(vals), who, today, supplierMonths());
+      if (!plan.ok) { toastError(plan.errors[0]); return; }
+      await commitSupplierKind(v, plan);
+    },
+    openProvider: function (id) {
+      var L = window.CheckpointLib;
+      var v = (S.vendors || []).find(function (x) { return x.id === id; });
+      if (!v) return;
+      document.getElementById('drawer').innerHTML = providerPageHtml(v);
+      openDrawerUi('Supplier ' + v.name, { wide: true });
+    },
+    openProviderSignOff: function (id) {
+      var v = (S.vendors || []).find(function (x) { return x.id === id; });
+      if (!v || READONLY) return;
+      document.getElementById('drawer').innerHTML = providerSignOffHtml(v);
+      openDrawerUi('Sign off ' + v.name);
+    },
+    providerSignOffTick: function () {
+      var a = document.getElementById('psRead'), b = document.getElementById('psSide'), btn = document.getElementById('psSave');
+      if (btn) btn.disabled = !(a && b && a.checked && b.checked);
+    },
+    saveProviderSignOff: async function (id) {
+      var L = window.CheckpointLib;
+      var v = (S.vendors || []).find(function (x) { return x.id === id; });
+      if (!v || READONLY) return;
+      var b = L.supplierBasis(v.basis);
+      var entry = b.providerId ? L.supplierProviderById(null, b.providerId) : null;
+      var el = function (x) { return document.getElementById(x); };
+      var today = L.todayStr(), who = (typeof myDisplayName === 'function' && myDisplayName()) || '';
+      var plan = L.providerSignOffPlan(v, entry, {
+        readAssurance: !!(el('psRead') && el('psRead').checked), checkedSide: !!(el('psSide') && el('psSide').checked),
+        by: el('psBy') ? el('psBy').value : '', evidenceUrl: el('psUrl') ? el('psUrl').value : ''
+      }, who, today, supplierMonths());
+      if (!plan.ok) { toastError(plan.errors[0]); return; }
+      var prev = { lastReviewed: v.lastReviewed, nextReviewDue: v.nextReviewDue, reviewStatus: v.reviewStatus, assessed: v.assessed, basis: v.basis };
+      v.lastReviewed = plan.lastReviewed; v.nextReviewDue = plan.nextReviewDue; v.reviewStatus = plan.reviewStatus; v.assessed = plan.assessed; v.basis = plan.basis;
+      busy(true);
+      try { await Store.updateVendor(v); }
+      catch (e) {
+        v.lastReviewed = prev.lastReviewed; v.nextReviewDue = prev.nextReviewDue; v.reviewStatus = prev.reviewStatus; v.assessed = prev.assessed; v.basis = prev.basis;
+        busy(false); warn(e); toastError('Could not save. The supplier was not changed.'); return;
+      }
+      try { await syncVendorCalendar(v); } catch (e) { warn(e); }
+      audit('Supplier assurance signed off', 'Vendor', v.id, (prev.lastReviewed || 'never reviewed') + ' / due ' + (prev.nextReviewDue || 'unset'),
+        'Signed off ' + plan.lastReviewed + ': ' + plan.assessed.by + ' (' + plan.assessed.evidenceUrl + ') / due ' + plan.nextReviewDue);
+      busy(false);
+      log('<b>' + esc(v.id) + '</b> assurance signed off on ' + fmtDate(plan.lastReviewed) + ' — next review ' + fmtDate(plan.nextReviewDue) + '.');
+      toast('<b>' + esc(v.id) + '</b> signed off');
+      renderVendors(); renderNavCounts(); renderCalendar(); renderDash();
+      App.openProvider(id);
       if (document.getElementById('checkList')) { renderScanChecks(true); }
     },
 
