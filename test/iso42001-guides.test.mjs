@@ -131,3 +131,21 @@ test('the AI impact assessment guide has the template, a clearly made-up example
     assert.match(read(p), /ai-impact-assessment/, p);
   }
 });
+
+test('the Annex A controls guide lists all 38 once, in our words, and other pages link to it', () => {
+  const src = read('src/pages/resources/iso42001-annex-a-controls.astro');
+  const title = src.match(/const pageTitle = '([^']+)'/)[1];
+  const desc = src.match(/const pageDesc = '([^']+)'/)[1];
+  assert.match(title, /ISO 42001 Annex A Controls/);
+  assert.ok(title.length <= 65 && desc.length <= 160, `${title.length} / ${desc.length}`);
+  const refs = [...src.matchAll(/\{ ref: '(A\.\d+\.[\d.]+)', name: '[^']+', ask: '[^']+', keep: '[^']+', who: '(?:all|build|sell)' \}/g)].map((m) => m[1]);
+  const run = (p, to) => Array.from({ length: to - 1 }, (_, i) => `${p}.${i + 2}`);
+  // The first number in each group is its objective, so controls start at 2.
+  assert.deepEqual(refs, [...run('A.2', 4), ...run('A.3', 3), ...run('A.4', 6), ...run('A.5', 5), ...run('A.6.1', 3), ...run('A.6.2', 8), ...run('A.7', 6), ...run('A.8', 5), ...run('A.9', 4), ...run('A.10', 4)]);
+  assert.equal(refs.length, 38);
+  assert.match(src, /This example is made up\./);
+  assert.doesNotMatch(src, /\$\d/);
+  for (const p of ['src/components/RelatedResources.astro', 'src/components/FreeResources.astro', 'src/pages/services/iso42001.astro', 'src/pages/resources/index.astro', 'src/pages/resources/iso42001-audit-australia.astro', 'src/content/blog/ai-governance-iso42001-playbook.md', 'public/llms.txt']) {
+    assert.match(read(p), /iso42001-annex-a-controls/, p);
+  }
+});

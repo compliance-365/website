@@ -62,7 +62,7 @@ lastModified: 2026-12-27
       </tr>
       <tr>
         <td style="padding:8px 10px;border-bottom:1px solid #DDD8CF"><strong>Annex A</strong></td>
-        <td style="padding:8px 10px;border-bottom:1px solid #DDD8CF">A decision on each of 38 controls, such as AI policy, data quality, the AI system life cycle, information for users, and suppliers</td>
+        <td style="padding:8px 10px;border-bottom:1px solid #DDD8CF">A decision on <a href="/resources/iso42001-annex-a-controls/">each of 38 controls</a>, such as AI policy, data quality, the AI system life cycle, information for users, and suppliers</td>
       </tr>
     </tbody>
   </table>

@@ -1,0 +1,273 @@
+---
+import Base from '../../layouts/BaseLayout.astro';
+import ReadinessScoreBox from '../../components/ReadinessScoreBox.astro';
+import CheckpointCallout from '../../components/CheckpointCallout.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import DigestSignup from '../../components/DigestSignup.astro';
+
+const base = import.meta.env.BASE_URL || '/';
+const ctaUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled';
+
+const pageTitle = 'ISO 42001 Annex A Controls: All 38 Explained Simply';
+const pageDesc = 'All 38 ISO 42001 Annex A controls in plain English: what each one asks for, the evidence to keep, and which matter if you only use bought-in AI.';
+
+/* Names and explanations are our own words, not the text of the standard.
+   who: 'all' = most organisations; 'build' = mainly those that build or train AI;
+   'sell' = mainly those that supply AI to customers. Our judgement, and the page says so. */
+const groups = [
+  { id: 'a2', ref: 'A.2', name: 'AI policy', lead: 'Say what you will and won\u2019t do with AI, and keep it current.', controls: [
+    { ref: 'A.2.2', name: 'AI policy', ask: 'Have a written policy for how you build or use AI.', keep: 'The approved policy, with an owner and a date', who: 'all' },
+    { ref: 'A.2.3', name: 'Fit with your other policies', ask: 'Check that your privacy, security, buying and staff policies don\u2019t contradict it.', keep: 'A short note of what you compared and what you changed', who: 'all' },
+    { ref: 'A.2.4', name: 'Policy review', ask: 'Review it at the interval you set, and when something big changes.', keep: 'Review dates and decisions, even when nothing changed', who: 'all' },
+  ] },
+  { id: 'a3', ref: 'A.3', name: 'People and reporting', lead: 'Someone owns each AI system, and anyone can raise a worry.', controls: [
+    { ref: 'A.3.2', name: 'Roles and responsibilities', ask: 'Name who approves, owns, checks and can switch off each AI system.', keep: 'A one-page list of roles, with names', who: 'all' },
+    { ref: 'A.3.3', name: 'Raising concerns', ask: 'Give people a safe way to report a problem with AI.', keep: 'The form or mailbox, and what you did about each report', who: 'all' },
+  ] },
+  { id: 'a4', ref: 'A.4', name: 'What your AI runs on', lead: 'Know what each AI system needs, so you can see its risks.', controls: [
+    { ref: 'A.4.2', name: 'Resource records', ask: 'Write down what each AI system depends on at each stage of its life.', keep: 'Your AI inventory', who: 'all' },
+    { ref: 'A.4.3', name: 'Data', ask: 'Record the data each system uses.', keep: 'Data sources, and whether they hold personal information', who: 'all' },
+    { ref: 'A.4.4', name: 'Tools', ask: 'Record the software and tools used to build or run it.', keep: 'A list of tools and versions, or the product name if you bought it', who: 'all' },
+    { ref: 'A.4.5', name: 'Systems and computing', ask: 'Record where it runs.', keep: 'Cloud service, region and main connections', who: 'all' },
+    { ref: 'A.4.6', name: 'People and skills', ask: 'Record who works on it and the skills they need.', keep: 'Skills needed, and training records', who: 'all' },
+  ] },
+  { id: 'a5', ref: 'A.5', name: 'Impact on people', lead: 'Look at what AI could do to people, not only to your business.', controls: [
+    { ref: 'A.5.2', name: 'Impact assessment process', ask: 'Set out when you assess impact, how, and who approves it.', keep: 'The written process', who: 'all' },
+    { ref: 'A.5.3', name: 'Impact assessment records', ask: 'Keep the results for as long as you say you will.', keep: 'Finished assessments, signed and dated', who: 'all' },
+    { ref: 'A.5.4', name: 'Impact on individuals and groups', ask: 'Work out who could be harmed or treated unfairly.', keep: 'Harms, who they affect, and your actions', who: 'all' },
+    { ref: 'A.5.5', name: 'Impact on society', ask: 'Consider wider effects, such as jobs and the environment.', keep: 'A short, honest statement for each system', who: 'all' },
+  ] },
+  { id: 'a6', ref: 'A.6', name: 'The life of an AI system', lead: 'Plan it, test it, release it, watch it. This is the biggest group.', controls: [
+    { ref: 'A.6.1.2', name: 'Goals for responsible development', ask: 'Set goals for building AI responsibly, and design for them.', keep: 'Goals you can measure, such as an error rate', who: 'build' },
+    { ref: 'A.6.1.3', name: 'Development process', ask: 'Define the steps and approvals for designing and building AI.', keep: 'The process, and proof a recent project followed it', who: 'build' },
+    { ref: 'A.6.2.2', name: 'Requirements', ask: 'Write down what a new or changed system must do.', keep: 'Requirements, dated before the build or purchase', who: 'build' },
+    { ref: 'A.6.2.3', name: 'Design records', ask: 'Record how it was designed and why.', keep: 'Design notes, model choice, prompts and versions', who: 'build' },
+    { ref: 'A.6.2.4', name: 'Testing', ask: 'Decide how you will test it and what counts as a pass.', keep: 'Test plan, results and who accepted them', who: 'build' },
+    { ref: 'A.6.2.5', name: 'Release', ask: 'Plan the release, and check the requirements are met first.', keep: 'Release checklist and approval', who: 'all' },
+    { ref: 'A.6.2.6', name: 'Running and monitoring', ask: 'Watch how it performs, fix faults and manage updates.', keep: 'Checks of real output, faults and fixes', who: 'all' },
+    { ref: 'A.6.2.7', name: 'Technical documents', ask: 'Give users, partners and regulators the technical detail each one needs.', keep: 'A system summary with known limits', who: 'build' },
+    { ref: 'A.6.2.8', name: 'Event logs', ask: 'Decide when to keep logs. Cover at least the time it is in use.', keep: 'Log settings, and a sample log', who: 'all' },
+  ] },
+  { id: 'a7', ref: 'A.7', name: 'Data for AI', lead: 'Know where your data came from and whether it is good enough.', controls: [
+    { ref: 'A.7.2', name: 'Managing development data', ask: 'Set rules for the data used to build or improve AI.', keep: 'The rules, and who owns them', who: 'build' },
+    { ref: 'A.7.3', name: 'Getting data', ask: 'Record how you got the data and why you chose it.', keep: 'Sources, licences and permissions', who: 'build' },
+    { ref: 'A.7.4', name: 'Data quality', ask: 'Say what good data looks like, and check yours meets it.', keep: 'Quality rules and check results', who: 'build' },
+    { ref: 'A.7.5', name: 'Data history', ask: 'Track where data came from and what was done to it.', keep: 'A history for each dataset', who: 'build' },
+    { ref: 'A.7.6', name: 'Preparing data', ask: 'Choose and record how data is cleaned and labelled.', keep: 'Preparation steps and reasons', who: 'build' },
+  ] },
+  { id: 'a8', ref: 'A.8', name: 'Telling people', lead: 'Users and others get the information they need.', controls: [
+    { ref: 'A.8.2', name: 'Information for users', ask: 'Tell users it is AI, what it is for and where it falls short.', keep: 'User guide or on-screen notice', who: 'all' },
+    { ref: 'A.8.3', name: 'Reports from outside', ask: 'Let people outside the business report harm.', keep: 'A public contact point, and a log of reports', who: 'all' },
+    { ref: 'A.8.4', name: 'Telling users about incidents', ask: 'Plan how you will tell users when something goes wrong.', keep: 'An incident plan that covers AI', who: 'all' },
+    { ref: 'A.8.5', name: 'Duties to inform others', ask: 'Work out what you must tell regulators, customers and others.', keep: 'A list of who, what and when', who: 'all' },
+  ] },
+  { id: 'a9', ref: 'A.9', name: 'Using AI responsibly', lead: 'The rules for the people who use it each day.', controls: [
+    { ref: 'A.9.2', name: 'Rules for use', ask: 'Set out how staff may use AI, and how new tools get approved.', keep: 'Rules for use, and approval records', who: 'all' },
+    { ref: 'A.9.3', name: 'Goals for use', ask: 'Set goals for responsible use.', keep: 'Goals, measures and results', who: 'all' },
+    { ref: 'A.9.4', name: 'Intended use', ask: 'Use each system only for what it was meant for.', keep: 'Allowed and banned uses, and a check that people follow them', who: 'all' },
+  ] },
+  { id: 'a10', ref: 'A.10', name: 'Suppliers and customers', lead: 'Be clear about who is responsible for what.', controls: [
+    { ref: 'A.10.2', name: 'Splitting responsibilities', ask: 'Agree who does what between you, suppliers, partners and customers.', keep: 'A one-page split, or contract clauses', who: 'all' },
+    { ref: 'A.10.3', name: 'Suppliers', ask: 'Check that AI suppliers fit your own rules.', keep: 'Supplier reviews and contract terms', who: 'all' },
+    { ref: 'A.10.4', name: 'Customers', ask: 'Consider what your customers expect and need from your AI.', keep: 'Customer guidance and change notices', who: 'sell' },
+  ] },
+];
+const WHO = { all: 'Most organisations', build: 'Mainly if you build AI', sell: 'Mainly if you supply AI' };
+const flat = groups.flatMap((g) => g.controls);
+const count = (w) => flat.filter((c) => c.who === w).length;
+
+const soa = [
+  ['A.2.2 AI policy', 'Yes', 'Staff use Copilot every day', 'Policy approved in March'],
+  ['A.5.2 Impact assessment process', 'Yes', 'We need to spot any use that affects people', 'Screening form, used for two tools'],
+  ['A.6.2.6 Running and monitoring', 'Yes', 'We rely on the output in client work', 'Monthly check of ten outputs'],
+  ['A.7.6 Preparing data', 'No', 'We don\u2019t train or tune any model, and don\u2019t prepare data for one', 'Checked again at each yearly review'],
+  ['A.10.3 Suppliers', 'Yes', 'All our AI is bought in', 'Supplier review and contract terms'],
+];
+
+const faqs = [
+  { q: 'How many controls are in ISO 42001?', a: 'There are 38 controls in Annex A, in nine groups numbered A.2 to A.10. You also have to meet clauses 4 to 10, which cover running the management system.' },
+  { q: 'Are all 38 controls mandatory?', a: 'No. You must consider all 38 and record a decision on each one in your Statement of Applicability. You can leave one out if you have a good reason and write it down. Clauses 4 to 10 are different: you can\u2019t leave any of those out.' },
+  { q: 'Why does the numbering skip A.2.1?', a: 'The first number in each group, such as A.2.1 or A.6.1.1, is the objective for that group. The controls start at the next number.' },
+  { q: 'What is the difference between Annex A and Annex B?', a: 'Annex A lists the controls. Annex B gives guidance on how to put each one in place. You don\u2019t have to follow Annex B to the letter.' },
+  { q: 'Do we already have some of these from ISO 27001?', a: 'You have parts of them. Supplier checks, event logs, incident handling, roles and policy reviews all give you a head start. You still need to extend them to AI, and the controls on impact and AI data are mostly new.' },
+  { q: 'Can we add our own controls?', a: 'Yes. Annex A is a starting list. If your risk assessment finds something it doesn\u2019t cover, add your own control.' },
+];
+
+const url = 'https://www.compliance365.com.au/resources/iso42001-annex-a-controls/';
+const schema = [
+  {
+    '@type': 'Article',
+    headline: pageTitle,
+    description: pageDesc,
+    datePublished: '2026-12-27',
+    dateModified: '2026-12-27',
+    author: { '@type': 'Organization', name: 'Compliance365', url: 'https://www.compliance365.com.au' },
+    publisher: { '@type': 'Organization', name: 'Compliance365', url: 'https://www.compliance365.com.au' },
+    about: [
+      { '@type': 'Thing', name: 'ISO/IEC 42001' },
+      { '@type': 'Thing', name: 'ISO 42001 Annex A controls' },
+    ],
+    isPartOf: { '@id': 'https://www.compliance365.com.au#website' },
+  },
+  {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.compliance365.com.au/' },
+      { '@type': 'ListItem', position: 2, name: 'Resources', item: 'https://www.compliance365.com.au/resources/' },
+      { '@type': 'ListItem', position: 3, name: 'ISO 42001 Annex A controls', item: url },
+    ],
+  },
+  {
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  },
+];
+---
+
+<Base title={pageTitle} description={pageDesc} schema={schema}>
+  <Header />
+  <main id="main-content" tabindex="-1">
+
+  <section class="container section">
+    <p class="eyebrow">ISO 42001 · Guide · Updated December 2026</p>
+    <h1>The 38 ISO 42001 Annex A controls, explained simply</h1>
+    <div class="prose">
+      <p><strong>Short answer:</strong> Annex A of ISO 42001 lists {flat.length} controls in nine groups. They cover AI policy, people, resources, impact, the life of an AI system, data, information for users, responsible use, and suppliers. You don't have to use all of them, but you must decide on each one and write down why.</p>
+      <p>If you only use AI you buy, such as Microsoft Copilot, start with the {count('all')} marked "{WHO.all}". The other {count('build') + count('sell')} matter mainly when you build AI or supply it to customers.</p>
+    </div>
+  </section>
+
+  <section class="container section-tight" id="groups">
+    <h2>The nine groups at a glance</h2>
+    <div class="tbl" tabindex="0" role="region" aria-label="The nine groups of Annex A controls">
+      <table>
+        <thead><tr><th scope="col">Group</th><th scope="col">Controls</th><th scope="col">What it is about</th></tr></thead>
+        <tbody>
+          {groups.map((g) => (<tr><th scope="row"><a href={`#${g.id}`}>{g.ref} {g.name}</a></th><td>{g.controls.length}</td><td>{g.lead}</td></tr>))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="container section" id="controls">
+    <h2>All 38 controls, with the evidence to keep</h2>
+    <p class="prose muted">The names and explanations are ours, in plain English. "Who it matters to" is our view, not a rule in the standard. Your own risks decide.</p>
+    {groups.map((g) => (
+      <div class="group" id={g.id}>
+        <h3>{g.ref} {g.name}</h3>
+        <p class="prose">{g.lead}</p>
+        <div class="tbl" tabindex="0" role="region" aria-label={`${g.ref} ${g.name} controls`}>
+          <table class="ctl">
+            <thead><tr><th scope="col">Control</th><th scope="col">What it asks for</th><th scope="col">Evidence to keep</th><th scope="col">Who it matters to</th></tr></thead>
+            <tbody>
+              {g.controls.map((c) => (<tr><th scope="row">{c.ref} {c.name}</th><td data-l="What it asks for">{c.ask}</td><td data-l="Evidence to keep">{c.keep}</td><td data-l="Who it matters to">{WHO[c.who]}</td></tr>))}
+            </tbody>
+          </table>
+        </div>
+        {g.id === 'a4' && <p class="prose after">One list can cover all five. See <a href={`${base}resources/what-a-good-ai-inventory-looks-like/`}>what a good AI inventory looks like</a>.</p>}
+        {g.id === 'a5' && <p class="prose after">Our <a href={`${base}resources/ai-impact-assessment/`}>AI impact assessment template</a> has a filled-in example.</p>}
+      </div>
+    ))}
+  </section>
+
+  <section class="container section-tight" id="soa">
+    <h2>How to decide which ones apply</h2>
+    <ol class="prose">
+      <li><strong>List your AI systems.</strong> You can't decide about controls until you know what you are covering.</li>
+      <li><strong>Do the AI risk assessment and impact assessments.</strong> They tell you which controls you need.</li>
+      <li><strong>Go through all 38.</strong> For each one write yes or no, the reason, and where the evidence is.</li>
+      <li><strong>Check again when something changes.</strong> If you start tuning a model on your own data, most of A.7 comes into play.</li>
+    </ol>
+    <p class="prose">The result is your Statement of Applicability, which clause 6.1.3 requires. Here is how five lines might look for a small firm that only uses Copilot. <strong>This example is made up.</strong></p>
+    <div class="tbl" tabindex="0" role="region" aria-label="Example Statement of Applicability lines">
+      <table class="ctl">
+        <thead><tr><th scope="col">Control</th><th scope="col">Applies?</th><th scope="col">Why</th><th scope="col">Evidence</th></tr></thead>
+        <tbody>
+          {soa.map(([c, a, w, e]) => (<tr><th scope="row">{c}</th><td data-l="Applies">{a}</td><td data-l="Why">{w}</td><td data-l="Evidence">{e}</td></tr>))}
+        </tbody>
+      </table>
+    </div>
+    <p class="prose after">More on this in <a href={`${base}resources/inside-statement-of-applicability/`}>how to write a Statement of Applicability</a>.</p>
+  </section>
+
+  <section class="container section" id="mistakes">
+    <h2>Common mistakes</h2>
+    <ul class="prose">
+      <li><strong>Saying yes to everything.</strong> If you say a control applies, the auditor can ask to see it working.</li>
+      <li><strong>Leaving out all of A.6 because "we don't build AI".</strong> You still switch tools on, watch how they behave and decide what to log.</li>
+      <li><strong>Leaving out A.7 without checking.</strong> Connecting an AI assistant to your own files raises some of the same questions about data.</li>
+      <li><strong>"Not applicable" with no reason.</strong> One clear sentence is enough, but it has to be there.</li>
+      <li><strong>Writing 38 policies.</strong> One AI policy, one inventory, one assessment form and your existing processes can cover most of it.</li>
+    </ul>
+    <p class="prose">Next, see <a href={`${base}resources/iso42001-audit-australia/`}>how an ISO 42001 audit works</a> and what the auditor asks for.</p>
+  </section>
+
+  <ReadinessScoreBox checklist="iso42001" />
+
+  <section class="container section" id="faq">
+    <h2>Common questions</h2>
+    <div class="prose" style="margin-top:1.5rem;">
+      {faqs.map((f) => (
+        <details class="acc-item">
+          <summary>{f.q}</summary>
+          <p class="acc-body">{f.a}</p>
+        </details>
+      ))}
+    </div>
+    <p class="muted src">Source: <a href="https://www.iso.org/standard/81230.html" rel="noopener" target="_blank">ISO/IEC 42001:2023</a>. This page is a summary in our own words. Buy the standard for the exact text before you write your Statement of Applicability.</p>
+  </section>
+
+  <section class="container section-tight">
+    <h2>Read next</h2>
+    <div class="grid-3" style="margin-top:1rem;">
+      <a class="card spot next" href={`${base}resources/ai-impact-assessment/`}><strong>AI impact assessment template</strong><span class="muted small">Covers A.5, with a filled-in example</span></a>
+      <a class="card spot next" href={`${base}resources/iso42001-cost-australia/`}><strong>What ISO 42001 costs in Australia</strong><span class="muted small">Our prices by size, and the audit fee</span></a>
+      <a class="card spot next" href={`${base}services/iso42001/`}><strong>ISO 42001 consulting</strong><span class="muted small">What we build with you</span></a>
+    </div>
+  </section>
+
+  <section class="container section-tight" style="padding-bottom:50px;">
+    <div class="card spot" style="display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+      <div>
+        <h3 style="margin:0 0 6px">Not sure which controls apply to you?</h3>
+        <p class="muted" style="margin:0">Tell us what AI you use on a call. We will tell you where to start.</p>
+      </div>
+      <a class="btn btn-primary" href={ctaUrl} target="_blank" rel="noopener noreferrer">Book a free 30-min call</a>
+    </div>
+  </section>
+
+  <section class="container" style="padding-bottom:0;">
+    <DigestSignup source="resource-iso42001-annex-a-controls" />
+  </section>
+
+  <CheckpointCallout slug="iso-42001-software" topic="your whole ISO 42001 programme" />
+  </main>
+
+  <Footer />
+</Base>
+
+<style>
+  .prose { max-width: 820px; line-height: 1.7; }
+  .prose li { margin-bottom: .5rem; }
+  .src { max-width: 820px; font-size: .85rem; margin-top: 1rem; }
+  .next { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: inherit; }
+  .tbl { overflow-x: auto; margin-top: 1.25rem; }
+  .tbl table { width: 100%; border-collapse: collapse; }
+  .tbl th, .tbl td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid rgba(138, 129, 114, .35); line-height: 1.55; }
+  .group { margin-top: 2.25rem; scroll-margin-top: 90px; }
+  .group h3 { margin: 0 0 4px; }
+  .after { margin-top: 1rem; }
+  .ctl { table-layout: fixed; }
+  .ctl th:first-child { width: 24%; }
+  .ctl th:last-child { width: 18%; }
+  /* Four columns don't fit a phone, so each control becomes its own block. */
+  @media (max-width: 720px) {
+    .tbl .ctl, .ctl tbody, .ctl tr, .ctl th, .ctl td { display: block; width: auto; }
+    .ctl th:first-child { width: auto; }
+    .ctl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .ctl tr { padding: 14px 0; border-bottom: 1px solid rgba(138, 129, 114, .35); }
+    .tbl .ctl th, .tbl .ctl td { padding: 3px 0; border: 0; }
+    .ctl td::before { content: attr(data-l) ': '; font-weight: 600; }
+  }
+</style>
