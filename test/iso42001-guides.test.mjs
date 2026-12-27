@@ -73,3 +73,16 @@ test('the ASD Essentials timeline stacks on phones instead of pushing the page s
   assert.ok((src.match(/class="tl-row"/g) || []).length >= 4);
   assert.match(src, /\.tl-row \{ flex-direction: column/);
 });
+
+test('the ISO 42001 vs ISO 27001 guide answers which one, and prints no discounted dollars', () => {
+  const src = read('src/pages/resources/iso42001-vs-iso27001.astro');
+  const title = src.match(/\btitle="([^"]+)"/)[1];
+  const desc = src.match(/\bdescription="([^"]+)"/)[1];
+  assert.match(title, /ISO 42001 vs ISO 27001/);
+  assert.ok(title.length <= 65 && desc.length <= 160, `${title.length} / ${desc.length}`);
+  for (const fact of [/38 Annex A controls/, /93 Annex A controls/, /clauses 6\.1\.4 and 8\.4/, /ISO 42001 can be certified on its own/]) assert.match(src, fact);
+  assert.doesNotMatch(src, /\$\d/);
+  for (const p of ['src/components/RelatedResources.astro', 'src/pages/services/iso42001.astro', 'src/pages/resources/index.astro', 'public/llms.txt']) {
+    assert.match(read(p), /iso42001-vs-iso27001/, p);
+  }
+});
