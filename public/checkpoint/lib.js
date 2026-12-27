@@ -14244,10 +14244,7 @@
      past this date is flagged. */
   function essentialsReviewDue(rec, months) {
     if (!rec || !rec.on || ESS_RATINGS.indexOf(rec.r) < 1) return '';
-    var d = new Date(String(rec.on).slice(0, 10) + 'T00:00:00Z');
-    if (isNaN(d)) return '';
-    d.setUTCMonth(d.getUTCMonth() + (Number(months) || 12));
-    return d.toISOString().slice(0, 10);
+    return addMonthsIso(rec.on, Number(months) || 12);
   }
   function essentialsStale(model, ratings, today, months) {
     var out = [];
@@ -15334,6 +15331,7 @@
        (1.247.0). onSaved(method, args): any write that went through. */
     var onRefused = opts.onRefused || null;
     var onSaved = opts.onSaved || function () {};
+    var onIdTaken = opts.onIdTaken || null;
     var delay = opts.retryDelayMs == null ? 1500 : opts.retryDelayMs;
     var queue = {};
     function keyOf(method, args) {
@@ -15366,7 +15364,21 @@
           var self = this, args = Array.prototype.slice.call(arguments);
           var key = keyOf(name, args);
           var attempt = function () { return Promise.resolve().then(function () { return orig.apply(self, args); }); };
-          return attempt().then(function (r) { clear(key); onSaved(name, args); return r; }, function (e) {
+          var idTries = 0;
+          var run = function () { return attempt().then(function (r) { clear(key); onSaved(name, args); return r; }, function (e) {
+            /* The record's number was taken by another window. The same
+               number can never be saved, so it is never queued: the app may
+               give the record the next free number and the save goes again;
+               if it cannot, the person is told and nothing stays queued. */
+            if (e && e.idTaken) {
+              clear(key);
+              if (onIdTaken && idTries < 3) {
+                var renumbered = false;
+                try { renumbered = !!onIdTaken(e, name, args); } catch (x) { renumbered = false; }
+                if (renumbered) { idTries++; key = keyOf(name, args); return run(); }
+              }
+              return Promise.reject(e);
+            }
             if (e && e.staleWindow && onRefused) { clear(key); onRefused(e, name, args); return Promise.reject(e); }
             var retried = transient(e)
               ? new Promise(function (res) { setTimeout(res, delay); }).then(attempt)
@@ -15376,7 +15388,8 @@
               onChange();
               throw err;
             });
-          });
+          }); };
+          return run();
         };
       });
       return store;
@@ -15392,7 +15405,15 @@
         });
       }, Promise.resolve()).then(function () { onChange(); return Object.keys(queue).length; });
     }
-    return { wrap: wrap, pending: pending, count: function () { return Object.keys(queue).length; }, retryAll: retryAll };
+    /* Drops queued saves a caller has dealt with itself (it saved the same record again under a free number),
+       so the banner does not go on saying a change is unsaved. */
+    function discardWhere(pred) {
+      var n = 0;
+      Object.keys(queue).forEach(function (k) { if (pred(queue[k])) { delete queue[k]; n++; } });
+      if (n) onChange();
+      return n;
+    }
+    return { wrap: wrap, pending: pending, count: function () { return Object.keys(queue).length; }, retryAll: retryAll, discardWhere: discardWhere };
   }
 
   /* ============================================================
@@ -20607,7 +20628,17 @@
     var m = meta || {};
     var esc = function (s) { return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); };
     var dt = function (d, hm) { return d.replace(/-/g, '') + 'T' + hm.replace(':', '') + '00'; };
-    var fold = function (line) { var out = []; while (line.length > 74) { out.push(line.slice(0, 74)); line = ' ' + line.slice(74); } out.push(line); return out.join('\r\n'); };
+    var octets = function (ch) { var c = ch.codePointAt(0); return c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; };
+    var fold = function (line) {
+      var out = [], cur = '', n = 0;
+      Array.from(line).forEach(function (ch) {
+        var w = octets(ch);
+        if (n + w > 75) { out.push(cur); cur = ' '; n = 1; }
+        cur += ch; n += w;
+      });
+      out.push(cur);
+      return out.join('\r\n');
+    };
     var slots = (plan.slots || []).filter(function (s) { return s.kind !== 'break' && s.kind !== 'prep' && (!who || s.kind !== 'interview' || s.who === who); });
     var ev = [];
     slots.forEach(function (s, i) {

@@ -60,8 +60,16 @@ function diffTenant(before, after) {
   return out;
 }
 const closeModal = (p) => p.evaluate(() => { const m = document.getElementById('modalBox'), o = document.getElementById('modalOverlay'); if (m) m.classList.remove('open'); if (o) o.classList.remove('open'); }).catch(() => {});
-const clickModal = (p, txt) => p.waitForFunction((t) => [...document.querySelectorAll('#modalBox button')].some((b) => b.textContent.trim().startsWith(t)), txt, { timeout: 15000 })
-  .then(() => p.evaluate((t) => [...document.querySelectorAll('#modalBox button')].find((b) => b.textContent.trim().startsWith(t)).click(), txt));
+/* Answers the dialog a call is waiting on, however long a busy machine takes to show it, and stops when the call itself finishes (it may never ask). */
+const answerWhenAsked = async (p, txt, call) => {
+  let finished = false; call.then(() => { finished = true; }, () => { finished = true; });
+  while (!finished) {
+    const hit = await p.evaluate((t) => { const b = [...document.querySelectorAll('#modalBox.open button')].find((x) => x.textContent.trim().startsWith(t)); if (b) { b.click(); return true; } return false; }, txt);
+    if (hit) return true;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  return false;
+};
 /* Every register the app holds in memory, as arrays of rows (SharePoint's own item number left out). */
 const reads = (page) => page.evaluate(async () => {
   const S = await window.SpStore.load(), out = {};
@@ -178,7 +186,8 @@ for (const ver of Object.keys(BUILDS)) {
       };
       const line = 'AUD-001#clause|4.1';
       const auditP = b.evaluate((l) => window.App.setAuditResult(l, 'Minor'), line);
-      await Promise.race([clickModal(b, 'Raise finding').catch(() => {}), pause(1500)]);
+      /* The person confirms the finding before the other window saves its review: a dialog the test only gave 1.5 seconds could be answered later, in the middle of the other window's saves, and the two would collide on one action number (the app then says so and retries; the test should not depend on that timing). */
+      assert.equal(await answerWhenAsked(b, 'Raise finding', auditP), true, 'the finding dialog opened and was answered');
       await holdReview(a, ['First thing', 'Second thing']);
       await Promise.race([auditP, pause(9000)]);
       await until(() => Object.values(tenant(T)['Checkpoint Reviews']).length === 4, 12000);
@@ -188,7 +197,7 @@ for (const ver of Object.keys(BUILDS)) {
       await a.evaluate(() => window.App.mrRetryActions('MR-004'));
       await a.evaluate(() => window.App.mrRetryActions('MR-004'));
       const auditP2 = b.evaluate((l) => window.App.setAuditResult(l, 'Minor'), line);
-      await Promise.race([clickModal(b, 'Raise finding').catch(() => {}), pause(1500)]);
+      await answerWhenAsked(b, 'Raise finding', auditP2);
       await Promise.race([auditP2, pause(9000)]);
       await a.waitForTimeout(1500);
       const done = tenant(T);

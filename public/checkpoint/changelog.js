@@ -12,6 +12,18 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.312.1',
+    date: '2026-12-27',
+    entries: [
+      'If two people raise a new record at the same moment (a risk, action, supplier, incident, objective, calendar item, audit, AI system, processing activity, privacy request or management review) and both pick the same number, the second one is now saved under the next free number straight away. Before, it was refused, kept waiting, and the "not saved" warning never went away. A change to an existing record never changes its number.',
+      'Raising a finding from an internal audit result with a number that was just taken now saves your typed finding under the next free number and links it to the audit result.',
+      'The tour that opens the first time someone signs in now waits until any open dialog is closed, so it no longer covers a box you are filling in.',
+      'The weekly owner reminders no longer record themselves as sent when the email could not be sent; Checkpoint tells you and tries again.',
+      'The calendar invites for internal audit interviews now wrap long lines correctly so Outlook and Google Calendar read them in full.',
+      'An Essential Eight rating given on 29 February now falls due on 28 February the next year, not a day later.'
+    ]
+  },
+  {
     version: '1.312.0',
     date: '2026-12-27',
     entries: [
