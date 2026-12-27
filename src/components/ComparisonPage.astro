@@ -1,10 +1,13 @@
 ---
 /*
   ComparisonPage — a side-by-side comparison of two frameworks, used by
-  /resources/cps234-vs-iso27001/ and /resources/is18-vs-essential-eight/.
+  /resources/cps234-vs-iso27001/, /resources/is18-vs-essential-eight/ and
+  /resources/iso42001-vs-iso27001/.
   Each row says how the two compare on one topic: 'both' (they cover it
   in a comparable way), 'a' or 'b' (only that one asks for it, or asks
   for much more). The overlap bar is computed from those rows.
+  Optional: `decide` (which one do you need), `faqs` (shown and added to the
+  page's FAQ data) and `sources`.
 */
 import Base from '../layouts/BaseLayout.astro';
 import Header from './Header.astro';
@@ -17,6 +20,7 @@ interface Props {
   slug: string; title: string; description: string; eyebrow: string; h1: string; h1em: string; lead: string;
   a: Side; b: Side; rows: Row[]; together: { h: string; p: string }[]; related: { label: string; href: string }[];
   ctaTitle: string; ctaText: string; published: string; modified: string;
+  decide?: { h: string; p: string }[]; faqs?: { q: string; a: string }[]; sources?: { label: string; url: string }[];
 }
 const p = Astro.props;
 const base = import.meta.env.BASE_URL || '/';
@@ -25,6 +29,10 @@ const url = `https://www.compliance365.com.au/resources/${p.slug}/`;
 const count = (w: Row['who']) => p.rows.filter((r) => r.who === w).length;
 const n = { both: count('both'), a: count('a'), b: count('b') };
 const total = p.rows.length;
+const faqLd = p.faqs && {
+  '@context': 'https://schema.org', '@type': 'FAQPage',
+  mainEntity: p.faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+};
 const articleLd = {
   '@context': 'https://schema.org', '@type': 'Article', headline: p.h1 + ' ' + p.h1em, description: p.description,
   datePublished: p.published, dateModified: p.modified, url,
@@ -35,7 +43,7 @@ const articleLd = {
 <Base
   title={p.title}
   description={p.description}
-  schema={[articleLd]}
+  schema={faqLd ? [articleLd, faqLd] : [articleLd]}
   breadcrumbs={[
     { name: 'Home', url: 'https://www.compliance365.com.au/' },
     { name: 'Resources', url: 'https://www.compliance365.com.au/resources/' },
@@ -80,6 +88,15 @@ const articleLd = {
         <figcaption id="cmp-ov-cap">Of the {total} topics compared below, <strong>{n.both}</strong> are covered by both, <strong>{n.a}</strong> mainly by {p.a.name} and <strong>{n.b}</strong> mainly by {p.b.name}.</figcaption>
       </figure>
 
+      {p.decide && (
+        <>
+          <h2 class="cmp-h2" id="which-one">Which one do you need?</h2>
+          <div class="cmp-together">
+            {p.decide.map((t) => (<div><h3 style="margin-top:0;">{t.h}</h3><p>{t.p}</p></div>))}
+          </div>
+        </>
+      )}
+
       <h2 class="cmp-h2">Topic by topic</h2>
       <div class="cmp-table" role="table" aria-label={`${p.a.name} compared with ${p.b.name}`}>
         <div class="cmp-row cmp-head" role="row">
@@ -101,6 +118,18 @@ const articleLd = {
         {p.together.map((t, i) => (<div><span>{i + 1}</span><h3>{t.h}</h3><p>{t.p}</p></div>))}
       </div>
 
+      {p.faqs && (
+        <>
+          <h2 class="cmp-h2" id="faq">Common questions</h2>
+          {p.faqs.map((f) => (
+            <details class="acc-item">
+              <summary>{f.q}</summary>
+              <p class="acc-body">{f.a}</p>
+            </details>
+          ))}
+        </>
+      )}
+
       <div class="cmp-next">
         <div>
           <h3>{p.ctaTitle}</h3>
@@ -109,7 +138,7 @@ const articleLd = {
         </div>
         <a class="btn-hdk-primary" href={ctaUrl} target="_blank" rel="noopener">Book a 30-min call</a>
       </div>
-      <p class="cmp-note">General guidance, not legal advice. Last reviewed {new Date(p.modified).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}.</p>
+      <p class="cmp-note">General guidance, not legal advice. Last reviewed {new Date(p.modified).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}.{p.sources && (<> Sources: {p.sources.map((x, i) => (<>{i > 0 && ', '}<a href={x.url} rel="noopener" target="_blank">{x.label}</a></>))}.</>)}</p>
     </div>
   </section>
 
