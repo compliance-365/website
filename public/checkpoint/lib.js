@@ -3730,7 +3730,9 @@
         var was = null;
         try { was = d.inputs ? JSON.parse(d.inputs) : null; } catch (e) { was = null; }
         if (was) {
-          var diff = Object.keys(cur).filter(function (k) { return was[k] !== undefined && was[k] !== cur[k]; });
+          /* __appliesAlt: the same fingerprint as an older version wrote it, without statements added since that do not
+             apply to this client. Only a hint made when the check runs; never stored on a document. */
+          var diff = Object.keys(cur).filter(function (k) { return k !== '__appliesAlt' && was[k] !== undefined && was[k] !== cur[k] && !(k === '__applies' && cur.__appliesAlt && was[k] === cur.__appliesAlt); });
           if (diff.length) out.push({ kind: 'inputs', doc: d, keys: diff });
         } else if (s.profileSavedAt && d.modified && String(d.modified).slice(0, 10) <= String(s.profileSavedAt).slice(0, 10) &&
             Object.keys(cur).some(function (k) { return k !== '__brand' && k !== '__roles'; })) {
@@ -4778,6 +4780,57 @@
      purpose: until each link is checked every link is "related", and none
      carries a status across by itself. */
   var SAME_CONTROL_LINKS = {};
+  /* Which framework a control code printed on a policy template belongs to ('' when it is ISO 27001 Annex A
+     or unknown). Used to show only the codes of frameworks the client holds under "Helps satisfy"; the stored
+     document and every approval are untouched, because this only changes what a newly made copy prints. */
+  function templateCodeFramework(code) {
+    var c = String(code || '');
+    if (/^CPS234\./.test(c)) return 'cps234';
+    if (/^AI\./.test(c)) return 'iso42001';
+    if (/^(APP\d|NDB\.)/.test(c)) return 'privacyact';
+    if (/^DISP-ISM-/.test(c)) return 'dispirap';
+    if (/^(ISM-|RFFR-)/.test(c)) return 'rffr';
+    if (/^IS18\./.test(c)) return 'is18';
+    if (/^A\.[123]\./.test(c)) return 'iso27701';
+    return '';
+  }
+  function filterTemplateControls(codes, held) {
+    var have = {}; (held || []).forEach(function (f) { have[f] = true; });
+    return (codes || []).filter(function (c) { var fw = templateCodeFramework(c); return !fw || have[fw]; });
+  }
+  /* Related-document titles, without those that belong only to frameworks the client does not hold. */
+  function filterRelatedTitles(titles, templates, held) {
+    var have = {}; (held || []).forEach(function (f) { have[f] = true; });
+    return (titles || []).filter(function (title) {
+      var other = (templates || []).find(function (x) { return x.title === title; });
+      return !other || !(other.frameworks || []).length || other.frameworks.some(function (fw) { return have[fw]; });
+    });
+  }
+  /* Statements added to a policy template that already had conditional statements, after 1.281.1 (the
+     version clients hold). A document records "which statements applied" as one fingerprint, so adding a
+     statement that does not apply to a client used to make that client's approved copy read "Out of date" for
+     nothing. The check also accepts the fingerprint of the list without such statements, but only for the ones
+     that do not apply to the client: a new statement that DOES apply still shows the copy as out of date.
+     Append to this list whenever a statement is added to one of these templates. */
+  var STATEMENTS_ADDED_AFTER_1281 = {
+    'secure-development-policy': ['Privacy by design'],
+    'infosec-objectives-metrics': ['Tied to confidentiality, integrity, availability'],
+    'internal-audit-procedure': ['AIMS audited too'],
+    'management-review-procedure': ['AIMS reviewed too']
+  };
+  /* The "which statements apply" text as 1.281.1 would have written it: one 1 or 0 per statement, leaving out any
+     statement added since that does not apply (appliesOf says whether a statement applies). Null when nothing differs. */
+  function appliesTextWithoutNewUnused(tplId, statements, appliesOf) {
+    var added = STATEMENTS_ADDED_AFTER_1281[tplId];
+    if (!added) return null;
+    var out = '', skipped = 0;
+    (statements || []).forEach(function (st) {
+      var ap = appliesOf(st) ? 1 : 0;
+      if (!ap && st && added.indexOf(st.label) !== -1) { skipped++; return; }
+      out += ap;
+    });
+    return skipped ? out : null;
+  }
   function sameControlKey(x, y) { return x < y ? x + '~' + y : y + '~' + x; }
   function isSameControlLink(a, b, ctx) {
     var k = sameControlKey(a.fw + '|' + a.id, b.fw + '|' + b.id);
@@ -16099,9 +16152,12 @@
         case 'objectives':
           return (s.objectives || []).some(function (o) { return o.metric && o.target; }) ? { st: 'done', note: 'Measurable objectives in the Objectives register' } : { st: 'missing', note: 'No measurable objective recorded' };
         case 'training':
-          var done = (s.training || []).filter(function (t) { return t.status === 'Completed' || t.completedDate || t.completed; }).length;
+          var tAll = (s.training || []).filter(function (t) { return t && t.status !== 'Exempt'; });
+          var done = tAll.filter(function (t) { return t.status === 'Completed' || t.completedDate || t.completed; }).length;
           if (!(s.training || []).length) return { st: 'missing', note: 'No training assigned' };
-          return done ? { st: 'done', note: done + ' completion record(s)' } : { st: 'partial', note: 'Training assigned, none completed yet' };
+          /* In place only when everyone asked has finished: one completion out of many is not evidence of competence for all. */
+          if (!done) return { st: 'partial', note: 'Training assigned, none completed yet' };
+          return done >= tAll.length ? { st: 'done', note: done + ' of ' + tAll.length + ' training record(s) completed' } : { st: 'partial', note: done + ' of ' + tAll.length + ' training record(s) completed' };
         case 'riskAssessment':
           if (!openRisks.length) return { st: 'missing', note: 'No risk assessment results' };
           var reviewed = openRisks.filter(function (r) { return within(r.lastReviewed, 365); }).length;
@@ -20674,7 +20730,7 @@
     if (majors.length) next.push('Correct the ' + majors.length + ' major nonconformit' + (majors.length === 1 ? 'y' : 'ies') + ' before the certification body\u2019s visit: containment now, root cause and corrective action by the due date.');
     if (minors.length) next.push('Plan corrective action for the ' + minors.length + ' minor nonconformit' + (minors.length === 1 ? 'y' : 'ies') + ', each with a root cause, by its due date.');
     if (findings.length) next.push('Checkpoint re-tests each finding\u2019s control when its action is completed, and records whether the correction worked.');
-    next.push('Present these results at the next management review (Clause 9.3.2 c).');
+    next.push('Present these results at the next management review (Clause 9.3.2 d).');
     if (sum.unassessed.length) next.push(sum.unassessed.length + ' line' + (sum.unassessed.length === 1 ? ' was' : 's were') + ' not audited: plan them into the next audit so the programme still covers everything.');
     /* A conclusion only speaks for what was audited. */
     var conclusion = sum.unassessed.length ? sum.conclusion.replace(/\.$/, '') + ', for the ' + sum.assessed + ' of ' + sum.total + ' items audited.' : sum.conclusion;
@@ -22248,6 +22304,8 @@
 
   return {
     normaliseDateInput: normaliseDateInput,
+    appliesTextWithoutNewUnused: appliesTextWithoutNewUnused,
+    templateCodeFramework: templateCodeFramework, filterTemplateControls: filterTemplateControls, filterRelatedTitles: filterRelatedTitles,
     assignmentLink: assignmentLink,
     ownAddressesFromProfile: ownAddressesFromProfile,
     dueDateAu: dueDateAu,
