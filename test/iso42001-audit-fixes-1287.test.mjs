@@ -62,8 +62,8 @@ describe('Statement of Applicability reasons', () => {
 });
 
 describe('wiring in the app', () => {
-  test('AI documents hide related documents the client does not hold, and only AI documents', () => {
-    assert.match(app, /if \(\(t\.frameworks \|\| \[\]\)\.indexOf\('iso42001'\) !== -1\) \{\s*var entitledRel = entitledFrameworks\(\);/);
+  test('every document hides related documents the client does not hold (1.312.2 widened this from AI documents)', () => {
+    assert.match(app, /relatedDocs = window\.CheckpointLib\.filterRelatedTitles\(relatedDocs, window\.POLICY_TEMPLATES, entitledFrameworks\(\)\);/);
   });
   test('EU AI Act references carry a not-legal-advice note in the control panel and the SoA report', () => {
     assert.match(app, /var EU_AI_ACT_NOTE = 'EU AI Act references point to related work only\. They are not legal advice/);

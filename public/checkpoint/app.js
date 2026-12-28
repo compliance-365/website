@@ -4140,12 +4140,12 @@ function showModal(opts) {
     objectives: function () {
       var rows = (S.objectives || []).map(function (o) {
         var m = objectiveMeasure(o);
-        return '<tr><td class="rpt-idc">' + esc(o.id) + '</td><td>' + esc(o.title) + '</td><td>' + esc(o.metric || '') + '</td><td>' + esc(o.target || '') + '</td><td>' + (m ? esc(m.display) : 'Measured by the owner') + '</td><td>' + esc(o.owner || '') + '</td><td>' + esc(o.resources || '') + '</td><td>' + (o.due ? fmtDateY(o.due) : '') + '</td><td>' + esc(o.status) + '</td></tr>';
+        return '<tr><td class="rpt-idc">' + esc(o.id) + '</td><td>' + esc(o.title) + '</td><td>' + esc(o.metric || '') + '</td><td>' + esc(o.target || '') + '</td><td>' + (m ? esc(m.display) : 'Measured by the owner') + '</td><td>' + esc(window.CheckpointLib.objectiveCia(o).join(' ') || '—') + '</td><td>' + esc(o.owner || '') + '</td><td>' + esc(o.resources || '') + '</td><td>' + (o.due ? fmtDateY(o.due) : '') + '</td><td>' + esc(o.status) + '</td></tr>';
       }).join('');
       return {
         title: 'Objectives and measurement', frameworkAgnostic: true,
         dashboard: { intro: (S.objectives || []).length + ' objective(s), measured at ' + fmtDateY(window.CheckpointLib.todayStr()) + '.' },
-        sections: [{ heading: 'Objectives', pageBreak: false, html: rows ? '<table class="rpt-table"><thead><tr><th>ID</th><th>Objective</th><th>Metric</th><th>Target</th><th>Measured</th><th>Owner</th><th>Resources</th><th>Due</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<p>No objectives recorded.</p>' }]
+        sections: [{ heading: 'Objectives', pageBreak: false, html: rows ? '<table class="rpt-table"><thead><tr><th>ID</th><th>Objective</th><th>Metric</th><th>Target</th><th>Measured</th><th title="Confidentiality, integrity, availability">C I A</th><th>Owner</th><th>Resources</th><th>Due</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<p>No objectives recorded.</p>' }]
       };
     },
 
@@ -5639,6 +5639,11 @@ function showModal(opts) {
     });
     return merged;
   }
+  /* The content as a Word export prints it: codes and related documents of frameworks the client does not hold left out. */
+  function docxHeldContent(c) {
+    var L = window.CheckpointLib, held = entitledFrameworks();
+    return Object.assign({}, c, { controls: L.filterTemplateControls(c.controls || [], held), relatedDocuments: L.filterRelatedTitles(c.relatedDocuments || [], window.POLICY_TEMPLATES, held) });
+  }
   function effectivePolicyContent(t, docName) {
     return applyOrgTokens(mergedPolicyContent(t, docName));
   }
@@ -6055,28 +6060,12 @@ function showModal(opts) {
     }
     if (t.exceptions) govHtml += sectionHeading('exceptions', 'Exceptions') + '<p class="intro">' + esc(t.exceptions) + '</p>';
     if (t.nonCompliance) govHtml += sectionHeading('nonCompliance', 'If this policy is not followed') + '<p class="intro">' + esc(t.nonCompliance) + '</p>';
+    var heldControls = window.CheckpointLib.filterTemplateControls(t.controls || [], entitledFrameworks());
     var relatedDocs = (t.relatedDocuments || []).slice();
-    /* An AI document must not point to a document the client was never
-       given: drop titles that belong only to frameworks the client does
-       not hold (the DPIA process for a client with no privacy module).
-       Only AI documents are filtered here; every other document reads as before. */
-    if ((t.frameworks || []).indexOf('iso42001') !== -1) {
-      var entitledRel = entitledFrameworks();
-      relatedDocs = relatedDocs.filter(function (title) {
-        var other = (window.POLICY_TEMPLATES || []).find(function (x) { return x.title === title; });
-        return !other || !(other.frameworks || []).length || other.frameworks.some(function (fw) { return entitledRel.indexOf(fw) !== -1; });
-      });
-    }
-    /* The same goes for the privacy-only documents (ISO 27701 or the
-       Privacy Act with no ISO 27001): they must not point a client at an
-       AI document it was never given. ISO 27001 documents read as before. */
-    if ((t.frameworks || []).indexOf('iso27701') !== -1 && (t.frameworks || []).indexOf('iso27001') === -1 && (t.frameworks || []).indexOf('iso42001') === -1) {
-      var entitledPriv = entitledFrameworks();
-      relatedDocs = relatedDocs.filter(function (title) {
-        var other = (window.POLICY_TEMPLATES || []).find(function (x) { return x.title === title; });
-        return !other || !(other.frameworks || []).length || other.frameworks.some(function (fw) { return entitledPriv.indexOf(fw) !== -1; });
-      });
-    }
+    /* A document must not point a client to a document it was never given, or print another framework's codes:
+       titles and codes that belong only to frameworks the client does not hold are left out (display only; a
+       newly made copy is affected, an approved copy never changes). */
+    relatedDocs = window.CheckpointLib.filterRelatedTitles(relatedDocs, window.POLICY_TEMPLATES, entitledFrameworks());
     if (relatedDocs.length) {
       govHtml += sectionHeading('related', 'Related documents') + '<ul class="prac">' +
         relatedDocs.map(function (d) { return '<li><span class="prac-dot"></span>' + esc(d) + '</li>'; }).join('') + '</ul>';
@@ -6174,7 +6163,7 @@ function showModal(opts) {
       sectionHeading('policy', 'Policy') + statementsHtml + tablesHtml +
       govHtml +
       sectionHeading('review', 'Review') + '<p class="intro">' + esc(t.reviewCadence) + '</p>' +
-      (t.controls.length ? sectionHeading('satisfies', 'Helps satisfy') + '<div class="chips">' + t.controls.map(function (c) { return '<span class="chip-ctrl">' + esc(c) + '</span>'; }).join('') + '</div>' : '');
+      (heldControls.length ? sectionHeading('satisfies', 'Helps satisfy') + '<div class="chips">' + heldControls.map(function (c) { return '<span class="chip-ctrl">' + esc(c) + '</span>'; }).join('') + '</div>' : '');
     /* Section anchors and the contents list, in document order. */
     var tocItems = [];
     body = body.replace(/<h2>/g, function () { tocItems.push(tocItems.length + 1); return '<h2 id="s' + tocItems.length + '">'; });
@@ -17526,12 +17515,23 @@ function showModal(opts) {
     finally { busy(false); }
     renderDocuments();
   }
+  function docAppliesAlt(t, docName) {
+    var L = window.CheckpointLib, stmts = mergedPolicyContent(t, docName).policyStatements || [];
+    var prof = docProfile();
+    var txt = L.appliesTextWithoutNewUnused(t.id, stmts, function (st) { return L.statementApplies(st, prof); });
+    return txt == null ? '' : L.textFingerprint(txt);
+  }
   function currentDocInputs() {
     var out = {};
     (window._docs || []).forEach(function (d) {
       if (!d || !d.tplId || isOwnDoc(d)) return;
       var t = (window.POLICY_TEMPLATES || []).find(function (x) { return x.id === d.tplId; });
-      if (t) out[d.name] = docInputSnapshot(t, d.name);
+      if (t) {
+        out[d.name] = docInputSnapshot(t, d.name);
+        /* What an older version recorded when it did not know the statements added since (see lib STATEMENTS_ADDED_AFTER_1281). */
+        var alt = docAppliesAlt(t, d.name);
+        if (alt) out[d.name].__appliesAlt = alt;
+      }
     });
     return out;
   }
@@ -20331,7 +20331,9 @@ function showModal(opts) {
     for (var i = 0; i < planned.length; i++) {
       var p = planned[i];
       var have = (S.actions || []).find(function (a) { return a.id === p.id; });
-      if (have && have.src === src) { done.push(p.id); continue; }
+      /* Already made by an earlier try of this save: same review AND same wording. A number another action of this
+         very review was given when an earlier planned number was taken is not this one (found 28 Dec 2026). */
+      if (have && have.src === src && String(have.title || '').trim() === String(p.title || '').trim()) { done.push(p.id); continue; }
       var id = have ? nextRegId(S.actions, 'ACT-') : p.id;
       if (id !== p.id) p.was = p.id;
       var u = directoryUser(p.owner);
@@ -29337,7 +29339,7 @@ function showModal(opts) {
         confirmText: 'Export anyway', cancelText: 'Cancel'
       });
       if (!ok) return;
-      var c = effectivePolicyContent(t, docName);
+      var c = docxHeldContent(effectivePolicyContent(t, docName));
       var generatedDate = new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' });
       var bytes = window.CheckpointLib.buildPolicyDocx(c, Object.assign({
         clientLabel: clientDisplayLabel('This organisation'), owner: (doc && doc.owner) || '',
@@ -37060,7 +37062,7 @@ function showModal(opts) {
         var d = candidates[i].doc, t = candidates[i].tpl;
         var baseName = d.name.replace(/\.html?$/i, '').replace(/[\/\\:*?"<>|]/g, '-');
         try {
-          var c = effectivePolicyContent(t, d.name);
+          var c = docxHeldContent(effectivePolicyContent(t, d.name));
           if (vals.format === 'html') {
             var html = buildTemplateHtml(c, Object.assign({
               clientLabel: clientDisplayLabel('This organisation'), owner: d.owner || '',
