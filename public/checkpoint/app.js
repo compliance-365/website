@@ -8656,7 +8656,7 @@ function showModal(opts) {
           '<span class="gb-n" aria-hidden="true">' + (x.done ? icon('check') : x.n) + '</span><span>' + esc(x.title) + '<span class="sr-only">' + (x.done ? ', done' : i === b.current ? ', current part' : '') + '</span></span></button></li>';
       }).join('') + '</ol>' +
       '<div class="gb-panel card">' +
-        '<p class="gb-kicker">Part ' + st.n + ' of ' + b.stages.length + (st.done ? ' · done' : '') + ' · ' + b.pct + '% of the build complete</p>' +
+        '<p class="gb-kicker">Part ' + st.n + ' of ' + b.stages.length + (st.done ? ' · done' : '') + ' · ' + b.pct + '% built</p>' +
         '<h2>' + esc(st.title) + '</h2><p class="gb-plain">' + esc(st.plain) + '</p>' +
         '<ul class="gb-items">' + st.items.map(function (it) {
           return '<li class="' + (it.done ? 'done' : it === nextItem ? 'now' : '') + '"><span class="gb-tick" aria-hidden="true">' + (it.done ? icon('check') : '') + '</span>' +
@@ -8776,7 +8776,7 @@ function showModal(opts) {
         '<div class="sh-actions"><button class="btn sm" data-action="App.go" data-id="dash">Open the dashboard</button><button class="btn ghost sm" data-action="App.go" data-id="calendar">Compliance calendar</button></div></div>';
     } else {
       body = '<div class="sh-card card">' +
-        '<p class="sh-kicker">Step ' + h.n + ' of ' + h.of + ' · ' + h.pct + '% of the build done</p>' +
+        '<p class="sh-kicker">Part ' + h.n + ' of ' + h.of + ' · ' + h.pct + '% built</p>' +
         '<div class="sh-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + h.pct + '" aria-label="Build progress"><span style="width:' + h.pct + '%"></span></div>' +
         '<h2>' + esc(h.title) + '</h2><p class="sh-plain">' + esc(h.plain) + '</p>' +
         '<h3 class="sh-h">Do ' + (h.now.length === 1 ? 'this' : 'these') + ' now</h3>' +
@@ -8785,7 +8785,7 @@ function showModal(opts) {
             '<span class="src">' + esc(it.why) + (it.detail ? ' ' + esc(it.detail) + '.' : '') + '</span></div>' + (ro ? '' : buildItemButton(it, i === 0)) + '</li>';
         }).join('') + '</ol>' +
         (h.more ? '<p class="src">and ' + h.more + ' more in this step. <button class="lnk" data-action="App.go" data-id="build">See them all</button></p>' : '') +
-        (h.after ? '<div class="sh-after"><span class="sh-k">After this</span><b>Step ' + h.after.n + ': ' + esc(h.after.title) + '</b><span class="src">' + esc(h.after.plain) + '</span></div>' : '') +
+        (h.after ? '<div class="sh-after"><span class="sh-k">After this</span><b>Part ' + h.after.n + ': ' + esc(h.after.title) + '</b><span class="src">' + esc(h.after.plain) + '</span></div>' : '') +
         '</div>';
     }
     var waiting = n && !n.none ? '<div class="sh-side card"><h3 class="sh-h">Also waiting on you</h3>' + nextForYouHtml(n, 'dash') + '</div>' : '';
@@ -8842,11 +8842,11 @@ function showModal(opts) {
        next step in full); one click opens it, and it stays open for the rest of the visit. */
     if (!window._nsbOpen) {
       bar.classList.add('nsb-collapsed');
-      bar.innerHTML = '<button type="button" class="lnk nsb-toggle" data-action="App.toggleNextStepBar" aria-expanded="false" title="' + esc(it.label) + '"><span class="nsb-k">Next step · ' + h.n + ' of ' + h.of + '</span> <span aria-hidden="true">\u25B8</span></button>';
+      bar.innerHTML = '<button type="button" class="lnk nsb-toggle" data-action="App.toggleNextStepBar" aria-expanded="false" title="' + esc(it.label) + '"><span class="nsb-k">Next step · part ' + h.n + ' of ' + h.of + '</span> <span aria-hidden="true">\u25B8</span></button>';
       return;
     }
     bar.classList.remove('nsb-collapsed');
-    bar.innerHTML = '<span class="nsb-k">Next step · ' + h.n + ' of ' + h.of + '</span>' +
+    bar.innerHTML = '<span class="nsb-k">Next step · part ' + h.n + ' of ' + h.of + '</span>' +
       '<span class="nsb-t">' + esc(it.label) + (here ? ' <span class="src">You are in the right place for this.</span>' : '') + '</span>' +
       '<span class="nsb-b">' + (here ? '' : buildItemButton(it, true)) +
       '<button class="lnk" data-action="App.go" data-id="start">Start here</button>' +
@@ -15592,6 +15592,9 @@ function showModal(opts) {
     try { steps = gettingStartedSteps(); } catch (e) { steps = []; }
     var done = steps.filter(function (s) { return s.done; }).length;
     var pct = steps.length ? Math.round(done / steps.length * 100) : 0;
+    /* The same measure as Start here, Guided build and the Dashboard: part n of 10, % built. */
+    var progressLine = done + ' of ' + steps.length + ' steps done (' + pct + '%)';
+    try { var gbm = buildState(steps), gsm = gbm.stages[gbm.current]; if (gsm) { pct = gbm.pct; progressLine = 'Part ' + gsm.n + ' of ' + gbm.stages.length + ' · ' + gbm.pct + '% built'; } } catch (eb) { /* falls back to the step count */ }
     var picker = Store.kind === 'demo' && t.owners.length
       ? '<p class="src" style="margin:0 0 10px">Demo: viewing as <select class="mini" data-change-action="App.setMyTasksAs" aria-label="Viewing as"><option value="">You</option>' +
         t.owners.map(function (o) { return '<option' + (window._myTasksAs === o ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></p>'
@@ -15628,7 +15631,7 @@ function showModal(opts) {
     var progressCard = RESTRICTED_ACCESS ? '' :
       '<div class="card" style="padding:14px 16px;margin-bottom:16px"><b>Progress towards certification</b>' +
       '<div style="height:10px;border-radius:var(--r-sm);background:var(--line);margin:8px 0 4px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:var(--gold)"></div></div>' +
-      '<span class="src">' + done + ' of ' + steps.length + ' steps done (' + pct + '%)</span></div>';
+      '<span class="src">' + progressLine + '</span></div>';
     el.innerHTML = settings + progressCard +
       '<div class="card" style="padding:6px 16px">' +
       (t.items.length
@@ -23442,7 +23445,7 @@ function showModal(opts) {
       });
       if (!v) return;
       var step = '';
-      try { var h = window.CheckpointLib.startHere(buildState()); if (h && !h.complete) step = 'Step ' + h.n + ' of ' + h.of + ': ' + h.title; } catch (e) { step = ''; }
+      try { var h = window.CheckpointLib.startHere(buildState()); if (h && !h.complete) step = 'Part ' + h.n + ' of ' + h.of + ': ' + h.title; } catch (e) { step = ''; }
       var navItem = document.querySelector('.nav-item[data-v="' + where + '"]');
       var body = v.msg + '\n\n---\nScreen: ' + ((navItem && navItem.textContent.trim()) || where) + (step ? '\n' + step : '') + '\nOrganisation: ' + (S.client || '') + '\nCheckpoint ' + (window.CHECKPOINT_VERSION || '');
       location.href = 'mailto:' + FEEDBACK_EMAIL + '?subject=' + encodeURIComponent('Checkpoint feedback: ' + (S.client || '')) + '&body=' + encodeURIComponent(body);

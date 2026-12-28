@@ -18,6 +18,7 @@ window.CHECKPOINT_CHANGELOG = [
       'The Dashboard keeps its layout, with plainer words. The 100-point score from your posture scan is now called "Microsoft 365 score", so it is no longer confused with "Programme health". The lead card, the road to certification and the path card no longer each repeat the same next step.',
       'Clearer names on the working screens: "Due for a re-check" instead of "Verification overdue", "Left out with no reason given", "Backed by", "Evidence file" and "Related controls".',
       'On the Management system clauses screen, each group of steps shows the first three and keeps the rest under "Show more". Nothing is removed.',
+      'Start here, Guided build, My tasks and the next-step bar now count progress the same way: "Part 2 of 10 · 50% built". Before, Start here said "Step", and My tasks counted a different set of steps and showed a different percentage.',
       'Staff see their tasks without record codes, "Coming up" instead of "Later", and "Email settings" on the small settings button.'
     ]
   },

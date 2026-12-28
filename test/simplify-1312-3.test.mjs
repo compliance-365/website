@@ -89,4 +89,29 @@ describe('plain words, in the browser', () => {
     assert.match(await page.locator('#myTasksBody').innerText(), /TRN-\d|ATT-\d/);
     await page.close();
   });
+
+  test('Start here, Guided build, My tasks and the next-step bar agree on the progress', async (t) => {
+    if (skip) { t.skip(skip); return; }
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(srv.baseUrl + '/checkpoint/index.html?demo=1');
+    await page.locator('#v-dash .dh-tile').first().waitFor();
+    const read = async (v, sel) => {
+      await page.evaluate((x) => document.querySelector('.nav-item[data-v="' + x + '"]').click(), v);
+      await page.locator(sel).first().waitFor();
+      return (await page.locator(sel).first().textContent()).replace(/\s+/g, ' ').trim();
+    };
+    const start = await read('start', '#v-start .sh-kicker');
+    const build = await read('build', '#v-build .gb-kicker');
+    const mine = await read('mytasks', '#myTasksBody .src:has-text("% built")');
+    const m = start.match(/^Part (\d+) of (\d+) · (\d+)% built$/);
+    assert.ok(m, 'Start here: ' + start);
+    assert.ok(build.startsWith('Part ' + m[1] + ' of ' + m[2]) && build.includes(m[3] + '% built'), 'Guided build: ' + build);
+    assert.equal(mine, 'Part ' + m[1] + ' of ' + m[2] + ' · ' + m[3] + '% built');
+    const bar = (await page.locator('#v-mytasks .next-step-bar .nsb-k, .next-step-bar .nsb-k').first().textContent()).replace(/\s+/g, ' ');
+    assert.match(bar, new RegExp('Next step · part ' + m[1] + ' of ' + m[2], 'i'));
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
 });

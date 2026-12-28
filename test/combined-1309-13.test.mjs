@@ -227,7 +227,7 @@ describe('an ISO 27001-only client sees the same Board view, slides and Executiv
     await page.evaluate(() => window.App.go('board'));
     await page.waitForTimeout(2500);
     const out = { errors };
-    out.board = await page.evaluate(() => document.getElementById('v-board').innerText.replace(/\s+/g, ' '));
+    out.board = await page.evaluate(() => document.getElementById('v-board').innerText.replace(/\s+/g, ' ').replace(/NEXT STEP · PART /i, 'NEXT STEP · ')); /* 1.312.3 words it "Part n of 10"; the old build said "n of 10" */
     await page.evaluate(() => window.App.enterBoardroom());
     await page.waitForSelector('#boardroomDeck .bd-slide');
     out.slides = [];
