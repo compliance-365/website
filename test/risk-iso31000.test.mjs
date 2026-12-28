@@ -171,7 +171,7 @@ describe('the Risk Management Framework covers ISO 31000 principles, framework a
     assert.match(text, /interim measures are put in place/);
     assert.match(text, /Each risk records at least/);
     assert.match(text, /posture scan findings, security incidents/);
-    assert.match(text, /valid for no more than 12 months/);
+    assert.match(text, /revisited at the next review of that risk/);
   });
   test('criteria tables: consequence by area, likelihood, the matrix and the response at each level', () => {
     const titles = rmf.tables.map((t) => t.title);

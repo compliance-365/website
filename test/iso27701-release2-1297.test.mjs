@@ -68,8 +68,8 @@ describe('the privacy-only documents', () => {
     const txt = stmts(pia, ['iso27701']).map((s) => s.rule).join(' ') + (pia.inPractice || []).join(' ');
     assert.doesNotMatch(txt, /AI System Impact Assessment|AI impact assessment/);
     assert.ok(stmts(pia, ['iso27701', 'iso42001']).some((s) => s.label === 'AI systems'));
-    assert.match(app, /var entitledPriv = entitledFrameworks\(\);/);
-    assert.match(app, /if \(\(t\.frameworks \|\| \[\]\)\.indexOf\('iso42001'\) !== -1\) \{\s*var entitledRel = entitledFrameworks\(\);/);
+    // 1.312.2: one shared filter hides related documents of any framework the client does not hold
+    assert.match(app, /relatedDocs = window\.CheckpointLib\.filterRelatedTitles\(relatedDocs, window\.POLICY_TEMPLATES, entitledFrameworks\(\)\);/);
   });
 });
 

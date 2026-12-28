@@ -451,7 +451,7 @@ window.POLICY_TEMPLATES = [
       },
       {
         label: 'Control weaknesses',
-        rule: 'A material information security control weakness the organisation expects it will not be able to remediate in a timely manner is notified to the relevant regulator on its own deadline, independently of whether any incident has occurred.',
+        rule: 'A material information security control weakness the organisation expects it will not be able to remediate in a timely manner is notified to the relevant regulator, where one requires it, on its own deadline, independently of whether any incident has occurred.',
         because: 'This obligation is triggered by an unfixable weakness rather than by an event, so a plan organised entirely around incidents will never fire it — which is precisely why it is the one most often missed.'
       },
       {
@@ -1234,7 +1234,7 @@ window.POLICY_TEMPLATES = [
       },
       {
         label: 'Remediation timeframes',
-        rule: 'Vulnerabilities are remediated within timeframes set by severity, counted from when the finding is raised: Critical {{within:remediation-critical}}, High {{within:remediation-high}}, Medium {{within:remediation-medium}} and Low {{within:remediation-low}}. A critical vulnerability with a known exploit is patched {{within:patch-exploit}} of the fix being published, and critical vulnerabilities in internet-facing systems are treated as urgent.',
+        rule: 'Vulnerabilities are remediated within timeframes set by severity, counted from when the finding is raised: Critical {{within:remediation-critical}}, High {{within:remediation-high}}, Medium {{within:remediation-medium}} and Low {{within:remediation-low}}. A critical vulnerability with a known exploit is patched {{within:patch-exploit}} of the fix being published (and never later than the Critical timeframe above, where that is sooner), and critical vulnerabilities in internet-facing systems are treated as urgent.',
         because: 'Exploitation of a published critical vulnerability typically begins within days, and internet-facing systems are found by automated scanning almost immediately.'
       },
       {
@@ -2383,7 +2383,7 @@ window.POLICY_TEMPLATES = [
       },
       {
         label: 'Risk acceptance',
-        rule: 'Risk acceptance criteria follow the organisation’s risk appetite, set in this console. A risk whose residual level is within appetite may be retained by its risk owner. A risk above appetite must be treated further, or its retention accepted and recorded by the executive sponsor with a named accepter, a date and a review point. An acceptance is valid for no more than 12 months, and lapses earlier if the risk level changes.',
+        rule: 'Risk acceptance criteria follow the organisation’s risk appetite, set in this console. A risk whose residual level is within appetite may be retained by its risk owner. A risk above appetite must be treated further, or its retention accepted and recorded by the executive sponsor with a named accepter, a date and a review point. An acceptance is revisited at the next review of that risk, and lapses earlier if the risk level changes.',
         because: 'ISO/IEC 27001 Clause 6.1.2 a) 1) requires acceptance criteria, and an acceptance with no end date is a decision nobody revisits.'
       },
       {
@@ -2428,7 +2428,7 @@ window.POLICY_TEMPLATES = [
       },
       {
         label: 'Treatment actions',
-        rule: 'Each treatment action records what will be done, who is responsible, the resources needed, the due date, and how its effect will be measured. Where a treatment has a long lead time, interim measures are put in place and recorded until it is complete.',
+        rule: 'Each treatment action records what will be done, who is responsible, the due date and the risk it treats. Its effect is judged by re-rating the risk once the action is done. Where a treatment has a long lead time, interim measures are put in place and recorded until it is complete.',
         because: 'ISO 31000 clause 6.5.3 sets out what a treatment plan contains; a plan without owners and dates is an intention.'
       },
       {
@@ -2542,7 +2542,7 @@ window.POLICY_TEMPLATES = [
         responsibility: 'Raise risks they become aware of, rather than assuming they are already known.'
       }
     ],
-    exceptions: 'Retention of a risk above the risk appetite is the only exception, and it follows the acceptance rules above: a named accepter, a date, a review point and a validity of no more than 12 months (3 months for a Critical risk).',
+    exceptions: 'Retention of a risk above the risk appetite is the only exception, and it follows the acceptance rules above: a named accepter, a date and a review point. It is revisited at the next review of that risk, and lapses if the risk level changes.',
     nonCompliance: 'Operating a new system, supplier or process without the risk assessment this framework requires, or leaving a risk above appetite untreated and unaccepted, is a management-system nonconformity, raised as a corrective action under Clause 10.2.',
     relatedDocuments: [
       'ISMS Scope Document',

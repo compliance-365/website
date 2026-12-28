@@ -23,6 +23,18 @@ window.CHECKPOINT_CHANGELOG = [
     ]
   },
   {
+    version: '1.312.2',
+    date: '2026-12-29',
+    entries: [
+      'A management review that agrees several actions now creates every one of them, even when another person raised an action at the same moment. Before, an action could be left out while the review said it had been added.',
+      'The Incident Response Plan, Vulnerability and Patch Management Policy and Risk Management Framework now say only what Checkpoint does: the regulator line applies only where a regulator requires it, an exploited-vulnerability fix is never later than the Critical timeframe, a risk acceptance is revisited at the next review of that risk, and the effect of a treatment action is judged by re-rating the risk. Policies you have already approved are not changed and are not marked out of date.',
+      'New documents and Word exports list only the control codes and related documents of the frameworks you hold.',
+      'The Stage 1 documentation list now says how many staff have finished training (for example 3 of 8) and shows it as partly in place until everyone asked has finished.',
+      'The Objectives report now shows which of confidentiality, integrity and availability each objective protects, and the internal audit pack points to the right clause (9.3.2 d) for audit results.',
+      'Approved Secure Development, Internal Audit and Management Review documents no longer show Out of date only because a new statement was added that does not apply to you.',
+    ]
+  },
+  {
     version: '1.312.1',
     date: '2026-12-27',
     entries: [
