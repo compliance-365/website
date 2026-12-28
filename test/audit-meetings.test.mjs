@@ -110,7 +110,7 @@ test('closing summary: conclusion, findings worst first with owner and due date,
   const partial = Lib.auditClosingSummary({ results: { 'control|A.8.9': { r: 'C' } } }, lines, [], TODAY);
   assert.match(partial.conclusion, /, for the 1 of 5 items audited\.$/, 'a conclusion only speaks for what was audited');
   assert.match(c.next[0], /Correct the 1 major nonconformity/);
-  assert.ok(c.next.some((x) => /Clause 9\.3\.2 c/.test(x)));
+  assert.ok(c.next.some((x) => /Clause 9\.3\.2 d/.test(x)));
 });
 
 test('the app: plan, invites, closing pack, next step, filing and summary on completion', () => {
