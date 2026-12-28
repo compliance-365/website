@@ -77,7 +77,9 @@ describe('in the browser', { skip: skipReason || false }, () => {
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.goto(baseUrl + '/checkpoint/index.html?demo=1', { waitUntil: 'networkidle' });
     await page.waitForTimeout(500);
-    assert.match(await page.locator('#gettingStartedCard .gs-compact').innerText(), /Part \d+ of 10: [\s\S]*Week \d+ of your plan[\s\S]*Next:/);
+    assert.match(await page.locator('#gettingStartedCard .gs-compact').innerText(), /Part \d+ of 10: [\s\S]*Week \d+ of your plan/);
+    /* 1.312.3: the next step is on the lead card and in Do next, not repeated here. */
+    assert.doesNotMatch(await page.locator('#gettingStartedCard .gs-compact').innerText(), /Next:/);
     await page.click('#gettingStartedCard [data-action="App.openBuild"]');
     await page.waitForSelector('#buildBody .gb-panel');
     assert.equal(await page.locator('#buildBody .gb-stage').count(), 10);

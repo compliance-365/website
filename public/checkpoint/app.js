@@ -7965,13 +7965,12 @@ function showModal(opts) {
        build, not here as well). The stepper, the dated plan and every
        step open on demand. */
     var gb = buildState(steps), gst = gb.stages[gb.current];
-    var gNext = gst && gst.items.find(function (i) { return !i.done; });
     var pct = gb.pct;
     el.innerHTML = '<div class="gs-compact"><div class="gs-compact-main"><h3>Your path to certification</h3>' +
       '<div class="gs-stage"><b>Part ' + gst.n + ' of ' + gb.stages.length + ': ' + esc(gst.title) + '</b></div>' +
       '<div class="gs-bar"><i style="width:' + pct + '%"></i></div>' +
       '<span class="src">Week ' + plan.week + ' of your plan · ' + gb.pct + '% built · ' + gb.stages.filter(function (x) { return x.done; }).length + ' of ' + gb.stages.length + ' parts done' + (lateMs.length ? ' · <span style="color:var(--fail)">' + lateMs.length + ' milestone' + (lateMs.length === 1 ? '' : 's') + ' late</span>' : plan.behind.length ? ' · <span style="color:var(--fail)">' + plan.behind.length + ' behind plan</span>' : ' · on plan') + (plan.target ? ' · Stage 1 audit target ' + fmtDate(plan.target) : ' · ready for the Stage 1 audit by ' + fmtDate(readyBy)) + '</span>' +
-      '<div class="gs-next"><b>Next:</b> ' + esc(gNext ? gNext.label : next.label) + '</div></div>' +
+      '</div>' +
       '<div class="gs-actions"><button class="btn sm" data-action="App.openBuild">Continue</button></div></div>' +
       '<details class="gs-detail"' + (window._gsOpen ? ' open' : '') + ' data-toggle-key="_gsOpen"><summary class="src">The plan and all ' + steps.length + ' steps</summary>' + stepperHtml + nextHtml + listHtml + '</details>';
   }
@@ -8426,7 +8425,7 @@ function showModal(opts) {
     var trendTxt = !sp.n ? 'No scan yet. Run one to start the trend.' :
       sp.n === 1 ? 'One scan so far, on ' + fmtDate(sp.last.date) + '.' :
       (sp.change > 0 ? 'Up ' + sp.change : sp.change < 0 ? 'Down ' + (-sp.change) : 'No change') + (sp.change ? ' point' + (Math.abs(sp.change) === 1 ? '' : 's') : '') + ' since ' + fmtDate(sp.first.date) + ', over ' + sp.n + ' scans.';
-    var card2 = '<button type="button" class="card cc-card" data-action="App.go" data-id="scan"><h3>Posture score <span class="src">' + (sp.last ? sp.last.score + ' / 100' : '') + '</span></h3>' +
+    var card2 = '<button type="button" class="card cc-card" data-action="App.go" data-id="scan"><h3>Microsoft 365 score <span class="src">' + (sp.last ? sp.last.score + ' / 100' : '') + '</span></h3>' +
       '<svg class="cc-spark" viewBox="0 0 300 96" preserveAspectRatio="none" role="img" aria-label="Posture score over the last ' + sp.n + ' scans">' +
       '<line x1="0" y1="27" x2="300" y2="27" class="cc-grid"/><line x1="0" y1="48" x2="300" y2="48" class="cc-grid"/><line x1="0" y1="69" x2="300" y2="69" class="cc-grid"/>' +
       (sp.n > 1 ? '<path d="' + sp.area + '" class="cc-spark-area"/><path d="' + sp.line + '" class="cc-spark-line" vector-effect="non-scaling-stroke"/>' : '') +
@@ -8503,7 +8502,7 @@ function showModal(opts) {
     var btn = road.mode === 'certified'
       ? '<button class="btn ghost sm" data-action="App.go" data-id="certification">Open certification</button>'
       : '<button class="btn ghost sm" data-action="App.openBuild">Open the plan</button>' + (!READONLY && road.points.some(function (p) { return p.state === 'late'; }) ? ' <button class="btn sm" data-action="App.replanFromToday">Re-plan from today</button>' : '');
-    return '<div class="card cc-card cc-wide cr-card"><h3>' + esc(title) + ' <span class="src">' + esc(road.line) + '</span></h3>' + track + list + '<div>' + btn + '</div></div>';
+    return '<div class="card cc-card cc-wide cr-card"><h3>' + esc(title) + ' <span class="src">' + esc(road.line.replace(/^Next: .*?\.\s+(?=\S)/, '')) + '</span></h3>' + track + list + '<div>' + btn + '</div></div>';
   }
 
   function renderDashHeadline() {
@@ -8535,11 +8534,11 @@ function showModal(opts) {
     var hero = '<div class="dh-tile dh-hero"><button class="dh-hero-main" data-action="App.goSoaFw" data-id="' + (fw || '') + '">' +
       '<span class="dh-hero-k">' + (fw ? esc(fwName(fw)) + ' controls in place' : 'Controls in place') + '</span>' +
       '<b>' + (ready == null ? '—' : ready + '<small>%</small>') + '</b>' +
-      '<span class="src">' + (counts ? counts.n + ' of ' + counts.of + ' applicable controls are marked Implemented. This is not a forecast of the audit result.' : 'Controls marked Implemented') + '</span></button>' +
+      '<span class="src">' + (counts ? counts.n + ' of ' + counts.of + ' controls marked Implemented. Not a forecast of your audit result.' : 'Controls marked Implemented') + '</span></button>' +
       (nextStep ? '<p class="dh-next"><span>Next</span> ' + esc(nextStep) + '</p>' : '') +
       '<div class="dh-hero-b">' + (nextStep ? '<button class="btn sm" data-action="App.openBuild">Open the plan</button> ' : '') + '<button class="btn ghost sm" data-action="App.go" data-id="auditready">Audit ready?</button></div></div>';
     el.innerHTML = hero +
-      tile(health ? health.score + '<small>/100</small>' : '—', 'Security programme health', health && health.factors[0] ? health.factors[0].label : 'Nothing is overdue', health ? (health.band === 'good' ? 'var(--pass)' : health.band === 'watch' ? 'var(--warn)' : 'var(--fail)') : '', 'App.go', 'clauses') +
+      tile(health ? health.score + '<small>/100</small>' : '—', 'Programme health', health && health.factors[0] ? health.factors[0].label : 'Nothing is overdue', health ? (health.band === 'good' ? 'var(--pass)' : health.band === 'watch' ? 'var(--warn)' : 'var(--fail)') : '', 'App.go', 'clauses') +
       tile(na ? L.daysBetweenDateStr(today, na.date) + '<small> days</small>' : '—', 'Next audit', na ? na.label + ', ' + fmtDate(na.date) : 'None booked', '', 'App.go', 'audits') +
       tile(String(mine), 'Waiting on you', mine ? 'In My tasks' : 'Nothing assigned to you', mine ? 'var(--warn)' : '', 'App.go', 'mytasks');
   }
@@ -14059,7 +14058,7 @@ function showModal(opts) {
       kpiEl.innerHTML =
         tile('implemented', impl, 'Implemented', 'of ' + app.length + ' applicable controls', false) +
         tile('overdue', overdue, 'Overdue for review', 'not re-verified within cadence', true) +
-        tile('unjustified', unjustified, 'Exclusions missing justification', 'an auditor checks this first', true);
+        tile('unjustified', unjustified, 'Left out with no reason given', 'an auditor checks this first', true);
       runCountUps(kpiEl);
 
       var mixEl = document.getElementById('soaMixLine');
@@ -14111,7 +14110,7 @@ function showModal(opts) {
             : (implementedTotal ? '<span class="soa-slice-ok">0 unsupported</span>' : '')
         ].filter(Boolean).join('<span aria-hidden="true"> · </span>');
         assurEl.innerHTML = parts
-          ? '<span title="How much of the implemented count is actually backed by something an assessor can inspect">Assurance behind it:</span> ' + parts
+          ? '<span title="How much of the implemented count is actually backed by something an assessor can inspect">Backed by:</span> ' + parts
           : '';
         assurEl.hidden = !parts;
       }
@@ -15608,7 +15607,7 @@ function showModal(opts) {
        tasks: they sit in a small menu so the tasks come first. */
     var setOpen = !!el.querySelector('.my-settings[open]');
     var settings = picker || prefHtml ? '<div class="my-settings-row"><details class="btn-menu my-settings"' + (setOpen ? ' open' : '') + '><summary class="btn ghost sm">' +
-      (Store.kind === 'demo' && window._myTasksAs ? 'Viewing as ' + esc(window._myTasksAs) : 'Settings') + ' <span aria-hidden="true">▾</span></summary>' +
+      (Store.kind === 'demo' && window._myTasksAs ? 'Viewing as ' + esc(window._myTasksAs) : 'Email settings') + ' <span aria-hidden="true">▾</span></summary>' +
       '<div class="btn-menu-list my-settings-list">' + picker + prefHtml + '</div></details></div>' : '';
     /* Overdue, then due in the next seven days, then everything later. */
     var wk = new Date(); wk.setDate(wk.getDate() + 7);
@@ -15616,11 +15615,11 @@ function showModal(opts) {
     var groups = [
       { k: 'Overdue', items: t.items.filter(function (i) { return i.overdue; }) },
       { k: 'This week', items: t.items.filter(function (i) { return !i.overdue && i.due && i.due <= wkIso; }) },
-      { k: 'Later', items: t.items.filter(function (i) { return !i.overdue && !(i.due && i.due <= wkIso); }) }
+      { k: 'Coming up', items: t.items.filter(function (i) { return !i.overdue && !(i.due && i.due <= wkIso); }) }
     ].filter(function (g) { return g.items.length; });
     var taskRow = function (i) {
       return '<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)">' +
-        '<div style="font-size:13px"><span class="src">' + esc(i.kind) + (i.ref ? ' · ' + esc(i.ref) : '') + '</span><div style="color:var(--paper)">' + esc(i.title || '') + '</div>' +
+        '<div style="font-size:13px"><span class="src">' + esc(i.kind) + (i.ref && !RESTRICTED_ACCESS ? ' · ' + esc(i.ref) : '') + '</span><div style="color:var(--paper)">' + esc(i.title || '') + '</div>' +
         (i.due ? '<span class="src" style="' + (i.overdue ? 'color:var(--fail)' : '') + '">' + (i.overdue ? 'Overdue: ' : (i.kind === 'Evidence requested' ? 'Requested ' : 'Due ')) + fmtDate(i.due) + '</span>' : '') + '</div>' +
         '<div style="flex:0 0 auto">' + myTaskButton(i) + '</div></div>';
     };
@@ -16697,8 +16696,8 @@ function showModal(opts) {
     var currentUrl = start.evidenceUrl || '';
     resultEl.innerHTML =
       '<div class="grid kpis" style="margin-bottom:18px">' +
-      '<div class="card kpi"><div class="kpi-num"><b>1</b></div><span>Artefact</span></div>' +
-      '<div class="card kpi"><div class="kpi-num"><b>' + closure.length + '</b></div><span>Linked control' + (closure.length === 1 ? '' : 's') + ' (related)</span></div>' +
+      '<div class="card kpi"><div class="kpi-num"><b>1</b></div><span>Evidence file</span></div>' +
+      '<div class="card kpi"><div class="kpi-num"><b>' + closure.length + '</b></div><span>Related control' + (closure.length === 1 ? '' : 's') + '</span></div>' +
       '<div class="card kpi"><div class="kpi-num"><b>' + fwCount + '</b></div><span>Framework' + (fwCount === 1 ? '' : 's') + '</span></div>' +
       '</div>' +
       '<div class="card" style="max-width:720px;margin-bottom:16px">' +
@@ -19216,13 +19215,13 @@ function showModal(opts) {
     var notStarted = clauses.filter(function (c) { return c.st === 'Not started'; });
     var overdue = implemented.filter(function (c) { return clauseReviewStatus(c).due; });
     el.innerHTML =
-      kpiTile({ value: clauses.length, label: 'Clauses tracked',
+      kpiTile({ value: clauses.length, label: 'Clauses covered',
         sub: clauses.length ? fws.map(fwName).join(' + ') + ' Clauses 4-10' : 'management-system requirements, not yet loaded' }) +
       kpiTile({ value: implemented.length, label: 'Implemented', meter: { value: implemented.length, max: clauses.length } }) +
       kpiTile({ value: notStarted.length, label: 'Not started', tone: 'fail',
         meter: { value: notStarted.length, max: clauses.length },
         sub: notStarted.length ? 'no evidence recorded yet' : 'every clause at least in progress' }) +
-      kpiTile({ value: overdue.length, label: 'Verification overdue', tone: 'warn',
+      kpiTile({ value: overdue.length, label: 'Due for a re-check', tone: 'warn',
         meter: { value: overdue.length, max: clauses.length },
         sub: overdue.length ? 'past the review cadence' : 'nothing overdue' });
     runCountUps(el);
@@ -19266,14 +19265,18 @@ function showModal(opts) {
       groups.map(function (g) {
         var rows = plan.filter(function (p) { return p.fix.by === g.by; });
         if (!rows.length) return '';
-        return '<div style="margin-top:10px"><b style="font-size:12.5px">' + esc(g.head) + '</b> <span class="src">' + esc(g.sub) + '</span>' +
-          rows.map(function (p) {
+        var rowHtml = function (p) {
             var clauses = p.reqs.map(function (r) { return r.clause; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
             return '<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)">' +
-              '<div style="font-size:12.5px">' + esc(p.fix.label) + '<div class="src">Meets ' + p.reqs.length + ' requirement' + (p.reqs.length > 1 ? 's' : '') + ' in ' + esc(clauses.length > 6 ? clauses.slice(0, 6).join(', ') + ' and ' + (clauses.length - 6) + ' more clauses' : clauses.join(', ')) + '</div></div>' +
+              '<div style="font-size:12.5px">' + esc(p.fix.label) + '<div class="src">Covers ' + p.reqs.length + ' requirement' + (p.reqs.length > 1 ? 's' : '') + ' (' + esc(clauses.length > 3 ? clauses.slice(0, 3).join(', ') + ' and ' + (clauses.length - 3) + ' more' : clauses.join(', ')) + ')</div></div>' +
               (ro ? '' : '<button class="btn ' + (g.by === 'checkpoint' ? '' : 'ghost ') + 'sm" style="flex:0 0 auto" data-action="' + esc(p.fix.action) + '"' + (p.fix.arg ? ' data-id="' + esc(p.fix.arg) + '"' : '') + '>' + (g.by === 'checkpoint' ? 'Do it' : 'Open') + '</button>') +
               '</div>';
-          }).join('') + '</div>';
+          };
+        /* Three steps first; the rest open on demand, so a long list is not a wall of buttons. */
+        var TOP = 3, openKey = '_clauseMore_' + g.by;
+        return '<div style="margin-top:10px"><b style="font-size:12.5px">' + esc(g.head) + '</b> <span class="src">' + esc(g.sub) + '</span>' +
+          rows.slice(0, TOP).map(rowHtml).join('') +
+          (rows.length > TOP ? '<details data-toggle-key="' + openKey + '"' + (window[openKey] ? ' open' : '') + ' style="margin-top:2px"><summary class="src" style="cursor:pointer;padding:6px 0">Show ' + (rows.length - TOP) + ' more</summary>' + rows.slice(TOP).map(rowHtml).join('') + '</details>' : '') + '</div>';
       }).join('') + '</div>';
   }
 

@@ -26,7 +26,7 @@ describe('dashboard lead card 1.306.0', { skip: skipReason || false }, () => {
     const pct = (hero.match(/(\d+)\s*%/) || [])[1];
     assert.ok(pct, 'the card shows a percentage');
     assert.match(hero, /controls in place/i);
-    assert.match(hero, /not a forecast of the audit/i);
+    assert.match(hero, /not a forecast of your audit/i);
     assert.doesNotMatch(hero, /ready for (certification|the audit)/i, 'a controls count is never called readiness');
     // The same percentage on the Controls Implemented ring, the Statement of Applicability and Audit ready?.
     const ring = await page.locator('#dashCharts').innerText();

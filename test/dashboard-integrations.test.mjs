@@ -77,12 +77,12 @@ describe('in the browser', { skip: skipReason || false }, () => {
     await page.goto(baseUrl + '/checkpoint/index.html?demo=1', { waitUntil: 'networkidle' });
     await page.waitForSelector('#dashHeadline .dh-tile');
     const head = await page.locator('#dashHeadline').innerText();
-    assert.match(head, /ISO 27001 controls in place[\s\S]*not a forecast of the audit[\s\S]*Security programme health[\s\S]*Next audit[\s\S]*Waiting on you/i);
+    assert.match(head, /ISO 27001 controls in place[\s\S]*not a forecast of your audit[\s\S]*Programme health[\s\S]*Next audit[\s\S]*Waiting on you/i);
     assert.match(await page.locator('#nextActionsCard').innerText(), /Do next/i);
     assert.ok(await page.locator('#nextActionsList > .dn-row').count() <= 5, 'five at most before "more"');
     assert.equal(await page.locator('#appetiteBanner').isVisible(), false, 'folded into Do next');
     // The path is one line until opened.
-    assert.match(await page.locator('#gettingStartedCard').innerText(), /Week \d+ of your plan[\s\S]*Next:/);
+    assert.match(await page.locator('#gettingStartedCard').innerText(), /Week \d+ of your plan/); /* 1.312.3: the next step is not repeated on the path card */
     assert.equal(await page.locator('#gettingStartedCard .gs-stepper').isVisible(), false);
     // Frameworks not started wait behind a toggle.
     const before = await page.locator('#kpiRow .kpi').count();

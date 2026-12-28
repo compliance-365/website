@@ -96,7 +96,7 @@ describe('in the demo', { skip: skipReason || false }, () => {
     assert.match(await page.locator('#myTasksBody .my-settings summary').innerText(), /Viewing as K\. Patel/);
     const groups = await page.$$eval('#myTasksBody .my-group', (els) => els.map((e) => e.firstChild.textContent.trim()));
     assert.ok(groups.length > 0);
-    assert.deepEqual(groups, ['Overdue', 'This week', 'Later'].filter((g) => groups.includes(g)), 'in order');
+    assert.deepEqual(groups, ['Overdue', 'This week', 'Coming up'].filter((g) => groups.includes(g)), 'in order');
     assert.deepEqual(errors, []);
     await ctx.close();
   });
