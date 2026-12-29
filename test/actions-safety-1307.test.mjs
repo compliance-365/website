@@ -160,6 +160,8 @@ for (const ver of Object.keys(OLD)) {
       const snap2 = rows(robot);
       await a.evaluate(() => { window.App.complete('ACT-104'); });
       await a.locator('#modalBox.open').waitFor();
+      /* 1.313.0: an action cannot be completed blank. */
+      await a.locator('#modalBox textarea').fill('Checked and done');
       await a.locator('#modalBox .m-btns .btn:not(.ghost)', { hasText: 'Complete' }).click();
       await until(() => rows(robot)['ACT-104'].Status === 'Done');
       const d2 = diffRows(snap2, rows(robot));
