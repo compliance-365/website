@@ -4,6 +4,7 @@ import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import './helpers/no-live-reports.mjs';
 import { startStaticServer } from './helpers/two-windows.mjs';
 import { openRobotWindows } from './helpers/robot-user.mjs';
 
