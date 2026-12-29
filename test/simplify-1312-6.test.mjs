@@ -1,4 +1,4 @@
-// 1.312.5: plain words and shorter lists. Display only: no record, column or
+// 1.312.6: plain words and shorter lists. Display only: no record, column or
 // setting changes. Covers the Dashboard wording, the Clauses "Getting the
 // clauses to 100%" list (three steps, the rest on demand) and the staff My tasks screen.
 import { test, describe, before, after } from 'node:test';

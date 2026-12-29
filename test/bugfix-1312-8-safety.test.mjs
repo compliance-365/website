@@ -1,5 +1,5 @@
-// 1.312.7 data-safety tests. Matt, 24 Dec 2026: "no data is deleted or lost, this is my reputation on the line".
-// The five fixes in 1.312.7 touch what is saved (Controls, Attestations, three Settings), so each is checked the
+// 1.312.8 data-safety tests. Matt, 24 Dec 2026: "no data is deleted or lost, this is my reputation on the line".
+// The five fixes in 1.312.8 touch what is saved (Controls, Attestations, three Settings), so each is checked the
 // way a register change must be:
 //   1. Upgrade: a tenant written by live 1.281.1 is opened in this build. Every field of every row in every
 //      list reads the same afterwards, and nothing is deleted.
