@@ -108,7 +108,8 @@ describe('supplier kinds (pure)', () => {
 });
 
 describe('the supplier table change is display only', () => {
-  /* Every function that saves a supplier must be byte-for-byte what 1.312.4 shipped (commit ed65fed, main when this was written). */
+  /* Every function that saves a supplier from the table or the provider page must be byte-for-byte what 1.312.4 shipped
+     (Mark reviewed, bulk review and the annual review are tested by behaviour against the shipped build instead, because they now skip large providers and Low risk) (commit ed65fed, main when this was written). */
   const grab = (src, marker) => {
     const i = src.indexOf(marker); if (i < 0) return null;
     let j = src.indexOf('{', i), d = 0;
@@ -118,7 +119,7 @@ describe('the supplier table change is display only', () => {
   test('no save path differs from the shipped build', { skip: (() => { try { execFileSync('git', ['rev-parse', '--verify', '-q', 'ed65fed^{commit}']); return false; } catch (e) { return 'git cannot find ed65fed here'; } })() }, () => {
     const now = readFileSync(new URL('../public/checkpoint/app.js', import.meta.url), 'utf8');
     const was = execFileSync('git', ['show', 'ed65fed:public/checkpoint/app.js'], { encoding: 'utf8', maxBuffer: 1 << 28 });
-    for (const m of ['async function commitSupplierKind(', 'confirmSupplierKind: async function', 'sortSupplier: async function', 'saveProviderSignOff: async function', 'function providerModel(', 'saveVendor: async function', 'markVendorReviewed: async function', 'bulkVendorReviewed: async function']) {
+    for (const m of ['async function commitSupplierKind(', 'confirmSupplierKind: async function', 'sortSupplier: async function', 'saveProviderSignOff: async function', 'function providerModel(', 'saveVendor: async function']) {
       const a = grab(was, m), b = grab(now, m);
       assert.ok(a && b, m + ' found');
       assert.equal(b, a, m + ' is unchanged');
