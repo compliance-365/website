@@ -25,11 +25,11 @@ import { checkpointLicence } from '../data/cost-estimator.js';
 // Checkpoint licences come from the same data as the pricing page and the
 // cost estimator (src/data/pricing.js), so they can never disagree. Consulting
 // is deliberately NOT priced here: it is a fixed price worked out after
-// scoping. Frameworks with no Checkpoint price (DISP/IRAP, IS18, RFFR,
+// scoping. Frameworks with no Checkpoint price on the home page (Essential Eight, DISP/IRAP, IS18, RFFR,
 // multi-framework) show "quoted after scoping".
 // (Widget sizes: small, mid, large, enterprise = estimator s, m, l, xl.)
 const SIZE_MAP = { small: 's', mid: 'm', large: 'l', enterprise: 'xl' };
-const WIDGET_FW = { iso27001: 'iso27001', soc2: 'soc2', essential8: 'essential8', iso42001: 'iso42001', iso27701: 'iso27701', nistcsf: 'nistcsf' };
+const WIDGET_FW = { iso27001: 'iso27001', soc2: 'soc2', iso42001: 'iso42001', iso27701: 'iso27701', nistcsf: 'nistcsf' };
 const costData = { fw: {} };
 let costJson = "";
 for (const [wid, fid] of Object.entries(WIDGET_FW)) {

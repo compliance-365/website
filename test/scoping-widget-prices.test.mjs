@@ -30,3 +30,8 @@ test('size buttons match the estimator', () => {
   assert.match(src, />50&ndash;250</);
   assert.match(src, />250&ndash;500</);
 });
+
+test('Essential Eight shows "Quoted after scoping", not a Checkpoint price (Matt, 29 Dec)', () => {
+  const line = src.split('\n').find((l) => l.startsWith('const WIDGET_FW'));
+  assert.ok(line && !/essential8/.test(line));
+});
