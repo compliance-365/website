@@ -63,10 +63,10 @@ describe('certificationPathSteps()', () => {
   });
 
   test('internal audit and management review must be within the last year', () => {
-    assert.equal(byId({ audits: [{ status: 'Completed', completed: '2025-06-01' }] }).audit.done, false);
-    assert.equal(byId({ audits: [{ status: 'Completed', completed: '2026-06-01' }] }).audit.done, true);
-    assert.equal(byId({ reviews: [{ date: '2026-03-01', decisions: '' }] }).review.done, false);
-    assert.equal(byId({ reviews: [{ date: '2026-03-01', decisions: 'Approved budget' }] }).review.done, true);
+    assert.equal(byId({ audits: [{ status: 'Completed', summary: 'Audit recorded.', completed: '2025-06-01' }] }).audit.done, false);
+    assert.equal(byId({ audits: [{ status: 'Completed', summary: 'Audit recorded.', completed: '2026-06-01' }] }).audit.done, true);
+    assert.equal(byId({ reviews: [{ date: '2026-03-01', decisions: '', inputs: 'Reviewed risks and audit results.' }] }).review.done, false);
+    assert.equal(byId({ reviews: [{ date: '2026-03-01', decisions: 'Approved budget', inputs: 'Reviewed risks and audit results.' }] }).review.done, true);
   });
 
   test('booking is recognised from a certification or external audit on the calendar', () => {
