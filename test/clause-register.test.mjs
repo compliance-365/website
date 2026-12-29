@@ -118,14 +118,14 @@ describe('clause automation from approved documents and records', () => {
   });
 
   test('an ISO 42001 audit does not satisfy ISO 27001 9.2, and vice versa', () => {
-    assert.equal(clauseOperatingEvidence('iso27001', '9.2', { audits: [{ fw: 'iso42001', status: 'Completed', completed: '2026-06-01' }] }, TODAY).met, false);
+    assert.equal(clauseOperatingEvidence('iso27001', '9.2', { audits: [{ fw: 'iso42001', status: 'Completed', summary: 'Audit recorded.', completed: '2026-06-01' }] }, TODAY).met, false);
     assert.equal(clauseOperatingEvidence('iso42001', '9.2', { audits: [completedAudit] }, TODAY).met, false);
   });
 
   test('9.3 and 10.1 need a management review with recorded decisions in the last 12 months', () => {
-    assert.equal(clauseOperatingEvidence('iso27001', '9.3', { reviews: [{ date: '2026-03-01', decisions: 'Approved budget' }] }, TODAY).met, true);
-    assert.equal(clauseOperatingEvidence('iso27001', '9.3', { reviews: [{ date: '2026-03-01', decisions: '' }] }, TODAY).met, false);
-    assert.equal(clauseOperatingEvidence('iso27001', '10.1', { reviews: [{ date: '2025-01-01', decisions: 'x' }] }, TODAY).met, false);
+    assert.equal(clauseOperatingEvidence('iso27001', '9.3', { reviews: [{ date: '2026-03-01', decisions: 'Approved budget', inputs: 'Reviewed risks and audit results.' }] }, TODAY).met, true);
+    assert.equal(clauseOperatingEvidence('iso27001', '9.3', { reviews: [{ date: '2026-03-01', decisions: '', inputs: 'Reviewed risks and audit results.' }] }, TODAY).met, false);
+    assert.equal(clauseOperatingEvidence('iso27001', '10.1', { reviews: [{ date: '2025-01-01', decisions: 'x', inputs: 'Reviewed risks and audit results.' }] }, TODAY).met, false);
   });
 
   test('10.2 fails only on a nonconformity past due with its corrective-action loop open', () => {
