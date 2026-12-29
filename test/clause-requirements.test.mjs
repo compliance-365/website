@@ -340,9 +340,9 @@ describe('ISO/IEC 27701:2025 as a standalone privacy information management syst
     assert.equal(rec('trainingCurrent', { training: [{ courseId: 'privacy-awareness', status: 'Completed' }, { courseId: 'security-awareness', status: 'Assigned', due: '2026-01-01' }] }).st, 'done');
     const att = [{ campaign: 'P', docName: 'Privacy Policy.html', status: 'Acknowledged' }];
     assert.equal(rec('policyAcknowledged', { attestations: att }).st, 'done');
-    assert.equal(rec('auditDone', { audits: [{ fw: 'iso27001', status: 'Completed', completed: '2026-08-01' }] }).st, 'missing');
-    assert.equal(rec('auditDone', { audits: [{ fw: 'iso27701', status: 'Completed', completed: '2026-08-01' }] }).st, 'done');
-    assert.equal(Lib.clauseRecordStatus('auditDone', { today, fw: 'iso27001', audits: [{ fw: 'iso27701', status: 'Completed', completed: '2026-08-01' }] }).st, 'missing', 'an ISO 27701 audit is not an ISO 27001 audit');
+    assert.equal(rec('auditDone', { audits: [{ fw: 'iso27001', status: 'Completed', summary: 'Audit recorded.', completed: '2026-08-01' }] }).st, 'missing');
+    assert.equal(rec('auditDone', { audits: [{ fw: 'iso27701', status: 'Completed', summary: 'Audit recorded.', completed: '2026-08-01' }] }).st, 'done');
+    assert.equal(Lib.clauseRecordStatus('auditDone', { today, fw: 'iso27001', audits: [{ fw: 'iso27701', status: 'Completed', summary: 'Audit recorded.', completed: '2026-08-01' }] }).st, 'missing', 'an ISO 27701 audit is not an ISO 27001 audit');
   });
 
   test('privacy law in the legal register, and the PIMS core', () => {

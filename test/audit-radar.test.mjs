@@ -32,7 +32,7 @@ const base = {
     { id: 'ACT-003', type: 'Non-conformity (Minor)', status: 'Done', rootCause: '' }
   ],
   objectives: [{ id: 'OBJ-1', metric: '', target: '', status: 'In progress' }, { id: 'OBJ-2', metric: 'MFA %', target: '100', due: '2026-06-30', status: 'In progress' }],
-  reviews: [{ date: '2026-08-01', decisions: '' }],
+  reviews: [{ date: '2026-08-01', decisions: '', inputs: 'Reviewed risks and audit results.' }],
   docs: [{ name: 'Access Control Policy.html', status: 'Approved', nextReview: '2026-01-01' }],
   vendors: [{ id: 'V-1', name: 'Payroll Co', criticality: 'High', nextReviewDue: '2026-01-01' }],
   incidents: [{ id: 'INC-1', status: 'Closed', rootCause: '' }],

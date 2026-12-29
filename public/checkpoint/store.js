@@ -3678,7 +3678,7 @@ window.SpStore = (function () {
       }), { scopes: CONFIG.scopesProvision });
       /* A request SharePoint reports as failed (a timeout, a throttle that gave up) may still have been
          applied. Before any row is added again, read the list as it is now and use the row that is there:
-         adding it blindly saved the same control twice (1.312.7; live 1.281.1 does). If that read fails,
+         adding it blindly saved the same control twice (1.312.8; live 1.281.1 does). If that read fails,
          the error is raised and nothing is added: the next load finds the rest and adds only what is missing. */
       var failed = [];
       for (var q = 0; q < part.length; q++) {
@@ -5082,7 +5082,7 @@ window.SpStore = (function () {
       }
     },
     /* The Attestations register as SharePoint holds it right now (not as this window read it when it opened), so a
-       campaign sent from this window and one sent from another a moment ago are told apart (1.312.7). */
+       campaign sent from this window and one sent from another a moment ago are told apart (1.312.8). */
     currentAttestationRows: async function () {
       return (await items('Attestations')).map(function (i) {
         var f = i.fields || {};

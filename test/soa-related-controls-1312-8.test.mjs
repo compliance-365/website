@@ -1,4 +1,4 @@
-// 1.312.7: "Related controls" in the Statement of Applicability report and the register
+// 1.312.8: "Related controls" in the Statement of Applicability report and the register
 // exports shows only the frameworks the client holds, the all-registers workbook leaves out
 // empty sheets for frameworks not held, and the Incident Response Plan names its severity scale.
 // Display and export only: stored text is never changed.

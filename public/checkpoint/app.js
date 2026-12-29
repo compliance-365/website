@@ -6217,7 +6217,7 @@ function showModal(opts) {
   }
 
   /* "Related controls" as a client sees it in the SoA report and the register exports: only the frameworks
-     they hold. Display only; the stored text is untouched (1.312.7). */
+     they hold. Display only; the stored text is untouched (1.312.8). */
   function relatedForHeld(map) { return window.CheckpointLib.mapTextForFrameworks(map, entitledFrameworks()); }
   function entitledFrameworks() {
     return window.FRAMEWORK_ORDER.filter(function (fw) { return S.entitlements && S.entitlements[fw]; });
@@ -8513,7 +8513,7 @@ function showModal(opts) {
     try { health = L.ismsHealthScore({ gaps: clauseGapList(), overdueActions: (S.actions || []).filter(function (a) { return overdueDays(a) > 0; }).length, openActions: (S.actions || []).filter(function (a) { return ['Done', 'Closed', 'Cancelled'].indexOf(a.status) === -1; }).length, missedReviews: L.securityReviewsMissed(secReviews(), secReviewSetup(), today) }); } catch (e) { health = null; }
     var audits = [];
     (S.calendar || []).forEach(function (c) { if (L.calendarItemLive(c) && c.nextDue && c.nextDue >= today && /cert:|certification audit|stage [12]/i.test((c.notes || '') + ' ' + (c.title || ''))) audits.push({ date: c.nextDue, label: c.title }); });
-    /* The internal audit shown is the one for the framework this lead card speaks for, or one that covers them all (1.312.7). */
+    /* The internal audit shown is the one for the framework this lead card speaks for, or one that covers them all (1.312.8). */
     L.auditsForFramework(S.audits, fw, entitledFrameworks().length > 1).forEach(function (a) { if (a.status === 'Planned' && a.planned && a.planned >= today) audits.push({ date: a.planned, label: 'Internal audit' }); });
     audits.sort(function (a, b) { return a.date.localeCompare(b.date); });
     var na = audits[0];
@@ -9394,7 +9394,7 @@ function showModal(opts) {
     /* governance card — internal audit programme + management review cadence */
     var govEl = document.getElementById('governanceCard');
     if (govEl) {
-      /* Only the audits for the framework the lead card speaks for, or ones that cover them all (1.312.7). */
+      /* Only the audits for the framework the lead card speaks for, or ones that cover them all (1.312.8). */
       var audits = window.CheckpointLib.auditsForFramework(S.audits, dashLeadFw(), entitledFrameworks().length > 1), reviews = S.reviews || [];
       var lastAudit = audits.filter(function (a) { return a.status === 'Completed'; }).sort(function (a, b) { return (b.completed || '').localeCompare(a.completed || ''); })[0];
       var nextAudit = audits.filter(function (a) { return a.status === 'Planned'; }).sort(function (a, b) { return (a.planned || '').localeCompare(b.planned || ''); })[0];
@@ -11556,7 +11556,11 @@ function showModal(opts) {
       card = '<div class="d-sec rr-card"><div class="src">' + esc(def.label) + ' ' + esc(it.id) + ' · ' + (it.lastReviewed ? 'last reviewed ' + fmtDate(it.lastReviewed) : 'never reviewed') + '</div>' +
         '<h3 style="margin:4px 0 10px">' + esc(it.title) + '</h3>' + rrFacts(it.kind, rrItem(key).rec) +
         (READONLY ? '' : '<div class="d-actions" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">' +
-          '<button class="btn sm" data-action="App.registerReviewKeep" data-id="' + esc(key) + '">Keep: still right</button>' +
+          (function () {
+            var blk = it.kind === 'vendor' ? supplierReviewBlock(rrItem(key).rec) : null;
+            if (!blk) return '<button class="btn sm" data-action="App.registerReviewKeep" data-id="' + esc(key) + '">Keep: still right</button>';
+            return blk.kind === 'large' ? '<button class="btn sm" data-action="App.registerReviewAssess" data-id="' + esc(key) + '">Assess and sign off</button>' : '<span class="src" style="align-self:center">Low risk: no assessment needed. Skip, or Change to record a different kind.</span>';
+          })() +
           '<button class="btn ghost sm" data-action="App.registerReviewChange" data-id="' + esc(key) + '">Change</button>' +
           (def.retire ? '<button class="btn ghost sm" data-action="App.registerReviewRetire" data-id="' + esc(key) + '">' + def.retireLabel + '</button>' : '') +
           '<button class="btn quiet sm" data-action="App.registerReviewSkip" data-id="' + esc(key) + '">Skip</button></div>') + '</div>';
@@ -12409,6 +12413,34 @@ function showModal(opts) {
   }
   var PROVIDER_ACCESS_WORDS = { public: 'Public page', signin: 'Needs a sign-in', request: 'Ask the provider', customer: 'For customers' };
   /* What the page for a large provider shows. Reads only. */
+  /* Is this supplier a large provider? True once a person has confirmed it, and also while it is only
+     suggested (the name is on our list and nobody has sorted it yet). Reads only; saves nothing. */
+  function supplierLargeProvider(v) {
+    var L = window.CheckpointLib;
+    if (!v || L.supplierEnded(v)) return null;
+    var b = L.supplierBasis(v.basis);
+    if (b.kind) return b.kind === 'large' ? { confirmed: true, providerId: b.providerId } : null;
+    var sug = L.supplierKindSuggestion(v);
+    return sug && sug.kind === 'large' ? { confirmed: false, providerId: sug.providerId } : null;
+  }
+  /* Suppliers that must not be stamped "Reviewed" by a button: a large provider (confirmed or only suggested) is
+     signed off on its provider page, and a supplier a person confirmed as Low risk needs no assessment. Reads only. */
+  function supplierReviewBlock(v) {
+    var lp = supplierLargeProvider(v);
+    if (lp) return { kind: 'large', why: 'a large provider is signed off from its provider page, not marked reviewed' };
+    var ks = supplierKindState(v);
+    if (ks && ks.kind === 'low' && ks.confirmed) return { kind: 'low', why: 'confirmed as Low risk, so no assessment is needed' };
+    return null;
+  }
+  /* The kind shown in the supplier table: confirmed by a person, or only suggested. Reads only. */
+  function supplierKindState(v) {
+    var L = window.CheckpointLib;
+    if (!v || L.supplierEnded(v)) return null;
+    var b = L.supplierBasis(v.basis);
+    if (b.kind) return { kind: b.kind, confirmed: true };
+    var sug = L.supplierKindSuggestion(v);
+    return sug ? { kind: sug.kind, confirmed: false } : null;
+  }
   function providerModel(v) {
     var L = window.CheckpointLib, today = L.todayStr();
     var b = L.supplierBasis(v.basis);
@@ -13059,6 +13091,8 @@ function showModal(opts) {
       var catLine = (v.dataCategories && v.dataCategories.length)
         ? '<div class="src" style="color:var(--gold-light)">' + esc(v.dataCategories.join(' · ')) + '</div>'
         : '<div class="src" style="color:var(--warn)">Data access not classified</div>';
+      var ks = supplierKindState(v);
+      if (ks) catLine += '<div class="src">' + (ks.confirmed ? '' : 'Suggested: ') + esc(window.CheckpointLib.SUPPLIER_KIND_LABELS[ks.kind]) + '</div>';
       if (window.CheckpointLib.vendorHandlesPersonalData(v) && !v.dpa) catLine += '<div class="src" style="color:var(--warn)">' + icon('flag') + ' No data processing agreement recorded</div>';
       return '<tr data-id="' + v.id + '"' + (_vendorSel.has(v.id) ? ' class="row-sel"' : '') + ' data-action="App.openVendor"><td class="id-t">' +
         bulkCheckbox('vendor-sel', 'App.toggleVendorSel', v.id, v.id, _vendorSel.has(v.id)) +
@@ -13067,7 +13101,13 @@ function showModal(opts) {
         '<td>' + (window.CheckpointLib.supplierEnded(v) ? '<span class="chip">Ended' + (v.exit && v.exit.endedDate ? ' ' + esc(fmtDate(v.exit.endedDate)) : '') + '</span>' : '<span class="chip st-' + v.reviewStatus.replace(/ /g, '') + '">' + esc(v.reviewStatus) + '</span>') + '</td>' +
         '<td style="color:' + (od ? 'var(--fail)' : 'inherit') + '">' + (v.nextReviewDue ? fmtDate(v.nextReviewDue) : '—') + (od ? ' ' + icon('flag') : '') + '</td>' +
         '<td class="src">' + esc(v.certifications || '—') + '</td><td>' + ownerCell(v.owner) + '</td>' +
-        '<td>' + (!READONLY && (!v.questionnaireStatus || v.questionnaireStatus === 'Not sent')
+        '<td>' + (!READONLY && (!v.questionnaireStatus || v.questionnaireStatus === 'Not sent') && supplierLargeProvider(v)
+          ? '<button class="btn ghost sm" data-action="App.assessSupplier" data-id="' + v.id + '">Assess</button><div class="src" style="margin-top:4px">Large provider: no questionnaire</div>'
+          : !READONLY && (!v.questionnaireStatus || v.questionnaireStatus === 'Not sent') && (supplierKindState(v) || {}).kind === 'low' && (supplierKindState(v) || {}).confirmed
+          ? '<span class="chip">No assessment needed</span>'
+          : !READONLY && (!v.questionnaireStatus || v.questionnaireStatus === 'Not sent') && (supplierKindState(v) || {}).kind === 'low'
+          ? '<button class="btn ghost sm" data-action="App.sortSupplier" data-id="' + v.id + '">Add reason</button><div class="src" style="margin-top:4px">Low risk: a one-line reason</div>'
+          : !READONLY && (!v.questionnaireStatus || v.questionnaireStatus === 'Not sent')
           ? '<button class="btn ghost sm" data-action="App.sendVendorQuestionnaire" data-id="' + v.id + '">Send questionnaire</button>'
           : (function () {
               var qs = window.CheckpointLib.supplierQuestionnaireSummary(v, window.CheckpointLib.todayStr());
@@ -18204,7 +18244,7 @@ function showModal(opts) {
      score deliberately excludes. */
   function applyTrainingCheckResult() {
     if (!S.lastResults) return;
-    var r = window.CheckpointLib.trainingCheckResult(S.training || [], window.CheckpointLib.todayStr());
+    var r = window.CheckpointLib.trainingCheckResult(window.CheckpointLib.awarenessTrainingRows(S.training), window.CheckpointLib.todayStr());
     S.lastResults.training = r.result;
     S.lastNotes = S.lastNotes || {};
     S.lastNotes.training = r.note;
@@ -18785,7 +18825,7 @@ function showModal(opts) {
   async function createAttestationCampaign(doc, users, opts) {
     opts = opts || {};
     var say = opts.onProgress || function () {};
-    /* Whoever already has an open request for this version is not asked again (1.312.7). */
+    /* Whoever already has an open request for this version is not asked again (1.312.8). */
     var known = S.attestations || [];
     try { known = known.concat(await Store.currentAttestationRows()); } catch (e) { warn(e); /* the register this window read is still checked */ }
     var split = window.CheckpointLib.attestationAudienceToAsk(users, known, doc.name, doc.version || '');
@@ -26782,11 +26822,13 @@ function showModal(opts) {
         '<div class="d-sec"><h4>Linked risks</h4>' + linkedRisks + '</div>' +
         '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">' +
         (window.CheckpointLib.supplierEnded(v) ? (READONLY ? '' : '<button class="btn sm" data-action="App.reopenVendor" data-id="' + v.id + '">Reopen relationship</button>') : '') +
-        (window.CheckpointLib.supplierEnded(v) ? '' : '<button class="btn sm" data-action="App.sendVendorQuestionnaire" data-id="' + v.id + '">Send questionnaire</button>') +
+        (window.CheckpointLib.supplierEnded(v) ? '' : (!READONLY && (!v.questionnaireStatus || v.questionnaireStatus === 'Not sent') && supplierLargeProvider(v)
+          ? (supplierLargeProvider(v).confirmed ? '<button class="btn sm" data-action="App.openProvider" data-id="' + v.id + '">Assess this provider</button>' : '')
+          : '<button class="btn sm" data-action="App.sendVendorQuestionnaire" data-id="' + v.id + '">Send questionnaire</button>')) +
         (window.CheckpointLib.supplierEnded(v) || v.questionnaireStatus === 'Link requested' ? '' :
           '<button class="btn ghost sm" data-action="App.requestVendorQuestionnaireLink" data-id="' + v.id + '">Request self-service link</button>') +
         (window.CheckpointLib.supplierEnded(v) ? '' : '<button class="btn ghost sm" data-action="App.recordVendorQuestionnaire" data-id="' + v.id + '">Record answers</button>' +
-        '<button class="btn sm" data-action="App.markVendorReviewed" data-id="' + v.id + '">Mark reviewed</button>' +
+        (function () { var blk = supplierReviewBlock(v); return blk ? (blk.kind === 'large' && !READONLY ? '<button class="btn sm" data-action="App.assessSupplier" data-id="' + v.id + '">Sign off</button>' : '') : '<button class="btn sm" data-action="App.markVendorReviewed" data-id="' + v.id + '">Mark reviewed</button>'; })() +
         (READONLY ? '' : '<button class="btn ghost sm" data-action="App.assessedElsewhere" data-id="' + v.id + '">Already assessed?</button>')) +
         '<button class="btn ghost sm" data-action="App.editVendor" data-id="' + v.id + '">Edit</button>' +
         (!READONLY && !window.CheckpointLib.supplierEnded(v) ? '<button class="btn ghost sm" data-action="App.editVendorExitPlan" data-id="' + v.id + '">Exit plan</button>' +
@@ -27192,6 +27234,14 @@ function showModal(opts) {
       if (!plan.ok) { toastError(plan.errors[0]); return; }
       await commitSupplierKind(v, plan);
     },
+    /* "Assess" in the supplier table. Reads only. A confirmed large provider opens its provider page;
+       one that is only suggested opens the supplier, where the Supplier type step asks the person to confirm first. */
+    assessSupplier: function (id) {
+      var v = (S.vendors || []).find(function (x) { return x.id === id; });
+      var lp = supplierLargeProvider(v);
+      if (!lp) { if (v) App.openVendor(id); return; }
+      if (lp.confirmed) App.openProvider(id); else App.openVendor(id);
+    },
     openProvider: function (id) {
       var L = window.CheckpointLib;
       var v = (S.vendors || []).find(function (x) { return x.id === id; });
@@ -27244,6 +27294,12 @@ function showModal(opts) {
     markVendorReviewed: async function (id) {
       var v = (S.vendors || []).find(function (x) { return x.id === id; });
       if (!v) return;
+      var blk = supplierReviewBlock(v);
+      if (blk) {
+        if (blk.kind === 'large') { toast('<b>' + esc(v.id) + '</b> is a large provider. Assess and sign it off here.'); App.assessSupplier(id); }
+        else toast('<b>' + esc(v.id) + '</b> is confirmed as Low risk: no assessment is needed, so there is nothing to mark reviewed.');
+        return;
+      }
       var dueVals = await showModal({
         title: 'Mark reviewed',
         fields: [{ id: 'nextDue', label: 'Next review due', type: 'date', value: daysFrom(365) }],
@@ -27907,9 +27963,13 @@ function showModal(opts) {
     bulkVendorReviewed: async function () {
       var sel = selectedVendors();
       if (!sel.length) return;
+      var skipped = sel.filter(function (x) { return supplierReviewBlock(x); });
+      sel = sel.filter(function (x) { return !supplierReviewBlock(x); });
+      var skipNote = skipped.length ? 'Left out: ' + skipped.map(function (x) { return x.name + ' (' + (supplierReviewBlock(x).kind === 'large' ? 'large provider, sign it off on its provider page' : 'Low risk, no assessment needed') + ')'; }).join('; ') + '. ' : '';
+      if (!sel.length) { toast(skipNote || 'Nothing to mark reviewed.'); return; }
       var vals = await showModal({
         title: 'Mark ' + sel.length + ' supplier' + (sel.length === 1 ? '' : 's') + ' reviewed',
-        message: 'Records today as the review date for every selected supplier, and sets the same next-review date on each.',
+        message: skipNote + 'Records today as the review date for every other selected supplier, and sets the same next-review date on each.',
         fields: [{ id: 'nextDue', label: 'Next review due', type: 'date', value: daysFrom(365) }],
         confirmText: 'Mark reviewed'
       });
@@ -28411,7 +28471,7 @@ function showModal(opts) {
       if (!changed) return;
       var before = [st.ismDeterminedBy, st.ismDeterminedDate].filter(Boolean).join(', ') || '(none)';
       /* Three settings, saved one after another. If one fails the others are put back, so the record is
-         never half old and half new, and this window shows what SharePoint really holds (1.312.7). */
+         never half old and half new, and this window shows what SharePoint really holds (1.312.8). */
       var prev = {}, doneKeys = [];
       for (var kp in next) prev[kp] = st[kp];
       try {
@@ -32470,9 +32530,18 @@ function showModal(opts) {
       renderRegisterReview();
       openDrawerUi('Register review');
     },
+    /* A large provider in the annual review is signed off on its provider page, not kept. */
+    registerReviewAssess: function (key) {
+      var it = rrItem(key);
+      if (!it || it.kind !== 'vendor') return;
+      _rrSkipped[key] = 1;
+      App.closeDrawer();
+      App.assessSupplier(it.rec.id);
+    },
     registerReviewKeep: async function (key) {
       var it = rrItem(key);
       if (!it) return;
+      if (it.kind === 'vendor' && supplierReviewBlock(it.rec)) { toast('This supplier is not marked reviewed here: ' + supplierReviewBlock(it.rec).why + '.'); return; }
       var rec = it.rec, today = window.CheckpointLib.todayStr(), prev = rec.lastReviewed || 'never';
       rec.lastReviewed = today;
       if (it.kind === 'risk') rec.lastReviewedBy = currentActor().name;
@@ -36982,7 +37051,7 @@ function showModal(opts) {
       try {
         await refreshDocsForExport('documents');
         /* A register that belongs to a framework the client does not hold, and has nothing in it, is left out of the
-           workbook rather than shown as an empty sheet (1.312.7). One with rows is always kept. */
+           workbook rather than shown as an empty sheet (1.312.8). One with rows is always kept. */
         var heldNow = entitledFrameworks();
         var sheets = EXPORT_REGISTERS.map(function (r) { return { name: r.label, header: r.header, rows: r.rows(), own: r.ownFrameworks }; })
           .filter(function (s) { return s.rows.length || !s.own || s.own.some(function (f) { return heldNow.indexOf(f) !== -1; }); })
