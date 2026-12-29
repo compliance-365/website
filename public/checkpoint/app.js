@@ -12422,8 +12422,7 @@ function showModal(opts) {
   function providerModel(v) {
     var L = window.CheckpointLib, today = L.todayStr();
     var b = L.supplierBasis(v.basis);
-    var lp = supplierLargeProvider(v);
-    var entry = (b.providerId || (lp && lp.providerId)) ? L.supplierProviderById(null, b.providerId || lp.providerId) : null;
+    var entry = b.providerId ? L.supplierProviderById(null, b.providerId) : null;
     var state = entry ? L.providerEntryState(entry, today) : { state: 'unconfirmed', note: 'Not on our list', checked: '' };
     var defs = relevantCheckDefs();
     var side = L.providerYourSide(entry || {}, defs, function (d) { var r = checkResult(d); return r === 'pass' || r === 'fail' || r === 'review' ? r : null; });
@@ -13081,7 +13080,7 @@ function showModal(opts) {
         '<td style="color:' + (od ? 'var(--fail)' : 'inherit') + '">' + (v.nextReviewDue ? fmtDate(v.nextReviewDue) : '—') + (od ? ' ' + icon('flag') : '') + '</td>' +
         '<td class="src">' + esc(v.certifications || '—') + '</td><td>' + ownerCell(v.owner) + '</td>' +
         '<td>' + (!READONLY && (!v.questionnaireStatus || v.questionnaireStatus === 'Not sent') && supplierLargeProvider(v)
-          ? '<button class="btn ghost sm" data-action="App.openProvider" data-id="' + v.id + '">Assess</button><div class="src" style="margin-top:4px">Large provider: no questionnaire</div>'
+          ? '<button class="btn ghost sm" data-action="App.assessSupplier" data-id="' + v.id + '">Assess</button><div class="src" style="margin-top:4px">Large provider: no questionnaire</div>'
           : !READONLY && (!v.questionnaireStatus || v.questionnaireStatus === 'Not sent') && (supplierKindState(v) || {}).kind === 'low' && (supplierKindState(v) || {}).confirmed
           ? '<span class="chip">No assessment needed</span>'
           : !READONLY && (!v.questionnaireStatus || v.questionnaireStatus === 'Not sent') && (supplierKindState(v) || {}).kind === 'low'
@@ -26787,7 +26786,7 @@ function showModal(opts) {
         '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">' +
         (window.CheckpointLib.supplierEnded(v) ? (READONLY ? '' : '<button class="btn sm" data-action="App.reopenVendor" data-id="' + v.id + '">Reopen relationship</button>') : '') +
         (window.CheckpointLib.supplierEnded(v) ? '' : (!READONLY && (!v.questionnaireStatus || v.questionnaireStatus === 'Not sent') && supplierLargeProvider(v)
-          ? '<button class="btn sm" data-action="App.openProvider" data-id="' + v.id + '">Assess this provider</button>'
+          ? (supplierLargeProvider(v).confirmed ? '<button class="btn sm" data-action="App.openProvider" data-id="' + v.id + '">Assess this provider</button>' : '')
           : '<button class="btn sm" data-action="App.sendVendorQuestionnaire" data-id="' + v.id + '">Send questionnaire</button>')) +
         (window.CheckpointLib.supplierEnded(v) || v.questionnaireStatus === 'Link requested' ? '' :
           '<button class="btn ghost sm" data-action="App.requestVendorQuestionnaireLink" data-id="' + v.id + '">Request self-service link</button>') +
@@ -27198,6 +27197,14 @@ function showModal(opts) {
       if (!plan.ok) { toastError(plan.errors[0]); return; }
       await commitSupplierKind(v, plan);
     },
+    /* "Assess" in the supplier table. Reads only. A confirmed large provider opens its provider page;
+       one that is only suggested opens the supplier, where the Supplier type step asks the person to confirm first. */
+    assessSupplier: function (id) {
+      var v = (S.vendors || []).find(function (x) { return x.id === id; });
+      var lp = supplierLargeProvider(v);
+      if (!lp) { if (v) App.openVendor(id); return; }
+      if (lp.confirmed) App.openProvider(id); else App.openVendor(id);
+    },
     openProvider: function (id) {
       var L = window.CheckpointLib;
       var v = (S.vendors || []).find(function (x) { return x.id === id; });
@@ -27219,8 +27226,8 @@ function showModal(opts) {
       var L = window.CheckpointLib;
       var v = (S.vendors || []).find(function (x) { return x.id === id; });
       if (!v || READONLY) return;
-      var b = L.supplierBasis(v.basis), lp = supplierLargeProvider(v);
-      var entry = (b.providerId || (lp && lp.providerId)) ? L.supplierProviderById(null, b.providerId || lp.providerId) : null;
+      var b = L.supplierBasis(v.basis);
+      var entry = b.providerId ? L.supplierProviderById(null, b.providerId) : null;
       var el = function (x) { return document.getElementById(x); };
       var today = L.todayStr(), who = (typeof myDisplayName === 'function' && myDisplayName()) || '';
       var plan = L.providerSignOffPlan(v, entry, {

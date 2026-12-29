@@ -10,7 +10,7 @@
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -104,6 +104,26 @@ describe('supplier kinds (pure)', () => {
     assert.ok(odItem.pct >= odPlain.pct);
     const v = V({ criticality: 'Low' }); const i = { kind: 'low', reason: 'Supplies stationery, holds no data' }; const a = JSON.stringify([v, i]);
     L.supplierBasisPlan(v, i, 'Matt', TODAY, MONTHS); assert.equal(JSON.stringify([v, i]), a, 'the input is not changed');
+  });
+});
+
+describe('the supplier table change is display only', () => {
+  /* Every function that saves a supplier must be byte-for-byte what 1.312.4 shipped (commit ed65fed, main when this was written). */
+  const grab = (src, marker) => {
+    const i = src.indexOf(marker); if (i < 0) return null;
+    let j = src.indexOf('{', i), d = 0;
+    for (; j < src.length; j++) { if (src[j] === '{') d++; else if (src[j] === '}' && --d === 0) break; }
+    return src.slice(i, j + 1);
+  };
+  test('no save path differs from the shipped build', { skip: (() => { try { execFileSync('git', ['rev-parse', '--verify', '-q', 'ed65fed^{commit}']); return false; } catch (e) { return 'git cannot find ed65fed here'; } })() }, () => {
+    const now = readFileSync(new URL('../public/checkpoint/app.js', import.meta.url), 'utf8');
+    const was = execFileSync('git', ['show', 'ed65fed:public/checkpoint/app.js'], { encoding: 'utf8', maxBuffer: 1 << 28 });
+    for (const m of ['async function commitSupplierKind(', 'confirmSupplierKind: async function', 'sortSupplier: async function', 'saveProviderSignOff: async function', 'function providerModel(', 'saveVendor: async function', 'markVendorReviewed: async function', 'bulkVendorReviewed: async function']) {
+      const a = grab(was, m), b = grab(now, m);
+      assert.ok(a && b, m + ' found');
+      assert.equal(b, a, m + ' is unchanged');
+    }
+    assert.doesNotMatch(grab(now, 'saveProviderSignOff: async function'), /supplierLargeProvider|supplierKindState/, 'a sign-off never reads a suggestion');
   });
 });
 
@@ -363,13 +383,20 @@ describe('Supplier assurance in the app', { skip: skipReason || false }, () => {
     t = await cell('VEN-108'); assert.match(t, /Suggested: Low risk/i); assert.match(t, /Add reason/); assert.doesNotMatch(t, /Send questionnaire/);
     t = await cell('VEN-103'); assert.match(t, /Send questionnaire/, 'a supplier nobody has classified keeps the questionnaire button');
     assert.deepEqual(robot.T.writes.slice(w0), [], 'looking at the table wrote nothing');
-    await a.evaluate(() => window.App.openProvider('VEN-107'));
-    assert.match(await a.locator('#drawer').innerText(), /Microsoft's side/i);
-    assert.deepEqual(robot.T.writes.slice(w0), [], 'opening the provider page from a suggestion wrote nothing');
+    await a.locator('#vendorRows tr[data-id="VEN-107"] [data-action="App.assessSupplier"]').click();
+    await a.waitForSelector('#drawer.open', { state: 'attached' });
+    const dr = await a.locator('#drawer').innerText();
+    assert.match(dr, /Not sorted yet/); assert.match(dr, /Suggested/); assert.doesNotMatch(dr, /Open the provider page/, 'a suggestion is confirmed first');
+    assert.deepEqual(robot.T.writes.slice(w0), [], 'Assess on a suggested provider wrote nothing');
     assert.deepEqual(diffRows(snap, rows(robot)), []);
     // Once confirmed, the kind shows without "Suggested", and a confirmed Low supplier needs no action.
     await a.evaluate(() => window.App.confirmSupplierKind('VEN-107')); await until(() => !!rows(robot)['VEN-107'].Basis);
     t = await cell('VEN-107'); assert.doesNotMatch(t, /Suggested:/); assert.match(t, /Large provider/); assert.match(t, /Assess/);
+    assert.deepEqual(changedFields(snap, rows(robot), 'VEN-107'), ['Basis'], 'only the existing confirm step saved anything');
+    await a.evaluate(() => window.App.closeDrawer && window.App.closeDrawer());
+    await a.locator('#vendorRows tr[data-id="VEN-107"] [data-action="App.assessSupplier"]').click();
+    await a.waitForSelector('#drawer.open', { state: 'attached' });
+    assert.match(await a.locator('#drawer').innerText(), /Microsoft's side/i, 'once confirmed, Assess opens the provider page');
     await a.evaluate(() => { window.App.sortSupplier('VEN-108'); });
     const box = a.locator('#modalBox.open'); await box.waitFor();
     await box.locator('.m-field select').first().selectOption('low');
