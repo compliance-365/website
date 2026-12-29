@@ -12400,10 +12400,30 @@ function showModal(opts) {
   }
   var PROVIDER_ACCESS_WORDS = { public: 'Public page', signin: 'Needs a sign-in', request: 'Ask the provider', customer: 'For customers' };
   /* What the page for a large provider shows. Reads only. */
+  /* Is this supplier a large provider? True once a person has confirmed it, and also while it is only
+     suggested (the name is on our list and nobody has sorted it yet). Reads only; saves nothing. */
+  function supplierLargeProvider(v) {
+    var L = window.CheckpointLib;
+    if (!v || L.supplierEnded(v)) return null;
+    var b = L.supplierBasis(v.basis);
+    if (b.kind) return b.kind === 'large' ? { confirmed: true, providerId: b.providerId } : null;
+    var sug = L.supplierKindSuggestion(v);
+    return sug && sug.kind === 'large' ? { confirmed: false, providerId: sug.providerId } : null;
+  }
+  /* The kind shown in the supplier table: confirmed by a person, or only suggested. Reads only. */
+  function supplierKindState(v) {
+    var L = window.CheckpointLib;
+    if (!v || L.supplierEnded(v)) return null;
+    var b = L.supplierBasis(v.basis);
+    if (b.kind) return { kind: b.kind, confirmed: true };
+    var sug = L.supplierKindSuggestion(v);
+    return sug ? { kind: sug.kind, confirmed: false } : null;
+  }
   function providerModel(v) {
     var L = window.CheckpointLib, today = L.todayStr();
     var b = L.supplierBasis(v.basis);
-    var entry = b.providerId ? L.supplierProviderById(null, b.providerId) : null;
+    var lp = supplierLargeProvider(v);
+    var entry = (b.providerId || (lp && lp.providerId)) ? L.supplierProviderById(null, b.providerId || lp.providerId) : null;
     var state = entry ? L.providerEntryState(entry, today) : { state: 'unconfirmed', note: 'Not on our list', checked: '' };
     var defs = relevantCheckDefs();
     var side = L.providerYourSide(entry || {}, defs, function (d) { var r = checkResult(d); return r === 'pass' || r === 'fail' || r === 'review' ? r : null; });
@@ -13050,6 +13070,8 @@ function showModal(opts) {
       var catLine = (v.dataCategories && v.dataCategories.length)
         ? '<div class="src" style="color:var(--gold-light)">' + esc(v.dataCategories.join(' · ')) + '</div>'
         : '<div class="src" style="color:var(--warn)">Data access not classified</div>';
+      var ks = supplierKindState(v);
+      if (ks) catLine += '<div class="src">' + (ks.confirmed ? '' : 'Suggested: ') + esc(window.CheckpointLib.SUPPLIER_KIND_LABELS[ks.kind]) + '</div>';
       if (window.CheckpointLib.vendorHandlesPersonalData(v) && !v.dpa) catLine += '<div class="src" style="color:var(--warn)">' + icon('flag') + ' No data processing agreement recorded</div>';
       return '<tr data-id="' + v.id + '"' + (_vendorSel.has(v.id) ? ' class="row-sel"' : '') + ' data-action="App.openVendor"><td class="id-t">' +
         bulkCheckbox('vendor-sel', 'App.toggleVendorSel', v.id, v.id, _vendorSel.has(v.id)) +
@@ -13058,7 +13080,13 @@ function showModal(opts) {
         '<td>' + (window.CheckpointLib.supplierEnded(v) ? '<span class="chip">Ended' + (v.exit && v.exit.endedDate ? ' ' + esc(fmtDate(v.exit.endedDate)) : '') + '</span>' : '<span class="chip st-' + v.reviewStatus.replace(/ /g, '') + '">' + esc(v.reviewStatus) + '</span>') + '</td>' +
         '<td style="color:' + (od ? 'var(--fail)' : 'inherit') + '">' + (v.nextReviewDue ? fmtDate(v.nextReviewDue) : '—') + (od ? ' ' + icon('flag') : '') + '</td>' +
         '<td class="src">' + esc(v.certifications || '—') + '</td><td>' + ownerCell(v.owner) + '</td>' +
-        '<td>' + (!READONLY && (!v.questionnaireStatus || v.questionnaireStatus === 'Not sent')
+        '<td>' + (!READONLY && (!v.questionnaireStatus || v.questionnaireStatus === 'Not sent') && supplierLargeProvider(v)
+          ? '<button class="btn ghost sm" data-action="App.openProvider" data-id="' + v.id + '">Assess</button><div class="src" style="margin-top:4px">Large provider: no questionnaire</div>'
+          : !READONLY && (!v.questionnaireStatus || v.questionnaireStatus === 'Not sent') && (supplierKindState(v) || {}).kind === 'low' && (supplierKindState(v) || {}).confirmed
+          ? '<span class="chip">No assessment needed</span>'
+          : !READONLY && (!v.questionnaireStatus || v.questionnaireStatus === 'Not sent') && (supplierKindState(v) || {}).kind === 'low'
+          ? '<button class="btn ghost sm" data-action="App.sortSupplier" data-id="' + v.id + '">Add reason</button><div class="src" style="margin-top:4px">Low risk: a one-line reason</div>'
+          : !READONLY && (!v.questionnaireStatus || v.questionnaireStatus === 'Not sent')
           ? '<button class="btn ghost sm" data-action="App.sendVendorQuestionnaire" data-id="' + v.id + '">Send questionnaire</button>'
           : (function () {
               var qs = window.CheckpointLib.supplierQuestionnaireSummary(v, window.CheckpointLib.todayStr());
@@ -26758,7 +26786,9 @@ function showModal(opts) {
         '<div class="d-sec"><h4>Linked risks</h4>' + linkedRisks + '</div>' +
         '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">' +
         (window.CheckpointLib.supplierEnded(v) ? (READONLY ? '' : '<button class="btn sm" data-action="App.reopenVendor" data-id="' + v.id + '">Reopen relationship</button>') : '') +
-        (window.CheckpointLib.supplierEnded(v) ? '' : '<button class="btn sm" data-action="App.sendVendorQuestionnaire" data-id="' + v.id + '">Send questionnaire</button>') +
+        (window.CheckpointLib.supplierEnded(v) ? '' : (!READONLY && (!v.questionnaireStatus || v.questionnaireStatus === 'Not sent') && supplierLargeProvider(v)
+          ? '<button class="btn sm" data-action="App.openProvider" data-id="' + v.id + '">Assess this provider</button>'
+          : '<button class="btn sm" data-action="App.sendVendorQuestionnaire" data-id="' + v.id + '">Send questionnaire</button>')) +
         (window.CheckpointLib.supplierEnded(v) || v.questionnaireStatus === 'Link requested' ? '' :
           '<button class="btn ghost sm" data-action="App.requestVendorQuestionnaireLink" data-id="' + v.id + '">Request self-service link</button>') +
         (window.CheckpointLib.supplierEnded(v) ? '' : '<button class="btn ghost sm" data-action="App.recordVendorQuestionnaire" data-id="' + v.id + '">Record answers</button>' +
@@ -27189,8 +27219,8 @@ function showModal(opts) {
       var L = window.CheckpointLib;
       var v = (S.vendors || []).find(function (x) { return x.id === id; });
       if (!v || READONLY) return;
-      var b = L.supplierBasis(v.basis);
-      var entry = b.providerId ? L.supplierProviderById(null, b.providerId) : null;
+      var b = L.supplierBasis(v.basis), lp = supplierLargeProvider(v);
+      var entry = (b.providerId || (lp && lp.providerId)) ? L.supplierProviderById(null, b.providerId || lp.providerId) : null;
       var el = function (x) { return document.getElementById(x); };
       var today = L.todayStr(), who = (typeof myDisplayName === 'function' && myDisplayName()) || '';
       var plan = L.providerSignOffPlan(v, entry, {

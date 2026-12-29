@@ -348,6 +348,39 @@ describe('Supplier assurance in the app', { skip: skipReason || false }, () => {
     await robot.close();
   });
 
+  test('the supplier table shows each supplier\'s kind and a main action that matches it, and looking writes nothing', async () => {
+    const robot = await openRobotWindows(browser, nowBuild, { count: 1 });
+    const [a] = robot.pages; await openReady(robot, a); await seedFromDemo(a);
+    await mineGuardLike(a); await until(() => robot.items('Vendors').length >= 15);
+    await a.reload({ waitUntil: 'networkidle' }); await robot.ready(a); await until(() => false, 1500); await closeModal(a);
+    const w0 = robot.T.writes.length; const snap = rows(robot);
+    await a.evaluate(() => { window.App.go('vendors'); });
+    await a.waitForSelector('#vendorRows tr[data-id="VEN-107"]', { state: 'attached' });
+    const cell = async (id) => a.locator('#vendorRows tr[data-id="' + id + '"]').innerText();
+    let t = await cell('VEN-107');
+    assert.match(t, /Suggested: Large provider/); assert.match(t, /Assess/); assert.doesNotMatch(t, /Send questionnaire/, 'a large provider is not offered a questionnaire');
+    t = await cell('VEN-106'); assert.match(t, /Suggested: Holds your data or reaches your systems|Suggested: Holds/i); assert.match(t, /Send questionnaire/);
+    t = await cell('VEN-108'); assert.match(t, /Suggested: Low risk/i); assert.match(t, /Add reason/); assert.doesNotMatch(t, /Send questionnaire/);
+    t = await cell('VEN-103'); assert.match(t, /Send questionnaire/, 'a supplier nobody has classified keeps the questionnaire button');
+    assert.deepEqual(robot.T.writes.slice(w0), [], 'looking at the table wrote nothing');
+    await a.evaluate(() => window.App.openProvider('VEN-107'));
+    assert.match(await a.locator('#drawer').innerText(), /Microsoft's side/i);
+    assert.deepEqual(robot.T.writes.slice(w0), [], 'opening the provider page from a suggestion wrote nothing');
+    assert.deepEqual(diffRows(snap, rows(robot)), []);
+    // Once confirmed, the kind shows without "Suggested", and a confirmed Low supplier needs no action.
+    await a.evaluate(() => window.App.confirmSupplierKind('VEN-107')); await until(() => !!rows(robot)['VEN-107'].Basis);
+    t = await cell('VEN-107'); assert.doesNotMatch(t, /Suggested:/); assert.match(t, /Large provider/); assert.match(t, /Assess/);
+    await a.evaluate(() => { window.App.sortSupplier('VEN-108'); });
+    const box = a.locator('#modalBox.open'); await box.waitFor();
+    await box.locator('.m-field select').first().selectOption('low');
+    await box.locator('.m-field input').last().fill('Supplies stationery, holds no data and has no access');
+    await box.locator('.m-btns .btn:not(.ghost)').click();
+    await until(() => !!rows(robot)['VEN-108'].Basis);
+    t = await cell('VEN-108'); assert.match(t, /No assessment needed/); assert.doesNotMatch(t, /Send questionnaire|Add reason/);
+    assert.deepEqual(a._errors, []);
+    await robot.close();
+  });
+
   test('a refused save changes nothing in SharePoint, the audit log or the screen', async () => {
     const robot = await openRobotWindows(browser, nowBuild, { count: 1 });
     const [a] = robot.pages; await openReady(robot, a); await seedFromDemo(a);
