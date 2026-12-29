@@ -1117,7 +1117,7 @@ function showModal(opts) {
     /* bulk equivalents of the per-row actions above — same writes, same
        gating, so a Viewer can't reach them either */
     'editTrainingProfile', 'recordToolboxTalk', 'assignRefresher',
-    'recordIsmDetermination', 'setAiAdditionalControls', 'setupSecurityReview', 'sendNextSecReviewInvite', 'markSecReviewBooked', 'srSuggestOutcome', 'srPasteRecap', 'prepareSecurityReview', 'sendSecurityReview', 'recordSecurityReview', 'srRiskDecision', 'treatSupplierGaps', 'linkIncidentRisk', 'saveSecurityReviewMinutes', 'sendSecurityReviewMinutes', 'srMoveItem', 'srSkipItem', 'srRestoreItems', 'srAddItem', 'srAddDecision', 'srEscalate', 'fileSecYear', 'setMyNotifyPref', 'securityReviewWalkthrough', 'planRiskAudits', 'acceptVendorRenewal', 'sendChairSummary', 'sendPolicyForAck', 'fileWhoDoes', 'assessThreat', 'fileThreatIntel', 'assessThreatBatch', 'agreeRiskAppetite', 'setStage1Target', 'replanFromToday', 'topMgmtInterview', 'markClauseImplemented', 'backupNow', 'setBackupEnabled', 'setAckChase', 'setPremises', 'applyExclusionSuggestion', 'dismissExclusionSuggestion', 'retireAsset', 'keepAsset', 'restoreAsset', 'handOver', 'registerReviewKeep', 'registerReviewChange', 'registerReviewRetire', 'checkEvidence', 'runMockAudit', 'requestApproval', 'approveRequested', 'addAuditRequest', 'answerAuditRequest', 'closeAuditRequest', 'draftNdbNotice', 'requestReview', 'reviewRequested', 'recordDocReview', 'setDocReviewLevel', 'toggleRiskAcceptSecond', 'requestRiskAcceptance', 'acceptRequestedRisk', 'setActionField', 'applyTicketSync', 'linkTicket', 'matchOwners', 'reviewNoChange', 'discoverVendors', 'addDiscoveredVendor', 'dismissVendorCandidate', 'vendorTierChanged', 'approveAllProposed', 'approveCriticalProposed', 'dismissGroup', 'groupExistingRisks', 'dismissAllProposed', 'confirmAllSuggestions', 'dismissAllSuggestions',
+    'recordIsmDetermination', 'setAiAdditionalControls', 'setupSecurityReview', 'sendNextSecReviewInvite', 'markSecReviewBooked', 'srSuggestOutcome', 'srPasteRecap', 'prepareSecurityReview', 'sendSecurityReview', 'recordSecurityReview', 'srRiskDecision', 'treatSupplierGaps', 'linkIncidentRisk', 'saveSecurityReviewMinutes', 'sendSecurityReviewMinutes', 'srMoveItem', 'srSkipItem', 'srRestoreItems', 'srAddItem', 'srAddDecision', 'srEscalate', 'fileSecYear', 'setMyNotifyPref', 'securityReviewWalkthrough', 'planRiskAudits', 'acceptVendorRenewal', 'sendChairSummary', 'sendPolicyForAck', 'sendAllPoliciesForAck', 'fileWhoDoes', 'assessThreat', 'fileThreatIntel', 'assessThreatBatch', 'agreeRiskAppetite', 'setStage1Target', 'replanFromToday', 'topMgmtInterview', 'markClauseImplemented', 'backupNow', 'setBackupEnabled', 'setAckChase', 'setPremises', 'applyExclusionSuggestion', 'dismissExclusionSuggestion', 'retireAsset', 'keepAsset', 'restoreAsset', 'handOver', 'registerReviewKeep', 'registerReviewChange', 'registerReviewRetire', 'checkEvidence', 'runMockAudit', 'requestApproval', 'approveRequested', 'addAuditRequest', 'answerAuditRequest', 'closeAuditRequest', 'draftNdbNotice', 'requestReview', 'reviewRequested', 'recordDocReview', 'setDocReviewLevel', 'toggleRiskAcceptSecond', 'requestRiskAcceptance', 'acceptRequestedRisk', 'setActionField', 'applyTicketSync', 'linkTicket', 'matchOwners', 'reviewNoChange', 'discoverVendors', 'addDiscoveredVendor', 'dismissVendorCandidate', 'vendorTierChanged', 'approveAllProposed', 'approveCriticalProposed', 'dismissGroup', 'groupExistingRisks', 'dismissAllProposed', 'confirmAllSuggestions', 'dismissAllSuggestions',
     'reset', 'rerunSetup',
     'setReportClassification', 'setDocGuidanceNotes', 'uploadClientLogo', 'clearClientLogo',
     'aiSaveConfig', 'addManualRisk',
@@ -17956,12 +17956,14 @@ function showModal(opts) {
     var list = policiesAwaitingAcknowledgement();
     card.style.display = list.length ? '' : 'none';
     if (!list.length) { body.innerHTML = ''; return; }
-    body.innerHTML = '<p style="font-size:var(--fs-2);color:var(--paper-dim);margin:0 0 10px">An auditor asks how staff know about each policy. These approved versions have not been sent for acknowledgement yet. Once sent, Checkpoint chases anyone outstanding every week until everyone has acknowledged.</p>' +
+    var soleP = onlyPersonInDirectory();
+    var allBtn = (list.length > 1 && !READONLY) ? '<div style="margin:0 0 12px"><button class="btn sm" data-action="App.sendAllPoliciesForAck">' + (soleP ? 'Send all ' + list.length + ' policies to me' : 'Send all ' + list.length + ' policies') + '</button> <span class="src">One confirmation. It tells you how many emails go to how many people first.</span></div>' : '';
+    body.innerHTML = allBtn + '<p style="font-size:var(--fs-2);color:var(--paper-dim);margin:0 0 10px">An auditor asks how ' + (soleP ? 'you show you have read' : 'staff know about') + ' each policy. These approved versions have not been sent for acknowledgement yet. Once sent, Checkpoint chases anyone outstanding every week until everyone has acknowledged.</p>' +
       list.map(function (p) {
         return '<div class="d-kv ack-row" style="align-items:center;gap:12px;flex-wrap:wrap">' +
           '<span style="flex:1;min-width:200px;color:var(--paper)">' + esc(String(p.name).replace(/\.html$/i, '')) + ' <span class="src">v' + esc(p.version || '—') + '</span>' +
-          '<div class="src">' + (p.reason === 'changed' ? 'Changed since v' + esc(p.previousVersion) + ' was acknowledged' : 'Never sent to staff') + '</div></span>' +
-          '<button class="btn sm" data-action="App.sendPolicyForAck" data-id="' + esc(p.id) + '">Send to everyone</button></div>';
+          '<div class="src">' + (p.reason === 'changed' ? 'Changed since v' + esc(p.previousVersion) + ' was acknowledged' : (soleP ? 'Not sent yet' : 'Never sent to staff')) + '</div></span>' +
+          '<button class="btn sm" data-action="App.sendPolicyForAck" data-id="' + esc(p.id) + '">' + (soleP ? 'Send to me' : 'Send to everyone') + '</button></div>';
       }).join('');
   }
 
@@ -18830,19 +18832,21 @@ function showModal(opts) {
   /* After a policy is approved: offer to send it to everyone with a
      one-line "what changed", so a new version reaches staff the same
      day instead of waiting for someone to remember the campaign page. */
+  /* One person in the directory (a sole trader): "staff" and "everyone" read oddly, so say "you". */
+  function onlyPersonInDirectory() { return !!(_dirUsers && _dirUsers.length === 1); }
   async function offerAcknowledgement(doc) {
     if (!doc || Store.kind === 'demo' || READONLY) return;
     if (CONTROLLED_DOC_CATEGORIES.indexOf(doc.category) === -1) return;
     var waiting = window.CheckpointLib.policiesNeedingAcknowledgement([doc], S.attestations || [])[0];
     if (!waiting) return;
     var vals = await showModal({
-      title: 'Ask staff to acknowledge v' + (doc.version || '—') + '?',
+      title: (onlyPersonInDirectory() ? 'Acknowledge v' : 'Ask staff to acknowledge v') + (doc.version || '—') + '?',
       message: (waiting.reason === 'changed'
         ? 'Staff acknowledged v' + waiting.previousVersion + ' of “' + doc.name + '”. This version replaces it, so their acknowledgement no longer covers what the policy says.'
         : '“' + doc.name + '” has not been sent to staff yet.') +
-        ' Send it to everyone in the directory now? Checkpoint chases anyone who has not acknowledged it every week until it reaches 100%.',
+        (onlyPersonInDirectory() ? ' You are the only person in the directory, so it goes to you. Checkpoint reminds you every week until you have acknowledged it.' : ' Send it to everyone in the directory now? Checkpoint chases anyone who has not acknowledged it every week until it reaches 100%.'),
       fields: [{ id: 'changeNote', label: waiting.reason === 'changed' ? 'What changed, in a sentence (goes in the email)' : 'One line about the policy (optional, goes in the email)', type: 'textarea', value: '', placeholder: waiting.reason === 'changed' ? 'e.g. Passwords are now replaced by passkeys; section 4 is new.' : 'e.g. How we keep customer data safe.' }],
-      confirmText: 'Send to everyone',
+      confirmText: onlyPersonInDirectory() ? 'Send to me' : 'Send to everyone',
       cancelText: 'Later',
       validate: function (v) { return waiting.reason === 'changed' && !v.changeNote ? 'Say briefly what changed: people read the change, not the whole policy again.' : null; }
     });
@@ -18866,7 +18870,7 @@ function showModal(opts) {
     var appUrl = window.CheckpointLib.assignmentLink(location.origin + location.pathname, 'attestations', '');
     var clientLabel = clientDisplayLabel('your organisation');
     var subject = (kind === 'reminder' ? 'Reminder: please acknowledge ' : 'Please read and acknowledge: ') + doc.name;
-    var ok = 0, failed = 0;
+    var ok = 0, failed = 0, failedRows = [];
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
       var body =
@@ -18878,9 +18882,9 @@ function showModal(opts) {
         '<p>When you have read it, open Checkpoint and confirm on the <b>Policy attestation</b> page:<br>' +
         '<a href="' + esc(appUrl) + '">' + esc(appUrl) + '</a></p>' +
         '<p style="color:#666;font-size:12px">Your name, sign-in address and the date are recorded so we can evidence that the policy was communicated and acknowledged.</p>';
-      try { await Graph.sendMail(r.upn, subject, body); ok++; } catch (e) { console.error(e); failed++; }
+      try { await Graph.sendMail(r.upn, subject, body); ok++; } catch (e) { console.error(e); failed++; failedRows.push(r); }
     }
-    return { ok: ok, failed: failed };
+    return { ok: ok, failed: failed, failedRows: failedRows };
   }
 
   /* ===== Summary strips for the assurance registers =====
@@ -30249,6 +30253,88 @@ function showModal(opts) {
       audit('Setting changed', 'Setting', 'stage1TargetDate', before || '(none)', v.date || '(none)');
       toast(v.date ? 'Plan now works back from Stage 1 on ' + fmtDate(v.date) : 'Back to the standard 90-day plan');
       renderGettingStarted(); scheduleProgressSnapshot();
+    },
+    /* 1.312.6: "Send all N policies" on the waiting-policies card. One
+       confirmation that says how many emails go to how many people. A
+       record is made for each person and policy just before their email,
+       and only people with no record for that policy and version are
+       sent anything, so a retry after a failure never emails anyone
+       twice. A policy whose records stopped partway is kept in
+       _ackPartial so the next press finishes it for the people missing. */
+    sendAllPoliciesForAck: async function () {
+      if (Store.kind === 'demo') { toast('Sending a policy to staff needs a real tenant — sign in to use this.'); return; }
+      if (READONLY) return;
+      if (window._ackAllBusy) { toast('Sending is already under way.'); return; }
+      window._ackAllBusy = true;
+      var L = window.CheckpointLib;
+      try {
+        var waiting = policiesAwaitingAcknowledgement();
+        var docs = (window._docs || []);
+        var jobsDocs = waiting.map(function (w) { return docs.find(function (d) { return d.id === w.id; }); }).filter(Boolean);
+        (window._ackPartial || []).forEach(function (id) { var d = docs.find(function (x) { return x.id === id; }); if (d && jobsDocs.indexOf(d) === -1) jobsDocs.push(d); });
+        if (!jobsDocs.length) { toast('Nothing is waiting to be sent.'); return; }
+        busy(true);
+        var users;
+        try { users = L.dedupeAudience(await Graph.listTenantUsers()); }
+        catch (e) { busy(false); warn(e); toastError('Could not read the directory, so nothing was sent. Try again.'); return; }
+        busy(false);
+        if (!users.length) { toast('No eligible people found in the directory.'); return; }
+        var plan = L.ackBatchPlan(jobsDocs, users, S.attestations || []);
+        if (!plan.jobs.length) { toast('Everyone already has these policies.'); return; }
+        var changed = waiting.some(function (w) { return w.reason === 'changed'; });
+        var sole = plan.people === 1;
+        var v = await showModal({
+          title: sole ? 'Send ' + plan.policies + ' polic' + (plan.policies === 1 ? 'y' : 'ies') + ' to yourself?' : 'Send ' + plan.policies + ' policies?',
+          message: (sole
+            ? 'This sends ' + plan.emails + ' email' + (plan.emails === 1 ? '' : 's') + ' to 1 person (you), one for each policy.'
+            : 'This sends ' + plan.emails + ' emails to ' + plan.people + ' people: one email for each person and policy.') +
+            ' Checkpoint records each acknowledgement request and chases anyone outstanding every week. If something fails partway, pressing the button again sends only what is missing, so nobody is emailed twice.',
+          fields: changed ? [{ id: 'changeNote', label: 'What changed, in a sentence (goes in the emails for policies that changed)', type: 'textarea', value: '' }] : [],
+          confirmText: sole ? 'Send ' + plan.emails : 'Send ' + plan.emails + ' emails',
+          cancelText: 'Cancel',
+          validate: function (x) { return changed && !x.changeNote ? 'Say briefly what changed: people read the change, not the whole policy again.' : null; }
+        });
+        if (!v) return;
+        var changeNote = (v && v.changeNote) || '';
+        busy(true);
+        var done = 0, emailsOk = 0, emailsFailed = 0, stoppedAt = '', partial = [];
+        var tally = async function (sent) {
+          if (!sent) return;
+          emailsOk += sent.ok; emailsFailed += sent.failed;
+          /* The record exists but the email never left: say so on the record, so it is never read as sent. */
+          for (var f = 0; f < (sent.failedRows || []).length; f++) {
+            var fr = sent.failedRows[f];
+            fr.note = (fr.note ? fr.note + ' · ' : '') + 'Email did not send. Use Remind on this campaign.';
+            try { await Store.updateAttestation(fr); } catch (e2) { warn(e2); }
+          }
+        };
+        for (var i = 0; i < plan.jobs.length; i++) {
+          var job = plan.jobs[i];
+          var w = waiting.find(function (x) { return x.id === job.doc.id; });
+          var note = w && w.reason === 'changed' ? changeNote : '';
+          var res;
+          try { res = await createAttestationCampaign(job.doc, job.users, { notify: true, changeNote: note }); }
+          catch (e) { res = { error: e, rows: [] }; }
+          if (res.error) {
+            warn(res.error);
+            stoppedAt = job.doc.name;
+            partial.push(job.doc.id);
+            /* Records that were written before the failure still get their email, so nobody has a record and no email. */
+            var written = (res.rows || []).filter(function (r) { return r._sp; });
+            if (written.length) { try { await tally(await sendAttestationMail(written, Object.assign({}, job.doc, { changeNote: note }), 'assigned')); } catch (e3) { warn(e3); } }
+            break;
+          }
+          done++;
+          await tally(res.sent);
+        }
+        window._ackPartial = partial;
+        busy(false);
+        audit('Policies sent for acknowledgement', 'Attestation', 'batch', '(none)', done + ' of ' + plan.jobs.length + ' policies sent; ' + emailsOk + ' emails sent, ' + emailsFailed + ' failed' + (stoppedAt ? '; stopped at ' + stoppedAt : ''));
+        if (stoppedAt) toastError('Stopped at ' + esc(stoppedAt) + ' after ' + done + ' of ' + plan.jobs.length + ' policies. Press Send again to finish for whoever is missing. Nobody who already has one will be emailed twice.');
+        else if (emailsFailed) toastError(done + ' policies sent, but ' + emailsFailed + ' email' + (emailsFailed === 1 ? '' : 's') + ' did not send. Those requests are marked on the record. Use Remind on the campaign.');
+        else toast('<b>' + done + '</b> polic' + (done === 1 ? 'y' : 'ies') + ' sent: ' + emailsOk + ' email' + (emailsOk === 1 ? '' : 's') + '.');
+        renderAttestations(); renderNavCounts(); renderAckWaiting();
+      } finally { busy(false); window._ackAllBusy = false; }
     },
     /* "Send to everyone" on the waiting-policies card. */
     sendPolicyForAck: async function (docId) {

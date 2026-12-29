@@ -12530,6 +12530,32 @@
       return { id: d.id, name: d.name, version: d.version || '', url: d.url || '', reason: mine.length ? 'changed' : 'new', previousVersion: older, approvalDate: d.approvalDate || '' };
     }).filter(Boolean).sort(function (a, b) { return String(b.approvalDate).localeCompare(String(a.approvalDate)); });
   }
+  /* 1.312.6: "Send all N policies" in one go. For each policy (the ones
+     waiting, plus any whose last send stopped partway) work out who has
+     no record for that name and version yet. Only those people are sent
+     anything, so pressing it again after a failure never emails anyone
+     twice. Returns { jobs:[{ doc, users }], policies, people, emails }. */
+  function ackBatchPlan(docs, users, attestations) {
+    var rows = attestations || [];
+    var seen = {};
+    var jobs = [];
+    (docs || []).forEach(function (d) {
+      if (!d || !d.name) return;
+      var key = d.name + '\u0001' + String(d.version || '');
+      if (seen[key]) return;
+      seen[key] = true;
+      var have = {};
+      rows.forEach(function (r) {
+        if (r.docName === d.name && String(r.docVersion || '') === String(d.version || '')) have[String(r.upn || '').toLowerCase()] = true;
+      });
+      var todo = (users || []).filter(function (u) { return u && u.upn && !have[String(u.upn).toLowerCase()]; });
+      if (todo.length) jobs.push({ doc: d, users: todo });
+    });
+    var people = {};
+    var emails = 0;
+    jobs.forEach(function (j) { emails += j.users.length; j.users.forEach(function (u) { people[String(u.upn).toLowerCase()] = true; }); });
+    return { jobs: jobs, policies: jobs.length, people: Object.keys(people).length, emails: emails };
+  }
   /* Who to chase this week: per campaign, the people still outstanding
      after `afterDays` (7) since assignment, when the campaign was not
      already chased in the last `everyDays` (7). lastChased = { campaignId: 'YYYY-MM-DD' }.
@@ -22372,7 +22398,7 @@
     SECURITY_REVIEW_AGENDA: SECURITY_REVIEW_AGENDA, SECURITY_REVIEW_QUARTERLY: SECURITY_REVIEW_QUARTERLY, SECURITY_REVIEW_KICKOFF: SECURITY_REVIEW_KICKOFF,
     importDupKey: importDupKey, guessImportMapping: guessImportMapping,
     ISMS_CHANGE_AREAS: ISMS_CHANGE_AREAS, ismsChangeLog: ismsChangeLog, ismsChangeLines: ismsChangeLines,
-    policiesNeedingAcknowledgement: policiesNeedingAcknowledgement, attestationsToChase: attestationsToChase,
+    policiesNeedingAcknowledgement: policiesNeedingAcknowledgement, ackBatchPlan: ackBatchPlan, attestationsToChase: attestationsToChase,
     BACKUP_ROOT: BACKUP_ROOT, backupStrip: backupStrip, backupSafeSettings: backupSafeSettings, backupFileName: backupFileName, buildBackupFiles: buildBackupFiles, backupsToPrune: backupsToPrune, backupDue: backupDue,
     CERT_MILESTONES: CERT_MILESTONES, certificationMilestones: certificationMilestones,
     clauseFinishSteps: clauseFinishSteps, CLAUSE_EVIDENCE_EXPECT: CLAUSE_EVIDENCE_EXPECT, clauseEvidenceFit: clauseEvidenceFit,
