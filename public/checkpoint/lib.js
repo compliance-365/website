@@ -988,6 +988,16 @@
      merely outstanding, so it caps the result at 'fail' regardless of
      the percentage: a 95%-complete course where the remaining people
      are past their due date is not a passing control. */
+  /* Courses for named roles, not for everyone. Their records are real training,
+     but an awareness figure ("4 of 4 staff trained") must not fall because two
+     managers have been asked to take the managers' course (1.312.5). Display and
+     count only: no record is changed. */
+  var ROLE_TRAINING_COURSES = ['managers-leaders', 'suppliers-buying', 'it-administrators', 'ai-governance-owners', 'privacy-requests-projects'];
+  function awarenessTrainingRows(rows) {
+    var general = (rows || []).filter(function (t) { return t && ROLE_TRAINING_COURSES.indexOf(t.courseId) === -1; });
+    /* Only role courses assigned so far: nothing else to measure, so keep them rather than say nothing is assigned. */
+    return general.length ? general : (rows || []);
+  }
   function trainingCheckResult(rows, today, opts) {
     var o = opts || {};
     var passPct = o.passPct == null ? 90 : o.passPct;
@@ -10630,10 +10640,10 @@
     var policy = (d.docs || []).find(function (x) { return /information security policy/i.test(x.name || ''); });
     if (!policy) add('Major', 'Policy', '5.2', 'There is no information security policy.', { action: 'App.go', id: 'documents', label: 'Generate it' });
     else if (policy.status !== 'Approved') add('Major', 'Policy', '5.2', 'The information security policy is not approved.', { action: 'App.go', id: 'documents', label: 'Request approval' });
-    var audit = (d.audits || []).filter(function (a) { return a && a.status === 'Completed' && within(a.completed, 365); })
+    var audit = (d.audits || []).filter(function (a) { return a && auditHeld(a) && within(a.completed, 365); })
       .sort(function (a, b) { return String(b.completed).localeCompare(String(a.completed)); })[0];
     if (!audit) add('Major', 'Internal audit', '9.2', 'No internal audit has been completed in the last 12 months.', { action: 'App.go', id: 'audits', label: 'Plan the internal audit' });
-    var review = (d.reviews || []).filter(function (r) { return r && within(r.date, 365); }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); })[0];
+    var review = (d.reviews || []).filter(function (r) { return r && reviewHasSubstance(r) && within(r.date, 365); }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); })[0];
     if (!review) add('Major', 'Management review', '9.3', 'No management review has been held in the last 12 months.', { action: 'App.go', id: 'reviews', label: 'Hold the management review' });
     else if (!review.decisions) add('Minor', 'Management review', '9.3.3', 'The latest management review (' + review.date + ') records no decisions or outputs.', { action: 'App.go', id: 'reviews', label: 'Record the outputs' });
     else if (audit && review.date < audit.completed) add('Observation', 'Management review', '9.3.2', 'The latest management review was held before the latest internal audit, so it could not consider its results.', { action: 'App.go', id: 'reviews', label: 'Review the audit results' });
@@ -10730,7 +10740,7 @@
       if (!acked) add('Minor', 'New starters', 'A.5.10', u + ' has not acknowledged the policies.', { action: 'App.go', id: 'attestations', label: 'Open acknowledgements' });
     });
     /* Incidents: handled, with root cause and lessons. */
-    var inc = (d.incidents || []).filter(function (n) { return n && inYear(n.detected || n.occurred); });
+    var inc = (d.incidents || []).filter(function (n) { return n && incidentIsReal(n) && inYear(n.detected || n.occurred); });
     var si = seededPick(inc, 3, seed + 'i');
     sample.incidents = si.map(function (n) { return n.id; });
     si.forEach(function (n) {
@@ -11040,7 +11050,8 @@
     var log = (d.auditLog || []).filter(function (e) { return String(e.entryDateTime || '').slice(0, 10) >= since; });
     var countLog = function (re, type) { return log.filter(function (e) { return (!type || e.targetType === type) && re.test(e.action || ''); }).length; };
     var short = function (a) { return { id: a.id, title: a.title, owner: a.owner || '', due: a.due || '', status: a.status }; };
-    var inc = (d.incidents || []).filter(function (n) { return String(n.detected || n.occurred || '').slice(0, 10) >= since; });
+    /* "Not an incident" is an event assessed and ruled out: it is not counted or shown here (1.312.5). */
+    var inc = (d.incidents || []).filter(function (n) { return incidentIsReal(n) && String(n.detected || n.occurred || '').slice(0, 10) >= since; });
     var openRisks = (d.risks || []).filter(function (r) { return r && r.status !== 'Closed'; });
     var soon = addDaysIso(today, 60);
     var q = d.calendar || [];
@@ -11244,6 +11255,17 @@
     if (String(st.rec.resources || '').trim()) out.push('resources');
     if (st.concluded) out.push('mr');
     return out;
+  }
+  /* A management review counts as held for readiness (Stage 1 and Stage 2 lists, the
+     booking checklist, the Dashboard road, the mock audit and the radar) only when it
+     recorded something: a free-text review from before the structured form, at least one
+     Clause 9.3.2 input, the resources decision, or the conclusion. A review that holds a date
+     and decisions and nothing else does not show what top management looked at (1.312.5).
+     Display and count only: no review is changed. */
+  function reviewHasSubstance(r) {
+    if (!r) return false;
+    var st = mrReviewState(r);
+    return st.legacy || st.concluded || !!String(st.rec.resources || '').trim() || MR_INPUT_SECTIONS.some(function (x) { return st.recorded(x.key); });
   }
   /* complete: every input and the conclusion are recorded. awaiting:
      complete but the chair has not signed off. incomplete lists what is
@@ -11571,7 +11593,7 @@
     var ago = function (n) { return addDaysIso(today, -n); };
     var last = function (list, key) { return (list || []).map(function (x) { return String((x && x[key]) || '').slice(0, 10); }).filter(Boolean).sort().pop() || ''; };
     var auditMonths = Number(d.auditMonths) || 12, mrMonths = Number(d.mrMonths) || 12;
-    var la = last((d.audits || []).filter(function (a) { return a && a.status === 'Completed' && (!a.fw || a.fw === 'iso27001'); }), 'completed');
+    var la = last((d.audits || []).filter(function (a) { return a && auditHeld(a) && (!a.fw || a.fw === 'iso27001'); }), 'completed');
     if (!la) add('9.2', 'Internal audit', 'No internal audit completed yet', 'audits', 'Plan the internal audit', 'fail');
     else if (addMonthsIso(la, auditMonths) < today) add('9.2', 'Internal audit', 'Overdue: last completed ' + srDate(la) + ', due every ' + auditMonths + ' months', 'audits', 'Plan the next internal audit', 'fail');
     var lm = last(d.managementReviews, 'date');
@@ -12530,7 +12552,7 @@
       return { id: d.id, name: d.name, version: d.version || '', url: d.url || '', reason: mine.length ? 'changed' : 'new', previousVersion: older, approvalDate: d.approvalDate || '' };
     }).filter(Boolean).sort(function (a, b) { return String(b.approvalDate).localeCompare(String(a.approvalDate)); });
   }
-  /* 1.312.6: "Send all N policies" in one go. For each policy (the ones
+  /* 1.312.7: "Send all N policies" in one go. For each policy (the ones
      waiting, plus any whose last send stopped partway) work out who has
      no record for that name and version yet. Only those people are sent
      anything, so pressing it again after a failure never emails anyone
@@ -15290,7 +15312,7 @@
     var fwAudits = (d.audits || []).filter(function (a) {
       return fw === 'iso42001' ? a.fw === 'iso42001' : a.fw !== 'iso42001';
     });
-    var lastReview = (d.reviews || []).filter(function (r) { return r.date && r.decisions; })
+    var lastReview = (d.reviews || []).filter(function (r) { return r.date && r.decisions && reviewHasSubstance(r); })
       .reduce(function (m, r) { return !m || r.date > m.date ? r : m; }, null);
     var reviewCurrent = lastReview && daysBetweenDateStr(lastReview.date, today) <= 365;
     switch (code) {
@@ -15324,7 +15346,7 @@
           : no('Needs objectives on track and a posture scan within 90 days.');
       case '7.2':
       case '7.3':
-        var tr = trainingCheckResult(d.training || [], today);
+        var tr = trainingCheckResult(code === '7.3' ? awarenessTrainingRows(d.training) : (d.training || []), today);
         return tr.result === 'pass' ? ok(tr.note) : no(tr.note);
       case '7.5.2':
       case '7.5.3':
@@ -16195,9 +16217,9 @@
         case 'monitoring':
           return within(s.lastScanDate, 90) ? { st: 'done', note: 'Posture scan within 90 days, plus objective progress' } : (s.lastScanDate ? { st: 'partial', note: 'Last posture scan more than 90 days ago' } : { st: 'missing', note: 'No monitoring results yet' });
         case 'audit':
-          return (s.audits || []).some(function (a) { return a.status === 'Completed' && within(a.completed, 365); }) ? { st: 'done', note: 'Internal audit completed in the last 12 months' } : ((s.audits || []).length ? { st: 'partial', note: 'Audit planned, none completed in the last 12 months' } : { st: 'missing', note: 'No internal audit recorded' });
+          return (s.audits || []).some(function (a) { return auditHeld(a) && within(a.completed, 365); }) ? { st: 'done', note: 'Internal audit completed in the last 12 months' } : ((s.audits || []).length ? { st: 'partial', note: 'Audit planned, none completed in the last 12 months' } : { st: 'missing', note: 'No internal audit recorded' });
         case 'review':
-          return (s.reviews || []).some(function (r) { return r.decisions && within(r.date, 365); }) ? { st: 'done', note: 'Management review with decisions in the last 12 months' } : { st: 'missing', note: 'No management review in the last 12 months' };
+          return (s.reviews || []).some(function (r) { return r.decisions && reviewHasSubstance(r) && within(r.date, 365); }) ? { st: 'done', note: 'Management review with decisions in the last 12 months' } : { st: 'missing', note: 'No management review in the last 12 months' };
         case 'assets':
           var a = s.assets || {};
           if (!a.total) return { st: 'missing', note: 'Asset register is empty' };
@@ -16675,7 +16697,7 @@
     var noRisks = { st: 'missing', note: is42 ? 'No AI risks in the register (category AI Governance)' : is701 ? 'No privacy risks in the register (category Privacy)' : 'No risks in the register' };
     var ncs = (s.actions || []).filter(function (a) { return a && a.type && String(a.type).indexOf('Non-conformity') === 0; });
     var fwAudits = (s.audits || []).filter(function (a) { return a && (is42 || is701 ? a.fw === fw : a.fw !== 'iso42001' && a.fw !== 'iso27701'); });
-    var auditsDone = fwAudits.filter(function (a) { return a.status === 'Completed' && within(a.completed, 365); });
+    var auditsDone = fwAudits.filter(function (a) { return auditHeld(a) && within(a.completed, 365); });
     var reviews = (s.reviews || []).filter(function (r) { return r && r.date; }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
     var lastReview = reviews[0] && within(reviews[0].date, 365) ? reviews[0] : null;
     var lastInputs = lastReview ? parseReviewInputs(lastReview.inputs) : {};
@@ -16729,6 +16751,7 @@
           : { st: ob.st === 'missing' && second.st === 'missing' ? 'missing' : 'partial', note: [ob, second].filter(function (p) { return p.st !== 'done'; }).map(function (p) { return p.note; }).join('; ') };
       case 'trainingCurrent':
         var rows = (s.training || []).filter(function (t) { return is42 ? t.courseId === AI_TRAINING_COURSE : is701 ? t.courseId === PRIVACY_TRAINING_COURSE : true; });
+        if (!is42 && !is701) rows = awarenessTrainingRows(rows);
         return fromCheck(trainingCheckResult(rows, today), is42 ? 'The AI use and oversight course has not been assigned' : is701 ? 'The privacy and personal information course has not been assigned' : 'No training assigned in Checkpoint');
       case 'policyAcknowledged':
         /* ISO 27701: the Information Security Policy carries the Clause 5.2
@@ -17813,7 +17836,7 @@
         break;
       case 'obj-training':
       case 'obj-ai-training':
-        var rows = (d.training || []).filter(function (t) { return def.key === 'obj-ai-training' ? t.courseId === AI_TRAINING_COURSE : t.courseId !== AI_TRAINING_COURSE && t.courseId !== PRIVACY_TRAINING_COURSE; });
+        var rows = (d.training || []).filter(function (t) { return def.key === 'obj-ai-training' ? t.courseId === AI_TRAINING_COURSE : t.courseId !== AI_TRAINING_COURSE && t.courseId !== PRIVACY_TRAINING_COURSE && ROLE_TRAINING_COURSES.indexOf(t.courseId) === -1; });
         var tr = trainingCheckResult(rows, today);
         if (tr.pct == null) return null;
         value = tr.pct; threshold = 95; display = tr.completed + ' of ' + tr.total + ' completed (' + value + '%)';
@@ -17840,7 +17863,7 @@
         value = pctOf(closed, due.length); threshold = 90; display = closed + ' of ' + due.length + ' actions due so far are closed (' + value + '%)';
         break;
       case 'obj-incident':
-        var inc = (d.incidents || []).filter(function (n) { return within(n.detected, 365); });
+        var inc = (d.incidents || []).filter(function (n) { return incidentIsReal(n) && within(n.detected, 365); });
         if (!inc.length) { value = 100; display = 'No incidents in the last 12 months'; break; }
         var handled = inc.filter(function (n) { return !incidentIsReal(n) || n.status !== 'Closed' || String(n.lessonsLearned || '').trim(); }).length;
         value = pctOf(handled, inc.length); display = handled + ' of ' + inc.length + ' incidents handled with lessons recorded';
@@ -18112,7 +18135,7 @@
     var overdue = (d.actions || []).filter(function (a) { return a && ['Done', 'Closed', 'Cancelled'].indexOf(a.status) === -1 && a.due && today && a.due < today; }).length;
     rec.push(item('overdue', 'No action is overdue', !overdue, { blocking: false, detail: overdue ? overdue + ' overdue' : '', fix: { action: 'App.go', id: 'actions', label: 'Open actions' } }));
     if (P.internalAudit) {
-      var done = (d.audits || []).filter(function (a) { return a && a.status === 'Completed' && a.completed && today && a.completed >= addDaysToDateStr(today, -365); });
+      var done = (d.audits || []).filter(function (a) { return a && auditHeld(a) && a.completed && today && a.completed >= addDaysToDateStr(today, -365); });
       rec.push(item('audit', 'An internal audit has reviewed these controls in the last 12 months', !!done.length, { blocking: false, detail: done.length ? 'Completed ' + done.map(function (a) { return a.completed; }).sort().pop() : 'None completed in the last 12 months. CPS 234 expects internal audit to review the controls; the 12 months is Checkpoint\u2019s rule of thumb', fix: { action: 'App.go', id: 'audits', label: 'Plan it' } }));
     }
     if (typeof d.evidenceIssues === 'number') rec.push(item('links', 'Evidence links checked and working', !d.evidenceIssues, { blocking: false, detail: d.evidenceIssues ? d.evidenceIssues + ' broken, missing or out-of-date' : '', fix: { action: 'App.go', id: 'soa', label: 'See them' } }));
@@ -18363,8 +18386,8 @@
     ];
 
     var vendorsLine = activeSuppliers(d.vendors).map(function (v) { return v.name + (v.service ? ' (' + v.service + ')' : '') + (v.certifications ? ', ' + v.certifications : ''); }).join('; ');
-    var completedAudit = (d.audits || []).some(function (a) { return a.status === 'Completed' && within(a.completed, 365); });
-    var review = (d.reviews || []).some(function (r) { return r.decisions && within(r.date, 365); });
+    var completedAudit = (d.audits || []).some(function (a) { return auditHeld(a) && within(a.completed, 365); });
+    var review = (d.reviews || []).some(function (r) { return r.decisions && reviewHasSubstance(r) && within(r.date, 365); });
     var answers = [
       { q: 'Company name to appear on the certificate', a: txt('orgLegalName'), src: 'Scope & context: legal name' },
       { q: 'Proposed scope statement', a: txt('orgScopeStatement'), src: 'Scope & context: scope statement (also the ISMS Scope document)' },
@@ -18469,12 +18492,12 @@
 
     var within = function (dt) { return dt && today && daysBetweenDateStr(String(dt).slice(0, 10), today) <= 365; };
     var full = (d.audits || []).filter(function (a) {
-      if (!a || a.status !== 'Completed' || !within(a.completed)) return false;
+      if (!a || !auditHeld(a) || !within(a.completed)) return false;
       return parseAuditScope(a.scope).clauses.length === 7;
     }).sort(function (a, b) { return String(b.completed).localeCompare(String(a.completed)); })[0];
     if (!full) s2.push('a completed internal audit of Clauses 4-10');
     check(2, 'Internal audit of Clauses 4 to 10 completed', !!full, full ? 'Completed ' + full.completed : 'Not in the last 12 months', { action: 'App.go', id: 'audits', label: 'Plan or run it' });
-    var review = (d.reviews || []).filter(function (r) { return r && r.decisions && within(r.date) && (!full || r.date >= full.completed); })[0];
+    var review = (d.reviews || []).filter(function (r) { return r && r.decisions && reviewHasSubstance(r) && within(r.date) && (!full || r.date >= full.completed); })[0];
     if (!review) s2.push(full ? 'a management review held after the internal audit of ' + full.completed : 'a management review after the internal audit');
     check(2, 'Management review held after the internal audit', !!review && !!full, !full ? 'Needs the internal audit first' : review ? 'Held ' + review.date : 'None since the audit of ' + full.completed, { action: 'App.go', id: 'reviews', label: 'Open management review' });
     var majors = (d.actions || []).filter(function (a) { return a && a.type === 'Non-conformity (Major)' && a.status !== 'Done' && a.status !== 'Cancelled'; });
@@ -19440,8 +19463,8 @@
     var openRisks = (s.risks || []).filter(function (r) { return r.status !== 'Closed'; });
     var notStarted = (s.appControls || []).filter(function (c) { return c.st === 'Not started'; }).length;
     var within = function (d) { return d && today && daysBetweenDateStr(String(d).slice(0, 10), today) <= 365; };
-    var auditDone = (s.audits || []).some(function (a) { return a.status === 'Completed' && within(a.completed); });
-    var reviewDone = (s.reviews || []).some(function (r) { return r.decisions && within(r.date); });
+    var auditDone = (s.audits || []).some(function (a) { return auditHeld(a) && within(a.completed); });
+    var reviewDone = (s.reviews || []).some(function (r) { return r.decisions && reviewHasSubstance(r) && within(r.date); });
     var openClauses = (s.clauses || []).filter(function (c) { return c.st !== 'Implemented'; }).length;
     var ai = s.aiSystems || [];
     var booked = !!s.certified || (s.calendar || []).some(function (c) { return /certif|external audit|stage 1|stage 2/i.test((c.title || '') + ' ' + (c.category || '')); });
@@ -20386,7 +20409,7 @@
       detail: listSome(slipped) + '. Record progress, or re-plan with management.', fix: { action: 'App.go', id: 'objectives', label: 'Open objectives' } });
 
     /* 6. Management review. */
-    var review = (d.reviews || []).filter(function (r) { return r && r.date && r.date >= yearAgo; }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); })[0];
+    var review = (d.reviews || []).filter(function (r) { return r && r.date && r.date >= yearAgo && reviewHasSubstance(r); }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); })[0];
     if (!review) add({ id: 'mr-none', kind: 'review', sev: 'Major', ref: '9.3', title: 'No management review in the last 12 months',
       detail: 'Top management must review the management system at planned intervals (9.3). Without one, certification cannot go ahead.', fix: { action: 'App.startManagementReview', label: 'Start the review' } });
     else if (!String(review.decisions || '').trim()) add({ id: 'mr-no-outputs|' + review.date, kind: 'review', sev: 'Minor', ref: '9.3.3', title: 'The ' + srDate(review.date) + ' management review records no decisions',
@@ -22385,7 +22408,7 @@
     documentReviewState: documentReviewState, documentRegisterSummary: documentRegisterSummary,
     attestationCampaigns: attestationCampaigns, outstandingAttestationsFor: outstandingAttestationsFor,
     attestationFocusRows: attestationFocusRows, attestationSummary: attestationSummary,
-    trainingCheckResult: trainingCheckResult, usersMissingInduction: usersMissingInduction,
+    reviewHasSubstance: reviewHasSubstance, trainingCheckResult: trainingCheckResult, awarenessTrainingRows: awarenessTrainingRows, ROLE_TRAINING_COURSES: ROLE_TRAINING_COURSES, usersMissingInduction: usersMissingInduction,
     segregationOfDutiesResult: segregationOfDutiesResult,
     recurringActivityState: recurringActivityState, backupCheckResult: backupCheckResult,
     bcpCheckResult: bcpCheckResult, supplierCheckResult: supplierCheckResult, supplierCheckRecords: supplierCheckRecords, supplierCheckHeading: supplierCheckHeading, checkFixTarget: checkFixTarget, policyCheckResult: policyCheckResult,

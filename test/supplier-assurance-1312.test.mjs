@@ -10,7 +10,7 @@
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -104,6 +104,27 @@ describe('supplier kinds (pure)', () => {
     assert.ok(odItem.pct >= odPlain.pct);
     const v = V({ criticality: 'Low' }); const i = { kind: 'low', reason: 'Supplies stationery, holds no data' }; const a = JSON.stringify([v, i]);
     L.supplierBasisPlan(v, i, 'Matt', TODAY, MONTHS); assert.equal(JSON.stringify([v, i]), a, 'the input is not changed');
+  });
+});
+
+describe('the supplier table change is display only', () => {
+  /* Every function that saves a supplier from the table or the provider page must be byte-for-byte what 1.312.4 shipped
+     (Mark reviewed, bulk review and the annual review are tested by behaviour against the shipped build instead, because they now skip large providers and Low risk) (commit ed65fed, main when this was written). */
+  const grab = (src, marker) => {
+    const i = src.indexOf(marker); if (i < 0) return null;
+    let j = src.indexOf('{', i), d = 0;
+    for (; j < src.length; j++) { if (src[j] === '{') d++; else if (src[j] === '}' && --d === 0) break; }
+    return src.slice(i, j + 1);
+  };
+  test('no save path differs from the shipped build', { skip: (() => { try { execFileSync('git', ['rev-parse', '--verify', '-q', 'ed65fed^{commit}']); return false; } catch (e) { return 'git cannot find ed65fed here'; } })() }, () => {
+    const now = readFileSync(new URL('../public/checkpoint/app.js', import.meta.url), 'utf8');
+    const was = execFileSync('git', ['show', 'ed65fed:public/checkpoint/app.js'], { encoding: 'utf8', maxBuffer: 1 << 28 });
+    for (const m of ['async function commitSupplierKind(', 'confirmSupplierKind: async function', 'sortSupplier: async function', 'saveProviderSignOff: async function', 'function providerModel(', 'saveVendor: async function']) {
+      const a = grab(was, m), b = grab(now, m);
+      assert.ok(a && b, m + ' found');
+      assert.equal(b, a, m + ' is unchanged');
+    }
+    assert.doesNotMatch(grab(now, 'saveProviderSignOff: async function'), /supplierLargeProvider|supplierKindState/, 'a sign-off never reads a suggestion');
   });
 });
 
@@ -208,7 +229,7 @@ if (!skipReason) {
   catch (e) { skipReason = 'Chromium not found'; }
 }
 const nowBuild = skipReason ? null : await serve();
-const OLD = { '1.281.1': 'ac87ab1a', '1.307.5': '9fb1e26', 'before-1.312.0': 'b3dfec5' };
+const OLD = { '1.281.1': 'ac87ab1a', '1.307.5': '9fb1e26', 'before-1.312.0': 'b3dfec5', 'before-1.312.5': 'ed65fed' };
 const oldBase = {};
 if (!skipReason) {
   for (const [ver, ref] of Object.entries(OLD)) {
@@ -348,6 +369,46 @@ describe('Supplier assurance in the app', { skip: skipReason || false }, () => {
     await robot.close();
   });
 
+  test('the supplier table shows each supplier\'s kind and a main action that matches it, and looking writes nothing', async () => {
+    const robot = await openRobotWindows(browser, nowBuild, { count: 1 });
+    const [a] = robot.pages; await openReady(robot, a); await seedFromDemo(a);
+    await mineGuardLike(a); await until(() => robot.items('Vendors').length >= 15);
+    await a.reload({ waitUntil: 'networkidle' }); await robot.ready(a); await until(() => false, 1500); await closeModal(a);
+    const w0 = robot.T.writes.length; const snap = rows(robot);
+    await a.evaluate(() => { window.App.go('vendors'); });
+    await a.waitForSelector('#vendorRows tr[data-id="VEN-107"]', { state: 'attached' });
+    const cell = async (id) => a.locator('#vendorRows tr[data-id="' + id + '"]').innerText();
+    let t = await cell('VEN-107');
+    assert.match(t, /Suggested: Large provider/); assert.match(t, /Assess/); assert.doesNotMatch(t, /Send questionnaire/, 'a large provider is not offered a questionnaire');
+    t = await cell('VEN-106'); assert.match(t, /Suggested: Holds your data or reaches your systems|Suggested: Holds/i); assert.match(t, /Send questionnaire/);
+    t = await cell('VEN-108'); assert.match(t, /Suggested: Low risk/i); assert.match(t, /Add reason/); assert.doesNotMatch(t, /Send questionnaire/);
+    t = await cell('VEN-103'); assert.match(t, /Send questionnaire/, 'a supplier nobody has classified keeps the questionnaire button');
+    assert.deepEqual(robot.T.writes.slice(w0), [], 'looking at the table wrote nothing');
+    await a.locator('#vendorRows tr[data-id="VEN-107"] [data-action="App.assessSupplier"]').click();
+    await a.waitForSelector('#drawer.open', { state: 'attached' });
+    const dr = await a.locator('#drawer').innerText();
+    assert.match(dr, /Not sorted yet/); assert.match(dr, /Suggested/); assert.doesNotMatch(dr, /Open the provider page/, 'a suggestion is confirmed first');
+    assert.deepEqual(robot.T.writes.slice(w0), [], 'Assess on a suggested provider wrote nothing');
+    assert.deepEqual(diffRows(snap, rows(robot)), []);
+    // Once confirmed, the kind shows without "Suggested", and a confirmed Low supplier needs no action.
+    await a.evaluate(() => window.App.confirmSupplierKind('VEN-107')); await until(() => !!rows(robot)['VEN-107'].Basis);
+    t = await cell('VEN-107'); assert.doesNotMatch(t, /Suggested:/); assert.match(t, /Large provider/); assert.match(t, /Assess/);
+    assert.deepEqual(changedFields(snap, rows(robot), 'VEN-107'), ['Basis'], 'only the existing confirm step saved anything');
+    await a.evaluate(() => window.App.closeDrawer && window.App.closeDrawer());
+    await a.locator('#vendorRows tr[data-id="VEN-107"] [data-action="App.assessSupplier"]').click();
+    await a.waitForSelector('#drawer.open', { state: 'attached' });
+    assert.match(await a.locator('#drawer').innerText(), /Microsoft's side/i, 'once confirmed, Assess opens the provider page');
+    await a.evaluate(() => { window.App.sortSupplier('VEN-108'); });
+    const box = a.locator('#modalBox.open'); await box.waitFor();
+    await box.locator('.m-field select').first().selectOption('low');
+    await box.locator('.m-field input').last().fill('Supplies stationery, holds no data and has no access');
+    await box.locator('.m-btns .btn:not(.ghost)').click();
+    await until(() => !!rows(robot)['VEN-108'].Basis);
+    t = await cell('VEN-108'); assert.match(t, /No assessment needed/); assert.doesNotMatch(t, /Send questionnaire|Add reason/);
+    assert.deepEqual(a._errors, []);
+    await robot.close();
+  });
+
   test('a refused save changes nothing in SharePoint, the audit log or the screen', async () => {
     const robot = await openRobotWindows(browser, nowBuild, { count: 1 });
     const [a] = robot.pages; await openReady(robot, a); await seedFromDemo(a);
@@ -405,6 +466,102 @@ describe('Supplier assurance in the app', { skip: skipReason || false }, () => {
       assert.doesNotMatch(t, /(^|\n)Signed off/);
     }
     assert.deepEqual(a._errors, []);
+    await robot.close();
+  });
+});
+
+describe('Mark reviewed: large providers are signed off, Low risk is not stamped, every other supplier saves as before', { skip: skipReason || false }, () => {
+  const FIELDS = ['ReviewStatus', 'LastReviewed', 'NextReviewDue', 'Basis', 'Assessed', 'QuestionnaireStatus', 'Criticality'];
+  const confirmBtn = (p) => p.locator('#modalBox.open .m-btns .btn:not(.ghost)').click();
+  async function tenant(build) {
+    const robot = await openRobotWindows(browser, build, { count: 1 });
+    const [a] = robot.pages; await openReady(robot, a); await seedFromDemo(a);
+    await mineGuardLike(a); await until(() => robot.items('Vendors').length >= 15);
+    await a.reload({ waitUntil: 'networkidle' }); await robot.ready(a); await until(() => false, 1500); await closeModal(a);
+    await a.evaluate(() => window.App.go('vendors'));
+    return { robot, a };
+  }
+  const choose = async (a, ids) => { for (const id of ids) await a.evaluate((id) => { const cb = document.querySelector('.vendor-sel[data-id="' + id + '"]'); cb.checked = true; cb.dispatchEvent(new Event('change', { bubbles: true })); }, id); };
+  const pick = (robot, ids) => Object.fromEntries(ids.map((id) => [id, Object.fromEntries(FIELDS.map((f) => [f, rows(robot)[id][f]]))]));
+  async function allowedActions(robot, a) {
+    await a.evaluate(() => { window.App.markVendorReviewed('VEN-101'); }); await a.locator('#modalBox.open').waitFor(); await confirmBtn(a);
+    await until(() => rows(robot)['VEN-101'].ReviewStatus === 'Reviewed' && audit(robot).some((l) => l.a === 'Supplier reviewed' && l.id === 'VEN-101'));
+    await choose(a, ['VEN-102', 'VEN-103']);
+    await a.evaluate(() => { window.App.bulkVendorReviewed(); }); await a.locator('#modalBox.open').waitFor(); await confirmBtn(a);
+    await until(() => audit(robot).filter((l) => l.a === 'Supplier reviewed').length >= 3);
+    await a.evaluate(() => { window.App.registerReviewKeep('vendor|VEN-104'); });
+    await until(() => audit(robot).some((l) => l.a === 'Reviewed, no change' && l.id === 'VEN-104'));
+  }
+  test('suppliers that need a questionnaire save exactly as the shipped build saved them (single, bulk and annual review)', async (t) => {
+    if (!oldBase['before-1.312.5']) return t.skip('git cannot find ' + OLD['before-1.312.5'] + ' here');
+    const was = await tenant(oldBase['before-1.312.5']); await allowedActions(was.robot, was.a);
+    const now = await tenant(nowBuild); await allowedActions(now.robot, now.a);
+    const ids = ['VEN-101', 'VEN-102', 'VEN-103', 'VEN-104'];
+    assert.deepEqual(pick(now.robot, ids), pick(was.robot, ids), 'the same fields hold the same values');
+    const log = (r) => audit(r).filter((l) => /^(Supplier reviewed|Reviewed, no change)$/.test(l.a)).map((l) => [l.a, l.id, l.b, l.f].join('|')).sort();
+    assert.deepEqual(log(now.robot), log(was.robot), 'the audit log says the same');
+    await was.robot.close(); await now.robot.close();
+  });
+  test('a large provider (suggested or confirmed) and a confirmed Low-risk supplier are never stamped Reviewed, singly, in bulk or in the annual review', async () => {
+    const { robot, a } = await tenant(nowBuild);
+    await a.evaluate(async () => { const s = await window.SpStore.load(); const v = s.vendors.find((x) => x.id === 'VEN-108'); v.basis = { kind: 'low', reason: 'Supplies stationery, holds no data and has no access', confirmedBy: 'T', confirmedDate: '2027-01-02' }; await window.SpStore.updateVendor(v); });
+    await a.reload({ waitUntil: 'networkidle' }); await robot.ready(a); await until(() => false, 1500); await closeModal(a);
+    const snap = rows(robot), w0 = robot.T.writes.length, log0 = robot.items('AuditLog').length;
+    await a.evaluate(() => window.App.go('vendors'));
+    // the drawer offers Sign off for a large provider, nothing for Low risk, and Mark reviewed for the rest
+    await a.evaluate(() => window.App.openVendor('VEN-107'));
+    let d = await a.locator('#drawer').innerText(); assert.doesNotMatch(d, /Mark reviewed/); assert.match(d, /Sign off/);
+    await a.evaluate(() => window.App.openVendor('VEN-108')); d = await a.locator('#drawer').innerText(); assert.doesNotMatch(d, /Mark reviewed|Sign off/);
+    await a.evaluate(() => window.App.openVendor('VEN-101')); d = await a.locator('#drawer').innerText(); assert.match(d, /Mark reviewed/);
+    // pressing the action anyway (a stale screen, or a keyboard shortcut) saves nothing
+    for (const id of ['VEN-107', 'VEN-108']) { await a.evaluate((id) => { window.App.markVendorReviewed(id); }, id); assert.equal(await a.locator('#modalBox.open').count(), 0, id + ' did not ask for a review date'); }
+    for (const id of ['VEN-107', 'VEN-108']) await a.evaluate((id) => { window.App.registerReviewKeep('vendor|' + id); }, id);
+    assert.deepEqual(robot.T.writes.slice(w0), [], 'nothing was written');
+    // bulk: the blocked two are left out and named, the rest are marked
+    await choose(a, ['VEN-107', 'VEN-108', 'VEN-101', 'VEN-103']);
+    await a.evaluate(() => { window.App.bulkVendorReviewed(); }); await a.locator('#modalBox.open').waitFor();
+    const m = await a.locator('#modalBox').innerText();
+    assert.match(m, /Left out:[\s\S]*Microsoft 365[\s\S]*large provider/); assert.match(m, /Stationery Overdue Co[\s\S]*Low risk/);
+    await confirmBtn(a);
+    await until(() => rows(robot)['VEN-101'].ReviewStatus === 'Reviewed' && rows(robot)['VEN-103'].LastReviewed !== snap['VEN-103'].LastReviewed);
+    for (const id of ['VEN-107', 'VEN-108', 'VEN-102', 'VEN-104', 'VEN-105', 'VEN-106']) assert.deepEqual(changedFields(snap, rows(robot), id), [], id + ' is unchanged');
+    assert.equal(robot.items('Vendors').length, Object.keys(snap).length, 'nothing deleted');
+    // all selected are blocked: it says so and saves nothing
+    await until(() => audit(robot).filter((l) => l.a === 'Supplier reviewed').length >= 2); await until(() => false, 1500);
+    const w1 = robot.T.writes.length;
+    await choose(a, ['VEN-107', 'VEN-108']);
+    await a.evaluate(() => { window.App.bulkVendorReviewed(); }); assert.equal(await a.locator('#modalBox.open').count(), 0);
+    assert.deepEqual(robot.T.writes.slice(w1), []);
+    assert.deepEqual(a._errors, []);
+    await robot.close();
+  });
+  test('a refused save: an allowed supplier behaves as in the shipped build, and a blocked one never tries to save', async (t) => {
+    if (!oldBase['before-1.312.5']) return t.skip('git cannot find ' + OLD['before-1.312.5'] + ' here');
+    const outcome = async (build) => {
+      const { robot, a } = await tenant(build);
+      const snap = rows(robot); const lid = robot.list('Vendors').id; const real = robot.T.route; let tries = 0;
+      robot.T.route = (m, u, b) => { if ((m === 'PATCH' || m === 'POST') && u.includes('/lists/' + lid + '/items')) { tries++; const e = new Error('503'); e.status = 503; throw e; } return real(m, u, b); };
+      await a.evaluate(() => { window.App.markVendorReviewed('VEN-101'); }); await a.locator('#modalBox.open').waitFor(); await confirmBtn(a);
+      await until(() => false, 6000);
+      const r = { sharepointChanged: diffRows(snap, rows(robot)), tries: tries > 0 };
+      const t0 = tries; await a.evaluate(() => { window.App.markVendorReviewed('VEN-107'); }); await until(() => false, 600);
+      robot.T.route = real; await robot.close(); return Object.assign(r, { blockedTries: tries - t0 });
+    };
+    const was = await outcome(oldBase['before-1.312.5']), now = await outcome(nowBuild);
+    assert.deepEqual(now.sharepointChanged, []); assert.deepEqual(now.sharepointChanged, was.sharepointChanged); assert.equal(now.tries, was.tries);
+    assert.equal(now.blockedTries, 0, 'a large provider never tries to save');
+  });
+  test('two windows: a stale window marking a supplier reviewed cannot overwrite the other window\'s change', async () => {
+    const robot = await openRobotWindows(browser, nowBuild, { count: 2 });
+    const [a, b] = robot.pages; await openReady(robot, a); await seedFromDemo(a);
+    await mineGuardLike(a); await until(() => robot.items('Vendors').length >= 15);
+    await a.reload({ waitUntil: 'networkidle' }); await robot.ready(a); await until(() => false, 1500); await closeModal(a);
+    await openReady(robot, b); await until(() => false, 1500); await closeModal(b);
+    await a.evaluate(() => window.App.go('vendors')); await b.evaluate(() => window.App.go('vendors'));
+    await a.evaluate(async () => { const s = await window.SpStore.load(); const v = s.vendors.find((x) => x.id === 'VEN-103'); v.owner = 'Someone Else'; await window.SpStore.updateVendor(v); });
+    await b.evaluate(() => { window.App.markVendorReviewed('VEN-103'); }); await b.locator('#modalBox.open').waitFor(); await confirmBtn(b);
+    await until(() => false, 1500);
+    assert.equal(rows(robot)['VEN-103'].Owner, 'Someone Else', 'the other window\'s change is still there');
     await robot.close();
   });
 });

@@ -24,8 +24,9 @@ These match the cost estimator on the website. Always call them indicative and s
 - Essential Eight: ML2 uplift ${range(e8[0].published)} by size; assessment only ${range(e8[1].published)}
 - SOC 2: readiness and Type I ${range(F.soc2.scopes[0].published)} by size. The CPA firm's fee is separate.
 - ISO 27701: ${range(p[1].published)} as an extension to an existing ISO 27001, or ${range(p[0].published)} when done together with ISO 27001
-- ISO 42001: ${range(F.iso42001.scopes[0].published)} by size and number of AI systems; typically ${off} lower if already ISO 27001 certified
+- ISO 42001: ${range(F.iso42001.scopes[0].published)} by size and number of AI systems; if already ISO 27001 certified the price is typically ${off} lower (say this in words only, never work out a dollar figure for the visitor)
 - NIST CSF: ${range(ni[0].published)} for a Current and Target Profile with roadmap; ${range(ni[1].published)} for a Current Profile only
+- Certification body, assessor and CPA fees: only the ISO 27001 figure above is published. For anything else say the fee is quoted by that body and is separate, and never guess a number.
 - Never quote a price lower than these ranges, and never offer a discount.
 
 ## AI Readiness Review (fixed price)

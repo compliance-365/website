@@ -1,4 +1,4 @@
-// Checkpoint 1.312.6: "Send all N policies" in one go, and the sole-trader wording.
+// Checkpoint 1.312.7: "Send all N policies" in one go, and the sole-trader wording.
 // Made-up people and made-up approved policies only. Graph.sendMail is replaced in the page, so no email can leave.
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';

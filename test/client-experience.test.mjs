@@ -25,14 +25,14 @@ describe('booking gate', () => {
     let r = L.certificationBookingReadiness(ready1);
     assert.equal(r.stage2.ok, false);
     assert.ok(r.stage2.missing.some((m) => /internal audit of Clauses 4-10/.test(m)));
-    const audits = [{ status: 'Completed', completed: '2026-09-01', scope: 'Clauses 4-10 (management system), pre-certification internal audit' }];
-    r = L.certificationBookingReadiness(Object.assign({}, ready1, { audits, reviews: [{ date: '2026-08-01', decisions: 'x' }] }));
+    const audits = [{ status: 'Completed', summary: 'Audit recorded.', completed: '2026-09-01', scope: 'Clauses 4-10 (management system), pre-certification internal audit' }];
+    r = L.certificationBookingReadiness(Object.assign({}, ready1, { audits, reviews: [{ date: '2026-08-01', decisions: 'x', inputs: 'Reviewed risks and audit results.' }] }));
     assert.ok(r.stage2.missing.some((m) => /after the internal audit of 2026-09-01/.test(m)), 'a review before the audit does not count');
-    r = L.certificationBookingReadiness(Object.assign({}, ready1, { audits, reviews: [{ date: '2026-09-15', decisions: 'x' }] }));
+    r = L.certificationBookingReadiness(Object.assign({}, ready1, { audits, reviews: [{ date: '2026-09-15', decisions: 'x', inputs: 'Reviewed risks and audit results.' }] }));
     assert.equal(r.stage2.ok, true);
   });
   test('an open major nonconformity or unstarted control blocks Stage 2', () => {
-    const base = Object.assign({}, ready1, { audits: [{ status: 'Completed', completed: '2026-09-01', scope: 'Clauses 4-10' }], reviews: [{ date: '2026-09-15', decisions: 'x' }] });
+    const base = Object.assign({}, ready1, { audits: [{ status: 'Completed', summary: 'Audit recorded.', completed: '2026-09-01', scope: 'Clauses 4-10' }], reviews: [{ date: '2026-09-15', decisions: 'x', inputs: 'Reviewed risks and audit results.' }] });
     assert.equal(L.certificationBookingReadiness(Object.assign({}, base, { actions: [{ id: 'ACT-9', type: 'Non-conformity (Major)', status: 'Open' }] })).stage2.ok, false);
     assert.equal(L.certificationBookingReadiness(Object.assign({}, base, { actions: [{ id: 'ACT-9', type: 'Non-conformity (Major)', status: 'Done' }] })).stage2.ok, true);
     assert.equal(L.certificationBookingReadiness(Object.assign({}, base, { soa: { applicable: 90, notStarted: 2 } })).stage2.ok, false);

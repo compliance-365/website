@@ -55,8 +55,8 @@ describe('mock audit', () => {
   const base = {
     scopeStatement: 'The ISMS supporting the platform.',
     docs: [{ name: 'Information Security Policy.html', status: 'Approved' }],
-    audits: [{ id: 'AUD-1', status: 'Completed', completed: '2026-08-01' }],
-    reviews: [{ date: '2026-09-01', decisions: 'Approved the plan' }],
+    audits: [{ id: 'AUD-1', status: 'Completed', summary: 'Audit recorded.', completed: '2026-08-01' }],
+    reviews: [{ date: '2026-09-01', decisions: 'Approved the plan', inputs: 'Reviewed risks and audit results.' }],
     controls: [], risks: [], actions: []
   };
   test('a complete management system with nothing sampled has no findings', () => {
@@ -72,8 +72,8 @@ describe('mock audit', () => {
     assert.equal(m.score, 0);
   });
   test('a review before the latest audit, and review with no outputs', () => {
-    assert.ok(Lib.mockAudit(Object.assign({}, base, { reviews: [{ date: '2026-07-01', decisions: 'x' }] }), TODAY, 's').findings.some((f) => f.ref === '9.3.2'));
-    assert.ok(Lib.mockAudit(Object.assign({}, base, { reviews: [{ date: '2026-09-01' }] }), TODAY, 's').findings.some((f) => f.ref === '9.3.3' && f.severity === 'Minor'));
+    assert.ok(Lib.mockAudit(Object.assign({}, base, { reviews: [{ date: '2026-07-01', decisions: 'x', inputs: 'Reviewed risks and audit results.' }] }), TODAY, 's').findings.some((f) => f.ref === '9.3.2'));
+    assert.ok(Lib.mockAudit(Object.assign({}, base, { reviews: [{ date: '2026-09-01', inputs: 'Reviewed risks.' }] }), TODAY, 's').findings.some((f) => f.ref === '9.3.3' && f.severity === 'Minor'));
   });
   test('sampled controls, risks and actions are tested the way an auditor tests them', () => {
     const m = Lib.mockAudit(Object.assign({}, base, {
