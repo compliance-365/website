@@ -8621,6 +8621,13 @@ function showModal(opts) {
   function buildState(steps) {
     return window.CheckpointLib.guidedBuild(steps || gettingStartedSteps(), buildExtras());
   }
+  /* 1.312.4: plainer words for the first step, shown on Start here and the
+     Guided build only. The stored wording (the saved "next step" note) is
+     left as it was, so opening a tenant from an older build writes nothing. */
+  function buildWhy(it) {
+    if (it && it.id === 'scope' && /^Ten plain-English questions/.test(it.why)) return 'Answer a few plain questions about the organisation. Checkpoint drafts the scope and context for you to check.';
+    return it.why;
+  }
   function buildItemButton(it, primary) {
     var a = BUILD_ITEM_ACTIONS[it.id] || PATH_STEP_ACTIONS[it.id] || {};
     var cls = 'btn ' + (primary ? '' : 'ghost ') + 'sm';
@@ -8650,7 +8657,7 @@ function showModal(opts) {
         '<ul class="gb-items">' + st.items.map(function (it) {
           return '<li class="' + (it.done ? 'done' : it === nextItem ? 'now' : '') + '"><span class="gb-tick" aria-hidden="true">' + (it.done ? icon('check') : '') + '</span>' +
             '<div class="gb-t"><b>' + esc(it.label) + '</b>' + (it.top ? ' <span class="gb-top">Top management decides</span>' : '') +
-            '<span class="src">' + esc(it.why) + (it.detail ? ' ' + esc(it.detail) + '.' : '') + '</span></div>' +
+            '<span class="src">' + esc(buildWhy(it)) + (it.detail ? ' ' + esc(it.detail) + '.' : '') + '</span></div>' +
             (it.done || ro ? '' : buildItemButton(it, it === nextItem)) + '</li>';
         }).join('') + '</ul>' +
         '<div class="gb-clauses"><span class="src">This part completes ISO 27001 clause' + (st.clauses.length === 1 ? '' : 's') + ':</span> ' +
@@ -8771,7 +8778,7 @@ function showModal(opts) {
         '<h3 class="sh-h">Do ' + (h.now.length === 1 ? 'this' : 'these') + ' now</h3>' +
         '<ol class="sh-now">' + h.now.map(function (it, i) {
           return '<li><div class="sh-t"><b>' + esc(it.label) + '</b>' + (it.top ? ' <span class="gb-top">Top management decides</span>' : '') +
-            '<span class="src">' + esc(it.why) + (it.detail ? ' ' + esc(it.detail) + '.' : '') + '</span></div>' + (ro ? '' : buildItemButton(it, i === 0)) + '</li>';
+            '<span class="src">' + esc(buildWhy(it)) + (it.detail ? ' ' + esc(it.detail) + '.' : '') + '</span></div>' + (ro ? '' : buildItemButton(it, i === 0)) + '</li>';
         }).join('') + '</ol>' +
         (h.more ? '<p class="src">and ' + h.more + ' more in this step. <button class="lnk" data-action="App.go" data-id="build">See them all</button></p>' : '') +
         (h.after ? '<div class="sh-after"><span class="sh-k">After this</span><b>Part ' + h.after.n + ': ' + esc(h.after.title) + '</b><span class="src">' + esc(h.after.plain) + '</span></div>' : '') +
@@ -8789,7 +8796,7 @@ function showModal(opts) {
       (ro ? '' : '<button class="btn ghost sm" data-action="App.orgProfileWizard">Review answers</button>') + '</div>' : '';
     el.innerHTML = '<div class="sh">' + body + '<div class="sh-col">' + scopeCard + waiting + help +
       (nextStepHidden() ? '<div class="sh-side card"><p class="src" style="margin:0 0 8px">The Next step bar is hidden on other screens.</p><button class="btn ghost sm" data-action="App.showNextStep">Show it again</button></div>' : '') +
-      '<div class="sh-side card"><h3 class="sh-h">The whole build</h3><p class="src" style="margin:0 0 8px">All ' + h.of + ' steps, in the order an ISO 27001 management system is built.</p><button class="btn ghost sm" data-action="App.go" data-id="build">Open the Guided build</button></div>' +
+      '<div class="sh-side card"><h3 class="sh-h">The whole build</h3><p class="src" style="margin:0 0 8px">All ' + h.of + ' steps, in the order the management system is built' + (entitledFrameworks().indexOf('iso42001') !== -1 ? ', with the AI steps in the same list' : '') + '.</p><button class="btn ghost sm" data-action="App.go" data-id="build">Open the Guided build</button></div>' +
       '</div></div>';
   }
   /* Who lands on Start here: the person running the ISMS in a live
@@ -19516,6 +19523,21 @@ function showModal(opts) {
       kpiTile({ value: sum.noOwner, label: 'Applying, no owner', tone: 'fail', sub: 'every requirement needs an owner' }) +
       kpiTile({ value: sum.stale, label: 'Not reviewed in 12 months', tone: 'warn', sub: 'review when the law or business changes' });
     runCountUps(kpi);
+    /* 1.312.4: once the starting set is in, its button is a dead end
+       ("already in the register"). Hide it and say the one next step. */
+    var seedBtn = document.getElementById('legalSeedBtn');
+    if (seedBtn) {
+      var haveLegal = {};
+      (S.legal || []).forEach(function (r) { haveLegal[String(r.title).toLowerCase()] = 1; });
+      var setLeft = window.CheckpointLib.LEGAL_BASELINE_AU.some(function (b) { return !haveLegal[b.title.toLowerCase()]; });
+      seedBtn.style.display = setLeft ? '' : 'none';
+      seedBtn.className = 'btn sm' + ((S.legal || []).length ? ' ghost' : '');
+    }
+    var nextLine = document.getElementById('legalNext');
+    if (nextLine) {
+      nextLine.textContent = !(S.legal || []).length ? '' : sum.toConfirm ? 'Next: choose Edit on each requirement, say whether it applies to you, and name an owner.' : sum.noOwner ? 'Next: name an owner for each requirement that applies.' : '';
+      nextLine.style.display = nextLine.textContent ? '' : 'none';
+    }
     var list = (S.legal || []).filter(function (r) { return tidyKeep('legal', r.id); });
     if (!(S.legal || []).length) {
       wrap.innerHTML = emptyState({ kind: 'shield', asRow: true, colspan: 7, text: 'No requirements recorded. Start from the Australian set and confirm which apply, then add your customer contract obligations.', cta: { label: 'Add Australian starting set', action: 'App.seedLegalBaseline' } });
@@ -30156,7 +30178,7 @@ function showModal(opts) {
     },
     /* The first-time welcome, also opened from "How this works". */
     showWelcome: async function () {
-      var screens = window.CheckpointLib.welcomeScreens(myGuideRole(), { org: clientDisplayLabel('your organisation'), owner: (secReviewSetup() || {}).owner || '', partner: 'Compliance365' });
+      var screens = window.CheckpointLib.welcomeScreens(myGuideRole(), { org: clientDisplayLabel('your organisation'), owner: (secReviewSetup() || {}).owner || '', partner: 'Compliance365', ai: entitledFrameworks().indexOf('iso42001') !== -1 });
       for (var i = 0; i < screens.length; i++) {
         var last = i === screens.length - 1;
         var ok = await showModal({ title: screens[i].title + ' (' + (i + 1) + ' of ' + screens.length + ')', message: screens[i].lines.join('\n\n'), confirmText: last ? (myTasks().items.length ? 'Show me my tasks' : 'Got it') : 'Next', cancelText: last ? 'Close' : 'Skip' });
@@ -30427,7 +30449,7 @@ function showModal(opts) {
       var currentIndustry = orgProfileValue('orgIndustry');
       var step1 = await showModal({
         title: stepTitle(1, 'Scope & context questionnaire'),
-        message: 'A few questions about the organisation. The answers draft the ISMS scope and the ISO 27001 Clause 4 context — internal and external issues, interested parties and what they require, interfaces and dependencies, and a scope statement — for you to review before anything is saved. Every document Checkpoint generates then uses them.',
+        message: 'Answer these first. Checkpoint then drafts the next ' + (TOTAL - 1) + ' screens from your answers (ISO 27001 Clause 4): read each one, fix anything wrong and press Next. Nothing is saved until the last screen.',
         fields: [{
           id: 'industry', label: 'Industry', type: 'select',
           value: currentIndustry || 'other',
@@ -30455,7 +30477,7 @@ function showModal(opts) {
 
       var step2 = await showModal({
         title: stepTitle(2, 'What is in scope'),
-        message: 'Where the ISMS boundary sits (Clause 4.3). These are required: anything left blank shows as “[To be completed]” in the scope document until it is answered. Exclusions can be left blank if nothing is excluded.',
+        message: 'Where the management system starts and stops (Clause 4.3). Anything left blank shows as “[To be completed]” in the scope document. Exclusions can stay blank if nothing is excluded.',
         fields: [
           { id: 'legalName', label: fld('orgLegalName').label, value: orgProfileValue('orgLegalName'), placeholder: 'e.g. Contoso Pty Ltd (ABN 12 345 678 901)' },
           { id: 'businessUnits', label: fld('orgBusinessUnits').label, type: 'textarea', value: orgProfileValue('orgBusinessUnits'), placeholder: 'e.g. Engineering, Customer Support, Finance' },
@@ -30511,8 +30533,8 @@ function showModal(opts) {
         ? 'Check the financial thresholds: ' + finGuide.reason + (finGuide.suggestion ? ' Sized to revenue they would be: ' + finGuide.suggestion : ' Severe should be the cost that would threaten the organisation’s viability. To size them from revenue instead, clear the box here and set annual revenue on the Financial risk page.')
         : '';
       var step3 = await showModal({
-        title: stepTitle(3, 'Context of the organisation (Clause 4.1)'),
-        message: 'The issues inside and outside the organisation that affect what its information security needs to achieve. ' + draftNote,
+        title: stepTitle(3, 'What affects the organisation'),
+        message: 'The issues inside and outside the organisation that affect its information security (Clause 4.1). ' + draftNote,
         hint: finHint,
         fields: [
           { id: 'externalIssues', label: fld('orgExternalIssues').label, type: 'textarea', value: drafted('orgExternalIssues', 'externalIssues') },
@@ -30525,8 +30547,8 @@ function showModal(opts) {
       if (!step3) return false;
 
       var step4 = await showModal({
-        title: stepTitle(4, 'Interested parties (Clause 4.2)'),
-        message: 'Who depends on the organisation, and what they require of it. The parties and obligations are pre-filled from your industry; they are a starting point, not legal advice — whether a given law binds this organisation is a determination only you can make.',
+        title: stepTitle(4, 'Who depends on the organisation'),
+        message: 'Who depends on the organisation, and what they require of it (Clause 4.2). The parties and obligations are pre-filled from your industry; they are a starting point, not legal advice — whether a given law binds this organisation is a determination only you can make.',
         fields: [
           { id: 'interestedParties', label: fld('orgInterestedParties').label, type: 'textarea', value: seeded('orgInterestedParties', 'interestedParties') },
           { id: 'partyRequirements', label: fld('orgPartyRequirements').label, type: 'textarea', value: drafted('orgPartyRequirements', 'partyRequirements') },
@@ -30537,8 +30559,8 @@ function showModal(opts) {
       if (!step4) return false;
 
       var step5 = await showModal({
-        title: stepTitle(5, 'Scope statement (Clause 4.3)'),
-        message: 'Where the organisation depends on others, and the one-sentence scope statement. ' + draftNote,
+        title: stepTitle(5, 'Scope statement'),
+        message: 'Where the organisation depends on others, and the one-sentence scope statement (Clause 4.3). ' + draftNote,
         fields: [
           { id: 'interfaces', label: fld('orgInterfaces').label, type: 'textarea', value: drafted('orgInterfaces', 'interfaces') },
           { id: 'scopeStatement', label: fld('orgScopeStatement').label, type: 'textarea', value: drafted('orgScopeStatement', 'scopeStatement') }

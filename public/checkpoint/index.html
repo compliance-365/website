@@ -1611,11 +1611,12 @@
     <section class="view" id="v-legal">
       <div class="vhead"><div class="rule"></div><h1>Legal &amp; regulatory register</h1><p>The legal, statutory, regulatory and contractual requirements that apply to you (ISO 27001 A.5.31 and Clause 4.2), who owns each one, and the controls it drives. Controls linked here are cited in the Statement of Applicability as a reason for including them. The Australian starting set is a prompt, not legal advice: confirm what applies with your own advisers.</p></div>
       <div style="margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn sm" data-action="App.seedLegalBaseline">Add Australian starting set</button>
+        <button class="btn sm" id="legalSeedBtn" data-action="App.seedLegalBaseline">Add Australian starting set</button>
         <button class="btn ghost sm" data-action="App.addLegalReq">+ Add requirement</button>
         <button class="btn ghost sm" data-action="App.exportCsv" data-id="legal">Export CSV</button><button class="btn ghost sm" data-action="App.exportXlsx" data-id="legal">Excel</button>
         <button class="btn ghost sm" data-action="App.openRegisterReview" data-id="legal">Review register</button>
       </div>
+      <p class="reg-next" id="legalNext"></p>
       <div class="grid kpis reg-strip" id="legalKpiRow"></div>
       <div class="reg-tidy" id="legalTidy"></div>
       <div class="card" style="padding:0 10px"><table><thead><tr><th scope="col">ID</th><th scope="col">Requirement</th><th scope="col">Applies</th><th scope="col">Owner</th><th scope="col">Controls</th><th scope="col">Reviewed</th><th scope="col"></th></tr></thead><tbody id="legalRows"></tbody></table></div>

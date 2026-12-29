@@ -11963,8 +11963,8 @@
       plain: 'Agree how risks are judged before judging any: how likely and how bad, and how much risk the business is willing to accept. This is a top management decision.',
       items: ['appetite', 'riskmethod'] },
     { key: 'assess', title: 'Risk assessment', clauses: ['6.1.2', '8.2'],
-      plain: 'Find what needs protecting and what could go wrong: the information and systems, the Microsoft 365 security check, and the risks that come out of both.',
-      items: ['assets', 'scan', 'risks'] },
+      plain: 'Find what needs protecting and what could go wrong: the information and systems (and any AI in use), the Microsoft 365 security check, and the risks that come out of them.',
+      items: ['assets', 'ai', 'scan', 'risks'] },
     { key: 'treat', title: 'Risk treatment and Annex A', clauses: ['6.1.3', '8.3'],
       plain: 'Decide what to do about each risk, then choose the Annex A security controls that do it. That choice is the Statement of Applicability, the document a certification auditor reads first. Risks the business decides to live with are accepted by top management.',
       items: ['treated', 'accepted', 'soa'] },
@@ -11976,7 +11976,7 @@
       items: ['training', 'ack'] },
     { key: 'operate', title: 'Run it', clauses: ['8.1'],
       plain: 'Switch on the routine: the recurring checks that prove controls work, supplier reviews, and evidence collected as it happens. Clauses 9 and 10 need a few weeks of this.',
-      items: ['rhythm', 'suppliers', 'ai'] },
+      items: ['rhythm', 'suppliers'] },
     { key: 'check', title: 'Check it works', clauses: ['9.1', '9.2', '9.3'],
       plain: 'An internal audit checks the system works, and top management reviews the results and decides what to change.',
       items: ['audit', 'review'] },
@@ -12349,7 +12349,7 @@
     var what = {
       title: 'Welcome to Checkpoint',
       lines: [
-        'Checkpoint runs ' + org + '’s information security management system: the policies, risks, security controls, evidence and meetings a certification auditor checks for ISO 27001.',
+        'Checkpoint runs ' + org + '’s information security management system: the policies, risks, security controls, evidence and meetings a certification auditor checks for ISO 27001' + (ctx.ai ? ' and ISO 42001 (AI)' : '') + '.',
         'Everything is kept in ' + org + '’s own Microsoft 365. ' + helper + ' helps run it with you.',
         'You do not need to know the standard. Checkpoint tells you what is needed, when, and why.'
       ]
@@ -19476,7 +19476,7 @@
           detail: lg.total ? (lg.toConfirm ? lg.toConfirm + ' still to confirm' : lg.noOwner ? lg.noOwner + ' without an owner' : '') : '' });
     }
     if ((s.entitled || []).indexOf('iso42001') !== -1) {
-      steps.push({ id: 'ai', phase: 'Operate', label: 'Register AI systems and assess their impact',
+      steps.push({ id: 'ai', phase: 'Assess', label: 'Register AI systems and assess their impact',
         why: 'Each AI system in use, with a completed impact assessment (ISO 42001 6.1.4).',
         done: ai.length > 0 && ai.every(function (a) { return a.impactAssessmentStatus === 'Completed'; }),
         detail: ai.length ? ai.filter(function (a) { return a.impactAssessmentStatus !== 'Completed'; }).length + ' assessment(s) outstanding' : '' });

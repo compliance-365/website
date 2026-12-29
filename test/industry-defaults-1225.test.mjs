@@ -172,7 +172,7 @@ describe('in the demo', { skip: skipReason || false }, () => {
     assert.match(step3.hint, /Check the financial thresholds: Severe starts at \$750,000/);
     assert.doesNotMatch(step3.ext, /trust accounts/);
     await page.locator('#modalBox button', { hasText: /^Next$/ }).click(); // step 3
-    await page.waitForFunction(() => /Interested parties/.test(document.querySelector('#modalBox h3').textContent));
+    await page.waitForFunction(() => /Who depends on the organisation/.test(document.querySelector('#modalBox h3').textContent));
     const step4 = await page.evaluate(() => Array.from(document.querySelectorAll('#modalBox textarea')).map((t) => t.value));
     const other = await page.evaluate(() => window.INDUSTRY_PROFILES.find((p) => p.id === 'other'));
     assert.equal(step4[0], other.interestedParties);

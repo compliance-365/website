@@ -12,6 +12,15 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.312.4',
+    date: '2026-12-29',
+    entries: [
+      'A gentler start for a new client. The scope and context questionnaire now says what it really is: answer one screen of questions, then check the four screens Checkpoint drafts for you. The screen titles use plain words, with the clause number in the description.',
+      'On the Legal & regulatory register, once the Australian starting set is added the button steps aside and a single line says the next step: choose Edit on each requirement, say whether it applies and name an owner.',
+      'ISO 42001 clients: "Register AI systems and assess their impact" now sits in Part 4 (risk assessment), next to the information assets, instead of Part 8. The welcome screen and Start here also mention the AI steps. Your records are not touched, only where the step is shown.'
+    ]
+  },
+  {
     version: '1.312.3',
     date: '2026-12-28',
     entries: [

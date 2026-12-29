@@ -3328,3 +3328,4 @@ button.cm-tile:hover,button.cm-tile:focus-visible{outline:2px solid var(--gold-l
    card) was the browser's dark blue on the dark theme. Zero specificity, so
    any rule that styles a link still wins. */
 :where(a:not([class])){color:var(--gold-light);text-decoration:underline}
+.reg-next{margin:0 0 14px;font-size:var(--fs-2);color:var(--paper);font-weight:600}
