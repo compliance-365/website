@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.312.5',
+    date: '2026-12-29',
+    entries: [
+      'Supplier risk table: the Questionnaire column no longer offers "Send questionnaire" to a big provider such as Microsoft, AWS or GitHub. Each supplier now shows its kind under its name (with "Suggested:" until you confirm it) and an action that matches. A large provider shows "Assess", which opens its provider page. If the kind is only suggested, "Assess" first opens the supplier so you can confirm the kind. A supplier that holds your data or reaches your systems still shows "Send questionnaire". A suggested Low-risk supplier shows "Add reason", and a confirmed one shows "No assessment needed". This changes only what the screen shows and where the buttons lead. Nothing is saved when you look, and nothing about how suppliers are saved has changed.'
+    ]
+  },
+  {
     version: '1.312.4',
     date: '2026-12-29',
     entries: [
