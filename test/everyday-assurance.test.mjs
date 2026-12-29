@@ -70,14 +70,14 @@ describe('weekly digest instead of instant emails', () => {
 });
 
 describe('what an auditor would find first', () => {
-  const base = { today, audits: [{ status: 'Completed', completed: '2026-03-01' }], managementReviews: [{ date: '2026-04-01' }],
-    risks: [{ status: 'Open', lastReviewed: '2026-08-01' }], training: [{ status: 'Completed', completed: '2026-06-01' }], scans: [{ date: '2026-10-01' }],
+  const base = { today, audits: [{ status: 'Completed', summary: 'Audit recorded.', completed: '2026-03-01' }], managementReviews: [{ date: '2026-04-01' }],
+    risks: [{ status: 'Open', lastReviewed: '2026-08-01' }], training: [{ status: 'Completed', summary: 'Audit recorded.', completed: '2026-06-01' }], scans: [{ date: '2026-10-01' }],
     docs: [{ name: 'Information Security Policy', status: 'Approved', nextReview: '2027-01-01' }], actions: [] };
   test('nothing when every recurring obligation is on time', () => {
     assert.deepEqual(L.clauseCadenceGaps(base), []);
   });
   test('each lapsed obligation, the most serious first, with the step that fixes it', () => {
-    const g = L.clauseCadenceGaps({ ...base, audits: [{ status: 'Completed', completed: '2025-08-01' }], scans: [{ date: '2026-07-01' }],
+    const g = L.clauseCadenceGaps({ ...base, audits: [{ status: 'Completed', summary: 'Audit recorded.', completed: '2025-08-01' }], scans: [{ date: '2026-07-01' }],
       actions: [{ type: 'Non-conformity (Minor)', status: 'Open', due: '2026-09-01' }], docs: [{ name: 'Information Security Policy', status: 'Draft' }],
       securityReviewOn: true, securityReviews: [{ status: 'Held', date: '2026-07-14' }], clausesOverdue: ['9.1 Monitoring'] });
     assert.deepEqual(g.map((x) => [x.clause, x.severity, x.view]), [

@@ -18232,7 +18232,7 @@ function showModal(opts) {
      score deliberately excludes. */
   function applyTrainingCheckResult() {
     if (!S.lastResults) return;
-    var r = window.CheckpointLib.trainingCheckResult(S.training || [], window.CheckpointLib.todayStr());
+    var r = window.CheckpointLib.trainingCheckResult(window.CheckpointLib.awarenessTrainingRows(S.training), window.CheckpointLib.todayStr());
     S.lastResults.training = r.result;
     S.lastNotes = S.lastNotes || {};
     S.lastNotes.training = r.note;

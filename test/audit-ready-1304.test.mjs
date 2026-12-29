@@ -121,8 +121,8 @@ describe('auditReadiness: framework specific checks', () => {
     assert.equal(r.sections.find((s) => s.key === 'soc2').items.length, status.length + 1);
   });
   test('CPS 234 needs an internal audit in the last 12 months; an old one does not count', () => {
-    const old = [{ fw: 'cps234', status: 'Completed', completed: '2025-06-01' }];
-    const recent = [{ fw: 'cps234', status: 'Completed', completed: '2026-09-01' }];
+    const old = [{ fw: 'cps234', status: 'Completed', summary: 'Audit recorded.', completed: '2025-06-01' }];
+    const recent = [{ fw: 'cps234', status: 'Completed', summary: 'Audit recorded.', completed: '2026-09-01' }];
     const get = (audits) => Lib.auditReadiness({ fw: 'cps234', today: TODAY, rows: [], plan: [], audits }).sections.find((s) => s.key === 'records').items.find((i) => i.key === 'audit');
     assert.equal(get(old).state, 'advice'); // the standard sets no frequency, so it is advice
     assert.equal(get(recent).state, 'done');
@@ -289,7 +289,7 @@ describe('drafts are not evidence, and Generate says what it will do (1.304.0)',
 });
 
 describe('no line contradicts another, and a target is not shown as a requirement (1.304.0)', () => {
-  const gateFor = (o) => Lib.certificationBookingReadiness({ fw: 'iso27001', scopeStatement: 'We build software', md: [{ ref: '4.3', item: 'ISMS scope', status: 'missing' }], risks: [], soa: {}, audits: [], reviews: [{ date: '2026-11-23', decisions: 'x' }], actions: [], today: TODAY, ...o });
+  const gateFor = (o) => Lib.certificationBookingReadiness({ fw: 'iso27001', scopeStatement: 'We build software', md: [{ ref: '4.3', item: 'ISMS scope', status: 'missing' }], risks: [], soa: {}, audits: [], reviews: [{ date: '2026-11-23', decisions: 'x', inputs: 'Reviewed risks and audit results.' }], actions: [], today: TODAY, ...o });
   test('a management review is not "after the internal audit" when there is no internal audit', () => {
     const c = gateFor({}).checks.find((x) => /Management review held after/.test(x.label));
     assert.equal(c.ok, false);
@@ -317,7 +317,7 @@ describe('no line contradicts another, and a target is not shown as a requiremen
     }
   });
   test('dates read as 23 Nov 2026', () => {
-    const gate = gateFor({ audits: [{ status: 'Completed', completed: '2026-12-01', scope: '4,5,6,7,8,9,10' }] });
+    const gate = gateFor({ audits: [{ status: 'Completed', summary: 'Audit recorded.', completed: '2026-12-01', scope: '4,5,6,7,8,9,10' }] });
     const r = Lib.auditReadiness({ fw: 'iso27001', today: TODAY, rows: [], plan: [], gate });
     const all = r.sections.flatMap((s) => s.items.map((i) => i.detail)).join(' ');
     assert.doesNotMatch(all, /\d{4}-\d{2}-\d{2}/);
@@ -391,7 +391,7 @@ describe('never clear on a guess (1.304.0, from independent testing)', () => {
   });
   test('CPS 234 with no management review in the last 12 months is not clear', () => {
     const rows = full(3).map((c) => ({ ...c, fw: 'cps234' }));
-    const b = { fw: 'cps234', today: TODAY, rows, plan: [], risks: [{ status: 'Open', treat: 'Treat', owner: 'A' }], audits: [{ status: 'Completed', completed: '2026-10-01' }] };
+    const b = { fw: 'cps234', today: TODAY, rows, plan: [], risks: [{ status: 'Open', treat: 'Treat', owner: 'A' }], audits: [{ status: 'Completed', summary: 'Audit recorded.', completed: '2026-10-01' }] };
     assert.notEqual(Lib.auditReadiness({ ...b, reviews: [] }).state, 'clear');
     assert.equal(Lib.auditReadiness({ ...b, reviews: [{ date: '2026-11-01' }] }).state, 'clear');
   });
