@@ -4690,7 +4690,7 @@
     return mapTokenWalk(mapStr).filter(function (t) { return t.fw; }).map(function (t) { return { fw: t.fw, code: t.code }; });
   }
   /* A control's "Related controls" text as a client sees it in the Statement of Applicability and its
-     exports (1.312.5): references to frameworks the client does not hold are left out, so an ISO 27001
+     exports (1.312.7): references to frameworks the client does not hold are left out, so an ISO 27001
      client is not shown SOC 2, NIST or ISO 27701 numbers. Display only: the stored text is never changed.
      Text that names no framework (a regulation such as the EU AI Act) is kept. */
   function mapTextForFrameworks(mapStr, held) {
@@ -12547,7 +12547,7 @@
       return { id: d.id, name: d.name, version: d.version || '', url: d.url || '', reason: mine.length ? 'changed' : 'new', previousVersion: older, approvalDate: d.approvalDate || '' };
     }).filter(Boolean).sort(function (a, b) { return String(b.approvalDate).localeCompare(String(a.approvalDate)); });
   }
-  /* Who still needs asking when a document version is sent out (1.312.5). A person who already has an open
+  /* Who still needs asking when a document version is sent out (1.312.7). A person who already has an open
      (not yet acknowledged) request for this same document and version is left out, so running a stopped
      campaign again asks only whoever is missing and nobody gets a second request or a second row. Matched
      by account ID, else by sign-in name. Someone who already acknowledged this version is asked again as

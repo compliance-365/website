@@ -1,4 +1,4 @@
-// 1.312.5: on a client with several frameworks, the Dashboard's "Next audit" tile and the
+// 1.312.7: on a client with several frameworks, the Dashboard's "Next audit" tile and the
 // "Next internal audit" line on the governance card showed the earliest planned audit of ANY
 // framework, so beside the ISO 27001 lead card they could show an ISO 42001 audit. They now
 // show the lead card's framework, or an audit that covers them all. One framework: unchanged.

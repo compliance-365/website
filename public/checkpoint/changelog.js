@@ -12,7 +12,7 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
-    version: '1.312.5',
+    version: '1.312.7',
     date: '2026-12-29',
     entries: [
       'Adding framework controls can no longer create a control twice. If SharePoint was slow and Checkpoint was told a batch had failed when it had in fact saved, Checkpoint now looks at what is really there before adding anything. Nothing existing is changed or removed.',

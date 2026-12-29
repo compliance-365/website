@@ -1,4 +1,4 @@
-// 1.312.5: recording who determined the ISM controls is all or nothing. Before, the three
+// 1.312.7: recording who determined the ISM controls is all or nothing. Before, the three
 // values were saved one after another; if the second or third save failed, the first was
 // kept, this window believed all three were changed, and the message said "Nothing was
 // changed". Live 1.281.1 behaves the old way.

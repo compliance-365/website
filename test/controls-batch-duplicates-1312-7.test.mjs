@@ -1,4 +1,4 @@
-// 1.312.5: adding framework controls in a batch never creates a second row for a
+// 1.312.7: adding framework controls in a batch never creates a second row for a
 // control that is already there. Before, a batch request SharePoint had applied but
 // reported as failed (504, a throttle that gave up) was added again one by one, so the
 // Controls register held two rows for the same control. Live 1.281.1 behaves the old way.

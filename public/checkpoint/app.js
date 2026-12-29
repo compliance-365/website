@@ -6217,7 +6217,7 @@ function showModal(opts) {
   }
 
   /* "Related controls" as a client sees it in the SoA report and the register exports: only the frameworks
-     they hold. Display only; the stored text is untouched (1.312.5). */
+     they hold. Display only; the stored text is untouched (1.312.7). */
   function relatedForHeld(map) { return window.CheckpointLib.mapTextForFrameworks(map, entitledFrameworks()); }
   function entitledFrameworks() {
     return window.FRAMEWORK_ORDER.filter(function (fw) { return S.entitlements && S.entitlements[fw]; });
@@ -8513,7 +8513,7 @@ function showModal(opts) {
     try { health = L.ismsHealthScore({ gaps: clauseGapList(), overdueActions: (S.actions || []).filter(function (a) { return overdueDays(a) > 0; }).length, openActions: (S.actions || []).filter(function (a) { return ['Done', 'Closed', 'Cancelled'].indexOf(a.status) === -1; }).length, missedReviews: L.securityReviewsMissed(secReviews(), secReviewSetup(), today) }); } catch (e) { health = null; }
     var audits = [];
     (S.calendar || []).forEach(function (c) { if (L.calendarItemLive(c) && c.nextDue && c.nextDue >= today && /cert:|certification audit|stage [12]/i.test((c.notes || '') + ' ' + (c.title || ''))) audits.push({ date: c.nextDue, label: c.title }); });
-    /* The internal audit shown is the one for the framework this lead card speaks for, or one that covers them all (1.312.5). */
+    /* The internal audit shown is the one for the framework this lead card speaks for, or one that covers them all (1.312.7). */
     L.auditsForFramework(S.audits, fw, entitledFrameworks().length > 1).forEach(function (a) { if (a.status === 'Planned' && a.planned && a.planned >= today) audits.push({ date: a.planned, label: 'Internal audit' }); });
     audits.sort(function (a, b) { return a.date.localeCompare(b.date); });
     var na = audits[0];
@@ -9394,7 +9394,7 @@ function showModal(opts) {
     /* governance card — internal audit programme + management review cadence */
     var govEl = document.getElementById('governanceCard');
     if (govEl) {
-      /* Only the audits for the framework the lead card speaks for, or ones that cover them all (1.312.5). */
+      /* Only the audits for the framework the lead card speaks for, or ones that cover them all (1.312.7). */
       var audits = window.CheckpointLib.auditsForFramework(S.audits, dashLeadFw(), entitledFrameworks().length > 1), reviews = S.reviews || [];
       var lastAudit = audits.filter(function (a) { return a.status === 'Completed'; }).sort(function (a, b) { return (b.completed || '').localeCompare(a.completed || ''); })[0];
       var nextAudit = audits.filter(function (a) { return a.status === 'Planned'; }).sort(function (a, b) { return (a.planned || '').localeCompare(b.planned || ''); })[0];
@@ -18785,7 +18785,7 @@ function showModal(opts) {
   async function createAttestationCampaign(doc, users, opts) {
     opts = opts || {};
     var say = opts.onProgress || function () {};
-    /* Whoever already has an open request for this version is not asked again (1.312.5). */
+    /* Whoever already has an open request for this version is not asked again (1.312.7). */
     var known = S.attestations || [];
     try { known = known.concat(await Store.currentAttestationRows()); } catch (e) { warn(e); /* the register this window read is still checked */ }
     var split = window.CheckpointLib.attestationAudienceToAsk(users, known, doc.name, doc.version || '');
@@ -28411,7 +28411,7 @@ function showModal(opts) {
       if (!changed) return;
       var before = [st.ismDeterminedBy, st.ismDeterminedDate].filter(Boolean).join(', ') || '(none)';
       /* Three settings, saved one after another. If one fails the others are put back, so the record is
-         never half old and half new, and this window shows what SharePoint really holds (1.312.5). */
+         never half old and half new, and this window shows what SharePoint really holds (1.312.7). */
       var prev = {}, doneKeys = [];
       for (var kp in next) prev[kp] = st[kp];
       try {
@@ -36982,7 +36982,7 @@ function showModal(opts) {
       try {
         await refreshDocsForExport('documents');
         /* A register that belongs to a framework the client does not hold, and has nothing in it, is left out of the
-           workbook rather than shown as an empty sheet (1.312.5). One with rows is always kept. */
+           workbook rather than shown as an empty sheet (1.312.7). One with rows is always kept. */
         var heldNow = entitledFrameworks();
         var sheets = EXPORT_REGISTERS.map(function (r) { return { name: r.label, header: r.header, rows: r.rows(), own: r.ownFrameworks }; })
           .filter(function (s) { return s.rows.length || !s.own || s.own.some(function (f) { return heldNow.indexOf(f) !== -1; }); })

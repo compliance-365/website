@@ -1,4 +1,4 @@
-// 1.312.5: running a stopped attestation campaign again asks only whoever is missing.
+// 1.312.7: running a stopped attestation campaign again asks only whoever is missing.
 // Before, the second run wrote a second row for everyone who already had one (and the
 // campaign said "re-run it for whoever is missing"). Live 1.281.1 behaves the old way.
 import { test, describe, after } from 'node:test';
