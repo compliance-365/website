@@ -12,6 +12,17 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.313.0',
+    date: '2026-12-29',
+    entries: [
+      'A fix can no longer be marked done while the scan still finds the problem. Press Complete on an action whose scan check is still failing and Checkpoint says so. You can still record that the work is done, with a note, but the action shows "Done, waiting for scan" and the risk rating does not drop and the risk does not move to Monitored until a scan passes.',
+      'The next full scan, at least a day after you recorded the fix, settles it. If the check passes, the action is confirmed with the scan date. If it still fails, the same action is reopened and the risk goes back to "In treatment", with the reason in the progress log and the audit log. A partial or failed scan, a lost permission or a licence change never reopens anything.',
+      'Completing an action that Checkpoint cannot test now needs a note, a link or a file. A blank completion is no longer possible, and the old pre-filled "Configuration export captured" wording is gone.',
+      'A risk whose scan check still fails is not moved to Monitored, however its actions were closed or cancelled. Closing such a risk by hand asks you to confirm first. Accepting the risk, or recording an alternative control on the check, works as before.',
+      'The Actions register lists older actions marked Done whose scan check fails now, so you can look at each one. Nothing about them is changed by this update.'
+    ]
+  },
+  {
     version: '1.312.7',
     date: '2026-12-29',
     entries: [

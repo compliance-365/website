@@ -87,6 +87,7 @@ describe('in the browser', { skip: skipReason || false }, () => {
     await page.clock.runFor(4000);
     await page.evaluate(() => { App.complete('ACT-006'); });
     await page.clock.runFor(500);
+    await page.fill('#modalBox textarea', 'Checked and done');
     await page.locator('#modalBox button', { hasText: /^Complete$/ }).click();
     await page.clock.runFor(1500);
     const dates = await page.evaluate(() => {

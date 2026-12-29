@@ -50,7 +50,7 @@ describe('approving scan findings (1.308.5 against 1.307.8)', { skip: skipReason
     await Promise.race([p.evaluate(() => window.__ap), new Promise((r) => setTimeout(r, 30000))]);
     await new Promise((r) => setTimeout(r, 3000));
     const today = Date.parse(todayBrisbane());
-    const norm = (f) => { const o = Object.assign({}, f); delete o.id; delete o.Created; delete o.Modified; if (o.DueDate) o.DueDate = 'due+' + Math.round((Date.parse(o.DueDate) - today) / 86400000); return o; };
+    const norm = (f) => { const o = Object.assign({}, f); delete o.id; delete o.Created; delete o.Modified; if (o.ScanProof === '') delete o.ScanProof; /* 1.313.0 column, empty until a fix is recorded */ if (o.DueDate) o.DueDate = 'due+' + Math.round((Date.parse(o.DueDate) - today) / 86400000); return o; };
     const actions = robot.items('Actions').map(norm), risks = robot.items('Risks').map((r) => { const o = norm(r); delete o.LastReviewed; return o; });
     assert.equal(actions.length, golden.actions.length);
     assert.equal(risks.length, golden.risks.length);

@@ -158,7 +158,7 @@
     }
     var done = r.actions.filter(function (id) {
       var a = actions.find(function (x) { return x.id === id; });
-      return a && a.status === 'Done';
+      return a && a.status === 'Done' && !scanProofWaiting(a);
     }).length;
     var all = r.actions.length > 0 && done === r.actions.length;
     return { L: Math.max(1, r.L - done), I: all ? Math.max(1, r.I - 1) : r.I, derived: true };
@@ -12667,6 +12667,10 @@
      Register fundamentals
      ------------------------------------------------------------ */
   var DONE_ACTION = function (a) { return a && (a.status === 'Done' || a.status === 'Cancelled'); };
+  /* A fix recorded as done while its scan check still failed is not finished
+     until a later scan passes (1.313.0), so it holds the risk and its rating.
+     DONE_ACTION above is copied exactly into the Azure monitor, so it stays as it was. */
+  var TREATED_ACTION = function (a) { return a && (a.status === 'Cancelled' || (a.status === 'Done' && !scanProofWaiting(a))); };
   /* A risk's treatment: how many of its actions are finished, the next
      open due date, and how many are overdue. */
   function riskTreatmentProgress(r, actions, today) {
@@ -13183,7 +13187,7 @@
   function riskNeedsReassessment(r, actions, updates) {
     if (!r || r.status === 'Closed' || r.type === 'Opportunity') return false;
     var mine = (actions || []).filter(function (a) { return a && ((r.actions || []).indexOf(a.id) !== -1 || a.risk === r.id); });
-    if (!mine.length || !mine.every(DONE_ACTION)) return false;
+    if (!mine.length || !mine.every(TREATED_ACTION)) return false;
     if (typeof r.resL !== 'number' || typeof r.resI !== 'number' || !r.resDate) return true;
     var ids = mine.map(function (a) { return a.id; });
     var lastClosed = (updates || []).filter(function (u) { return u && ids.indexOf(u.action) !== -1 && (u.status === 'Done' || u.status === 'Cancelled'); })
@@ -20505,6 +20509,81 @@
       (failing ? 'The correction has not yet worked.' : 'The correction is effective.');
     return { state: state, tests: tests, text: text };
   }
+
+  /* ============================================================
+     Fix proof (1.313.0, ISO 27001 6.1.3, 8.3, 10.2)
+     A fix is not finished while the scan that raised it still fails.
+     Recorded on the action as verify = { st, on, chk, scan }:
+       st 'waiting'   the person recorded the work done while a linked
+                      check still failed; it holds the risk's rating
+       st 'confirmed' a scan at least a day later passes (or it passed
+                      when the work was recorded)
+       st 'reopened'  a scan at least a day later still failed
+     Nothing here changes a record by itself: the app applies the plan
+     these functions return. Only a result of exactly 'fail' counts as
+     failing; manual, review and missing results never do. */
+  function parseScanProof(v) {
+    if (v && typeof v === 'object' && !Array.isArray(v)) return v;
+    if (!v || typeof v !== 'string') return null;
+    try { var o = JSON.parse(v); return o && typeof o === 'object' && !Array.isArray(o) ? o : null; } catch (e) { return null; }
+  }
+  function scanProofWaiting(a) { return !!a && a.status === 'Done' && !!a.verify && a.verify.st === 'waiting'; }
+  /* The scan checks an action answers to: its risk's findings that are
+     real checks. With several findings on one risk, only those whose
+     controls include the action's own control, so an unrelated failure
+     never holds it. ev: { toCheck(finding) -> checkId|'' , checkControls }. */
+  function actionScanChecks(a, r, ev) {
+    ev = ev || {};
+    if (!a || !r) return [];
+    var ids = [];
+    riskFindings(r).forEach(function (f) { var id = ev.toCheck ? ev.toCheck(f) : f; if (id && ids.indexOf(id) === -1) ids.push(id); });
+    if (ids.length <= 1) return ids;
+    return ids.filter(function (id) { return a.control && ((ev.checkControls || {})[id] || []).indexOf(a.control) !== -1; });
+  }
+  /* What the scan says about this action now:
+     failing | passing | untested (no check, or not measured). ev adds
+     results { checkId: 'pass'|'fail'|... } and labels. */
+  function completionGate(a, r, ev) {
+    ev = ev || {};
+    var res = ev.results || {};
+    var checks = actionScanChecks(a, r, ev).map(function (id) { return { id: id, label: (ev.labels || {})[id] || id, result: res[id] || null }; });
+    if (checks.some(function (c) { return c.result === 'fail'; })) return { kind: 'failing', checks: checks.filter(function (c) { return c.result === 'fail'; }), all: checks };
+    if (checks.length && checks.every(function (c) { return c.result === 'pass'; })) return { kind: 'passing', checks: checks, all: checks };
+    return { kind: 'untested', checks: checks, all: checks };
+  }
+  /* What a new scan means for fixes already recorded. A scan counts only
+     when it is dated at least a day after the fix was recorded (or last
+     confirmed), because a change can take that long to show. Returns
+     [{ action, to: 'confirmed'|'reopened', checks }]. */
+  function scanProofReview(actions, ev, scanDate) {
+    var out = [];
+    if (!scanDate) return out;
+    var res = (ev && ev.results) || {}, labels = (ev && ev.labels) || {};
+    (actions || []).forEach(function (a) {
+      var v = a && a.status === 'Done' && a.verify;
+      if (!v || (v.st !== 'waiting' && v.st !== 'confirmed') || !v.chk || !v.chk.length) return;
+      var since = v.st === 'waiting' ? v.on : (v.scan || v.on);
+      if (!since || scanDate < addDaysIso(since, 1)) return;
+      var rows = v.chk.map(function (id) { return { id: id, label: labels[id] || id, result: res[id] || null }; });
+      if (rows.some(function (c) { return c.result === 'fail'; })) out.push({ action: a, to: 'reopened', checks: rows.filter(function (c) { return c.result === 'fail'; }) });
+      else if (v.st === 'waiting' && rows.every(function (c) { return c.result === 'pass'; })) out.push({ action: a, to: 'confirmed', checks: rows });
+    });
+    return out;
+  }
+  /* Actions marked Done before this existed, whose check fails now.
+     Listed for a person to look at; never changed. */
+  function doneButFailing(actions, risks, ev) {
+    var out = [];
+    (actions || []).forEach(function (a) {
+      if (!a || a.status !== 'Done' || a.verify) return;
+      var r = (risks || []).filter(function (x) { return x.id === a.risk; })[0];
+      if (!r) return;
+      var g = completionGate(a, r, ev);
+      if (g.kind === 'failing') out.push({ action: a, risk: r, checks: g.checks });
+    });
+    return out;
+  }
+
   /* Carry forward what has not changed. In a surveillance year most
      lines are as they were: a line conformed at the latest completed
      audit that covered it, its evidence link is the one the auditor
@@ -22459,7 +22538,7 @@
     clauseRequirementFixes: clauseRequirementFixes, clauseAutopilot: clauseAutopilot, CLAUSE_RECORD_FIXES: CLAUSE_RECORD_FIXES,
     SUGGESTED_OBJECTIVES: SUGGESTED_OBJECTIVES, objectiveLibrary: objectiveLibrary, objectiveCia: objectiveCia, objectiveCiaCoverage: objectiveCiaCoverage, E8_SCAN_LIMITS: E8_SCAN_LIMITS, e8Automation: e8Automation, isOsSoftware: isOsSoftware, eosSoftwareResult: eosSoftwareResult, patchKindResult: patchKindResult, appControlResult: appControlResult, secureConfigResult: secureConfigResult, e8LevelSuggestions: e8LevelSuggestions, flatSuggestions: flatSuggestions, AI_IMPACT_SCOPES: AI_IMPACT_SCOPES, AI_IMPACT_AREAS: AI_IMPACT_AREAS, aiImpactAreaCia: aiImpactAreaCia, AI_IMPACT_TRIGGERS: AI_IMPACT_TRIGGERS, AI_IMPACT_DECISIONS: AI_IMPACT_DECISIONS, aiImpactScore: aiImpactScore, aiImpactBand: aiImpactBand, aiImpactSummary: aiImpactSummary, AI_ACT_APPLIES: AI_ACT_APPLIES, AI_ACT_LITERACY: AI_ACT_LITERACY, aiActTimeline: aiActTimeline, AU_AI_PRACTICES: AU_AI_PRACTICES, auAiPracticeCoverage: auAiPracticeCoverage, ROPA_ROLES: ROPA_ROLES, ROPA_BASES: ROPA_BASES, PRIVACY_REQUEST_TYPES: PRIVACY_REQUEST_TYPES, PRIVACY_REQUEST_STATUSES: PRIVACY_REQUEST_STATUSES, PRIVACY_REQUEST_DAYS: PRIVACY_REQUEST_DAYS, PIA_AREAS: PIA_AREAS, piaReasons: piaReasons, piaSummary: piaSummary, ropaReview: ropaReview, privacyRequestSummary: privacyRequestSummary, privacyRegisterSummary: privacyRegisterSummary, SOC2_CUEC_STARTERS: SOC2_CUEC_STARTERS, SOC2_SUBSERVICE: SOC2_SUBSERVICE, soc2PeriodCoverage: soc2PeriodCoverage, soc2SubserviceReview: soc2SubserviceReview, soc2PackStatus: soc2PackStatus, suggestedObjectives: suggestedObjectives, objectivesStatement: objectivesStatement, measureObjective: measureObjective, certApplicationAnswers: certApplicationAnswers, scopeAdvice: scopeAdvice, certificationBookingReadiness: certificationBookingReadiness, bookingBlockedMessage: bookingBlockedMessage, auditorAccessState: auditorAccessState, ownerWorkItems: ownerWorkItems, matchOwnerToUser: matchOwnerToUser, evidenceRequestsByOwner: evidenceRequestsByOwner, evidenceRequestHtml: evidenceRequestHtml, ownerDigestHtml: ownerDigestHtml, notifyPref: notifyPref, ANNEX_STEPS: ANNEX_STEPS, annexAPlan: annexAPlan, annexAPlanGroups: annexAPlanGroups, auditReadiness: auditReadiness, privacyActApplicability: privacyActApplicability, replanFromToday: replanFromToday, AUDIT_ENDS: AUDIT_ENDS, auditNextSep30: auditNextSep30, CONTEXT_OPPORTUNITIES: CONTEXT_OPPORTUNITIES,
     contextOpportunitySuggestions: contextOpportunitySuggestions, preCertificationAudits: preCertificationAudits,
-    parseAuditScope: parseAuditScope, auditWorkpack: auditWorkpack, auditAutoTest: auditAutoTest, shortFinding: shortFinding, auditRadar: auditRadar, radarTrack: radarTrack, findingRetest: findingRetest, auditCarryForward: auditCarryForward, auditEvidenceAsks: auditEvidenceAsks, auditInterviewPlan: auditInterviewPlan, auditDeliverySummary: auditDeliverySummary, accountFindings: accountFindings, ACCOUNT_FINDING_LABEL: ACCOUNT_FINDING_LABEL, ACCOUNT_STALE_DAYS: ACCOUNT_STALE_DAYS, accountExceptionLive: accountExceptionLive, accountEmail: accountEmail, accessReviewBuild: accessReviewBuild, accessReviewProgress: accessReviewProgress, accessReviewDecide: accessReviewDecide, accessItemKey: accessItemKey, accessReviewActions: accessReviewActions, accessReviewEmail: accessReviewEmail, compactAccessReviews: compactAccessReviews, RESTORE_DEFAULT_SETS: RESTORE_DEFAULT_SETS, parseRestoreSets: parseRestoreSets, restoreSetsText: restoreSetsText, restoreTestAssess: restoreTestAssess, restoreCoverage: restoreCoverage, fmtHours: fmtHours, auditInterviewIcs: auditInterviewIcs, busyFromSchedules: busyFromSchedules, auditClosingSummary: auditClosingSummary, radarMatches: radarMatches, AUDIT_RESULTS: AUDIT_RESULTS, parseAuditResults: parseAuditResults,
+    parseAuditScope: parseAuditScope, auditWorkpack: auditWorkpack, auditAutoTest: auditAutoTest, shortFinding: shortFinding, auditRadar: auditRadar, radarTrack: radarTrack, findingRetest: findingRetest, parseScanProof: parseScanProof, scanProofWaiting: scanProofWaiting, actionScanChecks: actionScanChecks, completionGate: completionGate, scanProofReview: scanProofReview, doneButFailing: doneButFailing, auditCarryForward: auditCarryForward, auditEvidenceAsks: auditEvidenceAsks, auditInterviewPlan: auditInterviewPlan, auditDeliverySummary: auditDeliverySummary, accountFindings: accountFindings, ACCOUNT_FINDING_LABEL: ACCOUNT_FINDING_LABEL, ACCOUNT_STALE_DAYS: ACCOUNT_STALE_DAYS, accountExceptionLive: accountExceptionLive, accountEmail: accountEmail, accessReviewBuild: accessReviewBuild, accessReviewProgress: accessReviewProgress, accessReviewDecide: accessReviewDecide, accessItemKey: accessItemKey, accessReviewActions: accessReviewActions, accessReviewEmail: accessReviewEmail, compactAccessReviews: compactAccessReviews, RESTORE_DEFAULT_SETS: RESTORE_DEFAULT_SETS, parseRestoreSets: parseRestoreSets, restoreSetsText: restoreSetsText, restoreTestAssess: restoreTestAssess, restoreCoverage: restoreCoverage, fmtHours: fmtHours, auditInterviewIcs: auditInterviewIcs, busyFromSchedules: busyFromSchedules, auditClosingSummary: auditClosingSummary, radarMatches: radarMatches, AUDIT_RESULTS: AUDIT_RESULTS, parseAuditResults: parseAuditResults,
     auditWorkpackLines: auditWorkpackLines, auditResultsSummary: auditResultsSummary, CLAUSE_AUDIT_PROMPTS: CLAUSE_AUDIT_PROMPTS,
     clauseOperatingEvidence: clauseOperatingEvidence, clauseAutomationUpdates: clauseAutomationUpdates,
     createWriteGuard: createWriteGuard, certificationPathSteps: certificationPathSteps, documentRegisterState: documentRegisterState, documentRegisterNote: documentRegisterNote,

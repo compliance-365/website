@@ -125,6 +125,7 @@ describe('Actions register', { skip: skipReason || false }, () => {
     // R-005's only action is ACT-006: completing it must move the risk on.
     const before = await risk(page, 'R-005');
     await row(page, 'ACT-006').locator('button[data-action="App.complete"]').click();
+    await page.fill('#modalBox textarea', 'Checked and done');
     await modalOk(page, 'Complete');
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('checkpoint-demo-v8')).actions.find((a) => a.id === 'ACT-006').status === 'Done');
     const after = await risk(page, 'R-005');
@@ -241,6 +242,7 @@ describe('Actions register', { skip: skipReason || false }, () => {
       const newest = s.actions[s.actions.length - 1];
       await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('#actRows tr[data-id]'); await allFilter(page);
       await row(page, newest.id).locator('button[data-action="App.complete"]').click();
+      await page.fill('#modalBox textarea', 'Checked and done');
       await modalOk(page, 'Complete');
       await page.waitForFunction((id) => JSON.parse(localStorage.getItem('checkpoint-demo-v8')).actions.find((a) => a.id === id).status === 'Done', newest.id);
     }
@@ -269,6 +271,7 @@ describe('Actions register, realistic names', { skip: skipReason || false }, () 
   test('a completed action has a Reopen button, not a status box', async () => {
     const page = await open(1280);
     await row(page, 'ACT-006').locator('button[data-action="App.complete"]').click();
+    await page.fill('#modalBox textarea', 'Checked and done');
     await modalOk(page, 'Complete');
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('checkpoint-demo-v8')).actions.find((a) => a.id === 'ACT-006').status === 'Done');
     // Finishing a risk's last action offers to close the risk; leave it.

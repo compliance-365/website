@@ -120,6 +120,7 @@ describe('in the demo', { skip: skipReason || false }, () => {
     // Complete R-004's only treatment action.
     await page.evaluate(() => App.go('actions'));
     await page.evaluate(() => { App.complete('ACT-005'); });
+    await page.fill('#modalBox textarea', 'Checked and done');
     await page.locator('#modalBox button', { hasText: /^Complete$/ }).click();
     // The target is proposed.
     await page.waitForFunction(() => /Its target after treatment is 4 Low/.test(document.getElementById('modalBox').textContent));
@@ -141,6 +142,7 @@ describe('in the demo', { skip: skipReason || false }, () => {
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.goto(baseUrl + '/checkpoint/index.html?demo=1&view=actions', { waitUntil: 'networkidle' });
     await page.evaluate(() => { App.complete('ACT-005'); });
+    await page.fill('#modalBox textarea', 'Checked and done');
     await page.locator('#modalBox button', { hasText: /^Complete$/ }).click();
     await page.waitForFunction(() => /Its target after treatment/.test(document.getElementById('modalBox').textContent));
     await page.locator('#modalBox button', { hasText: 'Later' }).click();

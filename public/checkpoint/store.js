@@ -2747,7 +2747,11 @@ window.SpStore = (function () {
          manager. Deliberately separate from Owner rather than replacing
          it: an owner is often a team or an external party with no mailbox
          in this tenant, and a free-text owner has to keep working. */
-      { name: 'OwnerEmail', text: {} }
+      { name: 'OwnerEmail', text: {} },
+      /* 1.313.0: set only when a fix was recorded as done while its scan
+         check still failed (JSON: st, on, chk, scan). Empty on every
+         existing action, and older builds ignore it. */
+      { name: 'ScanProof', text: { allowMultipleLines: true } }
     ],
     /* Chronological, append-only progress log — one row per dated update
        against an action, each with its own note, its own optional
@@ -3561,7 +3565,7 @@ window.SpStore = (function () {
        this bug class completely for whichever tenant is still missing
        one from years of incremental additions. */
     Risks: ['RefId', 'Category', 'Source', 'Likelihood', 'Impact', 'Controls', 'Owner', 'Status', 'Treatment', 'ActionRefs', 'TplId', 'AcceptedBy', 'AcceptedDate', 'AcceptanceNote', 'AcceptedScore', 'AiAssisted', 'AiReviewer', 'ResolutionDismissed', 'FinancialOverride', 'Cia', 'LastReviewed', 'LastReviewedBy', 'ResidualL', 'ResidualI', 'ResidualBy', 'ResidualDate', 'TargetL', 'TargetI', 'AssetRefs', 'Threat', 'Vulnerability', 'Consequence', 'RiskType', 'Findings'],
-    Actions: ['RefId', 'RiskRef', 'Control', 'Priority', 'Owner', 'DueDate', 'Status', 'Evidence', 'Source', 'EvidenceUrl', 'FindingType', 'Correction', 'RootCause', 'EffectivenessReview', 'EffectivenessDate', 'EffectivenessBy', 'AiAssisted', 'AiReviewer', 'OwnerEmail'],
+    Actions: ['RefId', 'RiskRef', 'Control', 'Priority', 'Owner', 'DueDate', 'Status', 'Evidence', 'Source', 'EvidenceUrl', 'FindingType', 'Correction', 'RootCause', 'EffectivenessReview', 'EffectivenessDate', 'EffectivenessBy', 'AiAssisted', 'AiReviewer', 'OwnerEmail', 'ScanProof'],
     /* Same incomplete-subset mistake as Risks/Actions above, caught the
        same way: this used to list only LastVerified/EvidenceUrl/
        VerifiedBy (added reactively after a live "Field 'LastVerified'
@@ -4327,7 +4331,11 @@ window.SpStore = (function () {
         }),
         actions: actItems.map(function (i) {
           var f = i.fields;
-          return { _sp: i.id, id: f.RefId, title: f.Title, risk: f.RiskRef || '', control: f.Control || '', pr: f.Priority || 'Medium', owner: f.Owner || '', due: f.DueDate || '', status: f.Status === 'Closed' ? 'Cancelled' : (f.Status || 'Open'), evidence: f.Evidence || '', src: f.Source || '', evidenceUrl: f.EvidenceUrl || '', type: f.FindingType || 'Action', correction: f.Correction || '', rootCause: f.RootCause || '', effectivenessReview: f.EffectivenessReview || '', effectivenessDate: f.EffectivenessDate || '', effectivenessBy: f.EffectivenessBy || '', aiAssisted: !!f.AiAssisted, aiReviewer: f.AiReviewer || '', ownerEmail: f.OwnerEmail || '' };
+          var act = { _sp: i.id, id: f.RefId, title: f.Title, risk: f.RiskRef || '', control: f.Control || '', pr: f.Priority || 'Medium', owner: f.Owner || '', due: f.DueDate || '', status: f.Status === 'Closed' ? 'Cancelled' : (f.Status || 'Open'), evidence: f.Evidence || '', src: f.Source || '', evidenceUrl: f.EvidenceUrl || '', type: f.FindingType || 'Action', correction: f.Correction || '', rootCause: f.RootCause || '', effectivenessReview: f.EffectivenessReview || '', effectivenessDate: f.EffectivenessDate || '', effectivenessBy: f.EffectivenessBy || '', aiAssisted: !!f.AiAssisted, aiReviewer: f.AiReviewer || '', ownerEmail: f.OwnerEmail || '' };
+          /* Only when set, so an action nobody has verified reads exactly as before. */
+          var proof = f.ScanProof ? window.CheckpointLib.parseScanProof(f.ScanProof) : null;
+          if (proof) act.verify = proof;
+          return act;
         }),
         /* Sorted oldest-first here, same as every other dated register
            this store loads (Calendar, Reviews) — callers building a
@@ -4689,7 +4697,8 @@ window.SpStore = (function () {
         Owner: a.owner, DueDate: a.due, Status: a.status, Evidence: a.evidence || '', Source: a.src,
         FindingType: a.type || 'Action',
         Correction: a.correction || '', RootCause: a.rootCause || '', EffectivenessReview: a.effectivenessReview || '', EffectivenessDate: a.effectivenessDate || '', EffectivenessBy: a.effectivenessBy || '',
-        AiAssisted: !!a.aiAssisted, AiReviewer: a.aiReviewer || '', OwnerEmail: a.ownerEmail || ''
+        AiAssisted: !!a.aiAssisted, AiReviewer: a.aiReviewer || '', OwnerEmail: a.ownerEmail || '',
+        ScanProof: a.verify ? JSON.stringify(a.verify) : ''
       });
       S.actions.push(a);
     },
@@ -4705,7 +4714,8 @@ window.SpStore = (function () {
         Status: a.status, Evidence: a.evidence || '', Owner: a.owner, DueDate: a.due, Source: a.src || '',
         EvidenceUrl: a.evidenceUrl || '', FindingType: a.type || 'Action',
         Correction: a.correction || '', RootCause: a.rootCause || '', EffectivenessReview: a.effectivenessReview || '', EffectivenessDate: a.effectivenessDate || '', EffectivenessBy: a.effectivenessBy || '',
-        AiAssisted: !!a.aiAssisted, AiReviewer: a.aiReviewer || '', OwnerEmail: a.ownerEmail || ''
+        AiAssisted: !!a.aiAssisted, AiReviewer: a.aiReviewer || '', OwnerEmail: a.ownerEmail || '',
+        ScanProof: a.verify ? JSON.stringify(a.verify) : ''
       });
     },
     deleteAction: async function (a) {

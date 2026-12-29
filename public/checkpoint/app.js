@@ -12015,7 +12015,7 @@ function showModal(opts) {
     if (READONLY || !live) {
       return '<td>' + ownerCell(a.owner) + '</td>' +
         '<td style="color:' + (od ? 'var(--fail)' : 'inherit') + '">' + fmtDate(a.due) + (od ? ' ' + icon('flag') + ' ' + days + 'd' : '') + '</td>' +
-        '<td><span class="chip st-' + a.status.replace(/ /g, '') + '">' + esc(actionStatusLabel(a.status)) + '</span></td>';
+        '<td><span class="chip st-' + a.status.replace(/ /g, '') + '">' + esc(actionStateText(a)) + '</span></td>';
     }
     return '<td><input class="mini inline-edit" list="peopleList" value="' + esc(a.owner || '') + '" title="' + esc(a.owner || '') + '" aria-label="Owner of ' + esc(a.id) + '" data-change-action="App.setActionField" data-id="' + esc(a.id) + '|owner"></td>' +
       '<td><input class="mini inline-edit" type="date" value="' + esc(a.due || '') + '" aria-label="Due date of ' + esc(a.id) + '" data-change-action="App.setActionField" data-id="' + esc(a.id) + '|due"' + (od ? ' style="color:var(--fail);border-color:var(--fail)"' : '') + '>' + (od ? '<div class="src" style="color:var(--fail)">' + days + 'd overdue</div>' : '') + '</td>' +
@@ -12054,6 +12054,7 @@ function showModal(opts) {
     actList = sortActionsForGroup(actList);
     var tickets = window.CheckpointLib.latestTicketLinks(S.ticketLinks || []);
     renderTicketSync();
+    renderProofReview();
     var rowStrs = actList.map(function (a) {
       var od = overdue(a);
       var days = overdueDays(a);
@@ -12067,7 +12068,7 @@ function showModal(opts) {
         '<button class="lnk" data-action="App.openAction" data-id="' + a.id + '">' + a.id + '</button>' +
         (updCount ? '<div class="src">' + updCount + ' update' + (updCount > 1 ? 's' : '') + '</div>' : '') +
         (tickets[a.id] ? '<div class="tk-row">' + ticketChipHtml(tickets[a.id]) + '</div>' : '') +
-        '</td><td class="act-title" style="color:var(--paper)">' + esc(a.title) + '</td>' +
+        '</td><td class="act-title" style="color:var(--paper)">' + esc(a.title) + (a.status !== 'Done' && a.verify && a.verify.st === 'reopened' ? '<div class="src" style="color:var(--fail)">Reopened: the scan still fails</div>' : '') + '</td>' +
         /* 1.307.1: priority sits under the type, and the evidence link and Complete share one cell, so the table fits a 1280px screen. */
         '<td><span class="chip ' + typeCls(type) + '">' + esc(type) + '</span>' + capaBadge(a) + '<div class="act-pr"><span class="chip sev-' + (a.pr === 'Critical' ? 'Critical' : a.pr) + '">' + a.pr + '</span></div></td>' +
         '<td class="id-t">' + (a.risk ? esc(a.risk) : '—') + '<div class="src">' + esc(a.control || '') + '</div></td>' +
@@ -12082,7 +12083,7 @@ function showModal(opts) {
            only the single most-reached-for action stays inline; the rest
            are one click into the drawer, not gone. */
         '<div style="white-space:nowrap;margin-top:6px">' +
-        (a.status !== 'Done' && a.status !== 'Cancelled' ? '<button class="btn sm" data-action="App.complete" data-id="' + a.id + '">Complete</button>' : '<span class="src">' + esc(actionStatusLabel(a.status)) + ' ' + icon('check') + '</span> <button class="btn ghost sm" data-action="App.reopenAction" data-id="' + a.id + '">Reopen</button>') +
+        (a.status !== 'Done' && a.status !== 'Cancelled' ? '<button class="btn sm" data-action="App.complete" data-id="' + a.id + '">Complete</button>' : '<span class="src">' + esc(actionStateText(a)) + ' ' + icon('check') + '</span> <button class="btn ghost sm" data-action="App.reopenAction" data-id="' + a.id + '">Reopen</button>') +
         '</div></td></tr>';
     });
     var rows = actionGroupRows(actList, rowStrs);
@@ -12126,6 +12127,12 @@ function showModal(opts) {
      Closed, matching the compliance calendar. */
   var ACTION_STATUS_LABELS = { Done: 'Completed', Cancelled: 'Closed' };
   function actionStatusLabel(s) { return ACTION_STATUS_LABELS[s] || s; }
+  /* What a row says about an action's state, including the scan proof (1.313.0). */
+  function actionStateText(a) {
+    if (window.CheckpointLib.scanProofWaiting(a)) return 'Done, waiting for scan';
+    if (a.status === 'Done' && a.verify && a.verify.st === 'confirmed' && a.verify.scan && a.verify.on !== a.verify.scan) return 'Done, confirmed by scan ' + fmtDate(a.verify.scan);
+    return actionStatusLabel(a.status);
+  }
   var ACTION_STATUS_SELECT = ACTION_STATUS_OPTS.map(function (v) { return { value: v, label: actionStatusLabel(v) }; });
   var OBJECTIVE_STATUS_OPTS = ['Not started', 'On track', 'At risk', 'Achieved', 'Missed'];
 
@@ -12165,7 +12172,13 @@ function showModal(opts) {
     if (!r || r.status === 'Closed') return;
     var linked = (r.actions || []).map(function (id) { return S.actions.find(function (a) { return a.id === id; }); }).filter(Boolean);
     if (!linked.length) return;
-    var resolved = linked.every(function (a) { return a.status === 'Done' || a.status === 'Cancelled'; });
+    var resolved = linked.every(function (a) { return (a.status === 'Done' && !window.CheckpointLib.scanProofWaiting(a)) || a.status === 'Cancelled'; });
+    /* A risk is not Monitored while a scan check it answers to still fails,
+       unless the risk was accepted (1.313.0). */
+    if (resolved && r.treat !== 'Accept' && !r.acceptedBy) {
+      var ev = proofEvidence();
+      if (window.CheckpointLib.riskFindings(r).some(function (f) { return ev.results[ev.toCheck(f)] === 'fail'; })) resolved = false;
+    }
     var prev = r.status;
     r.status = resolved ? 'Monitored' : 'In treatment';
     if (!quiet && prev !== r.status) noteAfterSave(r, 'Risk status changed', prev, r.status + ' (follows its treatment actions)');
@@ -12301,6 +12314,9 @@ function showModal(opts) {
     var newStatus = opts && opts.status;
     var who = (Graph.getAccount() && Graph.getAccount().name) || (Store.kind === 'demo' ? 'Demo user' : 'Practitioner');
     var today = window.CheckpointLib.todayStr();
+    /* Set to Done while a linked scan check still fails: say so in the log. */
+    var gate = newStatus === 'Done' && a.status !== 'Done' && !(opts && opts.verify) ? completionGateFor(a) : null;
+    if (gate && gate.kind === 'failing') note = (note ? note + ' ' : '') + proofNote(gate);
     try { await Store.syncIds(['ActionUpdates']); } catch (e) { /* the save itself still checks */ }
     var upd = {
       id: 'UPD-' + String(nextActionUpdateSeq()).padStart(4, '0'),
@@ -12313,6 +12329,9 @@ function showModal(opts) {
 
     var prevStatus = a.status;
     if (newStatus && newStatus !== a.status) a.status = newStatus;
+    if (opts && opts.verify) a.verify = opts.verify;
+    else if (gate) holdIfFailing(a, prevStatus);
+    else if (newStatus && newStatus !== 'Done' && prevStatus === 'Done' && a.verify && a.verify.st !== 'reopened') delete a.verify;
     if (evidenceUrl) a.evidenceUrl = evidenceUrl;
     try { await Store.updateAction(a); } catch (e) { warn(e); }
     audit('Action progress recorded', 'Action', a.id, prevStatus, (newStatus && newStatus !== prevStatus ? newStatus + ': ' : '') + (note || '(status change only)'));
@@ -15962,6 +15981,97 @@ function showModal(opts) {
     var labels = {};
     (window.CHECK_DEFS || []).forEach(function (d) { labels[d.id] = d.label; });
     return { lastResults: S.lastResults || {}, lastNotes: S.lastNotes || {}, checkControls: window.CHECK_CONTROLS || {}, checkLabels: labels, scanDate: lastScan ? lastScan.date : '' };
+  }
+  /* ===== Fix proof (1.313.0) =====
+     A fix is not finished while the scan check that raised it still
+     fails. The action keeps verify = { st, on, chk, scan }, see
+     CheckpointLib.completionGate() and scanProofReview(). */
+  function proofEvidence() {
+    return {
+      results: allCheckResultsById(), labels: allCheckLabelsById(), checkControls: window.CHECK_CONTROLS || {},
+      toCheck: function (f) { var d = (window.CHECK_DEFS || []).find(function (c) { return c.id === f || c.tpl === f; }); return d ? d.id : ''; }
+    };
+  }
+  function completionGateFor(a) { return window.CheckpointLib.completionGate(a, risk(a.risk), proofEvidence()); }
+  function lastScanDate() { var sc = (S.scans || [])[(S.scans || []).length - 1]; return sc ? String(sc.date || '').slice(0, 10) : ''; }
+  function checkNamesText(checks) { return (checks || []).map(function (c) { return '\u201c' + c.label + '\u201d'; }).join(', '); }
+  /* Called wherever an action has just been set to Done. Marks it as
+     waiting for the next scan when a linked check still fails, or as
+     confirmed when it already passes. Nothing else is touched. */
+  function holdIfFailing(a, prevStatus) {
+    if (!a || a.status !== 'Done' || prevStatus === 'Done') return null;
+    var g = completionGateFor(a), today = window.CheckpointLib.todayStr();
+    var ids = g.all.map(function (c) { return c.id; });
+    if (g.kind === 'failing') a.verify = { st: 'waiting', on: today, chk: ids };
+    else if (g.kind === 'passing') a.verify = { st: 'confirmed', on: today, scan: lastScanDate(), chk: ids };
+    return g;
+  }
+  function proofNote(g) {
+    return '[Scan check ' + checkNamesText(g.checks) + ' still failed on the last scan' + (lastScanDate() ? ' (' + fmtDate(lastScanDate()) + ')' : '') + '. Recorded as done, waiting for the next scan to confirm.]';
+  }
+
+  function proofBlockHtml(a) {
+    var v = a.verify;
+    if (!v || !v.chk || !v.chk.length) return '';
+    var labels = allCheckLabelsById();
+    var names = v.chk.map(function (id) { return '\u201c' + esc(labels[id] || id) + '\u201d'; }).join(', ');
+    var text = v.st === 'waiting' ? 'Recorded as done on ' + fmtDate(v.on) + ' while ' + names + ' still failed. A scan at least a day later confirms it, or reopens it.'
+      : v.st === 'confirmed' ? 'The scan check ' + names + ' passes' + (v.scan ? ' (scan of ' + fmtDate(v.scan) + ')' : ' as at ' + fmtDate(v.on)) + '.'
+      : v.st === 'reopened' ? 'Reopened: ' + names + ' still failed on the scan of ' + fmtDate(v.scan) + '.' : '';
+    return text ? '<div class="d-kv"><span>Scan proof</span><b style="font-weight:400;text-align:left">' + text + '</b></div>' : '';
+  }
+  /* Older actions marked Done whose scan check fails now: listed for a
+     person to look at. Nothing here changes by itself. */
+  function renderProofReview() {
+    var el = document.getElementById('actProof');
+    if (!el) return;
+    var list = READONLY ? [] : window.CheckpointLib.doneButFailing(S.actions, S.risks, proofEvidence());
+    if (!list.length) { el.innerHTML = ''; return; }
+    el.innerHTML = '<div class="card tk-sync"><h3>Done, but the scan still fails (' + list.length + ')</h3>' +
+      '<p class="src">These were marked done before Checkpoint checked. Nothing has been changed. Reopen any that are not really fixed, or accept the risk or record an alternative control on the check if that is the decision.</p><ul class="tk-list">' +
+      list.map(function (x) {
+        return '<li><b>' + esc(x.action.id) + '</b> ' + esc(x.action.title) + ' \u2014 ' + esc(checkNamesText(x.checks)) + ' fails <button class="btn ghost sm" data-action="App.reopenAction" data-id="' + esc(x.action.id) + '">Reopen</button></li>';
+      }).join('') + '</ul></div>';
+  }
+  /* A new scan can confirm or reopen fixes recorded earlier (1.313.0). It only
+     counts when the scan ran in full: a failed or partial scan, a missing
+     permission or a licence change reads as not measured and changes nothing. */
+  var _proofBusy = false;
+  async function reviewFixesAgainstScan(scanDate) {
+    if (_proofBusy || READONLY || Store.kind === 'demo') return;
+    var L = window.CheckpointLib;
+    var plan = L.scanProofReview(S.actions, proofEvidence(), scanDate);
+    if (!plan.length) return;
+    _proofBusy = true;
+    var n = { confirmed: 0, reopened: 0 };
+    try {
+      for (var i = 0; i < plan.length; i++) {
+        var a = plan[i].action, r = risk(a.risk), names = checkNamesText(plan[i].checks);
+        var ok;
+        if (plan[i].to === 'confirmed') {
+          var v = Object.assign({}, a.verify, { st: 'confirmed', scan: scanDate });
+          ok = await recordActionUpdate(a, { note: 'Confirmed by the scan of ' + fmtDate(scanDate) + ': ' + names + ' passes.', status: 'Done', verify: v });
+          if (ok && r) { recomputeRiskStatus(r); await Store.updateRisk(r); }
+          if (ok) { n.confirmed++; audit('Fix confirmed by scan', 'Action', a.id, 'Done, waiting for scan', 'Done, confirmed by scan ' + scanDate); }
+        } else {
+          var v2 = Object.assign({}, a.verify, { st: 'reopened', scan: scanDate });
+          ok = await recordActionUpdate(a, { note: 'Reopened: the scan of ' + fmtDate(scanDate) + ' still fails ' + names + ', so the fix has not worked yet.', status: 'Open', verify: v2 });
+          if (ok && r) {
+            /* A risk closed on the strength of this fix goes back to treatment unless a person accepted it. */
+            if (r.status === 'Closed' && r.treat !== 'Accept' && !r.acceptedBy) { r.status = 'In treatment'; noteAfterSave(r, 'Risk status changed', 'Closed', 'In treatment (' + a.id + ' reopened: the scan still fails)'); }
+            else recomputeRiskStatus(r);
+            await Store.updateRisk(r);
+          }
+          if (ok) { n.reopened++; audit('Fix reopened by scan', 'Action', a.id, 'Done', 'Open: the scan of ' + scanDate + ' still fails ' + names); }
+        }
+      }
+    } catch (e) { warn(e); }
+    _proofBusy = false;
+    if (n.confirmed || n.reopened) {
+      log('Scan re-check of recorded fixes: ' + n.confirmed + ' confirmed, ' + n.reopened + ' reopened.');
+      toast((n.reopened ? '<b>' + n.reopened + ' fix' + (n.reopened === 1 ? '' : 'es') + ' reopened</b>: the scan still fails. ' : '') + (n.confirmed ? n.confirmed + ' confirmed by the scan.' : ''), n.reopened ? 'error' : undefined);
+      renderAll();
+    }
   }
   /* A finding is re-tested when it has a control Checkpoint can test:
      nonconformities, and anything an audit raised. */
@@ -23684,11 +23794,13 @@ function showModal(opts) {
          early so a failed Graph scan still returns with the previous
          scan's proposals intact. */
       var aiProposedTpl = [];
+      /* True only when the Microsoft checks all ran: a partial scan never confirms or reopens a recorded fix (1.313.0). */
+      var scanComplete = false;
       if (Store.kind === 'sharepoint') {
         try {
           if (Graph.takeGraphFailures) Graph.takeGraphFailures();
           var out = await Graph.runPostureChecks(null, S.settings, { essential8: !!(S.entitlements && S.entitlements.essential8) });
-          reportGraphProblems();
+          scanComplete = !reportGraphProblems().length;
           S.lastResults = out.results;
           S.lastNotes = out.notes;
           S.lastFacts = out.facts || null;
@@ -24140,6 +24252,7 @@ function showModal(opts) {
       }
       log('Posture scan completed — score <b>' + target + '</b>. ' + (S.proposed.length ? S.proposed.length + ' finding(s) proposed for the risk register.' : 'No new findings.'));
       Store.saveScanState().catch(warn);
+      if (scanComplete) reviewFixesAgainstScan(todayIso).catch(warn);
       /* A new scan changes the posture and attack paths the Copilot
          briefing reports: rewrite it now rather than tomorrow. */
       refreshCopilotBriefing(false).catch(warn);
@@ -24918,21 +25031,30 @@ function showModal(opts) {
     complete: async function (id) {
       var a = S.actions.find(function (x) { return x.id === id; });
       if (!a) return;
+      /* 1.313.0: what does the scan say about this fix? */
+      var gate = completionGateFor(a);
+      var needsProof = gate.kind !== 'passing';
+      var failing = gate.kind === 'failing';
       var vals = await showModal({
-        title: 'Complete action',
-        message: 'This is recorded as the final entry in ' + a.id + '\'s progress log — an auditor reading it should see exactly what was done.',
+        title: failing ? 'The scan still finds this problem' : 'Complete action',
+        message: failing
+          ? checkNamesText(gate.checks) + ' failed on the last scan' + (lastScanDate() ? ' (' + fmtDate(lastScanDate()) + ')' : '') + '. A fix can take a day to show up. You can record the work as done. ' + a.id + ' then shows as Done, waiting for scan, and the risk rating stays put until a scan passes. Not going to fix it? Accept the risk or record an alternative control instead.'
+          : gate.kind === 'passing' ? 'The scan check for this passes. This is recorded as the final entry in ' + a.id + '\'s progress log.'
+          : 'Checkpoint cannot test this one itself, so it needs something to show it was done. This is recorded as the final entry in ' + a.id + '\'s progress log: an auditor reading it should see exactly what was done.',
         fields: [
-          { id: 'ev', label: 'Evidence note for the audit trail', type: 'textarea', value: '', placeholder: 'e.g. CA policy export saved to Evidence/A.8.5' },
+          { id: 'ev', label: needsProof ? 'What was done (required, or add a link or file)' : 'Evidence note for the audit trail', type: 'textarea', value: '', placeholder: 'e.g. CA policy export saved to Evidence/A.8.5' },
           { id: 'url', label: 'Evidence link (optional)', value: a.evidenceUrl || '', placeholder: 'https://…' },
           { id: 'file', label: 'Or upload the evidence file (up to 4 MB, saved to Documents › Evidence)', type: 'file' }
         ],
-        confirmText: 'Complete',
-        /* A nonconformity needs something to show it was put right. The
-           note used to arrive pre-filled with "Configuration export
-           captured", which was recorded even when nothing was. */
+        confirmText: failing ? 'Record work as done' : 'Complete',
+        cancelText: failing ? 'Not yet' : undefined,
+        /* Nothing can be completed blank unless the scan already passes.
+           A nonconformity needs something to show it was put right too. */
         validate: function (v) {
           if (v.url && !isSafeUrl(v.url)) return 'Evidence link must start with http:// or https://';
-          if (window.CheckpointLib.capaStatus(a).isNc && !String(v.ev || '').trim() && !v.url && !v.file) return 'Say what was done, or add the evidence link or file. A nonconformity needs something to show it was put right.';
+          var empty = !String(v.ev || '').trim() && !v.url && !v.file;
+          if (window.CheckpointLib.capaStatus(a).isNc && empty) return 'Say what was done, or add the evidence link or file. A nonconformity needs something to show it was put right.';
+          if (needsProof && empty) return failing ? 'Say what was done, or add a link or file.' : 'Say what was done, or add the evidence link or file. A fix needs something to show it was done.';
           return null;
         }
       });
@@ -24950,7 +25072,14 @@ function showModal(opts) {
         }
       }
       var upd = await recordActionUpdate(a, { note: vals.ev, evidenceUrl: vals.url, status: 'Done' });
-      if (upd) {
+      var waiting = !!upd && window.CheckpointLib.scanProofWaiting(a);
+      if (upd && waiting) {
+        try {
+          if (r) { recomputeRiskStatus(r); await Store.updateRisk(r); }
+          log('Action <b>' + id + '</b> recorded as done, waiting for the next scan to confirm.' + (r ? ' Risk ' + r.id + ' rating unchanged.' : ''));
+          toast('<b>' + esc(id) + '</b> recorded as done. It is confirmed when a scan at least a day from now passes.');
+        } catch (e) { warn(e); }
+      } else if (upd) {
         try {
           if (r) {
             var q = residual(r);
@@ -24968,7 +25097,7 @@ function showModal(opts) {
       renderAll();
       /* A finding closed while its control still fails its test has
          not been fixed: say so now, not at the next audit. */
-      if (upd && isRetestable(a)) {
+      if (upd && !waiting && isRetestable(a)) {
         var rt = retestFor(a);
         if (rt.state === 'failing') toast('<b>' + esc(a.id) + '</b> is completed, but ' + esc(a.control) + ' still fails its posture check. Re-run the scan once the change has applied, or the finding will show on the audit radar.', 'error');
         else if (rt.state === 'fixed' && window.CheckpointLib.capaStatus(a).isNc) toast('<b>' + esc(a.id) + '</b>: ' + esc(a.control) + ' now passes its posture check. Open it to record that as the effectiveness review.');
@@ -25042,7 +25171,8 @@ function showModal(opts) {
       document.getElementById('drawer').innerHTML =
         '<button class="x" data-action="App.closeDrawer">' + icon('close') + '</button>' +
         '<div class="id-t">' + a.id + ' · ' + esc(a.type || 'Action') + (r ? ' · Treats ' + r.id : '') + '</div><h2>' + esc(a.title) + '</h2>' +
-        '<div class="d-kv"><span>Status</span><b><span class="chip st-' + a.status.replace(/ /g, '') + '">' + esc(actionStatusLabel(a.status)) + '</span></b></div>' +
+        '<div class="d-kv"><span>Status</span><b><span class="chip st-' + a.status.replace(/ /g, '') + '">' + esc(actionStateText(a)) + '</span></b></div>' +
+        proofBlockHtml(a) +
         '<div class="d-kv"><span>Priority</span><b>' + esc(a.pr) + '</b></div>' +
         '<div class="d-kv"><span>Owner</span><b>' + esc(a.owner) + (a.ownerEmail ? ' <span style="color:var(--paper-faint);font-weight:400">&lt;' + esc(a.ownerEmail) + '&gt;</span>' : '') + '</b></div>' +
         '<div class="d-kv"><span>Due</span><b style="' + (overdue(a) ? 'color:var(--fail)' : '') + '">' + fmtDate(a.due) + (overdue(a) ? ' ' + icon('flag') + ' ' + overdueDays(a) + 'd overdue' : '') + '</b></div>' +
@@ -25971,6 +26101,16 @@ function showModal(opts) {
         }
       });
       if (!v) return;
+      /* Closing a risk whose scan check still fails needs a second look (1.313.0). */
+      var closedFailing = [];
+      if (v.status === 'Closed' && r.status !== 'Closed' && v.treat !== 'Accept' && !r.acceptedBy) {
+        var pev = proofEvidence();
+        closedFailing = window.CheckpointLib.riskFindings(r).map(function (f) { var id = pev.toCheck(f); return id && pev.results[id] === 'fail' ? { label: pev.labels[id] || id } : null; }).filter(Boolean);
+        if (closedFailing.length) {
+          var sure = await showModal({ title: 'The scan still finds this problem', message: checkNamesText(closedFailing) + ' fails on the last scan, so ' + r.id + ' is still exposed. Close it anyway? To keep it honest, accept the risk (with a name, reason and review date) or record an alternative control on the check instead. Closing is recorded in the audit log.', confirmText: 'Close anyway', cancelText: 'Keep it open' });
+          if (!sure) return;
+        }
+      }
       var before = r.L + '×' + r.I + ' ' + r.status + ' / ' + r.treat;
       busy(true);
       try {
@@ -25985,6 +26125,7 @@ function showModal(opts) {
         r.tgtL = hasTgt ? parseInt(v.tgtL, 10) : null; r.tgtI = hasTgt ? parseInt(v.tgtI, 10) : null;
         await Store.updateRisk(r);
         audit('Risk updated', 'Risk', r.id, before, r.L + '×' + r.I + ' ' + r.status + ' / ' + r.treat);
+        if (closedFailing.length) audit('Risk closed while the scan check still failed', 'Risk', r.id, checkNamesText(closedFailing), 'Closed by a person after a warning');
         var tgtAfter = window.CheckpointLib.riskTarget(r);
         if (JSON.stringify(tgtBefore) !== JSON.stringify(tgtAfter)) audit('Risk target set', 'Risk', r.id, tgtBefore ? tgtBefore.L + '×' + tgtBefore.I : 'none', tgtAfter ? tgtAfter.L + '×' + tgtAfter.I : 'none');
         toast('<b>' + r.id + '</b> updated');
@@ -26454,11 +26595,13 @@ function showModal(opts) {
       try {
         a.title = v.title; a.type = v.type; a.control = v.control;
         a.pr = v.pr; a.owner = v.owner || 'Unassigned'; a.ownerEmail = v.ownerEmail || ''; a.due = v.due || a.due; a.status = v.status;
+        if (v.status === 'Done') holdIfFailing(a, prevStatus);
+        else if (prevStatus === 'Done' && a.verify && a.verify.st !== 'reopened') delete a.verify;
         await setActionRiskLink(a, v.risk);   /* updates the old risk if the link moved */
         await Store.updateAction(a);
         var r = risk(a.risk);
         if (r) { recomputeRiskStatus(r); await Store.updateRisk(r); }
-        audit('Action updated', 'Action', a.id, prevStatus, a.status + ' · ' + (a.type || 'Action') + (a.risk ? ' · risk ' + a.risk : '') + (a.pr ? ' · ' + a.pr : ''));
+        audit('Action updated', 'Action', a.id, prevStatus, a.status + (window.CheckpointLib.scanProofWaiting(a) ? ' (waiting for the next scan)' : '') + ' · ' + (a.type || 'Action') + (a.risk ? ' · risk ' + a.risk : '') + (a.pr ? ' · ' + a.pr : ''));
         toast('<b>' + a.id + '</b> updated');
       } catch (e) { warn(e); }
       busy(false);
@@ -26468,6 +26611,9 @@ function showModal(opts) {
     /* Puts a completed or closed action back to Open. The same save, risk
        recompute and audit entry as changing its status in Edit (1.307.1);
        nothing about it is deleted, and its progress history stays. */
+    /* Runs after every full scan; see reviewFixesAgainstScan(). */
+    reviewFixesAgainstScan: function (scanDate) { return reviewFixesAgainstScan(scanDate || window.CheckpointLib.todayStr()); },
+
     reopenAction: async function (id) {
       var a = S.actions.find(function (x) { return x.id === id; });
       if (!a || (a.status !== 'Done' && a.status !== 'Cancelled')) return;
@@ -26475,6 +26621,7 @@ function showModal(opts) {
       busy(true);
       try {
         a.status = 'Open';
+        if (a.verify && a.verify.st !== 'reopened') delete a.verify;
         await Store.updateAction(a);
         var r = risk(a.risk);
         if (r) { recomputeRiskStatus(r); await Store.updateRisk(r); }
@@ -27797,7 +27944,9 @@ function showModal(opts) {
       var rows = selectedActions().filter(function (a) { return a.status !== v; });
       await applyBulkActionEdit(rows, function (a) {
         var prev = a.status; a.status = v;
-        return { field: 'Action status changed', from: prev, to: v };
+        if (v === 'Done') holdIfFailing(a, prev);
+        else if (prev === 'Done' && a.verify && a.verify.st !== 'reopened') delete a.verify;
+        return { field: 'Action status changed', from: prev, to: v + (window.CheckpointLib.scanProofWaiting(a) ? ' (waiting for the next scan)' : '') };
       }, rows.length + ' action' + (rows.length === 1 ? '' : 's') + ' set to ' + v);
     },
     bulkActPriority: async function (value) {
@@ -34185,7 +34334,7 @@ function showModal(opts) {
       var before = { owner: a.owner, due: a.due, status: a.status };
       var d = { choice: choice, title: a.title, by: by, on: heldOn };
       /* Stored values are Done (shown Completed) and Cancelled (shown Closed). */
-      if (choice === 'close') { a.status = 'Done'; d.reason = String(v.reason || '').trim().slice(0, 300); a.evidence = ((a.evidence ? a.evidence + '\n' : '') + 'Closed at leadership security meeting ' + id + ' on ' + heldOn + (d.reason ? ': ' + d.reason : '')).slice(0, 2000); }
+      if (choice === 'close') { a.status = 'Done'; holdIfFailing(a, before.status); d.reason = String(v.reason || '').trim().slice(0, 300); a.evidence = ((a.evidence ? a.evidence + '\n' : '') + 'Closed at leadership security meeting ' + id + ' on ' + heldOn + (d.reason ? ': ' + d.reason : '')).slice(0, 2000); }
       else if (choice === 'extend') { a.due = v.due; d.due = v.due; }
       else if (choice === 'reassign') { var u = directoryUser(v.owner.trim()); a.owner = u ? u.name : v.owner.trim(); a.ownerEmail = u ? (u.mail || u.upn || '') : ''; if (v.due) a.due = v.due; d.owner = a.owner; d.due = v.due || ''; }
       else { a.status = 'Cancelled'; d.reason = v.reason.trim().slice(0, 300); a.evidence = ((a.evidence ? a.evidence + '\n' : '') + 'Risk accepted by ' + by + ' at leadership security meeting ' + id + ' on ' + heldOn + ': ' + d.reason).slice(0, 2000); }

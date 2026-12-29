@@ -107,6 +107,7 @@ describe('in the demo', { skip: skipReason || false }, () => {
     await page.waitForFunction(() => document.querySelector('#actFilters .f-pill.on') && document.querySelector('#actFilters .f-pill.on').dataset.id === 'Overdue');
     // Completing an action counts it in this month's column.
     await page.evaluate(() => { App.complete('ACT-006'); });
+    await page.fill('#modalBox textarea', 'Checked and done');
     await page.locator('#modalBox button', { hasText: /^Complete$/ }).click();
     await page.waitForFunction(() => /^1/.test(document.querySelector('#actClosed .gl-big b').textContent));
     assert.deepEqual(errors, []);
