@@ -11,7 +11,7 @@
  * Optional props:
  *   <ScopingWidget bookingsUrl="https://..." />
  *
- * To tune pricing, edit the BASE_COST and PLATFORM_ANNUAL objects
+ * To tune the third-party platform comparison, edit PLATFORM_ANNUAL
  * in the <script is:inline> block at the bottom of this file.
  * Comments mark the tunable section clearly.
  */
@@ -20,26 +20,27 @@ interface Props {
   bookingsUrl?: string;
 }
 
-import { FRAMEWORKS, SIZES, checkpointLicence } from '../data/cost-estimator.js';
-import { CONSULTING_DAY_RATE } from '../data/pricing.js';
+import { checkpointLicence } from '../data/cost-estimator.js';
 
-// Consulting prices and Checkpoint licences come from the same data as the
-// cost estimator, so the home page and /cost-estimator/ can never disagree.
+// Checkpoint licences come from the same data as the pricing page and the
+// cost estimator (src/data/pricing.js), so they can never disagree. Consulting
+// is deliberately NOT priced here: it is a fixed price worked out after
+// scoping. Frameworks with no Checkpoint price (DISP/IRAP, IS18, RFFR,
+// multi-framework) show "quoted after scoping".
 // (Widget sizes: small, mid, large, enterprise = estimator s, m, l, xl.)
-// Frameworks the estimator does not cover (DISP, IS18, RFFR, multi-framework,
-// ISO 27701) keep their own figures in the script below.
 const SIZE_MAP = { small: 's', mid: 'm', large: 'l', enterprise: 'xl' };
-const WIDGET_FW = { iso27001: ['iso27001', 'cert'], soc2: ['soc2', 'readiness'], essential8: ['essential8', 'uplift'], iso42001: ['iso42001', 'cert'], nistcsf: ['nistcsf', 'full'] };
-const costData = { dayRate: CONSULTING_DAY_RATE, fw: {} };
-for (const [wid, [fid, scopeId]] of Object.entries(WIDGET_FW)) {
-  const scope = FRAMEWORKS[fid].scopes.find((x) => x.id === scopeId);
-  costData.fw[wid] = { cost: {}, licence: {} };
+const WIDGET_FW = { iso27001: 'iso27001', soc2: 'soc2', essential8: 'essential8', iso42001: 'iso42001', iso27701: 'iso27701', nistcsf: 'nistcsf' };
+const costData = { fw: {} };
+let costJson = "";
+for (const [wid, fid] of Object.entries(WIDGET_FW)) {
+  costData.fw[wid] = { licence: {} };
   for (const [wsz, esz] of Object.entries(SIZE_MAP)) {
-    costData.fw[wid].cost[wsz] = scope.bands[esz].map((n) => n / 1000);
     const l = checkpointLicence(fid, esz);
     costData.fw[wid].licence[wsz] = { amount: l.amount, from: l.from };
   }
 }
+
+costJson = JSON.stringify(costData);
 
 const {
   bookingsUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled',
@@ -168,41 +169,15 @@ const {
           <div id="c365-r-weeks" class="c365-metric__value">&mdash;</div>
         </div>
         <div class="c365-metric">
-          <div class="c365-metric__label">Compliance365 fee</div>
+          <div class="c365-metric__label">Checkpoint licence (ex GST)</div>
           <div id="c365-r-cost" class="c365-metric__value">&mdash;</div>
         </div>
       </div>
 
-      <div id="c365-buy" class="c365-buy" hidden>
-        <div class="c365-buy__heading">Three ways to get there (ex GST)</div>
-        <div class="c365-buy__row c365-buy__row--hl">
-          <div><strong>Fixed price with us</strong><span>Consulting and Checkpoint, all included</span></div>
-          <div id="c365-buy-fixed" class="c365-buy__amt"></div>
-        </div>
-        <div class="c365-buy__row">
-          <div><strong>Checkpoint on its own</strong><span>You run it yourself; licence per year</span></div>
-          <div id="c365-buy-cp" class="c365-buy__amt"></div>
-        </div>
-        <div class="c365-buy__row">
-          <div><strong>Checkpoint plus consulting days</strong><span>Licence per year, then expert help as you need it</span></div>
-          <div id="c365-buy-days" class="c365-buy__amt"></div>
-        </div>
-        <div class="c365-buy__note">Certification body or auditor fees are paid to them and are not included. <a href="/cost-estimator/">Work out your year-one and three-year cost</a>.</div>
-      </div>
-
-      <div class="c365-tco">
-        <div class="c365-tco__heading">3-year total cost of ownership</div>
-        <div class="c365-tco__grid">
-          <div>
-            <div class="c365-tco__sublabel">Typical: consultant + third-party platform</div>
-            <div id="c365-r-tco-them" class="c365-tco__value c365-tco__value--strike">&mdash;</div>
-          </div>
-          <div>
-            <div class="c365-tco__sublabel">Compliance365: no third-party platform</div>
-            <div id="c365-r-tco-us" class="c365-tco__value">&mdash;</div>
-          </div>
-        </div>
-        <div id="c365-r-tco-saving" class="c365-tco__saving"></div>
+      <div class="c365-buy">
+        <div class="c365-buy__heading">What about consulting?</div>
+        <p class="c365-buy__text">Our consulting is a fixed price, worked out after a short scoping call, so you know exactly what is included before you commit. Certification body or auditor fees are paid to them.</p>
+        <p id="c365-r-tco-saving" class="c365-buy__text"></p>
       </div>
 
       <div class="c365-milestone">
@@ -498,6 +473,8 @@ const {
   .c365-buy__row span { display: block; font-size: 13px; color: #5b5b5b; }
   .c365-buy__row--hl strong { color: #A63A12; }
   .c365-buy__amt { font-weight: 700; white-space: nowrap; text-align: right; }
+  .c365-buy__text { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: #3A3632; }
+  .c365-buy__text:empty { display: none; }
   .c365-buy__note { font-size: 12px; color: #5b5b5b; margin-top: 6px; }
   .c365-milestone {
     background: #FAF7F1;
@@ -543,7 +520,7 @@ const {
   }
 </style>
 
-<script is:inline type="application/json" id="c365-cost-data" set:html={JSON.stringify(costData)}></script>
+<script is:inline type="application/json" id="c365-cost-data" set:html={costJson}></script>
 <script is:inline>
 (function() {
   /* ============================================================
@@ -562,20 +539,8 @@ const {
     multi:      [12, 16]
   };
 
-  var BASE_COST = {
-    /* ISO 27001, SOC 2, Essential Eight, ISO 42001 and NIST CSF are filled in below from the cost estimator. */
-    iso27701:   { small: [28, 48], mid: [44, 75],  large: [65, 100], enterprise: [90, 135] },
-    disp:       { small: [35, 60], mid: [55, 90],  large: [80, 125], enterprise: [110, 160] },
-    is18:       { small: [30, 52], mid: [48, 80],  large: [70, 110], enterprise: [95, 140] },
-    rffr:       { small: [30, 52], mid: [48, 80],  large: [70, 110], enterprise: [95, 140] },
-    multi:      { small: [40, 70], mid: [60, 100], large: [90, 140], enterprise: [120, 180] }
-  };
-
-  /* Frameworks the cost estimator covers take their consulting range and
-     Checkpoint licence from it (one source of truth: src/data/cost-estimator.js),
-     so those rows are no longer typed in here. */
+  /* Checkpoint licences for the frameworks that have one (src/data/pricing.js). */
   var COST_DATA = JSON.parse(document.getElementById('c365-cost-data').textContent);
-  Object.keys(COST_DATA.fw).forEach(function(k) { BASE_COST[k] = COST_DATA.fw[k].cost; });
 
   /* Avoided third-party GRC platform licence cost per year (typical range) */
   var PLATFORM_ANNUAL = {
@@ -729,33 +694,19 @@ const {
     if (sz === 'enterprise') { weeks[0] += 4; weeks[1] += 6; }
     if (tm === 'urgent') { weeks[1] = Math.max(weeks[0], weeks[1] - 2); }
 
-    var cost = BASE_COST[fw][sz];
-    var costMid = Math.round((cost[0] + cost[1]) / 2);
-
     var platform = PLATFORM_ANNUAL[sz];
-    var platformMid = Math.round((platform[0] + platform[1]) / 2);
-    var threeYearPlatform = platformMid * 3;
-    var tcoThem = costMid + threeYearPlatform;
-    var tcoUs = costMid;
+    var money = function(n) { return '$' + Math.round(n).toLocaleString('en-AU'); };
+    var cd = COST_DATA.fw[fw];
 
     $('c365-result-title').textContent = FRAMEWORK_LABEL[fw] + ' \u2014 ' + SIZE_LABEL[sz];
     $('c365-r-weeks').textContent = weeks[0] + '\u2013' + weeks[1] + ' wks';
-    $('c365-r-cost').textContent = '$' + cost[0] + 'k\u2013$' + cost[1] + 'k';
-    $('c365-r-tco-them').textContent = '$' + tcoThem + 'k';
-    $('c365-r-tco-us').textContent = '$' + tcoUs + 'k';
-    $('c365-r-tco-saving').innerHTML = '<strong>~$' + threeYearPlatform + 'k saved</strong> over 3 years by avoiding third-party GRC platform licences (typically $' + platform[0] + '\u2013$' + platform[1] + 'k/year at this scale).';
-
-    var buy = $('c365-buy');
-    var cd = COST_DATA.fw[fw];
     if (cd) {
       var lic = cd.licence[sz];
-      var money = function(n) { return '$' + Math.round(n).toLocaleString('en-AU'); };
-      $('c365-buy-fixed').textContent = '$' + cost[0] + 'k\u2013$' + cost[1] + 'k';
-      $('c365-buy-cp').textContent = (lic.from ? 'from ' : '') + money(lic.amount) + ' a year';
-      $('c365-buy-days').textContent = (lic.from ? 'from ' : '') + money(lic.amount) + ' a year + ' + money(COST_DATA.dayRate) + ' a day';
-      buy.hidden = false;
+      $('c365-r-cost').textContent = (lic.from ? 'from ' : '') + money(lic.amount) + ' a year';
+      $('c365-r-tco-saving').innerHTML = 'A third-party GRC platform typically costs $' + platform[0] + '\u2013$' + platform[1] + 'k a year at this scale. Checkpoint runs inside your own Microsoft 365, so you don\u2019t need one.';
     } else {
-      buy.hidden = true;
+      $('c365-r-cost').textContent = 'Quoted after scoping';
+      $('c365-r-tco-saving').textContent = '';
     }
 
     var note = '';

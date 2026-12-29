@@ -1,29 +1,32 @@
-// The home page scoping tool must show the same consulting prices and Checkpoint
-// licences as /cost-estimator/ (one source: src/data/cost-estimator.js).
+// The home page scoping tool shows the Checkpoint licence only (from
+// src/data/pricing.js via the cost estimator). Consulting is a fixed price worked
+// out after scoping, so no consulting range or day rate may appear in it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FRAMEWORKS } from '../src/data/cost-estimator.js';
+import { checkpointLicence } from '../src/data/cost-estimator.js';
+import { MODULES } from '../src/data/pricing.js';
 
 const src = readFileSync(new URL('../src/components/ScopingWidget.astro', import.meta.url), 'utf8');
 
-test('scoping tool takes estimator frameworks from the estimator, with no typed-in copies', () => {
-  assert.match(src, /from '\.\.\/data\/cost-estimator\.js'/);
-  const block = src.slice(src.indexOf('var BASE_COST = {'), src.indexOf('var PLATFORM_ANNUAL'));
-  for (const k of ['iso27001', 'soc2', 'essential8', 'iso42001', 'nistcsf']) {
-    assert.doesNotMatch(block, new RegExp(`\\n\\s+${k}:\\s+\\{ small`), `${k} must not be typed in here`);
+test('scoping tool takes Checkpoint licences from the shared data', () => {
+  assert.match(src, /checkpointLicence/);
+  assert.match(src, /Checkpoint licence \(ex GST\)/);
+  for (const [fw, id] of [['iso27001', 'iso27001'], ['soc2', 'soc2'], ['iso42001', 'iso42001']]) {
+    const m = MODULES.find((x) => x.id === id);
+    assert.equal(checkpointLicence(fw, 's').amount, m.prices.micro);
   }
 });
 
-test('scoping tool size labels match the estimator', () => {
-  assert.match(src, />50&ndash;250</);
-  assert.match(src, />250&ndash;500</);
-  assert.ok(FRAMEWORKS.iso27001.scopes[0].bands.m && FRAMEWORKS.iso27001.scopes[0].bands.l);
+test('scoping tool shows no consulting prices', () => {
+  assert.doesNotMatch(src, /BASE_COST/);
+  assert.doesNotMatch(src, /Compliance365 fee/);
+  assert.doesNotMatch(src, /a day/);
+  assert.match(src, /fixed price, worked out after a short scoping call/);
+  assert.match(src, /Quoted after scoping/);
 });
 
-test('result shows the three ways to buy, with Checkpoint included in the fixed price', () => {
-  assert.match(src, /Fixed price with us/);
-  assert.match(src, /Consulting and Checkpoint, all included/);
-  assert.match(src, /Checkpoint on its own/);
-  assert.match(src, /Checkpoint plus consulting days/);
+test('size buttons match the estimator', () => {
+  assert.match(src, />50&ndash;250</);
+  assert.match(src, />250&ndash;500</);
 });
