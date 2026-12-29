@@ -142,7 +142,7 @@ describe('mandatoryDocumentation() — the Stage 1 checklist', () => {
   test('an item with a procedure AND a record is only as good as the weaker', () => {
     const m = mandatoryDocumentation({ today: TODAY, docs: [{ tplId: 'internal-audit-procedure', status: 'Approved' }], audits: [] }).find(x => x.ref === '9.2');
     assert.equal(m.status, 'missing', 'an approved audit procedure with no audit ever run is not done');
-    const done = mandatoryDocumentation({ today: TODAY, docs: [{ tplId: 'internal-audit-procedure', status: 'Approved' }], audits: [{ status: 'Completed', completed: '2026-06-01' }] }).find(x => x.ref === '9.2');
+    const done = mandatoryDocumentation({ today: TODAY, docs: [{ tplId: 'internal-audit-procedure', status: 'Approved' }], audits: [{ status: 'Completed', summary: 'Audit recorded.', completed: '2026-06-01' }] }).find(x => x.ref === '9.2');
     assert.equal(done.status, 'done');
   });
   test('SoA is partial with unjustified exclusions', () => {

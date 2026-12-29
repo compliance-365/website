@@ -104,7 +104,8 @@ describe('fixed limits removed as text only', () => {
     assert.match(j('management-review-procedure'), /new date and the reason are recorded/);
   });
   test('version and changelog', () => {
-    assert.equal(read('VERSION').trim(), '1.312.4');
+    /* later releases move VERSION on, so check it matches the newest changelog entry and that 1.312.4 is still in the log */
+    assert.ok(read('changelog.js').includes("version: '" + read('VERSION').trim() + "'"));
     assert.match(read('changelog.js'), /version: '1\.312\.4'/);
   });
 });

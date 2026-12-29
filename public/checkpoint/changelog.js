@@ -12,6 +12,17 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.312.5',
+    date: '2026-12-29',
+    entries: [
+      'Supplier risk table: the Questionnaire column no longer offers "Send questionnaire" to a big provider such as Microsoft, AWS or GitHub. Each supplier now shows its kind under its name (with "Suggested:" until you confirm it) and an action that matches. A large provider shows "Assess", which opens its provider page. If the kind is only suggested, "Assess" first opens the supplier so you can confirm the kind. A supplier that holds your data or reaches your systems still shows "Send questionnaire". A suggested Low-risk supplier shows "Add reason", and a confirmed one shows "No assessment needed". This changes only what the screen shows and where the buttons lead. Nothing is saved when you look, and nothing about how suppliers are saved has changed.',
+      'Mark reviewed no longer skips the sign-off for big providers. For a large provider, "Mark reviewed" is replaced by "Sign off" (or, if its kind is only suggested, by the step that confirms the kind first). The bulk "Mark reviewed today" leaves out large providers and suppliers confirmed as Low risk, and the box names which ones were left out and why, then marks the rest as before. In the annual register review a large provider shows "Assess and sign off" in place of "Keep", and a Low-risk supplier is not marked reviewed. Every other supplier is marked reviewed exactly as before, and nothing already recorded changes.',
+      'The leadership meeting no longer counts an event you ruled out as "Not an incident". Before, a Critical event marked Not an incident showed as "serious and open" and turned the Incidents tile red.',
+      'Courses for named roles (Managers, IT administrators, Suppliers, AI owners, Privacy requests) no longer pull down the staff awareness figure. Before, asking two managers to take their course changed "4 of 4 staff trained" to "4 of 6" and turned the training check red. Their records are unchanged and still show on the Training page.',
+      'The Dashboard road to certification, the Stage 1 and booking checklists, the mock audit and the audit radar now agree with the Internal audit and Management review pages. An internal audit marked Completed with no result and no summary, and a management review with only a date and decisions, no longer show as done. Anything already recorded is unchanged: older free-text reviews and audits with a summary or a result still count.',
+    ]
+  },
+  {
     version: '1.312.4',
     date: '2026-12-29',
     entries: [
