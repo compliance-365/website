@@ -10978,6 +10978,15 @@ function showModal(opts) {
     if (note) note.textContent = '';
   }
   function renderRiskSizeNote() {
+    /* 1.312.6: suggested risks (from the scope questionnaire and the scan) are listed on the Posture scan page. A new client was told
+       "12 suggested risks are waiting in the Risk register" and found an empty register. Say where they are, with the button. */
+    var sg = document.getElementById('riskSuggestedWrap');
+    if (sg) {
+      var nSug = 0;
+      try { nSug = READONLY ? 0 : proposalGroups().length; } catch (e) { nSug = 0; }
+      sg.innerHTML = nSug ? '<div class="card asset-queue"><span>' + icon('flag') + ' ' + nSug + ' suggested risk' + (nSug === 1 ? ' is' : 's are') + ' waiting for you to approve. Each comes with its treatment actions.</span>' +
+        '<button class="btn sm" data-action="App.showProposal">Review suggested risks</button></div>' : '';
+    }
     var el = document.getElementById('riskSizeNote');
     if (!el) return;
     var n = window.CheckpointLib.registerSizeNote(S.risks || []);
@@ -19435,6 +19444,11 @@ function showModal(opts) {
         queue.innerHTML += '<div class="card asset-queue"><span>' + icon('flag') + ' No information assets yet. An A.5.9 inventory is mainly the information itself (customer records, staff records, source code), which no sync can find.</span>' +
           '<button class="btn ghost sm" data-action="App.addInformationAssets">Add common information assets</button></div>';
       }
+      /* 1.312.6: with several assets unowned, the one-step fix was three clicks down in More. Offer it here. */
+      if (sumNow.information && sumNow.noOwner > 1 && !READONLY && _assetFilter !== 'retired' && _assetFilter !== 'notinscope') {
+        queue.innerHTML += '<div class="card asset-queue"><span>' + icon('flag') + ' ' + sumNow.noOwner + ' assets have no owner. ISO 27001 A.5.9 needs one for each. Name them in one go.</span>' +
+          '<button class="btn ghost sm" data-action="App.bulkAssetOwner">Set owner for several</button></div>';
+      }
     }
     if (_assetFilter === 'retired' && !tidyOn('assets')) {
       wrap.innerHTML = retired.rows.length ? retired.rows.map(function (x) { return retiredAssetRow(x.asset, x.gaps); }).join('') :
@@ -23798,6 +23812,9 @@ function showModal(opts) {
         if (S.proposed.indexOf(c.tpl) > -1) return;
         S.proposed.push(c.tpl);
       });
+      /* 1.312.6: the list above is rebuilt from scratch, which dropped the risks suggested by the scope & context answers until the page
+         was next reloaded. Put them back. */
+      try { refreshContextProposals(); } catch (e) { warn(e); }
 
       /* Essential Eight maturity suggestions — a live check result maps
          to a SUGGESTED SoA status for the essential8 child control at
@@ -24201,7 +24218,9 @@ function showModal(opts) {
     },
     /* Opens the proposal a check feeds (or the queue) and scrolls to it. */
     showProposal: function (key) {
+      if (key && typeof key === 'object') key = null; /* called from a button with no id */
       if (key) _proposalOpen[key] = true;
+      if (!document.getElementById('v-scan').classList.contains('on')) App.go('scan');
       renderProposed();
       var el = (key && document.querySelector('#proposedWrap [data-group="' + key + '"]')) || document.getElementById('proposedWrap');
       if (el && el.scrollIntoView) el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });

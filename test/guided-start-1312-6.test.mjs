@@ -37,6 +37,13 @@ describe('wording and order (pure)', () => {
     assert.ok(!/stepTitle\(\d, '[^']*\(Clause/.test(app), 'no clause number in a step title');
     assert.match(app, /Nothing is saved until the last screen/);
   });
+  test('the Add AI system button is above the guidance and charts; the asset page offers Set owner for several; the risk register points at suggested risks', () => {
+    const ai = html.slice(html.indexOf('id="v-aisystems"'));
+    assert.ok(ai.indexOf('App.toggleAddAiSystem') < ai.indexOf('id="aiKpiRow"'), 'Add AI system comes first');
+    assert.match(app, /assets have no owner\. ISO 27001 A\.5\.9 needs one for each[\s\S]{0,200}App\.bulkAssetOwner/);
+    assert.match(html, /id="riskSuggestedWrap"/);
+    assert.match(app, /Review suggested risks/);
+  });
   test('the legal register has a hideable starting-set button and a next-step line', () => {
     assert.match(html, /id="legalSeedBtn"/);
     assert.match(html, /id="legalNext"/);
@@ -68,6 +75,10 @@ describe('in the browser, on an empty tenant', { skip: skipReason || false, time
     await p.waitForFunction(() => document.getElementById('legalSeedBtn').style.display === 'none', null, { timeout: 20000 });
     const line = await p.locator('#legalNext').innerText();
     assert.match(line, /^Next: choose Edit on each requirement/);
+    await p.waitForFunction(() => /10\s*\n?\s*Without an owner/.test(document.getElementById('legalKpiRow').innerText), null, { timeout: 8000 }).catch(() => {});
+    const tiles = await p.locator('#legalKpiRow').innerText();
+    assert.match(tiles, /10\s*\n\s*Without an owner/, 'the owner tile agrees with the tidy line (10, not 1)');
+    assert.match(await p.locator('#legalTidy').innerText(), /10 requirements without an owner/);
     assert.deepEqual(p._errors, []);
     await robot.close();
   });
@@ -82,6 +93,37 @@ describe('in the browser, on an empty tenant', { skip: skipReason || false, time
     const text = await p.locator('#modalBox.open').innerText();
     assert.match(text, /Checkpoint then drafts the next 4 screens/);
     assert.ok(!/Ten plain-English/.test(text));
+    await robot.close();
+  });
+  test('the risk register tells a new client where the suggested risks are, and the button opens them', async () => {
+    const robot = await openRobotWindows(browser, srv.baseUrl, { count: 1 });
+    const [p] = robot.pages;
+    await robot.open(p);
+    await p.waitForSelector('#modalBox.open', { timeout: 20000 }).catch(() => {});
+    await p.evaluate(() => { document.getElementById('modalBox').classList.remove('open'); document.getElementById('modalOverlay').classList.remove('open'); });
+    await p.evaluate(() => { setTimeout(() => window.App.orgProfileWizard(), 0); });
+    const box = p.locator('#modalBox.open');
+    await box.waitFor({ timeout: 20000 });
+    for (let i = 0; i < 4; i++) { const sel = box.locator('select').nth(i); await sel.selectOption({ index: Math.min(2, (await sel.locator('option').count()) - 1) }); }
+    for (let i = 0; i < 6 && (await box.count()); i++) {
+      await box.locator('button', { hasText: /^(Next|Save)/ }).last().click();
+      await p.waitForTimeout(600);
+      const ins = box.locator('textarea, input[type=text], input:not([type])');
+      for (let k = 0, n = await ins.count().catch(() => 0); k < n; k++) if (!(await ins.nth(k).inputValue())) await ins.nth(k).fill('Harbour Dental').catch(() => {});
+    }
+    await p.waitForTimeout(1200);
+    /* The first posture scan rebuilds the proposals; the suggestions from the answers must survive it. */
+    await p.evaluate(() => { window.App.go('scan'); window.App.runScan(); });
+    await p.waitForFunction(() => /Scan complete/.test((document.getElementById('gCap') || {}).textContent || ''), null, { timeout: 60000 });
+    await p.waitForTimeout(800);
+    await p.evaluate(() => window.App.go('risks'));
+    const card = p.locator('#riskSuggestedWrap');
+    await card.locator('button').waitFor({ timeout: 15000 });
+    assert.match(await card.innerText(), /suggested risks? (is|are) waiting for you to approve/);
+    await card.locator('button').click();
+    await p.waitForFunction(() => document.querySelector('.view.on h1').innerText === 'Posture scan', null, { timeout: 15000 });
+    assert.ok(await p.locator('#proposedWrap button', { hasText: /^Approve/ }).first().isVisible());
+    assert.deepEqual(p._errors, []);
     await robot.close();
   });
 });
