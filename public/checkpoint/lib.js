@@ -3482,9 +3482,14 @@
      holds several gets the earliest audit for that framework or one that
      covers them all (no framework recorded), never another framework's
      audit under this framework's name. */
+  /* The audits that belong to one framework: its own, and any that cover them all (no framework set).
+     With only one framework held every audit counts, as before. */
+  function auditsForFramework(audits, fw, multi) {
+    return (audits || []).filter(function (a) { return !multi || !a.fw || a.fw === fw; });
+  }
   function nextPlannedAudit(audits, fw, multi) {
-    return (audits || []).filter(function (a) {
-      return a.status === 'Planned' && (!multi || !a.fw || a.fw === fw);
+    return auditsForFramework(audits, fw, multi).filter(function (a) {
+      return a.status === 'Planned';
     }).sort(function (a, b) { return (a.planned || '').localeCompare(b.planned || ''); })[0] || null;
   }
   function calendarItemLive(c) {
@@ -4654,32 +4659,44 @@
      bare token is only treated as an external reference (e.g. "EU AI
      Act Art.9") when there's no preceding internal token to inherit
      from, or when it doesn't even look like a control-code shape. */
-  function parseMapTokens(mapStr) {
+  function mapTokenWalk(mapStr) {
     if (!mapStr) return [];
     var MAP_FW = { SOC2: 'soc2', NIST: 'nistcsf', ISO42001: 'iso42001', ISO27701: 'iso27701', ISO27001: 'iso27001' };
     var lastFw = null;
     return mapStr.split('·').map(function (s) { return s.trim(); }).filter(Boolean).map(function (tok) {
       var m = tok.match(/^(SOC2|NIST|ISO42001|ISO27701|ISO27001)\s+(.+)$/);
-      if (m) { lastFw = MAP_FW[m[1]]; return { fw: lastFw, code: m[2] }; }
-      if (/^DISP\.\d+/.test(tok)) { lastFw = 'dispirap'; return { fw: 'dispirap', code: tok }; }
+      if (m) { lastFw = MAP_FW[m[1]]; return { text: tok, fw: lastFw, code: m[2] }; }
+      if (/^DISP\.\d+/.test(tok)) { lastFw = 'dispirap'; return { text: tok, fw: 'dispirap', code: tok }; }
       /* IS18 must be tested BEFORE the bare-token inheritance rule
          below: "IS18.4.1" also happens to match the bare-code shape
          ([A-Za-z]{1,4} then a digit), so without this line it would be
          mis-attributed to whatever framework preceded it in the chain
          (e.g. "ISO27001 A.5.36 · IS18.7.1" would read the second token
          as an ISO 27001 code). Self-prefixed, same as DISP./E8. */
-      if (/^IS18\.\d+/.test(tok)) { lastFw = 'is18'; return { fw: 'is18', code: tok }; }
-      if (/^E8\.\d+/.test(tok)) { lastFw = 'essential8'; return { fw: 'essential8', code: tok }; }
+      if (/^IS18\.\d+/.test(tok)) { lastFw = 'is18'; return { text: tok, fw: 'is18', code: tok }; }
+      if (/^E8\.\d+/.test(tok)) { lastFw = 'essential8'; return { text: tok, fw: 'essential8', code: tok }; }
       /* CPS234 — same self-prefixed treatment, and for the same reason
          as IS18 above: "CPS234.13" matches the bare-code shape too. */
-      if (/^CPS234\.\d+/.test(tok)) { lastFw = 'cps234'; return { fw: 'cps234', code: tok }; }
+      if (/^CPS234\.\d+/.test(tok)) { lastFw = 'cps234'; return { text: tok, fw: 'cps234', code: tok }; }
       /* Privacy Act — APP and NDB codes are self-prefixed too, and
          "APP11.1" matches the bare-code shape just like CPS234 does. */
-      if (/^APP\d+\.\w+/.test(tok) || /^NDB\.\d+/.test(tok)) { lastFw = 'privacyact'; return { fw: 'privacyact', code: tok }; }
-      if (lastFw && /^[A-Za-z]{1,4}\.?\d/.test(tok)) return { fw: lastFw, code: tok };
+      if (/^APP\d+\.\w+/.test(tok) || /^NDB\.\d+/.test(tok)) { lastFw = 'privacyact'; return { text: tok, fw: 'privacyact', code: tok }; }
+      if (lastFw && /^[A-Za-z]{1,4}\.?\d/.test(tok)) return { text: tok, fw: lastFw, code: tok };
       lastFw = null; /* prose like "EU AI Act Art.9" resets the chain */
-      return null;
-    }).filter(Boolean);
+      return { text: tok, fw: null, code: null };
+    });
+  }
+  function parseMapTokens(mapStr) {
+    return mapTokenWalk(mapStr).filter(function (t) { return t.fw; }).map(function (t) { return { fw: t.fw, code: t.code }; });
+  }
+  /* A control's "Related controls" text as a client sees it in the Statement of Applicability and its
+     exports (1.312.5): references to frameworks the client does not hold are left out, so an ISO 27001
+     client is not shown SOC 2, NIST or ISO 27701 numbers. Display only: the stored text is never changed.
+     Text that names no framework (a regulation such as the EU AI Act) is kept. */
+  function mapTextForFrameworks(mapStr, held) {
+    var keep = {};
+    (held || []).forEach(function (f) { keep[f] = true; });
+    return mapTokenWalk(mapStr).filter(function (t) { return !t.fw || keep[t.fw]; }).map(function (t) { return t.text; }).join(' \u00b7 ');
   }
 
   /* Every control a given posture check's evidence satisfies: its
@@ -12529,6 +12546,26 @@
       var older = mine.map(function (r) { return String(r.docVersion || ''); }).filter(Boolean).sort().pop() || '';
       return { id: d.id, name: d.name, version: d.version || '', url: d.url || '', reason: mine.length ? 'changed' : 'new', previousVersion: older, approvalDate: d.approvalDate || '' };
     }).filter(Boolean).sort(function (a, b) { return String(b.approvalDate).localeCompare(String(a.approvalDate)); });
+  }
+  /* Who still needs asking when a document version is sent out (1.312.5). A person who already has an open
+     (not yet acknowledged) request for this same document and version is left out, so running a stopped
+     campaign again asks only whoever is missing and nobody gets a second request or a second row. Matched
+     by account ID, else by sign-in name. Someone who already acknowledged this version is asked again as
+     before, because sending it to everyone a second time is a deliberate choice. */
+  function attestationAudienceToAsk(users, rows, docName, docVersion) {
+    var openIds = {}, openUpns = {};
+    (rows || []).forEach(function (r) {
+      if (!r || r.docName !== docName || String(r.docVersion || '') !== String(docVersion || '')) return;
+      if (r.status === 'Acknowledged' || r.status === 'Exempt' || r.acknowledged) return;
+      if (r.userId) openIds[r.userId] = true;
+      if (r.upn) openUpns[String(r.upn).toLowerCase()] = true;
+    });
+    var ask = [], skipped = [];
+    (users || []).forEach(function (u) {
+      var has = (u.id && openIds[u.id]) || (u.upn && openUpns[String(u.upn).toLowerCase()]);
+      (has ? skipped : ask).push(u);
+    });
+    return { ask: ask, skipped: skipped };
   }
   /* Who to chase this week: per campaign, the people still outstanding
      after `afterDays` (7) since assignment, when the campaign was not
@@ -22318,7 +22355,7 @@
     ownerConsoleMode: ownerConsoleMode, ismsTransferQuestionStale: ismsTransferQuestionStale, buildMspDemoPortfolio: buildMspDemoPortfolio, MSP_DEMO_CLIENTS: MSP_DEMO_CLIENTS,
     dlpPoliciesResult: dlpPoliciesResult, crossTenantPolicyResult: crossTenantPolicyResult, appCreationResult: appCreationResult, nsgOpenAdminPorts: nsgOpenAdminPorts, adminConsentFlowResult: adminConsentFlowResult, securityContactsResult: securityContactsResult, azureBasicsResult: azureBasicsResult, ediscoveryResult: ediscoveryResult, appProtectionResult: appProtectionResult, updateRingsResult: updateRingsResult, pimPolicyResult: pimPolicyResult, enrolmentResult: enrolmentResult, caPolicyNarrowing: caPolicyNarrowing, secureScoreMaxByName: secureScoreMaxByName, secureScoreHitsPct: secureScoreHitsPct, riskyServicePrincipalResult: riskyServicePrincipalResult, mdiHealthResult: mdiHealthResult, authMethodsResult: authMethodsResult, userConsentResult: userConsentResult, externalCollabResult: externalCollabResult, caLocationResult: caLocationResult,
     band: band, residual: residual, riskScenarioGaps: riskScenarioGaps, newRiskPlan: newRiskPlan, NEW_RISK_ACTION_NEEDED: NEW_RISK_ACTION_NEEDED, riskLibrary: riskLibrary, libraryRiskDraft: libraryRiskDraft, registerSizeNote: registerSizeNote, riskPlanGaps: riskPlanGaps, residualAcceptanceStale: residualAcceptanceStale, checkResult: checkResult, activeDisposition: activeDisposition, score: score, incidentTriageResult: incidentTriageResult, alertTriageResult: alertTriageResult, deviceCheckinResult: deviceCheckinResult, leaverHygieneResult: leaverHygieneResult, caDeviceComplianceResult: caDeviceComplianceResult, caRiskBasedResult: caRiskBasedResult, caSignInFrequencyResult: caSignInFrequencyResult, caTermsOfUseResult: caTermsOfUseResult, caCloudAppSecurityResult: caCloudAppSecurityResult, caInsiderRiskResult: caInsiderRiskResult, oauthConsentRiskResult: oauthConsentRiskResult, ownAppGrantSummary: ownAppGrantSummary, describeServicePrincipal: describeServicePrincipal, lifecycleWorkflowsResult: lifecycleWorkflowsResult, subjectRightsResult: subjectRightsResult, retentionLabelResult: retentionLabelResult, tvmExposureResult: tvmExposureResult, edrCoverageResult: edrCoverageResult, attackSimulationResult: attackSimulationResult, labelProtectionResult: labelProtectionResult, QUESTION_TOPICS: QUESTION_TOPICS, matchQuestionTopics: matchQuestionTopics, questionSimilarity: questionSimilarity, parseQuestionnaireInput: parseQuestionnaireInput, assessQuestion: assessQuestion, classificationFromLabel: classificationFromLabel, assetLooksLikePlumbing: assetLooksLikePlumbing, INFORMATION_ASSET_STARTERS: INFORMATION_ASSET_STARTERS, ASSET_NOT_IN_SCOPE: ASSET_NOT_IN_SCOPE, ASSET_TYPES: ASSET_TYPES, ASSET_CLASSIFICATIONS: ASSET_CLASSIFICATIONS, mergeDiscoveredAssets: mergeDiscoveredAssets, assetRegisterSummary: assetRegisterSummary, LEGAL_BASELINE_AU: LEGAL_BASELINE_AU, LEGAL_TYPES: LEGAL_TYPES, LEGAL_APPLIES: LEGAL_APPLIES, legalRegisterSummary: legalRegisterSummary, soaInclusionReasons: soaInclusionReasons, SOA_NOTE_HELP: SOA_NOTE_HELP, tidySoaNote: tidySoaNote, checkSignalSource: checkSignalSource, dispositionHeadline: dispositionHeadline, MANDATORY_DOCS: MANDATORY_DOCS, mandatoryDocumentation: mandatoryDocumentation, CLAUSE_REQUIREMENTS: CLAUSE_REQUIREMENTS, CLAUSE_REQUIREMENTS_42: CLAUSE_REQUIREMENTS_42, clauseRequirementsFor: clauseRequirementsFor, CLAUSE_RECORD_KINDS: CLAUSE_RECORD_KINDS, isAiRisk: isAiRisk, isPrivacyRisk: isPrivacyRisk, clauseRecordStatus: clauseRecordStatus, clauseChecklist: clauseChecklist, clauseImplementGate: clauseImplementGate, parseClauseConfirmations: parseClauseConfirmations, PENDING_MARKER_PREFIX: PENDING_MARKER_PREFIX, pendingMarker: pendingMarker, pendingMarkersIn: pendingMarkersIn, readinessPct: readinessPct, EVIDENCE_ROOT: EVIDENCE_ROOT, evidenceFolderSegment: evidenceFolderSegment, evidenceFolderName: evidenceFolderName, evidenceFolderCode: evidenceFolderCode, evidenceKey: evidenceKey, planEvidenceFolders: planEvidenceFolders, diffEvidenceFolders: diffEvidenceFolders, evidenceFolderSummary: evidenceFolderSummary, evidenceFolderLinkUpdates: evidenceFolderLinkUpdates, evidenceFolderFreshness: evidenceFolderFreshness, SETUP_CHECK_IDS: SETUP_CHECK_IDS, setupHealthChecks: setupHealthChecks, setupHealthSummary: setupHealthSummary, scopesFromAccessToken: scopesFromAccessToken, graphTokenScopes: graphTokenScopes, GRAPH_DEFAULT_SCOPE: GRAPH_DEFAULT_SCOPE, matchHealthReport: matchHealthReport, sitePathsFromSearchHits: sitePathsFromSearchHits, buildProgressSnapshot: buildProgressSnapshot, progressHeadline: progressHeadline, mergeProgressHistory: mergeProgressHistory, clientStage: clientStage, clientAttentionFlags: clientAttentionFlags, clientStatusNote: clientStatusNote, clauseReadiness: clauseReadiness, DOCUMENT_IMPLEMENTED_CONTROLS: DOCUMENT_IMPLEMENTED_CONTROLS, controlsImplementedByDocument: controlsImplementedByDocument, tidyProfileAnswer: tidyProfileAnswer, scopeProfileWarnings: scopeProfileWarnings, parseProgressSnapshot: parseProgressSnapshot,
-    suggestVendorCriticality: suggestVendorCriticality, parseMapTokens: parseMapTokens,
+    suggestVendorCriticality: suggestVendorCriticality, parseMapTokens: parseMapTokens, mapTextForFrameworks: mapTextForFrameworks,
     sharedEvidenceClosure: sharedEvidenceClosure, sharedEvidencePlan: sharedEvidencePlan, SAME_CONTROL_LINKS: SAME_CONTROL_LINKS, NIST_LISTED_LINKS: NIST_LISTED_LINKS, NIST_LINK_CORRECTIONS: NIST_LINK_CORRECTIONS, planNistLinkCorrections: planNistLinkCorrections, crossMapView: crossMapView, isPrivacyProcessControl: isPrivacyProcessControl, pimsCoreDocs: pimsCoreDocs, privacyRunning: privacyRunning, crossFrameworkStatusSuggestions: crossFrameworkStatusSuggestions, copiedAcrossEvidence: copiedAcrossEvidence, linkedClauseSuggestions: linkedClauseSuggestions, phishFollowUp: phishFollowUp, LINKED_CLAUSES: LINKED_CLAUSES, OWN_EVIDENCE_FRAMEWORKS: OWN_EVIDENCE_FRAMEWORKS,
     controlsForCheck: controlsForCheck, operatingEffectiveness: operatingEffectiveness,
     scanResultsChanged: scanResultsChanged, scanDrift: scanDrift,
@@ -22372,7 +22409,7 @@
     SECURITY_REVIEW_AGENDA: SECURITY_REVIEW_AGENDA, SECURITY_REVIEW_QUARTERLY: SECURITY_REVIEW_QUARTERLY, SECURITY_REVIEW_KICKOFF: SECURITY_REVIEW_KICKOFF,
     importDupKey: importDupKey, guessImportMapping: guessImportMapping,
     ISMS_CHANGE_AREAS: ISMS_CHANGE_AREAS, ismsChangeLog: ismsChangeLog, ismsChangeLines: ismsChangeLines,
-    policiesNeedingAcknowledgement: policiesNeedingAcknowledgement, attestationsToChase: attestationsToChase,
+    policiesNeedingAcknowledgement: policiesNeedingAcknowledgement, attestationAudienceToAsk: attestationAudienceToAsk, attestationsToChase: attestationsToChase,
     BACKUP_ROOT: BACKUP_ROOT, backupStrip: backupStrip, backupSafeSettings: backupSafeSettings, backupFileName: backupFileName, buildBackupFiles: buildBackupFiles, backupsToPrune: backupsToPrune, backupDue: backupDue,
     CERT_MILESTONES: CERT_MILESTONES, certificationMilestones: certificationMilestones,
     clauseFinishSteps: clauseFinishSteps, CLAUSE_EVIDENCE_EXPECT: CLAUSE_EVIDENCE_EXPECT, clauseEvidenceFit: clauseEvidenceFit,
@@ -22452,6 +22489,6 @@
     normFieldValue: normFieldValue, fieldConflicts: fieldConflicts, UNLOGGED_FIELDS: UNLOGGED_FIELDS, unloggedFieldChanges: unloggedFieldChanges, actionsCreatedText: actionsCreatedText, actionsPartialText: actionsPartialText,
     scanEvidenceGroups: scanEvidenceGroups, suggestionBasis: suggestionBasis,
     parseMapRefs: parseMapRefs, crossMappedControls: crossMappedControls,
-    nextPlannedAudit: nextPlannedAudit
+    nextPlannedAudit: nextPlannedAudit, auditsForFramework: auditsForFramework
   };
 });
