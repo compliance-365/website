@@ -20,7 +20,8 @@ window.CHECKPOINT_CHANGELOG = [
       'ISO 42001 clients: "Register AI systems and assess their impact" now sits in Part 4 (risk assessment), next to the information assets, instead of Part 8. The welcome screen and Start here also mention the AI steps. Your records are not touched, only where the step is shown.',
       'The Legal & regulatory register tiles now agree: "Without an owner" counts the same requirements as the "needs tidying" line, instead of showing 1 beside 10.',
       'Information assets: when several have no owner, a card says so and offers "Set owner for several" (it used to be hidden in the More menu). On AI systems, "+ Add AI system" now sits at the top of the page.',
-      'The Risk register now says when suggested risks from your questionnaire are waiting, with a button to review them. Fixed: the first posture scan no longer drops those suggested risks until you reload.'
+      'The Risk register now says when suggested risks from your questionnaire are waiting, with a button to review them. Fixed: the first posture scan no longer drops those suggested risks until you reload.',
+      'Statement of Applicability: while exclusions are still waiting for a decision, the approval box says "Decide exclusions first, then approve." (Excluding a control after approving means approving again as the next version.)'
     ]
   },
   {

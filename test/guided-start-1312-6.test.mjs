@@ -44,6 +44,10 @@ describe('wording and order (pure)', () => {
     assert.match(html, /id="riskSuggestedWrap"/);
     assert.match(app, /Review suggested risks/);
   });
+  test('the Statement of Applicability approval box says to decide exclusions first, only while suggestions are open and nothing is approved', () => {
+    assert.match(app, /exclOpen = exclusionSuggestionsNow\(\)\.length[\s\S]{0,200}if \(exclOpen\) h \+= '<p class="reg-next"[^']*>Decide exclusions first, then approve\.<\/p>'/);
+    assert.match(app, /fw === 'iso27001' && !READONLY && !st\.current/);
+  });
   test('the legal register has a hideable starting-set button and a next-step line', () => {
     assert.match(html, /id="legalSeedBtn"/);
     assert.match(html, /id="legalNext"/);

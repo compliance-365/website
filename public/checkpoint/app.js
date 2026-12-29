@@ -16429,6 +16429,10 @@ function showModal(opts) {
       h += '<table class="soa-appr-hist"><thead><tr><th>Version</th><th>Approved by</th><th>Date</th><th>What changed</th></tr></thead><tbody>' +
         st.history.map(function (v) { return '<tr><td>' + v.version + '</td><td>' + esc(v.by) + '</td><td>' + esc(fmtDateY(v.date)) + esc(soaEnteredNote(v)) + '</td><td>' + esc((v.changes || []).join('; ')) + (v.note ? '<div class="src">' + esc(v.note) + '</div>' : '') + '</td></tr>'; }).join('') + '</tbody></table>';
     }
+    /* 1.312.6: excluding a control after approving means approving again as the next version, so say so while exclusions are still open. */
+    var exclOpen = 0;
+    if (fw === 'iso27001' && !READONLY && !st.current) { try { exclOpen = exclusionSuggestionsNow().length; } catch (e) { warn(e); } }
+    if (exclOpen) h += '<p class="reg-next" style="margin:10px 0 0">Decide exclusions first, then approve.</p>';
     if (!READONLY && !st.current) h += '<div style="margin-top:8px"><button class="btn sm" data-action="App.approveSoa" data-id="' + esc(fw) + '">Approve version ' + st.nextVersion + '</button></div>';
     el.innerHTML = h + '</details>';
   }
