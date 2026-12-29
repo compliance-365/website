@@ -12,7 +12,7 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
-    version: '1.312.3',
+    version: '1.312.5',
     date: '2026-12-28',
     entries: [
       'The Dashboard keeps its layout, with plainer words. The 100-point score from your posture scan is now called "Microsoft 365 score", so it is no longer confused with "Programme health". The lead card, the road to certification and the path card no longer each repeat the same next step.',
