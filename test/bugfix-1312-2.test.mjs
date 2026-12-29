@@ -193,7 +193,7 @@ describe('in the code', () => {
   });
   test('version and changelog agree', () => {
     /* 1.312.4: later releases move VERSION on, so check it matches the newest changelog entry and that 1.312.2 is still in the log */
-    assert.match(cl, new RegExp("version: '" + read('VERSION').trim().replace(/\./g, '\\.') + "'"));
+    assert.ok(cl.includes("version: '" + read('VERSION').trim() + "'"));
     assert.match(cl, /version: '1\.312\.2'/);
   });
 });
