@@ -11547,7 +11547,11 @@ function showModal(opts) {
       card = '<div class="d-sec rr-card"><div class="src">' + esc(def.label) + ' ' + esc(it.id) + ' · ' + (it.lastReviewed ? 'last reviewed ' + fmtDate(it.lastReviewed) : 'never reviewed') + '</div>' +
         '<h3 style="margin:4px 0 10px">' + esc(it.title) + '</h3>' + rrFacts(it.kind, rrItem(key).rec) +
         (READONLY ? '' : '<div class="d-actions" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">' +
-          '<button class="btn sm" data-action="App.registerReviewKeep" data-id="' + esc(key) + '">Keep: still right</button>' +
+          (function () {
+            var blk = it.kind === 'vendor' ? supplierReviewBlock(rrItem(key).rec) : null;
+            if (!blk) return '<button class="btn sm" data-action="App.registerReviewKeep" data-id="' + esc(key) + '">Keep: still right</button>';
+            return blk.kind === 'large' ? '<button class="btn sm" data-action="App.registerReviewAssess" data-id="' + esc(key) + '">Assess and sign off</button>' : '<span class="src" style="align-self:center">Low risk: no assessment needed. Skip, or Change to record a different kind.</span>';
+          })() +
           '<button class="btn ghost sm" data-action="App.registerReviewChange" data-id="' + esc(key) + '">Change</button>' +
           (def.retire ? '<button class="btn ghost sm" data-action="App.registerReviewRetire" data-id="' + esc(key) + '">' + def.retireLabel + '</button>' : '') +
           '<button class="btn quiet sm" data-action="App.registerReviewSkip" data-id="' + esc(key) + '">Skip</button></div>') + '</div>';
@@ -12409,6 +12413,15 @@ function showModal(opts) {
     if (b.kind) return b.kind === 'large' ? { confirmed: true, providerId: b.providerId } : null;
     var sug = L.supplierKindSuggestion(v);
     return sug && sug.kind === 'large' ? { confirmed: false, providerId: sug.providerId } : null;
+  }
+  /* Suppliers that must not be stamped "Reviewed" by a button: a large provider (confirmed or only suggested) is
+     signed off on its provider page, and a supplier a person confirmed as Low risk needs no assessment. Reads only. */
+  function supplierReviewBlock(v) {
+    var lp = supplierLargeProvider(v);
+    if (lp) return { kind: 'large', why: 'a large provider is signed off from its provider page, not marked reviewed' };
+    var ks = supplierKindState(v);
+    if (ks && ks.kind === 'low' && ks.confirmed) return { kind: 'low', why: 'confirmed as Low risk, so no assessment is needed' };
+    return null;
   }
   /* The kind shown in the supplier table: confirmed by a person, or only suggested. Reads only. */
   function supplierKindState(v) {
@@ -26791,7 +26804,7 @@ function showModal(opts) {
         (window.CheckpointLib.supplierEnded(v) || v.questionnaireStatus === 'Link requested' ? '' :
           '<button class="btn ghost sm" data-action="App.requestVendorQuestionnaireLink" data-id="' + v.id + '">Request self-service link</button>') +
         (window.CheckpointLib.supplierEnded(v) ? '' : '<button class="btn ghost sm" data-action="App.recordVendorQuestionnaire" data-id="' + v.id + '">Record answers</button>' +
-        '<button class="btn sm" data-action="App.markVendorReviewed" data-id="' + v.id + '">Mark reviewed</button>' +
+        (function () { var blk = supplierReviewBlock(v); return blk ? (blk.kind === 'large' && !READONLY ? '<button class="btn sm" data-action="App.assessSupplier" data-id="' + v.id + '">Sign off</button>' : '') : '<button class="btn sm" data-action="App.markVendorReviewed" data-id="' + v.id + '">Mark reviewed</button>'; })() +
         (READONLY ? '' : '<button class="btn ghost sm" data-action="App.assessedElsewhere" data-id="' + v.id + '">Already assessed?</button>')) +
         '<button class="btn ghost sm" data-action="App.editVendor" data-id="' + v.id + '">Edit</button>' +
         (!READONLY && !window.CheckpointLib.supplierEnded(v) ? '<button class="btn ghost sm" data-action="App.editVendorExitPlan" data-id="' + v.id + '">Exit plan</button>' +
@@ -27257,6 +27270,12 @@ function showModal(opts) {
     markVendorReviewed: async function (id) {
       var v = (S.vendors || []).find(function (x) { return x.id === id; });
       if (!v) return;
+      var blk = supplierReviewBlock(v);
+      if (blk) {
+        if (blk.kind === 'large') { toast('<b>' + esc(v.id) + '</b> is a large provider. Assess and sign it off here.'); App.assessSupplier(id); }
+        else toast('<b>' + esc(v.id) + '</b> is confirmed as Low risk: no assessment is needed, so there is nothing to mark reviewed.');
+        return;
+      }
       var dueVals = await showModal({
         title: 'Mark reviewed',
         fields: [{ id: 'nextDue', label: 'Next review due', type: 'date', value: daysFrom(365) }],
@@ -27920,9 +27939,13 @@ function showModal(opts) {
     bulkVendorReviewed: async function () {
       var sel = selectedVendors();
       if (!sel.length) return;
+      var skipped = sel.filter(function (x) { return supplierReviewBlock(x); });
+      sel = sel.filter(function (x) { return !supplierReviewBlock(x); });
+      var skipNote = skipped.length ? 'Left out: ' + skipped.map(function (x) { return x.name + ' (' + (supplierReviewBlock(x).kind === 'large' ? 'large provider, sign it off on its provider page' : 'Low risk, no assessment needed') + ')'; }).join('; ') + '. ' : '';
+      if (!sel.length) { toast(skipNote || 'Nothing to mark reviewed.'); return; }
       var vals = await showModal({
         title: 'Mark ' + sel.length + ' supplier' + (sel.length === 1 ? '' : 's') + ' reviewed',
-        message: 'Records today as the review date for every selected supplier, and sets the same next-review date on each.',
+        message: skipNote + 'Records today as the review date for every other selected supplier, and sets the same next-review date on each.',
         fields: [{ id: 'nextDue', label: 'Next review due', type: 'date', value: daysFrom(365) }],
         confirmText: 'Mark reviewed'
       });
@@ -32452,9 +32475,18 @@ function showModal(opts) {
       renderRegisterReview();
       openDrawerUi('Register review');
     },
+    /* A large provider in the annual review is signed off on its provider page, not kept. */
+    registerReviewAssess: function (key) {
+      var it = rrItem(key);
+      if (!it || it.kind !== 'vendor') return;
+      _rrSkipped[key] = 1;
+      App.closeDrawer();
+      App.assessSupplier(it.rec.id);
+    },
     registerReviewKeep: async function (key) {
       var it = rrItem(key);
       if (!it) return;
+      if (it.kind === 'vendor' && supplierReviewBlock(it.rec)) { toast('This supplier is not marked reviewed here: ' + supplierReviewBlock(it.rec).why + '.'); return; }
       var rec = it.rec, today = window.CheckpointLib.todayStr(), prev = rec.lastReviewed || 'never';
       rec.lastReviewed = today;
       if (it.kind === 'risk') rec.lastReviewedBy = currentActor().name;
