@@ -19517,10 +19517,12 @@ function showModal(opts) {
     renderTidy('legal');
     var sum = legalSummary();
     var kpi = document.getElementById('legalKpiRow');
+    /* 1.312.5: the tile counts the same rows as the "needs tidying" line (everything not marked No), so the two agree. Display only: the summary used for progress is unchanged. */
+    var legalNoOwnerShown = (S.legal || []).filter(function (l) { return l && l.applies !== 'No' && !String(l.owner || '').trim(); }).length;
     kpi.innerHTML =
       kpiTile({ value: sum.applying, label: 'Requirements that apply', sub: sum.total + ' recorded' }) +
       kpiTile({ value: sum.toConfirm, label: 'Still to confirm', tone: 'warn', sub: sum.toConfirm ? 'decide whether each applies' : 'all decided' }) +
-      kpiTile({ value: sum.noOwner, label: 'Applying, no owner', tone: 'fail', sub: 'every requirement needs an owner' }) +
+      kpiTile({ value: legalNoOwnerShown, label: 'Without an owner', tone: 'fail', sub: 'every requirement needs an owner' }) +
       kpiTile({ value: sum.stale, label: 'Not reviewed in 12 months', tone: 'warn', sub: 'review when the law or business changes' });
     runCountUps(kpi);
     /* 1.312.4: once the starting set is in, its button is a dead end
