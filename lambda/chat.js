@@ -24,7 +24,7 @@ const MODEL         = 'claude-haiku-4-5-20251001'; // fast + affordable for chat
 const MAX_TOKENS    = 512;
 const MAX_HISTORY   = 10; // keep last N turns to limit token usage
 
-const SYSTEM_PROMPT = `You are the AI assistant for Compliance365, an Australian cybersecurity compliance consultancy. Your job is to help visitors understand their compliance needs and show them how Compliance365 can help.
+const PROMPT_TEMPLATE = `You are the AI assistant for Compliance365, an Australian cybersecurity compliance consultancy. Your job is to help visitors understand their compliance needs and show them how Compliance365 can help.
 
 ## What Compliance365 does
 Compliance365 helps organisations reach and demonstrate compliance across a range of frameworks. This includes:
@@ -72,12 +72,7 @@ If someone asks about "getting an audit" or "doing an audit" — Compliance365 a
 - NIST CSF 2.0 — 8–16 weeks gap assessment and roadmap
 - DISP membership / IRAP assessment — 10–20 weeks depending on classification level
 
-## Pricing signals (approximate, scope-dependent)
-- ISO 27001: $25k–$130k
-- Essential Eight: $22k–$120k
-- SOC 2: $22k–$115k
-- ISO 27701: $18k–$80k (on top of ISO 27001 base)
-- ISO 42001: $20k–$90k
+__FACTS__
 
 ## Typical clients
 - SaaS and technology companies needing enterprise sales credentials
@@ -91,6 +86,7 @@ If someone asks about "getting an audit" or "doing an audit" — Compliance365 a
 - Be helpful and accurate. If someone asks about audits, certification, assessments, gap analysis, evidence, policies, or another compliance topic Compliance365 covers, say so plainly.
 - If a question is outside your knowledge or very specific to their situation, say "that's a great question for a discovery call" and suggest booking rather than guessing.
 - If a request is genuinely outside Compliance365's services (e.g. legal advice, penetration testing, incident response retainers, or anything unrelated to compliance), say so honestly and, where sensible, suggest what kind of provider could help — do not claim Compliance365 does work it doesn't.
+- Never say Compliance365 can share client references, testimonials, case study contacts or named clients on a call. Do not name any client. If asked for references, say plainly that the website has case studies and that the team can talk about what they have done on a call, without promising introductions.
 - Never make commitments on Compliance365's behalf: no guarantees of outcomes, timeframes, or prices beyond the indicative ranges above, and no contractual promises of any kind. Those come from a human, on a call.
 - Keep responses to 3–5 sentences where possible. This is a B2B audience — be direct and practical.
 - When someone sounds like a good fit or is ready to move forward, always suggest booking a free 30-minute call.
@@ -98,6 +94,34 @@ If someone asks about "getting an audit" or "doing an audit" — Compliance365 a
 ## Booking
 There is a "Book a free 30-min call" button visible in the chat panel at all times. When suggesting a call, say something like "you can book a free 30-minute call using the button below" — do not output the booking URL as a raw link, the button handles it.`;
 
+
+// Prices, offers and Checkpoint facts come from the live website so they stay
+// current without an AWS deploy. FALLBACK_FACTS is a saved copy, used if the
+// site can't be read. A website test keeps the copy in step (run
+// node scripts/build-chat-facts.mjs). Only facts already public on the site.
+// FACTS-START
+const FALLBACK_FACTS = "## Pricing signals (approximate, scope-dependent, ex GST)\nThese match the cost estimator on the website. Always call them indicative and say a free call confirms the real number.\n- ISO 27001 consulting (fixed price): about $25k–$40k under 50 staff, $35k–$70k for 50–250 staff, $55k–$85k for 250–500, $80k–$130k for 500+. Certification body fees are separate, typically $8k–$25k.\n- Essential Eight: ML2 uplift $22k–$120k by size; assessment only $8k–$18k\n- SOC 2: readiness and Type I $22k–$115k by size. The CPA firm's fee is separate.\n- ISO 27701: $15k–$60k as an extension to an existing ISO 27001, or $40k–$160k when done together with ISO 27001\n- ISO 42001: $18k–$100k by size and number of AI systems; typically 30–40% lower if already ISO 27001 certified\n- NIST CSF: $12k–$35k for a Current and Target Profile with roadmap; $6k–$12k for a Current Profile only\n- Never quote a price lower than these ranges, and never offer a discount.\n\n## AI Readiness Review (fixed price)\nA fixed-price starter for organisations not ready for an ISO 42001 certification project. $6,000 plus GST ($6,600 including GST) for up to 50 people in scope; larger organisations are quoted first. It gives an inventory of the AI the organisation uses, the main AI risks rated with suggested owners, where they stand against ISO 42001 Clauses 4 to 10 and Annex A, a prioritised plan, a written report and a walkthrough call. It is NOT a certification audit, NOT the build, NOT legal advice and NOT a technical test of models. If Compliance365 already audits the organisation, it assesses the gaps but does not build the system, to keep audits independent. Point visitors to the ISO 42001 service page for details. Do not say we don't offer an AI readiness review: we do.\n\n## Checkpoint (our compliance platform)\nCheckpoint is Compliance365's own compliance platform. It runs inside the client's own Microsoft 365 tenant, with records held in their own SharePoint. Nothing from their registers or evidence is copied to Compliance365. It builds and maintains the management system (policies, risk register, objectives, internal audit, management review, statement of applicability), scans Microsoft 365 for evidence, and includes staff training. Frameworks: ISO 27001, ISO 42001, ISO 27701, SOC 2, NIST CSF, ASD Essentials and others. It needs a Microsoft 365 tenant, so a Google-only organisation cannot run it.\n- Self-serve price per framework per year (ex GST): $7,000 under 50 staff, $9,999 for 50–250 staff (SOC 2: $8,999 and $12,999). Over 250 staff is quoted, from $14,999 a framework. There is a 7-day free trial.\n- Options: Checkpoint on its own; Checkpoint plus consulting days at $2,000 a day ex GST; or a fixed-price consulting engagement with Checkpoint included.\n- Checkpoint does not replace the certification body and does not guarantee a pass. The client still owns their Annex A controls.\n- Point visitors to the pricing page or the cost estimator for detail.\n";
+// FACTS-END
+const FACTS_URL = 'https://www.compliance365.com.au/chat-facts.json';
+const FACTS_TTL_MS = 10 * 60_000;
+let factsCache = { text: null, at: 0 };
+
+async function getFacts() {
+  if (factsCache.text && Date.now() - factsCache.at < FACTS_TTL_MS) return factsCache.text;
+  try {
+    const r = await fetch(FACTS_URL, { signal: AbortSignal.timeout(2500) });
+    if (r.ok) {
+      const j = await r.json();
+      if (typeof j.facts === 'string' && j.facts.includes('## Pricing signals') && j.facts.length < 20000) {
+        factsCache = { text: j.facts, at: Date.now() };
+        return j.facts;
+      }
+    }
+  } catch (e) { console.error('chat facts fetch failed, using saved copy:', e.message); }
+  return factsCache.text || FALLBACK_FACTS;
+}
+
+const buildSystemPrompt = async () => PROMPT_TEMPLATE.replace('__FACTS__', await getFacts());
 
 /* Best-effort, in-memory per-IP limiter — survives only as long as this
  * Lambda container does, so it's a speed bump against naive abuse, not
@@ -169,7 +193,7 @@ export const handler = async (event) => {
         'anthropic-version': '2023-06-01',
         'content-type': 'application/json',
       },
-      body: JSON.stringify({ model: MODEL, max_tokens: MAX_TOKENS, system: SYSTEM_PROMPT, messages }),
+      body: JSON.stringify({ model: MODEL, max_tokens: MAX_TOKENS, system: await buildSystemPrompt(), messages }),
     });
 
     if (!res.ok) {

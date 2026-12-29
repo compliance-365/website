@@ -37,7 +37,7 @@ describe('guided build', () => {
     assert.deepEqual(top.sort(), ['accepted', 'appetite', 'approve', 'objectives', 'review', 'roles']);
     assert.ok(g.pct > 0 && g.pct < 100);
   });
-  test('items with nothing behind them are left out (ISO 42001 only for clients who have it; since 1.312.4 it sits in Part 4, risk assessment)', () => {
+  test('items with nothing behind them are left out (ISO 42001 only for clients who have it; since 1.312.6 it sits in Part 4, risk assessment)', () => {
     const only27 = L.guidedBuild(L.certificationPathSteps({ entitled: ['iso27001'], today: '2026-10-09' }), extra());
     assert.ok(!only27.stages.find((s) => s.key === 'assess').items.some((i) => i.id === 'ai'));
     const both = L.guidedBuild(L.certificationPathSteps({ entitled: ['iso27001', 'iso42001'], today: '2026-10-09' }), extra());
@@ -78,7 +78,7 @@ describe('in the browser', { skip: skipReason || false }, () => {
     await page.goto(baseUrl + '/checkpoint/index.html?demo=1', { waitUntil: 'networkidle' });
     await page.waitForTimeout(500);
     assert.match(await page.locator('#gettingStartedCard .gs-compact').innerText(), /Part \d+ of 10: [\s\S]*Week \d+ of your plan/);
-    /* 1.312.3: the next step is on the lead card and in Do next, not repeated here. */
+    /* 1.312.5: the next step is on the lead card and in Do next, not repeated here. */
     assert.doesNotMatch(await page.locator('#gettingStartedCard .gs-compact').innerText(), /Next:/);
     await page.click('#gettingStartedCard [data-action="App.openBuild"]');
     await page.waitForSelector('#buildBody .gb-panel');

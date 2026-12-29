@@ -1,4 +1,4 @@
-// Checkpoint 1.312.4: a gentler start for a new client.
+// Checkpoint 1.312.6: a gentler start for a new client.
 // Rehearsed 29 Dec 2026 on an empty made-up tenant. Text and step order only: no record, column or setting changes.
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';

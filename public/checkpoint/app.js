@@ -8621,7 +8621,7 @@ function showModal(opts) {
   function buildState(steps) {
     return window.CheckpointLib.guidedBuild(steps || gettingStartedSteps(), buildExtras());
   }
-  /* 1.312.4: plainer words for the first step, shown on Start here and the
+  /* 1.312.6: plainer words for the first step, shown on Start here and the
      Guided build only. The stored wording (the saved "next step" note) is
      left as it was, so opening a tenant from an older build writes nothing. */
   function buildWhy(it) {
@@ -19517,7 +19517,7 @@ function showModal(opts) {
     renderTidy('legal');
     var sum = legalSummary();
     var kpi = document.getElementById('legalKpiRow');
-    /* 1.312.5: the tile counts the same rows as the "needs tidying" line (everything not marked No), so the two agree. Display only: the summary used for progress is unchanged. */
+    /* 1.312.6: the tile counts the same rows as the "needs tidying" line (everything not marked No), so the two agree. Display only: the summary used for progress is unchanged. */
     var legalNoOwnerShown = (S.legal || []).filter(function (l) { return l && l.applies !== 'No' && !String(l.owner || '').trim(); }).length;
     kpi.innerHTML =
       kpiTile({ value: sum.applying, label: 'Requirements that apply', sub: sum.total + ' recorded' }) +
@@ -19525,7 +19525,7 @@ function showModal(opts) {
       kpiTile({ value: legalNoOwnerShown, label: 'Without an owner', tone: 'fail', sub: 'every requirement needs an owner' }) +
       kpiTile({ value: sum.stale, label: 'Not reviewed in 12 months', tone: 'warn', sub: 'review when the law or business changes' });
     runCountUps(kpi);
-    /* 1.312.4: once the starting set is in, its button is a dead end
+    /* 1.312.6: once the starting set is in, its button is a dead end
        ("already in the register"). Hide it and say the one next step. */
     var seedBtn = document.getElementById('legalSeedBtn');
     if (seedBtn) {

@@ -82,7 +82,7 @@ describe('in the browser', { skip: skipReason || false }, () => {
     assert.ok(await page.locator('#nextActionsList > .dn-row').count() <= 5, 'five at most before "more"');
     assert.equal(await page.locator('#appetiteBanner').isVisible(), false, 'folded into Do next');
     // The path is one line until opened.
-    assert.match(await page.locator('#gettingStartedCard').innerText(), /Week \d+ of your plan/); /* 1.312.3: the next step is not repeated on the path card */
+    assert.match(await page.locator('#gettingStartedCard').innerText(), /Week \d+ of your plan/); /* 1.312.5: the next step is not repeated on the path card */
     assert.equal(await page.locator('#gettingStartedCard .gs-stepper').isVisible(), false);
     // Frameworks not started wait behind a toggle.
     const before = await page.locator('#kpiRow .kpi').count();

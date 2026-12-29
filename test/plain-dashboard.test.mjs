@@ -35,7 +35,7 @@ describe('plain words on the Dashboard', () => {
   test('intro, tiles and Do next', () => {
     assert.match(html, /<h1>Dashboard<\/h1><p>Where you are with certification and what to do next\./);
     assert.doesNotMatch(html, /Live assurance position/);
-    /* 1.312.3: the Do next subtitle is gone (the heading says it). */
+    /* 1.312.5: the Do next subtitle is gone (the heading says it). */
     assert.doesNotMatch(html, /Your next steps, most important first\./);
     /* 1.306.0: the lead card says what the percentage counts and that it is not an audit forecast. */
     assert.match(app, /controls marked Implemented\. Not a forecast of your audit result\./);
