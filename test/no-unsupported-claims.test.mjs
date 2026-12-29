@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Marketing claims we cannot back with published evidence must not come back.
-const BANNED = [/100% first-time pass/i, /60[–-]80% (less|below)/i, /Below Big 4 fees/i];
+const BANNED = [/100% first-time pass/i, /passed (its|their) audit first time/i, /pass(es)? (the |its |their )?(audit )?first[- ]time(?!")/i, /60[–-]80% (less|below)/i, /Below Big 4 fees/i];
 
 function walk(dir, out = []) {
   for (const n of readdirSync(dir)) {
@@ -17,7 +17,8 @@ function walk(dir, out = []) {
 
 test('site copy has no unsupported pass-rate or Big 4 saving claims', () => {
   const hits = [];
-  for (const f of walk('src')) {
+  // lambda/chat.js is the website chat's instructions: it must not state these claims either
+  for (const f of [...walk('src'), 'lambda/chat.js']) {
     const t = readFileSync(f, 'utf8');
     for (const re of BANNED) if (re.test(t)) hits.push(`${f}: ${re}`);
   }
