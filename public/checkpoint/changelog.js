@@ -23,6 +23,13 @@ window.CHECKPOINT_CHANGELOG = [
     ]
   },
   {
+    version: '1.312.4',
+    date: '2026-12-29',
+    entries: [
+      'Three documents no longer promise limits that Checkpoint does not apply: the Risk Management Framework no longer says a Critical risk can be retained "for up to 3 months" (it is revisited at the next review of that risk), the Competence and Awareness Plan no longer fixes "two weeks of return" for training, and the Management Review Procedure no longer limits a rescheduled review to once and three months. Approved copies are not changed and do not show Out of date.'
+    ]
+  },
+  {
     version: '1.312.2',
     date: '2026-12-29',
     entries: [
