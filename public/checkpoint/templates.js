@@ -2517,7 +2517,7 @@ window.POLICY_TEMPLATES = [
         intro: 'What each level requires. Levels above the risk appetite set in this console must be treated, or their retention accepted by the executive sponsor. Treatment actions are due within the remediation windows the organisation has set for each priority, which are the same windows the Actions register applies.',
         head: ['Level', 'Response', 'Reported to', 'Treatment actions due', 'Retention accepted by'],
         rows: [
-          ['Critical', 'Not acceptable. Highest priority; interim measures immediately', 'Executive sponsor, as soon as it is identified', '{{Within:remediation-critical}} of being raised', 'Executive sponsor only, for up to 3 months'],
+          ['Critical', 'Not acceptable. Highest priority; interim measures immediately', 'Executive sponsor, as soon as it is identified', '{{Within:remediation-critical}} of being raised', 'Executive sponsor only, and revisited at the next review of that risk'],
           ['High', 'Not acceptable without treatment. Priority action', 'Executive sponsor', '{{Within:remediation-high}} of being raised', 'Executive sponsor'],
           ['Medium', 'Tolerable where further reduction is not reasonably practicable; treat where the benefit justifies it', 'ISMS manager; management review', 'Where treated, {{within:remediation-medium}} of being raised', 'Risk owner, if within appetite; otherwise the executive sponsor'],
           ['Low', 'Acceptable. Monitor to confirm it stays low', 'Risk register reports', 'Where treated, {{within:remediation-low}} of being raised', 'Risk owner']
@@ -3003,7 +3003,7 @@ window.POLICY_TEMPLATES = [
         responsibility: 'Complete assigned training and apply it in their work.'
       }
     ],
-    exceptions: 'Training deadlines may be extended for personnel on extended leave, with completion required within two weeks of return. Competence requirements for a role are not waived; a gap is recorded with a plan to close it.',
+    exceptions: 'Training deadlines may be extended for personnel on extended leave, with the new completion date agreed and recorded when the person returns. Competence requirements for a role are not waived; a gap is recorded with a plan to close it.',
     nonCompliance: 'Persistent failure to complete mandatory training is escalated to the line manager and addressed under the Human Resources Security Policy. A role operated without its required competence is raised as a corrective action.',
     relatedDocuments: [
       'Roles & Responsibilities',
@@ -3326,7 +3326,7 @@ window.POLICY_TEMPLATES = [
         responsibility: 'Deliver actions assigned at the review by their due date.'
       }
     ],
-    exceptions: 'A review may be rescheduled once, by no more than three months, with the executive sponsor’s agreement. The planned interval is not waived.',
+    exceptions: 'A review may be rescheduled with the executive sponsor’s agreement, and the new date and the reason are recorded. The planned interval is not waived.',
     nonCompliance: 'Missing a planned review, or holding one that does not consider the required inputs, is a management-system nonconformity raised as a corrective action.',
     relatedDocuments: [
       'Information Security Objectives & Metrics',
