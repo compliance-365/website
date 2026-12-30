@@ -2790,12 +2790,12 @@ window.Graph = (function () {
      permanently incomplete. */
   async function listTenantUsers() {
     var opts = { scopes: CONFIG.scopesReadOnly };
-    var users = await gAll('/users?$select=id,displayName,userPrincipalName,accountEnabled,userType,mail,jobTitle&$top=999', opts);
+    var users = await gAll('/users?$select=id,displayName,userPrincipalName,accountEnabled,userType,mail,jobTitle,assignedLicenses&$top=999', opts);
     return users
       .filter(function (u) { return u.accountEnabled !== false && u.userType !== 'Guest' && u.userPrincipalName; })
       .filter(function (u) { return u.userPrincipalName.indexOf('#EXT#') === -1; })
       .map(function (u) {
-        return { id: u.id, name: u.displayName || u.userPrincipalName, upn: u.userPrincipalName, mail: u.mail || u.userPrincipalName, jobTitle: u.jobTitle || '' };
+        return { id: u.id, name: u.displayName || u.userPrincipalName, upn: u.userPrincipalName, mail: u.mail || u.userPrincipalName, jobTitle: u.jobTitle || '', hasMail: !!u.mail, licensed: Array.isArray(u.assignedLicenses) ? u.assignedLicenses.length > 0 : null };
       })
       .sort(function (a, b) { return a.name.localeCompare(b.name); });
   }
@@ -2916,12 +2916,12 @@ window.Graph = (function () {
      must not have. */
   async function listGroupMembers(groupId) {
     var opts = { scopes: CONFIG.scopesReadOnly };
-    var members = await gAll('/groups/' + groupId + '/transitiveMembers/microsoft.graph.user?$select=id,displayName,userPrincipalName,accountEnabled,userType,mail,jobTitle&$top=999', opts);
+    var members = await gAll('/groups/' + groupId + '/transitiveMembers/microsoft.graph.user?$select=id,displayName,userPrincipalName,accountEnabled,userType,mail,jobTitle,assignedLicenses&$top=999', opts);
     return members
       .filter(function (u) { return u.accountEnabled !== false && u.userType !== 'Guest' && u.userPrincipalName; })
       .filter(function (u) { return u.userPrincipalName.indexOf('#EXT#') === -1; })
       .map(function (u) {
-        return { id: u.id, name: u.displayName || u.userPrincipalName, upn: u.userPrincipalName, mail: u.mail || u.userPrincipalName, jobTitle: u.jobTitle || '' };
+        return { id: u.id, name: u.displayName || u.userPrincipalName, upn: u.userPrincipalName, mail: u.mail || u.userPrincipalName, jobTitle: u.jobTitle || '', hasMail: !!u.mail, licensed: Array.isArray(u.assignedLicenses) ? u.assignedLicenses.length > 0 : null };
       })
       .sort(function (a, b) { return a.name.localeCompare(b.name); });
   }
