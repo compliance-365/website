@@ -78,7 +78,7 @@ const ctrlList = (T) => Object.values(T.lists).find((l) => l.name === 'Checkpoin
 const settingRow = (T, key) => Object.values(Object.values(T.lists).find((l) => l.name === 'Checkpoint Settings').items).find((i) => i.fields.SettingKey === key);
 
 async function buildClient() {
-  const robot = await openRobotWindows(browser, oldBase, { count: 1 });
+  const robot = await openRobotWindows(browser, oldBase || nowBuild, { count: 1 });
   const [a] = robot.pages;
   await seen(a);
   await robot.open(a); await robot.ready(a);
