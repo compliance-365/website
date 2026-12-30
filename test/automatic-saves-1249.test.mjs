@@ -41,7 +41,7 @@ test('automatic status and evidence changes are logged only once SharePoint has 
     /if \(entries\.length\) saveThenAudit\(Store\.updateControl\(c\), entries\);/,
     /saveThenAudit\(Store\.updateControl\(c\), \[\['Control status changed', 'Control', c\.fw \+ '\|' \+ c\.id, before, 'Implemented \(approved document is the control\)'\]\]\);/,
     /saveThenAudit\(Store\.updateControl\(ctl\), entries\);/,
-    /saveThenAudit\(Store\.updateControl\(c\), \[\['Control status changed', 'Control', ckey, prevSt, 'Implemented \(policy approved\)'\]\]\);/
+    /saveThenAudit\(Store\.updateControl\(c\), \[\['Control status changed', 'Control', ckey, prevSt, 'Implemented \(policy approved, ticked by ' \+ /
   ]) assert.match(app, re);
   // Linking evidence by hand: saved, then logged.
   assert.match(app, /try \{ await Store\.updateControl\(c\); \} catch \(e\) \{ warn\(e\); \}\s*if \(bumped\) audit\('Control status changed', 'Control', key, prevSt, 'In progress \(evidence linked\)'\);/);

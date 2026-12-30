@@ -19310,11 +19310,28 @@
     return out;
   }
 
-  function controlsImplementedByDocument(tplId, controls, docUrl) {
+  /* The framework a short-list code belongs to (1.313.1). Codes alone are not enough: ISO 42001 can hold
+     its own A.5.2 (impact assessment) and A.3.4, which are not the roles controls. A.3.x is ISO 27701,
+     AI.x is ISO 42001, other A.x is ISO 27001. */
+  function documentControlFramework(code) {
+    return /^AI\./.test(code) ? 'iso42001' : /^A\.3\./.test(code) ? 'iso27701' : 'iso27001';
+  }
+  /* A person who moved a control away from Implemented has decided something: the audit log holds that move
+     ("Control status changed", before Implemented). It is respected, so the document never flips it back. */
+  function controlMovedAwayByPerson(c, auditLog, held) {
+    var key = (c.fw || '') + '|' + c.id;
+    if (held && held[key]) return true;
+    return (auditLog || []).some(function (e) {
+      return e && e.targetType === 'Control' && e.targetId === key && e.action === 'Control status changed' && e.before === 'Implemented';
+    });
+  }
+  function controlsImplementedByDocument(tplId, controls, docUrl, auditLog, held) {
     var codes = DOCUMENT_IMPLEMENTED_CONTROLS[tplId] || [];
     return (controls || []).filter(function (c) {
       return c && codes.indexOf(c.id) !== -1 && c.app !== false && c.st !== 'Implemented' && c.st !== 'Not applicable' &&
-        (!c.evidenceUrl || !docUrl || c.evidenceUrl === docUrl);
+        (!c.fw || c.fw === documentControlFramework(c.id)) &&
+        (!c.evidenceUrl || !docUrl || c.evidenceUrl === docUrl) &&
+        !controlMovedAwayByPerson(c, auditLog, held);
     });
   }
 
@@ -22554,6 +22571,7 @@
     trainingFocusRows: trainingFocusRows, trainingSummary: trainingSummary, drawQuiz: drawQuiz, fillCourseText: fillCourseText, quizLogLine: quizLogLine, parseQuizLog: parseQuizLog, trainingQuestionStats: trainingQuestionStats, refresherForMonth: refresherForMonth, refresherSignal: refresherSignal,
     documentFocusRows: documentFocusRows, documentFocusLabel: documentFocusLabel,
     dedupeAudience: dedupeAudience,
+    documentControlFramework: documentControlFramework,
     THREAT_INTEL_INDUSTRY_TAGS: THREAT_INTEL_INDUSTRY_TAGS,
     buildOrgContextDraft: buildOrgContextDraft, isPresetText: isPresetText, seededPresetValue: seededPresetValue, isUneditedOrgDraft: isUneditedOrgDraft, piiRoleText: piiRoleText, pimsScopeGaps: pimsScopeGaps, buildAimsContextDraft: buildAimsContextDraft,
     clauseUpdatesForDocument: clauseUpdatesForDocument,
