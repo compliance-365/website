@@ -18,7 +18,7 @@ window.CHECKPOINT_CHANGELOG = [
       'Approving a policy no longer offers to mark every linked control Implemented in one click. It now lists each control by name, all unticked, and says an approved policy shows the rule is written, not that it is working. Only the controls you tick are changed, and the activity log records who ticked them.',
       'The offer no longer reaches SOC 2, NIST CSF or IS18 controls that only cross-map to the policy.',
       'The few controls an approved policy marks Implemented by itself (such as A.5.1) are now matched to the right framework, so an ISO 42001 control with the same code is never touched.',
-      'If someone has set one of those controls back from Implemented, approving or opening the policy no longer marks it Implemented again.',
+      'If someone sets one of those controls back from Implemented, Checkpoint remembers it, and approving or opening the policy never marks it Implemented again.',
       'Nothing already saved changes.'
     ]
   },

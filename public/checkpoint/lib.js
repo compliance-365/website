@@ -19318,19 +19318,20 @@
   }
   /* A person who moved a control away from Implemented has decided something: the audit log holds that move
      ("Control status changed", before Implemented). It is respected, so the document never flips it back. */
-  function controlMovedAwayByPerson(c, auditLog) {
+  function controlMovedAwayByPerson(c, auditLog, held) {
     var key = (c.fw || '') + '|' + c.id;
+    if (held && held[key]) return true;
     return (auditLog || []).some(function (e) {
       return e && e.targetType === 'Control' && e.targetId === key && e.action === 'Control status changed' && e.before === 'Implemented';
     });
   }
-  function controlsImplementedByDocument(tplId, controls, docUrl, auditLog) {
+  function controlsImplementedByDocument(tplId, controls, docUrl, auditLog, held) {
     var codes = DOCUMENT_IMPLEMENTED_CONTROLS[tplId] || [];
     return (controls || []).filter(function (c) {
       return c && codes.indexOf(c.id) !== -1 && c.app !== false && c.st !== 'Implemented' && c.st !== 'Not applicable' &&
         (!c.fw || c.fw === documentControlFramework(c.id)) &&
         (!c.evidenceUrl || !docUrl || c.evidenceUrl === docUrl) &&
-        !controlMovedAwayByPerson(c, auditLog);
+        !controlMovedAwayByPerson(c, auditLog, held);
     });
   }
 

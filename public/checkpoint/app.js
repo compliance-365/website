@@ -6680,9 +6680,23 @@ function showModal(opts) {
      document itself (DOCUMENT_IMPLEMENTED_CONTROLS in lib.js), with the
      document as evidence and the approval as the verification. Runs on
      approval, and on load for documents approved before this existed. */
+  /* 1.313.1: a person moved a control away from Implemented, so an approved document must never mark it
+     Implemented again. The decision is kept in a setting (it does not depend on how much of the audit log
+     is loaded). The audit log is checked too. Stored as { "framework|code": "date" }. */
+  function heldControls() {
+    try { var o = JSON.parse((S.settings || {}).docControlHeldBack || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; }
+  }
+  function holdControlFromDocument(c, prevSt, newSt) {
+    if (prevSt !== 'Implemented' || newSt === 'Implemented' || READONLY) return;
+    var held = heldControls();
+    held[(c.fw || '') + '|' + c.id] = window.CheckpointLib.todayStr();
+    S.settings = S.settings || {};
+    S.settings.docControlHeldBack = JSON.stringify(held);
+    Promise.resolve(Store.setSetting('docControlHeldBack', S.settings.docControlHeldBack)).catch(warn);
+  }
   function implementDocumentControls(tplId, docUrl, approvedBy, approvalDate) {
     if (!S || !S.controls || READONLY) return 0;
-    var list = window.CheckpointLib.controlsImplementedByDocument(tplId, S.controls, docUrl, S.auditLog);
+    var list = window.CheckpointLib.controlsImplementedByDocument(tplId, S.controls, docUrl, S.auditLog, heldControls());
     list.forEach(function (c) {
       var before = c.st;
       c.st = 'Implemented';
@@ -27962,6 +27976,7 @@ function showModal(opts) {
       }
       var prevSt = c.st;
       c.st = v;
+      holdControlFromDocument(c, prevSt, v);
       /* Logged once the save lands (1.281.1), including when the
          unsaved-changes banner's own retry is what lands it. A save that
          fails stays on screen and in that queue. One refused because
@@ -28190,6 +28205,7 @@ function showModal(opts) {
           if (c.st === v) continue;
           var prevSt = c.st;
           c.st = v;
+          holdControlFromDocument(c, prevSt, v);
           try { await Store.updateControl(c); } catch (e) { warn(e); }
           audit('Control status changed', 'Control', c.fw + '|' + c.id, prevSt, v);
         }

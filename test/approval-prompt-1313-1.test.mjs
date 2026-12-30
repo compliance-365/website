@@ -24,6 +24,11 @@ describe('short list matching (logic)', () => {
     assert.equal(CheckpointLib.controlsImplementedByDocument('infosec-policy', rows, url, []).length, 1);
     assert.equal(CheckpointLib.controlsImplementedByDocument('infosec-policy', rows, url).length, 1);
   });
+  test('the kept decision wins even when the audit log no longer holds the entry', () => {
+    const rows = [c({ id: 'A.5.1' })];
+    assert.equal(CheckpointLib.controlsImplementedByDocument('infosec-policy', rows, url, [], { 'iso27001|A.5.1': '2026-12-30' }).length, 0);
+    assert.equal(CheckpointLib.controlsImplementedByDocument('infosec-policy', rows, url, [], { 'iso27001|A.5.2': '2026-12-30' }).length, 1);
+  });
   test('rows with no framework still match as before', () => {
     assert.equal(CheckpointLib.controlsImplementedByDocument('infosec-policy', [{ id: 'A.5.1', app: true, st: 'In progress' }], url).length, 1);
   });
@@ -106,5 +111,55 @@ describe('approving a policy', { skip: skipReason || false }, () => {
       await until(() => robot.items('AuditLog').some((f) => /policy approved, ticked/.test(JSON.stringify(f))));
       assert.equal(robot.items('AuditLog').filter((f) => /policy approved, ticked/.test(JSON.stringify(f))).length, 1);
     });
+  });
+});
+
+describe('a control a person set back stays set back', { skip: skipReason || false }, () => {
+  test('even when the audit log is empty at the next load', async () => {
+    const robot = await openRobotWindows(browser, base, { count: 1 });
+    const [a] = robot.pages;
+    await seen(a);
+    try {
+      await robot.open(a); await robot.ready(a); await closeModal(a);
+      const modal = a.locator('#modalBox');
+      const isOpen = () => modal.evaluate((m) => m.classList.contains('open')).catch(() => false);
+      // Click through every dialog with its safe default until none is left.
+      const settle = async () => {
+        for (let i = 0; i < 14; i++) {
+          await a.waitForTimeout(600);
+          if (!(await isOpen())) return;
+          const text = await modal.innerText();
+          const b = modal.locator('.m-btns .btn');
+          if (/Which of these are really in place|Ask staff to acknowledge/.test(text)) { await b.first().click(); continue; }
+          if (/Save this draft/.test(text)) { await modal.locator('.m-btns .btn', { hasText: 'Save the draft' }).click(); continue; }
+          if (/authorising/.test(text)) { await modal.locator('.m-btns .btn', { hasText: 'Record anyway' }).click(); continue; }
+          const boxes = modal.locator('input[type=checkbox]');
+          for (let k = 0; k < await boxes.count(); k++) await boxes.nth(k).check().catch(() => {});
+          const ins = modal.locator('input:not([type=checkbox])');
+          for (let k = 0; k < await ins.count(); k++) if (!(await ins.nth(k).inputValue())) await ins.nth(k).fill((await ins.nth(k).getAttribute('type')) === 'date' ? '2027-12-30' : 'Tester');
+          await modal.locator('.m-btns .btn:not(.ghost)').first().click();
+        }
+      };
+      await a.evaluate(() => window.App.go('documents'));
+      await a.evaluate(() => { document.getElementById('tplSelect').value = 'infosec-policy'; document.getElementById('tplOwner').value = 'Tester'; window.App.generateTemplate(); });
+      await settle();
+      await a.waitForFunction(() => (window._docs || []).some((d) => /Information Security Policy/.test(d.name) && d.status === 'Draft'), null, { timeout: 20000 });
+      const name = await a.evaluate(() => (window._docs || []).find((d) => /^Information Security Policy/.test(d.name)).name);
+      await a.evaluate((n) => { window.App.approveTemplate('Policies & Procedures|' + n); }, name);
+      await settle();
+      const status = () => (robot.items('Controls').find((f) => f.Code === 'A.5.1' && f.Framework === 'iso27001') || {}).Status;
+      await until(() => status() === 'Implemented');
+      // A person sets it back.
+      await a.evaluate(() => { window.App.setSt('iso27001|A.5.1', 'In progress'); });
+      await settle();
+      await until(() => status() === 'In progress');
+      await until(() => robot.items('Settings').some((f) => /docControlHeldBack/.test(JSON.stringify(f))));
+      // The audit log is gone at the next load: the decision still holds.
+      for (const L of Object.values(robot.T.lists)) if (L.name === 'Checkpoint AuditLog') L.items = {};
+      await robot.open(a); await robot.ready(a); await closeModal(a);
+      await a.evaluate(() => window.App.go('documents'));
+      await new Promise((r) => setTimeout(r, 3000));
+      assert.equal(status(), 'In progress', 'not marked Implemented again');
+    } finally { await robot.close(); }
   });
 });
