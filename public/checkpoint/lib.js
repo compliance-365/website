@@ -19344,6 +19344,18 @@
       return e && e.targetType === 'Control' && e.targetId === key && e.action === 'Control status changed' && e.before === 'Implemented';
     });
   }
+  /* 1.313.3: control rows a person has retired (a duplicate set, for example). The setting holds a JSON map
+     { "framework|code": "reason" }. The rows stay in SharePoint with everything on them; the app just no
+     longer shows or counts them. Bad or missing JSON means nothing is retired. */
+  function retiredControlMap(raw) {
+    try {
+      var o = JSON.parse(raw || '{}');
+      return o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+    } catch (e) { return {}; }
+  }
+  function isRetiredControl(c, map) {
+    return !!(c && map && map[(c.fw || 'iso27001') + '|' + c.id]);
+  }
   function controlsImplementedByDocument(tplId, controls, docUrl, auditLog, held) {
     var codes = DOCUMENT_IMPLEMENTED_CONTROLS[tplId] || [];
     return (controls || []).filter(function (c) {
@@ -22590,7 +22602,7 @@
     trainingFocusRows: trainingFocusRows, trainingSummary: trainingSummary, drawQuiz: drawQuiz, fillCourseText: fillCourseText, quizLogLine: quizLogLine, parseQuizLog: parseQuizLog, trainingQuestionStats: trainingQuestionStats, refresherForMonth: refresherForMonth, refresherSignal: refresherSignal,
     documentFocusRows: documentFocusRows, documentFocusLabel: documentFocusLabel,
     dedupeAudience: dedupeAudience,
-    documentControlFramework: documentControlFramework,
+    documentControlFramework: documentControlFramework, retiredControlMap: retiredControlMap, isRetiredControl: isRetiredControl,
     audienceSplit: audienceSplit,
     THREAT_INTEL_INDUSTRY_TAGS: THREAT_INTEL_INDUSTRY_TAGS,
     buildOrgContextDraft: buildOrgContextDraft, isPresetText: isPresetText, seededPresetValue: seededPresetValue, isUneditedOrgDraft: isUneditedOrgDraft, piiRoleText: piiRoleText, pimsScopeGaps: pimsScopeGaps, buildAimsContextDraft: buildAimsContextDraft,
