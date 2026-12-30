@@ -6682,7 +6682,7 @@ function showModal(opts) {
      approval, and on load for documents approved before this existed. */
   function implementDocumentControls(tplId, docUrl, approvedBy, approvalDate) {
     if (!S || !S.controls || READONLY) return 0;
-    var list = window.CheckpointLib.controlsImplementedByDocument(tplId, S.controls, docUrl);
+    var list = window.CheckpointLib.controlsImplementedByDocument(tplId, S.controls, docUrl, S.auditLog);
     list.forEach(function (c) {
       var before = c.st;
       c.st = 'Implemented';
@@ -6758,7 +6758,7 @@ function showModal(opts) {
     return n;
   }
 
-  function templateControlsPresent(codes) {
+  function templateControlsPresent(codes, directOnly) {
     var direct = (codes || []).map(function (code) {
       return S.controls.find(function (x) { return x.id === code && x.fw === 'iso27001'; }) ||
         S.controls.find(function (x) { return x.id === code; });
@@ -6766,6 +6766,7 @@ function showModal(opts) {
     /* SOC 2, NIST CSF and IS18 have no templates of their own and reuse the
        ISO 27001 set, so a document also speaks to the controls those
        registers cross-reference to it. Controls out of scope are left alone. */
+    if (directOnly) return direct;
     var held = ['soc2', 'nistcsf', 'is18'].filter(function (fw) { return S.entitlements && S.entitlements[fw]; });
     if (held.length) {
       window.CheckpointLib.crossMappedControls(codes, window.FRAMEWORKS, held).forEach(function (m) {
@@ -31266,24 +31267,30 @@ function showModal(opts) {
          at all, which would be a worse claim than the "In progress"
          it starts at. */
       if (t.controls.length && approvedDoc && approvedDoc.url) {
-        var eligible = templateControlsPresent(t.controls)
+        var eligible = templateControlsPresent(t.controls, true)
           .filter(function (c) { return c.app && c.st !== 'Implemented' && c.evidenceUrl === approvedDoc.url; });
         if (eligible.length) {
-          var markImpl = await showModal({
-            title: 'Mark as Implemented?',
-            message: 'This approved policy is the evidence ' + eligible.length + ' control' + (eligible.length > 1 ? 's' : '') + ' ' + (eligible.length > 1 ? 'were' : 'was') + ' waiting on: ' + eligible.map(function (c) { return c.id; }).join(', ') + '. Mark ' + (eligible.length > 1 ? 'them' : 'it') + ' as Implemented?',
-            confirmText: 'Mark Implemented',
+          /* 1.313.1: an approved policy shows the rule is written, not that it is working. Each control is
+             named and unticked: only the ones that really are in place get marked. */
+          var shown = eligible.slice(0, 40);
+          var picks = await showModal({
+            title: 'Which of these are really in place?',
+            message: 'An approved policy shows the rule is written, not that it is working. Tick only the controls that are already in place. ' +
+              'Leave the rest as they are: nothing changes for those. ' + (eligible.length > shown.length ? 'The first ' + shown.length + ' of ' + eligible.length + ' are listed. ' : ''),
+            fields: shown.map(function (c, i) { return { id: 'c' + i, type: 'checkbox', value: false, label: c.id + ' ' + (c.t || '') + ' (now ' + c.st + ')' }; }),
+            confirmText: 'Mark ticked as Implemented',
             cancelText: 'Not yet'
           });
-          if (markImpl) {
-            eligible.forEach(function (c) {
+          var chosen = picks ? shown.filter(function (c, i) { return picks['c' + i] === 'yes'; }) : [];
+          if (chosen.length) {
+            chosen.forEach(function (c) {
               var ckey = c.fw + '|' + c.id;
               var prevSt = c.st;
               c.st = 'Implemented';
-              saveThenAudit(Store.updateControl(c), [['Control status changed', 'Control', ckey, prevSt, 'Implemented (policy approved)']]);
+              saveThenAudit(Store.updateControl(c), [['Control status changed', 'Control', ckey, prevSt, 'Implemented (policy approved, ticked by ' + (window._approvalBy || vals.approvedBy || 'the approver') + ')']]);
             });
             renderSoa(); renderDash();
-            toast(eligible.length + ' control' + (eligible.length > 1 ? 's' : '') + ' marked Implemented.');
+            toast(chosen.length + ' control' + (chosen.length > 1 ? 's' : '') + ' marked Implemented.');
           }
         }
       }
