@@ -73,7 +73,7 @@ describe('screens', { skip: skipReason || false }, () => {
       // exempt: reason required, row kept, logged
       await a.evaluate(() => window.App.renderAttestations && window.App.renderAttestations());
       const row = robot.items('Attestations')[0];
-      await a.evaluate((id) => window.App.exemptRecord('att|' + id), row.RefId);
+      await a.evaluate((id) => { window.App.exemptRecord('att|' + id); }, row.RefId);
       await a.locator('#modalBox.open').waitFor();
       await a.locator('#modalBox .m-btns .btn:not(.ghost)', { hasText: 'Exempt' }).click();
       assert.match(await a.locator('#modalBox .m-error').innerText(), /reason/i);
