@@ -250,3 +250,13 @@ describe('page wiring', () => {
     assert.match(pv, /<strong>Cloudflare:<\/strong>/);
   });
 });
+
+test('home page hero has a domain strip that opens the real check, and the tool runs ?d= on arrival', async () => {
+  const { readFileSync } = await import('node:fs');
+  const home = readFileSync('src/pages/index.astro', 'utf8');
+  assert.match(home, /<form[^>]*action=\{`\$\{base\}check-your-domain\/`\}[^>]*method="get"[^>]*id="hdkDom"/);
+  assert.match(home, /name="d"/);
+  const tool = readFileSync('src/pages/check-your-domain.astro', 'utf8');
+  assert.match(tool, /URLSearchParams\(location\.search\)\.get\('d'\)/);
+  assert.doesNotMatch(home, /passed on the first attempt/);
+});

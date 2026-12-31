@@ -164,8 +164,20 @@ const faqLd = {
         <span class="hl"><span class="hl-i" style="--hl:2">Owned by you, <em class="hdk-accent">not rented.</em></span></span>
       </h1>
       <p class="hdk-sub hdk-rise" style="--rise:2">
-        <span class="hdk-sub-long">Fixed price, inside the Microsoft 365 you already use, with no platform holding your data. We set you up to stay audit-ready, not just to pass once.{' '}</span><span class="hdk-sub-short">Fixed price, inside the Microsoft 365 you already use, with no platform holding your data.{' '}</span><strong>Every client we've taken to certification has passed on the first attempt.</strong>
+        <span class="hdk-sub-long">Fixed price, inside the Microsoft 365 you already use, with no platform holding your data. We set you up to stay audit-ready, not just to pass once.{' '}</span><span class="hdk-sub-short">Fixed price, inside the Microsoft 365 you already use, with no platform holding your data.{' '}</span><strong>Our prices are published and fixed up front.</strong>
       </p>
+      <form class="hdk-dom hdk-rise" style="--rise:3" action={`${base}check-your-domain/`} method="get" id="hdkDom" novalidate>
+        <label for="hdkDomIn" class="hdk-dom-l">See how your business looks from the outside. Free, no sign-up.</label>
+        <div class="hdk-dom-r">
+          <input id="hdkDomIn" name="d" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourbusiness.com.au" aria-describedby="hdkDomErr" />
+          <button type="submit">Check my website →</button>
+        </div>
+        <p id="hdkDomErr" class="hdk-dom-e" role="alert" hidden>Type your website or email address, for example yourbusiness.com.au</p>
+      </form>
+      <script is:inline>
+        (function(){var f=document.getElementById('hdkDom');if(!f)return;var i=document.getElementById('hdkDomIn'),e=document.getElementById('hdkDomErr');
+        f.addEventListener('submit',function(ev){var v=(i.value||'').trim();if(v.indexOf('.')<1||/\s/.test(v)){ev.preventDefault();e.hidden=false;i.setAttribute('aria-invalid','true');i.focus();}else{e.hidden=true;}});})();
+      </script>
       <div class="hdk-ctas hdk-rise" style="--rise:3">
         <a href={ctaUrl} class="btn-hdk-primary" data-cta="hero-book">Book a free 30-minute call →</a>
         <a href="#estimate" class="btn-hdk-ghost">Get a cost estimate</a>
@@ -800,6 +812,15 @@ const faqLd = {
   .hdk-sub strong { color: #FAF7F1; font-weight: 700; }
   .hdk-sub-short { display: none; }
   .hdk-eb-short { display: none; }
+  .hdk-dom { margin-top: 22px; max-width: 520px; }
+  .hdk-dom-l { display:block; font-size: .9rem; font-weight: 700; color: #FAF7F1; margin-bottom: .5rem; }
+  .hdk-dom-r { display:flex; gap:.5rem; flex-wrap:wrap; }
+  .hdk-dom-r input { flex: 1 1 200px; min-height: 48px; font: inherit; padding: .6rem .9rem; border-radius: 10px; border: 1px solid rgba(250,247,241,.3); background: rgba(255,255,255,.07); color: #FAF7F1; }
+  .hdk-dom-r input::placeholder { color: rgba(250,247,241,.5); }
+  .hdk-dom-r input:focus-visible { outline: 3px solid #F0A97F; outline-offset: 2px; }
+  .hdk-dom-r button { min-height: 48px; padding: 0 1.1rem; border-radius: 10px; border: 0; background: #BE4A1E; color: #fff; font-family: inherit; font-weight: 700; font-size: .95rem; cursor: pointer; }
+  .hdk-dom-r button:hover { background: #A63F17; }
+  .hdk-dom-e { margin: .5rem 0 0; font-size: .85rem; font-weight: 700; color: #F0A97F; }
   .hdk-ctas {
     margin-top: 36px;
     display: flex;
