@@ -18224,6 +18224,8 @@
       { blocking: !!P.implBlocks, detail: !app.length ? 'No applicable controls recorded yet' : impl.length + ' of ' + app.length + ' Implemented' + (P.implBlocks ? '' : P.noScore ? '. Measured against every ISM control, not DEWR\u2019s list' : (P.kind === 'certification' ? '. Controls still planned are accepted if the Statement of Applicability says so honestly' : '. Any gap an assessor finds is reported as a finding')), fix: { action: 'App.goSoaFw', id: fw, label: 'Open the register' } }));
     ctl.push(item('evidence', 'Every Implemented control has approved evidence linked', impl.length > 0 && withEv === impl.length && !draftEv,
       { blocking: !!P.implBlocks, detail: !impl.length ? 'Nothing Implemented yet' : [(impl.length - withEv) ? (impl.length - withEv) + ' Implemented with no evidence linked' : '', draftEv ? draftEv + ' linked to a draft nobody has approved' : ''].filter(Boolean).join('; ') || withEv + ' of ' + impl.length + ' linked', fix: { action: 'App.goSoaFw', id: fw, label: 'Link evidence' } }));
+    if (d.postureFailing && d.postureFailing.length) ctl.push(item('posture', 'No Implemented control fails its own posture check', false,
+      { blocking: false, detail: d.postureFailing.length + ' marked Implemented but failing: ' + d.postureFailing.slice(0, 6).join(', ') + (d.postureFailing.length > 6 ? ' and more' : '') + '. An assessor will ask about each one. It is not a stopper if the control is covered another way or the check is out of date, so check and note why', fix: { action: 'App.go', id: 'scan', label: 'Open the scan' } }));
     if (rows.length > app.length) ctl.push(item('excluded', 'Every excluded control has a reason', !unjust, { blocking: !!P.exclJust, detail: unjust ? unjust + ' excluded with no reason recorded' : '', fix: { action: 'App.goSoaFw', id: fw, label: 'Record reasons' } }));
     if (fw === 'iso27001' && typeof d.assetCount === 'number' && rows.some(function (c) { return c.app && /^A\.?5\.9$/.test(String(c.id || '').replace(/^[^A]*/, '')); }))
       ctl.push(item('assets', 'Asset register has entries (A.5.9)', d.assetCount > 0, { blocking: false, detail: d.assetCount ? '' : 'The asset register is empty. A.5.9 asks for an inventory of information and other associated assets', fix: { action: 'App.go', id: 'assets', label: 'Open the asset register' } }));
@@ -18306,7 +18308,7 @@
       state: state, stateWord: AUDIT_STATE_WORD[state],
       pct: pct, applicable: app.length, implemented: impl.length, withEvidence: withEv, draftEvidence: draftEv, parts: parts, stale: stale, noOwner: noOwner,
       sections: sections, blockers: blockers, advice: advice, next: blockers.filter(function (i) { return i.fix; }).slice(0, 3),
-      checksTotal: all.length, checksDone: all.filter(function (i) { return i.state === 'done'; }).length,
+      checksTotal: all.length, postureFailing: (d.postureFailing || []).length, checksDone: all.filter(function (i) { return i.state === 'done'; }).length,
       owners: owners, noScore: !!P.noScore,
       scoreNote: P.noScore ? 'This list holds every control in the June 2026 ISM. That is a longer list than DEWR\u2019s current Provider Security Plan Annex, and some controls DEWR marks are not in our data yet, so the percentage is not an RFFR readiness score and could be wrong in either direction. Check your provider category and the latest Annex template.' : '',
       caveat: 'Checkpoint reads your records. It cannot judge whether your evidence would satisfy an auditor, so treat this as a list of what to fix, not a prediction.'

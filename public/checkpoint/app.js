@@ -7562,6 +7562,7 @@ function showModal(opts) {
     var d = { fw: fw, today: today, rows: rows, plan: annexPlanFor(fw), docsPending: window.CheckpointLib.documentRegisterState(Store.kind, window._docs, !!window._docsLoadFailed) !== 'ready',
       assetCount: (S.assets || []).filter(function (x) { return x.status !== 'Retired' && x.status !== 'Not in scope'; }).length, reviews: S.reviews || [], sys: fw === 'dispirap' && ((S.settings && S.settings.dispIrapIsm) || 'off') === 'protected' ? ['orgSysName', 'orgSysClassification', 'orgSysPurpose', 'orgSysBoundary', 'orgSysUsers', 'orgSysArchitecture', 'orgSysDataFlows', 'orgSysOwner', 'orgSysAO'].filter(function (k) { return !orgProfileValue(k); }).length : null,
       risks: S.risks || [], actions: S.actions || [],
+      postureFailing: (function () { try { return auditRadarNow(fw).items.filter(function (i) { return i.kind === 'claimed-failing'; }).map(function (i) { return i.ref; }); } catch (e) { return []; } })(),
       audits: (S.audits || []).filter(function (a) { return (a.fw || 'iso27001') === fw; }),
       evidenceIssues: evidenceCheckState() ? (evidenceCheckState().issues || []).length : undefined };
     if (isIso) {
@@ -7595,7 +7596,7 @@ function showModal(opts) {
     var CHIP = { none: 'st-Notstarted', early: 'st-Open', building: 'st-Intreatment', close: 'st-Inprogress', clear: 'st-Implemented' };
     var tabs = '<div class="ar-tabs" role="tablist">' + fws.map(function (f) {
       var x = all[f];
-      return '<button type="button" role="tab" class="btn ' + (f === fw ? '' : 'ghost ') + 'sm" aria-selected="' + (f === fw ? 'true' : 'false') + '" data-action="App.setAuditReadyFw" data-id="' + esc(f) + '">' + esc(fwName(f)) + (x ? ' <span class="src" style="color:inherit">' + (x.applicable && !x.noScore ? x.pct + '%' : '\u2014') + '</span>' : '') + '</button>';
+      return '<button type="button" role="tab" class="btn ' + (f === fw ? '' : 'ghost ') + 'sm" aria-selected="' + (f === fw ? 'true' : 'false') + '" data-action="App.setAuditReadyFw" data-id="' + esc(f) + '">' + esc(fwName(f)) + (x ? ' <span class="src" style="color:inherit">' + (x.applicable && !x.noScore ? x.checksDone + '/' + x.checksTotal : '\u2014') + '</span>' : '') + '</button>';
     }).join('') + '</div>';
     var ctlLine = r.implemented + ' of ' + r.applicable + ' applicable controls Implemented, ' + r.withEvidence + ' with evidence linked' + (r.draftEvidence ? ' (' + r.draftEvidence + ' to a draft nobody has approved)' : '');
     var head = '<div class="card ar-head" style="padding:16px 18px">' +
@@ -7604,8 +7605,10 @@ function showModal(opts) {
       '<p style="margin:0 0 6px"><b>This ends in:</b> ' + esc(r.ends) + '</p>' +
       '<p class="src" style="margin:0">' + esc(r.decides) + '</p></div>' +
       (r.noScore ? '<div style="flex:0 0 auto;text-align:right"><div style="font-size:34px;font-weight:700;line-height:1">\u2014</div><div class="src">not a readiness score</div></div></div>' :
-      '<div style="flex:0 0 auto;text-align:right"><div style="font-size:34px;font-weight:700;line-height:1">' + r.pct + '<small>%</small></div><div class="src">controls Implemented</div>' +
-      '<div class="src" style="margin-top:4px">' + r.checksDone + ' of ' + r.checksTotal + ' checks pass</div></div></div>') +
+      '<div style="flex:0 0 auto;text-align:right"><div style="font-size:34px;font-weight:700;line-height:1">' + r.checksDone + '<small> of ' + r.checksTotal + ' checks pass</small></div>' +
+      '<div style="margin-top:4px;font-weight:600;color:' + (r.blockers.length ? 'var(--fail, #b91c1c)' : 'var(--pass, #15803d)') + '">' + (r.blockers.length ? r.blockers.length + ' thing' + (r.blockers.length === 1 ? '' : 's') + ' an assessor would stop on' : 'Nothing here blocks booking') + '</div>' +
+      (r.postureFailing ? '<div class="src" style="margin-top:4px">' + r.postureFailing + ' Implemented control' + (r.postureFailing === 1 ? ' fails' : 's fail') + ' ' + (r.postureFailing === 1 ? 'its' : 'their') + ' scan check: to check</div>' : '') +
+      '<div class="src" style="margin-top:4px">' + r.pct + '% of applicable controls marked Implemented</div></div></div>') +
       (r.scoreNote ? '<p class="src" style="margin:10px 0 0">' + esc(r.scoreNote) + '</p>' : '') +
       '<p class="src" style="margin:10px 0 0">' + esc(ctlLine) + (r.blockers.length ? '. ' + r.blockers.length + ' thing' + (r.blockers.length === 1 ? '' : 's') + ' an assessor would stop on.' : '.') + '</p>' +
       '<p class="src" style="margin:6px 0 0"><i>' + esc(r.caveat) + '</i></p></div>';
@@ -8545,12 +8548,16 @@ function showModal(opts) {
        certification that is not done, so it follows the client's own plan and dates. */
     var counts = null;
     if (fw) { var rowsFw = frameworkAppRows(fw).filter(function (c) { return c.app; }); counts = { n: rowsFw.filter(function (c) { return c.st === 'Implemented'; }).length, of: rowsFw.length }; }
+    /* One honest line beside the controls figure: the same checks the Audit ready screen shows. */
+    var arLine = '';
+    try { if (fw) { var arx = auditReadyFor(fw); if (arx && !arx.noScore) arLine = arx.checksDone + ' of ' + arx.checksTotal + ' checks pass' + (arx.blockers.length ? '; ' + arx.blockers.length + ' would stop an assessor' : '; nothing blocks booking') + (arx.postureFailing ? '; ' + arx.postureFailing + ' Implemented to check against the scan' : ''); } } catch (e2) { arLine = ''; }
     var nextStep = '';
     try { var rd = certRoadData(today).road; if (rd && rd.next) nextStep = rd.next.label + (rd.next.state === 'late' ? ', late (was due ' + fmtDate(rd.next.date) + ')' : ', due ' + fmtDate(rd.next.date)); } catch (e1) { /* plan not loaded yet: no next step line */ }
     var hero = '<div class="dh-tile dh-hero"><button class="dh-hero-main" data-action="App.goSoaFw" data-id="' + (fw || '') + '">' +
       '<span class="dh-hero-k">' + (fw ? esc(fwName(fw)) + ' controls in place' : 'Controls in place') + '</span>' +
       '<b>' + (ready == null ? '—' : ready + '<small>%</small>') + '</b>' +
       '<span class="src">' + (counts ? counts.n + ' of ' + counts.of + ' controls marked Implemented. Not a forecast of your audit result.' : 'Controls marked Implemented') + '</span></button>' +
+      (arLine ? '<p class="dh-ready" style="margin:6px 0 0;font-size:13px"><span style="font-weight:600">Audit ready?</span> ' + esc(arLine) + '</p>' : '') +
       (nextStep ? '<p class="dh-next"><span>Next</span> ' + esc(nextStep) + '</p>' : '') +
       '<div class="dh-hero-b">' + (nextStep ? '<button class="btn sm" data-action="App.openBuild">Open the plan</button> ' : '') + '<button class="btn ghost sm" data-action="App.go" data-id="auditready">Audit ready?</button></div></div>';
     el.innerHTML = hero +

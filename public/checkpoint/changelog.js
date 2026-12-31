@@ -12,6 +12,13 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.313.6',
+    date: '2026-12-31',
+    entries: [
+      'Readiness now says the same thing on every screen. On Audit ready the big number is how many checks pass (for example 7 of 15), with the things an assessor would stop on named under it. The share of controls marked Implemented is still shown, labelled for what it counts. The Dashboard shows the same checks line beside its controls figure, so 100% of controls Implemented can no longer sit next to a "ready" look while checks are failing. A control marked Implemented that fails its own scan check is listed as something to check, apart from the things an assessor would stop on, so the headline is accurate rather than harsher.'
+    ]
+  },
+  {
     version: '1.313.5',
     date: '2026-12-31',
     entries: [
