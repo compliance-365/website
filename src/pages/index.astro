@@ -156,15 +156,15 @@ const faqLd = {
     <div class="hero-dk-copy">
       <p class="hdk-eyebrow hdk-rise" style="--rise:1"><span class="hdk-eb-long">ISO 27001 · SOC 2 · Essential Eight · ISO 42001 · Privacy</span><span class="hdk-eb-short">ISO 27001 · SOC 2 · Essential 8</span></p>
       <h1 class="hdk-h1">
-        <!-- Two lines of copy (Matt chose this wording on 17 Dec 2026). Each
+        <!-- Two lines of copy (Matt chose option A on 31 Dec 2026, replacing the 17 Dec wording). Each
              .hl is an overflow-hidden mask and .hl-i slides up inside it as a
              block, so a line that wraps on a narrower screen still animates
              cleanly: the whole wrapped line moves together. -->
-        <span class="hl"><span class="hl-i" style="--hl:1">Audit-ready in weeks.</span></span>
-        <span class="hl"><span class="hl-i" style="--hl:2">Owned by you, <em class="hdk-accent">not rented.</em></span></span>
+        <span class="hl"><span class="hl-i" style="--hl:1">Get audit-ready in the</span></span>
+        <span class="hl"><span class="hl-i" style="--hl:2"><b class="hdk-h1-b">Microsoft 365 you already use.</b></span></span>
       </h1>
       <p class="hdk-sub hdk-rise" style="--rise:2">
-        <span class="hdk-sub-long">Fixed price, inside the Microsoft 365 you already use, with no platform holding your data. We set you up to stay audit-ready, not just to pass once.{' '}</span><span class="hdk-sub-short">Fixed price, inside the Microsoft 365 you already use, with no platform holding your data.{' '}</span><strong>Our prices are published and fixed up front.</strong>
+        We do the heavy lifting for a fixed price, published up front. Everything we build stays with you.
       </p>
       <form class="hdk-dom hdk-rise" style="--rise:3" action={`${base}check-your-domain/`} method="get" id="hdkDom" novalidate>
         <label for="hdkDomIn" class="hdk-dom-l">See how your business looks from the outside. Free, no sign-up.</label>
@@ -810,7 +810,7 @@ const faqLd = {
     font-family: Manrope, system-ui, sans-serif;
   }
   .hdk-sub strong { color: #FAF7F1; font-weight: 700; }
-  .hdk-sub-short { display: none; }
+  .hdk-h1-b { font-weight: 700; }
   .hdk-eb-short { display: none; }
   .hdk-dom { margin-top: 22px; max-width: 520px; }
   .hdk-dom-l { display:block; font-size: .9rem; font-weight: 700; color: #FAF7F1; margin-bottom: .5rem; }
@@ -1024,8 +1024,6 @@ const faqLd = {
     /* Two sentences on a phone so both buttons show on the first screen. */
     .hdk-eb-long { display: none; }
     .hdk-eb-short { display: inline; }
-    .hdk-sub-long { display: none; }
-    .hdk-sub-short { display: inline; }
     .hdk-sub { margin-top: 18px; }
     .hdk-ctas { margin-top: 20px; gap: 12px; }
     .hero-dk-inner {
