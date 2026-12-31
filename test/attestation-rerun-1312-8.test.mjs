@@ -15,10 +15,13 @@ describe('who still needs asking (logic)', () => {
     { docName: 'Q', docVersion: '1.0', upn: 'd@x.com', userId: 'od', status: 'Assigned' }
   ];
   const users = ['a', 'b', 'c', 'd', 'e'].map((n) => ({ id: 'o' + n, upn: n.toUpperCase() + '@x.com', name: n }));
-  test('only an open request for the same document and version is skipped', () => {
+  // 1.313.4: someone who already acknowledged this version is left out too (it was asked again in 1.312.8).
+  // A different version or a different document still asks them.
+  test('a request, open or acknowledged, for the same document and version is skipped', () => {
     const r = CheckpointLib.attestationAudienceToAsk(users, rows, 'P', '1.0');
-    assert.deepEqual(r.skipped.map((u) => u.name), ['a']);
-    assert.deepEqual(r.ask.map((u) => u.name), ['b', 'c', 'd', 'e']);
+    assert.deepEqual(r.skipped.map((u) => u.name), ['a', 'b']);
+    assert.equal(r.acknowledged, 1);
+    assert.deepEqual(r.ask.map((u) => u.name), ['c', 'd', 'e']);
   });
   test('matches on sign-in name when there is no account id, ignoring case', () => {
     const r = CheckpointLib.attestationAudienceToAsk([{ id: '', upn: 'A@X.com', name: 'a' }], [{ docName: 'P', docVersion: '1', upn: 'a@x.com', status: 'Assigned' }], 'P', '1');
@@ -76,7 +79,7 @@ describe('stopped campaign, run again', { skip: skipReason || false }, () => {
       assert.equal(robot.items('Attestations').length, 2, 'two rows were saved before it stopped');
       await a.evaluate(() => { window.__failThird = false; });
       const ask = await launch();
-      assert.match(ask, /2 more already have an open request/);
+      assert.match(ask, /2 more already have a request for this version/);
       assert.match(ask, /to 2 people/);
       await until(() => robot.items('Attestations').length >= 4, 30000);
       const rows = robot.items('Attestations');

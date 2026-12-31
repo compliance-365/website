@@ -1,4 +1,4 @@
-// 1.313.4: every "Do it" prompt must clear, or say what is left and who does it.
+// 1.313.5: every "Do it" prompt must clear, or say what is left and who does it.
 // Found by pressing each button on a made-up client (Checkpoint 1.312.5, 31 Dec 2026), not by comparing with the old build.
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';

@@ -173,7 +173,8 @@ describe('a tenant built on 1.281.1, opened in this build', { skip: skipReason |
       window.Graph.g = (url, o) => { if (window.__fail && o && String(o.method).toUpperCase() === 'POST' && /\/items$/.test(String(url)) && o.body && o.body.fields && /^ATT-/.test(o.body.fields.RefId || '') && ++posts >= 2) { const e = new Error('Graph 500'); e.status = 500; return Promise.reject(e); } return real(url, o); };
     });
     const ask1 = await launchCampaign(a);
-    assert.match(ask1, /1 more already has an open request/, 'two already has an open request; one acknowledged it, so is asked again as before');
+    // 1.313.4: 'one' acknowledged v1.0 and 'two' has it open; neither is asked again (1.312.8 asked 'one' again).
+    assert.match(ask1, /2 more already have a request for this version \(1 already acknowledged it\)/, 'two has an open request and one acknowledged it: neither is asked again');
     await until(async () => /Stopped partway/.test(await a.locator('#campaignLaunchStatus').innerText()));
     const afterStop = Object.values(T.lists).find((l) => l.name === 'Checkpoint Attestations');
     const n1 = Object.keys(afterStop.items).length;
@@ -191,7 +192,8 @@ describe('a tenant built on 1.281.1, opened in this build', { skip: skipReason |
     const perPerson = {};
     open.forEach((f) => { perPerson[f.UserUpn] = (perPerson[f.UserUpn] || 0) + 1; });
     assert.deepEqual(Object.values(perPerson).filter((n) => n > 1), [], 'nobody has two open requests: ' + JSON.stringify(perPerson));
-    assert.deepEqual(Object.keys(perPerson).sort(), USERS.map((n) => n + '@x.com').sort(), 'everyone has one');
+    // 'one' acknowledged this version before, so has no new open request (the acknowledged row is untouched).
+    assert.deepEqual(Object.keys(perPerson).sort(), USERS.filter((n) => n !== 'one').map((n) => n + '@x.com').sort(), 'everyone who had not acknowledged has one');
     assert.equal(new Set(att.map((f) => f.RefId)).size, att.length, 'every record number is its own');
     // The two rows 1.281.1 wrote are untouched.
     const snap = snapshot(T);

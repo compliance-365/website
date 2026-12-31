@@ -19014,7 +19014,7 @@ function showModal(opts) {
     /* Whoever already has an open request for this version is not asked again (1.312.8). */
     var known = S.attestations || [];
     try { known = known.concat(await Store.currentAttestationRows()); } catch (e) { warn(e); /* the register this window read is still checked */ }
-    var split = window.CheckpointLib.attestationAudienceToAsk(users, known, doc.name, doc.version || '');
+    var split = window.CheckpointLib.attestationAudienceToAsk(users, known, doc.name, doc.version || '', { askAgain: !!opts.askAgain });
     var alreadyAsked = split.skipped.length;
     users = split.ask;
     if (!users.length) return { campaignId: '', rows: [], sent: null, alreadyAsked: alreadyAsked };
@@ -19090,9 +19090,9 @@ function showModal(opts) {
     if (!users.length) { busy(false); toast('No eligible people found in the directory.'); return; }
     var res = await createAttestationCampaign(doc, users, { notify: true, changeNote: changeNote });
     busy(false);
-    if (!res.error && !res.rows.length) { toast('Everyone already has an open request for this version, so nothing new was sent.'); renderAttestations(); renderNavCounts(); return; }
+    if (!res.error && !res.rows.length) { toast('Everyone already has a request for this version (open or acknowledged), so nothing new was sent.'); renderAttestations(); renderNavCounts(); return; }
     if (res.error) { warn(res.error); toastError('Stopped partway — re-run it from Policy attestation for whoever is missing.'); }
-    else toast('<b>' + esc(doc.name) + '</b> sent to ' + res.rows.length + ' people' + (res.alreadyAsked ? ' (' + res.alreadyAsked + ' already had an open request)' : '') + (sp.leftOut.length && !includeLeft ? ' (' + sp.leftOut.length + ' left out: no mailbox or licence)' : '') + (res.sent && res.sent.failed ? ' (' + res.sent.failed + ' emails failed)' : '') + '.');
+    else toast('<b>' + esc(doc.name) + '</b> sent to ' + res.rows.length + ' people' + (res.alreadyAsked ? ' (' + res.alreadyAsked + ' already had a request for this version)' : '') + (sp.leftOut.length && !includeLeft ? ' (' + sp.leftOut.length + ' left out: no mailbox or licence)' : '') + (res.sent && res.sent.failed ? ' (' + res.sent.failed + ' emails failed)' : '') + '.');
     renderAttestations(); renderNavCounts();
   }
 
@@ -19460,7 +19460,7 @@ function showModal(opts) {
     return '<div class="d-sec cf" id="clauseFinish"><h4>Finish this clause: ' + f.left + ' step' + (f.left === 1 ? '' : 's') + ' left</h4><ol class="cf-steps">' +
       f.steps.map(function (st, i) {
         return '<li class="' + (i === 0 ? 'cf-now' : '') + '"><div class="cf-t"><b>' + esc(st.label) + '</b><span class="src">' + esc(st.why.length > 220 ? st.why.slice(0, 217) + '…' : st.why) + '</span></div>' +
-          (ro ? '' : '<button class="btn ' + (i === 0 ? '' : 'ghost ') + 'sm" data-action="' + esc(st.action) + '"' + (st.arg ? ' data-id="' + esc(st.arg) + '"' : '') + '>' + (i === 0 ? 'Do this now' : 'Do it') + '</button>') + '</li>';
+          (ro ? '' : '<button class="btn ' + (i === 0 ? '' : 'ghost ') + 'sm" data-action="' + esc(st.action) + '"' + (st.arg ? ' data-id="' + esc(st.arg) + '"' : '') + '>' + (st.action === 'App.go' ? 'Open' : i === 0 ? 'Do this now' : 'Do it') + '</button>') + '</li>';
       }).join('') + '</ol></div>';
   }
   function renderClausesDashboard() {
@@ -19492,6 +19492,47 @@ function showModal(opts) {
     var docs = (window._docs || S.documents || []).map(function (d) { return { tplId: d.tplId, status: docStatusOf(d) }; });
     return { titles: titles, docs: docs };
   }
+  /* What is left for the people, in a line: shown instead of a button that could only say "already done" (1.313.4).
+     Counts come from the registers the clause checks read. */
+  /* The audits this window knows, plus whatever SharePoint holds now that another window may have added (1.313.4),
+     so an out-of-date window does not schedule the programme a second time. */
+  async function knownAudits() {
+    var known = (S.audits || []).slice();
+    try { known = known.concat(await Store.currentAuditRows()); } catch (e) { warn(e); /* this window's own list is still checked */ }
+    return known;
+  }
+  function clauseWaitingDetail(kind) {
+    var L = window.CheckpointLib, today = L.todayStr();
+    function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+    if (kind === 'training') {
+      var open = L.awarenessTrainingRows(S.training || []).filter(function (t) { return t.status !== 'Completed' && t.status !== 'Exempt'; });
+      var who = {}, late = {};
+      open.forEach(function (t) { var k = String(t.upn || t.id).toLowerCase(); who[k] = 1; if (t.due && t.due < today) late[k] = 1; });
+      var n = Object.keys(who).length, nl = Object.keys(late).length;
+      return n ? plural(n, 'person still has', 'people still have') + ' training to finish' + (nl ? ' (' + nl + ' overdue)' : '') + '. This clears when everyone assigned has finished.' : '';
+    }
+    if (kind === 'policy') {
+      var seen = {}, bits = [];
+      L.attestationCampaigns((S.attestations || []).filter(function (r) { return /Information Security Policy|AI Policy|Privacy Policy/i.test(r.docName || ''); })).forEach(function (c) {
+        if (seen[c.docName]) return; seen[c.docName] = 1;
+        if (c.pct < 90 && c.outstanding) bits.push(plural(c.outstanding, 'person has', 'people have') + ' not yet acknowledged the ' + c.docName + ' (' + c.pct + '% so far)');
+      });
+      return bits.length ? bits.join('; ') + '. This clears at 90%.' : '';
+    }
+    if (kind === 'legal') {
+      var rows = S.legal || [];
+      var unsure = rows.filter(function (r) { return r.applies !== 'Yes' && r.applies !== 'No'; }).length;
+      var unlinked = rows.filter(function (r) { return r.applies === 'Yes' && !(r.controls || []).length; }).length;
+      var unowned = rows.filter(function (r) { return r.applies === 'Yes' && !String(r.owner || '').trim(); }).length;
+      return [unsure ? plural(unsure, 'requirement is', 'requirements are') + ' still to confirm' : '', unlinked ? plural(unlinked, 'confirmed requirement has', 'confirmed requirements have') + ' no control linked' : '', unowned ? plural(unowned, 'confirmed requirement has', 'confirmed requirements have') + ' no owner' : ''].filter(Boolean).join('; ') + (unsure || unlinked || unowned ? '.' : '');
+    }
+    if (kind === 'stage1') {
+      var md = mandatoryDocsStatus().filter(function (m) { return /^\d/.test(m.ref); });
+      var left = md.filter(function (m) { return m.status !== 'done'; }).length;
+      return left ? plural(left, 'item', 'items') + ' of ' + md.length + ' still to do.' : '';
+    }
+    return '';
+  }
   function renderClauseAutopilot(ctx) {
     var el = document.getElementById('clauseAutopilot');
     if (!el) return;
@@ -19513,24 +19554,28 @@ function showModal(opts) {
     var groups = [
       { by: 'checkpoint', head: 'Checkpoint does it', sub: 'One click: Checkpoint produces the record.' },
       { by: 'meeting', head: 'Checkpoint prepares it, you hold it', sub: 'Everything is filled in; top management or the auditor still has to sit down.' },
-      { by: 'you', head: 'Needs your decision', sub: 'A judgement only the organisation can make.' }
+      { by: 'you', head: 'Needs your decision', sub: 'A judgement only the organisation can make.' },
+      { by: 'you', waiting: true, head: 'Waiting on people', sub: 'Checkpoint has done its part. These clear on their own when the work is done.' }
     ];
     var ro = !!READONLY;
     el.innerHTML = '<div class="card" style="padding:14px 16px;margin-bottom:16px">' +
       '<h3 style="margin:0 0 4px">Getting the clauses to 100%</h3>' +
       '<p class="src" style="margin:0 0 10px">' + met + ' of ' + total + ' clause requirements met. Checkpoint runs the management system (Clauses 4-10); the Annex A controls in the Statement of Applicability are yours.</p>' +
       groups.map(function (g) {
-        var rows = plan.filter(function (p) { return p.fix.by === g.by; });
+        var rows = plan.filter(function (p) { return p.fix.by === g.by && !!p.fix.waiting === !!g.waiting; });
         if (!rows.length) return '';
         var rowHtml = function (p) {
             var clauses = p.reqs.map(function (r) { return r.clause; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
             return '<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)">' +
-              '<div style="font-size:12.5px">' + esc(p.fix.label) + '<div class="src">Covers ' + p.reqs.length + ' requirement' + (p.reqs.length > 1 ? 's' : '') + ' (' + esc(clauses.length > 3 ? clauses.slice(0, 3).join(', ') + ' and ' + (clauses.length - 3) + ' more' : clauses.join(', ')) + ')</div></div>' +
-              (ro ? '' : '<button class="btn ' + (g.by === 'checkpoint' ? '' : 'ghost ') + 'sm" style="flex:0 0 auto" data-action="' + esc(p.fix.action) + '"' + (p.fix.arg ? ' data-id="' + esc(p.fix.arg) + '"' : '') + '>' + (g.by === 'checkpoint' ? 'Do it' : 'Open') + '</button>') +
+              '<div style="font-size:12.5px">' + esc(p.fix.label) + (p.fix.waiting && clauseWaitingDetail(p.fix.waiting) ? '<div class="src">' + esc(clauseWaitingDetail(p.fix.waiting)) + '</div>' : '') + '<div class="src">Covers ' + p.reqs.length + ' requirement' + (p.reqs.length > 1 ? 's' : '') + ' (' + esc(clauses.length > 3 ? clauses.slice(0, 3).join(', ') + ' and ' + (clauses.length - 3) + ' more' : clauses.join(', ')) + ')</div></div>' +
+              (ro ? '' : g.waiting
+                /* Nothing for Checkpoint to do here: a plain line with a link, not another button. */
+                ? '<a href="#" class="src" style="flex:0 0 auto" data-action="' + esc(p.fix.action) + '"' + (p.fix.arg ? ' data-id="' + esc(p.fix.arg) + '"' : '') + '>See who</a>'
+                : '<button class="btn ' + (g.by === 'checkpoint' ? '' : 'ghost ') + 'sm" style="flex:0 0 auto" data-action="' + esc(p.fix.action) + '"' + (p.fix.arg ? ' data-id="' + esc(p.fix.arg) + '"' : '') + '>' + (g.by === 'checkpoint' ? 'Do it' : 'Open') + '</button>') +
               '</div>';
           };
         /* Three steps first; the rest open on demand, so a long list is not a wall of buttons. */
-        var TOP = 3, openKey = '_clauseMore_' + g.by;
+        var TOP = g.waiting ? 99 : 3, openKey = '_clauseMore_' + g.by + (g.waiting ? 'W' : '');
         return '<div style="margin-top:10px"><b style="font-size:12.5px">' + esc(g.head) + '</b> <span class="src">' + esc(g.sub) + '</span>' +
           rows.slice(0, TOP).map(rowHtml).join('') +
           (rows.length > TOP ? '<details data-toggle-key="' + openKey + '"' + (window[openKey] ? ' open' : '') + ' style="margin-top:2px"><summary class="src" style="cursor:pointer;padding:6px 0">Show ' + (rows.length - TOP) + ' more</summary>' + rows.slice(TOP).map(rowHtml).join('') + '</details>' : '') + '</div>';
@@ -30172,6 +30217,7 @@ function showModal(opts) {
       }
       log('Induction sweep created <b>' + created + '</b> training record' + (created === 1 ? '' : 's') + '.');
       renderTraining();
+      renderClauses();
       renderNavCounts();
       toast(created === total
         ? created + ' induction record' + (created === 1 ? '' : 's') + ' created.'
@@ -30261,14 +30307,15 @@ function showModal(opts) {
       if (!users.length) { toast('Everyone in that audience was left out (no mailbox or licence). Tick "Include them too" to send anyway.'); return; }
 
       var notify = document.getElementById('campaignNotify').checked;
-      var toAsk = window.CheckpointLib.attestationAudienceToAsk(users, S.attestations || [], doc.name, doc.version || '');
-      if (!toAsk.ask.length) { toast('Everyone in that audience already has an open request for this version, so there is nothing to send.'); return; }
+      var askAgain = !!(document.getElementById('campaignAskAgain') || {}).checked;
+      var toAsk = window.CheckpointLib.attestationAudienceToAsk(users, S.attestations || [], doc.name, doc.version || '', { askAgain: askAgain });
+      if (!toAsk.ask.length) { toast('Everyone in that audience already has a request for this version (open or acknowledged), so there is nothing to send.'); return; }
       var ok = await showModal({
         title: 'Launch attestation campaign',
         message: 'Assign "' + doc.name + '" (v' + (doc.version || '—') + ') to ' + toAsk.ask.length + ' ' +
           (toAsk.ask.length === 1 ? 'person' : 'people') + ' from ' + fromLabel + ' (' + audienceNames(toAsk.ask) + ')' + (notify ? ', and email each of them a link' : '') + '?' +
           (leftOutN && !_includeLeft.campaign && !/^one:/.test(pick) ? ' ' + leftOutN + ' with no mailbox or licence ' + (leftOutN === 1 ? 'is' : 'are') + ' left out.' : '') +
-          (toAsk.skipped.length ? ' ' + toAsk.skipped.length + ' more already ' + (toAsk.skipped.length === 1 ? 'has' : 'have') + ' an open request for this version and will be left out.' : ''),
+          (toAsk.skipped.length ? ' ' + toAsk.skipped.length + ' more already ' + (toAsk.skipped.length === 1 ? 'has' : 'have') + ' a request for this version' + (toAsk.acknowledged ? ' (' + toAsk.acknowledged + ' already acknowledged it)' : '') + ' and will be left out.' : ''),
         confirmText: 'Launch',
         cancelText: 'Cancel'
       });
@@ -30276,7 +30323,7 @@ function showModal(opts) {
 
       btn.disabled = true;
       var changeNote = ((document.getElementById('campaignChangeNote') || {}).value || '').trim();
-      var res = await createAttestationCampaign(doc, users, { notify: notify, changeNote: changeNote, audience: fromLabel, onProgress: function (t) { statusEl.textContent = t; } });
+      var res = await createAttestationCampaign(doc, users, { notify: notify, askAgain: askAgain, changeNote: changeNote, audience: fromLabel, onProgress: function (t) { statusEl.textContent = t; } });
       if (res.error) {
         warn(res.error);
         statusEl.innerHTML = '<span style="color:var(--fail)">Stopped partway: ' + esc(res.error.message || res.error) + '. The records already created are listed below and the campaign can be re-run for whoever is missing.</span>';
@@ -30286,11 +30333,11 @@ function showModal(opts) {
       }
       var rows = res.rows;
       if (!rows.length) {
-        statusEl.innerHTML = '<span style="color:var(--pass)">Everyone in that audience already has an open request for this version, so nothing new was created.</span>';
+        statusEl.innerHTML = '<span style="color:var(--pass)">Everyone in that audience already has a request for this version (open or acknowledged), so nothing new was created.</span>';
         btn.disabled = false;
         return;
       }
-      var skipNote = res.alreadyAsked ? ' ' + res.alreadyAsked + ' ' + (res.alreadyAsked === 1 ? 'person' : 'people') + ' already had an open request and ' + (res.alreadyAsked === 1 ? 'was' : 'were') + ' left out.' : '';
+      var skipNote = res.alreadyAsked ? ' ' + res.alreadyAsked + ' ' + (res.alreadyAsked === 1 ? 'person' : 'people') + ' already had a request for this version and ' + (res.alreadyAsked === 1 ? 'was' : 'were') + ' left out.' : '';
       if (notify) {
         var sent = res.sent;
         statusEl.innerHTML = sent.failed
@@ -30302,6 +30349,7 @@ function showModal(opts) {
       btn.disabled = false;
       document.getElementById('newCampaignPanel').style.display = 'none';
       renderAttestations();
+      renderClauses();
       renderNavCounts();
     },
 
@@ -31756,8 +31804,9 @@ function showModal(opts) {
     planInternalAudits: async function (fw) {
       var cert = certRecords()[fw];
       if (!cert || !cert.issued) return;
-      var auditFw = fw === 'iso27701' ? 'iso27001' : fw;
-      var existing = (S.audits || []).map(function (a) { return a.scope; });
+      var auditFw = fw;
+      /* Each audit belongs to one management system, so an ISO 27701 programme is not skipped because ISO 27001 already has the same scope text. */
+      var existing = (await knownAudits()).filter(function (a) { return fw !== 'iso27701' || (a.fw || 'iso27001') === 'iso27701'; }).map(function (a) { return a.scope; });
       var plan = window.CheckpointLib.internalAuditProgramme(cert).filter(function (p) { return existing.indexOf(p.scope) === -1; });
       if (!plan.length) { toast('The internal audit programme for this cycle is already scheduled.'); return; }
       var ok = await showModal({
@@ -32896,7 +32945,7 @@ function showModal(opts) {
       busy(false);
       audit('Legal register starting set added', 'Legal', '', '', n + ' requirement(s)');
       toast('<b>' + n + '</b> requirement(s) added — confirm which apply');
-      renderLegal(); renderNavCounts();
+      renderLegal(); renderClauses(); renderNavCounts();
     },
 
     addLegalReq: async function () { await legalEditModal(null); },
@@ -35248,7 +35297,8 @@ function showModal(opts) {
        one full internal audit Stage 2 expects to see. */
     planAuditProgramme: async function () {
       App.closeDrawer && App.closeDrawer();
-      var fws = entitledFrameworks().filter(function (f) { return f === 'iso27001' || f === 'iso42001'; });
+      /* ISO 27701 is audited on its own too: Clause 9.2 asks for a programme for each management system held (1.313.4). */
+      var fws = entitledFrameworks().filter(function (f) { return f === 'iso27001' || f === 'iso42001' || f === 'iso27701'; });
       if (!fws.length) fws = ['iso27001'];
       var certs = certRecords();
       var certified = fws.filter(function (f) { return certs[f] && certs[f].issued; });
@@ -35257,8 +35307,9 @@ function showModal(opts) {
       if (!pre.length) return;
       var today = window.CheckpointLib.todayStr();
       var plan = [];
+      var known = await knownAudits();
       pre.forEach(function (f) {
-        window.CheckpointLib.preCertificationAudits(today, f, (S.audits || []).filter(function (a) { return (a.fw || 'iso27001') === f; }))
+        window.CheckpointLib.preCertificationAudits(today, f, known.filter(function (a) { return (a.fw || 'iso27001') === f; }))
           .forEach(function (p) { plan.push({ fw: f, planned: p.planned, scope: p.scope }); });
       });
       if (!plan.length) { App.go('audits'); toast('The pre-certification internal audit is already scheduled.'); return; }
@@ -35330,7 +35381,7 @@ function showModal(opts) {
       busy(false);
       log('Operating rhythm scheduled: <b>' + added + '</b> recurring activit' + (added === 1 ? 'y' : 'ies') + ' added to the compliance calendar.');
       toast('<b>' + added + '</b> recurring activit' + (added === 1 ? 'y' : 'ies') + ' scheduled');
-      renderCalendar(); renderSoa(); renderNavCounts(); renderDash();
+      renderCalendar(); renderSoa(); renderClauses(); renderNavCounts(); renderDash();
     },
 
     /* The organisation owns its calendar: frequency, owner, title and
