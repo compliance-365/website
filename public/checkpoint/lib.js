@@ -12595,12 +12595,17 @@
      too. They have done what was asked; a second email for the same version only confuses and lowers nothing.
      A new version of the policy asks everyone again. `acknowledged` says how many of the skipped had
      already acknowledged. An exempt person is left out of nothing: exemption is the practitioner's own call. */
-  function attestationAudienceToAsk(users, rows, docName, docVersion) {
+  function attestationAudienceToAsk(users, rows, docName, docVersion, opts) {
+    opts = opts || {};
+    /* A policy is not a one-off: an acknowledgement older than a year (the same 365 days the clause check uses)
+       no longer counts, so staff are asked again when it is due. The sender can also choose to ask again now. */
+    var nowDay = opts.today || todayStr(), days = opts.days || 365, again = !!opts.askAgain;
     var openIds = {}, openUpns = {}, doneIds = {}, doneUpns = {};
     (rows || []).forEach(function (r) {
       if (!r || r.docName !== docName || String(r.docVersion || '') !== String(docVersion || '')) return;
       if (r.status === 'Exempt') return;
       var done = r.status === 'Acknowledged' || !!r.acknowledged;
+      if (done && (again || (/^\d{4}-\d{2}-\d{2}/.test(String(r.acknowledged || '')) && daysBetweenDateStr(String(r.acknowledged).slice(0, 10), nowDay) > days))) return;
       if (r.userId) (done ? doneIds : openIds)[r.userId] = true;
       if (r.upn) (done ? doneUpns : openUpns)[String(r.upn).toLowerCase()] = true;
     });
@@ -16806,6 +16811,8 @@
         var policyName = is42 ? 'AI Policy' : 'Information Security Policy';
         var camp = attestationCampaigns((s.attestations || []).filter(function (r) { return title.test(r.docName || ''); }))[0];
         if (!camp) return { st: 'missing', note: 'No acknowledgement campaign for the ' + policyName + ' yet' };
+        /* Not a one-off: once the latest round is over a year old the step comes back as due. */
+        if (camp.pct >= 90 && camp.launched && !within(camp.launched, 365)) return { st: 'partial', note: 'Staff last acknowledged the ' + policyName + ' over a year ago (' + camp.launched + ')', gapIds: ['policyDue'] };
         return camp.pct >= 90 ? { st: 'done', note: camp.acknowledged + ' of ' + (camp.acknowledged + camp.outstanding) + ' staff acknowledged the policy (' + camp.pct + '%)' }
           : { st: 'partial', note: 'Policy acknowledged by ' + camp.pct + '% of staff (target 90%)', gapIds: ['policyWaiting'] };
       case 'policyCurrent':
@@ -17045,6 +17052,7 @@
     objectivesOffTrack: { by: 'you', key: 'objectivesOffTrack', label: 'Bring the objectives back on track, or record their outcome', action: 'App.go', arg: 'objectives' },
     /* With people: Checkpoint has done its part and the button would only say "already done". `waiting` names what the screen counts. */
     trainingWaiting: { by: 'you', key: 'trainingWaiting', waiting: 'training', label: 'Staff are finishing their awareness training', action: 'App.go', arg: 'training' },
+    policyDue: { by: 'checkpoint', key: 'acknowledge', label: 'Ask staff to acknowledge the policy again (due yearly)', action: 'App.startPolicyCampaign' },
     policyWaiting: { by: 'you', key: 'policyWaiting', waiting: 'policy', label: 'Staff are acknowledging the policy', action: 'App.go', arg: 'attestations' },
     legalConfirm: { by: 'you', key: 'legalConfirm', waiting: 'legal', label: 'Confirm which legal and regulatory requirements apply, and link each to a control', action: 'App.go', arg: 'legal' },
     soa: { by: 'you', key: 'soa', label: 'Annex A: decide and progress each control in the Statement of Applicability', action: 'App.go', arg: 'soa' },

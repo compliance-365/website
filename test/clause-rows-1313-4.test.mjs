@@ -250,7 +250,10 @@ async function scenario(name, ents, expect) {
     const want = expect.audits;
     await until(() => robot.items('Audits').length >= want, 20000);
     assert.equal(robot.items('Audits').length, want, 'two audits for each framework held');
-    const byFw = await a.evaluate(() => { const o = {}; window.__S().audits.forEach((x) => { o[x.fw] = (o[x.fw] || 0) + 1; }); return o; });
+    const countByFw = () => a.evaluate(() => { const o = {}; window.__S().audits.forEach((x) => { o[x.fw] = (o[x.fw] || 0) + 1; }); return o; });
+    /* The saved list fills first; the screen's own copy follows a moment later. */
+    for (let i = 0; i < 40 && JSON.stringify(await countByFw()) !== JSON.stringify(Object.assign({}, await countByFw(), expect.auditFw)); i++) await a.waitForTimeout(250);
+    const byFw = await countByFw();
     assert.deepEqual(byFw, expect.auditFw);
     await a.waitForFunction(() => !/Schedule the internal audit programme/.test(document.getElementById('clauseAutopilot').innerText), null, { timeout: 15000 });
     await a.evaluate(() => window.App.planAuditProgramme());
@@ -327,5 +330,28 @@ describe('on screen, on made-up data', { skip: skipReason || false }, () => {
   });
   test('ISO 27001, ISO 42001 and ISO 27701', async () => {
     await scenario('mix', { iso27001: true, iso42001: true, iso27701: true }, { audits: 6, auditFw: { iso27001: 2, iso42001: 2, iso27701: 2 }, aiRegister: true });
+  });
+});
+
+describe('policy acknowledgement is yearly, not one-off (logic)', () => {
+  const users = [{ id: 'u1', upn: 'a@x', name: 'A' }, { id: 'u2', upn: 'b@x', name: 'B' }, { id: 'u3', upn: 'c@x', name: 'C' }];
+  const ack = (upn, id, day) => ({ id: 'AT-' + id, campaign: 'C1', docName: 'Information Security Policy', docVersion: '1.0', upn, userId: id, status: 'Acknowledged', assigned: day, acknowledged: day });
+  const rows = [ack('a@x', 'u1', '2026-11-01'), ack('b@x', 'u2', '2025-11-01')];
+  test('a recent acknowledgement is skipped, a year-old one is asked again', () => {
+    const r = L.attestationAudienceToAsk(users, rows, 'Information Security Policy', '1.0', { today: TODAY });
+    assert.deepEqual(r.ask.map((u) => u.id), ['u2', 'u3']);
+    assert.deepEqual(r.skipped.map((u) => u.id), ['u1']);
+  });
+  test('the sender can choose to ask everyone again; open requests are still never doubled', () => {
+    const open = { id: 'AT-9', campaign: 'C2', docName: 'Information Security Policy', docVersion: '1.0', upn: 'c@x', userId: 'u3', status: 'Assigned', assigned: TODAY };
+    const r = L.attestationAudienceToAsk(users, rows.concat([open]), 'Information Security Policy', '1.0', { today: TODAY, askAgain: true });
+    assert.deepEqual(r.ask.map((u) => u.id), ['u1', 'u2']);
+    assert.deepEqual(r.skipped.map((u) => u.id), ['u3']);
+  });
+  test('the clause row is hidden while the round is under a year old and returns once it is due', () => {
+    const camp = (day) => [1, 2, 3, 4].map((i) => ({ id: 'AT' + i, campaign: 'C1', docName: 'Information Security Policy', docVersion: '1.0', upn: i + '@x', status: 'Acknowledged', assigned: day, acknowledged: day }));
+    assert.ok(!plan(['iso27001'], { attestations: camp('2026-06-01') }).plan.some((x) => x.fix.action === 'App.startPolicyCampaign'));
+    const due = plan(['iso27001'], { attestations: camp('2025-10-01') });
+    assert.ok(find(due, 'acknowledge'), 'due again after a year');
   });
 });

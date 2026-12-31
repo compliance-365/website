@@ -18992,7 +18992,7 @@ function showModal(opts) {
     /* Whoever already has an open request for this version is not asked again (1.312.8). */
     var known = S.attestations || [];
     try { known = known.concat(await Store.currentAttestationRows()); } catch (e) { warn(e); /* the register this window read is still checked */ }
-    var split = window.CheckpointLib.attestationAudienceToAsk(users, known, doc.name, doc.version || '');
+    var split = window.CheckpointLib.attestationAudienceToAsk(users, known, doc.name, doc.version || '', { askAgain: !!opts.askAgain });
     var alreadyAsked = split.skipped.length;
     users = split.ask;
     if (!users.length) return { campaignId: '', rows: [], sent: null, alreadyAsked: alreadyAsked };
@@ -19546,11 +19546,14 @@ function showModal(opts) {
             var clauses = p.reqs.map(function (r) { return r.clause; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
             return '<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)">' +
               '<div style="font-size:12.5px">' + esc(p.fix.label) + (p.fix.waiting && clauseWaitingDetail(p.fix.waiting) ? '<div class="src">' + esc(clauseWaitingDetail(p.fix.waiting)) + '</div>' : '') + '<div class="src">Covers ' + p.reqs.length + ' requirement' + (p.reqs.length > 1 ? 's' : '') + ' (' + esc(clauses.length > 3 ? clauses.slice(0, 3).join(', ') + ' and ' + (clauses.length - 3) + ' more' : clauses.join(', ')) + ')</div></div>' +
-              (ro ? '' : '<button class="btn ' + (g.by === 'checkpoint' ? '' : 'ghost ') + 'sm" style="flex:0 0 auto" data-action="' + esc(p.fix.action) + '"' + (p.fix.arg ? ' data-id="' + esc(p.fix.arg) + '"' : '') + '>' + (g.by === 'checkpoint' ? 'Do it' : 'Open') + '</button>') +
+              (ro ? '' : g.waiting
+                /* Nothing for Checkpoint to do here: a plain line with a link, not another button. */
+                ? '<a href="#" class="src" style="flex:0 0 auto" data-action="' + esc(p.fix.action) + '"' + (p.fix.arg ? ' data-id="' + esc(p.fix.arg) + '"' : '') + '>See who</a>'
+                : '<button class="btn ' + (g.by === 'checkpoint' ? '' : 'ghost ') + 'sm" style="flex:0 0 auto" data-action="' + esc(p.fix.action) + '"' + (p.fix.arg ? ' data-id="' + esc(p.fix.arg) + '"' : '') + '>' + (g.by === 'checkpoint' ? 'Do it' : 'Open') + '</button>') +
               '</div>';
           };
         /* Three steps first; the rest open on demand, so a long list is not a wall of buttons. */
-        var TOP = 3, openKey = '_clauseMore_' + g.by + (g.waiting ? 'W' : '');
+        var TOP = g.waiting ? 99 : 3, openKey = '_clauseMore_' + g.by + (g.waiting ? 'W' : '');
         return '<div style="margin-top:10px"><b style="font-size:12.5px">' + esc(g.head) + '</b> <span class="src">' + esc(g.sub) + '</span>' +
           rows.slice(0, TOP).map(rowHtml).join('') +
           (rows.length > TOP ? '<details data-toggle-key="' + openKey + '"' + (window[openKey] ? ' open' : '') + ' style="margin-top:2px"><summary class="src" style="cursor:pointer;padding:6px 0">Show ' + (rows.length - TOP) + ' more</summary>' + rows.slice(TOP).map(rowHtml).join('') + '</details>' : '') + '</div>';
@@ -30273,7 +30276,8 @@ function showModal(opts) {
       if (!users.length) { toast('Everyone in that audience was left out (no mailbox or licence). Tick "Include them too" to send anyway.'); return; }
 
       var notify = document.getElementById('campaignNotify').checked;
-      var toAsk = window.CheckpointLib.attestationAudienceToAsk(users, S.attestations || [], doc.name, doc.version || '');
+      var askAgain = !!(document.getElementById('campaignAskAgain') || {}).checked;
+      var toAsk = window.CheckpointLib.attestationAudienceToAsk(users, S.attestations || [], doc.name, doc.version || '', { askAgain: askAgain });
       if (!toAsk.ask.length) { toast('Everyone in that audience already has a request for this version (open or acknowledged), so there is nothing to send.'); return; }
       var ok = await showModal({
         title: 'Launch attestation campaign',
@@ -30288,7 +30292,7 @@ function showModal(opts) {
 
       btn.disabled = true;
       var changeNote = ((document.getElementById('campaignChangeNote') || {}).value || '').trim();
-      var res = await createAttestationCampaign(doc, users, { notify: notify, changeNote: changeNote, audience: fromLabel, onProgress: function (t) { statusEl.textContent = t; } });
+      var res = await createAttestationCampaign(doc, users, { notify: notify, askAgain: askAgain, changeNote: changeNote, audience: fromLabel, onProgress: function (t) { statusEl.textContent = t; } });
       if (res.error) {
         warn(res.error);
         statusEl.innerHTML = '<span style="color:var(--fail)">Stopped partway: ' + esc(res.error.message || res.error) + '. The records already created are listed below and the campaign can be re-run for whoever is missing.</span>';

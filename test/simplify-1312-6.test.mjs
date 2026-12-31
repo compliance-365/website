@@ -54,8 +54,8 @@ describe('plain words, in the browser', () => {
       return { all, visible, more, text: el.innerText };
     });
     assert.ok(r.more.length >= 1 && r.more.every((x) => /^Show \d+ more$/.test(x)), JSON.stringify(r.more));
-    /* 1.313.4 added a fourth group ("Waiting on people"): three per group is at most 12 up front. */
-    assert.ok(r.visible <= 12 && r.visible < r.all, 'fewer buttons up front, same total behind it');
+    /* 1.313.4: the fourth group ("Waiting on people") is plain lines with a link, so the limit stays at nine. */
+    assert.ok(r.visible <= 9 && r.visible < r.all, 'fewer buttons up front, same total behind it');
     assert.doesNotMatch(r.text, /Meets \d+ requirement/);
     assert.match(r.text, /Covers \d+ requirement/);
     await page.locator('#clauseAutopilot details summary').first().click();

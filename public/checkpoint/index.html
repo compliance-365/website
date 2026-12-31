@@ -1368,6 +1368,10 @@
             <input type="checkbox" id="campaignNotify" checked style="margin-top:3px">
             <span>Email each recipient a link to the policy when the campaign launches (sent from your own mailbox).</span>
           </label>
+          <label style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--paper-dim);margin-bottom:14px">
+            <input type="checkbox" id="campaignAskAgain" style="margin-top:3px">
+            <span>Ask people again who already acknowledged this version. Leave this off unless you want a fresh acknowledgement now; anyone whose last one is over a year old is asked anyway.</span>
+          </label>
           <button class="btn sm" data-action="App.launchCampaign" id="launchCampaignBtn">Launch campaign</button>
           <div id="campaignLaunchStatus" style="font-size:12.5px;margin-top:10px"></div>
         </div>
