@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Marketing claims we cannot back with published evidence must not come back.
-const BANNED = [/100% first-time pass/i, /passed (its|their) audit first time/i, /pass(es)? (the |its |their )?(audit )?first[- ]time(?!")/i, /60[–-]80% (less|below)/i, /Below Big 4 fees/i, /100% across all engagements/i, /100% pass rate/i, /first-time passes/i, /first-time certification pass rate/i];
+const BANNED = [/100% first-time pass/i, /passed (its|their) audit first time/i, /pass(es)? (the |its |their )?(audit )?first[- ]time(?!")/i, /60[–-]80% (less|below)/i, /Below Big 4 fees/i, /100% across all engagements/i, /100% pass rate/i, /first-time passes/i, /first-time (certification )?pass rate/i];
 
 function walk(dir, out = []) {
   for (const n of readdirSync(dir)) {
