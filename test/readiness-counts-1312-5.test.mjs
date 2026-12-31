@@ -70,8 +70,9 @@ describe('2. role courses and the awareness figure', () => {
 
 describe('3. what counts as an audit and a review held', () => {
   const bareAudit = { id: 'AUD-1', fw: 'iso27001', status: 'Completed', completed: '2026-11-26', summary: '', results: {} };
-  const goodAudit = Object.assign({}, bareAudit, { summary: 'One minor nonconformity raised.' });
-  const resultAudit = Object.assign({}, bareAudit, { results: { 'A.5.1': { r: 'Conforms' } } });
+  // 1.313.4: the road to certification counts only an audit of Clauses 4 to 10 (as Audit ready does), and a review after it.
+  const goodAudit = Object.assign({}, bareAudit, { summary: 'One minor nonconformity raised.', scope: 'Clauses 4-10 (management system)' });
+  const resultAudit = Object.assign({}, bareAudit, { results: { 'A.5.1': { r: 'Conforms' } }, scope: 'Clauses 4-10 (management system)' });
   const dateOnly = { id: 'MR-1', date: '2026-12-27', decisions: 'Carry on.', inputs: '', record: '' };
   const legacy = { id: 'MR-2', date: '2026-12-27', decisions: 'Carry on.', inputs: 'Reviewed risks, incidents and audit results.', record: '' };
   const structured = { id: 'MR-3', date: '2026-12-27', decisions: 'Carry on.', inputs: JSON.stringify({ riskStatus: 'Top risks reviewed' }), record: '' };
@@ -87,9 +88,9 @@ describe('3. what counts as an audit and a review held', () => {
     assert.equal(L.reviewHasSubstance(legacy), true, 'older free-text reviews still count');
     assert.equal(L.reviewHasSubstance(structured), true);
     assert.equal(L.reviewHasSubstance({ id: 'MR-4', date: '2026-12-27', decisions: 'x', inputs: '', record: JSON.stringify({ resources: 'Budget agreed' }) }), true);
-    assert.equal(steps([], [dateOnly]).review.done, false);
-    assert.equal(steps([], [legacy]).review.done, true);
-    assert.equal(steps([], [structured]).review.done, true);
+    assert.equal(steps([goodAudit], [dateOnly]).review.done, false);
+    assert.equal(steps([goodAudit], [legacy]).review.done, true);
+    assert.equal(steps([goodAudit], [structured]).review.done, true);
   });
   test('the Stage 1 list agrees', () => {
     const note = (audits, reviews, ref) => L.mandatoryDocumentation({ today: TODAY, audits, reviews }).find((x) => x.ref === ref).note;

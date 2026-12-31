@@ -184,12 +184,44 @@
      for a control that was never verified. Closed risks are never
      chased. `today` is a YYYY-MM-DD string parameter, never the ambient
      clock, so tests pin it. */
+  /* The date a control was last marked Implemented, and the date a risk was added, read from the audit log.
+     They start the first review clock for an item nobody has reviewed yet: "never reviewed" is not
+     "overdue" until the interval the organisation set has passed since it began. Nothing is written to a
+     record: the dates come from the log as it already stands. An item with no usable date in the log keeps
+     the old answer (due, never reviewed) so a genuinely old record is never hidden. The app registers
+     where the log is with setReviewSinceSource(); the result is cached until the log changes. */
+  var _sinceSrc = null, _sinceKey = '', _sinceMaps = { c: {}, r: {} };
+  function setReviewSinceSource(fn) { _sinceSrc = typeof fn === 'function' ? fn : null; _sinceKey = ''; _sinceMaps = { c: {}, r: {} }; }
+  function reviewSinceMaps() {
+    var log = _sinceSrc ? _sinceSrc() : null;
+    if (!log || !log.length) return { c: {}, r: {} };
+    var k = log.length + '|' + (log[0] && log[0].entryDateTime) + '|' + (log[log.length - 1] && log[log.length - 1].entryDateTime);
+    if (k === _sinceKey) return _sinceMaps;
+    var c = {}, r = {};
+    log.forEach(function (e) {
+      if (!e || !e.entryDateTime) return;
+      var d = String(e.entryDateTime).slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+      if (e.targetType === 'Control' && e.action === 'Control status changed' && /^Implemented\b/.test(String(e.after || ''))) {
+        if (!c[e.targetId] || d > c[e.targetId]) c[e.targetId] = d;
+      } else if (e.targetType === 'Risk' && /^Risk added/.test(String(e.action || ''))) {
+        if (!r[e.targetId] || d < r[e.targetId]) r[e.targetId] = d;
+      }
+    });
+    _sinceKey = k; _sinceMaps = { c: c, r: r };
+    return _sinceMaps;
+  }
   function riskReviewStatus(risk, today, cadenceDays) {
     var r = risk || {};
     var cadence = (cadenceDays == null || cadenceDays === '') ? 90 : Number(cadenceDays);
     if (isNaN(cadence)) cadence = 90;
     if (r.status === 'Closed') return { due: false, neverReviewed: false, daysOverdue: 0 };
-    if (!r.lastReviewed) return { due: true, neverReviewed: true, daysOverdue: null };
+    if (!r.lastReviewed) {
+      var addedOn = r.id ? reviewSinceMaps().r[r.id] : '';
+      if (!addedOn) return { due: true, neverReviewed: true, daysOverdue: null };
+      var gone = daysBetweenDateStr(addedOn, today) - cadence;
+      return { due: gone > 0, neverReviewed: true, daysOverdue: gone > 0 ? gone : 0, since: addedOn };
+    }
     var days = daysBetweenDateStr(r.lastReviewed, today);
     var over = days - cadence;
     return { due: over > 0, neverReviewed: false, daysOverdue: over > 0 ? over : 0 };
@@ -547,7 +579,12 @@
     var cadence = (cadenceDays == null || cadenceDays === '') ? 90 : Number(cadenceDays);
     if (isNaN(cadence)) cadence = 90;
     if (!c.app || c.st !== 'Implemented') return { due: false, neverVerified: false, daysOverdue: 0 };
-    if (!c.verified) return { due: true, neverVerified: true, daysOverdue: null };
+    if (!c.verified) {
+      var implOn = c.id ? reviewSinceMaps().c[(c.fw || 'iso27001') + '|' + c.id] : '';
+      if (!implOn) return { due: true, neverVerified: true, daysOverdue: null };
+      var passed = daysBetweenDateStr(implOn, today) - cadence;
+      return { due: passed > 0, neverVerified: true, daysOverdue: passed > 0 ? passed : 0, since: implOn };
+    }
     var days = daysBetweenDateStr(c.verified, today);
     var over = days - cadence;
     return { due: over > 0, neverVerified: false, daysOverdue: over > 0 ? over : 0 };
@@ -4226,6 +4263,16 @@
     var res = a.results && typeof a.results === 'object' ? a.results : {};
     var n = Object.keys(res).filter(function (k) { return res[k] && res[k].r; }).length;
     return n > 0 || !!String(a.summary || '').trim();
+  }
+  /* The internal audit Stage 2 expects: held, within the last 12 months, and covering all of Clauses 4 to
+     10. An audit of Annex A alone is not an audit of the management system. Audit ready and the
+     certification path both use this, so the two screens cannot disagree. */
+  function fullClausesAudit(audits, today) {
+    var within = function (dt) { return dt && today && daysBetweenDateStr(String(dt).slice(0, 10), today) <= 365; };
+    return (audits || []).filter(function (a) {
+      if (!a || !auditHeld(a) || !within(a.completed)) return false;
+      return parseAuditScope(a.scope).clauses.length === 7;
+    }).sort(function (x, y) { return String(y.completed).localeCompare(String(x.completed)); })[0] || null;
   }
   function independentReviewResult(audits, today, cadenceDays) {
     cadenceDays = cadenceDays > 0 ? cadenceDays : 365;
@@ -17940,6 +17987,7 @@
        scan      — every mapped posture check passes and the scan has
                    captured evidence: mark Implemented (Checkpoint)
        scanFix   — a mapped posture check fails (you, from the scan)
+       docGaps   — its document has questions still to answer (you)
        doc       — a document written for it is not yet approved
                    (Checkpoint generates, you approve)
        rhythm    — a recurring activity covers it but is not scheduled
@@ -17955,6 +18003,7 @@
     scan: { by: 'checkpoint', label: 'Mark the controls the posture scan proves as Implemented (evidence already captured)', action: 'App.annexAcceptScanProven' },
     scanFix: { by: 'you', label: 'Fix the failing posture checks behind these controls', action: 'App.go', arg: 'scan' },
     doc: { by: 'checkpoint', label: 'Generate and approve the documents written for these controls', action: 'App.annexDocuments' },
+    docGaps: { by: 'you', label: 'Answer the scope questions the drafted documents are waiting on', action: 'App.orgProfileWizard' },
     rhythm: { by: 'checkpoint', label: 'Schedule the recurring activities that operate these controls', action: 'App.setupOperatingRhythm' },
     rhythmRun: { by: 'meeting', label: 'Complete the scheduled activities with their evidence', action: 'App.go', arg: 'calendar' },
     evidence: { by: 'you', label: 'Record how each control is done and link its evidence', action: 'App.annexFocus', arg: 'evidence' },
@@ -17964,7 +18013,8 @@
     d = d || {};
     var fw = d.fw || 'iso27001', today = d.today;
     var approved = {}, generated = {};
-    (d.docs || []).forEach(function (x) { if (!x) return; generated[x.tplId] = true; if (x.status === 'Approved') approved[x.tplId] = true; });
+    var blocked = {};
+    (d.docs || []).forEach(function (x) { if (!x) return; generated[x.tplId] = true; if (x.status === 'Approved') approved[x.tplId] = true; else if (x.blocked) blocked[x.tplId] = true; });
     var checksFor = {};
     Object.keys(d.checkControls || {}).forEach(function (id) {
       (d.checkControls[id] || []).forEach(function (code) { (checksFor[code] = checksFor[code] || []).push(id); });
@@ -17993,7 +18043,7 @@
         if (!String(c.just || '').trim()) { step = 'justify'; why = 'Excluded with no justification'; }
       } else if (c.st === 'Implemented') {
         if (!c.evidenceUrl) { step = 'evidence'; why = 'Implemented, but no evidence linked'; }
-        else if (controlReviewStatus(c, today, d.reviewCadenceDays).due) { step = 'reverify'; why = 'Review overdue'; }
+        else { var rvs = controlReviewStatus(c, today, d.reviewCadenceDays); if (rvs.due) { step = 'reverify'; why = rvs.neverVerified ? 'Not yet reviewed' : 'Review overdue'; } }
       } else {
         var checks = fw === 'iso27001' || fw === 'iso27701' ? (checksFor[c.id] || []) : [];
         var res = results ? checks.map(function (id) { return results[id]; }).filter(function (r) { return r && r !== 'manual'; }) : [];
@@ -18001,6 +18051,7 @@
         var rh = (rhythmFor[c.id] || []);
         if (res.length && res.some(function (r) { return r === 'fail' || r === 'review'; })) { step = 'scanFix'; why = 'A posture check for it is not passing'; }
         else if (res.length && res.every(function (r) { return r === 'pass'; }) && c.evidenceUrl) { step = 'scan'; why = 'Every posture check for it passes, evidence captured'; }
+        else if (docs.length && blocked[docs[0].id]) { step = 'docGaps'; why = docs[0].title + ' has questions still to answer, so it cannot be approved yet'; }
         else if (docs.length) { step = 'doc'; why = (generated[docs[0].id] ? 'Approve the ' : 'Generate the ') + docs[0].title; }
         else if (rh.length && rh.some(function (r) { return !scheduled[r.key]; })) { step = 'rhythm'; why = 'Schedule: ' + rh.filter(function (r) { return !scheduled[r.key]; })[0].title; }
         else if (rh.length && !rh.some(function (r) { return completed[r.key]; })) { step = 'rhythmRun'; why = 'Complete: ' + rh[0].title; }
@@ -18525,10 +18576,7 @@
     if (typeof d.evidenceIssues === 'number') check(1, 'Evidence links checked and working', !d.evidenceIssues, d.evidenceIssues ? d.evidenceIssues + ' broken, missing or out-of-date link(s)' : '', { action: 'App.go', id: 'soa', label: 'See the issues' }, false);
 
     var within = function (dt) { return dt && today && daysBetweenDateStr(String(dt).slice(0, 10), today) <= 365; };
-    var full = (d.audits || []).filter(function (a) {
-      if (!a || !auditHeld(a) || !within(a.completed)) return false;
-      return parseAuditScope(a.scope).clauses.length === 7;
-    }).sort(function (a, b) { return String(b.completed).localeCompare(String(a.completed)); })[0];
+    var full = fullClausesAudit(d.audits, today);
     if (!full) s2.push('a completed internal audit of Clauses 4-10');
     check(2, 'Internal audit of Clauses 4 to 10 completed', !!full, full ? 'Completed ' + full.completed : 'Not in the last 12 months', { action: 'App.go', id: 'audits', label: 'Plan or run it' });
     var review = (d.reviews || []).filter(function (r) { return r && r.decisions && reviewHasSubstance(r) && within(r.date) && (!full || r.date >= full.completed); })[0];
@@ -19526,8 +19574,9 @@
     var openRisks = (s.risks || []).filter(function (r) { return r.status !== 'Closed'; });
     var notStarted = (s.appControls || []).filter(function (c) { return c.st === 'Not started'; }).length;
     var within = function (d) { return d && today && daysBetweenDateStr(String(d).slice(0, 10), today) <= 365; };
-    var auditDone = (s.audits || []).some(function (a) { return auditHeld(a) && within(a.completed); });
-    var reviewDone = (s.reviews || []).some(function (r) { return r.decisions && reviewHasSubstance(r) && within(r.date); });
+    var fullAudit = fullClausesAudit((s.audits || []).filter(function (a) { return a && (!a.fw || a.fw === 'iso27001'); }), today);
+    var auditDone = !!fullAudit;
+    var reviewDone = (s.reviews || []).some(function (r) { return r.decisions && reviewHasSubstance(r) && within(r.date) && (!fullAudit || r.date >= fullAudit.completed); }) && !!fullAudit;
     var openClauses = (s.clauses || []).filter(function (c) { return c.st !== 'Implemented'; }).length;
     var ai = s.aiSystems || [];
     var booked = !!s.certified || (s.calendar || []).some(function (c) { return /certif|external audit|stage 1|stage 2/i.test((c.title || '') + ' ' + (c.category || '')); });
@@ -22550,7 +22599,7 @@
     segregationOfDutiesResult: segregationOfDutiesResult,
     recurringActivityState: recurringActivityState, backupCheckResult: backupCheckResult,
     bcpCheckResult: bcpCheckResult, supplierCheckResult: supplierCheckResult, supplierCheckRecords: supplierCheckRecords, supplierCheckHeading: supplierCheckHeading, checkFixTarget: checkFixTarget, policyCheckResult: policyCheckResult,
-    independentReviewResult: independentReviewResult, auditHeld: auditHeld, incidentLessonsResult: incidentLessonsResult,
+    setReviewSinceSource: setReviewSinceSource, independentReviewResult: independentReviewResult, auditHeld: auditHeld, fullClausesAudit: fullClausesAudit, incidentLessonsResult: incidentLessonsResult,
     objectivesCheckResult: objectivesCheckResult,
     capaStatus: capaStatus, MR_INPUT_SECTIONS: MR_INPUT_SECTIONS, parseReviewActionLines: parseReviewActionLines, splitMinuteText: splitMinuteText, minuteNotedText: minuteNotedText, securityReviewOutcomeDraft: securityReviewOutcomeDraft, securityReviewSinceLast: securityReviewSinceLast, securityReviewInvitees: securityReviewInvitees, securityReviewAttendanceText: securityReviewAttendanceText, minutesProgress: minutesProgress, CLAUSE_SNAPSHOTS: CLAUSE_SNAPSHOTS,
     nextBestActions: nextBestActions, controlToCheckIds: controlToCheckIds, overdueDaysOf: overdueDaysOf,

@@ -62,11 +62,20 @@ describe('certificationPathSteps()', () => {
     assert.equal(byId({ appControls: [{ st: 'Implemented' }, { st: 'In progress' }] }).soa.done, true);
   });
 
+  // 1.313.4: the road to certification now uses the same answer as Audit ready. Only an internal audit of Clauses 4 to 10
+  // counts, and the management review has to come after it. (Before, any completed audit counted.)
+  const fullAudit = (completed) => ({ status: 'Completed', summary: 'Audit recorded.', completed, scope: 'Clauses 4-10 (management system)' });
   test('internal audit and management review must be within the last year', () => {
-    assert.equal(byId({ audits: [{ status: 'Completed', summary: 'Audit recorded.', completed: '2025-06-01' }] }).audit.done, false);
-    assert.equal(byId({ audits: [{ status: 'Completed', summary: 'Audit recorded.', completed: '2026-06-01' }] }).audit.done, true);
-    assert.equal(byId({ reviews: [{ date: '2026-03-01', decisions: '', inputs: 'Reviewed risks and audit results.' }] }).review.done, false);
-    assert.equal(byId({ reviews: [{ date: '2026-03-01', decisions: 'Approved budget', inputs: 'Reviewed risks and audit results.' }] }).review.done, true);
+    assert.equal(byId({ audits: [fullAudit('2025-06-01')] }).audit.done, false);
+    assert.equal(byId({ audits: [fullAudit('2026-06-01')] }).audit.done, true);
+    const audits = [fullAudit('2026-02-01')];
+    assert.equal(byId({ audits, reviews: [{ date: '2026-03-01', decisions: '', inputs: 'Reviewed risks and audit results.' }] }).review.done, false);
+    assert.equal(byId({ audits, reviews: [{ date: '2026-03-01', decisions: 'Approved budget', inputs: 'Reviewed risks and audit results.' }] }).review.done, true);
+  });
+  test('an audit of Annex A alone is not the internal audit, and a review before the audit does not count', () => {
+    assert.equal(byId({ audits: [{ status: 'Completed', summary: 'Audit recorded.', completed: '2026-06-01', scope: 'Annex A (all themes)' }] }).audit.done, false);
+    const review = { date: '2026-03-01', decisions: 'Approved budget', inputs: 'Reviewed risks and audit results.' };
+    assert.equal(byId({ audits: [fullAudit('2026-06-01')], reviews: [review] }).review.done, false, 'the review came before the audit');
   });
 
   test('booking is recognised from a certification or external audit on the calendar', () => {

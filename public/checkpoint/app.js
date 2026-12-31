@@ -230,6 +230,8 @@ function showModal(opts) {
   })();
 
   var S = null;          /* in-memory state, loaded from Store */
+  /* The review clock for something nobody has reviewed yet starts from the audit log: when a control was marked Implemented, when a risk was added. */
+  if (window.CheckpointLib && window.CheckpointLib.setReviewSinceSource) window.CheckpointLib.setReviewSinceSource(function () { return S && S.auditLog; });
   var Store = null;      /* active store */
   var CONFIG = window.CHECKPOINT_CONFIG;
 
@@ -8370,7 +8372,8 @@ function showModal(opts) {
       gaps: clauseGapList(),
       approvals: myApprovalRequests().map(function (r) { return { name: r.name, key: r.key }; }),
       ackWaiting: Store.kind === 'demo' ? [] : policiesAwaitingAcknowledgement().map(function (p) { return p.name; }),
-      aboveAppetite: featureOn('featAppetite') ? risksAboveAppetite().map(function (r) { return r.id; }) : [],
+      /* A risk top management has accepted is no longer waiting on a decision: the Risk register tile and the Start here step already treat it so. */
+      aboveAppetite: featureOn('featAppetite') ? risksAboveAppetite().filter(function (r) { return !r.acceptedBy; }).map(function (r) { return r.id; }) : [],
       actions: (nextActions || []).map(function (r) { return { title: r.action.title, reason: r.reason, id: r.action.id, tier: r.tier }; })
     }, 20);
     return { all: all, top: all.slice(0, 5) };
@@ -12467,6 +12470,11 @@ function showModal(opts) {
     return null;
   }
   /* The kind shown in the supplier table: confirmed by a person, or only suggested. Reads only. */
+  /* A supplier whose data access has not been said. One recorded as Low risk, with the reason (holds no data, no access), has been said, so it is not counted. */
+  function supplierDataUnclassified(v) {
+    if (v.dataCategories && v.dataCategories.length) return false;
+    return window.CheckpointLib.supplierBasis(v.basis).kind !== 'low';
+  }
   function supplierKindState(v) {
     var L = window.CheckpointLib;
     if (!v || L.supplierEnded(v)) return null;
@@ -13006,7 +13014,7 @@ function showModal(opts) {
       var vendors = activeVendors();
       var od = vendors.filter(vendorOverdue);
       var critHigh = vendors.filter(function (v) { return v.criticality === 'Critical' || v.criticality === 'High'; }).length;
-      var unclassified = vendors.filter(function (v) { return !v.dataCategories || !v.dataCategories.length; }).length;
+      var unclassified = vendors.filter(supplierDataUnclassified).length;
       /* A "Total" tile is the denominator, not a filter — clicking it
          would mean "show all", which is already the default — so it is
          deliberately static and, since 1.62.0, visibly so. The other
@@ -13116,7 +13124,7 @@ function showModal(opts) {
       if (isEnded) return false;
       if (cf !== 'All' && v.criticality !== cf) return false;
       if (sf === 'Overdue') return vendorOverdue(v);
-      if (sf === 'Unclassified') return !v.dataCategories || !v.dataCategories.length;
+      if (sf === 'Unclassified') return supplierDataUnclassified(v);
       if (sf !== 'All' && v.reviewStatus !== sf) return false;
       return true;
     });
@@ -13124,7 +13132,7 @@ function showModal(opts) {
       var od = vendorOverdue(v);
       var catLine = (v.dataCategories && v.dataCategories.length)
         ? '<div class="src" style="color:var(--gold-light)">' + esc(v.dataCategories.join(' · ')) + '</div>'
-        : '<div class="src" style="color:var(--warn)">Data access not classified</div>';
+        : supplierDataUnclassified(v) ? '<div class="src" style="color:var(--warn)">Data access not classified</div>' : '<div class="src">Holds no data (recorded as low risk)</div>';
       var ks = supplierKindState(v);
       if (ks) catLine += '<div class="src">' + (ks.confirmed ? '' : 'Suggested: ') + esc(window.CheckpointLib.SUPPLIER_KIND_LABELS[ks.kind]) + '</div>';
       if (window.CheckpointLib.vendorHandlesPersonalData(v) && !v.dpa) catLine += '<div class="src" style="color:var(--warn)">' + icon('flag') + ' No data processing agreement recorded</div>';
@@ -14707,6 +14715,11 @@ function showModal(opts) {
       var to = o.email || ((window.CheckpointLib.matchOwnerToUser(o.owner, users) || {}).mail) || ((window.CheckpointLib.matchOwnerToUser(o.owner, users) || {}).upn);
       if (to) send.push({ o: o, to: to }); else unmatched.push(o.owner);
     });
+    /* Nobody to send to: say so and record nothing. "Last sent" must only ever mean an email went out. */
+    if (!send.length) {
+      if (!quiet) toast('Nothing was sent: ' + unmatched.length + ' owner' + (unmatched.length === 1 ? ' is' : 's are') + ' not matched to anyone in Microsoft 365 (' + esc(unmatched.join(', ')) + '). Write each owner as their name or email exactly as in Microsoft 365.');
+      return;
+    }
     if (!quiet) {
       var ok = await showModal({
         title: 'Send owner reminders',
@@ -16387,13 +16400,22 @@ function showModal(opts) {
 
   /* Annex A is the organisation's to deliver: one next step per
      control that is not finished, grouped, Checkpoint's own first. */
+  /* A generated draft that still says "[To be completed]" cannot be approved: the plan points at the
+     questions instead of offering an Approve that would approve nothing. */
+  function draftHasOpenItems(d) {
+    try {
+      if (!d || !d.tplId || docStatusOf(d) === 'Approved') return false;
+      var t = (window.POLICY_TEMPLATES || []).find(function (x) { return x.id === d.tplId; });
+      return !!t && templatePendingItems(effectivePolicyContent(t, d.name)).length > 0;
+    } catch (e) { return false; }
+  }
   function annexPlanFor(fw) {
     /* Only the controls this register shows: the same rows the tiles above count (1.302.0).
        Hidden rows (an Essential Eight level above the target, a DISP level above the target)
        are not part of the plan, so the panel and the tiles agree. */
     return window.CheckpointLib.annexAPlan((S.controls || []).filter(function (c) { return c.fw !== fw || isControlVisible(c); }), {
       fw: fw, today: window.CheckpointLib.todayStr(),
-      docs: (window._docs || S.documents || []).map(function (d) { return { tplId: d.tplId, status: docStatusOf(d) }; }),
+      docs: (window._docs || S.documents || []).map(function (d) { return { tplId: d.tplId, status: docStatusOf(d), blocked: draftHasOpenItems(d) }; }),
       templates: (window.POLICY_TEMPLATES || []).filter(function (t) { return window.CheckpointLib.statementApplies(t, S.settings); }),
       checkControls: window.CHECK_CONTROLS || {}, lastResults: S.lastResults || null, calendar: S.calendar || [],
       reviewCadenceDays: S.settings && S.settings.controlReviewCadenceDays
@@ -27703,7 +27725,7 @@ function showModal(opts) {
         iaSection + aiActSection +
         '<div class="d-sec"><h4>ISO 42001 controls evidenced</h4>' + (linkedControls || '<div class="d-kv"><span>None yet — document more fields to evidence more controls</span></div>') + '</div>' +
         '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">' +
-        (a.impactAssessment || READONLY ? '' : '<button class="btn ghost sm" data-action="App.advanceAiImpactStatus" data-id="' + a.id + '">Mark assessed outside Checkpoint: next status</button>') +
+        (a.impactAssessment || READONLY ? '' : '<button class="btn ghost sm" data-action="App.advanceAiImpactStatus" data-id="' + a.id + '">Record an assessment kept elsewhere</button>') +
         '<button class="btn ghost sm" data-action="App.editAiSystem" data-id="' + a.id + '">Edit</button>' +
         '</div>' + recordHistoryHtml('AISystem', [a.id], 6);
       openDrawerUi('AI system ' + a.name);
@@ -27915,13 +27937,22 @@ function showModal(opts) {
       var idx = AI_IMPACT_STATUSES.indexOf(a.impactAssessmentStatus);
       var next = AI_IMPACT_STATUSES[Math.min(idx + 1, AI_IMPACT_STATUSES.length - 1)];
       if (next === a.impactAssessmentStatus) { toast('Impact assessment is already Completed'); return; }
+      /* Checkpoint cannot see an assessment kept elsewhere, so a status that says "Completed" needs to say where it is. */
+      var where = await showModal({
+        title: 'Record an assessment kept outside Checkpoint',
+        message: 'The impact assessment for ' + a.name + ' moves from ' + (a.impactAssessmentStatus || 'Not started') + ' to ' + next + '. Checkpoint cannot see it, so say where it is kept. This goes on the audit log.',
+        fields: [{ id: 'where', label: 'Where is it kept? (a link or the document name)', value: '', placeholder: 'e.g. SharePoint > AI > Impact assessment.docx' }],
+        confirmText: 'Move to ' + next,
+        validate: function (v) { return String(v.where || '').trim().length >= 5 ? null : 'Say where the assessment is kept, so an auditor can find it.'; }
+      });
+      if (!where) return;
       var prevStatus = a.impactAssessmentStatus;
       a.impactAssessmentStatus = next;
       a.lastReviewed = window.CheckpointLib.todayStr();
       busy(true);
       try {
         await Store.updateAiSystem(a);
-        audit('AI system impact assessment advanced', 'AISystem', a.id, prevStatus, next);
+        audit('AI system impact assessment advanced', 'AISystem', a.id, prevStatus, next + ' (kept at: ' + String(where.where).trim() + ')');
       } catch (e) { warn(e); }
       busy(false);
       log('<b>' + a.id + '</b> impact assessment moved to <b>' + esc(next) + '</b>.');
@@ -31000,7 +31031,7 @@ function showModal(opts) {
       /* New answers can raise (or withdraw) suggested risks. */
       refreshContextProposals();
       var nCtx = S.proposed.filter(function (k) { return k.indexOf('ctx-') === 0; }).length;
-      toast('Scope & context saved' + (nCtx ? '. ' + nCtx + ' suggested risk' + (nCtx === 1 ? ' is' : 's are') + ' waiting in the Risk register' : ''));
+      toast('Scope & context saved' + (nCtx ? '. ' + nCtx + ' suggested risk' + (nCtx === 1 ? ' is' : 's are') + ' waiting on the Posture scan page, under Risks to approve' : ''));
       renderFrameworksAdmin(); renderGettingStarted(); renderProposed(); renderNavCounts();
       await offerDocumentUpdates();
       return true;
@@ -31168,7 +31199,7 @@ function showModal(opts) {
         }
       }
       busy(false);
-      renderDocuments(); renderClauses(); renderDash(); renderNavCounts();
+      renderDocuments(); renderClauses(); renderSoa(); renderDash(); renderNavCounts();
       log('Draft set approved by <b>' + esc(vals.approvedBy) + '</b> as v' + esc(vals.version) + ' — ' + approved.length + ' approved' +
         (skipped.length ? ', ' + skipped.length + ' skipped for segregation of duties (' + esc(skipped.join(', ')) + ')' : '') +
         (unreviewed.length ? ', ' + unreviewed.length + ' waiting for review (' + esc(unreviewed.join(', ')) + ')' : '') +
@@ -35120,8 +35151,9 @@ function showModal(opts) {
     fixRisks: function () {
       App.closeDrawer && App.closeDrawer();
       if (!(S.scans || []).length) { App.go('scan'); toast('Run the posture scan: each finding becomes a risk with its treatment actions.'); return; }
-      App.go('risks');
-      toast('Approve the suggested risks at the top of the register: each comes with its treatment actions.');
+      /* The suggested risks are approved on the Posture scan page, under Risks to approve. They reach the register only once approved. */
+      App.go('scan');
+      toast('Approve the suggested risks under Risks to approve: each comes with its treatment actions.');
     },
 
     adoptSuggestedObjectives: async function () {
@@ -35298,7 +35330,7 @@ function showModal(opts) {
       busy(false);
       log('Operating rhythm scheduled: <b>' + added + '</b> recurring activit' + (added === 1 ? 'y' : 'ies') + ' added to the compliance calendar.');
       toast('<b>' + added + '</b> recurring activit' + (added === 1 ? 'y' : 'ies') + ' scheduled');
-      renderCalendar(); renderNavCounts(); renderDash();
+      renderCalendar(); renderSoa(); renderNavCounts(); renderDash();
     },
 
     /* The organisation owns its calendar: frequency, owner, title and
