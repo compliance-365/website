@@ -219,7 +219,15 @@ const appLd = {
       input.value = n.domain;
       go.disabled = true; go.textContent = 'Checking… (up to 15 seconds)';
       var domain = n.domain;
-      Promise.all([C.runEmailChecks(domain, doh), websiteFacts(domain)]).then(function (x) {
+      /* Many sites send HSTS only on www and just redirect the plain name there. If the name typed has none, look at www too, so we do not report "not set" for a site that sets it. */
+      function withWww(facts) {
+        if (!facts || facts.unavailable || (facts.hsts && facts.hsts.present) || domain.indexOf('www.') === 0) return facts;
+        return websiteFacts('www.' + domain).then(function (w) {
+          if (w && !w.unavailable && !w.error && w.hsts && w.hsts.present) { facts.hsts = w.hsts; facts.hstsFrom = w.host || ('www.' + domain); }
+          return facts;
+        }, function () { return facts; });
+      }
+      Promise.all([C.runEmailChecks(domain, doh), websiteFacts(domain).then(withWww)]).then(function (x) {
         var email = x[0];
         if (email.notFound) {
           err.textContent = 'We could not find ' + domain + ' in DNS. Please check the spelling.'; err.hidden = false;

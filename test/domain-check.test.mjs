@@ -136,6 +136,10 @@ describe('website findings', () => {
   const good = { host: 'a.com', requestedHost: 'a.com', https: { reachable: true, authorized: true, protocol: 'TLSv1.3', daysLeft: 80, issuer: 'Let\'s Encrypt', keyType: 'RSA', keyBits: 2048 }, httpRedirect: { reachable: true, status: 301, toHttps: true }, hsts: { present: true, maxAge: 31536000 } };
   const by = (f) => Object.fromEntries(C.checkWebsite(f).map((r) => [r.id, r.status]));
   test('healthy', () => assert.deepEqual(by(good), { cert: 'pass', tls: 'pass', redirect: 'pass', hsts: 'pass' }));
+  test('HSTS found on www is reported as on, and says where it was found', () => {
+    const r = C.checkWebsite({ ...good, hsts: { present: true, maxAge: 31556952 }, hstsFrom: 'www.a.com' }).find((x) => x.id === 'hsts');
+    assert.equal(r.status, 'pass'); assert.match(r.detail, /Found on www\.a\.com/);
+  });
   test('expiry bands', () => {
     const w = (d) => by({ ...good, https: { ...good.https, daysLeft: d } }).cert;
     assert.equal(w(25), 'warn'); assert.equal(w(10), 'fail'); assert.equal(w(-3), 'fail');
@@ -259,4 +263,11 @@ test('home page hero has a domain strip that opens the real check, and the tool 
   const tool = readFileSync('src/pages/check-your-domain.astro', 'utf8');
   assert.match(tool, /URLSearchParams\(location\.search\)\.get\('d'\)/);
   assert.doesNotMatch(home, /passed on the first attempt/);
+});
+
+test('the tool also looks at www when the typed name sends no HSTS', async () => {
+  const { readFileSync } = await import('node:fs');
+  const tool = readFileSync('src/pages/check-your-domain.astro', 'utf8');
+  assert.match(tool, /websiteFacts\('www\.' \+ domain\)/);
+  assert.match(tool, /hstsFrom/);
 });
