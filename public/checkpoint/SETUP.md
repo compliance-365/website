@@ -668,13 +668,12 @@ every campaign permanently short of 100%.
   client's own Azure OpenAI resource, the self-serve activation
   Lambda, and the SharePoint upload address (only `https://*.sharepoint.com/_api/v2.0/drives/`,
   which large backups use; Graph returns it on the client's own SharePoint host). `index.html`'s own comments explain each one.
-- Those are the only security headers in force. GitHub Pages serves this
-  app (see `RELEASE.md` §4) and does not support custom response headers,
-  so anything that can only be sent as a header — `X-Frame-Options` and
-  CSP `frame-ancestors` (both ignored in a `<meta>` tag), HSTS,
-  `Referrer-Policy` — is **not** applied today. The practical gap is
-  clickjacking protection; closing it needs a proxy/CDN in front that can
-  add the header.
+- Headers: GitHub Pages already sends `Strict-Transport-Security` (about a
+  year) on www.compliance365.com.au. It cannot send custom
+  response headers, so `X-Frame-Options` and CSP `frame-ancestors` (both
+  ignored in a `<meta>` tag) are **not** applied today. The practical gap
+  is clickjacking protection; closing it needs a proxy/CDN in front that
+  can add the header (`RELEASE.md` §5).
 - Evidence links (control/action evidence URLs) are restricted to
   `http://`/`https://` at both save-time and render-time — a
   `javascript:` URI or similar can never be persisted or rendered as a

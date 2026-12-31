@@ -73,8 +73,7 @@ const argUrl = (() => {
 
 /* Each check returns null when satisfied, or a string saying what is
    wrong. `fatal: false` entries are reported but do not fail the run —
-   GitHub Pages already sends nosniff itself, so that one is a "nice to
-   confirm", not a regression when absent. */
+   nosniff is a "nice to have", not a regression when absent. */
 const CHECKS = [
   {
     header: 'x-frame-options',
@@ -113,14 +112,16 @@ const CHECKS = [
     }
   },
   {
+    /* Not fatal: browsers default to strict-origin-when-cross-origin so a
+       missing header is not a gap. */
     header: 'referrer-policy',
-    fatal: true,
-    check: v => (v ? null : 'missing')
+    fatal: false,
+    check: v => (v ? null : 'no header (browsers default to strict-origin-when-cross-origin)')
   },
   {
     header: 'x-content-type-options',
     fatal: false,
-    check: v => (v && v.trim().toLowerCase() === 'nosniff' ? null : 'not nosniff (GitHub Pages normally supplies this itself)')
+    check: v => (v && v.trim().toLowerCase() === 'nosniff' ? null : 'not nosniff (GitHub Pages does not send it; optional third CDN header)')
   }
 ];
 
