@@ -15,14 +15,14 @@ export const VIDEO_UPLOADED = '2027-01-01';
 export const VIDEOS = [
   {
     id: 'story-film', slug: 'iso-27001-story', kind: 'film',
-    title: 'Getting ready for ISO 27001: a 40-second story',
+    title: 'Getting ready for ISO 27001: a short story',
     short: 'Getting ready for ISO 27001',
     description: 'A short illustrated story: a small business is asked for an ISO 27001 certificate by its biggest customer, and the work is done inside the Microsoft 365 it already uses.',
     lead: 'One email, one clear list. What getting ready for ISO 27001 looks like for a small business, done inside the Microsoft 365 you already use.',
-    secs: 42, duration: 'PT42S', file: 'story-film.mp4', poster: 'story-film.webp', captions: 'story-film.en-AU.vtt',
+    secs: 37, duration: 'PT37S', file: 'story-film.mp4', poster: 'story-film.webp', captions: 'story-film.en-AU.vtt',
     note: 'A made-up business, for illustration.',
     transcript: [
-      'Getting ready for ISO 27001. A short story about one important email.',
+      'One important email.',
       "It's Tuesday night. Sam's biggest customer has just sent him an email.",
       'Do we need this? And where on earth do we start?',
       "Turns out, it's a clear list. And it's all done inside the Microsoft 365 they already use.",

@@ -29,3 +29,11 @@ test('the explainer pages load no third-party fonts', () => {
     assert.match(s, /Bricolage Grotesque/, f);
   }
 });
+
+test('the old static explainer pages stay noindex and out of the sitemap', () => {
+  for (const f of ['public/brand-explainer.html', 'public/brand-explainer-vertical.html']) {
+    assert.match(readFileSync(f, 'utf8'), /<meta name="robots" content="noindex"/, f);
+  }
+  const cfg = readFileSync('astro.config.mjs', 'utf8');
+  assert.doesNotMatch(cfg, /brand-explainer/); // public files are never in the generated sitemap
+});
