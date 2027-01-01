@@ -11,7 +11,13 @@ const pick = (src, re) => (src.match(re) || [])[1];
 
 const PAGES = [
   { file: 'src/pages/locations/perth.astro', must: [/ISO 27001/, /Consultant/, /Perth/, /WA/] },
-  { file: 'src/pages/locations/adelaide.astro', must: [/ISO 27001/, /Consultant/, /Adelaide/] },
+  { file: 'src/pages/locations/adelaide.astro', must: [/ISO 27001/, /Consultant/, /Adelaide/, /SA/] },
+  // 28 Dec 2026 Search Console: people type the state ("iso 27001 certification qld / nsw / vic / act")
+  // and Perth's "& WA" title already ranks for those. Same pattern for the other capitals.
+  { file: 'src/pages/locations/brisbane.astro', must: [/ISO 27001/, /Brisbane/, /QLD/] },
+  { file: 'src/pages/locations/sydney.astro', must: [/ISO 27001/, /Sydney/, /NSW/] },
+  { file: 'src/pages/locations/melbourne.astro', must: [/ISO 27001/, /Melbourne/, /VIC/] },
+  { file: 'src/pages/locations/canberra.astro', must: [/ISO 27001/, /Canberra/, /ACT/] },
   { file: 'src/pages/services/iso27701.astro', must: [/ISO 27701/, /Certification/, /Australia/] },
   { file: 'src/pages/resources/is18-guide.astro', must: [/IS18/, /QGISCF/] },
 ];
