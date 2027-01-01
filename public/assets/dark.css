@@ -225,6 +225,11 @@
 :root:not(#d) .link-list a:hover::before{background:#BE4A1E}
 :root:not(#d) .footer-cta-btn{background:#BE4A1E}
 :root:not(#d) .footer-cta-btn:hover{background:#A63A12}
+:root:not(#d) .fr-wrap{background:#1E1C1A;border-top:1px solid rgba(250,247,241,.14);border-bottom:1px solid rgba(250,247,241,.14)}
+:root:not(#d) .fr-lead{color:#C9C4B9}
+:root:not(#d) .fr-card{background:#1E1C1A;border:1px solid rgba(250,247,241,.14)}
+:root:not(#d) .fr-t{color:#FAF7F1}
+:root:not(#d) .fr-d{color:#C9C4B9}
 :root:not(#d) .skip-link{background:#1E1C1A;color:#FAF7F1}
 :root:not(#d) .accent-stripe{background:linear-gradient(90deg, #A63A12 0%, #BE4A1E 50%, #F0A97F 100%)}
 :root:not(#d) .site-header{background:#0B0B0C}
@@ -313,6 +318,13 @@
 :root:not(#d) .c365-tco__sublabel{color:#86EFAC}
 :root:not(#d) .c365-tco__value{color:#86EFAC}
 :root:not(#d) .c365-tco__saving{color:#86EFAC;border-top:1px solid rgba(250,247,241,.14)}
+:root:not(#d) .c365-buy{border:1px solid rgba(250,247,241,.14);background:#1E1C1A}
+:root:not(#d) .c365-buy__heading{color:#C9C4B9}
+:root:not(#d) .c365-buy__row{border-top:1px solid rgba(250,247,241,.14)}
+:root:not(#d) .c365-buy__row span{color:#C9C4B9}
+:root:not(#d) .c365-buy__row--hl strong{color:#F0A97F}
+:root:not(#d) .c365-buy__text{color:#FAF7F1}
+:root:not(#d) .c365-buy__note{color:#C9C4B9}
 :root:not(#d) .c365-milestone{background:#1E1C1A}
 :root:not(#d) .c365-milestone strong{color:#FAF7F1}
 :root:not(#d) .c365-milestone span{color:#FAF7F1}
@@ -403,7 +415,7 @@
 :root:not(#d) .svc-hero-copy ul.trust-signals li::before{background:#BE4A1E}
 :root:not(#d) .svc-hero-image::before{background:radial-gradient(closest-side, rgba(190, 74, 30,.18), transparent 72%)}
 :root:not(#d) .svc-hero-copy .eyebrow::before{background:#BE4A1E}
-:root:not(#d) .partner-quote blockquote::before,:root:not(#d) .results-quote blockquote::before,:root:not(#d) .d-quote::before{color:#F0A97F}
+:root:not(#d) .partner-quote blockquote::before,:root:not(#d) .d-quote::before{color:#F0A97F}
 :root:not(#d) .ic-badge{background:#0B0B0C}
 :root:not(#d) .ic-badge.on-dark{background:rgba(240,169,127,.12)}
 :root:not(#d) .svc-final-cta{background:#0B0B0C;color:#FAF7F1}
@@ -474,9 +486,6 @@
 :root:not(#d) .cs-weeks-k{color:#A8A398}
 :root:not(#d) .cs-weeks-n{color:#C9C4B9}
 :root:not(#d) .case-card-next{background:#1E1C1A}
-:root:not(#d) .pull-rule{background:#BE4A1E}
-:root:not(#d) .pull-quote blockquote{color:#FAF7F1}
-:root:not(#d) .pull-quote footer{color:#F0A97F}
 :root:not(#d) .dc-row input{border:2px solid rgba(250,247,241,.14);background:#1E1C1A;color:#FAF7F1}
 :root:not(#d) .dc-error{color:#FCA5A5;background:hsla(0,70%,60%,.12);border:1px solid rgba(250,247,241,.14)}
 :root:not(#d) .dc-summary{background:#0B0B0C;color:#FAF7F1}
@@ -881,7 +890,6 @@
 :root:not(#d) .flow-steps::before{background:rgba(11,11,12,.12)}
 :root:not(#d) .flow-steps::after{background:#BE4A1E}
 :root:not(#d) .stat b{color:#FAF7F1}
-:root:not(#d) .results-quote p{color:#FAF7F1}
 :root:not(#d) .results-notes dd strong{color:#FAF7F1}
 :root:not(#d) .dossier{background:#141416}
 :root:not(#d) .dossier-head h3{color:#FAF7F1}
