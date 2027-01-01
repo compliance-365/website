@@ -3263,7 +3263,7 @@ Manual almost everywhere. Worth doing when the audience justifies it.
   deprioritised while ISO 27001, ISO 42001 and ISO 27701 carry full
   control sets — those three are what client engagements are using
   today.
-- Teams tab packaging (the app is iframe-ready; add a Teams manifest).
+- Teams tab packaging (not built: sign-in is a full-page redirect, which Microsoft refuses inside another site's frame, so a tab needs Teams-specific sign-in and a Teams manifest).
 - **Key Vault-backed secrets for the continuous monitor**: §9's Azure
   Function template stores its client secret as a plain app setting to
   keep the one-click deploy path dependency-free; wiring a managed
