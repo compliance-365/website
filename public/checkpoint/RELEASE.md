@@ -259,24 +259,25 @@ DNS, or the deployed content itself) is ever suspected:
 
 ## 5. Response security headers (Cloudflare in front of Pages)
 
-GitHub Pages cannot send custom response headers. `index.html`'s CSP
-`<meta>` tag covers everything a page can enforce about itself, but four
-controls can only travel as real headers, and a `<meta>` tag carrying
-any of them is silently ignored by every browser:
+GitHub Pages cannot send custom response headers, and `index.html`'s CSP
+`<meta>` tag covers what a page can enforce about itself. Checked live on
+31 Dec 2026, the position on www.compliance365.com.au is:
 
-| Header | Why a meta tag can't do it |
-|---|---|
-| `X-Frame-Options` | never honoured in `<meta>` |
-| CSP `frame-ancestors` | explicitly ignored when delivered by `<meta>` |
-| `Strict-Transport-Security` | header-only by spec |
-| `Referrer-Policy` | `<meta name="referrer">` exists but doesn't cover subresources |
+| Control | Position | Action |
+|---|---|---|
+| `Strict-Transport-Security` | Already sent by GitHub Pages (`max-age=31556952`, about a year) while "Enforce HTTPS" is on. | None. **Do not set it in the CDN rule**: that would replace the year with a shorter value. |
+| `Referrer-Policy` | Not sent. Browsers already default to `strict-origin-when-cross-origin`, and `<meta name="referrer">` is honoured, including for requests the page makes. | Optional: state it with a `<meta>` tag in a later release. No CDN needed. |
+| `X-Content-Type-Options` | Not sent (a `<meta>` tag cannot set it). | Optional: add as a third header in the CDN rule. |
+| `X-Frame-Options` / CSP `frame-ancestors` | Not sent, and ignored in a `<meta>` tag. | **The only real gap.** Needs a CDN or proxy. |
+| `Permissions-Policy` | Not sent; header-only. | Optional. Checkpoint uses no camera, microphone or location. |
 
-The practical gap is clickjacking: without one of the first two, any site
-can frame Checkpoint and overlay bait on a signed-in user's session.
+The practical gap is clickjacking: without one of the two frame headers,
+any site can frame Checkpoint and overlay bait on a signed-in user's
+session.
 
 The fix is a proxy in front of the origin. These are the steps for
-Cloudflare, which is free at the tier needed and needs no change to this
-repo or to the Pages deployment.
+Cloudflare, which is free at the tier needed and needs no change to the
+Pages deployment (the one DNS change is described in 5b).
 
 ### 5a. The two values that must NOT be the strict ones
 
@@ -312,14 +313,21 @@ one more reason it was the wrong starting point.)
 4. **Leave "Enforce HTTPS" enabled** on the GitHub Pages settings page.
 5. **Add a Response Header Transform Rule** (Rules → Transform Rules →
    Modify Response Header → Create). Available on the free plan. Match
-   all requests for the hostname, then *set* these:
+   all requests for the hostname, then *set* these two only:
 
    ```
    X-Frame-Options              SAMEORIGIN
    Content-Security-Policy      frame-ancestors 'self'
-   Referrer-Policy              strict-origin-when-cross-origin
-   Strict-Transport-Security    max-age=86400
    ```
+
+   Leave HSTS alone: GitHub Pages already sends a one-year value, and a
+   "set" rule here would replace it. Referrer-Policy is stated in the page
+   in a `<meta>` tag if wanted (browsers default to a safe value).
+
+   Also turn OFF every Cloudflare feature that rewrites pages: Email
+   Address Obfuscation, Rocket Loader, Web Analytics auto-injection and
+   any minify or Mirage setting. Each changes the bytes or adds a script,
+   which breaks the CSP script hashes and the SRI digests.
 
    The CSP line carries **only** `frame-ancestors`. Do not restate the
    whole policy here: a header CSP and the `<meta>` CSP both apply and
@@ -335,11 +343,10 @@ one more reason it was the wrong starting point.)
 
    It fails on a missing header, and also on `DENY` / `'none'` per §5a.
 
-### 5c. HSTS: ramp it, don't preload on day one
+### 5c. HSTS: already in force, don't weaken it, don't preload
 
-Start at `max-age=86400` (one day) as above. Once that has been live and
-the site is confirmed healthy on HTTPS, raise it — a year
-(`max-age=31536000`) is the usual destination.
+GitHub Pages already sends `max-age=31556952` on www.compliance365.com.au.
+Keep it that way (see 5b).
 
 Add `includeSubDomains` only after confirming **every** subdomain is
 HTTPS-capable; it applies to all of them, including any internal or
