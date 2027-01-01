@@ -75,3 +75,13 @@ test('the PDF opens with a leadership summary built from the visitor\'s own answ
     assert.doesNotMatch(read(`src/pages/checklist/${other}.astro`), /summary: true/, other);
   }
 });
+
+test('the summary and the gap register use one order, and every question has a first step', () => {
+  const js = read('public/assets/checklist-report.js');
+  assert.match(js, /\(a\.q\.value - b\.q\.value\) \|\| \(EO\[a\.eff\] - EO\[b\.eff\]\) \|\| \(a\.i - b\.i\)/);
+  assert.match(js, /if \(d\.summary\) \{ *\/\/ one order everywhere/);
+  const page = read('src/pages/checklist/iso42001.astro');
+  const ids = [...page.matchAll(/^    id: '([a-z-]+)',$/gm)].map((m) => m[1]);
+  assert.equal(ids.length, 18);
+  for (const id of ids) assert.match(page, new RegExp(`'${id}': '[^']{20,}'`), `first step for ${id}`);
+});

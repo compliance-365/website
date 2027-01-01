@@ -242,8 +242,9 @@
     if (d.summary && d.answered) {
       newPage();
       var EO = { quick: 0, some: 1, programme: 2 };
-      var top3 = gaps.map(function (q) { var g = guide[q.id] || {}; return { q: q, eff: g.eff || 'some', own: g.own || '', ex: (g.examples || [])[0] || '', hint: g.hint || '' }; })
-        .sort(function (a, b) { return (a.q.value - b.q.value) || (EO[a.eff] - EO[b.eff]); }).slice(0, 3);
+      /* Same order as the gap register that follows: not in place before partly, then quick wins first, then the checklist's own order. */
+      var top3 = gaps.map(function (q, i) { var g = guide[q.id] || {}; return { q: q, i: i, eff: g.eff || 'some', own: g.own || '', ex: (g.examples || [])[0] || '', start: g.start || '' }; })
+        .sort(function (a, b) { return (a.q.value - b.q.value) || (EO[a.eff] - EO[b.eff]) || (a.i - b.i); }).slice(0, 3);
       var sp = function (t) { return String(t).split(' \u2014 ')[0].split(' - ')[0]; };
       var para = function (txt, size, col, gap) { font(BODY, 'normal', size, col || C.ink); var L = doc.splitTextToSize(txt, CW); doc.text(L, M, y); y += L.length * (size * 0.47) + (gap == null ? 3 : gap); };
       var head = function (t) { font(BODY, 'bold', 7.5, C.accentInk); spaced(t, M, y, 1); y += 6; };
@@ -259,13 +260,15 @@
       para('This is a self-check built from your own answers. It is not an audit and does not promise certification.', 8.6, C.muted, 6);
 
       if (top3.length) {
-        head('THE BIGGEST GAPS');
+        head('THE BIGGEST GAPS, AND HOW TO START');
         top3.forEach(function (t, i) {
           font(BODY, 'bold', 9.6, C.ink); var tl = doc.splitTextToSize((i + 1) + '.  ' + sp(t.q.label), CW);
-          font(BODY, 'normal', 8.8); var hl = t.ex ? doc.splitTextToSize('What good looks like: ' + t.ex, CW - 6) : [];
-          var hh = tl.length * 4.4 + hl.length * 4 + (t.own ? 4.4 : 0) + 3;
+          font(BODY, 'normal', 8.8); var stl = t.start ? doc.splitTextToSize('First step: ' + t.start, CW - 6) : [];
+          var hl = t.ex ? doc.splitTextToSize('What good looks like: ' + t.ex, CW - 6) : [];
+          var hh = tl.length * 4.4 + stl.length * 4 + hl.length * 4 + (t.own ? 4.4 : 0) + 3;
           need(hh + 2);
           font(BODY, 'bold', 9.6, C.ink); doc.text(tl, M, y); y += tl.length * 4.4;
+          if (stl.length) { font(BODY, 'bold', 8.8, C.ink); doc.text(stl, M + 6, y); y += stl.length * 4; }
           if (hl.length) { font(BODY, 'normal', 8.8, C.sub); doc.text(hl, M + 6, y); y += hl.length * 4; }
           if (t.own) { font(BODY, 'normal', 8.2, C.muted); doc.text('Suggested owner: ' + t.own, M + 6, y); y += 4.4; }
           y += 3;
@@ -315,6 +318,10 @@
     function short(t) { return String(t).split(' \u2014 ')[0].split(' - ')[0]; }
     var ordered = [];
     [0, 1].forEach(function (val) { d.groups.forEach(function (g) { gaps.filter(function (q) { return q.value === val && q.group === g.key; }).forEach(function (q) { ordered.push(q); }); }); });
+    if (d.summary) {   // one order everywhere: not in place first, then quick wins first, then the checklist's own order
+      var EO2 = { quick: 0, some: 1, programme: 2 };
+      ordered = gaps.map(function (q, i) { q.i = i; return q; }).sort(function (a, b) { return (a.value - b.value) || (EO2[(guide[a.id] || {}).eff || 'some'] - EO2[(guide[b.id] || {}).eff || 'some']) || (a.i - b.i); });
+    }
     ordered.forEach(function (q, i) { q.n = i + 1; q.eff = (guide[q.id] || {}).eff || 'some'; q.own = (guide[q.id] || {}).own || ''; });
     if (ordered.length) {
       newPage();
@@ -574,7 +581,7 @@
         y += 6.5;
       }
       trackerHead();
-      gaps.slice().sort(function (a, b) { return a.value - b.value; }).forEach(function (q, i) {
+      ordered.slice().forEach(function (q, i) {
         font(BODY, 'normal', 8); var gl = doc.splitTextToSize(q.label, 76).slice(0, 3);
         var rh = Math.max(12, gl.length * 3.7 + 5);
         if (y + rh > H - 22) { newPage(); trackerHead(); }

@@ -247,6 +247,28 @@ const GROUPS = [
 
 const TOTAL_Q = QUESTIONS.length;
 const COSTS = planCosts();
+
+/* A short first step for each question, shown on the PDF summary page. */
+const START = {
+  'aims-scope': 'List every AI tool and use in the business, then write one paragraph on which are in scope and which are not.',
+  'roles-oversight': 'Name one executive sponsor and one person to run AI governance, and write both down.',
+  'policies': 'Start with a one-page AI acceptable use policy that says what staff may and may not put into AI tools.',
+  'objectives': 'Pick two or three measures, such as incidents or complaints about AI output, and agree a target with leadership.',
+  'inventory': 'Make a simple list of every AI system with its purpose, owner and the data it uses.',
+  'risk-method': 'Write a one-page impact assessment template and complete it for your most important AI use.',
+  'data-ethics': 'For your highest-risk AI use, write down where the data came from and whether you have the right to use it.',
+  'design-controls': 'Check the basics on your main AI system: what data goes in, who can access it and what it is allowed to output.',
+  'human-loop': 'Pick the AI decisions that affect people most, and write down who reviews them and how they can stop the AI.',
+  'eval': 'Choose one AI system and write a short test plan: what good looks like and who signs off before changes go live.',
+  'monitor': 'Decide what you would notice if your main AI went wrong, then set up one simple check and name who looks at it.',
+  'incident': 'Add "AI problem" to your incident process, with an example such as a harmful or wrong output.',
+  'records': 'Start a simple change log for your main AI system: what changed, when, and who approved it.',
+  'thirdparty': 'List your AI suppliers and ask each for their security report, data handling terms and how they test their models.',
+  'transparency': 'Add a plain note wherever AI is used telling people so, and who to contact for a human review.',
+  'evidence': 'Create one folder for AI governance records and move your policies, assessments and test results into it.',
+  'audits': 'Book a date for a first internal review of your AI governance, and name someone independent of the work to do it.',
+  'mgmt-review': 'Put a 30-minute AI governance item in your next leadership meeting, and record the minutes and actions.',
+};
 const PLAN_DATA = { costs: COSTS, notes: COST_NOTES, holderSaving, review: { exGst: AI_READINESS_REVIEW.exGst, upTo: AI_READINESS_REVIEW.upToPeople } };
 ---
 
@@ -506,7 +528,7 @@ const PLAN_DATA = { costs: COSTS, notes: COST_NOTES, holderSaving, review: { exG
 
   <!-- jsPDF -->
   <script is:inline src={`${base}assets/checklist-report.js`} defer></script>
-  <script type="application/json" id="cl-guidance" set:html={JSON.stringify(Object.fromEntries(QUESTIONS.map((q) => [q.id, { hint: q.hint || "", examples: q.examples || [], eff: q.eff || "", own: q.own || "" }])))} />
+  <script type="application/json" id="cl-guidance" set:html={JSON.stringify(Object.fromEntries(QUESTIONS.map((q) => [q.id, { hint: q.hint || "", examples: q.examples || [], eff: q.eff || "", own: q.own || "", start: START[q.id] || "" }])))} />
 
   <script type="application/json" id="plan-data" set:html={JSON.stringify(PLAN_DATA)} />
 
