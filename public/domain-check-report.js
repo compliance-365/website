@@ -151,7 +151,7 @@
     m.items.forEach(function (r) {
       var col = C[r.status] || C.muted;
       font(BODY, 'normal', 9, C.sub);
-      var est = 22 + doc.splitTextToSize(r.headline + ' ' + r.detail + ' Why it matters: ' + r.why, CW).length * 4.6 + (r.fix ? doc.splitTextToSize(r.fix, CW - 8).length * 4.5 + 9 : 0);
+      var est = 24 + doc.splitTextToSize(r.headline + ' ' + r.detail + ' Why it matters: ' + r.why, CW).length * 4.6 + (r.fix ? doc.splitTextToSize(r.fix, CW - 8).length * 4.5 + 9 : 0);
       need(Math.min(est, 80));
       draw(C.rule); doc.setLineWidth(0.2); doc.line(M, y - 3, W - M, y - 3);
       var tw = tag(r.label, M, y + 1, col);
@@ -159,7 +159,7 @@
       y += 7;
       para(r.headline, 10.5, 'bold', C.ink, M, CW, 5);
       if (r.detail) { y += 0.8; para(r.detail, 9, 'normal', C.sub, M, CW, 4.5); }
-      if (r.why) { y += 1.2; para('Why it matters: ' + r.why, 9, 'normal', C.sub, M, CW, 4.5); }
+      if (r.why && (r.status === 'fail' || r.status === 'warn' || r.status === 'unknown')) { y += 1.2; para('Why it matters: ' + r.why, 9, 'normal', C.sub, M, CW, 4.5); }
       if (r.fix) {
         y += 1.6;
         var fl = doc.splitTextToSize(r.fix, CW - 8);
@@ -170,8 +170,8 @@
         font(BODY, 'normal', 9, C.ink); doc.text(fl, M + 4, y);
         y += fl.length * 4.5 + 1;
       }
-      if (r.control) { y += 1.5; para(r.control, 7.5, 'normal', C.muted, M, CW, 3.8); }
-      y += 6;
+      if (r.control) { y += 2.5; para(r.control, 7.5, 'normal', C.muted, M, CW, 3.8); }
+      y += 5;
     });
 
     /* ---------- about + next step ---------- */
@@ -179,7 +179,7 @@
     y += 2;
     font(HEAD, 'bold', 13, C.ink); doc.text('About this report', M, y); y += 6.5;
     [
-      'This report looks only at public records: your domain\'s DNS settings and what your website shows to any visitor. It was made in your browser. Compliance365 has not kept your domain or these results.',
+      'This report looks only at public records: your domain\'s DNS settings and what your website shows to any visitor. This PDF was made in your browser.',
       'It is not an audit, a security assessment or a penetration test. It does not test your network, your staff accounts or your systems, so a good result does not mean you are secure. A "could not check" result is not a failure.',
       'Results are a snapshot of ' + m.date + '. Settings can change, so check again after any change to your email or website provider.'
     ].forEach(function (t) { para(t, 9, 'normal', C.sub, M, CW, 4.5); y += 2; });

@@ -313,3 +313,18 @@ describe('domain check report', () => {
     assert.match(read('src/pages/check-your-domain.astro'), /dc-pdf/);
   });
 });
+
+describe('SPF advice does not risk blocking real email', () => {
+  test('fixes say to list every sender and start with ~all', () => {
+    for (const recs of [['v=spf1 +all'], ['v=spf1 ?all'], ['v=spf1 include:a.com'], []]) {
+      const r = C.checkSpf(recs, { receivesMail: true });
+      assert.ok(r.fix, 'has fix');
+      assert.match(r.fix, /every service that genuinely sends email/);
+      assert.match(r.fix, /~all/);
+      assert.doesNotMatch(r.fix, /^Change the ending to -all/);
+    }
+  });
+  test('control label is spelled out', () => {
+    assert.equal(C.controlLabel('ISO 27001 A.5.14'), 'Related ISO 27001 control: A.5.14');
+  });
+});

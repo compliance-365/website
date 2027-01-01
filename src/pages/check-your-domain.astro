@@ -70,13 +70,14 @@ const appLd = {
         <div class="dc-actions" id="dc-actions">
           <div class="dc-act">
             <h2 class="dc-act-h">Keep these results</h2>
-            <p class="dc-act-p">A PDF you can send to your boss or your IT provider. Made in your browser, so nothing is sent or stored.</p>
+            <p class="dc-act-p">A PDF you can send to your boss or your IT provider. The PDF is made in your browser.</p>
             <button type="button" class="btn btn-outline" id="dc-pdf">Download the PDF report</button>
           </div>
           <div class="dc-act dc-act-book">
             <h2 class="dc-act-h" id="dc-cta-h">Want help fixing these?</h2>
             <p class="dc-act-p" id="dc-cta-p"></p>
             <a class="btn btn-primary" id="dc-cta-btn" href={ctaUrl}>Book a call</a>
+            <a class="dc-act-alt" href="#dc-lead">Prefer email? Ask for a written plan instead</a>
           </div>
         </div>
         <ul class="dc-list" id="dc-list"></ul>
@@ -84,8 +85,8 @@ const appLd = {
 
         <div class="dc-next" id="dc-lead">
           <div id="dc-lead-form-wrap">
-            <h2>Want us to walk you through the fixes?</h2>
-            <p>Leave your work email and we will reply with a short, plain-English plan for this domain. Or <a href={ctaUrl}>book a call</a> straight away.</p>
+            <h2>Prefer a written plan?</h2>
+            <p>Leave your work email and we will reply with a short, plain-English plan for this domain.</p>
             <form id="dc-lead-form" novalidate>
               <div class="dc-lead-row">
                 <input id="dc-email" type="email" autocomplete="email" placeholder="you@company.com.au" aria-label="Work email" required />
@@ -214,7 +215,7 @@ const appLd = {
         body.appendChild(el('p', 'dc-head', r.headline));
         if (r.detail) body.appendChild(el('p', 'dc-detail', r.detail));
         if (r.fix) { var f = el('p', 'dc-fix'); f.appendChild(el('strong', null, 'What to do: ')); f.appendChild(document.createTextNode(r.fix)); body.appendChild(f); }
-        if (r.control) body.appendChild(el('p', 'dc-control', r.control));
+        if (r.control) body.appendChild(el('p', 'dc-control', C.controlLabel(r.control)));
         li.appendChild(body);
         listEl.appendChild(li);
       });
@@ -324,6 +325,7 @@ const appLd = {
     .dc-act-book { background: #FBEFE8; border-color: #F0C9B3; }
     .dc-act-h { margin: 0; font-size: 1.1rem; }
     .dc-act-p { margin: 0 0 .4rem; font-size: .9rem; line-height: 1.55; color: #4A4740; flex: 1; }
+    .dc-act-alt { font-size: .85rem; color: #A63A12; text-decoration: underline; }
     .dc-list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .75rem; }
     .dc-item { display: grid; grid-template-columns: 128px 1fr; gap: 1rem; background: #fff; border: 1px solid #E8E1D5; border-radius: 14px; padding: 1rem 1.2rem; }
     .dc-tag { align-self: start; display: inline-flex; align-items: center; justify-content: center; gap: .35rem; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; padding: .35rem .6rem; border-radius: 8px; text-align: center; }
