@@ -426,7 +426,7 @@ window.POLICY_TEMPLATES = [
       },
       {
         label: 'Triage and ownership',
-        rule: 'Incidents are triaged and categorised by severity on receipt, with a defined owner assigned to each.',
+        rule: 'Incidents are triaged and categorised by severity on receipt (Critical, High, Medium or Low, the scale used in the Incidents register), with a defined owner assigned to each.',
         because: 'An incident without a named owner is an incident everyone assumes someone else is handling.'
       },
       {

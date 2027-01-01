@@ -1411,7 +1411,7 @@ function showModal(opts) {
      this file). */
   var EXPORT_REGISTERS = [
     {
-      key: 'essentials', label: 'ASD Essentials', filename: 'asd-essentials.csv',
+      key: 'essentials', label: 'ASD Essentials', filename: 'asd-essentials.csv', ownFrameworks: ['asdessentials'],
       header: ['Domain', 'Priority phase', 'Principle', 'Action ID', 'Action', 'Assessed rating', 'Assessor reasoning', 'Evidence gathered', 'Rated by', 'Rated on'],
       rows: function () {
         if (!essOn() || !essModel()) return [];
@@ -1466,7 +1466,7 @@ function showModal(opts) {
          another module's full control set in one click. */
       rows: function () {
         return S.controls.filter(function (c) { return S.entitlements && S.entitlements[c.fw]; }).map(function (c) {
-          return [fwName(c.fw), c.id, c.t, c.app ? 'Yes' : 'No', c.app ? c.st : 'N/A', c.map, c.own, c.verified, c.verifiedBy, c.evidenceUrl, c.app ? '' : c.just, (ismWithdrawnNote(c) ? ismWithdrawnNote(c) + '. ' : '') + (c.app ? soaInclusionReasons(c).join('; ') : '')];
+          return [fwName(c.fw), c.id, c.t, c.app ? 'Yes' : 'No', c.app ? c.st : 'N/A', relatedForHeld(c.map), c.own, c.verified, c.verifiedBy, c.evidenceUrl, c.app ? '' : c.just, (ismWithdrawnNote(c) ? ismWithdrawnNote(c) + '. ' : '') + (c.app ? soaInclusionReasons(c).join('; ') : '')];
         });
       }
     },
@@ -1525,14 +1525,14 @@ function showModal(opts) {
       }
     },
     {
-      key: 'ropa', label: 'Records of processing', filename: 'records-of-processing.csv',
+      key: 'ropa', label: 'Records of processing', filename: 'records-of-processing.csv', ownFrameworks: ['iso27701', 'privacyact'],
       header: ['ID', 'Processing activity', 'Role', 'Purpose', 'Lawful basis', 'Whose information', 'Kinds of information', 'Sensitive', 'Sources', 'Supplier recipients', 'Other recipients', 'Overseas', 'Transfer basis', 'Retention', 'Systems', 'Consent', 'PIA', 'Owner', 'Last reviewed'],
       rows: function () {
         return (S.ropa || []).map(function (r) { var c = r.consent || {}; return [r.id, r.title, r.role, r.purpose, r.lawfulBasis, r.individuals, r.dataCategories, r.sensitive ? 'Yes' : 'No', r.sources, (r.recipients || []).join(' '), r.recipientNotes, r.transfers, r.transferBasis, r.retention, (r.systems || []).join(' '), [c.how, c.where, c.withdraw].filter(Boolean).join(' / '), window.CheckpointLib.piaSummary(r).status, r.owner, r.lastReviewed]; });
       }
     },
     {
-      key: 'privacyRequests', label: 'Privacy requests', filename: 'privacy-requests.csv',
+      key: 'privacyRequests', label: 'Privacy requests', filename: 'privacy-requests.csv', ownFrameworks: ['iso27701', 'privacyact'],
       header: ['ID', 'Reference', 'Type', 'Received', 'Due', 'Status', 'Identity verified', 'Activities', 'Owner', 'Closed', 'Outcome'],
       rows: function () {
         return (S.privacyRequests || []).map(function (r) { return [r.id, r.ref, r.type, r.received, r.due, r.status, r.identityVerified ? 'Yes' : 'No', (r.activities || []).join(' '), r.owner, r.closed, r.outcome]; });
@@ -4277,7 +4277,7 @@ function showModal(opts) {
       var impl = app.filter(function (c) { return c.st === 'Implemented'; }).length;
       var pct = window.CheckpointLib.readinessPct(app);
       var tableHtml = '<table class="rpt-table"><thead><tr><th>Control</th><th>Title</th><th>Applicable</th><th>Status</th><th>Related controls</th></tr></thead><tbody>' +
-        fwControls.map(function (c) { return '<tr><td class="rpt-idc">' + esc(c.id) + '</td><td>' + esc(c.t) + (!c.app && c.just ? '<div class="rpt-just">Exclusion justification: ' + esc(c.just) + '</div>' : '') + (ismWithdrawnNote(c) ? '<div class="rpt-just">' + esc(ismWithdrawnNote(c)) + '</div>' : '') + (c.app ? '<div class="rpt-just">Justification for inclusion: ' + esc(soaInclusionReasons(c).join('; ')) + '</div>' : '') + '</td><td>' + (c.app ? 'Yes' : 'No') + '</td><td>' + esc(c.st) + '</td><td>' + esc(c.map) + '</td></tr>'; }).join('') + '</tbody></table>';
+        fwControls.map(function (c) { return '<tr><td class="rpt-idc">' + esc(c.id) + '</td><td>' + esc(c.t) + (!c.app && c.just ? '<div class="rpt-just">Exclusion justification: ' + esc(c.just) + '</div>' : '') + (ismWithdrawnNote(c) ? '<div class="rpt-just">' + esc(ismWithdrawnNote(c)) + '</div>' : '') + (c.app ? '<div class="rpt-just">Justification for inclusion: ' + esc(soaInclusionReasons(c).join('; ')) + '</div>' : '') + '</td><td>' + (c.app ? 'Yes' : 'No') + '</td><td>' + esc(c.st) + '</td><td>' + esc(relatedForHeld(c.map)) + '</td></tr>'; }).join('') + '</tbody></table>';
       var statusCounts = controlStatusCounts(fwControls);
       return {
         title: 'Statement of Applicability — ' + fwLabel,
@@ -6216,6 +6216,9 @@ function showModal(opts) {
       '</body></html>';
   }
 
+  /* "Related controls" as a client sees it in the SoA report and the register exports: only the frameworks
+     they hold. Display only; the stored text is untouched (1.312.8). */
+  function relatedForHeld(map) { return window.CheckpointLib.mapTextForFrameworks(map, entitledFrameworks()); }
   function entitledFrameworks() {
     return window.FRAMEWORK_ORDER.filter(function (fw) { return S.entitlements && S.entitlements[fw]; });
   }
@@ -8494,18 +8497,24 @@ function showModal(opts) {
     return '<div class="card cc-card cc-wide cr-card"><h3>' + esc(title) + ' <span class="src">' + esc(road.line.replace(/^Next: .*?\.\s+(?=\S)/, '')) + '</span></h3>' + track + list + '<div>' + btn + '</div></div>';
   }
 
+  /* The framework the Dashboard's lead card and its governance card speak for: ISO 27001 where held, else the first. */
+  function dashLeadFw() {
+    var held = entitledFrameworks();
+    return held.indexOf('iso27001') !== -1 ? 'iso27001' : held[0];
+  }
   function renderDashHeadline() {
     var el = document.getElementById('dashHeadline');
     if (!el) return;
     var today = window.CheckpointLib.todayStr();
     var L = window.CheckpointLib;
-    var fw = entitledFrameworks().indexOf('iso27001') !== -1 ? 'iso27001' : entitledFrameworks()[0];
+    var fw = dashLeadFw();
     var ready = fw ? L.readinessPct(frameworkAppRows(fw)) : null;
     var health = null;
     try { health = L.ismsHealthScore({ gaps: clauseGapList(), overdueActions: (S.actions || []).filter(function (a) { return overdueDays(a) > 0; }).length, openActions: (S.actions || []).filter(function (a) { return ['Done', 'Closed', 'Cancelled'].indexOf(a.status) === -1; }).length, missedReviews: L.securityReviewsMissed(secReviews(), secReviewSetup(), today) }); } catch (e) { health = null; }
     var audits = [];
     (S.calendar || []).forEach(function (c) { if (L.calendarItemLive(c) && c.nextDue && c.nextDue >= today && /cert:|certification audit|stage [12]/i.test((c.notes || '') + ' ' + (c.title || ''))) audits.push({ date: c.nextDue, label: c.title }); });
-    (S.audits || []).forEach(function (a) { if (a.status === 'Planned' && a.planned && a.planned >= today) audits.push({ date: a.planned, label: 'Internal audit' }); });
+    /* The internal audit shown is the one for the framework this lead card speaks for, or one that covers them all (1.312.8). */
+    L.auditsForFramework(S.audits, fw, entitledFrameworks().length > 1).forEach(function (a) { if (a.status === 'Planned' && a.planned && a.planned >= today) audits.push({ date: a.planned, label: 'Internal audit' }); });
     audits.sort(function (a, b) { return a.date.localeCompare(b.date); });
     var na = audits[0];
     var mine = myTasks().items.length;
@@ -9385,7 +9394,8 @@ function showModal(opts) {
     /* governance card — internal audit programme + management review cadence */
     var govEl = document.getElementById('governanceCard');
     if (govEl) {
-      var audits = S.audits || [], reviews = S.reviews || [];
+      /* Only the audits for the framework the lead card speaks for, or ones that cover them all (1.312.8). */
+      var audits = window.CheckpointLib.auditsForFramework(S.audits, dashLeadFw(), entitledFrameworks().length > 1), reviews = S.reviews || [];
       var lastAudit = audits.filter(function (a) { return a.status === 'Completed'; }).sort(function (a, b) { return (b.completed || '').localeCompare(a.completed || ''); })[0];
       var nextAudit = audits.filter(function (a) { return a.status === 'Planned'; }).sort(function (a, b) { return (a.planned || '').localeCompare(b.planned || ''); })[0];
       var lastReview = reviews[reviews.length - 1];
@@ -18815,6 +18825,13 @@ function showModal(opts) {
   async function createAttestationCampaign(doc, users, opts) {
     opts = opts || {};
     var say = opts.onProgress || function () {};
+    /* Whoever already has an open request for this version is not asked again (1.312.8). */
+    var known = S.attestations || [];
+    try { known = known.concat(await Store.currentAttestationRows()); } catch (e) { warn(e); /* the register this window read is still checked */ }
+    var split = window.CheckpointLib.attestationAudienceToAsk(users, known, doc.name, doc.version || '');
+    var alreadyAsked = split.skipped.length;
+    users = split.ask;
+    if (!users.length) return { campaignId: '', rows: [], sent: null, alreadyAsked: alreadyAsked };
     var campaignId = nextCampaignId();
     var today = window.CheckpointLib.todayStr();
     var seq = nextAttestationSeq();
@@ -18828,7 +18845,7 @@ function showModal(opts) {
     say('Creating ' + rows.length + ' records…');
     try {
       await Store.addAttestations(rows, function (done, total) { say('Creating records… ' + done + ' of ' + total); });
-    } catch (e) { return { campaignId: campaignId, rows: rows, error: e }; }
+    } catch (e) { return { campaignId: campaignId, rows: rows, error: e, alreadyAsked: alreadyAsked }; }
     audit('Attestation campaign launched', 'Attestation', campaignId, '(none)',
       doc.name + ' v' + (doc.version || '—') + ' → ' + rows.length + ' recipients' + (opts.audience ? ' from ' + opts.audience : '') + (opts.changeNote ? ' · what changed: ' + opts.changeNote : ''));
     log('Attestation campaign <b>' + esc(campaignId) + '</b> launched for <b>' + esc(doc.name) + '</b> — ' + rows.length + ' recipients.');
@@ -18837,7 +18854,7 @@ function showModal(opts) {
       say('Sending notifications…');
       sent = await sendAttestationMail(rows, Object.assign({}, doc, { changeNote: opts.changeNote || '' }), 'assigned');
     }
-    return { campaignId: campaignId, rows: rows, sent: sent };
+    return { campaignId: campaignId, rows: rows, sent: sent, alreadyAsked: alreadyAsked };
   }
 
   /* Approved policies whose current version nobody has been asked to
@@ -18877,8 +18894,9 @@ function showModal(opts) {
     if (!users.length) { busy(false); toast('No eligible people found in the directory.'); return; }
     var res = await createAttestationCampaign(doc, users, { notify: true, changeNote: changeNote });
     busy(false);
+    if (!res.error && !res.rows.length) { toast('Everyone already has an open request for this version, so nothing new was sent.'); renderAttestations(); renderNavCounts(); return; }
     if (res.error) { warn(res.error); toastError('Stopped partway — re-run it from Policy attestation for whoever is missing.'); }
-    else toast('<b>' + esc(doc.name) + '</b> sent to ' + res.rows.length + ' people' + (res.sent && res.sent.failed ? ' (' + res.sent.failed + ' emails failed)' : '') + '.');
+    else toast('<b>' + esc(doc.name) + '</b> sent to ' + res.rows.length + ' people' + (res.alreadyAsked ? ' (' + res.alreadyAsked + ' already had an open request)' : '') + (res.sent && res.sent.failed ? ' (' + res.sent.failed + ' emails failed)' : '') + '.');
     renderAttestations(); renderNavCounts();
   }
 
@@ -28452,7 +28470,29 @@ function showModal(opts) {
       for (var k in next) { if (next[k] !== String(st[k] || '')) changed = true; }
       if (!changed) return;
       var before = [st.ismDeterminedBy, st.ismDeterminedDate].filter(Boolean).join(', ') || '(none)';
-      try { for (var k2 in next) await Store.setSetting(k2, next[k2]); } catch (e) { warn(e); toast('Could not save. Nothing was changed. Try again.', 'error'); return; }
+      /* Three settings, saved one after another. If one fails the others are put back, so the record is
+         never half old and half new, and this window shows what SharePoint really holds (1.312.8). */
+      var prev = {}, doneKeys = [];
+      for (var kp in next) prev[kp] = st[kp];
+      try {
+        for (var k2 in next) {
+          if (next[k2] === String(st[k2] || '')) continue;
+          await Store.setSetting(k2, next[k2]);
+          doneKeys.push(k2);
+        }
+      } catch (e) {
+        warn(e);
+        var stuck = [];
+        for (var d = doneKeys.length - 1; d >= 0; d--) {
+          try { await Store.setSetting(doneKeys[d], String(prev[doneKeys[d]] || '')); }
+          catch (e2) { warn(e2); stuck.push(doneKeys[d]); }
+        }
+        for (var k3 in next) S.settings[k3] = stuck.indexOf(k3) !== -1 ? next[k3] : prev[k3];
+        if (stuck.length) toast('Part of this saved but not all of it. Open it again and press Save to finish.', 'error');
+        else toast(e && e.staleWindow && e.message ? e.message : 'Could not save. Nothing was changed. Try again.', 'error');
+        renderSoa();
+        return;
+      }
       audit('ISM determination recorded', 'Setting', 'ismDetermination', before, [next.ismDeterminedBy, next.ismDeterminedDate].filter(Boolean).join(', ') || '(none)');
       renderSoa();
       toast('Recorded');
@@ -29931,10 +29971,13 @@ function showModal(opts) {
       if (!users.length) { toast('That audience has no eligible recipients.'); return; }
 
       var notify = document.getElementById('campaignNotify').checked;
+      var toAsk = window.CheckpointLib.attestationAudienceToAsk(users, S.attestations || [], doc.name, doc.version || '');
+      if (!toAsk.ask.length) { toast('Everyone in that audience already has an open request for this version, so there is nothing to send.'); return; }
       var ok = await showModal({
         title: 'Launch attestation campaign',
-        message: 'Assign "' + doc.name + '" (v' + (doc.version || '—') + ') to ' + users.length + ' ' +
-          (users.length === 1 ? 'person' : 'people') + ' from ' + fromLabel + ' (' + audienceNames(users) + ')' + (notify ? ', and email each of them a link' : '') + '?',
+        message: 'Assign "' + doc.name + '" (v' + (doc.version || '—') + ') to ' + toAsk.ask.length + ' ' +
+          (toAsk.ask.length === 1 ? 'person' : 'people') + ' from ' + fromLabel + ' (' + audienceNames(toAsk.ask) + ')' + (notify ? ', and email each of them a link' : '') + '?' +
+          (toAsk.skipped.length ? ' ' + toAsk.skipped.length + ' more already ' + (toAsk.skipped.length === 1 ? 'has' : 'have') + ' an open request for this version and will be left out.' : ''),
         confirmText: 'Launch',
         cancelText: 'Cancel'
       });
@@ -29951,13 +29994,19 @@ function showModal(opts) {
         return;
       }
       var rows = res.rows;
+      if (!rows.length) {
+        statusEl.innerHTML = '<span style="color:var(--pass)">Everyone in that audience already has an open request for this version, so nothing new was created.</span>';
+        btn.disabled = false;
+        return;
+      }
+      var skipNote = res.alreadyAsked ? ' ' + res.alreadyAsked + ' ' + (res.alreadyAsked === 1 ? 'person' : 'people') + ' already had an open request and ' + (res.alreadyAsked === 1 ? 'was' : 'were') + ' left out.' : '';
       if (notify) {
         var sent = res.sent;
         statusEl.innerHTML = sent.failed
-          ? '<span style="color:var(--warn)">Campaign created. ' + sent.ok + ' of ' + rows.length + ' notifications sent — the rest can be chased with Send reminder.</span>'
-          : '<span style="color:var(--pass)">Campaign created and ' + sent.ok + ' notifications sent.</span>';
+          ? '<span style="color:var(--warn)">Campaign created. ' + sent.ok + ' of ' + rows.length + ' notifications sent — the rest can be chased with Send reminder.' + skipNote + '</span>'
+          : '<span style="color:var(--pass)">Campaign created and ' + sent.ok + ' notifications sent.' + skipNote + '</span>';
       } else {
-        statusEl.innerHTML = '<span style="color:var(--pass)">Campaign created for ' + rows.length + ' recipients.</span>';
+        statusEl.innerHTML = '<span style="color:var(--pass)">Campaign created for ' + rows.length + ' recipients.' + skipNote + '</span>';
       }
       btn.disabled = false;
       document.getElementById('newCampaignPanel').style.display = 'none';
@@ -37001,7 +37050,12 @@ function showModal(opts) {
       busy(true);
       try {
         await refreshDocsForExport('documents');
-        var sheets = EXPORT_REGISTERS.map(function (r) { return { name: r.label, header: r.header, rows: r.rows() }; });
+        /* A register that belongs to a framework the client does not hold, and has nothing in it, is left out of the
+           workbook rather than shown as an empty sheet (1.312.8). One with rows is always kept. */
+        var heldNow = entitledFrameworks();
+        var sheets = EXPORT_REGISTERS.map(function (r) { return { name: r.label, header: r.header, rows: r.rows(), own: r.ownFrameworks }; })
+          .filter(function (s) { return s.rows.length || !s.own || s.own.some(function (f) { return heldNow.indexOf(f) !== -1; }); })
+          .map(function (s) { return { name: s.name, header: s.header, rows: s.rows }; });
         var bytes = window.CheckpointLib.buildXlsx(sheets, { title: 'Checkpoint registers — ' + clientDisplayLabel('') });
         var name = 'checkpoint-registers-' + window.CheckpointLib.todayStr() + '.xlsx';
         downloadBlob(name, new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));

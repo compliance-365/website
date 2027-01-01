@@ -12,6 +12,18 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.312.8',
+    date: '2026-12-29',
+    entries: [
+      'Adding framework controls can no longer create a control twice. If SharePoint was slow and Checkpoint was told a batch had failed when it had in fact saved, Checkpoint now looks at what is really there before adding anything. Nothing existing is changed or removed.',
+      'Sending a policy to staff again after it stopped partway now asks only the people still missing. Anyone who already has an open request for that version is left out, so nobody gets a second email or a second record. The confirmation tells you how many were left out.',
+      'Recording who determined the ISM controls now saves all three boxes or none. If one fails, the others are put back and the box reopens showing what is really saved.',
+      'On the Dashboard, the next internal audit now follows the same framework as the lead card, instead of showing the earliest audit for any framework. An audit that covers every framework is still shown. With one framework nothing changes.',
+      'The Statement of Applicability report and the Controls export show related controls only for the frameworks you hold. The all-registers Excel file no longer includes empty sheets for frameworks you do not hold. Your stored records are not changed.',
+      'The Incident Response Plan now names the severity scale the Incidents register uses: Critical, High, Medium or Low. Policies already approved keep their wording until you create them again.'
+    ]
+  },
+  {
     version: '1.312.6',
     date: '2026-12-28',
     entries: [

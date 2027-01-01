@@ -222,7 +222,9 @@ describe('in the browser', { skip: skipReason || false }, () => {
     await doc.close();
     // The 12-month audit plan.
     await page.evaluate(() => window.App.go('audits'));
-    await page.click('button[data-action="App.planRiskAudits"]');
+    /* 1.312.8: the Dashboard's governance card now also offers "Plan 12 months" in the demo (its only planned audit is an AI
+       audit, not the lead framework's), so pick the one on this screen. */
+    await page.click('button[data-action="App.planRiskAudits"]:visible');
     await page.waitForSelector('#modalBox .m-field input');
     assert.match(await page.locator('#modalBox').innerText(), /Clauses 4-10[\s\S]*focus:/);
     await page.locator('#modalBox .m-field input').first().fill('External auditor');
