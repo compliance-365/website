@@ -1,33 +1,32 @@
 ---
 // Five short clips of the real Checkpoint screens, as a swipe row, plus the
 // one-click demo button. Posters only until a visitor presses play. The
-// voice is an AI voice. Sample data throughout.
+// voice is an AI voice. Sample data throughout. The list comes from
+// src/data/videos.js, which also feeds the /watch/ pages.
+import { CLIPS, VIDEO_DIR } from '../data/videos.js';
+interface Props { eyebrow?: string; heading?: string; cta?: boolean; id?: string }
+const { eyebrow = 'What Checkpoint does', heading = 'Five things, in under 30 seconds each', cta = true, id = 'homeShowcase' } = Astro.props;
 const base = import.meta.env.BASE_URL || '/';
-const clips = [
-  { id: 'posture-scan', title: 'Microsoft 365 posture scan', text: 'One button checks your settings and shows what to fix first.', secs: 19, alt: 'The Checkpoint posture scan result with its score and the list of what to fix first' },
-  { id: 'training', title: 'Staff training', text: 'Short courses with a video and a quick check. You see who has finished.', secs: 22, alt: 'A Checkpoint training course with its video, a quiz question and the passed screen' },
-  { id: 'suppliers', title: 'Supplier risk', text: 'Your suppliers on one picture, with what needs a review.', secs: 28, alt: 'The Checkpoint supplier risk map and supplier table' },
-  { id: 'incidents', title: 'Incidents', text: 'Log them, see which are still open, and close them properly.', secs: 27, alt: 'The Checkpoint incident picture, incident table and close-incident warning' },
-  { id: 'automation', title: 'Automation', text: 'Proposed risks for your register, and an optional daily check you set up once in your own Azure.', secs: 29, alt: 'The Checkpoint scan summary, proposed risks and scheduled monitor' },
-];
+const clips = CLIPS;
 ---
-<div class="hs" id="homeShowcase">
-  <p class="hs-eyebrow">What Checkpoint does</p>
-  <h3 class="hs-h">Five things, in under 30 seconds each</h3>
+<div class="hs" id={id}>
+  <p class="hs-eyebrow">{eyebrow}</p>
+  <h3 class="hs-h">{heading}</h3>
   <ul class="hs-row" aria-label="Checkpoint clips. Swipe to see more.">
     {clips.map((c) => (
       <li class="hs-card">
-        <button type="button" class="hs-poster" data-clip={c.id} data-src={`${base}assets/home-film/clip-${c.id}.mp4`} aria-label={`Play: ${c.title}, ${c.secs} seconds`}>
-          <img src={`${base}assets/home-film/clip-${c.id}.webp`} alt={c.alt} width="640" height="360" loading="lazy" decoding="async" />
+        <button type="button" class="hs-poster" data-clip={c.id} data-src={`${base}${VIDEO_DIR}${c.file}`} aria-label={`Play: ${c.short}, ${c.secs} seconds`}>
+          <img src={`${base}${VIDEO_DIR}${c.poster}`} alt={c.alt} width="640" height="360" loading="lazy" decoding="async" />
           <span class="hs-play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="#0B0B0C"><path d="M8 5v14l11-7z"/></svg></span>
         </button>
-        <h4>{c.title} <span class="hs-len">{c.secs} sec</span></h4>
-        <p>{c.text}</p>
+        <h4>{c.short} <span class="hs-len">{c.secs} sec</span></h4>
+        <p>{c.lead}</p>
+        <a class="hs-watch" href={`${base}watch/${c.slug}/`}>Watch with transcript →</a>
       </li>
     ))}
   </ul>
   <p class="hs-note">Real Checkpoint screens with sample data. Narrated with an AI voice, with captions on the picture.</p>
-  <p class="hs-cta"><a class="btn-hdk-primary" href={`${base}checkpoint/?demo=1`}>Try Checkpoint now, no sign-up</a></p>
+  {cta && <p class="hs-cta"><a class="btn-hdk-primary" href={`${base}checkpoint/?demo=1`}>Try Checkpoint now, no sign-up</a></p>}
 </div>
 
 <style>
@@ -45,15 +44,15 @@ const clips = [
   .hs-play svg { margin-left:3px; }
   .hs-poster:hover .hs-play, .hs-poster:focus-visible .hs-play { transform:scale(1.08); background:#F0A97F; }
   .hs-len { margin-left:.35rem; font:700 11px/1 Manrope,system-ui,sans-serif; letter-spacing:.08em; text-transform:uppercase; color:#F0A97F; white-space:nowrap; }
+  .hs-watch { display:inline-block; margin-top:.5rem; font-size:.88rem; font-weight:700; color:#F0A97F; text-decoration:none; }
+  .hs-watch:hover { text-decoration:underline; }
   .hs-note { margin:.5rem 0 0; font-size:.85rem; color:rgba(250,247,241,.62); }
   .hs-cta { margin:1.5rem 0 0; }
 </style>
 
 <script is:inline>
 (function () {
-  var root = document.getElementById('homeShowcase');
-  if (!root) return;
-  root.querySelectorAll('.hs-poster').forEach(function (btn) {
+  document.querySelectorAll('.hs-poster').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var v = document.createElement('video');
       v.src = btn.dataset.src; v.controls = true; v.autoplay = true; v.playsInline = true;

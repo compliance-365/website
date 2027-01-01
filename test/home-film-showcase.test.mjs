@@ -34,7 +34,7 @@ test('every clip has a video and a poster, and stays small', () => {
     assert.ok(existsSync(`${A}clip-${id}.mp4`), id);
     assert.ok(existsSync(`${A}clip-${id}.webp`), id);
     assert.ok(statSync(`${A}clip-${id}.mp4`).size < 2_000_000, id + ' under 2 MB');
-    assert.match(show, new RegExp(`id: '${id}'`));
+    assert.match(readFileSync('src/data/videos.js', 'utf8'), new RegExp(`id: '${id}'`));
   }
   assert.ok(statSync(A + 'story-film.mp4').size < 3_000_000);
 });
@@ -50,4 +50,42 @@ test('no matt name, no pass-rate claims in the new film and clips copy', () => {
     assert.doesNotMatch(t, /Matt|Nicholas/);
     assert.doesNotMatch(t, /first.?time|100%|passed first|pass rate/i);
   }
+});
+
+// ---- Video pages for search (watch pages, structured data, sitemap) ----
+const watch = readFileSync('src/pages/watch/[slug].astro', 'utf8');
+const vids = readFileSync('src/data/videos.js', 'utf8');
+const vsm = readFileSync('src/pages/video-sitemap.xml.ts', 'utf8');
+const robots = readFileSync('public/robots.txt', 'utf8');
+
+test('every video has a watch page with VideoObject data, a thumbnail, a file URL and a transcript', () => {
+  for (const id of ['story-film', ...CLIPS]) assert.match(vids, new RegExp(`id: '${id}'`));
+  for (const f of ['thumbnailUrl', 'uploadDate', 'duration', 'contentUrl', 'transcript', "'@type': 'VideoObject'"]) assert.ok(watch.includes(f), f);
+  assert.match(watch, /What is said/);
+  assert.match(watch, /<video[^>]*preload="none"/);
+  assert.match(watch, /<h1>/);
+});
+
+test('video data: unique slugs, ISO durations that match the labels, files exist', () => {
+  const slugs = [...vids.matchAll(/slug: '([^']+)'/g)].map((m) => m[1]);
+  assert.equal(slugs.length, 6);
+  assert.equal(new Set(slugs).size, 6);
+  for (const m of vids.matchAll(/secs: (\d+), duration: 'PT(\d+)S', file: '([^']+)', poster: '([^']+)'/g)) {
+    assert.equal(m[1], m[2], 'label matches duration');
+    assert.ok(existsSync(A + m[3]) && existsSync(A + m[4]), m[3]);
+  }
+});
+
+test('the video sitemap lists every watch page and is named in robots.txt; the home page and Checkpoint page link to watch pages', () => {
+  assert.match(vsm, /video:content_loc/);
+  assert.match(vsm, /video:thumbnail_loc/);
+  assert.match(robots, /Sitemap: https:\/\/www\.compliance365\.com\.au\/video-sitemap\.xml/);
+  assert.match(show, /watch\/\$\{c\.slug\}/);
+  assert.match(readFileSync('src/pages/checkpoint-console/index.astro', 'utf8'), /<HomeShowcase /);
+  assert.match(readFileSync('src/pages/services/iso27001.astro', 'utf8'), /<HomeFilm /);
+});
+
+test('video copy makes no pass-rate claims, names no one, and says the voice is AI', () => {
+  assert.doesNotMatch(vids, /\bMatt\b|Nicholas|first.?time|100%|pass rate/i);
+  assert.match(watch, /AI voice/);
 });
