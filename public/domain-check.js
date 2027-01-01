@@ -335,10 +335,47 @@
     return lines.join('\n');
   }
 
+
+  /* ---------- the report (plain words for a boss and for an IT provider) ---------- */
+  var WHY = {
+    spf: 'SPF is the list of servers allowed to send email as your domain. A missing or loose list makes it easier for a criminal to send email that looks like it came from you.',
+    dmarc: 'DMARC tells the people you email what to do with messages that fail the checks. It is the setting that stops forged invoices and "urgent" requests in your name from reaching your customers.',
+    dkim: 'DKIM adds a signature to your email so the receiver can tell it was really sent by you and not changed on the way.',
+    mx: 'These records say where your email is delivered. They tell us which email service you use, so the advice above fits it.',
+    cert: 'The website certificate is what lets a visitor\'s browser trust your site and keep their connection private. A bad or expired one shows a warning page that sends customers away.',
+    tls: 'The version of the encryption your website offers. Old versions can be broken, and browsers are dropping them.',
+    key: 'The strength of the certificate\'s key. A weak key can be broken by a determined attacker.',
+    redirect: 'If someone types your address without https, they should be sent to the secure site. If not, they can end up on a page that is not private.',
+    hsts: 'HSTS tells a browser to always use the secure site, after the first visit. It closes the small gap that remains when someone types a plain http address.'
+  };
+  function reportModel(domain, results, when) {
+    var s = summarise(results);
+    var sorted = sortResults(results);
+    var LABEL = { pass: 'Good', warn: 'Improve', fail: 'Fix', unknown: 'Could not check', info: 'Note' };
+    var items = sorted.map(function (r) {
+      return { status: r.status, label: LABEL[r.status] || 'Note', title: r.title, headline: r.headline, why: WHY[r.id] || '', detail: r.detail || '', fix: r.fix || '', control: r.control || '' };
+    });
+    var todo = sorted.filter(function (r) { return (r.status === 'fail' || r.status === 'warn') && r.fix; }).map(function (r) { return { status: r.status, title: r.title, fix: r.fix }; });
+    var unknown = sorted.filter(function (r) { return r.status === 'unknown'; }).map(function (r) { return r.title; });
+    var bossLine;
+    if (s.counts.fail) bossLine = 'In short: there ' + (s.counts.fail === 1 ? 'is 1 setting' : 'are ' + s.counts.fail + ' settings') + ' that should be fixed. Most are quick changes for whoever looks after your email and website.';
+    else if (s.counts.warn) bossLine = 'In short: nothing is broken, but ' + (s.counts.warn === 1 ? '1 setting' : s.counts.warn + ' settings') + ' could be tighter. These are quick changes for whoever looks after your email and website.';
+    else if (s.counts.unknown) bossLine = 'In short: nothing wrong was found, but some checks could not be completed, so this is not a clean bill of health.';
+    else bossLine = 'In short: the public settings we can check look right. That is good, but it is only a small part of your security.';
+    return { domain: domain, date: when || '', headline: s.headline, counts: s.counts, bossLine: bossLine, items: items, todo: todo, unknown: unknown, cta: ctaFor(results) };
+  }
+  /* The button beside the results. It has to make sense when nothing is wrong. */
+  function ctaFor(results) {
+    var s = summarise(results);
+    if (s.counts.fail || s.counts.warn) return { heading: 'Want help fixing these?', button: 'Book a call', note: 'A short call, no obligation. We can explain each result and tell you what to ask your IT provider to change.' };
+    if (s.counts.unknown) return { heading: 'Want help checking the rest?', button: 'Book a call', note: 'A short call, no obligation. We can help confirm the parts this tool could not check.' };
+    return { heading: 'Want to check the rest of your security?', button: 'Book a call', note: 'These settings look right. A short call, no obligation, can cover the parts a public check cannot see.' };
+  }
+
   var api = {
     normaliseDomain: normaliseDomain, txtValue: txtValue, checkSpf: checkSpf, checkDmarc: checkDmarc, checkDkim: checkDkim,
     describeKey: describeKey, providerFromMx: providerFromMx, runEmailChecks: runEmailChecks, checkWebsite: checkWebsite,
-    summarise: summarise, sortResults: sortResults, leadMessage: leadMessage, DKIM_SELECTORS: DKIM_SELECTORS
+    summarise: summarise, sortResults: sortResults, reportModel: reportModel, ctaFor: ctaFor, leadMessage: leadMessage, DKIM_SELECTORS: DKIM_SELECTORS
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.C365DomainCheck = api;

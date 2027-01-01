@@ -67,6 +67,18 @@ const appLd = {
 
       <div id="dc-results" aria-live="polite" tabindex="-1" hidden>
         <div class="dc-summary" id="dc-summary"></div>
+        <div class="dc-actions" id="dc-actions">
+          <div class="dc-act">
+            <h2 class="dc-act-h">Keep these results</h2>
+            <p class="dc-act-p">A PDF you can send to your boss or your IT provider. Made in your browser, so nothing is sent or stored.</p>
+            <button type="button" class="btn btn-outline" id="dc-pdf">Download the PDF report</button>
+          </div>
+          <div class="dc-act dc-act-book">
+            <h2 class="dc-act-h" id="dc-cta-h">Want help fixing these?</h2>
+            <p class="dc-act-p" id="dc-cta-p"></p>
+            <a class="btn btn-primary" id="dc-cta-btn" href={ctaUrl}>Book a call</a>
+          </div>
+        </div>
         <ul class="dc-list" id="dc-list"></ul>
         <p class="dc-caveat" id="dc-caveat"></p>
 
@@ -123,6 +135,7 @@ const appLd = {
   <Footer />
 
   <script is:inline src="/domain-check.js"></script>
+  <script is:inline src="/domain-check-report.js"></script>
   <script is:inline define:vars={{ CERT_API_URL, CONTACT_API }}>
   (function () {
     var C = window.C365DomainCheck;
@@ -206,7 +219,12 @@ const appLd = {
         listEl.appendChild(li);
       });
       caveatEl.textContent = 'Checked ' + new Date().toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' }) + ' from public records. This is a point-in-time look at settings anyone on the internet can see. It does not test your network or accounts.';
+      var cta = C.ctaFor(results);
+      document.getElementById('dc-cta-h').textContent = cta.heading;
+      document.getElementById('dc-cta-p').textContent = cta.note;
+      document.getElementById('dc-cta-btn').textContent = cta.button;
       box.hidden = false;
+      if (typeof window.c365DomainReportWarm === 'function') window.c365DomainReportWarm();
       box.focus({ preventScroll: true });
       box.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     }
@@ -248,6 +266,20 @@ const appLd = {
       if (pre) { input.value = pre.slice(0, 253); form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true })); }
     } catch (x) { /* the form still works by hand */ }
 
+    var pdfBtn = document.getElementById('dc-pdf');
+    pdfBtn.addEventListener('click', function () {
+      if (!current.results.length || typeof window.c365DomainReport !== 'function') return;
+      var label = pdfBtn.textContent;
+      pdfBtn.disabled = true; pdfBtn.textContent = 'Making your PDF…';
+      var when = new Date().toLocaleString('en-AU', { dateStyle: 'long', timeStyle: 'short' });
+      Promise.resolve(window.c365DomainReport(C.reportModel(current.domain, current.results, when))).then(function () {
+        if (typeof window.c365Track === 'function') window.c365Track('domain_report_download', {});
+      }).then(function () { pdfBtn.disabled = false; pdfBtn.textContent = label; });
+    });
+    document.getElementById('dc-cta-btn').addEventListener('click', function () {
+      if (typeof window.c365Track === 'function') window.c365Track('domain_check_book_click', {});
+    });
+
     var leadForm = document.getElementById('dc-lead-form');
     leadForm.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -287,6 +319,11 @@ const appLd = {
     .dc-summary.is-pass { border-left-color: #059669; }
     .dc-summary-k { margin: 0; font-size: .75rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #F0A97F; word-break: break-all; }
     .dc-summary-h { margin: .3rem 0 0; font-size: clamp(1.4rem, 3vw, 1.9rem); color: #FAF7F1; }
+    .dc-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; margin-bottom: 1.25rem; }
+    .dc-act { background: #fff; border: 1px solid #E8E1D5; border-radius: 14px; padding: 1.1rem 1.3rem; display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; }
+    .dc-act-book { background: #FBEFE8; border-color: #F0C9B3; }
+    .dc-act-h { margin: 0; font-size: 1.1rem; }
+    .dc-act-p { margin: 0 0 .4rem; font-size: .9rem; line-height: 1.55; color: #4A4740; flex: 1; }
     .dc-list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .75rem; }
     .dc-item { display: grid; grid-template-columns: 128px 1fr; gap: 1rem; background: #fff; border: 1px solid #E8E1D5; border-radius: 14px; padding: 1rem 1.2rem; }
     .dc-tag { align-self: start; display: inline-flex; align-items: center; justify-content: center; gap: .35rem; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; padding: .35rem .6rem; border-radius: 8px; text-align: center; }
@@ -318,6 +355,8 @@ const appLd = {
       .dc-item { grid-template-columns: 1fr; gap: .6rem; }
       .dc-tag { justify-self: start; }
       .dc-cols { grid-template-columns: 1fr; }
+      .dc-actions { grid-template-columns: 1fr; }
+      .dc-act .btn { width: 100%; }
     }
   </style>
 </Base>
