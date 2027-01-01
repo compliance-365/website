@@ -64,7 +64,7 @@
     var base = { id: 'spf', title: 'SPF: who may send email as you', control: 'ISO 27001 A.5.14' };
     if (!spf.length) {
       return Object.assign(base, receivesMail
-        ? { status: 'fail', headline: 'No SPF record found.', detail: 'Without SPF, receiving mail systems cannot tell which servers are allowed to send as your domain, so it is easier for someone to send email that looks like it came from you.', fix: 'Publish one SPF record in DNS that lists your email provider (for Microsoft 365 that is include:spf.protection.outlook.com) and ends in -all or ~all.' }
+        ? { status: 'fail', headline: 'No SPF record found.', detail: 'Without SPF, receiving mail systems cannot tell which servers are allowed to send as your domain, so it is easier for someone to send email that looks like it came from you.', fix: 'Publish one SPF record in DNS that lists your email provider (for Microsoft 365 that is include:spf.protection.outlook.com) and every other service that sends email as you, ending in ~all.'+' First list every service that genuinely sends email as you (email provider, invoicing, newsletters, website forms). Move to -all only once you are sure the list is complete, or real email may be blocked.' }
         : { status: 'warn', headline: 'No SPF record found.', detail: 'This domain does not appear to receive email, but without an SPF record anyone can still send email that claims to be from it.', fix: 'If the domain never sends email, publish: v=spf1 -all' });
     }
     if (spf.length > 1) {
@@ -88,13 +88,13 @@
     notes.push('We counted ' + lookups + ' lookup' + (lookups === 1 ? '' : 's') + ' at the top level. We do not follow each provider\'s own includes, so the real total can be higher.');
     if (hasPtr) notes.push('The ptr mechanism is deprecated; remove it.');
     if (all === '+') {
-      return Object.assign(base, { status: 'fail', headline: 'The SPF record allows every server (+all).', detail: 'That tells receivers anyone may send as you, which is the same as having no SPF.', fix: 'Change the ending to -all (or ~all while you are still testing).' });
+      return Object.assign(base, { status: 'fail', headline: 'The SPF record allows every server (+all).', detail: 'That tells receivers anyone may send as you, which is the same as having no SPF.', fix: 'Replace +all with ~all.'+' First list every service that genuinely sends email as you (email provider, invoicing, newsletters, website forms). Start with ~all, and move to -all only once you are sure the list is complete, or real email may be blocked.' });
     }
     if (all === '?') {
-      return Object.assign(base, { status: 'warn', headline: 'The SPF record ends in ?all, which says nothing either way.', detail: notes.join(' '), fix: 'Change the ending to ~all or -all.' });
+      return Object.assign(base, { status: 'warn', headline: 'The SPF record ends in ?all, which says nothing either way.', detail: notes.join(' '), fix: 'Change ?all to ~all.'+' First list every service that genuinely sends email as you (email provider, invoicing, newsletters, website forms). Start with ~all, and move to -all only once you are sure the list is complete, or real email may be blocked.' });
     }
     if (all === null && !redirect) {
-      return Object.assign(base, { status: 'warn', headline: 'The SPF record has no ending (-all or ~all).', detail: 'Without one, receivers have no instruction for mail from servers you did not list. ' + notes.join(' '), fix: 'Add -all (or ~all) at the end.' });
+      return Object.assign(base, { status: 'warn', headline: 'The SPF record has no ending (-all or ~all).', detail: 'Without one, receivers have no instruction for mail from servers you did not list. ' + notes.join(' '), fix: 'Add ~all at the end.'+' First list every service that genuinely sends email as you (email provider, invoicing, newsletters, website forms). Start with ~all, and move to -all only once you are sure the list is complete, or real email may be blocked.' });
     }
     if (all === '-') return Object.assign(base, { status: 'pass', headline: 'SPF is set and rejects unlisted senders (-all).', detail: notes.join(' ') });
     if (all === '~') return Object.assign(base, { status: 'pass', headline: 'SPF is set and flags unlisted senders (~all).', detail: 'Soft fail is accepted practice when DMARC is enforced. ' + notes.join(' ') });
@@ -335,10 +335,48 @@
     return lines.join('\n');
   }
 
+
+  /* ---------- the report (plain words for a boss and for an IT provider) ---------- */
+  var WHY = {
+    spf: 'SPF is the list of servers allowed to send email as your domain. A missing or loose list makes it easier for a criminal to send email that looks like it came from you.',
+    dmarc: 'DMARC tells the people you email what to do with messages that fail the checks. It is the setting that stops forged invoices and "urgent" requests in your name from reaching your customers.',
+    dkim: 'DKIM adds a signature to your email so the receiver can tell it was really sent by you and not changed on the way.',
+    mx: 'These records say where your email is delivered. They tell us which email service you use, so the advice above fits it.',
+    cert: 'The website certificate is what lets a visitor\'s browser trust your site and keep their connection private. A bad or expired one shows a warning page that sends customers away.',
+    tls: 'The version of the encryption your website offers. Old versions can be broken, and browsers are dropping them.',
+    key: 'The strength of the certificate\'s key. A weak key can be broken by a determined attacker.',
+    redirect: 'If someone types your address without https, they should be sent to the secure site. If not, they can end up on a page that is not private.',
+    hsts: 'HSTS tells a browser to always use the secure site, after the first visit. It closes the small gap that remains when someone types a plain http address.'
+  };
+  function controlLabel(c) { return c ? String(c).replace(/^ISO 27001 /, 'Related ISO 27001 control: ') : ''; }
+  function reportModel(domain, results, when) {
+    var s = summarise(results);
+    var sorted = sortResults(results);
+    var LABEL = { pass: 'Good', warn: 'Improve', fail: 'Fix', unknown: 'Could not check', info: 'Note' };
+    var items = sorted.map(function (r) {
+      return { status: r.status, label: LABEL[r.status] || 'Note', title: r.title, headline: r.headline, why: WHY[r.id] || '', detail: r.detail || '', fix: r.fix || '', control: controlLabel(r.control) };
+    });
+    var todo = sorted.filter(function (r) { return (r.status === 'fail' || r.status === 'warn') && r.fix; }).map(function (r) { return { status: r.status, title: r.title, fix: r.fix }; });
+    var unknown = sorted.filter(function (r) { return r.status === 'unknown'; }).map(function (r) { return r.title; });
+    var bossLine;
+    if (s.counts.fail) bossLine = 'In short: there ' + (s.counts.fail === 1 ? 'is 1 setting' : 'are ' + s.counts.fail + ' settings') + ' that should be fixed. Most are quick changes for whoever looks after your email and website.';
+    else if (s.counts.warn) bossLine = 'In short: nothing is broken, but ' + (s.counts.warn === 1 ? '1 setting' : s.counts.warn + ' settings') + ' could be tighter. These are quick changes for whoever looks after your email and website.';
+    else if (s.counts.unknown) bossLine = 'In short: nothing wrong was found, but some checks could not be completed, so this is not a clean bill of health.';
+    else bossLine = 'In short: the public settings we can check look right. That is good, but it is only a small part of your security.';
+    return { domain: domain, date: when || '', headline: s.headline, counts: s.counts, bossLine: bossLine, items: items, todo: todo, unknown: unknown, cta: ctaFor(results) };
+  }
+  /* The button beside the results. It has to make sense when nothing is wrong. */
+  function ctaFor(results) {
+    var s = summarise(results);
+    if (s.counts.fail || s.counts.warn) return { heading: 'Want help fixing these?', button: 'Book a call', note: 'A short call, no obligation. We can explain each result and tell you what to ask your IT provider to change.' };
+    if (s.counts.unknown) return { heading: 'Want help checking the rest?', button: 'Book a call', note: 'A short call, no obligation. We can help confirm the parts this tool could not check.' };
+    return { heading: 'Want to check the rest of your security?', button: 'Book a call', note: 'These settings look right. A short call, no obligation, can cover the parts a public check cannot see.' };
+  }
+
   var api = {
     normaliseDomain: normaliseDomain, txtValue: txtValue, checkSpf: checkSpf, checkDmarc: checkDmarc, checkDkim: checkDkim,
     describeKey: describeKey, providerFromMx: providerFromMx, runEmailChecks: runEmailChecks, checkWebsite: checkWebsite,
-    summarise: summarise, sortResults: sortResults, leadMessage: leadMessage, DKIM_SELECTORS: DKIM_SELECTORS
+    summarise: summarise, sortResults: sortResults, reportModel: reportModel, controlLabel: controlLabel, ctaFor: ctaFor, leadMessage: leadMessage, DKIM_SELECTORS: DKIM_SELECTORS
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.C365DomainCheck = api;
