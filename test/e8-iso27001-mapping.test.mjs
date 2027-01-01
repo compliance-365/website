@@ -34,6 +34,8 @@ test('the Essential Eight guide no longer claims an unsupported 60% overlap or t
   const g = read('src/pages/resources/essential-eight-guide.astro');
   assert.doesNotMatch(g, /Approximately 60% of ISO 27001/);
   assert.doesNotMatch(g, /access management \(A\.9\)/);
+  assert.doesNotMatch(g, /30[-–]40%/);
+  assert.doesNotMatch(g, /About 60%/i);
 });
 
 test('audit guide, cost guide and city pages link to each other', () => {
