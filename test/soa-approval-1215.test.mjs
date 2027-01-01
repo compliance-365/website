@@ -256,7 +256,7 @@ describe('1.215.0 part 2 in the demo', { skip: skipReason || false }, () => {
     await page.evaluate(() => App.go('dash'));
     await page.waitForSelector('#v-dash.on #nextActionsCard', { state: 'visible' });
     assert.equal(await page.locator('#heroScore').isVisible(), false, 'the trend card already shows the score');
-    assert.match(await page.locator('#dashCharts').innerText(), /Posture score/);
+    assert.match(await page.locator('#dashCharts').innerText(), /Microsoft 365 score/);
     assert.equal(await page.locator('#regUpdatesCard details.reg-upd').getAttribute('open'), null);
     assert.match(await page.locator('#regUpdatesCard summary').first().innerText(), /Regulatory updates\s+\d+ to review|All reviewed/);
     assert.deepEqual(errors, []);

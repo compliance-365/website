@@ -7954,13 +7954,12 @@ function showModal(opts) {
        build, not here as well). The stepper, the dated plan and every
        step open on demand. */
     var gb = buildState(steps), gst = gb.stages[gb.current];
-    var gNext = gst && gst.items.find(function (i) { return !i.done; });
     var pct = gb.pct;
     el.innerHTML = '<div class="gs-compact"><div class="gs-compact-main"><h3>Your path to certification</h3>' +
       '<div class="gs-stage"><b>Part ' + gst.n + ' of ' + gb.stages.length + ': ' + esc(gst.title) + '</b></div>' +
       '<div class="gs-bar"><i style="width:' + pct + '%"></i></div>' +
       '<span class="src">Week ' + plan.week + ' of your plan · ' + gb.pct + '% built · ' + gb.stages.filter(function (x) { return x.done; }).length + ' of ' + gb.stages.length + ' parts done' + (lateMs.length ? ' · <span style="color:var(--fail)">' + lateMs.length + ' milestone' + (lateMs.length === 1 ? '' : 's') + ' late</span>' : plan.behind.length ? ' · <span style="color:var(--fail)">' + plan.behind.length + ' behind plan</span>' : ' · on plan') + (plan.target ? ' · Stage 1 audit target ' + fmtDate(plan.target) : ' · ready for the Stage 1 audit by ' + fmtDate(readyBy)) + '</span>' +
-      '<div class="gs-next"><b>Next:</b> ' + esc(gNext ? gNext.label : next.label) + '</div></div>' +
+      '</div>' +
       '<div class="gs-actions"><button class="btn sm" data-action="App.openBuild">Continue</button></div></div>' +
       '<details class="gs-detail"' + (window._gsOpen ? ' open' : '') + ' data-toggle-key="_gsOpen"><summary class="src">The plan and all ' + steps.length + ' steps</summary>' + stepperHtml + nextHtml + listHtml + '</details>';
   }
@@ -8415,7 +8414,7 @@ function showModal(opts) {
     var trendTxt = !sp.n ? 'No scan yet. Run one to start the trend.' :
       sp.n === 1 ? 'One scan so far, on ' + fmtDate(sp.last.date) + '.' :
       (sp.change > 0 ? 'Up ' + sp.change : sp.change < 0 ? 'Down ' + (-sp.change) : 'No change') + (sp.change ? ' point' + (Math.abs(sp.change) === 1 ? '' : 's') : '') + ' since ' + fmtDate(sp.first.date) + ', over ' + sp.n + ' scans.';
-    var card2 = '<button type="button" class="card cc-card" data-action="App.go" data-id="scan"><h3>Posture score <span class="src">' + (sp.last ? sp.last.score + ' / 100' : '') + '</span></h3>' +
+    var card2 = '<button type="button" class="card cc-card" data-action="App.go" data-id="scan"><h3>Microsoft 365 score <span class="src">' + (sp.last ? sp.last.score + ' / 100' : '') + '</span></h3>' +
       '<svg class="cc-spark" viewBox="0 0 300 96" preserveAspectRatio="none" role="img" aria-label="Posture score over the last ' + sp.n + ' scans">' +
       '<line x1="0" y1="27" x2="300" y2="27" class="cc-grid"/><line x1="0" y1="48" x2="300" y2="48" class="cc-grid"/><line x1="0" y1="69" x2="300" y2="69" class="cc-grid"/>' +
       (sp.n > 1 ? '<path d="' + sp.area + '" class="cc-spark-area"/><path d="' + sp.line + '" class="cc-spark-line" vector-effect="non-scaling-stroke"/>' : '') +
@@ -8492,7 +8491,7 @@ function showModal(opts) {
     var btn = road.mode === 'certified'
       ? '<button class="btn ghost sm" data-action="App.go" data-id="certification">Open certification</button>'
       : '<button class="btn ghost sm" data-action="App.openBuild">Open the plan</button>' + (!READONLY && road.points.some(function (p) { return p.state === 'late'; }) ? ' <button class="btn sm" data-action="App.replanFromToday">Re-plan from today</button>' : '');
-    return '<div class="card cc-card cc-wide cr-card"><h3>' + esc(title) + ' <span class="src">' + esc(road.line) + '</span></h3>' + track + list + '<div>' + btn + '</div></div>';
+    return '<div class="card cc-card cc-wide cr-card"><h3>' + esc(title) + ' <span class="src">' + esc(road.line.replace(/^Next: .*?\.\s+(?=\S)/, '')) + '</span></h3>' + track + list + '<div>' + btn + '</div></div>';
   }
 
   function renderDashHeadline() {
@@ -8524,11 +8523,11 @@ function showModal(opts) {
     var hero = '<div class="dh-tile dh-hero"><button class="dh-hero-main" data-action="App.goSoaFw" data-id="' + (fw || '') + '">' +
       '<span class="dh-hero-k">' + (fw ? esc(fwName(fw)) + ' controls in place' : 'Controls in place') + '</span>' +
       '<b>' + (ready == null ? '—' : ready + '<small>%</small>') + '</b>' +
-      '<span class="src">' + (counts ? counts.n + ' of ' + counts.of + ' applicable controls are marked Implemented. This is not a forecast of the audit result.' : 'Controls marked Implemented') + '</span></button>' +
+      '<span class="src">' + (counts ? counts.n + ' of ' + counts.of + ' controls marked Implemented. Not a forecast of your audit result.' : 'Controls marked Implemented') + '</span></button>' +
       (nextStep ? '<p class="dh-next"><span>Next</span> ' + esc(nextStep) + '</p>' : '') +
       '<div class="dh-hero-b">' + (nextStep ? '<button class="btn sm" data-action="App.openBuild">Open the plan</button> ' : '') + '<button class="btn ghost sm" data-action="App.go" data-id="auditready">Audit ready?</button></div></div>';
     el.innerHTML = hero +
-      tile(health ? health.score + '<small>/100</small>' : '—', 'Security programme health', health && health.factors[0] ? health.factors[0].label : 'Nothing is overdue', health ? (health.band === 'good' ? 'var(--pass)' : health.band === 'watch' ? 'var(--warn)' : 'var(--fail)') : '', 'App.go', 'clauses') +
+      tile(health ? health.score + '<small>/100</small>' : '—', 'Programme health', health && health.factors[0] ? health.factors[0].label : 'Nothing is overdue', health ? (health.band === 'good' ? 'var(--pass)' : health.band === 'watch' ? 'var(--warn)' : 'var(--fail)') : '', 'App.go', 'clauses') +
       tile(na ? L.daysBetweenDateStr(today, na.date) + '<small> days</small>' : '—', 'Next audit', na ? na.label + ', ' + fmtDate(na.date) : 'None booked', '', 'App.go', 'audits') +
       tile(String(mine), 'Waiting on you', mine ? 'In My tasks' : 'Nothing assigned to you', mine ? 'var(--warn)' : '', 'App.go', 'mytasks');
   }
@@ -8646,7 +8645,7 @@ function showModal(opts) {
           '<span class="gb-n" aria-hidden="true">' + (x.done ? icon('check') : x.n) + '</span><span>' + esc(x.title) + '<span class="sr-only">' + (x.done ? ', done' : i === b.current ? ', current part' : '') + '</span></span></button></li>';
       }).join('') + '</ol>' +
       '<div class="gb-panel card">' +
-        '<p class="gb-kicker">Part ' + st.n + ' of ' + b.stages.length + (st.done ? ' · done' : '') + ' · ' + b.pct + '% of the build complete</p>' +
+        '<p class="gb-kicker">Part ' + st.n + ' of ' + b.stages.length + (st.done ? ' · done' : '') + ' · ' + b.pct + '% built</p>' +
         '<h2>' + esc(st.title) + '</h2><p class="gb-plain">' + esc(st.plain) + '</p>' +
         '<ul class="gb-items">' + st.items.map(function (it) {
           return '<li class="' + (it.done ? 'done' : it === nextItem ? 'now' : '') + '"><span class="gb-tick" aria-hidden="true">' + (it.done ? icon('check') : '') + '</span>' +
@@ -8766,7 +8765,7 @@ function showModal(opts) {
         '<div class="sh-actions"><button class="btn sm" data-action="App.go" data-id="dash">Open the dashboard</button><button class="btn ghost sm" data-action="App.go" data-id="calendar">Compliance calendar</button></div></div>';
     } else {
       body = '<div class="sh-card card">' +
-        '<p class="sh-kicker">Step ' + h.n + ' of ' + h.of + ' · ' + h.pct + '% of the build done</p>' +
+        '<p class="sh-kicker">Part ' + h.n + ' of ' + h.of + ' · ' + h.pct + '% built</p>' +
         '<div class="sh-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + h.pct + '" aria-label="Build progress"><span style="width:' + h.pct + '%"></span></div>' +
         '<h2>' + esc(h.title) + '</h2><p class="sh-plain">' + esc(h.plain) + '</p>' +
         '<h3 class="sh-h">Do ' + (h.now.length === 1 ? 'this' : 'these') + ' now</h3>' +
@@ -8775,7 +8774,7 @@ function showModal(opts) {
             '<span class="src">' + esc(it.why) + (it.detail ? ' ' + esc(it.detail) + '.' : '') + '</span></div>' + (ro ? '' : buildItemButton(it, i === 0)) + '</li>';
         }).join('') + '</ol>' +
         (h.more ? '<p class="src">and ' + h.more + ' more in this step. <button class="lnk" data-action="App.go" data-id="build">See them all</button></p>' : '') +
-        (h.after ? '<div class="sh-after"><span class="sh-k">After this</span><b>Step ' + h.after.n + ': ' + esc(h.after.title) + '</b><span class="src">' + esc(h.after.plain) + '</span></div>' : '') +
+        (h.after ? '<div class="sh-after"><span class="sh-k">After this</span><b>Part ' + h.after.n + ': ' + esc(h.after.title) + '</b><span class="src">' + esc(h.after.plain) + '</span></div>' : '') +
         '</div>';
     }
     var waiting = n && !n.none ? '<div class="sh-side card"><h3 class="sh-h">Also waiting on you</h3>' + nextForYouHtml(n, 'dash') + '</div>' : '';
@@ -8832,11 +8831,11 @@ function showModal(opts) {
        next step in full); one click opens it, and it stays open for the rest of the visit. */
     if (!window._nsbOpen) {
       bar.classList.add('nsb-collapsed');
-      bar.innerHTML = '<button type="button" class="lnk nsb-toggle" data-action="App.toggleNextStepBar" aria-expanded="false" title="' + esc(it.label) + '"><span class="nsb-k">Next step · ' + h.n + ' of ' + h.of + '</span> <span aria-hidden="true">\u25B8</span></button>';
+      bar.innerHTML = '<button type="button" class="lnk nsb-toggle" data-action="App.toggleNextStepBar" aria-expanded="false" title="' + esc(it.label) + '"><span class="nsb-k">Next step · part ' + h.n + ' of ' + h.of + '</span> <span aria-hidden="true">\u25B8</span></button>';
       return;
     }
     bar.classList.remove('nsb-collapsed');
-    bar.innerHTML = '<span class="nsb-k">Next step · ' + h.n + ' of ' + h.of + '</span>' +
+    bar.innerHTML = '<span class="nsb-k">Next step · part ' + h.n + ' of ' + h.of + '</span>' +
       '<span class="nsb-t">' + esc(it.label) + (here ? ' <span class="src">You are in the right place for this.</span>' : '') + '</span>' +
       '<span class="nsb-b">' + (here ? '' : buildItemButton(it, true)) +
       '<button class="lnk" data-action="App.go" data-id="start">Start here</button>' +
@@ -14088,7 +14087,7 @@ function showModal(opts) {
       kpiEl.innerHTML =
         tile('implemented', impl, 'Implemented', 'of ' + app.length + ' applicable controls', false) +
         tile('overdue', overdue, 'Overdue for review', 'not re-verified within cadence', true) +
-        tile('unjustified', unjustified, 'Exclusions missing justification', 'an auditor checks this first', true);
+        tile('unjustified', unjustified, 'Left out with no reason given', 'an auditor checks this first', true);
       runCountUps(kpiEl);
 
       var mixEl = document.getElementById('soaMixLine');
@@ -14140,7 +14139,7 @@ function showModal(opts) {
             : (implementedTotal ? '<span class="soa-slice-ok">0 unsupported</span>' : '')
         ].filter(Boolean).join('<span aria-hidden="true"> · </span>');
         assurEl.innerHTML = parts
-          ? '<span title="How much of the implemented count is actually backed by something an assessor can inspect">Assurance behind it:</span> ' + parts
+          ? '<span title="How much of the implemented count is actually backed by something an assessor can inspect">Backed by:</span> ' + parts
           : '';
         assurEl.hidden = !parts;
       }
@@ -15622,6 +15621,9 @@ function showModal(opts) {
     try { steps = gettingStartedSteps(); } catch (e) { steps = []; }
     var done = steps.filter(function (s) { return s.done; }).length;
     var pct = steps.length ? Math.round(done / steps.length * 100) : 0;
+    /* The same measure as Start here, Guided build and the Dashboard: part n of 10, % built. */
+    var progressLine = done + ' of ' + steps.length + ' steps done (' + pct + '%)';
+    try { var gbm = buildState(steps), gsm = gbm.stages[gbm.current]; if (gsm) { pct = gbm.pct; progressLine = 'Part ' + gsm.n + ' of ' + gbm.stages.length + ' · ' + gbm.pct + '% built'; } } catch (eb) { /* falls back to the step count */ }
     var picker = Store.kind === 'demo' && t.owners.length
       ? '<p class="src" style="margin:0 0 10px">Demo: viewing as <select class="mini" data-change-action="App.setMyTasksAs" aria-label="Viewing as"><option value="">You</option>' +
         t.owners.map(function (o) { return '<option' + (window._myTasksAs === o ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></p>'
@@ -15637,7 +15639,7 @@ function showModal(opts) {
        tasks: they sit in a small menu so the tasks come first. */
     var setOpen = !!el.querySelector('.my-settings[open]');
     var settings = picker || prefHtml ? '<div class="my-settings-row"><details class="btn-menu my-settings"' + (setOpen ? ' open' : '') + '><summary class="btn ghost sm">' +
-      (Store.kind === 'demo' && window._myTasksAs ? 'Viewing as ' + esc(window._myTasksAs) : 'Settings') + ' <span aria-hidden="true">▾</span></summary>' +
+      (Store.kind === 'demo' && window._myTasksAs ? 'Viewing as ' + esc(window._myTasksAs) : 'Email settings') + ' <span aria-hidden="true">▾</span></summary>' +
       '<div class="btn-menu-list my-settings-list">' + picker + prefHtml + '</div></details></div>' : '';
     /* Overdue, then due in the next seven days, then everything later. */
     var wk = new Date(); wk.setDate(wk.getDate() + 7);
@@ -15645,11 +15647,11 @@ function showModal(opts) {
     var groups = [
       { k: 'Overdue', items: t.items.filter(function (i) { return i.overdue; }) },
       { k: 'This week', items: t.items.filter(function (i) { return !i.overdue && i.due && i.due <= wkIso; }) },
-      { k: 'Later', items: t.items.filter(function (i) { return !i.overdue && !(i.due && i.due <= wkIso); }) }
+      { k: 'Coming up', items: t.items.filter(function (i) { return !i.overdue && !(i.due && i.due <= wkIso); }) }
     ].filter(function (g) { return g.items.length; });
     var taskRow = function (i) {
       return '<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)">' +
-        '<div style="font-size:13px"><span class="src">' + esc(i.kind) + (i.ref ? ' · ' + esc(i.ref) : '') + '</span><div style="color:var(--paper)">' + esc(i.title || '') + '</div>' +
+        '<div style="font-size:13px"><span class="src">' + esc(i.kind) + (i.ref && !RESTRICTED_ACCESS ? ' · ' + esc(i.ref) : '') + '</span><div style="color:var(--paper)">' + esc(i.title || '') + '</div>' +
         (i.due ? '<span class="src" style="' + (i.overdue ? 'color:var(--fail)' : '') + '">' + (i.overdue ? 'Overdue: ' : (i.kind === 'Evidence requested' ? 'Requested ' : 'Due ')) + fmtDate(i.due) + '</span>' : '') + '</div>' +
         '<div style="flex:0 0 auto">' + myTaskButton(i) + '</div></div>';
     };
@@ -15658,7 +15660,7 @@ function showModal(opts) {
     var progressCard = RESTRICTED_ACCESS ? '' :
       '<div class="card" style="padding:14px 16px;margin-bottom:16px"><b>Progress towards certification</b>' +
       '<div style="height:10px;border-radius:var(--r-sm);background:var(--line);margin:8px 0 4px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:var(--gold)"></div></div>' +
-      '<span class="src">' + done + ' of ' + steps.length + ' steps done (' + pct + '%)</span></div>';
+      '<span class="src">' + progressLine + '</span></div>';
     el.innerHTML = settings + progressCard +
       '<div class="card" style="padding:6px 16px">' +
       (t.items.length
@@ -16726,8 +16728,8 @@ function showModal(opts) {
     var currentUrl = start.evidenceUrl || '';
     resultEl.innerHTML =
       '<div class="grid kpis" style="margin-bottom:18px">' +
-      '<div class="card kpi"><div class="kpi-num"><b>1</b></div><span>Artefact</span></div>' +
-      '<div class="card kpi"><div class="kpi-num"><b>' + closure.length + '</b></div><span>Linked control' + (closure.length === 1 ? '' : 's') + ' (related)</span></div>' +
+      '<div class="card kpi"><div class="kpi-num"><b>1</b></div><span>Evidence file</span></div>' +
+      '<div class="card kpi"><div class="kpi-num"><b>' + closure.length + '</b></div><span>Related control' + (closure.length === 1 ? '' : 's') + '</span></div>' +
       '<div class="card kpi"><div class="kpi-num"><b>' + fwCount + '</b></div><span>Framework' + (fwCount === 1 ? '' : 's') + '</span></div>' +
       '</div>' +
       '<div class="card" style="max-width:720px;margin-bottom:16px">' +
@@ -19256,13 +19258,13 @@ function showModal(opts) {
     var notStarted = clauses.filter(function (c) { return c.st === 'Not started'; });
     var overdue = implemented.filter(function (c) { return clauseReviewStatus(c).due; });
     el.innerHTML =
-      kpiTile({ value: clauses.length, label: 'Clauses tracked',
+      kpiTile({ value: clauses.length, label: 'Clauses covered',
         sub: clauses.length ? fws.map(fwName).join(' + ') + ' Clauses 4-10' : 'management-system requirements, not yet loaded' }) +
       kpiTile({ value: implemented.length, label: 'Implemented', meter: { value: implemented.length, max: clauses.length } }) +
       kpiTile({ value: notStarted.length, label: 'Not started', tone: 'fail',
         meter: { value: notStarted.length, max: clauses.length },
         sub: notStarted.length ? 'no evidence recorded yet' : 'every clause at least in progress' }) +
-      kpiTile({ value: overdue.length, label: 'Verification overdue', tone: 'warn',
+      kpiTile({ value: overdue.length, label: 'Due for a re-check', tone: 'warn',
         meter: { value: overdue.length, max: clauses.length },
         sub: overdue.length ? 'past the review cadence' : 'nothing overdue' });
     runCountUps(el);
@@ -19306,14 +19308,18 @@ function showModal(opts) {
       groups.map(function (g) {
         var rows = plan.filter(function (p) { return p.fix.by === g.by; });
         if (!rows.length) return '';
-        return '<div style="margin-top:10px"><b style="font-size:12.5px">' + esc(g.head) + '</b> <span class="src">' + esc(g.sub) + '</span>' +
-          rows.map(function (p) {
+        var rowHtml = function (p) {
             var clauses = p.reqs.map(function (r) { return r.clause; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
             return '<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)">' +
-              '<div style="font-size:12.5px">' + esc(p.fix.label) + '<div class="src">Meets ' + p.reqs.length + ' requirement' + (p.reqs.length > 1 ? 's' : '') + ' in ' + esc(clauses.length > 6 ? clauses.slice(0, 6).join(', ') + ' and ' + (clauses.length - 6) + ' more clauses' : clauses.join(', ')) + '</div></div>' +
+              '<div style="font-size:12.5px">' + esc(p.fix.label) + '<div class="src">Covers ' + p.reqs.length + ' requirement' + (p.reqs.length > 1 ? 's' : '') + ' (' + esc(clauses.length > 3 ? clauses.slice(0, 3).join(', ') + ' and ' + (clauses.length - 3) + ' more' : clauses.join(', ')) + ')</div></div>' +
               (ro ? '' : '<button class="btn ' + (g.by === 'checkpoint' ? '' : 'ghost ') + 'sm" style="flex:0 0 auto" data-action="' + esc(p.fix.action) + '"' + (p.fix.arg ? ' data-id="' + esc(p.fix.arg) + '"' : '') + '>' + (g.by === 'checkpoint' ? 'Do it' : 'Open') + '</button>') +
               '</div>';
-          }).join('') + '</div>';
+          };
+        /* Three steps first; the rest open on demand, so a long list is not a wall of buttons. */
+        var TOP = 3, openKey = '_clauseMore_' + g.by;
+        return '<div style="margin-top:10px"><b style="font-size:12.5px">' + esc(g.head) + '</b> <span class="src">' + esc(g.sub) + '</span>' +
+          rows.slice(0, TOP).map(rowHtml).join('') +
+          (rows.length > TOP ? '<details data-toggle-key="' + openKey + '"' + (window[openKey] ? ' open' : '') + ' style="margin-top:2px"><summary class="src" style="cursor:pointer;padding:6px 0">Show ' + (rows.length - TOP) + ' more</summary>' + rows.slice(TOP).map(rowHtml).join('') + '</details>' : '') + '</div>';
       }).join('') + '</div>';
   }
 
@@ -23481,7 +23487,7 @@ function showModal(opts) {
       });
       if (!v) return;
       var step = '';
-      try { var h = window.CheckpointLib.startHere(buildState()); if (h && !h.complete) step = 'Step ' + h.n + ' of ' + h.of + ': ' + h.title; } catch (e) { step = ''; }
+      try { var h = window.CheckpointLib.startHere(buildState()); if (h && !h.complete) step = 'Part ' + h.n + ' of ' + h.of + ': ' + h.title; } catch (e) { step = ''; }
       var navItem = document.querySelector('.nav-item[data-v="' + where + '"]');
       var body = v.msg + '\n\n---\nScreen: ' + ((navItem && navItem.textContent.trim()) || where) + (step ? '\n' + step : '') + '\nOrganisation: ' + (S.client || '') + '\nCheckpoint ' + (window.CHECKPOINT_VERSION || '');
       location.href = 'mailto:' + FEEDBACK_EMAIL + '?subject=' + encodeURIComponent('Checkpoint feedback: ' + (S.client || '')) + '&body=' + encodeURIComponent(body);
