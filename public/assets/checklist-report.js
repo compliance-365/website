@@ -429,6 +429,27 @@
       doc.text('Screens recorded in the Checkpoint demo, using sample data.', M, y); y += 5;
       font(BODY, 'bold', 9, C.accentInk); doc.textWithLink('Try the demo yourself, free and with no sign-up', M, y, { url: 'https://www.compliance365.com.au/checkpoint/?demo=1' }); y += 8;
     }
+    /* ---------- Likely cost (only for checklists that pass d.cost) ---------- */
+    if (d.cost && d.cost.rows && d.cost.rows.length) {
+      need(30 + d.cost.rows.length * 17);
+      if (y > 40) y += 4;
+      font(BODY, 'bold', 7.5, C.accentInk); spaced('LIKELY COST', M, y, 1); y += 7;
+      font(HEAD, 'bold', 17, C.ink); doc.text('What it may cost: ' + d.cost.title, M, y); y += 8;
+      d.cost.rows.forEach(function (r) {
+        font(BODY, 'normal', 8.2); var nl = doc.splitTextToSize(String(r[2] || ''), CW - 12);
+        var rh = 13 + nl.length * 3.8;
+        need(rh + 3);
+        fill(C.paper); draw(C.rule); doc.setLineWidth(0.3); doc.roundedRect(M, y, CW, rh, 2, 2, 'FD');
+        font(BODY, 'bold', 7, C.muted); spaced(String(r[0]).toUpperCase(), M + 5, y + 5.4, 0.5);
+        font(HEAD, 'bold', 13, C.accentInk); doc.text(String(r[1]), M + 5, y + 11.6);
+        font(BODY, 'normal', 8.2, C.sub); doc.text(nl, M + 5, y + 16.2);
+        y += rh + 3;
+      });
+      if (d.cost.foot) {
+        font(BODY, 'normal', 7.8, C.muted); var fl = doc.splitTextToSize(d.cost.foot, CW);
+        need(fl.length * 3.6 + 4); doc.text(fl, M, y + 2); y += fl.length * 3.6 + 6;
+      }
+    }
     /* ---------- Next steps ---------- */
     need(46);
     if (y > 40) y += 4;
