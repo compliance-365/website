@@ -15,12 +15,12 @@ test('five steps, each opens a real demo screen and has both stills', () => {
   assert.equal(steps.length, 5);
   for (const [, key, view] of steps) {
     assert.match(html, new RegExp('data-v="' + view + '"'), view);
-    for (const w of [640, 1280]) assert.ok(existsSync(new URL(`../public/assets/checkpoint-tour/${key}-${w}.webp`, import.meta.url)), `${key}-${w}`);
+    for (const w of [480, 960]) assert.ok(existsSync(new URL(`../public/assets/checkpoint-tour/${key}-${w}.webp`, import.meta.url)), `${key}-${w}`);
   }
 });
 
 test('every step says the problem, what Checkpoint does and what it means', () => {
-  for (const f of ['q', 'problem', 'does', 'means', 'hotLabel', 'alt']) assert.equal([...page.matchAll(new RegExp(`\\n    ${f}: `, 'g'))].length, 5, f);
+  for (const f of ['q', 'prompt', 'problem', 'does', 'means', 'hotLabel', 'recap', 'alt']) assert.equal([...page.matchAll(new RegExp(`\\n    ${f}: `, 'g'))].length, 5, f);
 });
 
 test('no certification promise and no invented numbers', () => {
@@ -35,9 +35,20 @@ test('it ends with a booking link, and the demo page links to the tour', () => {
   assert.match(demoPage, /checkpoint-console\/auditor-tour\//);
 });
 
+test('each still has a tap target, and the recap and booking end the tour', () => {
+  const hot = JSON.parse(readFileSync(new URL('../src/data/checkpoint-tour-hot.json', import.meta.url), 'utf8'));
+  for (const [, key] of steps) {
+    const h = hot[key];
+    assert.ok(h && h.w > 15 && h.h > 15 && h.l >= 0 && h.t >= 0 && h.l + h.w <= 100.01 && h.t + h.h <= 100.01, key + ' tap box inside the still');
+  }
+  assert.match(page, /at-recap/);
+  assert.match(page, /of \{steps\.length\}/, 'each step shows its place, like 2 of 5');
+});
+
 test('steps can be used without script, with a keyboard and without animation', () => {
   assert.match(page, /classList\.add\('at-on'\)/, 'script only switches on the stepped view');
-  assert.match(page, /\.at:not\(\.at-on\) \.at-nav \{ display: none/);
+  assert.match(page, /\.at:not\(\.at-on\) \.at-hot, \.at:not\(\.at-on\) \.at-nav \{ display: none/);
+  assert.match(page, /position: sticky; top: var\(--at-top/, 'question stays in view');
   assert.match(page, /prefers-reduced-motion: no-preference/);
   assert.match(page, /<button type="button"/);
 });
