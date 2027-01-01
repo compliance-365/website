@@ -302,7 +302,7 @@
     var s = facts.hsts || {};
     if (s.present) {
       var weak = typeof s.maxAge === 'number' && s.maxAge < 15552000;
-      out.push({ id: 'hsts', title: 'HSTS: browsers always use the secure site', control: 'ISO 27001 A.8.9', status: weak ? 'warn' : 'pass', headline: weak ? 'HSTS is on but the lifetime is short (' + Math.round(s.maxAge / 86400) + ' days).' : 'HSTS is on.', detail: weak ? 'Six months or more is the usual recommendation.' : '', fix: weak ? 'Raise max-age to at least 15552000.' : undefined });
+      out.push({ id: 'hsts', title: 'HSTS: browsers always use the secure site', control: 'ISO 27001 A.8.9', status: weak ? 'warn' : 'pass', headline: weak ? 'HSTS is on but the lifetime is short (' + Math.round(s.maxAge / 86400) + ' days).' : 'HSTS is on.', detail: (weak ? 'Six months or more is the usual recommendation.' : '') + (facts.hstsFrom ? (weak ? ' ' : '') + 'Found on ' + facts.hstsFrom + '. The address without www did not send its own.' : ''), fix: weak ? 'Raise max-age to at least 15552000.' : undefined });
     } else if (h.reachable) {
       out.push({ id: 'hsts', title: 'HSTS: browsers always use the secure site', control: 'ISO 27001 A.8.9', status: 'warn', headline: 'HSTS is not set.', detail: 'Without it, a browser will still try plain http:// first on a visitor\'s first visit.', fix: 'Add the Strict-Transport-Security header once https works everywhere on the site.' });
     }
