@@ -968,6 +968,7 @@ const PLAN_DATA = { costs: COSTS, notes: COST_NOTES, holderSaving, review: { exG
           org: env['org-name'], contact: env['contact-name'],
           details: [["Sector", env["org-sector"]], ["Size", env["org-size"]], ["Driver", env["trigger"]]],
           cost: costForPdf(),
+          summary: true,
           score: comp.score, answered: comp.answered, total: QUESTIONS.length, band: getBand(comp.score, comp.answered),
           groups: GROUPS.map(function (g) { return { key: g.key, title: g.title, pct: computeSection(g.key).pct }; }),
           questions: QUESTIONS.map(function (q) { return { id: q.id, group: q.group, label: q.label, value: state[q.id] }; })

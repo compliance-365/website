@@ -238,6 +238,60 @@
       font(BODY, 'normal', 7.6, C.muted); doc.text(ab, M, y); y += ab.length * 3.6 + 4;
       aboutDone = true;
     }
+    /* ---------- Summary for leadership (only for pages that pass d.summary) ---------- */
+    if (d.summary && d.answered) {
+      newPage();
+      var EO = { quick: 0, some: 1, programme: 2 };
+      var top3 = gaps.map(function (q) { var g = guide[q.id] || {}; return { q: q, eff: g.eff || 'some', own: g.own || '', ex: (g.examples || [])[0] || '', hint: g.hint || '' }; })
+        .sort(function (a, b) { return (a.q.value - b.q.value) || (EO[a.eff] - EO[b.eff]); }).slice(0, 3);
+      var sp = function (t) { return String(t).split(' \u2014 ')[0].split(' - ')[0]; };
+      var para = function (txt, size, col, gap) { font(BODY, 'normal', size, col || C.ink); var L = doc.splitTextToSize(txt, CW); doc.text(L, M, y); y += L.length * (size * 0.47) + (gap == null ? 3 : gap); };
+      var head = function (t) { font(BODY, 'bold', 7.5, C.accentInk); spaced(t, M, y, 1); y += 6; };
+      font(BODY, 'bold', 7.5, C.accentInk); spaced('SUMMARY FOR YOUR LEADERSHIP', M, y, 1); y += 7;
+      font(HEAD, 'bold', 17, C.ink); doc.text('Where you stand and what to do first', M, y); y += 9;
+      var bestG = answeredGroups.slice().sort(function (a, b) { return b.pct - a.pct; })[0];
+      var worstG = answeredGroups.slice().sort(function (a, b) { return a.pct - b.pct; })[0];
+      var sum1 = org + ' scored ' + d.score + '% (' + d.band.label + '). ' +
+        (gaps.length
+          ? counts.no + ' of ' + d.total + ' areas are not in place and ' + counts.partial + ' are partly in place. ' + (bestG ? bestG.title + ' is the strongest area. ' : '') + (worstG && worstG.pct < 100 ? worstG.title + ' needs the most work.' : '')
+          : 'Every area is marked as in place. The next job is to prove it with evidence.');
+      para(sum1, 10.5, C.ink, 2);
+      para('This is a self-check built from your own answers. It is not an audit and does not promise certification.', 8.6, C.muted, 6);
+
+      if (top3.length) {
+        head('THE BIGGEST GAPS');
+        top3.forEach(function (t, i) {
+          font(BODY, 'bold', 9.6, C.ink); var tl = doc.splitTextToSize((i + 1) + '.  ' + sp(t.q.label), CW);
+          font(BODY, 'normal', 8.8); var hl = t.ex ? doc.splitTextToSize('What good looks like: ' + t.ex, CW - 6) : [];
+          var hh = tl.length * 4.4 + hl.length * 4 + (t.own ? 4.4 : 0) + 3;
+          need(hh + 2);
+          font(BODY, 'bold', 9.6, C.ink); doc.text(tl, M, y); y += tl.length * 4.4;
+          if (hl.length) { font(BODY, 'normal', 8.8, C.sub); doc.text(hl, M + 6, y); y += hl.length * 4; }
+          if (t.own) { font(BODY, 'normal', 8.2, C.muted); doc.text('Suggested owner: ' + t.own, M + 6, y); y += 4.4; }
+          y += 3;
+        });
+        y += 2;
+      }
+
+      if (d.cost && d.cost.rows && d.cost.rows.length) {
+        head('LIKELY COST');
+        if (d.cost.title !== 'By organisation size') {
+          para(d.cost.rows.map(function (r) { return r[0] + ': ' + r[1]; }).join('. ') + '. Certification body fees are separate. Ranges from our published prices, not a quote. Details are on the cost page.', 9, C.ink, 5);
+        } else {
+          para('Ranges by organisation size are on the cost page of this report. They come from our published prices and are not a quote.', 9, C.ink, 5);
+        }
+      }
+
+      head('WHAT WE NEED FROM LEADERSHIP');
+      [
+        'Name an executive sponsor and confirm which AI systems and uses are in scope.',
+        'Give the owners above time, and a date for each gap.',
+        'Ask for an independent review before you book a certification body.'
+      ].forEach(function (t) {
+        need(8); fill(C.accent); doc.circle(M + 1.2, y - 1, 0.8, 'F');
+        font(BODY, 'normal', 9, C.ink); var bl = doc.splitTextToSize(t, CW - 6); doc.text(bl, M + 5, y); y += bl.length * 4.2 + 1.6;
+      });
+    }
     /* ---------- Priority gaps ---------- */
     function cardParts(q) {
       var gd = guide[q.id] || {}, tw = CW - 20;

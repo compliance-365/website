@@ -65,3 +65,13 @@ test('the lead message includes the size and ISO 27001 answers', () => {
   assert.match(page, /Size for cost:/);
   assert.match(page, /Already holds ISO 27001:/);
 });
+
+test('the PDF opens with a leadership summary built from the visitor\'s own answers, only when a page asks', () => {
+  const js = read('public/assets/checklist-report.js');
+  assert.match(js, /if \(d\.summary && d\.answered\)/);
+  assert.match(js, /It is not an audit and does not promise certification/);
+  assert.match(read('src/pages/checklist/iso42001.astro'), /summary: true/);
+  for (const other of ['iso27001', 'iso27701', 'soc2', 'essential-eight', 'disp-ism-irap', 'is18']) {
+    assert.doesNotMatch(read(`src/pages/checklist/${other}.astro`), /summary: true/, other);
+  }
+});
