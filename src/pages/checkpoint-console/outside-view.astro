@@ -1,0 +1,124 @@
+---
+// Checkpoint Outside view (add-on): what an outsider can see of your domains,
+// turned into ISO 27001 actions. No price here (not settled). Honest limits are
+// part of the page: public information only, not a penetration test, and two
+// checks (staff emails in breaches, services open to the internet) are not in
+// the first version.
+import Base from '../../layouts/BaseLayout.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import FaqList from '../../components/FaqList.astro';
+import { faqLd } from '../../lib/faq.js';
+
+const base = import.meta.env.BASE_URL || '/';
+const url = 'https://www.compliance365.com.au/checkpoint-console/outside-view/';
+const breadcrumbs = [
+  { name: 'Home', url: 'https://www.compliance365.com.au/' },
+  { name: 'Checkpoint', url: 'https://www.compliance365.com.au/checkpoint-console/' },
+  { name: 'Outside view', url },
+];
+const faqItems = [
+  {
+    q: 'Which domains does it check?',
+    a: 'The domains your Microsoft 365 tenant has already verified, up to five. Microsoft made you prove you own them when you added them, so that is our proof too. It never checks a domain you have not proven.',
+  },
+  {
+    q: 'Does it test our security?',
+    a: 'No. It reads public information only: DNS records, your website’s public certificate and public certificate records. It does not log in, scan ports, guess passwords or try to get in. It shows what an outsider could see. It is not a penetration test and does not replace one.',
+  },
+  {
+    q: 'What leaves our tenant?',
+    a: 'Only your verified domain names, plus common misspellings of them. They go to Cloudflare’s public DNS service, and to a small Compliance365 function in Sydney that reads each website’s public certificate and the public certificate records. Nothing about your users or your tenant is sent, and we store nothing. The results are kept in your own SharePoint.',
+  },
+  {
+    q: 'If it finds nothing, are we secure?',
+    a: 'No. “Nothing found” means these public checks looked right. Each result says what was checked and what was not.',
+  },
+  {
+    q: 'What does it not check yet?',
+    a: 'Staff emails that appear in known data breaches, and services open to the internet such as remote desktop. Those need paid data sources and are not in this first version.',
+  },
+  {
+    q: 'What does it cost?',
+    a: 'Outside view is an add-on to Checkpoint. Ask us for a quote.',
+  },
+];
+const faqSchema = faqLd(faqItems);
+const checks = [
+  { t: 'Fake email', d: 'Whether someone can send email that looks like it came from you. We read your SPF, DMARC and DKIM records, the same ones every mail server reads.', c: 'A.5.14' },
+  { t: 'Website certificate and HTTPS', d: 'Whether your website’s certificate is trusted and not about to expire, and whether visitors are sent to the secure site.', c: 'A.8.24, A.8.9' },
+  { t: 'Lookalike domains', d: 'Registered names one slip away from yours, such as a swapped letter or a different ending, and whether they can receive email. Many are harmless. You mark each one as known or deal with it.', c: 'A.5.7' },
+  { t: 'Forgotten subdomains', d: 'Public names under your domains seen in certificate records. Old test or supplier sites left running are an easy way in that nobody remembers.', c: 'A.5.9' },
+];
+---
+<Base
+  title="Checkpoint Outside View: What Outsiders Can See of Your Domains | Compliance365"
+  description="See your domains the way an outsider does: fake-email protection, website certificate, lookalike domains and forgotten subdomains, each turned into an ISO 27001 action. Public information only."
+  ogImage="https://www.compliance365.com.au/og/og-checkpoint.png"
+  breadcrumbs={breadcrumbs}
+  schema={[faqSchema]}
+>
+<Header />
+<main id="main-content" tabindex="-1">
+
+<section class="section ov-hero">
+  <div class="container">
+    <p class="ov-eyebrow"><a href={base + 'checkpoint-console/'}>Checkpoint</a> · Add-on</p>
+    <h1>Outside view: what an outsider can see of your domains</h1>
+    <p class="ov-lead">Auditors and customers ask what you have exposed to the internet. Outside view reads public information about your Microsoft 365 domains and turns what it finds into actions in Checkpoint, each tied to its ISO 27001 control and filed under a risk you already hold.</p>
+    <div class="ov-actions">
+      <a class="btn btn-primary large" href={base + 'book/'}>Book a call</a>
+      <a class="btn large" href={base + 'check-your-domain/'}>Try the free domain check</a>
+    </div>
+    <p class="ov-note">It shows what we could see from outside. It is not a test of your defences, and “nothing found” never means “secure”.</p>
+  </div>
+</section>
+
+<section class="section ov-body">
+  <div class="container">
+    <h2 class="ov-h">What it looks at</h2>
+    <ul class="ov-grid">
+      {checks.map((c) => (<li><b>{c.t}</b><span>{c.d}</span><em>ISO 27001 {c.c}</em></li>))}
+    </ul>
+
+    <div class="ov-sec">
+      <h2>What you get</h2>
+      <p>Each finding says what was found, what to do about it and why it matters. One press raises an action, with an owner and a due date, under an open risk you already have (account takeover, data exposure or an attack that goes unnoticed). A certificate action is due before the certificate expires. No new risks are added to your register, and nothing is raised twice.</p>
+      <p>Run it again whenever you like. Names you have looked at can be marked as known, so the list stays short. Results stay in your own SharePoint, as evidence for your auditor.</p>
+    </div>
+
+    <div class="ov-sec">
+      <h2>What it is not</h2>
+      <p>It does not log in to anything, scan your network or try to break in, so it is not a penetration test. It does not find staff emails in known breaches or services open to the internet yet. It needs Checkpoint and a Microsoft 365 tenant.</p>
+      <p>The free <a href={base + 'check-your-domain/'}>domain check</a> gives you the email and certificate part for any domain you type. Outside view adds the lookalikes and subdomains, and the actions in Checkpoint.</p>
+      <div class="ov-actions">
+        <a class="btn btn-primary" href={base + 'book/'}>Book a call</a>
+        <a class="btn" href={base + 'checkpoint-console/'}>See Checkpoint</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<FaqList items={faqItems} heading="Outside view questions, answered" />
+
+</main>
+<Footer />
+</Base>
+
+<style>
+  .ov-hero { padding-top: 3rem; padding-bottom: 1rem; }
+  .ov-eyebrow { font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; color: var(--accent-ink, #A63A12); margin: 0 0 .8rem; }
+  .ov-eyebrow a { color: inherit; }
+  .ov-lead { max-width: 68ch; font-size: 1.1rem; line-height: 1.7; }
+  .ov-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.5rem 0 .6rem; }
+  .ov-note { font-size: .92rem; color: #4A4740; max-width: 68ch; }
+  .ov-body { padding-top: 0; }
+  .ov-h { font-size: 1.45rem; margin-top: 1.5rem; }
+  .ov-grid { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: .9rem; }
+  .ov-grid li { display: grid; gap: .3rem; padding: 1.1rem 1.2rem; border: 1px solid #DDD8CF; border-radius: 12px; background: #fff; align-content: start; }
+  .ov-grid span { color: #4A4740; font-size: .92rem; line-height: 1.55; }
+  .ov-grid em { font-style: normal; font-size: .8rem; font-weight: 700; color: var(--accent-ink, #A63A12); }
+  .ov-sec { max-width: 72ch; margin-top: 2.25rem; }
+  .ov-sec h2 { font-size: 1.45rem; border-bottom: 2px solid #DDD8CF; padding-bottom: .5rem; }
+  .ov-sec p { line-height: 1.7; }
+</style>
