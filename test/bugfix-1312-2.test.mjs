@@ -192,8 +192,8 @@ describe('in the code', () => {
     assert.match(lib, /next management review \(Clause 9\.3\.2 d\)/);
   });
   test('version and changelog agree', () => {
-    /* 1.312.4: later releases move VERSION on, so check it matches the newest changelog entry and that 1.312.2 is still in the log */
-    assert.ok(cl.includes("version: '" + read('VERSION').trim() + "'"));
+    /* The release moves on (1.312.5 and later): the version is the newest changelog entry, and 1.312.2's entry is still there. */
+    assert.equal(read('VERSION').trim(), /version: '([\d.]+)'/.exec(cl)[1]);
     assert.match(cl, /version: '1\.312\.2'/);
   });
 });

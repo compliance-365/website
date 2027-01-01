@@ -679,6 +679,7 @@
       <div class="grid kpis reg-strip" id="riskKpiRow"></div>
       <div id="riskDupIds"></div>
       <div class="reg-tidy" id="riskTidy"></div>
+      <div id="riskSuggestedWrap"></div>
       <div id="riskGroupingWrap"></div>
       <div id="riskSizeNote"></div>
       <div style="margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn sm" data-action="App.toggleAddRisk">+ Add risk</button><button class="btn ghost sm" data-action="App.exportCsv" data-id="risks">Export CSV</button><button class="btn ghost sm" data-action="App.exportXlsx" data-id="risks">Excel</button><button class="btn ghost sm" data-action="App.exportRegisterWord" data-id="risks">Word</button><button class="btn ghost sm" data-action="App.importCsv" data-id="risks">Import CSV</button><button class="btn ghost sm" data-action="App.openRegisterReview" data-id="risk">Review register</button><button class="btn ghost sm" data-action="App.openLeavers">Owners who have left</button></div>
@@ -918,13 +919,7 @@
     <!-- AI SYSTEMS (ISO 42001) -->
     <section class="view" id="v-aisystems">
       <div class="vhead"><div class="rule"></div><h1>AI systems</h1><p>Every AI system in use, its impact assessment status, and the ISO 42001 controls it evidences — the register ISO 42001 certification is actually built on, not a slide deck assembled the week before audit. EU AI Act risk tiers (Prohibited/High/Limited/Minimal) drive how much scrutiny each system gets.</p></div>
-      <div class="grid kpis reg-strip" id="aiKpiRow" style="margin-bottom:16px"></div>
-      <div id="aiAuPractices"></div>
-      <details class="card reg-charts" id="aiPictureCard" open>
-        <summary><h3>AI systems at a glance</h3><span class="src">How risky each AI system is and how well its impact assessment stands up (ISO 42001 AI.5.2 to AI.5.5).</span></summary>
-        <div id="aiPicture"></div>
-      </details>
-      <div id="aiCandidatesWrap" style="margin-bottom:16px"></div>
+      <!-- 1.312.7: the first thing to do, Add AI system, sits at the top instead of below the guidance and charts. -->
       <div style="margin-bottom:14px"><button class="btn sm" data-action="App.toggleAddAiSystem">+ Add AI system</button></div>
       <div class="card" id="addAiSystemPanel" style="margin-bottom:16px;display:none">
         <h3 id="aiPanelTitle">New AI system</h3>
@@ -954,6 +949,13 @@
           <button class="btn ghost sm" data-action="App.toggleAddAiSystem">Cancel</button>
         </div>
       </div>
+      <div class="grid kpis reg-strip" id="aiKpiRow" style="margin-bottom:16px"></div>
+      <div id="aiAuPractices"></div>
+      <details class="card reg-charts" id="aiPictureCard" open>
+        <summary><h3>AI systems at a glance</h3><span class="src">How risky each AI system is and how well its impact assessment stands up (ISO 42001 AI.5.2 to AI.5.5).</span></summary>
+        <div id="aiPicture"></div>
+      </details>
+      <div id="aiCandidatesWrap" style="margin-bottom:16px"></div>
       <div class="filters" id="aiTierFilters" role="group" aria-label="Filter by risk tier"></div>
       <div class="filters" id="aiStatusFilters" style="margin-top:-8px" role="group" aria-label="Filter by impact assessment status"></div>
       <div class="card" style="padding:0 10px"><table><thead><tr><th scope="col">ID</th><th scope="col">System</th><th scope="col">Risk tier</th><th scope="col">Impact assessment</th><th scope="col">Supplier</th><th scope="col">Owner</th><th scope="col">Last reviewed</th></tr></thead><tbody id="aiRows"></tbody></table></div>
@@ -1611,11 +1613,12 @@
     <section class="view" id="v-legal">
       <div class="vhead"><div class="rule"></div><h1>Legal &amp; regulatory register</h1><p>The legal, statutory, regulatory and contractual requirements that apply to you (ISO 27001 A.5.31 and Clause 4.2), who owns each one, and the controls it drives. Controls linked here are cited in the Statement of Applicability as a reason for including them. The Australian starting set is a prompt, not legal advice: confirm what applies with your own advisers.</p></div>
       <div style="margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn sm" data-action="App.seedLegalBaseline">Add Australian starting set</button>
+        <button class="btn sm" id="legalSeedBtn" data-action="App.seedLegalBaseline">Add Australian starting set</button>
         <button class="btn ghost sm" data-action="App.addLegalReq">+ Add requirement</button>
         <button class="btn ghost sm" data-action="App.exportCsv" data-id="legal">Export CSV</button><button class="btn ghost sm" data-action="App.exportXlsx" data-id="legal">Excel</button>
         <button class="btn ghost sm" data-action="App.openRegisterReview" data-id="legal">Review register</button>
       </div>
+      <p class="reg-next" id="legalNext"></p>
       <div class="grid kpis reg-strip" id="legalKpiRow"></div>
       <div class="reg-tidy" id="legalTidy"></div>
       <div class="card" style="padding:0 10px"><table><thead><tr><th scope="col">ID</th><th scope="col">Requirement</th><th scope="col">Applies</th><th scope="col">Owner</th><th scope="col">Controls</th><th scope="col">Reviewed</th><th scope="col"></th></tr></thead><tbody id="legalRows"></tbody></table></div>

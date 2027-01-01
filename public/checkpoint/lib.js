@@ -11985,8 +11985,8 @@
       plain: 'Agree how risks are judged before judging any: how likely and how bad, and how much risk the business is willing to accept. This is a top management decision.',
       items: ['appetite', 'riskmethod'] },
     { key: 'assess', title: 'Risk assessment', clauses: ['6.1.2', '8.2'],
-      plain: 'Find what needs protecting and what could go wrong: the information and systems, the Microsoft 365 security check, and the risks that come out of both.',
-      items: ['assets', 'scan', 'risks'] },
+      plain: 'Find what needs protecting and what could go wrong: the information and systems (and any AI in use), the Microsoft 365 security check, and the risks that come out of them.',
+      items: ['assets', 'ai', 'scan', 'risks'] },
     { key: 'treat', title: 'Risk treatment and Annex A', clauses: ['6.1.3', '8.3'],
       plain: 'Decide what to do about each risk, then choose the Annex A security controls that do it. That choice is the Statement of Applicability, the document a certification auditor reads first. Risks the business decides to live with are accepted by top management.',
       items: ['treated', 'accepted', 'soa'] },
@@ -11998,7 +11998,7 @@
       items: ['training', 'ack'] },
     { key: 'operate', title: 'Run it', clauses: ['8.1'],
       plain: 'Switch on the routine: the recurring checks that prove controls work, supplier reviews, and evidence collected as it happens. Clauses 9 and 10 need a few weeks of this.',
-      items: ['rhythm', 'suppliers', 'ai'] },
+      items: ['rhythm', 'suppliers'] },
     { key: 'check', title: 'Check it works', clauses: ['9.1', '9.2', '9.3'],
       plain: 'An internal audit checks the system works, and top management reviews the results and decides what to change.',
       items: ['audit', 'review'] },
@@ -12371,7 +12371,7 @@
     var what = {
       title: 'Welcome to Checkpoint',
       lines: [
-        'Checkpoint runs ' + org + '’s information security management system: the policies, risks, security controls, evidence and meetings a certification auditor checks for ISO 27001.',
+        'Checkpoint runs ' + org + '’s information security management system: the policies, risks, security controls, evidence and meetings a certification auditor checks for ISO 27001' + (ctx.ai ? ' and ISO 42001 (AI)' : '') + '.',
         'Everything is kept in ' + org + '’s own Microsoft 365. ' + helper + ' helps run it with you.',
         'You do not need to know the standard. Checkpoint tells you what is needed, when, and why.'
       ]
@@ -12551,6 +12551,32 @@
       var older = mine.map(function (r) { return String(r.docVersion || ''); }).filter(Boolean).sort().pop() || '';
       return { id: d.id, name: d.name, version: d.version || '', url: d.url || '', reason: mine.length ? 'changed' : 'new', previousVersion: older, approvalDate: d.approvalDate || '' };
     }).filter(Boolean).sort(function (a, b) { return String(b.approvalDate).localeCompare(String(a.approvalDate)); });
+  }
+  /* 1.312.7: "Send all N policies" in one go. For each policy (the ones
+     waiting, plus any whose last send stopped partway) work out who has
+     no record for that name and version yet. Only those people are sent
+     anything, so pressing it again after a failure never emails anyone
+     twice. Returns { jobs:[{ doc, users }], policies, people, emails }. */
+  function ackBatchPlan(docs, users, attestations) {
+    var rows = attestations || [];
+    var seen = {};
+    var jobs = [];
+    (docs || []).forEach(function (d) {
+      if (!d || !d.name) return;
+      var key = d.name + '\u0001' + String(d.version || '');
+      if (seen[key]) return;
+      seen[key] = true;
+      var have = {};
+      rows.forEach(function (r) {
+        if (r.docName === d.name && String(r.docVersion || '') === String(d.version || '')) have[String(r.upn || '').toLowerCase()] = true;
+      });
+      var todo = (users || []).filter(function (u) { return u && u.upn && !have[String(u.upn).toLowerCase()]; });
+      if (todo.length) jobs.push({ doc: d, users: todo });
+    });
+    var people = {};
+    var emails = 0;
+    jobs.forEach(function (j) { emails += j.users.length; j.users.forEach(function (u) { people[String(u.upn).toLowerCase()] = true; }); });
+    return { jobs: jobs, policies: jobs.length, people: Object.keys(people).length, emails: emails };
   }
   /* Who to chase this week: per campaign, the people still outstanding
      after `afterDays` (7) since assignment, when the campaign was not
@@ -19499,7 +19525,7 @@
           detail: lg.total ? (lg.toConfirm ? lg.toConfirm + ' still to confirm' : lg.noOwner ? lg.noOwner + ' without an owner' : '') : '' });
     }
     if ((s.entitled || []).indexOf('iso42001') !== -1) {
-      steps.push({ id: 'ai', phase: 'Operate', label: 'Register AI systems and assess their impact',
+      steps.push({ id: 'ai', phase: 'Assess', label: 'Register AI systems and assess their impact',
         why: 'Each AI system in use, with a completed impact assessment (ISO 42001 6.1.4).',
         done: ai.length > 0 && ai.every(function (a) { return a.impactAssessmentStatus === 'Completed'; }),
         detail: ai.length ? ai.filter(function (a) { return a.impactAssessmentStatus !== 'Completed'; }).length + ' assessment(s) outstanding' : '' });
@@ -22395,7 +22421,7 @@
     SECURITY_REVIEW_AGENDA: SECURITY_REVIEW_AGENDA, SECURITY_REVIEW_QUARTERLY: SECURITY_REVIEW_QUARTERLY, SECURITY_REVIEW_KICKOFF: SECURITY_REVIEW_KICKOFF,
     importDupKey: importDupKey, guessImportMapping: guessImportMapping,
     ISMS_CHANGE_AREAS: ISMS_CHANGE_AREAS, ismsChangeLog: ismsChangeLog, ismsChangeLines: ismsChangeLines,
-    policiesNeedingAcknowledgement: policiesNeedingAcknowledgement, attestationsToChase: attestationsToChase,
+    policiesNeedingAcknowledgement: policiesNeedingAcknowledgement, ackBatchPlan: ackBatchPlan, attestationsToChase: attestationsToChase,
     BACKUP_ROOT: BACKUP_ROOT, backupStrip: backupStrip, backupSafeSettings: backupSafeSettings, backupFileName: backupFileName, buildBackupFiles: buildBackupFiles, backupsToPrune: backupsToPrune, backupDue: backupDue,
     CERT_MILESTONES: CERT_MILESTONES, certificationMilestones: certificationMilestones,
     clauseFinishSteps: clauseFinishSteps, CLAUSE_EVIDENCE_EXPECT: CLAUSE_EVIDENCE_EXPECT, clauseEvidenceFit: clauseEvidenceFit,
