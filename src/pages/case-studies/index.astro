@@ -78,13 +78,6 @@ function median(arr) {
   return arr.length % 2 ? arr[mid] : Math.round((arr[mid - 1] + arr[mid]) / 2);
 }
 const medianWeeks = median(weeksList);
-// Only engagements that involved an actual certification/attestation
-// audit (pass/fail, or a clean/qualified opinion) count toward the
-// pass rate — assurance reports and maturity-uplift engagements
-// without an external audit outcome are excluded from this specific
-// denominator (they're still listed as case studies, just not counted
-// here, since "pass rate" isn't a meaningful claim for them).
-const passCount = cases.filter(c => c.firstTimePass === true).length;
 const totalDealsUnblocked = cases.reduce((sum, c) => sum + (c.dealsUnblocked || 0), 0);
 
 // JSON-LD
@@ -143,7 +136,6 @@ const listLd = {
       <div class="stat-ledger-cs">
         <div class="sl-cs-item"><b>{engagementCount}</b><span>Documented engagements</span></div>
         <div class="sl-cs-item"><b>{medianWeeks ?? '—'} weeks</b><span>Median time to delivery</span></div>
-        <div class="sl-cs-item"><b>{passCount > 0 ? '100%' : '—'}</b><span>First-time pass rate</span></div>
         <div class="sl-cs-item"><b>{totalDealsUnblocked}+</b><span>Enterprise deals unblocked</span></div>
       </div>
       <figure class="weeks-plot" aria-labelledby="weeks-plot-cap">
@@ -162,7 +154,7 @@ const listLd = {
         <figcaption id="weeks-plot-cap">Weeks to delivery, one dot per engagement. Each dot links to its case study.</figcaption>
       </figure>
       <p class="results-footnote">
-        Computed from the {engagementCount} case studies published below. Median weeks is the middle value of each engagement's weeks-to-delivery figure. The first-time pass rate is measured only across the {passCount} engagement{passCount === 1 ? '' : 's'} that involved an external certification or attestation audit with a pass/fail (or clean/qualified opinion) outcome — {engagementCount - passCount} of the {engagementCount} were assurance reports or maturity-uplift engagements without that kind of audit outcome, and aren't counted in this specific figure. Every number here is documented in the case study it comes from — click through and check.
+        Computed from the {engagementCount} case studies published below. Median weeks is the middle value of each engagement's weeks-to-delivery figure. Every number here is documented in the case study it comes from — click through and check.
       </p>
     </div>
   </section>
