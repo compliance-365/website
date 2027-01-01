@@ -109,9 +109,12 @@ async function buildClient(base) {
   }, { inputs: INPUTS, concl: CONCL });
   assert.deepEqual(res, {}, 'the old build saved all three reviews');
   /* Rows in every register the demo tenant leaves empty, written the way the older build writes them, so the comparison covers every list. */
-  const SEED = {
+  /* The overdue-scan rule runs a scan when the last one is older than the 30-day cadence, so a fixed fixture date turned this test red on 31 Dec 2026.
+   Keep the fixture scan recent: the test is about what the upgrade changes, not about the scan schedule. */
+const RECENT_SCAN = (() => { const d = new Date(); d.setDate(d.getDate() - 5); return d.toISOString().slice(0, 10); })();
+const SEED = {
     ActionUpdates: { Title: 'ACT-001 update', RefId: 'UPD-001', ActionRef: 'ACT-001', UpdateDate: '2026-11-02', Note: 'Chased the supplier twice', EvidenceUrl: 'https://t.example/upd', Status: 'In progress', UpdatedBy: 'Sam Okafor' },
-    Scans: { Title: 'Scan 2026-12-01', ScanDate: '2026-12-01', Score: 61, Detail: '{"checks":[]}' },
+    Scans: { Title: 'Scan ' + RECENT_SCAN, ScanDate: RECENT_SCAN, Score: 61, Detail: '{"checks":[]}' },
     CheckDispositions: { Title: 'ca-mfa', CheckId: 'ca-mfa', Disposition: 'Alternative tool', AlternativeTool: 'Okta', Justification: 'MFA is enforced in Okta', EvidenceUrl: 'https://t.example/okta', Owner: 'Cem', LastVerified: '2026-11-20', ReviewDue: '2027-05-20' },
     Activity: { Title: 'Activity', Message: 'Scan completed', EntryDate: '2026-12-01' },
     ProcessingActivities: { Title: 'Payroll', RefId: 'ROPA-001', Role: 'Controller', Purpose: 'Pay staff', LawfulBasis: 'Contract', Individuals: 'Staff', DataCategories: 'Bank details', Sensitive: 'No', Sources: 'Staff', Recipients: 'Bank', Transfers: 'None', Retention: '7 years', Systems: 'Xero', Owner: 'Sam Okafor', LastReviewed: '2026-10-01', Consent: 'n/a', Pia: 'Not needed', Notes: 'Our own note' },
