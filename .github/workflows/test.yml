@@ -11,6 +11,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Full history, not the default shallow copy. About twenty test
+          # files build OLDER Checkpoint versions with `git archive <sha>`
+          # (live 1.281.1, 1.309.13 and others) to prove that upgrade,
+          # go-back and "identical to the old build" hold. In a shallow
+          # copy git cannot find those commits, each of those tests marked
+          # itself SKIP, and the check still showed green (34 tests).
+          fetch-depth: 0
 
       - name: Check whether the premium content secret is available
         # This workflow triggers on pull_request, including PRs from
@@ -125,8 +133,36 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: Assert every older build the tests need can be found
+        # The tests below build older versions from git. If one of these
+        # commits is missing, fail here by name rather than let tests skip.
+        run: |
+          set -e
+          shas=$(grep -ohE "(ac87ab1a|9fb1e26|ed65fed|fb4af87b|006c173a|81a8ae79|b3dfec5|ca4843f2)[0-9a-f]*" test/*.mjs | sort -u)
+          missing=""
+          for s in $shas; do
+            git cat-file -e "${s}^{commit}" 2>/dev/null || missing="$missing $s"
+          done
+          if [ -n "$missing" ]; then
+            echo "ERROR: these older builds are not in this checkout:$missing"
+            exit 1
+          fi
+          echo "All older builds the tests need are present: $(echo $shas | wc -w) commits."
+
       - name: Run tests
-        run: npm test
+        # The output is kept so the next step can count skips. A test that
+        # cannot find an older build says "git cannot find ..." and skips;
+        # on GitHub that must never pass quietly (it did until Jan 2027).
+        run: npm test 2>&1 | tee test-output.log
+
+      - name: Fail if any test skipped for a missing older build
+        run: |
+          if grep -n "git cannot find" test-output.log; then
+            echo "ERROR: the tests above skipped because an older build was not found. The upgrade and go-back proof did not run."
+            exit 1
+          fi
+          echo "No test skipped for a missing older build."
+          grep -E "^(ℹ|#) (tests|pass|fail|skipped)" test-output.log || true
 
       # Every Microsoft Graph address Checkpoint calls must be in
       # Microsoft's own published description of Graph, for the version
