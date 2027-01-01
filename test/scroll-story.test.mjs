@@ -6,11 +6,11 @@ const comp = readFileSync('src/components/ScrollStory.astro', 'utf8');
 // Source pages, not dist: CI runs the tests without a build.
 const pages = { home: readFileSync('src/pages/index.astro', 'utf8'), checkpoint: readFileSync('src/pages/checkpoint-console/index.astro', 'utf8') };
 
-test('the pinned scroll story is on the home and Checkpoint pages', () => {
-  for (const [name, html] of Object.entries(pages)) {
-    assert.match(html, /<ScrollStory id="story" \/>/, name);
-    assert.match(html, /import ScrollStory from/, name);
-  }
+test('the pinned scroll story is on the Checkpoint page, and the home page leaves it out to stay short', () => {
+  assert.match(pages.checkpoint, /<ScrollStory id="story" \/>/);
+  assert.match(pages.checkpoint, /import ScrollStory from/);
+  // The home page shows the five Checkpoint clips instead (HomeShowcase).
+  assert.doesNotMatch(pages.home, /<ScrollStory/);
 });
 
 test('the component renders four steps, each with a still', () => {

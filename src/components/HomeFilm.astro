@@ -1,0 +1,60 @@
+---
+// The home page story film. Nothing downloads until the visitor presses play
+// (preload="none", poster is a 24 KB picture). Captions are a real track
+// and the words are written out below. The voice is an AI voice and says so.
+const base = import.meta.env.BASE_URL || '/';
+const src = `${base}assets/home-film/story-film`;
+const TRANSCRIPT = [
+  'Getting ready for ISO 27001. A short story about one important email.',
+  "It's Tuesday night. Sam's biggest customer has just sent him an email.",
+  'Do we need this? And where on earth do we start?',
+  "Turns out, it's a clear list. And it's all done inside the Microsoft 365 they already use.",
+  'Then an independent certification body audits the work.',
+  'If it passes, the certificate comes from them. And the customer stays.',
+  'Get ready for ISO 27001, inside the Microsoft 365 you already use.',
+];
+---
+<section class="hf band-dark" id="homeFilm" aria-labelledby="hf-h">
+  <div class="container">
+    <p class="hf-eyebrow">A short story · 40 seconds</p>
+    <h2 id="hf-h" class="center">One email. <em>One clear list.</em></h2>
+    <p class="hf-sub">What getting ready for ISO 27001 looks like for a small business, done inside the Microsoft 365 you already use.</p>
+    <figure class="hf-fig">
+      <video class="hf-video" controls playsinline preload="none" poster={`${src}.webp`} width="1280" height="720" aria-label="A 40 second story: a small business gets ready for ISO 27001 inside Microsoft 365" data-hf>
+        <source src={`${src}.mp4`} type="video/mp4" />
+        <track kind="captions" srclang="en-AU" label="English (Australia)" src={`${src}.en-AU.vtt`} />
+      </video>
+      <figcaption>A made-up business, for illustration. Narrated with an AI voice. Captions are on the picture, and a separate captions track is in the player menu.</figcaption>
+    </figure>
+    <details class="hf-tr">
+      <summary>Read the transcript</summary>
+      <ol>{TRANSCRIPT.map((t) => <li>{t}</li>)}</ol>
+    </details>
+    <p class="hf-cta"><a class="btn-hdk-primary" href={`${base}services/iso27001/`}>See how ISO 27001 works with us</a></p>
+  </div>
+</section>
+
+<style>
+  .hf { background:#0B0B0C; padding:3.5rem 0; }
+  .hf-eyebrow { font-family:Manrope,system-ui,sans-serif; font-size:11px; font-weight:700; letter-spacing:.2em; text-transform:uppercase; color:var(--accent-ink); text-align:center; margin:0 0 .75rem; }
+  .hf h2 { color:#fff; }
+  .hf h2 em { font-style:normal; color:#F0A97F; }
+  .hf-sub { max-width:640px; margin:1rem auto 2rem; text-align:center; color:rgba(250,247,241,.72); }
+  .hf-fig { margin:0 auto; max-width:1040px; }
+  .hf-video { display:block; width:100%; height:auto; aspect-ratio:16/9; border-radius:18px; background:#141416; box-shadow:0 40px 90px -40px rgba(0,0,0,.85); }
+  .hf-fig figcaption { margin-top:.7rem; text-align:center; font-size:.85rem; color:rgba(250,247,241,.62); }
+  .hf-tr { max-width:760px; margin:1.25rem auto 0; color:rgba(250,247,241,.78); }
+  .hf-tr summary { cursor:pointer; font-weight:700; color:#F0A97F; text-align:center; }
+  .hf-tr ol { margin:1rem 0 0; padding-left:1.4rem; line-height:1.8; }
+  .hf-cta { text-align:center; margin:1.75rem 0 0; }
+</style>
+
+<script is:inline>
+(function () {
+  var v = document.querySelector('video[data-hf]');
+  if (!v) return;
+  v.addEventListener('play', function () {
+    if (window.c365Track) { try { window.c365Track('home_film_play', { page: 'home' }); } catch (e) {} }
+  }, { once: true });
+})();
+</script>
