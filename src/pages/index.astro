@@ -6,9 +6,9 @@ import ScopingWidget from '../components/ScopingWidget.astro';
 import CinematicBackground from '../components/CinematicBackground.astro';
 import CheckpointShot from '../components/CheckpointShot.astro';
 import CheckpointClip from '../components/CheckpointClip.astro';
-import ScrollStory from '../components/ScrollStory.astro';
 import HomeOverlap from '../components/HomeOverlap.astro';
-import HomeExplainer from '../components/HomeExplainer.astro';
+import HomeFilm from '../components/HomeFilm.astro';
+import HomeShowcase from '../components/HomeShowcase.astro';
 import { MODULES, fmtAud } from '../data/pricing.js';
 
 const base = import.meta.env.BASE_URL || '/';
@@ -342,7 +342,7 @@ const faqLd = {
   </div>
 </section>
 
-<HomeExplainer />
+<HomeFilm />
 
 <!-- WHAT DO YOU NEED? — start from the goal, not the acronym -->
 <section class="section reveal-section band-light" id="needs">
@@ -489,10 +489,9 @@ const faqLd = {
         <CheckpointClip id="overview-tour" dark demoView="dash" label="A 20-second tour of Checkpoint: the dashboard, a Microsoft 365 posture scan, the risk register, the Statement of Applicability, generated documents and the board summary" caption="Twenty seconds, six screens: from your dashboard to the board summary." transcript="The clip opens on the dashboard and the road to certification. It then runs a Microsoft 365 security scan, moves to the risk register, the Statement of Applicability, the generated policy documents and finally the board summary. All sample data." />
       </div>
     </div>
+    <HomeShowcase />
   </div>
 </section>
-
-<ScrollStory id="story" />
 
 <HomeOverlap />
 

@@ -1,0 +1,94 @@
+---
+// One watch page per video. The video is the main content, so Google can
+// treat it as a watch page: VideoObject data, a stable thumbnail and file
+// URL, and the spoken words written out as a transcript.
+import Base from '../../layouts/BaseLayout.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import { VIDEOS, VIDEO_UPLOADED, VIDEO_DIR } from '../../data/videos.js';
+import { AU_ORIGIN } from '../../data/site.js';
+
+export function getStaticPaths() {
+  return VIDEOS.map((v) => ({ params: { slug: v.slug }, props: { v } }));
+}
+const { v } = Astro.props;
+const base = import.meta.env.BASE_URL || '/';
+const abs = (p) => `${AU_ORIGIN}/${p}`;
+const pageUrl = abs(`watch/${v.slug}/`);
+const file = `${base}${VIDEO_DIR}${v.file}`;
+const poster = `${base}${VIDEO_DIR}${v.poster}`;
+const videoLd = {
+  '@type': 'VideoObject',
+  '@id': `${pageUrl}#video`,
+  name: v.title,
+  description: v.description,
+  thumbnailUrl: [abs(`${VIDEO_DIR}${v.poster}`)],
+  uploadDate: VIDEO_UPLOADED,
+  duration: v.duration,
+  contentUrl: abs(`${VIDEO_DIR}${v.file}`),
+  inLanguage: 'en-AU',
+  transcript: v.transcript.join(' '),
+  publisher: { '@id': 'https://www.compliance365.com.au/#org' },
+  isFamilyFriendly: true,
+};
+const others = VIDEOS.filter((o) => o.id !== v.id);
+---
+<Base
+  title={`${v.title} | Compliance365`}
+  description={v.description}
+  ogImage={abs(`${VIDEO_DIR}${v.poster}`)}
+  schema={[videoLd]}
+  breadcrumbs={[
+    { name: 'Home', url: `${AU_ORIGIN}/` },
+    { name: 'Videos', url: abs('watch/') },
+    { name: v.short, url: pageUrl }
+  ]}
+>
+  <Header />
+  <main id="main-content" tabindex="-1">
+    <section class="wp">
+      <div class="container wp-in">
+        <p class="wp-crumb"><a href={`${base}watch/`}>Videos</a> / {v.short}</p>
+        <h1>{v.title}</h1>
+        <p class="wp-lead">{v.lead}</p>
+        <figure class="wp-fig">
+          <video class="wp-video" controls playsinline preload="none" poster={poster} width="1280" height="720" aria-label={v.title}>
+            <source src={file} type="video/mp4" />
+            {v.captions && <track kind="captions" srclang="en-AU" label="English (Australia)" src={`${base}${VIDEO_DIR}${v.captions}`} />}
+          </video>
+          <figcaption>{v.note} About {v.secs} seconds. Narrated with an AI voice; the words are on the picture and written out below.</figcaption>
+        </figure>
+        <p class="wp-cta"><a class="btn-hdk-primary" href={`${base}${v.cta.href}`}>{v.cta.text}</a></p>
+
+        <h2>What is said</h2>
+        <ol class="wp-tr">{v.transcript.map((t) => <li>{t}</li>)}</ol>
+
+        <h2>Keep reading</h2>
+        <ul class="wp-links">{v.links.map((l) => <li><a href={`${base}${l.href}`}>{l.text}</a></li>)}</ul>
+
+        <h2>More videos</h2>
+        <ul class="wp-more">{others.map((o) => <li><a href={`${base}watch/${o.slug}/`}>{o.title}</a> <span>{o.secs} sec</span></li>)}</ul>
+      </div>
+    </section>
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .wp { background:#FAF7F1; padding:7rem 0 4rem; }
+  .wp-in { max-width:920px; }
+  .wp-crumb { font-size:.85rem; color:#6B6860; margin:0 0 .75rem; }
+  .wp-crumb a { color:var(--accent-ink,#A63A12); }
+  .wp h1 { font-size:clamp(1.8rem,3.6vw,2.6rem); line-height:1.15; margin:0 0 .75rem; }
+  .wp-lead { font-size:1.1rem; color:#4A4740; max-width:62ch; margin:0 0 1.5rem; }
+  .wp-fig { margin:0; }
+  .wp-video { display:block; width:100%; height:auto; aspect-ratio:16/9; background:#0E0D0C; border-radius:14px; box-shadow:0 20px 50px -20px rgba(20,16,12,.45); }
+  .wp-fig figcaption { font-size:.85rem; color:#6B6860; margin-top:.7rem; }
+  .wp-cta { margin:1.5rem 0 2rem; }
+  .wp h2 { font-size:1.2rem; margin:2rem 0 .6rem; }
+  .wp-tr { padding-left:1.3rem; line-height:1.75; color:#2B2926; }
+  .wp-links, .wp-more { padding-left:1.2rem; line-height:1.9; }
+  .wp-more span { color:#6B6860; font-size:.85rem; margin-left:.3rem; }
+  .wp a { color:var(--accent-ink,#A63A12); }
+  .wp .btn-hdk-primary { color:#fff; }
+</style>
