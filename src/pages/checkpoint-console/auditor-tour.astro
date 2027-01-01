@@ -1,0 +1,274 @@
+---
+// "Answer the auditor": a one-minute guided tour of Checkpoint for visitors.
+// Five questions an auditor asks; each is answered with a real screen from
+// the public demo (sample data, Checkpoint 1.312.5), written as problem,
+// what Checkpoint does, and what that means for the visitor.
+// Website-only: it does not change the Checkpoint app. Stills come from
+// scripts/capture-tour-stills.mjs. Without script, every step shows at once.
+import Base from '../../layouts/BaseLayout.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import { checkpointSoftwareSchema } from '../../data/checkpoint-schema';
+
+const base = import.meta.env.BASE_URL || '/';
+const a = `${base}assets/checkpoint-tour`;
+const demo = (v: string) => `${base}checkpoint/?demo=1&view=${v}`;
+
+// hot = where the highlight ring sits on the 1280x800 still, in percent.
+const steps = [
+  {
+    key: 'risks', view: 'risks',
+    q: 'How do you know what could go wrong?',
+    problem: 'Your risks sit in a spreadsheet, and nobody is sure who owns which one.',
+    does: 'Checkpoint keeps every risk on one register, with an owner, a rating before and after treatment, and a review date. Reviews that are overdue are flagged.',
+    means: 'You can answer in seconds, and you see a late review before the auditor does.',
+    hotLabel: 'Owners and overdue reviews, counted for you',
+    hot: { l: 21, t: 26, w: 76, h: 15 },
+    alt: 'Checkpoint risk register showing open risks, risks above appetite, risks with no owner and reviews overdue',
+  },
+  {
+    key: 'scan', view: 'scan',
+    q: 'Are your Microsoft 365 settings actually secure?',
+    problem: 'Checking settings by hand takes a long time, and it is out of date the day after.',
+    does: 'Checkpoint runs a read-only scan of your Microsoft 365 security settings. It lists what fails and how to fix it, worst first. A failing check can be proposed as a risk, but only once you approve it.',
+    means: 'You get a short list to work through, in order. The scan changes nothing in your tenant.',
+    hotLabel: 'What to fix first, in order',
+    hot: { l: 21, t: 59, w: 76, h: 40 },
+    alt: 'Checkpoint posture scan with a score out of 100 and a Fix these first list of failing checks',
+  },
+  {
+    key: 'actions', view: 'actions',
+    q: 'Who is fixing the gaps?',
+    problem: 'Fixes are agreed in a meeting, then forgotten.',
+    does: 'Every fix is an action with an owner and a due date, linked to the risk and control it deals with. The register counts what is open and what is overdue.',
+    means: 'Nothing is lost between the meeting and the fix, and you can show the auditor what has moved.',
+    hotLabel: 'Every open action has an owner',
+    hot: { l: 21, t: 26, w: 76, h: 13 },
+    alt: 'Checkpoint actions register showing open and overdue actions, each with an owner and a due date',
+  },
+  {
+    key: 'soa', view: 'soa',
+    q: 'Which controls apply, and where is the proof?',
+    problem: 'There are 93 controls in ISO 27001 Annex A, and the evidence is in folders nobody has matched up.',
+    does: 'The Statement of Applicability lists every control, says which apply and why, and links the evidence for each. Files dropped into a control\u2019s folder are linked automatically. It also sorts the next steps into what Checkpoint does for you and what needs you.',
+    means: 'You can see exactly what is left, instead of guessing.',
+    hotLabel: 'What Checkpoint does, and what needs you',
+    hot: { l: 21, t: 21, w: 76, h: 37 },
+    alt: 'Checkpoint Statement of Applicability with next steps split into Checkpoint does it and Needs you',
+  },
+  {
+    key: 'audits', view: 'audits',
+    q: 'What would we find if we audited you today?',
+    problem: 'Most teams only find the gaps when the auditor does.',
+    does: 'The audit radar cross-checks your registers, scan results and records, and lists what an auditor would raise, with a link to fix each one.',
+    means: 'You can close the gaps first. Checkpoint helps you prepare, and your certification body still makes the decision.',
+    hotLabel: 'What an auditor would raise today',
+    hot: { l: 21, t: 33, w: 76, h: 65 },
+    alt: 'Checkpoint internal audits page with an audit radar listing what an auditor would raise',
+  },
+];
+
+const url = 'https://www.compliance365.com.au/checkpoint-console/auditor-tour/';
+const software = checkpointSoftwareSchema();
+const breadcrumbs = [
+  { name: 'Home', url: 'https://www.compliance365.com.au/' },
+  { name: 'Checkpoint', url: 'https://www.compliance365.com.au/checkpoint-console/' },
+  { name: 'Answer the auditor', url },
+];
+---
+<Base
+  title="Answer the Auditor in One Minute | Checkpoint Tour"
+  description="Five questions an ISO 27001 auditor asks, answered on real Checkpoint screens. A one-minute tour with sample data. No sign-up."
+  ogImage="https://www.compliance365.com.au/og/og-checkpoint.png"
+  schema={[software]}
+  breadcrumbs={breadcrumbs}
+>
+<Header />
+<main id="main-content" tabindex="-1">
+
+<section class="section at-hero">
+  <div class="container">
+    <p class="at-eyebrow"><a href={base + 'checkpoint-console/'}>Checkpoint</a> · One-minute tour</p>
+    <h1>Answer the auditor</h1>
+    <p class="at-lead">An auditor asks five questions, in one form or another. See how each one is answered in Checkpoint, on real screens. Sample data, no sign-up, about a minute.</p>
+  </div>
+</section>
+
+<section class="section at-body" aria-labelledby="at-h">
+  <div class="container">
+    <h2 id="at-h" class="at-sr">The tour</h2>
+    <div class="at" id="at" data-total={steps.length}>
+      <div class="at-bar" id="at-bar" hidden>
+        <p class="at-count" id="at-count" aria-live="polite"></p>
+        <ol class="at-dots" aria-hidden="true">
+          {steps.map((s, i) => <li data-dot={i}></li>)}
+        </ol>
+      </div>
+
+      <div class="at-steps">
+        {steps.map((s, i) => (
+          <article class="at-step" data-step={i} aria-labelledby={`at-q${i}`}>
+            <p class="at-asks"><span class="at-n">{i + 1}</span> The auditor asks</p>
+            <h3 id={`at-q${i}`} class="at-q" tabindex="-1">&ldquo;{s.q}&rdquo;</h3>
+            <button type="button" class="btn btn-primary at-show" data-show>Show me</button>
+            <div class="at-answer" data-answer>
+              <div class="at-grid">
+                <div class="at-copy">
+                  <dl>
+                    <dt>The problem</dt><dd>{s.problem}</dd>
+                    <dt>What Checkpoint does</dt><dd>{s.does}</dd>
+                    <dt>What that means for you</dt><dd><b>{s.means}</b></dd>
+                  </dl>
+                </div>
+                <figure class="at-shot">
+                  <div class="at-frame">
+                    <img src={`${a}/${s.key}-1280.webp`} srcset={`${a}/${s.key}-640.webp 640w, ${a}/${s.key}-1280.webp 1280w`} sizes="(max-width: 900px) 92vw, 640px" width="1280" height="800" alt={s.alt} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" />
+                    <span class="at-ring" style={`left:${s.hot.l}%;top:${s.hot.t}%;width:${s.hot.w}%;height:${s.hot.h}%`} aria-hidden="true"></span>
+                  </div>
+                  <figcaption><span class="at-tag">{s.hotLabel}</span> <a href={demo(s.view)} target="_blank" rel="noopener">Open this screen live</a></figcaption>
+                </figure>
+              </div>
+              <div class="at-nav">
+                <button type="button" class="btn btn-primary" data-next>{i < steps.length - 1 ? 'Next question' : 'Finish'}</button>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <section class="at-end" id="at-end" aria-labelledby="at-end-h" tabindex="-1">
+        <h2 id="at-end-h">That is the auditor&rsquo;s five questions, answered from one place</h2>
+        <p>Your own answers come from your own Microsoft 365, so nothing here is a promise about your result. It is a way to see the work laid out, and what is left.</p>
+        <div class="at-cta">
+          <a class="btn btn-primary large" href={base + 'book/'}>Book a free 30-minute call</a>
+          <a class="btn large" href={demo('dash')} target="_blank" rel="noopener">Explore the live demo</a>
+        </div>
+        <p class="at-small">Not ready to talk? <a href={base + 'check-your-domain/'}>Check your website for free</a>, or <a href={base + 'pricing/'}>see the price</a>.</p>
+      </section>
+    </div>
+    <p class="at-note">Screens are from the Checkpoint demo (version 1.312.5) with sample data for a made-up company. Checkpoint supports your preparation. Certification is decided by an accredited certification body.</p>
+  </div>
+</section>
+
+</main>
+<Footer />
+</Base>
+
+<style>
+  .at-hero { padding-top: 3rem; padding-bottom: 1rem; }
+  .at-eyebrow { font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; color: var(--accent-ink, #A63A12); margin: 0 0 .8rem; }
+  .at-eyebrow a { color: inherit; }
+  .at-lead { max-width: 64ch; font-size: 1.1rem; line-height: 1.7; }
+  .at-body { padding-top: 1rem; }
+  .at-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  .at-step { border: 1px solid #DDD8CF; border-radius: 16px; background: #fff; color: #1A1916; padding: 1.4rem 1.4rem 1.2rem; margin: 0 0 1.25rem; }
+  .at-asks { display: flex; align-items: center; gap: .6rem; margin: 0 0 .4rem; font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; color: #A63A12; }
+  .at-n { display: inline-grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: #C8501A; color: #fff; font-size: .85rem; letter-spacing: 0; }
+  .at-q { font-size: clamp(1.3rem, 3.4vw, 1.9rem); line-height: 1.25; margin: 0 0 1rem; color: #0B0B0C; font-weight: 700; }
+  .at-q, .at-end { scroll-margin-top: 90px; }
+  .at-q:focus { outline: none; }
+  .at-q:focus-visible { outline: 3px solid #C8501A; outline-offset: 4px; border-radius: 4px; }
+  .at-show { display: none; }
+  .at-grid { display: grid; gap: 1.4rem; align-items: start; }
+  @media (min-width: 900px) { .at-grid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
+  .at-copy dl { margin: 0; }
+  .at-copy dt { font-size: .74rem; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; color: #6B665C; margin: 1rem 0 .2rem; }
+  .at-copy dt:first-child { margin-top: 0; }
+  .at-copy dd { margin: 0; line-height: 1.65; color: #2B2925; }
+  .at-copy dd b { color: #0B0B0C; }
+  .at-shot { margin: 0; }
+  .at-frame { position: relative; border-radius: 12px; overflow: hidden; background: #0B0B0C; border: 1px solid #2A2A2D; line-height: 0; }
+  .at-frame img { width: 100%; height: auto; display: block; }
+  .at-ring { position: absolute; border: 3px solid #F0A97F; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(11,11,12,.34); pointer-events: none; }
+  .at-shot figcaption { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; margin-top: .6rem; font-size: .9rem; }
+  .at-tag { font-weight: 700; color: #A63A12; }
+  .at-nav { margin-top: 1.1rem; }
+
+  /* With script: one step at a time. Without it everything is shown. */
+  .at.at-on .at-step { display: none; }
+  .at.at-on .at-step.at-cur { display: block; }
+  .at.at-on .at-show { display: inline-flex; }
+  .at.at-on .at-answer { display: none; }
+  .at.at-on .at-step.at-open .at-answer { display: block; }
+  .at.at-on .at-step.at-open .at-show { display: none; }
+  .at.at-on .at-end { display: none; }
+  .at.at-on.at-done .at-end { display: block; }
+  .at:not(.at-on) .at-nav { display: none; }
+
+  .at-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0 0 1rem; }
+  .at-bar[hidden] { display: none; }
+  .at-count { margin: 0; font-weight: 700; font-size: .95rem; }
+  .at-dots { list-style: none; display: flex; gap: .4rem; margin: 0; padding: 0; }
+  .at-dots li { width: .7rem; height: .7rem; border-radius: 50%; background: #DDD8CF; }
+  .at-dots li.on { background: #C8501A; }
+
+  .at-end { margin-top: 1.5rem; padding: 1.8rem 1.4rem; border-radius: 16px; background: #0B0B0C; color: #FAF7F1; }
+  .at-end h2 { color: #FAF7F1; margin: 0 0 .6rem; font-size: clamp(1.35rem, 3.4vw, 1.9rem); line-height: 1.25; }
+  .at-end p { color: rgba(250,247,241,.8); line-height: 1.65; max-width: 62ch; }
+  .at-end a:not(.btn) { color: #F0A97F; }
+  .at-end:focus { outline: none; }
+  .at-end .btn:not(.btn-primary) { background: transparent; color: #FAF7F1; border: 1.5px solid rgba(250,247,241,.6); }
+  .at-end .btn:not(.btn-primary):hover { border-color: #F0A97F; color: #F0A97F; }
+  .at-cta { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.2rem 0 .8rem; }
+  .at-small { font-size: .92rem; }
+  .at-note { color: #5A564D; font-size: .85rem; line-height: 1.6; max-width: 70ch; margin-top: 1.4rem; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .at.at-on .at-step.at-open .at-answer { animation: at-in .35s ease-out both; }
+    .at-ring { animation: at-pulse 2s ease-in-out 2; }
+    @keyframes at-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    @keyframes at-pulse { 50% { border-color: #fff; } }
+  }
+  @media (max-width: 600px) {
+    .at-step { padding: 1.1rem 1rem; }
+    .at-cta .btn { width: 100%; justify-content: center; }
+  }
+</style>
+
+<script>
+  (function () {
+    var root = document.getElementById('at');
+    if (!root) return;
+    var steps = Array.prototype.slice.call(root.querySelectorAll('.at-step'));
+    var total = steps.length;
+    var bar = document.getElementById('at-bar');
+    var count = document.getElementById('at-count');
+    var dots = root.querySelectorAll('.at-dots li');
+    var end = document.getElementById('at-end');
+    var cur = 0;
+    var started = false;
+    function track(name, p) { try { if (window.c365Track) window.c365Track(name, p || {}); } catch (e) { /* analytics never blocks the tour */ } }
+    function focusEl(el) { if (el && el.focus) el.focus({ preventScroll: true }); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'auto' }); }
+    function show(i) {
+      cur = i;
+      steps.forEach(function (s, n) { s.classList.toggle('at-cur', n === i); s.classList.remove('at-open'); });
+      for (var d = 0; d < dots.length; d++) dots[d].classList.toggle('on', d <= i);
+      count.textContent = 'Question ' + (i + 1) + ' of ' + total;
+      root.classList.remove('at-done');
+      if (i > 0) focusEl(steps[i].querySelector('.at-q'));
+    }
+    root.classList.add('at-on');
+    bar.hidden = false;
+    show(0);
+    steps.forEach(function (s, i) {
+      s.querySelector('[data-show]').addEventListener('click', function () {
+        if (!started) { started = true; track('checkpoint_tour_start', { tour: 'answer_the_auditor' }); }
+        s.classList.add('at-open');
+        track('checkpoint_tour_step', { tour: 'answer_the_auditor', step: i + 1 });
+        var next = s.querySelector('[data-next]');
+        if (next) next.focus({ preventScroll: true });
+        var ans = s.querySelector('[data-answer]');
+        if (ans && ans.scrollIntoView) ans.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+      });
+      s.querySelector('[data-next]').addEventListener('click', function () {
+        if (i < total - 1) { show(i + 1); return; }
+        root.classList.add('at-done');
+        steps.forEach(function (x) { x.classList.remove('at-cur'); });
+        bar.hidden = true;
+        track('checkpoint_tour_complete', { tour: 'answer_the_auditor' });
+        focusEl(end);
+      });
+    });
+  })();
+</script>
