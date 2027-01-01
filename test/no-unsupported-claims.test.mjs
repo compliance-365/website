@@ -41,3 +41,14 @@ test('phones get swipe rows and tighter sections (service pages were 25-30 scree
   assert.match(css, /scroll-snap-type: x mandatory/);
   assert.match(css, /main \.section\{ padding-block: 2\.75rem; \}/);
 });
+
+// The case study cards show the first two metrics as badges. "First-time pass"
+// as a badge repeats the firm-wide pass-rate claim, which Matt had removed (31 Dec 2026).
+test('case study metric badges do not carry a first-time pass claim', () => {
+  for (const n of readdirSync('content/case-studies')) {
+    if (!n.endsWith('.md')) continue;
+    const front = readFileSync(join('content/case-studies', n), 'utf8').split(/^---$/m)[1] || '';
+    const metrics = (front.match(/^metrics:\n((?:\s+- .*\n)+)/m) || [])[1] || '';
+    assert.doesNotMatch(metrics, /first[- ]time pass/i, n);
+  }
+});
