@@ -471,7 +471,7 @@ const tourPhases = [
         <a class="ckpt-ent-card" href={`${base}checkpoint-console/${f.slug}/`}><b>{f.name} software</b><span>{f.h1}.</span></a>
       ))}
     </div>
-    <p style="margin-top:1.5rem;">Comparing tools? {comparisons.map((c, i) => (<>{i > 0 && ' · '}<a href={`${base}checkpoint-console/compare/${c.slug}/`}>Checkpoint vs {c.slug === 'spreadsheets' ? 'spreadsheets' : c.name}</a></>))} · <a href={`${base}checkpoint-console/demo/`}>Try the free demo</a></p>
+    <p style="margin-top:1.5rem;">Comparing tools? {comparisons.map((c, i) => (<>{i > 0 && ' · '}<a href={`${base}checkpoint-console/compare/${c.slug}/`}>Checkpoint vs {c.slug === 'spreadsheets' ? 'spreadsheets' : c.name}</a></>))} · <a href={`${base}checkpoint-console/demo/`}>Try the free demo</a> · <a href={`${base}checkpoint-console/auditor-tour/`}>One-minute auditor tour</a> · <a href={`${base}sample-documents/`}>Sample documents</a></p>
   </div>
 </section>
 
