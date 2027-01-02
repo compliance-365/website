@@ -1,0 +1,57 @@
+---
+/* "Your plan": the on-screen result for a readiness checklist, shown after
+   "See my results" with no email asked. The PDF button inside it is what asks
+   for name and email. Logic: public/assets/checklist-plan.js. Wording and
+   costs: src/data/checklist-plan.js. Put it inside #stage-2, after the
+   questions. Anything framework-specific can go in the slot (below the cost). */
+import { planFor } from '../data/checklist-plan.js';
+
+const { slug } = Astro.props;
+const plan = planFor(slug);
+const base = import.meta.env.BASE_URL || '/';
+---
+
+<section id="plan" class="card spot" style="display:none;padding:2rem;margin-top:1.5rem;border-top:4px solid #BE4A1E;" aria-labelledby="plan-h" tabindex="-1">
+  <p class="eyebrow" style="margin:0 0 .25rem;">Your result</p>
+  <h2 id="plan-h" style="margin:0 0 .5rem;">Your {plan.name} plan</h2>
+  <p id="plan-summary" style="margin:0 0 .5rem;font-size:1.05rem;line-height:1.6;"></p>
+  <p class="muted small" style="margin:0 0 1.5rem;line-height:1.6;">{plan.disclaimer}</p>
+
+  <h3 style="margin:0 0 .5rem;font-size:1.05rem;">Where to start</h3>
+  <ol id="plan-gaps" style="margin:0 0 1.75rem;padding-left:1.2rem;line-height:1.6;"></ol>
+
+  <h3 style="margin:0 0 .5rem;font-size:1.05rem;">Your next steps</h3>
+  <ol id="plan-steps" style="margin:0 0 1.75rem;padding-left:1.2rem;line-height:1.6;"></ol>
+
+  {plan.costs && (
+    <>
+      <h3 style="margin:0 0 .25rem;font-size:1.05rem;">Likely cost</h3>
+      <p class="muted small" style="margin:0 0 .75rem;">How many people work within your scope?</p>
+      <div id="plan-size" role="group" aria-label="Organisation size" style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem;">
+        {Object.entries(plan.costs).map(([id, c]) => (
+          <button type="button" class="plan-size-btn" data-size={id} aria-pressed="false" style="padding:8px 16px;border:2px solid #C8C3B8;background:white;border-radius:8px;cursor:pointer;font-weight:700;font-size:.85rem;">{c.size}</button>
+        ))}
+      </div>
+      {plan.holder && (
+        <label for="plan-holder" style="display:flex;gap:10px;align-items:flex-start;margin:0 0 1rem;font-size:.9rem;cursor:pointer;">
+          <input type="checkbox" id="plan-holder" style="margin-top:3px;width:16px;height:16px;flex:none;accent-color:#BE4A1E;" />
+          <span>{plan.holder.label}</span>
+        </label>
+      )}
+      <div id="plan-cost" aria-live="polite" style="margin:0 0 .75rem;"></div>
+      <p class="muted small" style="margin:0 0 1.75rem;line-height:1.6;">{plan.foot}</p>
+    </>
+  )}
+
+  <slot />
+
+  <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:center;">
+    <button type="button" id="plan-pdf" class="btn btn-primary large" style="cursor:pointer;">Get this as a branded PDF</button>
+    <button type="button" id="plan-edit" class="btn btn-outline" style="cursor:pointer;">Change my answers</button>
+    <a id="plan-book" href="https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled" class="btn btn-outline large" target="_blank" rel="noopener">Book a free 30-min call</a>
+  </div>
+  <p class="muted small" style="margin:.75rem 0 0;line-height:1.5;">The PDF needs your name and email. It opens with a one-page summary for your leadership, and adds a gap tracker and a road map{plan.costs ? ' and your cost range' : ''}.</p>
+</section>
+
+<script type="application/json" id="plan-data" set:html={JSON.stringify(plan)} />
+<script is:inline src={`${base}assets/checklist-plan.js`} defer></script>
