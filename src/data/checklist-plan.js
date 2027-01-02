@@ -59,6 +59,12 @@ export const WORDING = {
     review: 'agree your IRAP scope and assessor before you commit to any dates.',
     leadership: ['Confirm the DISP level and the classification you are aiming for.', ...DEFAULT_ASKS('').slice(1), 'Agree your IRAP scope and assessor before you commit to any dates.'],
   },
+  'nist-csf': {
+    name: 'NIST CSF', cost: 'nistcsf', noun: 'profile',
+    disclaimer: 'This is a self-check built from your own answers. NIST CSF is a framework, not a certification, so there is no audit and no pass mark. It is not a formal assessment.',
+    review: 'ask an independent reviewer to check your Current Profile before you report it to the board or a customer.',
+    leadership: ['Name an executive owner for cyber risk and agree the Target Profile.', ...DEFAULT_ASKS('').slice(1), 'Ask an independent reviewer to check your Current Profile before you report it to the board or a customer.'],
+  },
   is18: {
     name: 'IS18', cost: null, noun: 'compliance',
     disclaimer: 'This is a self-check built from your own answers. It is not an audit and it does not show that you comply with IS18.',

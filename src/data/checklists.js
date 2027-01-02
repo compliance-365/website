@@ -105,4 +105,18 @@ export const CHECKLISTS = [
     bestFor: 'Queensland Government agencies and their ICT suppliers',
     domains: ['ISMS', 'Essential Eight', 'QGISCF', 'Incidents', 'Annual return'],
   },
+  {
+    slug: 'nist-csf',
+    chip: 'Board or customer asks about cyber risk',
+    chooseIf: 'Your board, insurer or customers want a clear picture of your cyber risk, and you want a plan you can track.',
+    title: 'NIST CSF 2.0',
+    subtitle: 'Cyber risk framework',
+    desc: 'See where you stand across the six NIST CSF 2.0 functions: Govern, Identify, Protect, Detect, Respond and Recover. A framework, not a certification, so there is no pass mark.',
+    questions: 19,
+    time: '12 min',
+    badge: 'NIST CSF 2.0',
+    color: '#3A3632',
+    bestFor: 'Boards, insurers and organisations that want a risk-based plan',
+    domains: ['Govern', 'Identify', 'Protect', 'Detect', 'Respond', 'Recover'],
+  },
 ];

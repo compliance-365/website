@@ -32,7 +32,7 @@ test('every enquiry carries how the visitor found the site', () => {
   assert.match(base, /30 \* 864e5/);
   assert.match(read('src/components/CookieBanner.astro'), /c365RememberFirstTouch\(\)/);
   for (const p of ['src/pages/contact.astro', 'src/pages/book.astro', 'src/pages/posture-scan/index.astro', 'src/pages/lp/[slug].astro',
-    ...['iso27001', 'iso27701', 'iso42001', 'soc2', 'essential-eight', 'disp-ism-irap'].map((f) => `src/pages/checklist/${f}.astro`)]) {
+    ...['iso27001', 'iso27701', 'iso42001', 'soc2', 'essential-eight', 'disp-ism-irap', 'nist-csf'].map((f) => `src/pages/checklist/${f}.astro`)]) {
     assert.match(read(p), /window\.c365LeadSource\(\)/, p);
   }
   assert.ok(!/buildAIContext[\s\S]{0,1500}c365LeadSource/.test(read('src/pages/checklist/iso27001.astro')), 'not in the AI chat context');

@@ -6,7 +6,7 @@ const pages = readdirSync('src/pages/checklist').filter((f) => f.endsWith('.astr
 const report = readFileSync('public/assets/checklist-report.js', 'utf8');
 
 test('no checklist page loads the PDF library from a third party', () => {
-  assert.equal(pages.length, 7);
+  assert.equal(pages.length, 8);
   for (const f of pages) assert.doesNotMatch(readFileSync(`src/pages/checklist/${f}`, 'utf8'), /cdn\.jsdelivr\.net|jspdf@/, f);
   assert.doesNotMatch(report, /jsdelivr/);
   assert.match(report, /\/assets\/vendor\/jspdf\.umd\.min\.js/);
