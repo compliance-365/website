@@ -12,6 +12,27 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.313.6',
+    date: '2026-12-31',
+    entries: [
+      'Readiness now says the same thing on every screen. On Audit ready the big number is how many checks pass (for example 7 of 15), with the things an assessor would stop on named under it. The share of controls marked Implemented is still shown, labelled for what it counts. The Dashboard shows the same checks line beside its controls figure, so 100% of controls Implemented can no longer sit next to a "ready" look while checks are failing. A control marked Implemented that fails its own scan check is listed as something to check, apart from the things an assessor would stop on, so the headline is accurate rather than harsher.'
+    ]
+  },
+  {
+    version: '1.313.5',
+    date: '2026-12-31',
+    entries: [
+      'Prompts now clear when the step is done, or say what is left. On the Statement of Applicability, "Schedule the recurring activities" moves on to "Complete the scheduled activities" as soon as you schedule them. A document that cannot be approved yet because it still has questions to answer now points to the scope questions instead of offering an Approve that approves nothing.',
+      'Risks you have accepted no longer appear on the Dashboard as "above your risk appetite: treat or accept them".',
+      'The Dashboard road to certification and Audit ready now give the same answer about the internal audit. Only an audit of Clauses 4 to 10 counts, and the management review has to come after it. An audit of Annex A alone is not shown as the internal audit.',
+      'A control you marked Implemented today, or a risk you added today, is no longer "overdue for review". The clock starts from the date it was marked Implemented or added, using the review interval you set. Items with no date on record are still listed, now as "Not yet reviewed". Nothing is written to your records.',
+      'Suppliers recorded as low risk (holds no data, no access) are no longer counted as "Data access not classified".',
+      '"Send owner reminders now" says so when no owner can be matched to a person, and no longer records a "Last sent" date when nothing went out.',
+      'AI systems: "Record an assessment kept elsewhere" asks where the assessment is kept and logs it, instead of moving the status on with one click.',
+      'The notices after the scope questions say the suggested risks are on the Posture scan page, under Risks to approve, which is where they are.'
+    ]
+  },
+  {
     version: '1.313.4',
     date: '2026-12-31',
     entries: [

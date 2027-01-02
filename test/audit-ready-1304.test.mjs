@@ -16,6 +16,26 @@ const TODAY = '2026-12-23';
 const row = (id, o = {}) => ({ fw: 'soc2', id, t: id, app: true, st: 'Not started', evidenceUrl: '', own: 'Sam', ...o });
 const full = (n) => Array.from({ length: n }, (_, i) => row('C' + i, { st: 'Implemented', evidenceUrl: 'https://x/' + i }));
 
+describe('auditReadiness: Implemented controls that fail their own posture check (1.313.6)', () => {
+  const base = { fw: 'nistcsf', today: TODAY, rows: full(4), plan: [], risks: [{ status: 'Open', treat: 'Treat', owner: 'Sam' }], actions: [] };
+  test('100% Implemented with a failing posture check is never clear, is named, and is not counted as a stopper', () => {
+    const r = Lib.auditReadiness({ ...base, postureFailing: ['C1', 'C2'] });
+    assert.notEqual(r.state, 'clear');
+    assert.equal(r.pct, 100);
+    const it = r.sections.flatMap((s) => s.items).find((i) => i.key === 'posture');
+    // A failing scan check is something to check, not an assessor's stopper (the audit radar rates it Minor).
+    assert.equal(it.state, 'advice');
+    assert.match(it.detail, /2 marked Implemented but failing: C1, C2/);
+    assert.equal(r.blockers.some((b) => b.key === 'posture'), false);
+    assert.equal(r.postureFailing, 2);
+  });
+  test('no failing check: no extra item', () => {
+    const r = Lib.auditReadiness({ ...base, postureFailing: [] });
+    assert.equal(r.sections.flatMap((s) => s.items).some((i) => i.key === 'posture'), false);
+    assert.equal(r.state, 'clear');
+  });
+});
+
 describe('auditReadiness: honest about readiness', () => {
   test('all controls Implemented with evidence and nothing open: the only time it says clear', () => {
     const r = Lib.auditReadiness({ fw: 'nistcsf', today: TODAY, rows: full(4), plan: [], risks: [{ status: 'Open', treat: 'Treat', owner: 'Sam' }], actions: [] });
@@ -200,7 +220,7 @@ describe('in the browser', { skip: skipReason || false }, () => {
         const body = document.getElementById('auditReadyBody').textContent;
         const head = (document.querySelector('#auditReadyBody .ar-head') || {}).textContent || '';
         const rows = S.controls.filter((c) => c.fw === fw);
-        res.push({ fw, ok: /This ends in:/.test(body), pctShown: (/(\d+)%\s*controls Implemented/.exec(head) || [])[1], applicable: rows.length });
+        res.push({ fw, ok: /This ends in:/.test(body), pctShown: (/(\d+)%\s*of applicable controls marked Implemented/.exec(head) || [])[1], applicable: rows.length });
       }
       return { tabs, res };
     });
@@ -221,9 +241,31 @@ describe('in the browser', { skip: skipReason || false }, () => {
       return { tile, head };
     });
     await page.close();
-    const a = /(\d+)%/.exec(r.tile), b = /(\d+)%\s*controls Implemented/.exec(r.head);
+    const a = /(\d+)%/.exec(r.tile), b = /(\d+)%\s*of applicable controls marked Implemented/.exec(r.head);
     assert.ok(a && b, JSON.stringify(r).slice(0, 300));
     assert.equal(a[1], b[1]);
+  });
+});
+
+describe('headline (1.313.5)', { skip: skipReason || false }, () => {
+  test('the big number is checks passed, blockers are named, and the controls figure says what it counts; the Dashboard says the same', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await page.goto(baseUrl + '/checkpoint/index.html?demo=1', { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => window.__S && window.__S().settings && window.__S().controls);
+    const r = await page.evaluate(async () => {
+      App.go('dash'); await new Promise((x) => setTimeout(x, 500));
+      const dash = (document.querySelector('#dashHeadline .dh-ready') || {}).textContent || '';
+      App.go('auditready'); await new Promise((x) => setTimeout(x, 400));
+      const head = (document.querySelector('#auditReadyBody .ar-head') || {}).textContent || '';
+      return { dash, head };
+    });
+    await page.close();
+    const h = /(\d+) of (\d+) checks pass/.exec(r.head), d = /(\d+) of (\d+) checks pass/.exec(r.dash);
+    assert.ok(h, 'the Audit ready headline is checks passed: ' + r.head.slice(0, 300));
+    assert.ok(d, 'the Dashboard shows the same line: ' + r.dash);
+    assert.equal(d[1], h[1]); assert.equal(d[2], h[2]);
+    assert.match(r.head, /(an assessor would stop on|Nothing here blocks booking)/);
+    assert.match(r.head, /\d+% of applicable controls marked Implemented/);
   });
 });
 
