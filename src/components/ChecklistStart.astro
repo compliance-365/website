@@ -5,6 +5,7 @@
    nothing, and the strip of three info cards under the hero.
    Question count and time come from src/data/checklists.js. */
 import { CHECKLISTS } from '../data/checklists.js';
+import SampleReport from './SampleReport.astro';
 
 const { checklist } = Astro.props;
 const c = CHECKLISTS.find((x) => x.slug === checklist);
@@ -31,6 +32,7 @@ const minutes = c.time.replace(' min', ' minutes');
 <div class="cls-ctas">
   <a href="#stage-2" class="btn-hdk-primary cls-start">Start the assessment →</a>
 </div>
+<SampleReport slug={checklist} variant="strip" />
 
 <script>
   const box = document.querySelector<HTMLElement>('.cls-q1');

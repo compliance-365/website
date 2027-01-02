@@ -5,6 +5,7 @@ import Footer from '../../components/Footer.astro';
 import CinematicBackground from '../../components/CinematicBackground.astro';
 import { CHECKLISTS } from '../../data/checklists.js';
 
+import SampleReport from '../../components/SampleReport.astro';
 const base = import.meta.env.BASE_URL || '/';
 const ctaUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled';
 const count = CHECKLISTS.length;
@@ -146,34 +147,13 @@ const faqs = [
   <!-- WHAT YOUR REPORT LOOKS LIKE -->
   <section class="section ck-report" style="background:#FAF7F1;">
     <div class="container ck-report-grid">
-      <div class="ck-sample band-light" aria-hidden="true">
-        <div class="ck-sample-head">
-          <span class="ck-sample-logo">365</span>
-          <span>
-            <span class="ck-sample-kicker">Sample report</span>
-            <span class="ck-sample-name">ISO 27001 Readiness Assessment</span>
-          </span>
-        </div>
-        <div class="ck-sample-score">
-          <span class="ck-sample-kicker">Overall readiness score</span>
-          <span class="ck-sample-pct">68%</span>
-          <span class="ck-sample-band">Foundation — needs structured uplift</span>
-        </div>
-        <div class="ck-sample-bars">
-          <div><span>ISMS Scope &amp; Context</span><b style="color:#046A4E;">85%</b></div>
-          <i><em style="width:85%;background:#046A4E;"></em></i>
-          <div><span>Risk Management</span><b style="color:#A63A12;">62%</b></div>
-          <i><em style="width:62%;background:#A63A12;"></em></i>
-          <div><span>Annex A Controls</span><b style="color:#9B1C2E;">45%</b></div>
-          <i><em style="width:45%;background:#9B1C2E;"></em></i>
-        </div>
-        <p class="ck-sample-more">Plus every area, your top gaps and prioritised next steps</p>
-      </div>
+      <SampleReport slug="iso27001" variant="pair" />
 
       <div>
         <h2>What your report looks like</h2>
         <p class="muted">A branded PDF you can share with your team, board or auditor.</p>
         <ul class="ck-ticks">
+          <li><strong>A one-page summary for your leadership</strong>: where you stand, the biggest gaps and how to start each one.</li>
           <li><strong>Overall score and readiness band</strong>, with how many controls are in place, partly in place and missing.</li>
           <li><strong>A score for every area</strong> of the framework, with your strongest and weakest called out.</li>
           <li><strong>Every gap, in priority order</strong>, with why it matters and what an auditor will expect to see.</li>
@@ -269,22 +249,8 @@ const faqs = [
     .ck-card-btn:hover { background: #A63A12; }
 
     /* Report */
-    .ck-report-grid { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: clamp(28px, 5vw, 72px); align-items: center; }
+    .ck-report-grid { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); gap: clamp(28px, 5vw, 72px); align-items: center; }
     .ck-report h2 { margin-top: 0; }
-    .ck-sample { background: #fff; border: 1px solid #DDD8CF; border-radius: 12px; box-shadow: 0 8px 32px rgba(15,23,42,.1); padding: 1.5rem; }
-    .ck-sample-head { display: flex; align-items: center; gap: .75rem; padding-bottom: .75rem; border-bottom: 1px solid #F5F0E8; }
-    .ck-sample-head > span:last-child { display: flex; flex-direction: column; }
-    .ck-sample-logo { width: 36px; height: 36px; background: #BE4A1E; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; color: var(--on-accent); font-weight: 800; font-size: .85rem; }
-    .ck-sample-kicker { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #6B6860; }
-    .ck-sample-name { font-weight: 700; color: #0B0B0C; font-size: .95rem; }
-    .ck-sample-score { display: flex; flex-direction: column; align-items: center; padding: 1.25rem 0; border-bottom: 1px solid #F5F0E8; }
-    .ck-sample-pct { font-size: 3rem; font-weight: 800; color: #A63A12; line-height: 1.1; }
-    .ck-sample-band { font-size: .85rem; color: #6B6860; }
-    .ck-sample-bars { display: flex; flex-direction: column; gap: .35rem; padding-top: 1rem; font-size: .8rem; }
-    .ck-sample-bars div { display: flex; justify-content: space-between; color: #57534B; margin-top: .3rem; }
-    .ck-sample-bars i { display: block; height: 6px; background: #F5F0E8; border-radius: 3px; overflow: hidden; }
-    .ck-sample-bars em { display: block; height: 100%; }
-    .ck-sample-more { margin: 1rem 0 0; font-size: .72rem; color: #6B6860; text-align: center; }
     .ck-ticks { list-style: none; padding: 0; margin: 1.25rem 0; display: grid; gap: .8rem; }
     .ck-ticks li { position: relative; padding-left: 1.75rem; margin: 0; line-height: 1.55; color: var(--text-subtle); }
     .ck-ticks li::before { content: '\2713'; position: absolute; left: 0; top: .1rem; color: #046A4E; font-weight: 900; }
@@ -307,8 +273,7 @@ const faqs = [
       .ck-hero-grid { grid-template-columns: minmax(0, 1fr); }
       .ck-cards { grid-template-columns: minmax(0, 1fr); }
       .ck-report-grid { grid-template-columns: minmax(0, 1fr); }
-      .ck-sample { max-width: 420px; width: 100%; margin: 0 auto; }
-    }
+      }
     @media (max-width: 640px) {
       .ck-steps { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
       .ck-row { grid-template-columns: minmax(0, 1fr) auto; padding: .8rem 1rem; }
