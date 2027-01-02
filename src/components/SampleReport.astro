@@ -5,6 +5,7 @@
    public/assets/sample-report/<slug>-01.jpg and -02.jpg. Re-make them if the
    report layout changes. Tap or click a picture to enlarge it (plain link to
    the full image if script is off).
+   variant "band": dark final call-to-action on service pages.
    variant "strip": small, for the top of a checklist page (dark hero).
    variant "card":  larger, for beside the PDF button in the plan.
    variant "pair":  larger, on a light background (service pages, /checklist/). */
@@ -62,6 +63,14 @@ const pages = [
     .sr-strip .sr-pic + .sr-pic { display: block; right: 0; top: 0; transform: rotate(2deg); z-index: 2; box-shadow: 0 6px 22px rgba(0,0,0,.45); }
     .sr-strip .sr-note { margin-top: 1rem; text-align: center; }
   }
+
+  /* band: in the dark final call-to-action of a service page, beside the checklist link. */
+  .sr-band { display: flex; gap: 20px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 1.75rem 0 0; }
+  .sr-band .sr-pic { width: 130px; }
+  .sr-band .sr-cap { display: none; }
+  .sr-band .sr-note { flex: 1 1 220px; max-width: 380px; color: #E8E4DC; text-align: left; }
+  @media (max-width: 560px) { .sr-band { justify-content: flex-start; } }
+  .sr-band .sr-note strong { color: #fff; }
 
   .sr-card, .sr-pair { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
   .sr-card { margin: 0 0 1.75rem; padding: 1.25rem; background: #FAF7F1; border: 1px solid #DDD8CF; border-radius: 10px; }
