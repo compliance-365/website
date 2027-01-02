@@ -10,6 +10,7 @@ import CinematicBackground from '../../components/CinematicBackground.astro';
 import CheckpointShot from '../../components/CheckpointShot.astro';
 import DigestSignup from '../../components/DigestSignup.astro';
 
+import SampleReport from '../../components/SampleReport.astro';
 const base = import.meta.env.BASE_URL || '/';
 const ctaUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled';
 const ctaLabel = 'Book a call';
@@ -122,6 +123,7 @@ const faqLd = {
           <a href={`${base}checklist/disp-ism-irap/`} class="btn-hdk-primary">Free DISP / ISM / IRAP readiness check</a>
           <a href={ctaUrl} class="btn-hdk-ghost">{ctaLabel}</a>
         </div>
+        <SampleReport slug="disp-ism-irap" variant="strip" />
         <p class="small" style="margin-top:0.75rem;opacity:.8;">25 questions, your score as you go, and a PDF of your priority gaps. No sign-up to start.</p>
       </div>
 

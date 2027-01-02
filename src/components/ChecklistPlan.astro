@@ -5,6 +5,7 @@
    costs: src/data/checklist-plan.js. Put it inside #stage-2, after the
    questions. Anything framework-specific can go in the slot (below the cost). */
 import { planFor } from '../data/checklist-plan.js';
+import SampleReport from './SampleReport.astro';
 
 const { slug } = Astro.props;
 const plan = planFor(slug);
@@ -44,6 +45,8 @@ const base = import.meta.env.BASE_URL || '/';
   )}
 
   <slot />
+
+  <SampleReport slug={slug} variant="card" />
 
   <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:center;">
     <button type="button" id="plan-pdf" class="btn btn-primary large" style="cursor:pointer;">Get this as a branded PDF</button>
