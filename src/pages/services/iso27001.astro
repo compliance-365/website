@@ -7,6 +7,7 @@ import PageIndex from '../../components/PageIndex.astro';
 import RelatedResources from '../../components/RelatedResources.astro';
 import CostEstimator from '../../components/CostEstimator.astro';
 import CheckpointShot from '../../components/CheckpointShot.astro';
+import SampleDocs from '../../components/SampleDocs.astro';
 import HeroShot from '../../components/HeroShot.astro';
 import CheckpointClip from '../../components/CheckpointClip.astro';
 import HomeFilm from '../../components/HomeFilm.astro';
@@ -323,7 +324,12 @@ const faqLd = {
         <p class="muted small" style="margin-top:0.75rem;">
           19 Annex A controls — access control, monitoring, malware protection, device and vulnerability management — get their status proposed automatically. The physical security and organisational/HR process controls need a human either way.
         </p>
-        <p class="small" style="margin-top:0.5rem;"><a href={`${base}sample-documents/`}>See real pages from the documents you get &rarr;</a></p>
+      </div>
+
+      <div style="margin-top:2rem;">
+        <h3 style="margin:0;">The documents you get</h3>
+        <p class="muted small" style="margin:.25rem 0 0;">Real pages from Checkpoint's demo company (made up, no client data). <a href={`${base}sample-documents/`}>See them larger &rarr;</a></p>
+        <SampleDocs ids={['statement-of-applicability', 'risk-treatment-plan', 'management-review-minutes']} compact />
       </div>
     </div>
   </section>

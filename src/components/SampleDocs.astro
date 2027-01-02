@@ -1,0 +1,38 @@
+---
+/*
+  SampleDocs: real pages from documents Checkpoint made from its demo company
+  (made up, no client data). Used on /sample-documents/ and the ISO 27001 page.
+  Pictures: public/assets/sample-documents/.
+*/
+interface Props { ids?: string[]; compact?: boolean }
+const { ids = ['statement-of-applicability', 'risk-treatment-plan', 'management-review-minutes', 'board-summary'], compact = false } = Astro.props;
+const base = import.meta.env.BASE_URL || '/';
+const DOCS: Record<string, { title: string; what: string; alt: string }> = {
+  'statement-of-applicability': { title: 'Statement of Applicability', what: 'Every control, whether it applies, why, and where it stands. The first thing an auditor asks for.', alt: 'Page from a Checkpoint Statement of Applicability listing ISO 27001 controls with applicability, justification and status.' },
+  'risk-treatment-plan': { title: 'Risk treatment plan', what: 'Each risk, who owns the fix, when it is due and what is left once it is done.', alt: 'Page from a Checkpoint risk treatment plan listing risks, treatments, actions with owners and due dates, and residual ratings.' },
+  'management-review-minutes': { title: 'Management review minutes', what: 'The record that leadership reviewed the system and made decisions. Clause 9.3 asks for it.', alt: 'Page from Checkpoint management review minutes showing the summary, inputs considered and decisions.' },
+  'board-summary': { title: 'Board summary', what: 'One page your board can read: where you are, what is on track and what is not.', alt: 'Page from a Checkpoint board summary showing readiness figures and control status by theme, for a made-up company.' }
+};
+const docs = ids.map((id) => ({ id, ...DOCS[id] }));
+---
+<div class={`sd-grid${compact ? ' sd-compact' : ''}`}>
+  {docs.map((d) => (
+    <figure class="sd-doc">
+      <a href={`${base}sample-documents/`} class="sd-img" aria-label={`${d.title}: see the sample documents`}>
+        <img src={`${base}assets/sample-documents/${d.id}.webp`} width="1200" alt={d.alt} loading="lazy" decoding="async" />
+      </a>
+      <figcaption><strong>{d.title}</strong><span>{d.what}</span></figcaption>
+    </figure>
+  ))}
+</div>
+<style>
+  .sd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.75rem; margin-top: 1.5rem; }
+  .sd-compact { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
+  .sd-doc { margin: 0; }
+  .sd-img { display: block; height: 340px; overflow: hidden; border-radius: 10px; border: 1px solid rgba(0,0,0,.14); box-shadow: 0 10px 30px rgba(20,16,12,.14); background: #fff; }
+  .sd-compact .sd-img { height: 260px; }
+  .sd-img img { display: block; width: 100%; height: auto; }
+  .sd-doc figcaption { display: flex; flex-direction: column; gap: 2px; margin-top: .75rem; font-size: .92rem; }
+  .sd-doc figcaption span { color: #4A4740; }
+  @media (max-width: 760px) { .sd-grid, .sd-compact { grid-template-columns: 1fr; } .sd-img, .sd-compact .sd-img { height: 300px; } }
+</style>
