@@ -139,7 +139,7 @@ describe('the website sends leads', () => {
   });
   test('every enquiry form calls it, and sign-ups send the first visit', () => {
     for (const p of ['src/pages/contact.astro', 'src/pages/book.astro', 'src/pages/posture-scan/index.astro',
-      ...['iso27001', 'iso27701', 'iso42001', 'soc2', 'essential-eight', 'disp-ism-irap'].map((f) => `src/pages/checklist/${f}.astro`)]) {
+      ...['iso27001', 'iso27701', 'iso42001', 'soc2', 'essential-eight', 'disp-ism-irap', 'nist-csf'].map((f) => `src/pages/checklist/${f}.astro`)]) {
       assert.match(read(p), /window\.c365SendLead\(\{/, p);
     }
     assert.match(read('src/components/DigestSignup.astro'), /touch: typeof window\.c365LeadTouch/);
