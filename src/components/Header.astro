@@ -151,44 +151,32 @@ const latestPosts = (await getPosts())
         </button>
         <div id="freeResourcesMenu" class="nav-dd-menu nav-dd-menu--wide" role="menu" aria-label="Resources">
           <div class="nav-dd-col" role="none">
-          <a role="menuitem" href={base + 'free-roadmap/'} style="background:rgba(190, 74, 30,0.08);border:1px solid rgba(190, 74, 30,0.2);border-radius:8px;margin-bottom:4px;">
-            <span class="dd-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-gift"/></svg></span> Free starter pack
+          <p class="nav-dd-title" aria-hidden="true">Free tools</p>
+          <a role="menuitem" class="dd-tool" href={base + 'checklist/'}>
+            <span class="dd-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-note"/></svg></span>
+            <span class="dd-tool-text">Readiness checklists<small>Your score, gaps and likely cost in about 12 minutes</small></span>
           </a>
-          <a role="menuitem" href={base + 'posture-scan/'} style="background:rgba(190, 74, 30,0.08);border:1px solid rgba(190, 74, 30,0.2);border-radius:8px;margin-bottom:4px;">
-            <span class="dd-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-bolt"/></svg></span> Free posture scan
+          <a role="menuitem" class="dd-tool" href={base + 'cost-estimator/'}>
+            <span class="dd-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-note"/></svg></span>
+            <span class="dd-tool-text">Cost estimator<small>What certification costs, before you talk to anyone</small></span>
           </a>
-          <a role="menuitem" href={base + 'case-studies/'}>
-            <span class="dd-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-shield"/></svg></span> Case studies
+          <a role="menuitem" class="dd-tool" href={base + 'security-questionnaire-help/'}>
+            <span class="dd-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-shield"/></svg></span>
+            <span class="dd-tool-text">Security questionnaire help<small>A customer sent you one? Start here</small></span>
           </a>
-          <a role="menuitem" href={base + 'check-your-domain/'}>
-            <span class="dd-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-shield"/></svg></span> Free domain check
+          <a role="menuitem" class="dd-tool" href={base + 'check-your-domain/'}>
+            <span class="dd-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-bolt"/></svg></span>
+            <span class="dd-tool-text">Domain check<small>Can someone send email pretending to be you?</small></span>
           </a>
-          <a role="menuitem" href={base + 'cost-estimator/'}>
-            <span class="dd-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-note"/></svg></span> Cost estimator
-          </a>
-          <a role="menuitem" href={base + 'framework-overlap-calculator/'}>
-            <span class="dd-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-note"/></svg></span> Framework overlap calculator
-          </a>
-          <a role="menuitem" href={base + 'ransomware-payment-reporting-checker/'}>
-            <span class="dd-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-bolt"/></svg></span> Ransomware reporting checker
-          </a>
+          <hr class="dd-divider" />
           <a role="menuitem" href={base + 'resources/#tools'}>
             <span class="dd-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-wrench"/></svg></span> All free tools
           </a>
-          <a role="menuitem" href={base + 'compliance-calendar/'}>
-            <span class="dd-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-clock"/></svg></span> Compliance calendar
-          </a>
-          <a role="menuitem" href={base + 'cyber-insurance-readiness-check/'}>
-            <span class="dd-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-shield"/></svg></span> Cyber insurance readiness check
-          </a>
-          <a role="menuitem" href={base + 'checklist/'}>
-            <span class="dd-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-note"/></svg></span> Free checklists
-          </a>
-          <a role="menuitem" href={base + 'training/'}>
-            <span class="dd-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-books"/></svg></span> Training: ISMS, AIMS &amp; PIMS
-          </a>
           <a role="menuitem" href={base + 'resources/'}>
             <span class="dd-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-books"/></svg></span> Guides &amp; resources
+          </a>
+          <a role="menuitem" href={base + 'case-studies/'}>
+            <span class="dd-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#ic-shield"/></svg></span> Case studies
           </a>
           </div>
 
@@ -520,6 +508,12 @@ const latestPosts = (await getPosts())
     color: var(--accent-ink);
     padding-top: 9px;
   }
+
+  .nav-dd-menu a.dd-tool { align-items: flex-start; }
+  .nav-dd-menu a.dd-tool .dd-icon { margin-top: 2px; }
+  .dd-tool-text { display: flex; flex-direction: column; gap: 1px; }
+  .dd-tool-text small { font-weight: 500; font-size: 0.76rem; color: #9C988E; line-height: 1.35; }
+  .nav-dd-menu a.dd-tool:hover small { color: #D8B9A6; }
 
   .dd-divider {
     margin: 5px 6px;
