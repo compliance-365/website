@@ -85,7 +85,6 @@ const steps = [
 const freeTools = [
   { title: 'Free Microsoft 365 security check', text: 'See where your security settings stand in about a minute. Read-only, and the results stay in your browser unless you ask us to send them.', cta: 'Run the check', href: `${base}posture-scan/` },
   { title: 'Free readiness checklists', text: 'Work through ISO 27001 and Essential Eight at your own pace and see how close you are.', cta: 'Open the checklists', href: `${base}checklist/` },
-  { title: 'Try Checkpoint', text: 'Explore the real compliance software with sample data. No sign-up needed.', cta: 'Open the demo', href: `${base}checkpoint/?demo=1` },
 ];
 
 const faqs = [
@@ -481,15 +480,14 @@ const faqLd = {
         </ul>
         <p class="ckpt-price">Prefer to run it yourself? From {fromPrice} a year per framework.</p>
         <div class="home-ctas">
-          <a href={`${base}checkpoint/?demo=1`} class="btn-hdk-primary">Try the live demo, no sign-up</a>
-          <a href={`${base}checkpoint-console/`} class="btn-hdk-ghost">Explore Checkpoint</a>
+          <a href={`${base}checkpoint-console/`} class="btn-hdk-primary">Explore Checkpoint</a>
         </div>
       </div>
       <div class="ckpt-shot">
         <CheckpointClip id="overview-tour" dark demoView="dash" label="A 20-second tour of Checkpoint: the dashboard, a Microsoft 365 posture scan, the risk register, the Statement of Applicability, generated documents and the board summary" caption="Twenty seconds, six screens: from your dashboard to the board summary." transcript="The clip opens on the dashboard and the road to certification. It then runs a Microsoft 365 security scan, moves to the risk register, the Statement of Applicability, the generated policy documents and finally the board summary. All sample data." />
       </div>
     </div>
-    <HomeShowcase />
+    <HomeShowcase cta={false} />
   </div>
 </section>
 
