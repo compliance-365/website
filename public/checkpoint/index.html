@@ -1355,7 +1355,9 @@
             <select class="mini" id="campaignAudience" aria-label="Audience" data-change-action="App.previewCampaignAudience" style="min-width:240px">
               <option value="all">Everyone in the tenant</option>
               <option value="group">A specific Entra group…</option>
+              <option value="one">One named person…</option>
             </select>
+            <input class="mini" id="campaignPerson" list="peopleList" placeholder="Name or sign-in address" aria-label="Person" data-change-action="App.previewCampaignAudience" style="min-width:240px;display:none">
             <select class="mini" id="campaignGroup" aria-label="Entra group" data-change-action="App.previewCampaignAudience" style="min-width:260px;display:none"></select>
             <button class="btn ghost sm" data-action="App.previewCampaignAudience">Preview recipients</button>
           </div>
@@ -1427,7 +1429,9 @@
               <select class="mini" id="trainingAudience" aria-label="Audience" data-change-action="App.previewTrainingAudience" style="min-width:240px">
                 <option value="all">Everyone in the tenant</option>
                 <option value="group">A specific Entra group…</option>
+                <option value="one">One named person…</option>
               </select>
+              <input class="mini" id="trainingPerson" list="peopleList" placeholder="Name or sign-in address" aria-label="Person" data-change-action="App.previewTrainingAudience" style="min-width:240px;display:none">
               <select class="mini" id="trainingGroup" aria-label="Entra group" data-change-action="App.previewTrainingAudience" style="min-width:260px;display:none"></select>
               <button class="btn ghost sm" data-action="App.previewTrainingAudience">Preview recipients</button>
             </div>

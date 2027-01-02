@@ -1117,7 +1117,7 @@ function showModal(opts) {
     /* bulk equivalents of the per-row actions above — same writes, same
        gating, so a Viewer can't reach them either */
     'editTrainingProfile', 'recordToolboxTalk', 'assignRefresher',
-    'recordIsmDetermination', 'setAiAdditionalControls', 'setupSecurityReview', 'sendNextSecReviewInvite', 'markSecReviewBooked', 'srSuggestOutcome', 'srPasteRecap', 'prepareSecurityReview', 'sendSecurityReview', 'recordSecurityReview', 'srRiskDecision', 'treatSupplierGaps', 'linkIncidentRisk', 'saveSecurityReviewMinutes', 'sendSecurityReviewMinutes', 'srMoveItem', 'srSkipItem', 'srRestoreItems', 'srAddItem', 'srAddDecision', 'srEscalate', 'fileSecYear', 'setMyNotifyPref', 'securityReviewWalkthrough', 'planRiskAudits', 'acceptVendorRenewal', 'sendChairSummary', 'sendPolicyForAck', 'fileWhoDoes', 'assessThreat', 'fileThreatIntel', 'assessThreatBatch', 'agreeRiskAppetite', 'setStage1Target', 'replanFromToday', 'topMgmtInterview', 'markClauseImplemented', 'backupNow', 'setBackupEnabled', 'setAckChase', 'setPremises', 'applyExclusionSuggestion', 'dismissExclusionSuggestion', 'retireAsset', 'keepAsset', 'restoreAsset', 'handOver', 'registerReviewKeep', 'registerReviewChange', 'registerReviewRetire', 'checkEvidence', 'runMockAudit', 'requestApproval', 'approveRequested', 'addAuditRequest', 'answerAuditRequest', 'closeAuditRequest', 'draftNdbNotice', 'requestReview', 'reviewRequested', 'recordDocReview', 'setDocReviewLevel', 'toggleRiskAcceptSecond', 'requestRiskAcceptance', 'acceptRequestedRisk', 'setActionField', 'applyTicketSync', 'linkTicket', 'matchOwners', 'reviewNoChange', 'discoverVendors', 'addDiscoveredVendor', 'dismissVendorCandidate', 'vendorTierChanged', 'approveAllProposed', 'approveCriticalProposed', 'dismissGroup', 'groupExistingRisks', 'dismissAllProposed', 'confirmAllSuggestions', 'dismissAllSuggestions',
+    'recordIsmDetermination', 'setAiAdditionalControls', 'setupSecurityReview', 'sendNextSecReviewInvite', 'markSecReviewBooked', 'srSuggestOutcome', 'srPasteRecap', 'prepareSecurityReview', 'sendSecurityReview', 'recordSecurityReview', 'srRiskDecision', 'treatSupplierGaps', 'linkIncidentRisk', 'saveSecurityReviewMinutes', 'sendSecurityReviewMinutes', 'srMoveItem', 'srSkipItem', 'srRestoreItems', 'srAddItem', 'srAddDecision', 'srEscalate', 'fileSecYear', 'setMyNotifyPref', 'securityReviewWalkthrough', 'planRiskAudits', 'acceptVendorRenewal', 'sendChairSummary', 'sendPolicyForAck', 'exemptRecord', 'fileWhoDoes', 'assessThreat', 'fileThreatIntel', 'assessThreatBatch', 'agreeRiskAppetite', 'setStage1Target', 'replanFromToday', 'topMgmtInterview', 'markClauseImplemented', 'backupNow', 'setBackupEnabled', 'setAckChase', 'setPremises', 'applyExclusionSuggestion', 'dismissExclusionSuggestion', 'retireAsset', 'keepAsset', 'restoreAsset', 'handOver', 'registerReviewKeep', 'registerReviewChange', 'registerReviewRetire', 'checkEvidence', 'runMockAudit', 'requestApproval', 'approveRequested', 'addAuditRequest', 'answerAuditRequest', 'closeAuditRequest', 'draftNdbNotice', 'requestReview', 'reviewRequested', 'recordDocReview', 'setDocReviewLevel', 'toggleRiskAcceptSecond', 'requestRiskAcceptance', 'acceptRequestedRisk', 'setActionField', 'applyTicketSync', 'linkTicket', 'matchOwners', 'reviewNoChange', 'discoverVendors', 'addDiscoveredVendor', 'dismissVendorCandidate', 'vendorTierChanged', 'approveAllProposed', 'approveCriticalProposed', 'dismissGroup', 'groupExistingRisks', 'dismissAllProposed', 'confirmAllSuggestions', 'dismissAllSuggestions',
     'reset', 'rerunSetup',
     'setReportClassification', 'setDocGuidanceNotes', 'uploadClientLogo', 'clearClientLogo',
     'aiSaveConfig', 'addManualRisk',
@@ -18079,7 +18079,7 @@ function showModal(opts) {
         '<td>' + esc(r.docVersion || '—') + '</td>' +
         '<td>' + fmtDocDate(r.assigned) + '</td>' +
         '<td>' + (r.acknowledged ? fmtDocDate(r.acknowledged) : '<span class="src">—</span>') + '</td>' +
-        '<td>' + chip + '</td>' +
+        '<td>' + chip + (r.status !== 'Acknowledged' && r.status !== 'Exempt' && !READONLY && Store.kind !== 'demo' ? ' <button class="btn ghost sm" data-action="App.exemptRecord" data-id="att|' + esc(r.id) + '">Exempt</button>' : (r.status === 'Exempt' && r.note ? '<div class="src">' + esc(r.note) + '</div>' : '')) + '</td>' +
         '</tr>';
     }).join('');
     revealRows(rows);
@@ -18338,7 +18338,7 @@ function showModal(opts) {
         '<td>' + fmtDocDate(t.assigned) + '</td>' +
         '<td>' + (t.completed ? fmtDocDate(t.completed) : '<span class="src">—</span>') + '</td>' +
         '<td>' + (t.score ? esc(t.score) + (t.attempts > 1 ? '<div class="src">' + t.attempts + ' attempts</div>' : '') : '<span class="src">—</span>') + '</td>' +
-        '<td>' + chip + '</td>' +
+        '<td>' + chip + (t.status !== 'Completed' && t.status !== 'Exempt' && !READONLY && Store.kind !== 'demo' ? ' <button class="btn ghost sm" data-action="App.exemptRecord" data-id="trn|' + esc(t.id) + '">Exempt</button>' : (t.status === 'Exempt' && t.note ? '<div class="src">' + esc(t.note) + '</div>' : '')) + '</td>' +
         '</tr>';
     }).join('');
     revealRows(rows);
@@ -18826,6 +18826,13 @@ function showModal(opts) {
     if (Store.kind === 'demo') return [];
     var mode = document.getElementById(modeSelectId).value;
     var users;
+    if (mode === 'one') {
+      var q = String(((document.getElementById(modeSelectId.replace('Audience', 'Person')) || {}).value || '')).trim().toLowerCase();
+      if (!q) return [];
+      var everyone = await Graph.listTenantUsers();
+      var hit = everyone.filter(function (u) { return [u.name, u.upn, u.mail].some(function (v) { return String(v || '').toLowerCase() === q; }); });
+      return window.CheckpointLib.dedupeAudience(hit);
+    }
     if (mode === 'group') {
       var gid = document.getElementById(groupSelectId).value;
       if (!gid) return [];
@@ -18841,10 +18848,12 @@ function showModal(opts) {
   function audienceKey(modeId, groupId) {
     var m = document.getElementById(modeId), g = document.getElementById(groupId);
     var mode = m ? m.value : 'all';
+    if (mode === 'one') return 'one:' + String(((document.getElementById(modeId.replace('Audience', 'Person')) || {}).value || '')).trim().toLowerCase();
     return mode === 'group' ? 'group:' + (g ? g.value : '') : 'all';
   }
   function audienceLabel(modeId, groupId) {
     var m = document.getElementById(modeId), g = document.getElementById(groupId);
+    if (m && m.value === 'one') return String(((document.getElementById(modeId.replace('Audience', 'Person')) || {}).value || '')).trim() || 'one person';
     if (!m || m.value !== 'group' || !g) return 'everyone in the tenant';
     var o = g.options[g.selectedIndex];
     return 'the group "' + (o ? o.textContent : '') + '"';
@@ -18852,7 +18861,39 @@ function showModal(opts) {
   function audienceNames(users) {
     return users.slice(0, 6).map(function (u) { return u.name; }).join(', ') + (users.length > 6 ? ' and ' + (users.length - 6) + ' more' : '');
   }
+  /* 1.313.2: a reason the person must see stays in the panel (a toast is gone in three seconds, and it looked like the
+     button did nothing). Also toasted, as before. */
+  function panelNotice(statusId, html, toastText) {
+    var el = document.getElementById(statusId);
+    if (el) el.innerHTML = '<span class="panel-notice" role="status" style="color:var(--paper)">' + html + '</span>';
+    toast(toastText);
+  }
+  function whoAlready(users, open) {
+    var names = users.filter(function (u) { return open[String(u.upn).toLowerCase()]; });
+    return audienceNames(names.length ? names : users);
+  }
   var _audSeq = { training: 0, campaign: 0 };
+  /* 1.313.1: who really gets it. Accounts with no mailbox or no licence are left out by default;
+     the screen lists them and one tick puts them back. One named person is always included. */
+  var _includeLeft = { campaign: false, training: false, ack: false };
+  function audienceRecipients(users, kind, pickKey) {
+    if (_includeLeft[kind] || /^one:/.test(pickKey || '')) return users;
+    return window.CheckpointLib.audienceSplit(users).include;
+  }
+  function leftOutText(leftOut) {
+    return leftOut.slice(0, 8).map(function (x) { return x.user.name + ' (' + x.why + ')'; }).join(', ') + (leftOut.length > 8 ? ' and ' + (leftOut.length - 8) + ' more' : '');
+  }
+  function audiencePreviewHtml(users, kind, pickKey) {
+    var sp = window.CheckpointLib.audienceSplit(users), rec = audienceRecipients(users, kind, pickKey);
+    var h = rec.length
+      ? '<b style="color:var(--paper)">' + rec.length + ' will get it</b> — ' + esc(audienceNames(rec))
+      : 'Nobody to send to.';
+    if (sp.leftOut.length && !/^one:/.test(pickKey || '')) {
+      h += '<div style="margin-top:6px"><b style="color:var(--paper)">' + sp.leftOut.length + ' left out:</b> ' + esc(leftOutText(sp.leftOut)) + '</div>' +
+        '<label style="display:block;margin-top:4px"><input type="checkbox" data-change-action="App.toggleIncludeLeftOut" data-id="' + kind + '"' + (_includeLeft[kind] ? ' checked' : '') + '> Include them too</label>';
+    }
+    return h;
+  }
 
   function nextTrainingCampaignId() {
     var max = 0;
@@ -18997,31 +19038,41 @@ function showModal(opts) {
     if (CONTROLLED_DOC_CATEGORIES.indexOf(doc.category) === -1) return;
     var waiting = window.CheckpointLib.policiesNeedingAcknowledgement([doc], S.attestations || [])[0];
     if (!waiting) return;
+    /* 1.313.1: say who will get it before anything is sent. */
+    var dirUsers = null, dirSplit = null;
+    try { dirUsers = window.CheckpointLib.dedupeAudience(await Graph.listTenantUsers()); dirSplit = window.CheckpointLib.audienceSplit(dirUsers); }
+    catch (e) { warn(e); }
+    var whoText = dirSplit
+      ? '\n\n' + dirSplit.include.length + ' ' + (dirSplit.include.length === 1 ? 'person' : 'people') + ' will get it: ' + audienceNames(dirSplit.include) + '.' +
+        (dirSplit.leftOut.length ? '\n' + dirSplit.leftOut.length + ' left out: ' + leftOutText(dirSplit.leftOut) + '.' : '')
+      : '';
     var vals = await showModal({
       title: 'Ask staff to acknowledge v' + (doc.version || '—') + '?',
       message: (waiting.reason === 'changed'
         ? 'Staff acknowledged v' + waiting.previousVersion + ' of “' + doc.name + '”. This version replaces it, so their acknowledgement no longer covers what the policy says.'
         : '“' + doc.name + '” has not been sent to staff yet.') +
-        ' Send it to everyone in the directory now? Checkpoint chases anyone who has not acknowledged it every week until it reaches 100%.',
-      fields: [{ id: 'changeNote', label: waiting.reason === 'changed' ? 'What changed, in a sentence (goes in the email)' : 'One line about the policy (optional, goes in the email)', type: 'textarea', value: '', placeholder: waiting.reason === 'changed' ? 'e.g. Passwords are now replaced by passkeys; section 4 is new.' : 'e.g. How we keep customer data safe.' }],
-      confirmText: 'Send to everyone',
+        ' Send it to staff now? Checkpoint chases anyone who has not acknowledged it every week until it reaches 100%.' + whoText,
+      fields: [{ id: 'changeNote', label: waiting.reason === 'changed' ? 'What changed, in a sentence (goes in the email)' : 'One line about the policy (optional, goes in the email)', type: 'textarea', value: '', placeholder: waiting.reason === 'changed' ? 'e.g. Passwords are now replaced by passkeys; section 4 is new.' : 'e.g. How we keep customer data safe.' }].concat(dirSplit && dirSplit.leftOut.length ? [{ id: 'includeLeft', label: 'Also send to the ' + dirSplit.leftOut.length + ' left out', type: 'checkbox', value: false }] : []),
+      confirmText: 'Send now',
       cancelText: 'Later',
       validate: function (v) { return waiting.reason === 'changed' && !v.changeNote ? 'Say briefly what changed: people read the change, not the whole policy again.' : null; }
     });
     if (!vals) return;
-    await sendForAcknowledgement(doc, vals.changeNote);
+    await sendForAcknowledgement(doc, vals.changeNote, vals.includeLeft === 'yes');
   }
-  async function sendForAcknowledgement(doc, changeNote) {
+  async function sendForAcknowledgement(doc, changeNote, includeLeft) {
     busy(true);
     var users;
     try { users = window.CheckpointLib.dedupeAudience(await Graph.listTenantUsers()); }
     catch (e) { busy(false); warn(e); toastError('Could not read the directory, so nothing was sent. Try again from Policy attestation.'); return; }
+    var sp = window.CheckpointLib.audienceSplit(users);
+    if (!includeLeft) users = sp.include;
     if (!users.length) { busy(false); toast('No eligible people found in the directory.'); return; }
     var res = await createAttestationCampaign(doc, users, { notify: true, changeNote: changeNote });
     busy(false);
-    if (!res.error && !res.rows.length) { toast('Everyone already has an open request for this version, so nothing new was sent.'); renderAttestations(); renderNavCounts(); return; }
+    if (!res.error && !res.rows.length) { renderAttestations(); renderNavCounts(); toast('Everyone already has an open request for this version, so nothing new was sent.'); await showModal({ title: 'Nothing new was sent', message: audienceNames(users) + (users.length === 1 ? ' already has' : ' already have') + ' an open request for "' + doc.name + '" version ' + (doc.version || '') + '. A request closes when the person acknowledges it or is marked Exempt.', confirmText: 'OK', cancelText: 'Close' }); return; }
     if (res.error) { warn(res.error); toastError('Stopped partway — re-run it from Policy attestation for whoever is missing.'); }
-    else toast('<b>' + esc(doc.name) + '</b> sent to ' + res.rows.length + ' people' + (res.alreadyAsked ? ' (' + res.alreadyAsked + ' already had an open request)' : '') + (res.sent && res.sent.failed ? ' (' + res.sent.failed + ' emails failed)' : '') + '.');
+    else toast('<b>' + esc(doc.name) + '</b> sent to ' + res.rows.length + ' people' + (res.alreadyAsked ? ' (' + res.alreadyAsked + ' already had an open request)' : '') + (sp.leftOut.length && !includeLeft ? ' (' + sp.leftOut.length + ' left out: no mailbox or licence)' : '') + (res.sent && res.sent.failed ? ' (' + res.sent.failed + ' emails failed)' : '') + '.');
     renderAttestations(); renderNavCounts();
   }
 
@@ -29896,9 +29947,47 @@ function showModal(opts) {
       if (show) { renderTrainingCoursePicker(); loadTrainingGroups(); }
     },
 
+    /* UI only: shows or hides the people left out of a send, then redraws the preview from what was already read. */
+    toggleIncludeLeftOut: function (kind) {
+      if (!_includeLeft.hasOwnProperty(kind)) return;
+      var el = document.querySelector('[data-change-action="App.toggleIncludeLeftOut"][data-id="' + kind + '"]');
+      _includeLeft[kind] = !!(el && el.checked);
+      var all = kind === 'campaign' ? window._campaignAudience : window._trainingAudience;
+      var key = kind === 'campaign' ? window._campaignAudienceKey : window._trainingAudienceKey;
+      var out = document.getElementById(kind === 'campaign' ? 'campaignAudiencePreview' : 'trainingAudiencePreview');
+      if (all && out) out.innerHTML = audiencePreviewHtml(all, kind, key);
+    },
+
+    /* Exempt one person from a policy request or a course, with a reason. Never deletes: the row stays, marked Exempt,
+       and the audit log records who, what and why. */
+    exemptRecord: async function (id) {
+      var parts = String(id || '').split('|'), kind = parts[0], rid = parts.slice(1).join('|');
+      var rec = (kind === 'att' ? S.attestations : S.training || []).find(function (r) { return r.id === rid; });
+      if (!rec || rec.status === 'Acknowledged' || rec.status === 'Completed') { toast('Nothing to exempt.'); return; }
+      var what = kind === 'att' ? rec.docName : rec.courseTitle;
+      var v = await showModal({
+        title: 'Exempt ' + (rec.userName || rec.upn) + '?',
+        message: 'They will no longer be chased for "' + what + '" and will not count in the percentage. The record stays, marked Exempt, with your reason.',
+        fields: [{ id: 'reason', label: 'Reason (required)', type: 'textarea', value: '', placeholder: 'e.g. Shared mailbox, not a person. Or: on long leave until March.' }],
+        confirmText: 'Exempt', cancelText: 'Cancel',
+        validate: function (x) { return String(x.reason || '').trim() ? null : 'Give a reason: an auditor will ask.'; }
+      });
+      if (!v) return;
+      var before = { status: rec.status, note: rec.note || '' };
+      rec.status = 'Exempt';
+      rec.note = ((rec.note ? rec.note + ' · ' : '') + 'Exempt: ' + String(v.reason).trim()).slice(0, 500);
+      try { await (kind === 'att' ? Store.updateAttestation(rec) : Store.updateTrainingRecord(rec)); }
+      catch (e) { rec.status = before.status; rec.note = before.note; warn(e); toastError('Could not save, so nothing was changed.'); return; }
+      audit(kind === 'att' ? 'Policy acknowledgement exempted' : 'Training exempted', kind === 'att' ? 'Attestation' : 'Training', rec.id, before.status, 'Exempt: ' + String(v.reason).trim() + ' (' + (rec.userName || rec.upn) + ')');
+      if (kind === 'att') renderAttestations(); else renderTraining();
+      renderNavCounts();
+      toast('Marked exempt.');
+    },
+
     previewTrainingAudience: async function () {
       var mode = document.getElementById('trainingAudience').value;
       document.getElementById('trainingGroup').style.display = mode === 'group' ? '' : 'none';
+      var tp = document.getElementById('trainingPerson'); if (tp) tp.style.display = mode === 'one' ? '' : 'none';
       var out = document.getElementById('trainingAudiencePreview');
       out.textContent = 'Resolving…';
       var seq = ++_audSeq.training, key = audienceKey('trainingAudience', 'trainingGroup');
@@ -29908,8 +29997,7 @@ function showModal(opts) {
         if (seq !== _audSeq.training) return; /* a newer pick has taken over: its answer is the one that counts */
         window._trainingAudience = users; window._trainingAudienceKey = key;
         out.innerHTML = users.length
-          ? '<b style="color:var(--paper)">' + users.length + ' recipient' + (users.length === 1 ? '' : 's') + '</b> — ' +
-            esc(users.slice(0, 6).map(function (u) { return u.name; }).join(', ')) + (users.length > 6 ? ' and ' + (users.length - 6) + ' more' : '')
+          ? audiencePreviewHtml(users, 'training', key)
           : 'No eligible recipients found for this audience.';
       } catch (e) {
         warn(e);
@@ -29926,6 +30014,7 @@ function showModal(opts) {
       if (!c) { toast('Choose a course first.'); return; }
       var statusEl = document.getElementById('trainingAssignStatus');
       var btn = document.getElementById('assignTrainingBtn');
+      statusEl.textContent = '';
 
       var pick = audienceKey('trainingAudience', 'trainingGroup'), fromLabel = audienceLabel('trainingAudience', 'trainingGroup');
       var users = window._trainingAudienceKey === pick ? window._trainingAudience : null;
@@ -29936,7 +30025,10 @@ function showModal(opts) {
         if (pick !== audienceKey('trainingAudience', 'trainingGroup')) { statusEl.textContent = ''; toast('The group changed while the people were being looked up. Press Assign again.'); return; }
         window._trainingAudience = users; window._trainingAudienceKey = pick;
       }
-      if (!users.length) { toast('That audience has no eligible recipients.'); return; }
+      if (!users.length) { panelNotice('trainingAssignStatus', 'That audience has no eligible recipients, so nothing was assigned.', 'That audience has no eligible recipients.'); return; }
+      var leftOutT = window.CheckpointLib.audienceSplit(users).leftOut.length;
+      users = audienceRecipients(users, 'training', pick);
+      if (!users.length) { var lo = 'Everyone in that audience was left out (no mailbox or licence), so nothing was assigned. Tick "Include them too" to assign anyway.'; panelNotice('trainingAssignStatus', esc(lo), lo); return; }
 
       /* Skip anyone who already has this course open. Re-running an
          assignment to catch new starters is a normal thing to do, and
@@ -29948,7 +30040,7 @@ function showModal(opts) {
       });
       var fresh = users.filter(function (u) { return !openAlready[String(u.upn).toLowerCase()]; });
       var skipped = users.length - fresh.length;
-      if (!fresh.length) { toast('Everyone in that audience already has this course open — nothing to assign.'); return; }
+      if (!fresh.length) { panelNotice('trainingAssignStatus', 'Nothing was assigned. ' + esc(whoAlready(users, openAlready)) + (users.length === 1 ? ' already has' : ' already have') + ' "' + esc(c.title) + '" open. Anyone who finishes it, or is marked Exempt, can be assigned it again.', 'Everyone in that audience already has this course open — nothing to assign.'); return; }
 
       var due = document.getElementById('trainingDue').value || '';
       var notify = document.getElementById('trainingNotify').checked;
@@ -29957,6 +30049,7 @@ function showModal(opts) {
         message: 'Assign "' + c.title + '" (v' + c.version + ') to ' + fresh.length + ' ' + (fresh.length === 1 ? 'person' : 'people') +
           ' from ' + fromLabel + ' (' + audienceNames(fresh) + ')' +
           (skipped ? ' (' + skipped + ' already have it open and will be skipped)' : '') +
+          (leftOutT && !_includeLeft.training && !/^one:/.test(pick) ? ' ' + leftOutT + ' with no mailbox or licence ' + (leftOutT === 1 ? 'is' : 'are') + ' left out.' : '') +
           (notify ? ', and email each of them' : '') + '?',
         confirmText: 'Assign', cancelText: 'Cancel'
       });
@@ -30015,7 +30108,7 @@ function showModal(opts) {
 
       toast('Checking the directory…');
       var users;
-      try { users = await Graph.listTenantUsers(); } catch (e) { warn(e); return; }
+      try { users = window.CheckpointLib.audienceSplit(await Graph.listTenantUsers()).include; } catch (e) { warn(e); return; }
 
       var plan = courses.map(function (c) {
         return { course: c, missing: window.CheckpointLib.usersMissingInduction(users, S.training || [], c.id) };
@@ -30091,6 +30184,7 @@ function showModal(opts) {
       var mode = document.getElementById('campaignAudience').value;
       var groupSel = document.getElementById('campaignGroup');
       groupSel.style.display = mode === 'group' ? '' : 'none';
+      var cp = document.getElementById('campaignPerson'); if (cp) cp.style.display = mode === 'one' ? '' : 'none';
       var out = document.getElementById('campaignAudiencePreview');
       out.textContent = 'Resolving…';
       var seq = ++_audSeq.campaign, key = audienceKey('campaignAudience', 'campaignGroup');
@@ -30100,8 +30194,7 @@ function showModal(opts) {
         if (seq !== _audSeq.campaign) return; /* a newer pick has taken over */
         window._campaignAudience = users; window._campaignAudienceKey = key;
         out.innerHTML = users.length
-          ? '<b style="color:var(--paper)">' + users.length + ' recipient' + (users.length === 1 ? '' : 's') + '</b> — ' +
-            esc(users.slice(0, 6).map(function (u) { return u.name; }).join(', ')) + (users.length > 6 ? ' and ' + (users.length - 6) + ' more' : '') +
+          ? audiencePreviewHtml(users, 'campaign', key) +
             '<div style="margin-top:4px">Guests, external accounts and disabled accounts are excluded — they cannot attest, and counting them would leave every campaign permanently short.</div>'
           : 'No eligible recipients found for this audience.';
       } catch (e) {
@@ -30124,6 +30217,7 @@ function showModal(opts) {
       var doc = (window._docs || []).find(function (d) { return d.id === docId; });
       if (!doc) { toast('Choose an approved policy first.'); return; }
       var statusEl = document.getElementById('campaignLaunchStatus');
+      if (statusEl) statusEl.textContent = '';
       var btn = document.getElementById('launchCampaignBtn');
 
       var pick = audienceKey('campaignAudience', 'campaignGroup'), fromLabel = audienceLabel('campaignAudience', 'campaignGroup');
@@ -30134,15 +30228,19 @@ function showModal(opts) {
         if (pick !== audienceKey('campaignAudience', 'campaignGroup')) { statusEl.textContent = ''; toast('The group changed while the people were being looked up. Press Launch again.'); return; }
         window._campaignAudience = users; window._campaignAudienceKey = pick;
       }
-      if (!users.length) { toast('That audience has no eligible recipients.'); return; }
+      if (!users.length) { panelNotice('campaignLaunchStatus', 'That audience has no eligible recipients, so nothing was sent.', 'That audience has no eligible recipients.'); return; }
+      var leftOutN = window.CheckpointLib.audienceSplit(users).leftOut.length;
+      users = audienceRecipients(users, 'campaign', pick);
+      if (!users.length) { var lo2 = 'Everyone in that audience was left out (no mailbox or licence), so nothing was sent. Tick "Include them too" to send anyway.'; panelNotice('campaignLaunchStatus', esc(lo2), lo2); return; }
 
       var notify = document.getElementById('campaignNotify').checked;
       var toAsk = window.CheckpointLib.attestationAudienceToAsk(users, S.attestations || [], doc.name, doc.version || '');
-      if (!toAsk.ask.length) { toast('Everyone in that audience already has an open request for this version, so there is nothing to send.'); return; }
+      if (!toAsk.ask.length) { panelNotice('campaignLaunchStatus', 'Nothing was sent. ' + esc(audienceNames(users)) + (users.length === 1 ? ' already has' : ' already have') + ' an open request for "' + esc(doc.name) + '" version ' + esc(doc.version || '') + '. A request closes when the person acknowledges it or is marked Exempt.', 'Everyone in that audience already has an open request for this version, so there is nothing to send.'); return; }
       var ok = await showModal({
         title: 'Launch attestation campaign',
         message: 'Assign "' + doc.name + '" (v' + (doc.version || '—') + ') to ' + toAsk.ask.length + ' ' +
           (toAsk.ask.length === 1 ? 'person' : 'people') + ' from ' + fromLabel + ' (' + audienceNames(toAsk.ask) + ')' + (notify ? ', and email each of them a link' : '') + '?' +
+          (leftOutN && !_includeLeft.campaign && !/^one:/.test(pick) ? ' ' + leftOutN + ' with no mailbox or licence ' + (leftOutN === 1 ? 'is' : 'are') + ' left out.' : '') +
           (toAsk.skipped.length ? ' ' + toAsk.skipped.length + ' more already ' + (toAsk.skipped.length === 1 ? 'has' : 'have') + ' an open request for this version and will be left out.' : ''),
         confirmText: 'Launch',
         cancelText: 'Cancel'

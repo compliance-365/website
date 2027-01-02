@@ -864,6 +864,25 @@
      all for one person. First occurrence wins; a row with no UPN at all
      is dropped rather than kept, since it can't be matched against
      anything a person would actually receive. */
+  /* Who a policy or training request should go to by default (1.313.1).
+     "Everyone" used to mean every enabled member account, so shared and
+     service accounts with no mailbox or no licence were picked, and a
+     person with a second account got a second email. A person is left
+     out when the directory says they have no mailbox (mail empty) or
+     that they hold no licence. If it does not say (licensed is not
+     false), they stay in. Nobody is dropped for good: the screen lists
+     them and one tick puts them back. */
+  function audienceSplit(users) {
+    var include = [], leftOut = [];
+    (Array.isArray(users) ? users : []).forEach(function (u) {
+      if (!u) return;
+      var noMail = u.hasMail === false, noLic = u.licensed === false;
+      if (!noMail && !noLic) { include.push(u); return; }
+      leftOut.push({ user: u, why: noMail && noLic ? 'no mailbox or licence' : noMail ? 'no mailbox' : 'no licence' });
+    });
+    return { include: include, leftOut: leftOut };
+  }
+
   function dedupeAudience(users) {
     var seen = {};
     var out = [];
@@ -22572,6 +22591,7 @@
     documentFocusRows: documentFocusRows, documentFocusLabel: documentFocusLabel,
     dedupeAudience: dedupeAudience,
     documentControlFramework: documentControlFramework,
+    audienceSplit: audienceSplit,
     THREAT_INTEL_INDUSTRY_TAGS: THREAT_INTEL_INDUSTRY_TAGS,
     buildOrgContextDraft: buildOrgContextDraft, isPresetText: isPresetText, seededPresetValue: seededPresetValue, isUneditedOrgDraft: isUneditedOrgDraft, piiRoleText: piiRoleText, pimsScopeGaps: pimsScopeGaps, buildAimsContextDraft: buildAimsContextDraft,
     clauseUpdatesForDocument: clauseUpdatesForDocument,
