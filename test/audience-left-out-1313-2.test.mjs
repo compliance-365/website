@@ -113,7 +113,7 @@ describe('reason stays on the panel', { skip: skipReason || false }, () => {
       await a.evaluate(() => window.App.toggleNewCampaign && 0);
       await a.evaluate(() => { const p = document.getElementById('campaignAudiencePreview'); if (!p || !document.getElementById('campaignDoc')) window.App.toggleNewCampaign(); });
       await launch();
-      await until(async () => /already have an open request/.test(await a.locator('#campaignLaunchStatus').innerText()));
+      await until(async () => /already have a request/.test(await a.locator('#campaignLaunchStatus').innerText()));
       await new Promise((r) => setTimeout(r, 4500));
       const t1 = await a.locator('#campaignLaunchStatus').innerText();
       assert.match(t1, /Nothing was sent/); assert.match(t1, /anna/); assert.match(t1, /ben/);
