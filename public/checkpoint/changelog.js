@@ -26,6 +26,7 @@ window.CHECKPOINT_CHANGELOG = [
       'Policy and training requests now show who will get them before anything is sent: how many, their names, and who was left out. "Send to everyone" after you approve a policy lists them too.',
       'Accounts with no mailbox or no licence, such as shared or unused accounts, are left out by default. A tick beside the list ("Include them too") puts them back, so a real person without a licence is never lost.',
       'You can now send to one named person without making an Entra group.',
+      'When everyone you picked already has the course (or policy request) open, the reason now stays on the Assign training and Launch campaign panels and names who already has it. Before, it was a three-second message at the bottom and the button looked like it did nothing.',
       'New Exempt button beside any outstanding policy acknowledgement or training record. It asks for a reason, keeps the record, stops the chasing and writes the reason to the activity log.',
       'Nothing already saved changes. Existing acknowledgement and training records are untouched.'
     ]

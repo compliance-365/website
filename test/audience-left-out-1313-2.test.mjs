@@ -86,3 +86,57 @@ describe('screens', { skip: skipReason || false }, () => {
     } finally { await robot.close(); }
   });
 });
+
+describe('reason stays on the panel', { skip: skipReason || false }, () => {
+  test('everyone already asked: the campaign and training panels say who, and keep saying it', async () => {
+    const robot = await openRobotWindows(browser, base, { count: 1 });
+    const [a] = robot.pages;
+    await seen(a);
+    try {
+      await robot.open(a); await robot.ready(a); await closeModal(a);
+      await a.evaluate(() => {
+        const mk = (n) => ({ id: 'oid-' + n, upn: n + '@x.com', name: n, mail: n + '@x.com', hasMail: true, licensed: true });
+        window.Graph.listTenantUsers = async () => [mk('anna'), mk('ben')];
+        window._docs = [{ id: 'D-1', name: 'Test policy', version: '1.0' }];
+      });
+      // Policy: send once, then again.
+      await a.evaluate(() => window.App.go('attestations'));
+      await a.evaluate(() => window.App.toggleNewCampaign());
+      await a.evaluate(() => window.App.previewCampaignAudience());
+      await until(async () => /will get it/.test(await a.locator('#campaignAudiencePreview').innerText()));
+      const launch = async () => { await a.evaluate(() => { document.getElementById('campaignDoc').innerHTML = '<option value="D-1">Test policy</option>'; document.getElementById('campaignNotify').checked = false; window.App.launchCampaign(); }); };
+      await launch();
+      await a.locator('#modalBox.open').waitFor();
+      await a.locator('#modalBox .m-btns .btn:not(.ghost)', { hasText: 'Launch' }).click();
+      await until(() => robot.items('Attestations').length >= 2);
+      await new Promise((r) => setTimeout(r, 400));
+      await a.evaluate(() => window.App.toggleNewCampaign && 0);
+      await a.evaluate(() => { const p = document.getElementById('campaignAudiencePreview'); if (!p || !document.getElementById('campaignDoc')) window.App.toggleNewCampaign(); });
+      await launch();
+      await until(async () => /already have an open request/.test(await a.locator('#campaignLaunchStatus').innerText()));
+      await new Promise((r) => setTimeout(r, 4500));
+      const t1 = await a.locator('#campaignLaunchStatus').innerText();
+      assert.match(t1, /Nothing was sent/); assert.match(t1, /anna/); assert.match(t1, /ben/);
+      assert.equal(robot.items('Attestations').length, 2, 'nothing added');
+      // Training: assign, then again.
+      await a.evaluate(() => window.App.go('training'));
+      const course = await a.evaluate(() => { const s = document.getElementById('trainingCourse'); return s && s.options.length ? s.options[0].value : ''; });
+      if (!course) return;
+      await a.evaluate((c) => { document.getElementById('trainingCourse').value = c; document.getElementById('trainingNotify').checked = false; }, course);
+      await a.evaluate(() => window.App.previewTrainingAudience && window.App.previewTrainingAudience());
+      await until(async () => /will get it/.test(await a.locator('#trainingAudiencePreview').innerText()));
+      const assign = async () => { await a.evaluate(() => { window.App.assignTraining(); }); };
+      await assign();
+      await a.locator('#modalBox.open').waitFor();
+      await a.locator('#modalBox .m-btns .btn:not(.ghost)').click();
+      await until(() => robot.items('Training').length >= 2);
+      await new Promise((r) => setTimeout(r, 400));
+      await assign();
+      await until(async () => /already have/.test(await a.locator('#trainingAssignStatus').innerText()));
+      await new Promise((r) => setTimeout(r, 4500));
+      const t2 = await a.locator('#trainingAssignStatus').innerText();
+      assert.match(t2, /Nothing was assigned/); assert.match(t2, /anna/); assert.match(t2, /ben/);
+      assert.equal(robot.items('Training').length, 2, 'nothing added');
+    } finally { await robot.close(); }
+  });
+});
