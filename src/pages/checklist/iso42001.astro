@@ -6,6 +6,9 @@ import CinematicBackground from '../../components/CinematicBackground.astro';
 import LinkedInFollow from '../../components/LinkedInFollow.astro';
 import ChecklistStart from '../../components/ChecklistStart.astro';
 import ChecklistWizard from '../../components/ChecklistWizard.astro';
+import ChecklistPlan from '../../components/ChecklistPlan.astro';
+import { FIRST_STEPS } from '../../data/checklist-first-steps.js';
+import { AI_READINESS_REVIEW } from '../../data/offers.js';
 
 const base = import.meta.env.BASE_URL || '/';
 const STANDARD = 'ISO 42001 (AI Governance)';
@@ -244,11 +247,12 @@ const GROUPS = [
 ];
 
 const TOTAL_Q = QUESTIONS.length;
+
 ---
 
 <Base
   title="Free ISO 42001 AI Readiness Checklist | Compliance365"
-  description="Free ISO 42001 AI governance checklist for CIOs and CISOs. Assess AIMS maturity across governance, risk, controls and monitoring. Scored PDF roadmap."
+  description="Free ISO 42001 readiness check. Answer 18 questions and see your gaps, next steps and likely cost straight away, with no email needed. Branded PDF plan if you want one."
   breadcrumbs={[
     { name: 'Home', url: 'https://www.compliance365.com.au/' },
     { name: 'Checklists', url: 'https://www.compliance365.com.au/checklist/' },
@@ -267,7 +271,7 @@ const TOTAL_Q = QUESTIONS.length;
       <p class="eyebrow">Free Readiness Assessment</p>
       <h1>ISO 42001 AI Governance Readiness Checklist</h1>
       <p class="section-lead" style="max-width:760px;">
-        Score your AI Management System (AIMS) against ISO 42001 in about 12 minutes. Answer 18 focused questions, get your score at the end, and download a branded PDF roadmap with your top AI governance gaps and recommended next steps.
+        Answer 18 questions in about 12 minutes. You see your score, your biggest gaps, your next steps and a likely cost on screen straight away, with no email needed. Want it as a branded PDF to take to your boss? Add your details at the end. This is a self-check, not an audit, and it does not promise certification.
       </p>
 
       <ChecklistStart checklist="iso42001" />
@@ -397,6 +401,12 @@ const TOTAL_Q = QUESTIONS.length;
               );
             })}
 
+            <ChecklistPlan slug="iso42001">
+              <div style="background:#FAF7F1;border:1px solid #DDD8CF;border-radius:10px;padding:1.25rem;margin-bottom:1.75rem;">
+                <strong>Not sure where you stand?</strong> Our fixed-price AI Readiness Review is {`$${AI_READINESS_REVIEW.exGst.toLocaleString('en-AU')}`} plus GST for up to {AI_READINESS_REVIEW.upToPeople} people in scope. We go through your AI use, check it against ISO 42001 and give you a gap report. <a href={`${base}services/iso42001/`}>See what it covers</a>.
+              </div>
+            </ChecklistPlan>
+
             <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-top:2rem;">
               <button type="button" id="back-to-stage-1" class="btn btn-outline" style="display:none;cursor:pointer;"><- Back to environment</button>
               <button type="button" id="resetBtn" class="btn btn-outline" style="cursor:pointer;color:#9B1C2E;border-color:#fca5a5;">Reset all answers</button>
@@ -464,7 +474,7 @@ const TOTAL_Q = QUESTIONS.length;
 
   <!-- jsPDF -->
   <script is:inline src={`${base}assets/checklist-report.js`} defer></script>
-  <script type="application/json" id="cl-guidance" set:html={JSON.stringify(Object.fromEntries(QUESTIONS.map((q) => [q.id, { hint: q.hint || "", examples: q.examples || [], eff: q.eff || "", own: q.own || "" }])))} />
+  <script type="application/json" id="cl-guidance" set:html={JSON.stringify(Object.fromEntries(QUESTIONS.map((q) => [q.id, { hint: q.hint || "", examples: q.examples || [], eff: q.eff || "", own: q.own || "", start: FIRST_STEPS['iso42001'][q.id] || "" }])))} />
 
   <script is:inline>
     (() => {
@@ -506,6 +516,8 @@ const TOTAL_Q = QUESTIONS.length;
       const TOTAL_Q = QUESTIONS.length;
       const state = Object.fromEntries(QUESTIONS.map(q => [q.id, null]));
       const env = {};
+      /* Published for the shared "Your plan" (public/assets/checklist-plan.js). */
+      window.c365Checklist = { QUESTIONS, GROUPS, state, env, compute, computeSection, getBand };
 
       (document.readyState === 'loading') ? document.addEventListener('DOMContentLoaded', setup) : setup();
 
@@ -706,6 +718,7 @@ const TOTAL_Q = QUESTIONS.length;
         return lines.join('\n');
       }
 
+
       function update() {
         const { answered, score } = compute();
         const band = getBand(score, answered);
@@ -746,6 +759,7 @@ const TOTAL_Q = QUESTIONS.length;
         document.getElementById('pdf-helper').textContent = allDone
           ? 'Click to generate and email your report'
           : `${TOTAL_Q - answered} question${TOTAL_Q - answered === 1 ? '' : 's'} remaining`;
+        if (window.c365PlanRender) window.c365PlanRender();
         const aiBtn = document.getElementById('aiDiscussBtn');
         if (aiBtn) {
           aiBtn.disabled = !allDone;
@@ -781,7 +795,7 @@ const TOTAL_Q = QUESTIONS.length;
           name: env['contact-name'] || env['org-name'] || 'Anonymous',
           email: env['contact-email'] || 'noreply@compliance365.com.au',
           subject: `ISO 42001 Checklist - ${env['org-name'] || 'Anonymous'} - ${score}%`,
-          message: lines.join('\n') + (env['heard-about'] ? '\n\nHow they heard about us: ' + env['heard-about'] : '') + (typeof window.c365LeadSource === 'function' ? window.c365LeadSource() : ''),
+          message: lines.join('\n') + (window.c365PlanLeadText ? window.c365PlanLeadText() : '') + (env['heard-about'] ? '\n\nHow they heard about us: ' + env['heard-about'] : '') + (typeof window.c365LeadSource === 'function' ? window.c365LeadSource() : ''),
         };
         if (typeof window.c365SendLead === 'function') window.c365SendLead({ email: env['contact-email'], name: env['contact-name'], company: env['org-name'], heard: env['heard-about'] || '', score: score, followup: !!(document.getElementById('followup-ok') || {}).checked, form: 'ISO 42001 readiness checklist', subject: `ISO 42001 checklist: ${score}%`, message: `Readiness score ${score}% (${answered}/${TOTAL_Q} answered).` });
         try {
@@ -802,6 +816,8 @@ const TOTAL_Q = QUESTIONS.length;
         return window.c365ChecklistReport({
           title: "ISO 42001 AI governance readiness report", framework: "ISO 42001", fileStem: "iso42001_readiness_",
           org: env['org-name'], contact: env['contact-name'],
+          cost: window.c365PlanCost ? window.c365PlanCost() : null,
+          summary: window.c365PlanSummary ? window.c365PlanSummary() : true,
           details: [["Sector", env["org-sector"]], ["Size", env["org-size"]], ["Driver", env["trigger"]]],
           score: comp.score, answered: comp.answered, total: QUESTIONS.length, band: getBand(comp.score, comp.answered),
           groups: GROUPS.map(function (g) { return { key: g.key, title: g.title, pct: computeSection(g.key).pct }; }),

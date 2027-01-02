@@ -110,6 +110,13 @@
     nextBtn.addEventListener('click', function () {
       if (nextBtn.disabled) return;
       if (cur < n - 1) { go(cur + 1); return; }
+      /* A page with its own on-screen plan (#plan) shows it here, with no
+         details asked for. The PDF button inside the plan asks for them. */
+      if (document.getElementById('plan')) {
+        document.documentElement.classList.add('cl-plan');
+        document.dispatchEvent(new Event('cl:results'));
+        return;
+      }
       var pdf = document.getElementById('pdfBtn');
       if (pdf) { pdf.disabled = false; pdf.click(); }
     });
