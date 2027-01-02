@@ -133,7 +133,7 @@ for (const [file, title] of [
   ['src/pages/services/iso27001.astro', /ISO 27001 Certification Consulting Australia/],
   ['src/pages/services/internal-audit.astro', /ISO 27001 Internal Audit Services Australia/],
   ['src/pages/services/irap.astro', /IRAP Assessment Readiness Australia/],
-  ['src/pages/services/disp-ism-irap.astro', /DISP Membership Readiness/],
+  ['src/pages/services/disp-ism-irap.astro', /DISP Membership and ISM Compliance/],
   ['src/pages/services/rffr.astro', /RFFR Accreditation.*Right Fit For Risk/],
   ['src/pages/services/is18.astro', /IS18 Compliance.*Annual Return/],
 ]) {
