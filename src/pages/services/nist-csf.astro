@@ -10,6 +10,7 @@ import CheckpointShot from '../../components/CheckpointShot.astro';
 import CinematicBackground from '../../components/CinematicBackground.astro';
 import DigestSignup from '../../components/DigestSignup.astro';
 
+import SampleReport from '../../components/SampleReport.astro';
 const base = import.meta.env.BASE_URL || '/';
 const ctaUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled';
 const ctaLabel = 'Book a call';
@@ -126,8 +127,9 @@ const faqLd = {
 
         <div class="hero-ctas">
           <a href={ctaUrl} class="btn-hdk-primary">{ctaLabel}</a>
-          <a href={`${base}checklist/`} class="btn-hdk-ghost">Free Readiness Checklists</a>
+          <a href={`${base}checklist/nist-csf/`} class="btn-hdk-ghost">Free NIST CSF readiness check</a>
         </div>
+        <SampleReport slug="nist-csf" variant="strip" />
         <p class="hero-estimate"><a href="#ce-nistcsf">Estimate your cost: year one and three years, by size ↓</a></p>
       </div>
 
