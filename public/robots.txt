@@ -13,3 +13,5 @@ Disallow: /checkpoint/*.md$
 # robots.txt for canonicalisation.
 
 Sitemap: https://www.compliance365.com.au/sitemap-index.xml
+
+Sitemap: https://www.compliance365.com.au/video-sitemap.xml
