@@ -275,7 +275,7 @@ test('the tool also looks at www when the typed name sends no HSTS', async () =>
 test('home hero headline is option A and the old strapline is gone', async () => {
   const { readFileSync } = await import('node:fs');
   const home = readFileSync('src/pages/index.astro', 'utf8');
-  assert.match(home.replace(/<[^>]+>/g, ""), /Get audit-ready in the/);
+  assert.match(home, /Get (<span style="white-space:nowrap">)?audit-ready(<\/span>)? in the/);
   assert.match(home, /Microsoft 365 you already use\./);
   assert.match(home, /We do the heavy lifting for a fixed price, published up front\. Everything we build stays with you\./);
   assert.doesNotMatch(home, /Owned by you,/);
