@@ -12591,22 +12591,31 @@
   /* Who still needs asking when a document version is sent out (1.312.8). A person who already has an open
      (not yet acknowledged) request for this same document and version is left out, so running a stopped
      campaign again asks only whoever is missing and nobody gets a second request or a second row. Matched
-     by account ID, else by sign-in name. Someone who already acknowledged this version is asked again as
-     before, because sending it to everyone a second time is a deliberate choice. */
-  function attestationAudienceToAsk(users, rows, docName, docVersion) {
-    var openIds = {}, openUpns = {};
+     by account ID, else by sign-in name. 1.313.4: someone who already acknowledged this version is left out
+     too. They have done what was asked; a second email for the same version only confuses and lowers nothing.
+     A new version of the policy asks everyone again. `acknowledged` says how many of the skipped had
+     already acknowledged. An exempt person is left out of nothing: exemption is the practitioner's own call. */
+  function attestationAudienceToAsk(users, rows, docName, docVersion, opts) {
+    opts = opts || {};
+    /* A policy is not a one-off: an acknowledgement older than a year (the same 365 days the clause check uses)
+       no longer counts, so staff are asked again when it is due. The sender can also choose to ask again now. */
+    var nowDay = opts.today || todayStr(), days = opts.days || 365, again = !!opts.askAgain;
+    var openIds = {}, openUpns = {}, doneIds = {}, doneUpns = {};
     (rows || []).forEach(function (r) {
       if (!r || r.docName !== docName || String(r.docVersion || '') !== String(docVersion || '')) return;
-      if (r.status === 'Acknowledged' || r.status === 'Exempt' || r.acknowledged) return;
-      if (r.userId) openIds[r.userId] = true;
-      if (r.upn) openUpns[String(r.upn).toLowerCase()] = true;
+      if (r.status === 'Exempt') return;
+      var done = r.status === 'Acknowledged' || !!r.acknowledged;
+      if (done && (again || (/^\d{4}-\d{2}-\d{2}/.test(String(r.acknowledged || '')) && daysBetweenDateStr(String(r.acknowledged).slice(0, 10), nowDay) > days))) return;
+      if (r.userId) (done ? doneIds : openIds)[r.userId] = true;
+      if (r.upn) (done ? doneUpns : openUpns)[String(r.upn).toLowerCase()] = true;
     });
-    var ask = [], skipped = [];
+    var ask = [], skipped = [], acknowledged = 0;
     (users || []).forEach(function (u) {
-      var has = (u.id && openIds[u.id]) || (u.upn && openUpns[String(u.upn).toLowerCase()]);
-      (has ? skipped : ask).push(u);
+      var open = (u.id && openIds[u.id]) || (u.upn && openUpns[String(u.upn).toLowerCase()]);
+      var done = (u.id && doneIds[u.id]) || (u.upn && doneUpns[String(u.upn).toLowerCase()]);
+      if (open || done) { skipped.push(u); if (!open) acknowledged++; } else ask.push(u);
     });
-    return { ask: ask, skipped: skipped };
+    return { ask: ask, skipped: skipped, acknowledged: acknowledged };
   }
   /* Who to chase this week: per campaign, the people still outstanding
      after `afterDays` (7) since assignment, when the campaign was not
@@ -16781,12 +16790,19 @@
           ? (ai.length && ai.every(function (x) { return within(x.lastReviewed, 365); }) ? { st: 'done', note: 'AI system register reviewed within 12 months' } : { st: ai.length ? 'partial' : 'missing', note: 'AI system register not reviewed within 12 months' })
           : is701 ? (function () { var pr = privacyRunning(s, today); return pr.parts.length ? { st: pr.activities ? 'partial' : 'missing', note: pr.parts.join('; ') } : { st: 'done', note: 'Record of processing reviewed and no request from an individual overdue' }; })()
           : (within(lastScan, 90) ? { st: 'done', note: 'Posture scan on ' + lastScan } : { st: lastScan ? 'partial' : 'missing', note: lastScan ? 'Last posture scan more than 90 days ago' : 'No posture scan yet' });
-        return ob.st === 'done' && second.st === 'done' ? { st: 'done', note: ob.note + ' ' + second.note + '.' }
-          : { st: ob.st === 'missing' && second.st === 'missing' ? 'missing' : 'partial', note: [ob, second].filter(function (p) { return p.st !== 'done'; }).map(function (p) { return p.note; }).join('; ') };
+        if (ob.st === 'done' && second.st === 'done') return { st: 'done', note: ob.note + ' ' + second.note + '.' };
+        /* Name what is actually missing: the objectives, or the monitoring result beside them. Adopting objectives cannot fix the second half. */
+        var kGaps = [];
+        if (ob.st !== 'done') kGaps.push((s.objectives || []).length ? 'objectivesOffTrack' : 'kpis');
+        if (second.st !== 'done') kGaps.push(is42 ? (ai.length ? 'aiReviewed' : 'aiRegister') : is701 ? 'privacyRunning' : 'scan');
+        return { st: ob.st === 'missing' && second.st === 'missing' ? 'missing' : 'partial', gapIds: kGaps, note: [ob, second].filter(function (p) { return p.st !== 'done'; }).map(function (p) { return p.note; }).join('; ') };
       case 'trainingCurrent':
         var rows = (s.training || []).filter(function (t) { return is42 ? t.courseId === AI_TRAINING_COURSE : is701 ? t.courseId === PRIVACY_TRAINING_COURSE : true; });
         if (!is42 && !is701) rows = awarenessTrainingRows(rows);
-        return fromCheck(trainingCheckResult(rows, today), is42 ? 'The AI use and oversight course has not been assigned' : is701 ? 'The privacy and personal information course has not been assigned' : 'No training assigned in Checkpoint');
+        var tr = fromCheck(trainingCheckResult(rows, today), is42 ? 'The AI use and oversight course has not been assigned' : is701 ? 'The privacy and personal information course has not been assigned' : 'No training assigned in Checkpoint');
+        /* Once it is assigned the step is with the staff: the button would only say "already assigned". */
+        if (tr.st === 'partial') tr.gapIds = ['trainingWaiting'];
+        return tr;
       case 'policyAcknowledged':
         /* ISO 27701: the Information Security Policy carries the Clause 5.2
            privacy commitments, so acknowledging it counts; an older
@@ -16795,14 +16811,19 @@
         var policyName = is42 ? 'AI Policy' : 'Information Security Policy';
         var camp = attestationCampaigns((s.attestations || []).filter(function (r) { return title.test(r.docName || ''); }))[0];
         if (!camp) return { st: 'missing', note: 'No acknowledgement campaign for the ' + policyName + ' yet' };
+        /* Not a one-off: once the latest round is over a year old the step comes back as due. */
+        if (camp.pct >= 90 && camp.launched && !within(camp.launched, 365)) return { st: 'partial', note: 'Staff last acknowledged the ' + policyName + ' over a year ago (' + camp.launched + ')', gapIds: ['policyDue'] };
         return camp.pct >= 90 ? { st: 'done', note: camp.acknowledged + ' of ' + (camp.acknowledged + camp.outstanding) + ' staff acknowledged the policy (' + camp.pct + '%)' }
-          : { st: 'partial', note: 'Policy acknowledged by ' + camp.pct + '% of staff (target 90%)' };
+          : { st: 'partial', note: 'Policy acknowledged by ' + camp.pct + '% of staff (target 90%)', gapIds: ['policyWaiting'] };
       case 'policyCurrent':
         return fromCheck(policyCheckResult(s.docsFull || [], today), 'No controlled documents in the register');
       case 'legalTraced':
         var applying = (s.legal || []).filter(function (l) { return l && l.applies === 'Yes'; });
-        if (!applying.length) return { st: 'missing', note: 'No applicable requirements in the legal and regulatory register' };
-        return share(applying.filter(function (l) { return (l.controls || []).length; }).length, applying.length, 'Every applicable legal, regulatory and contractual requirement is linked to the controls that meet it', 'applicable requirement(s) not linked to any control');
+        /* Rows are in the register but none is confirmed as applying: the starting set is added, the decision is the person's. */
+        if (!applying.length) return (s.legal || []).length ? { st: 'missing', note: 'No requirement in the legal and regulatory register is confirmed as applying', gapIds: ['legalConfirm'] } : { st: 'missing', note: 'No applicable requirements in the legal and regulatory register' };
+        var lt = share(applying.filter(function (l) { return (l.controls || []).length; }).length, applying.length, 'Every applicable legal, regulatory and contractual requirement is linked to the controls that meet it', 'applicable requirement(s) not linked to any control');
+        if (lt.st !== 'done') lt.gapIds = ['legalConfirm'];
+        return lt;
       case 'mrIssues':
         if (!lastReview) return noReview;
         return lastInputs.issues ? { st: 'done', note: 'Management review of ' + lastReview.date + ' recorded changes in issues' } : { st: 'partial', note: 'The latest management review has no recorded input on changes in issues' };
@@ -16841,16 +16862,18 @@
         return problems.length ? { st: 'partial', note: problems.join('; ') } : { st: 'done', note: 'Every completed audit has its scope, auditor and summary recorded, and no auditor audited a clause they own' };
       case 'operating':
         var overdue = (s.actions || []).filter(function (a) { return a && a.status !== 'Done' && a.status !== 'Closed' && a.status !== 'Cancelled' && a.due && daysBetweenDateStr(a.due, today) > 30; }).length;
-        var parts = [];
+        var parts = [], oGaps = [];
         if (is42) {
-          if (!(ai.length && ai.every(function (x) { return within(x.lastReviewed, 365); }))) parts.push('AI system register not reviewed within 12 months');
+          if (!(ai.length && ai.every(function (x) { return within(x.lastReviewed, 365); }))) { parts.push('AI system register not reviewed within 12 months'); oGaps.push(ai.length ? 'aiReviewed' : 'aiRegister'); }
         } else if (is701) {
-          privacyRunning(s, today).parts.forEach(function (x) { parts.push(x); });
-        } else if (!within(lastScan, 90)) parts.push(lastScan ? 'last posture scan more than 90 days ago' : 'no posture scan yet');
-        if (!openRisks.length) parts.push(is42 ? 'no AI risks recorded' : is701 ? 'no privacy risks recorded' : 'no risks recorded');
-        else if (!openRisks.every(function (r) { return within(r.lastReviewed, 365); })) parts.push(riskWord + 's not all reviewed in 12 months');
-        if (overdue) parts.push(overdue + ' action(s) more than 30 days overdue');
-        return parts.length ? { st: 'partial', note: parts.join('; ') } : { st: 'done', note: is42 ? 'AI register and AI risks reviewed within 12 months, no action more than 30 days overdue' : is701 ? 'Record of processing reviewed, no request from an individual overdue, privacy risks reviewed within 12 months, no action more than 30 days overdue' : 'Posture scan within 90 days, risks reviewed within 12 months, no action more than 30 days overdue' };
+          var prp = privacyRunning(s, today).parts;
+          prp.forEach(function (x) { parts.push(x); });
+          if (prp.length) oGaps.push('privacyRunning');
+        } else if (!within(lastScan, 90)) { parts.push(lastScan ? 'last posture scan more than 90 days ago' : 'no posture scan yet'); oGaps.push('scan'); }
+        if (!openRisks.length) { parts.push(is42 ? 'no AI risks recorded' : is701 ? 'no privacy risks recorded' : 'no risks recorded'); oGaps.push('risks'); }
+        else if (!openRisks.every(function (r) { return within(r.lastReviewed, 365); })) { parts.push(riskWord + 's not all reviewed in 12 months'); oGaps.push('riskReviewed'); }
+        if (overdue) { parts.push(overdue + ' action(s) more than 30 days overdue'); oGaps.push('actionsOverdue'); }
+        return parts.length ? { st: 'partial', gapIds: oGaps, note: parts.join('; ') } : { st: 'done', note: is42 ? 'AI register and AI risks reviewed within 12 months, no action more than 30 days overdue' : is701 ? 'Record of processing reviewed, no request from an individual overdue, privacy risks reviewed within 12 months, no action more than 30 days overdue' : 'Posture scan within 90 days, risks reviewed within 12 months, no action more than 30 days overdue' };
       case 'auditLog':
         var recent = (s.auditLog || []).filter(function (e) { return within(e.entryDateTime, 90); }).length;
         return recent ? { st: 'done', note: recent + ' dated audit log entries in the last 90 days' } : { st: 'missing', note: 'No recorded activity in the last 90 days' };
@@ -16948,12 +16971,25 @@
           /* Name the part that is missing: the document, the record, or both. */
           var def = MANDATORY_DOCS.find(function (x) { return x.ref === src.md; });
           if (def && def.tpl) { var dp = docPart(def.tpl); if (dp.st !== 'done') mdGaps.push({ kind: 'doc', id: def.tpl, st: dp.st }); }
-          if (def && def.record && MD_RECORD_FIX[def.record] && clauseRecordStatus(MD_RECORD_FIX[def.record], s).st !== 'done') mdGaps.push({ kind: 'record', id: MD_RECORD_FIX[def.record] });
+          if (def && def.record && MD_RECORD_FIX[def.record]) {
+            var rs = clauseRecordStatus(MD_RECORD_FIX[def.record], s);
+            if (rs.st !== 'done') (rs.gapIds || [MD_RECORD_FIX[def.record]]).forEach(function (id) { mdGaps.push({ kind: 'record', id: id }); });
+            /* The Stage 1 item is stricter than the clause's own record check (every legal requirement decided and owned; every
+               training record complete). The step that is left is the people's, so say so rather than offer the first button again. */
+            else if (def.record === 'legal') mdGaps.push({ kind: 'record', id: 'legalConfirm' });
+            else if (def.record === 'training') mdGaps.push({ kind: 'record', id: 'trainingWaiting' });
+          }
           if (!mdGaps.length) mdGaps.push({ kind: 'md', id: src.md });
         }
         parts.push(m ? { st: m.status, note: m.note, gaps: mdGaps } : { st: 'missing', note: 'Not yet recorded', gaps: mdGaps });
       }
-      [].concat(src.record || []).forEach(function (k) { var p = clauseRecordStatus(k, s); p.gap = { kind: 'record', id: k }; parts.push(p); });
+      [].concat(src.record || []).forEach(function (k) {
+        var p = clauseRecordStatus(k, s);
+        /* A record can name the specific step still missing (gapIds), so the button shown is the one that fixes it. */
+        p.gap = { kind: 'record', id: k };
+        if (p.gapIds) p.gaps = p.gapIds.map(function (id) { return { kind: 'record', id: id }; });
+        parts.push(p);
+      });
       if (!parts.length) return null;
       var worst = parts.reduce(function (w, p) { return rank[p.st] < rank[w.st] ? p : w; }, parts[0]);
       return { st: worst.st, gaps: parts.filter(function (p) { return p.st !== 'done'; }).reduce(function (a, p) { return a.concat(p.gaps || [p.gap]); }, []),
@@ -17006,8 +17042,19 @@
     auditsPlanned: { by: 'checkpoint', key: 'auditPlan', label: 'Schedule the internal audit programme', action: 'App.planAuditProgramme' },
     auditDone: { by: 'meeting', key: 'auditRun', label: 'Run the scheduled internal audit with its workpack', action: 'App.go', arg: 'audits' },
     auditImpartial: { by: 'meeting', key: 'auditRun', label: 'Run the scheduled internal audit with its workpack', action: 'App.go', arg: 'audits' },
-    auditLog: { by: 'checkpoint', key: 'rhythm', label: 'Schedule the operating rhythm and run the posture scan', action: 'App.setupOperatingRhythm' },
-    operating: { by: 'checkpoint', key: 'rhythm', label: 'Schedule the operating rhythm and run the posture scan', action: 'App.setupOperatingRhythm' },
+    auditLog: { by: 'checkpoint', key: 'rhythm', label: 'Schedule the operating rhythm', action: 'App.setupOperatingRhythm' },
+    /* What the operating clause reads: a scan, risk reviews and overdue actions. Scheduling the rhythm changes none of them. */
+    operating: { by: 'checkpoint', key: 'rhythm', label: 'Schedule the operating rhythm', action: 'App.setupOperatingRhythm' },
+    scan: { by: 'checkpoint', key: 'scan', label: 'Run the posture scan', action: 'App.runScanFromDash' },
+    aiReviewed: { by: 'you', key: 'aiReviewed', label: 'Review each AI system in the register', action: 'App.go', arg: 'aisystems' },
+    privacyRunning: { by: 'you', key: 'privacyRunning', label: 'Review the record of processing and any overdue requests from individuals', action: 'App.go', arg: 'privacy' },
+    actionsOverdue: { by: 'you', key: 'actionsOverdue', label: 'Close or re-date the actions more than 30 days overdue', action: 'App.go', arg: 'actions' },
+    objectivesOffTrack: { by: 'you', key: 'objectivesOffTrack', label: 'Bring the objectives back on track, or record their outcome', action: 'App.go', arg: 'objectives' },
+    /* With people: Checkpoint has done its part and the button would only say "already done". `waiting` names what the screen counts. */
+    trainingWaiting: { by: 'you', key: 'trainingWaiting', waiting: 'training', label: 'Staff are finishing their awareness training', action: 'App.go', arg: 'training' },
+    policyDue: { by: 'checkpoint', key: 'acknowledge', label: 'Ask staff to acknowledge the policy again (due yearly)', action: 'App.startPolicyCampaign' },
+    policyWaiting: { by: 'you', key: 'policyWaiting', waiting: 'policy', label: 'Staff are acknowledging the policy', action: 'App.go', arg: 'attestations' },
+    legalConfirm: { by: 'you', key: 'legalConfirm', waiting: 'legal', label: 'Confirm which legal and regulatory requirements apply, and link each to a control', action: 'App.go', arg: 'legal' },
     soa: { by: 'you', key: 'soa', label: 'Annex A: decide and progress each control in the Statement of Applicability', action: 'App.go', arg: 'soa' },
     aiRegister: { by: 'you', key: 'aiRegister', label: 'Record each AI system with its owner and purpose', action: 'App.go', arg: 'aisystems' },
     aiImpact: { by: 'you', key: 'aiImpact', label: 'Complete the impact assessment for each AI system', action: 'App.go', arg: 'aisystems' },
@@ -17036,7 +17083,7 @@
       if (g.kind === 'doc') add(docFix(g.id, ctx.titles, g.st));
       else if (g.kind === 'profile') add({ by: 'you', key: 'profile', label: 'Answer the scope & context questionnaire', action: 'App.orgProfileWizard' });
       else if (g.kind === 'record') {
-        if (g.id === 'mandatoryAll' || g.id === 'pimsCore' || g.id === 'aimsCore') add({ by: 'checkpoint', key: 'stage1', label: 'Work through the Stage 1 checklist', action: 'App.go', arg: 'certification' });
+        if (g.id === 'mandatoryAll' || g.id === 'pimsCore' || g.id === 'aimsCore') add({ by: 'you', key: 'stage1', waiting: 'stage1', label: 'Finish the Stage 1 checklist', action: 'App.go', arg: 'certification' });
         else add(CLAUSE_RECORD_FIXES[g.id]);
       } else if (g.kind === 'md') {
         var m = MANDATORY_DOCS.find(function (x) { return x.ref === g.id; });
@@ -18619,7 +18666,7 @@
     return d.toISOString().slice(0, 10);
   }
   function preCertificationAudits(today, fw, existing) {
-    var fwLabel = fw === 'iso42001' ? 'Annex A (AI controls)' : 'Annex A (all themes)';
+    var fwLabel = fw === 'iso42001' ? 'Annex A (AI controls)' : fw === 'iso27701' ? 'Annex A (privacy controls)' : 'Annex A (all themes)';
     var have = {};
     (existing || []).forEach(function (a) { if (a && a.scope) have[a.scope] = true; });
     return [

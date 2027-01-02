@@ -12,6 +12,18 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.313.4',
+    date: '2026-12-31',
+    entries: [
+      'The "Getting the clauses to 100%" list now shows the step that is really left. Training, policy and legal rows that Checkpoint has already done, and that now wait on people, move to a new "Waiting on people" group. They say how many people still have training to finish, who has not acknowledged the policy, and how many legal requirements are still to confirm, instead of offering the same button again.',
+      'The row that said "Schedule the operating rhythm and run the posture scan" is now the step that is missing: run the posture scan, review the risks that are due, or close the overdue actions. For ISO 42001 it asks for the AI system review, and for ISO 27701 the record of processing. The ISO 42001 objectives row points at the AI system register when that is what is missing.',
+      'The internal audit programme now schedules ISO 27701 audits as well, so ISO 27701 Clause 9.2 can be met. Each audit is for one management system.',
+      'Sending a policy again no longer asks anyone who already acknowledged that version, or who already has a request open for it. A new version of the policy asks everyone again, and so does a year passing: an acknowledgement over a year old no longer counts, the clause row returns as due, and staff are asked again. A tick on the send screen, "Ask people again who already acknowledged this version", asks them sooner if you want. Nobody gets a second email for a request that is still open.',
+      'The clauses screen redraws as soon as you finish a step, so a finished row goes without leaving the screen.',
+      'Nothing already saved changes. Existing audits, training, acknowledgements and legal rows are untouched, and earlier versions of Checkpoint still read everything.'
+    ]
+  },
+  {
     version: '1.313.3',
     date: '2026-12-30',
     entries: [

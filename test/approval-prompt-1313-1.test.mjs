@@ -134,7 +134,7 @@ describe('send after approval when everyone already has a request', { skip: skip
       await modal.locator('.m-btns .btn', { hasText: 'Send now' }).click();
       await a.waitForFunction(() => /Nothing new was sent/.test(document.getElementById('modalBox').innerText), null, { timeout: 20000 });
       const t = await modal.innerText();
-      assert.match(t, /anna/); assert.match(t, /ben/); assert.match(t, /already have an open request/);
+      assert.match(t, /anna/); assert.match(t, /ben/); assert.match(t, /already have a request/);
       assert.equal(robot.items('Attestations').length, 2, 'nothing added');
     });
   });

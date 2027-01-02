@@ -2534,6 +2534,7 @@ window.DemoStore = (function () {
     },
     updateAttestation: async function () { persist(); },
     currentAttestationRows: async function () { return (S.attestations || []).slice(); },
+    currentAuditRows: async function () { return (S.audits || []).slice(); },
     addAudit: async function (a) { S.audits.push(a); persist(); },
     addIncident: async function (n) { S.incidents.push(n); persist(); },
     updateIncident: async function () { persist(); },
@@ -5098,6 +5099,11 @@ window.SpStore = (function () {
         var f = i.fields || {};
         return { docName: f.DocName || '', docVersion: f.DocVersion || '', upn: f.UserUpn || '', userId: f.UserId || '', status: f.Status || 'Assigned', acknowledged: f.AcknowledgedDate || '' };
       });
+    },
+    /* The Audits register as SharePoint holds it right now, so scheduling the programme from a window opened before
+       another finished does not schedule it twice (1.313.4). */
+    currentAuditRows: async function () {
+      return (await items('Audits')).map(function (i) { var f = i.fields || {}; return { fw: f.Framework || 'iso27001', scope: f.Scope || '' }; });
     },
     updateAttestation: async function (a) {
       await patchItem('Attestations', a._sp, {
