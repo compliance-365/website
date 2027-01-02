@@ -10,7 +10,7 @@ const CLIPS = ['posture-scan', 'training', 'suppliers', 'incidents', 'automation
 
 test('the home page has the story film and the five clips, and the old black explainer box is gone', () => {
   assert.match(home, /<HomeFilm \/>/);
-  assert.match(home, /<HomeShowcase \/>/);
+  assert.match(home, /<HomeShowcase cta=\{false\} \/>/);
   assert.doesNotMatch(home, /HomeExplainer/);
 });
 
