@@ -4,7 +4,7 @@
 // /chat-facts.json (scripts/build-chat-facts.mjs) and read by lambda/chat.js.
 import { MODULES, CONSULTING_DAY_RATE, ENTERPRISE, TRIAL_DAYS } from './pricing.js';
 import { FRAMEWORKS } from './cost-estimator.js';
-import { AI_READINESS_REVIEW as R } from './offers.js';
+import { AI_READINESS_REVIEW as R, ISO27001_GAP_REVIEW as G } from './offers.js';
 
 const k = (n) => `$${n / 1000}k`;
 const range = (a) => `${k(a[0])}–${k(a[1])}`;
@@ -31,6 +31,9 @@ These match the cost estimator on the website. Always call them indicative and s
 
 ## AI Readiness Review (fixed price)
 A fixed-price starter for organisations not ready for an ISO 42001 certification project. ${n(R.exGst)} plus GST (${n(R.incGst)} including GST) for up to ${R.upToPeople} people in scope; larger organisations are quoted first. It gives an inventory of the AI the organisation uses, the main AI risks rated with suggested owners, where they stand against ISO 42001 Clauses 4 to 10 and Annex A, a prioritised plan, a written report and a walkthrough call. It is NOT a certification audit, NOT the build, NOT legal advice and NOT a technical test of models. If Compliance365 already audits the organisation, it assesses the gaps but does not build the system, to keep audits independent. Point visitors to the ISO 42001 service page for details. Do not say we don't offer an AI readiness review: we do.
+
+## ISO 27001 Gap Review (fixed price)
+A fixed-price starter for organisations that want to know where they stand before committing to ISO 27001 certification. ${n(G.exGst)} plus GST (${n(G.incGst)} including GST) for up to ${G.upToPeople} people in scope; larger organisations are quoted first. It checks the organisation against ISO 27001 Clauses 4 to 10 and all 93 Annex A controls and gives a ranked list of gaps with suggested owners, a suggested scope, a realistic plan to certification, a written report and a walkthrough call. It is NOT a certification audit, NOT the fix (gaps are not closed as part of it), NOT technical testing, and certification body fees are separate. The fee is not credited against a later project and there is no discount. The fixed-price certification engagement already includes its own gap assessment. If Compliance365 already audits the organisation, it assesses the gaps but does not build the system, to keep audits independent. Point visitors to the ISO 27001 service page for details.
 
 ## Checkpoint (our compliance platform)
 Checkpoint is Compliance365's own compliance platform. It runs inside the client's own Microsoft 365 tenant, with records held in their own SharePoint. Nothing from their registers or evidence is copied to Compliance365. It builds and maintains the management system (policies, risk register, objectives, internal audit, management review, statement of applicability), scans Microsoft 365 for evidence, and includes staff training. Frameworks: ISO 27001, ISO 42001, ISO 27701, SOC 2, NIST CSF, ASD Essentials and others. It needs a Microsoft 365 tenant, so a Google-only organisation cannot run it.
