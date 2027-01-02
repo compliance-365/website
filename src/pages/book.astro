@@ -23,7 +23,19 @@ const API_URL = 'https://zzb9g575zh.execute-api.ap-southeast-2.amazonaws.com/Pro
         <p class="muted" style="margin-bottom:10px;">
           Choose a time that works for you — or send us a quick message if you'd prefer.
         </p>
-        <div class="muted" style="margin-bottom:18px;">
+        
+
+        <div class="card spot" style="padding:2.5rem;border-radius:16px;text-align:center;">
+          <div style="width:56px;height:56px;border-radius:12px;background:rgba(190, 74, 30,0.08);display:flex;align-items:center;justify-content:center;margin:0 auto 1.25rem;">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#BE4A1E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          </div>
+          <h2 style="margin-top:0;font-size:1.25rem;">Open the booking calendar</h2>
+          <p class="muted small" style="max-width:340px;margin:0.5rem auto 1.5rem;">
+            Opens in a new tab — pick a 30-minute slot that suits you (or 15 for a quick question), and a Microsoft Teams link is generated automatically.
+          </p>
+          <a href={bookingsUrl} target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="width:100%;justify-content:center;">Choose a time →</a>
+        </div>
+        <div class="muted" style="margin-top:22px;">
           <p style="margin:0 0 4px"><strong>On the call (30 minutes, on Teams, with a senior consultant)</strong></p>
           <ul style="margin:0 0 12px;padding-left:1.2rem">
             <li>You tell us what is driving it: a customer, a tender or a certificate.</li>
@@ -35,17 +47,6 @@ const API_URL = 'https://zzb9g575zh.execute-api.ap-southeast-2.amazonaws.com/Pro
           <p style="margin:0 0 4px"><strong>You leave with</strong></p>
           <p style="margin:0 0 12px">A clear recommendation. If you want a fixed price, we send a written quote. No selling, no obligation.</p>
           <p class="small" style="margin:0"><a href={base + 'sample-documents/'}>See the documents you would get first &rarr;</a></p>
-        </div>
-
-        <div class="card spot" style="padding:2.5rem;border-radius:16px;text-align:center;">
-          <div style="width:56px;height:56px;border-radius:12px;background:rgba(190, 74, 30,0.08);display:flex;align-items:center;justify-content:center;margin:0 auto 1.25rem;">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#BE4A1E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-          </div>
-          <h2 style="margin-top:0;font-size:1.25rem;">Open the booking calendar</h2>
-          <p class="muted small" style="max-width:340px;margin:0.5rem auto 1.5rem;">
-            Opens in a new tab — pick a 30-minute slot that suits you (or 15 for a quick question), and a Microsoft Teams link is generated automatically.
-          </p>
-          <a href={bookingsUrl} target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="width:100%;justify-content:center;">Choose a time →</a>
         </div>
       </div>
 
