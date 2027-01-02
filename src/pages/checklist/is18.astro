@@ -6,6 +6,8 @@ import CinematicBackground from '../../components/CinematicBackground.astro';
 import LinkedInFollow from '../../components/LinkedInFollow.astro';
 import ChecklistStart from '../../components/ChecklistStart.astro';
 import ChecklistWizard from '../../components/ChecklistWizard.astro';
+import ChecklistPlan from '../../components/ChecklistPlan.astro';
+import { FIRST_STEPS } from '../../data/checklist-first-steps.js';
 
 const base = import.meta.env.BASE_URL || '/';
 const STANDARD = 'IS18 (Queensland Government Information and Cyber Security Policy)';
@@ -319,6 +321,7 @@ const TOTAL_Q = QUESTIONS.length;
         <a href={`${base}checklist/soc2/`} style="padding:5px 12px;border-radius:6px;background:#F5F0E8;color:var(--text-subtle);font-size:0.8rem;font-weight:600;text-decoration:none;">SOC 2</a>
         <a href={`${base}checklist/disp-ism-irap/`} style="padding:5px 12px;border-radius:6px;background:#F5F0E8;color:var(--text-subtle);font-size:0.8rem;font-weight:600;text-decoration:none;">DISP / ISM / IRAP</a>
         <a href={`${base}checklist/is18/`} style="padding:5px 12px;border-radius:6px;background:#BE4A1E;color:var(--on-accent);font-size:0.8rem;font-weight:600;text-decoration:none;" aria-current="page">IS18</a>
+        <a href={`${base}checklist/nist-csf/`} style="padding:5px 12px;border-radius:6px;background:#F5F0E8;color:#3A3632;font-size:0.8rem;font-weight:600;text-decoration:none;">NIST CSF</a>
       </div>
     </div>
   </div>
@@ -425,6 +428,8 @@ const TOTAL_Q = QUESTIONS.length;
               );
             })}
 
+            <ChecklistPlan slug="is18" />
+
             <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-top:2rem;">
               <button type="button" id="back-to-stage-1" class="btn btn-outline" style="display:none;cursor:pointer;"><- Back to environment</button>
               <button type="button" id="resetBtn" class="btn btn-outline" style="cursor:pointer;color:var(--danger-ink);border-color:#fca5a5;">Reset all answers</button>
@@ -491,7 +496,7 @@ const TOTAL_Q = QUESTIONS.length;
   <ChecklistWizard />
 
   <script is:inline src={`${base}assets/checklist-report.js`} defer></script>
-  <script type="application/json" id="cl-guidance" set:html={JSON.stringify(Object.fromEntries(QUESTIONS.map((q) => [q.id, { hint: q.hint || "", examples: q.examples || [], eff: q.eff || "", own: q.own || "" }])))} />
+  <script type="application/json" id="cl-guidance" set:html={JSON.stringify(Object.fromEntries(QUESTIONS.map((q) => [q.id, { hint: q.hint || "", examples: q.examples || [], eff: q.eff || "", own: q.own || "", start: FIRST_STEPS['is18'][q.id] || "" }])))} />
 
   <script is:inline>
     (() => {
@@ -536,6 +541,8 @@ const TOTAL_Q = QUESTIONS.length;
       const TOTAL_Q = QUESTIONS.length;
       const state = Object.fromEntries(QUESTIONS.map(q => [q.id, null]));
       const env = {};
+      /* Published for the shared "Your plan" (public/assets/checklist-plan.js). */
+      window.c365Checklist = { QUESTIONS, GROUPS, state, env, compute, computeSection, getBand };
 
       (document.readyState === 'loading') ? document.addEventListener('DOMContentLoaded', setup) : setup();
 
@@ -732,6 +739,7 @@ const TOTAL_Q = QUESTIONS.length;
         const btn = document.getElementById('pdfBtn');
         btn.disabled = !allDone; btn.style.cursor = allDone ? 'pointer' : 'not-allowed'; btn.style.opacity = allDone ? '1' : '0.5';
         document.getElementById('pdf-helper').textContent = allDone ? 'Click to generate and email your report' : `${TOTAL_Q - answered} question${TOTAL_Q - answered === 1 ? '' : 's'} remaining`;
+        if (window.c365PlanRender) window.c365PlanRender();
         const aiBtn = document.getElementById('aiDiscussBtn');
         if (aiBtn) { aiBtn.disabled = !allDone; aiBtn.style.cursor = allDone ? 'pointer' : 'not-allowed'; aiBtn.style.opacity = allDone ? '1' : '0.5'; }
       }
@@ -765,7 +773,7 @@ const TOTAL_Q = QUESTIONS.length;
               name: env['contact-name'] || env['org-name'] || 'Anonymous',
               email: env['contact-email'] || 'noreply@compliance365.com.au',
               subject: `IS18 Readiness Check - ${env['org-name'] || 'Anonymous'} - ${score}%`,
-              message: lines.join('\n') + (env['heard-about'] ? '\n\nHow they heard about us: ' + env['heard-about'] : '') + (typeof window.c365LeadSource === 'function' ? window.c365LeadSource() : ''),
+              message: lines.join('\n') + (window.c365PlanLeadText ? window.c365PlanLeadText() : '') + (env['heard-about'] ? '\n\nHow they heard about us: ' + env['heard-about'] : '') + (typeof window.c365LeadSource === 'function' ? window.c365LeadSource() : ''),
             }),
           });
         } catch (err) { console.warn('API submission failed:', err); }
@@ -778,6 +786,8 @@ const TOTAL_Q = QUESTIONS.length;
         return window.c365ChecklistReport({
           title: "IS18 readiness report", framework: "IS18", fileStem: "is18_readiness_",
           org: env['org-name'], contact: env['contact-name'],
+          cost: window.c365PlanCost ? window.c365PlanCost() : null,
+          summary: window.c365PlanSummary ? window.c365PlanSummary() : true,
           details: [["Relationship to IS18", env["org-sector"]], ["Size", env["org-size"]], ["Driver", env["trigger"]], ["Highest classification", env["classification"]]],
           score: comp.score, answered: comp.answered, total: QUESTIONS.length, band: getBand(comp.score, comp.answered),
           groups: GROUPS.map(function (g) { return { key: g.key, title: g.title, pct: computeSection(g.key).pct }; }),

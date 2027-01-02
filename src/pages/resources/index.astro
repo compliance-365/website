@@ -170,6 +170,14 @@ const GUIDES = [
     readTime: '18 min read',
   },
   {
+    slug: 'essential-eight-to-iso27001-annex-a',
+    title: 'Essential Eight to ISO 27001 Annex A: How Each Strategy Maps',
+    desc: 'Which Annex A controls each Essential Eight strategy supports at Maturity Level 2, the evidence that serves both audits, where the two differ, and a free CSV.',
+    img: `${base}assets/illus-essential-eight.svg`,
+    badge: 'Essential Eight · ISO 27001 · Mapping',
+    readTime: '7 min read',
+  },
+  {
     slug: 'essential-eight-to-essentials-mapping',
     title: 'Essential Eight to ASD Essentials: How Each Strategy Maps',
     desc: 'ASD\'s own mapping of each Essential Eight strategy to the Essentials actions and domains, the 23 actions it does not cover, and the Microsoft 365 evidence.',
@@ -261,12 +269,16 @@ const GUIDES = [
 
 // ── Free tools ────────────────────────────────────────────
 const TOOLS = [
+  { title: 'Australian Compliance Starter Pack', target: `${base}free-roadmap/`, badge: 'All frameworks', meta: 'Free, email needed',
+    desc: 'Readiness checklists, practitioner guides and our monthly compliance digest, in one free pack.' },
   { title: 'CPS 234 Self-Assessment', target: `${base}cps234-self-assessment/`, badge: 'APRA · CPS 234', meta: '24 questions · ~10 min',
     desc: 'Score your position against all 24 CPS 234 requirements, see your weakest domains, and get the gaps to close first.' },
   { title: 'CPS 234 Notification Deadline Calculator', target: `${base}cps234-notification-calculator/`, badge: 'APRA · CPS 234', meta: 'Under a minute',
     desc: 'Enter when you became aware and see both deadlines: 72 hours for a material incident and 10 business days for a control weakness.' },
   { title: 'Free Domain Check', target: `${base}check-your-domain/`, badge: 'ISO 27001 · A.5.14 · A.8.24', meta: 'Under a minute',
     desc: 'Type your domain and see whether email can be forged in your name (SPF, DMARC, DKIM) and whether your website certificate and HTTPS are sound.' },
+  { title: 'Customer Security Questionnaire Help', target: `${base}security-questionnaire-help/`, badge: 'ISO 27001 · ISO 42001 · SOC 2', meta: '~5 min',
+    desc: 'A customer sent a security or AI questionnaire? Pick the questions and see what each one asks, what evidence to have ready and what to fix first.' },
   { title: 'Automated Decisions Privacy Policy Checker', target: `${base}automated-decisions-checker/`, badge: 'Privacy Act · APP 1', meta: '~5 min',
     desc: 'From 10 December 2026 your privacy policy must describe automated decisions. Find which systems are caught and get draft wording.' },
   { title: 'Frameworks by Sector', target: `${base}framework-by-sector/`, badge: 'All frameworks', meta: '9 sectors',

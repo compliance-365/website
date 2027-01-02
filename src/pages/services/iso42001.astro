@@ -12,6 +12,7 @@ import CinematicBackground from '../../components/CinematicBackground.astro';
 import EuAiActClassifier from '../../components/EuAiActClassifier.astro';
 import DigestSignup from '../../components/DigestSignup.astro';
 
+import SampleReport from '../../components/SampleReport.astro';
 const base = import.meta.env.BASE_URL || '/';
 const ctaUrl = 'https://outlook.office.com/book/Compliance3652@compliance365.com.au/?ismsaljsauthenabled';
 
@@ -447,7 +448,7 @@ const faqLd = {
         <CheckpointShot id="soaIso42001" label="Statement of Applicability — ISO 42001" />
         <p class="muted small" style="margin-top:0.75rem;">
           10 of the <a href={`${base}resources/iso42001-annex-a-controls/`}>38 Annex A controls</a> above are proposed automatically from a Checkpoint posture scan of your Microsoft 365 tenant — the rest (AI policy content, impact assessments, design documentation) are process controls no live signal can honestly evidence, so they stay self-reported. Doing it yourself? See <a href={`${base}resources/iso42001-microsoft-365/`}>ISO 42001 on Microsoft 365</a>.
-        </p>
+         Two records you will need are free to start on: the <a href={`${base}resources/ai-impact-assessment/`}>AI impact assessment template</a> and the <a href={`${base}resources/iso42001-policy-pack/`}>policy pack explained</a>.</p>
       </div>
     </div>
   </section>
@@ -646,8 +647,8 @@ const faqLd = {
 
       <div class="final-buttons">
         <a href={ctaUrl} class="btn-hdk-primary">Book a free 30-min call</a>
-        <a href={`${base}checklist/iso42001/`} class="btn-hdk-ghost">Take the 15-min assessment</a>
       </div>
+      <SampleReport slug="iso42001" variant="band" />
       <p style="margin-top:1.75rem;">
         <button data-chat-prompt="I'm looking at your ISO 42001 AI governance service page. I have questions about ISO 42001 — can you help me understand what it covers, whether my organisation needs it given our AI use, and what certification looks like?" style="background:transparent;border:none;color:rgba(250,247,241,.55);font-size:0.95rem;cursor:pointer;text-decoration:underline;padding:0;">
           Have a question? Ask AI &rarr;

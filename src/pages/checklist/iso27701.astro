@@ -6,6 +6,8 @@ import CinematicBackground from '../../components/CinematicBackground.astro';
 import LinkedInFollow from '../../components/LinkedInFollow.astro';
 import ChecklistStart from '../../components/ChecklistStart.astro';
 import ChecklistWizard from '../../components/ChecklistWizard.astro';
+import ChecklistPlan from '../../components/ChecklistPlan.astro';
+import { FIRST_STEPS } from '../../data/checklist-first-steps.js';
 
 const base = import.meta.env.BASE_URL || '/';
 const STANDARD = 'ISO 27701 (Privacy)';
@@ -97,6 +99,7 @@ const TOTAL_Q = QUESTIONS.length;
         <a href={`${base}checklist/soc2/`} style="padding:5px 12px;border-radius:6px;background:#F5F0E8;color:#3A3632;font-size:0.8rem;font-weight:600;text-decoration:none;">SOC 2</a>
         <a href={`${base}checklist/disp-ism-irap/`} style="padding:5px 12px;border-radius:6px;background:#F5F0E8;color:#3A3632;font-size:0.8rem;font-weight:600;text-decoration:none;">DISP / ISM / IRAP</a>
         <a href={`${base}checklist/is18/`} style="padding:5px 12px;border-radius:6px;background:#F5F0E8;color:var(--text-subtle);font-size:0.8rem;font-weight:600;text-decoration:none;">IS18</a>
+        <a href={`${base}checklist/nist-csf/`} style="padding:5px 12px;border-radius:6px;background:#F5F0E8;color:#3A3632;font-size:0.8rem;font-weight:600;text-decoration:none;">NIST CSF</a>
       </div>
     </div>
   </div>
@@ -209,6 +212,8 @@ const TOTAL_Q = QUESTIONS.length;
               );
             })}
 
+            <ChecklistPlan slug="iso27701" />
+
             <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-top:2rem;">
               <button type="button" id="back-to-stage-1" class="btn btn-outline" style="display:none;cursor:pointer;"><- Back to environment</button>
               <button type="button" id="resetBtn" class="btn btn-outline" style="cursor:pointer;color:#9B1C2E;border-color:#fca5a5;">Reset all answers</button>
@@ -276,7 +281,7 @@ const TOTAL_Q = QUESTIONS.length;
 
   <!-- jsPDF -->
   <script is:inline src={`${base}assets/checklist-report.js`} defer></script>
-  <script type="application/json" id="cl-guidance" set:html={JSON.stringify(Object.fromEntries(QUESTIONS.map((q) => [q.id, { hint: q.hint || "", examples: q.examples || [], eff: q.eff || "", own: q.own || "" }])))} />
+  <script type="application/json" id="cl-guidance" set:html={JSON.stringify(Object.fromEntries(QUESTIONS.map((q) => [q.id, { hint: q.hint || "", examples: q.examples || [], eff: q.eff || "", own: q.own || "", start: FIRST_STEPS['iso27701'][q.id] || "" }])))} />
 
   <script is:inline>
     (() => {
@@ -316,6 +321,8 @@ const TOTAL_Q = QUESTIONS.length;
       const TOTAL_Q = QUESTIONS.length;
       const state = Object.fromEntries(QUESTIONS.map(q => [q.id, null]));
       const env = {};
+      /* Published for the shared "Your plan" (public/assets/checklist-plan.js). */
+      window.c365Checklist = { QUESTIONS, GROUPS, state, env, compute, computeSection, getBand };
 
       (document.readyState === 'loading') ? document.addEventListener('DOMContentLoaded', setup) : setup();
 
@@ -555,6 +562,7 @@ const TOTAL_Q = QUESTIONS.length;
         document.getElementById('pdf-helper').textContent = allDone
           ? 'Click to generate and email your report'
           : `${TOTAL_Q - answered} question${TOTAL_Q - answered === 1 ? '' : 's'} remaining`;
+        if (window.c365PlanRender) window.c365PlanRender();
         const aiBtn = document.getElementById('aiDiscussBtn');
         if (aiBtn) {
           aiBtn.disabled = !allDone;
@@ -590,7 +598,7 @@ const TOTAL_Q = QUESTIONS.length;
           name: env['contact-name'] || env['org-name'] || 'Anonymous',
           email: env['contact-email'] || 'noreply@compliance365.com.au',
           subject: `ISO 27701 Checklist - ${env['org-name'] || 'Anonymous'} - ${score}%`,
-          message: lines.join('\n') + (env['heard-about'] ? '\n\nHow they heard about us: ' + env['heard-about'] : '') + (typeof window.c365LeadSource === 'function' ? window.c365LeadSource() : ''),
+          message: lines.join('\n') + (window.c365PlanLeadText ? window.c365PlanLeadText() : '') + (env['heard-about'] ? '\n\nHow they heard about us: ' + env['heard-about'] : '') + (typeof window.c365LeadSource === 'function' ? window.c365LeadSource() : ''),
         };
         if (typeof window.c365SendLead === 'function') window.c365SendLead({ email: env['contact-email'], name: env['contact-name'], company: env['org-name'], heard: env['heard-about'] || '', score: score, followup: !!(document.getElementById('followup-ok') || {}).checked, form: 'ISO 27701 readiness checklist', subject: `ISO 27701 checklist: ${score}%`, message: `Readiness score ${score}% (${answered}/${TOTAL_Q} answered).` });
         try {
@@ -611,6 +619,8 @@ const TOTAL_Q = QUESTIONS.length;
         return window.c365ChecklistReport({
           title: "ISO 27701 privacy readiness report", framework: "ISO 27701", fileStem: "iso27701_readiness_",
           org: env['org-name'], contact: env['contact-name'],
+          cost: window.c365PlanCost ? window.c365PlanCost() : null,
+          summary: window.c365PlanSummary ? window.c365PlanSummary() : true,
           details: [["Sector", env["org-sector"]], ["Size", env["org-size"]], ["Driver", env["trigger"]]],
           score: comp.score, answered: comp.answered, total: QUESTIONS.length, band: getBand(comp.score, comp.answered),
           groups: GROUPS.map(function (g) { return { key: g.key, title: g.title, pct: computeSection(g.key).pct }; }),

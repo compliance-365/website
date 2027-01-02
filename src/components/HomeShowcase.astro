@@ -1,0 +1,66 @@
+---
+// Five short clips of the real Checkpoint screens, as a swipe row, plus the
+// one-click demo button. Posters only until a visitor presses play. The
+// voice is an AI voice. Sample data throughout. The list comes from
+// src/data/videos.js, which also feeds the /watch/ pages.
+import { CLIPS, VIDEO_DIR } from '../data/videos.js';
+interface Props { eyebrow?: string; heading?: string; cta?: boolean; id?: string }
+const { eyebrow = 'What Checkpoint does', heading = 'Five things, in under 30 seconds each', cta = true, id = 'homeShowcase' } = Astro.props;
+const base = import.meta.env.BASE_URL || '/';
+const clips = CLIPS;
+---
+<div class="hs" id={id}>
+  <p class="hs-eyebrow">{eyebrow}</p>
+  <h3 class="hs-h">{heading}</h3>
+  <ul class="hs-row" aria-label="Checkpoint clips. Swipe to see more.">
+    {clips.map((c) => (
+      <li class="hs-card">
+        <button type="button" class="hs-poster" data-clip={c.id} data-src={`${base}${VIDEO_DIR}${c.file}`} aria-label={`Play: ${c.short}, ${c.secs} seconds`}>
+          <img src={`${base}${VIDEO_DIR}${c.poster}`} alt={c.alt} width="640" height="360" loading="lazy" decoding="async" />
+          <span class="hs-play" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="#0B0B0C"><path d="M8 5v14l11-7z"/></svg></span>
+        </button>
+        <h4>{c.short} <span class="hs-len">{c.secs} sec</span></h4>
+        <p>{c.lead}</p>
+        <a class="hs-watch" href={`${base}watch/${c.slug}/`}>Watch with transcript →</a>
+      </li>
+    ))}
+  </ul>
+  <p class="hs-note">Real Checkpoint screens with sample data. Narrated with an AI voice, with captions on the picture.</p>
+  {cta && <p class="hs-cta"><a class="btn-hdk-primary" href={`${base}checkpoint/?demo=1`}>Try Checkpoint now, no sign-up</a></p>}
+</div>
+
+<style>
+  .hs { margin-top:3.5rem; }
+  .hs-eyebrow { font-family:Manrope,system-ui,sans-serif; font-size:11px; font-weight:700; letter-spacing:.2em; text-transform:uppercase; color:var(--accent-ink); margin:0 0 .5rem; }
+  .hs-h { color:#fff; margin:0 0 1.25rem; font-size:clamp(1.3rem,2.4vw,1.8rem); }
+  .hs-row { list-style:none; margin:0; padding:0 0 .75rem; display:flex; gap:1rem; overflow-x:auto; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain; }
+  .hs-card { flex:0 0 min(78vw,340px); scroll-snap-align:start; }
+  .hs-card h4 { color:#fff; margin:.8rem 0 .25rem; font-size:1.05rem; }
+  .hs-card p { margin:0; color:rgba(250,247,241,.72); font-size:.92rem; line-height:1.5; }
+  .hs-poster { position:relative; display:block; width:100%; padding:0; border:1px solid rgba(250,247,241,.14); border-radius:12px; overflow:hidden; background:#0E0D0C; cursor:pointer; aspect-ratio:16/9; }
+  .hs-poster img, .hs-card :global(video) { display:block; width:100%; height:100%; object-fit:cover; }
+  .hs-card :global(video) { border-radius:12px; background:#0E0D0C; aspect-ratio:16/9; }
+  .hs-play { position:absolute; left:50%; top:50%; width:52px; height:52px; margin:-26px 0 0 -26px; border-radius:50%; background:#BE4A1E; display:flex; align-items:center; justify-content:center; box-shadow:0 10px 26px rgba(190,74,30,.45); transition:transform .25s, background .25s; }
+  .hs-play svg { margin-left:3px; }
+  .hs-poster:hover .hs-play, .hs-poster:focus-visible .hs-play { transform:scale(1.08); background:#F0A97F; }
+  .hs-len { margin-left:.35rem; font:700 11px/1 Manrope,system-ui,sans-serif; letter-spacing:.08em; text-transform:uppercase; color:#F0A97F; white-space:nowrap; }
+  .hs-watch { display:inline-block; margin-top:.5rem; font-size:.88rem; font-weight:700; color:#F0A97F; text-decoration:none; }
+  .hs-watch:hover { text-decoration:underline; }
+  .hs-note { margin:.5rem 0 0; font-size:.85rem; color:rgba(250,247,241,.62); }
+  .hs-cta { margin:1.5rem 0 0; }
+</style>
+
+<script is:inline>
+(function () {
+  document.querySelectorAll('.hs-poster').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var v = document.createElement('video');
+      v.src = btn.dataset.src; v.controls = true; v.autoplay = true; v.playsInline = true;
+      v.setAttribute('aria-label', btn.getAttribute('aria-label').replace(/^Play: /, ''));
+      if (window.c365Track) { try { window.c365Track('home_clip_play', { clip: btn.dataset.clip }); } catch (e) {} }
+      btn.replaceWith(v);
+      v.play().catch(function () {});
+    });
+  });
+})();
+</script>

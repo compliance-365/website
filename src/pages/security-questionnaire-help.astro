@@ -1,0 +1,303 @@
+---
+import Base from '../layouts/BaseLayout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import CinematicBackground from '../components/CinematicBackground.astro';
+import { GROUPS, QUESTIONS, STATES, ASKED_OPTIONS } from '../data/questionnaire-help.js';
+
+const base = import.meta.env.BASE_URL || '/';
+const ctaUrl = `${base}book/`;
+
+const pageTitle = 'Customer Security Questionnaire Help | Compliance365';
+const pageDesc = 'A customer sent you a security or AI questionnaire? Pick the questions, see what each one really asks, what evidence a good answer needs and what to fix first. Free, in your browser.';
+
+const appLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'Customer Security Questionnaire Help',
+  applicationCategory: 'BusinessApplication',
+  operatingSystem: 'Any',
+  description: pageDesc,
+  url: 'https://www.compliance365.com.au/security-questionnaire-help/',
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'AUD' }
+};
+---
+
+<Base
+  title={pageTitle}
+  description={pageDesc}
+  schema={[appLd]}
+  breadcrumbs={[
+    { name: 'Home', url: 'https://www.compliance365.com.au/' },
+    { name: 'Security questionnaire help', url: 'https://www.compliance365.com.au/security-questionnaire-help/' }
+  ]}
+>
+  <Header />
+
+  <main id="main-content" tabindex="-1">
+
+  <section class="svc-hero">
+    <CinematicBackground static />
+    <div class="svc-hero-inner" style="grid-template-columns:1fr;max-width:860px;">
+      <div class="svc-hero-copy">
+        <p class="eyebrow">Free tool · about 5 minutes · nothing leaves your browser</p>
+        <h1>A customer sent you a <em>security questionnaire.</em> Where do you start?</h1>
+        <p class="section-lead">
+          Tick the kinds of question they asked, and say whether you do it today. You get what each question really asks, the evidence a good answer needs, and what to fix first. It never writes an answer that claims something you do not do.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="background:#FAF7F1;">
+    <div class="container" style="max-width:900px;">
+
+      <div class="qh-privacy" role="note">
+        <b>Please do not paste your customer's questionnaire, or your answers, into this page.</b> There is nowhere to type. You only tick boxes, and nothing you tick is sent anywhere unless you choose to email yourself the plan at the end.
+      </div>
+
+      <div class="qh-step">
+        <p class="qh-k">Step 1</p>
+        <h2>What is the customer asking you for?</h2>
+        <div class="qh-opts" role="radiogroup" aria-label="What the customer asked for">
+          {ASKED_OPTIONS.map((o) => (
+            <label class="qh-pill"><input type="radio" name="asked" value={o.value} /><span>{o.label}</span></label>
+          ))}
+        </div>
+      </div>
+
+      <div class="qh-step">
+        <p class="qh-k">Step 2</p>
+        <h2>Tick each topic they asked about</h2>
+        <p class="muted">Then say where you are today. Be honest. A clear "not yet" with a plan reads better than a claim they later test. <span id="qh-count" class="qh-count">0 ticked</span></p>
+        {GROUPS.map((g) => (
+          <fieldset class="qh-group" data-group={g.id}>
+            <legend>{g.label}</legend>
+            {QUESTIONS.filter((q) => q.group === g.id).map((q) => (
+              <div class="qh-q" data-id={q.id}>
+                <label class="qh-tick">
+                  <input type="checkbox" value={q.id} />
+                  <span><b>{q.short}</b><small>{q.asked}</small></span>
+                </label>
+                <div class="qh-states" hidden>
+                  <p class="qh-where">Where are you today?</p>
+                  <div class="qh-opts">
+                    {STATES.map((s) => (
+                      <label class="qh-pill"><input type="radio" name={`state-${q.id}`} value={s.value} /><span>{s.label}</span></label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </fieldset>
+        ))}
+      </div>
+
+      <div class="qh-step qh-result" id="qh-result" hidden aria-live="polite">
+        <p class="qh-k">Your plan</p>
+        <h2 id="qh-headline"></h2>
+        <ul class="qh-counts" id="qh-counts"></ul>
+        <div id="qh-sections"></div>
+
+        <div class="qh-path" id="qh-path"></div>
+
+        <div class="qh-actions">
+          <button type="button" class="btn-hdk-primary" id="qh-copy">Copy my to-do list</button>
+          <a class="btn-hdk-ghost" href={`${base}checklist/iso27001/`}>Free ISO 27001 readiness score</a>
+        </div>
+
+        <div class="qh-next" id="qh-lead">
+          <div id="qh-lead-wrap">
+            <h3>Want a second pair of eyes on this before you reply?</h3>
+            <p class="small">Send us your email and we will reply with a short plain-English plan for your customer's questions. Or <a href={ctaUrl} data-cta="book_call_questionnaire">book a 30-minute call</a> straight away.</p>
+            <form id="qh-form" novalidate>
+              <div class="qh-row">
+                <input id="qh-email" type="email" autocomplete="email" placeholder="you@company.com.au" aria-label="Work email" required />
+                <input id="qh-org" type="text" autocomplete="organization" placeholder="Organisation (optional)" aria-label="Organisation (optional)" />
+              </div>
+              <p id="qh-error" class="qh-error" role="alert" hidden>Please enter a valid email address.</p>
+              <button type="submit" class="btn-hdk-primary">Send me the plan</button>
+              <details class="qh-sends">
+                <summary>Exactly what gets sent</summary>
+                <pre id="qh-sends-text"></pre>
+              </details>
+              <p class="small">We send your email, organisation and the topic names above to our CRM (HubSpot, hosted overseas) so we can reply. We do not add you to a mailing list from this. See our <a href={`${base}privacy/`}>privacy policy</a>.</p>
+            </form>
+          </div>
+          <div id="qh-done" hidden>
+            <h3>Thanks, we have it.</h3>
+            <p class="small">We will reply to that address. If it is urgent, <a href={ctaUrl}>book a call</a>.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="qh-about">
+        <h2>What this is, and what it is not</h2>
+        <ul>
+          <li>It is general guidance on common topics, in our own words. It is not a copy of any customer's form and it does not answer your questionnaire for you.</li>
+          <li>Every customer words things differently, and contracts can add duties. Check each answer against what is true for you, and keep the evidence.</li>
+          <li>Holding a certificate is never a promise that a customer will say yes, and getting ready is never a promise that an audit will be passed.</li>
+        </ul>
+        <p class="small">Related: <a href={`${base}resources/`}>free guides and tools</a> · <a href={`${base}services/iso27001/`}>ISO 27001</a> · <a href={`${base}services/iso42001/`}>ISO 42001 AI governance</a> · <a href={`${base}check-your-domain/`}>free domain check</a></p>
+      </div>
+
+    </div>
+  </section>
+
+  </main>
+
+  <Footer />
+
+  <script>
+    import { QUESTIONS, STATES, assess, pathway, summaryText, leadMessage, answerShape } from '../data/questionnaire-help.js';
+
+    const CONTACT_API = 'https://zzb9g575zh.execute-api.ap-southeast-2.amazonaws.com/Prod/contact-us';
+    const picked: Record<string, string> = {};
+    let asked = '';
+    const $ = (id: string) => document.getElementById(id) as HTMLElement;
+    const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+    const STATE_LABEL: Record<string, string> = { yes: 'Can show it', partly: 'Partly', no: 'Not yet', '': 'To answer' };
+    const track = (name: string, p?: Record<string, unknown>) => { try { (window as any).c365Track?.(name, p || {}); } catch { /* never block the page */ } };
+    let started = false;
+
+    function detail(q: any, state: string) {
+      return `<details class="qh-item"><summary><span class="qh-tag is-${state || 'open'}">${STATE_LABEL[state]}</span><b>${esc(q.short)}</b></summary>
+        <div class="qh-body">
+          <p class="qh-asked">They ask: "${esc(q.asked)}"</p>
+          <h4>What they are really asking</h4><p>${esc(q.means)}</p>
+          <h4>Evidence a good answer needs</h4><ul>${q.evidence.map((e: string) => `<li>${esc(e)}</li>`).join('')}</ul>
+          <h4>${state === 'yes' ? 'Check before you say yes' : 'What to fix first'}</h4><p>${esc(state === 'yes' ? q.dont : q.fix)}</p>
+          ${state === 'yes' ? '' : `<h4>Careful</h4><p>${esc(q.dont)}</p>`}
+          ${state ? `<h4>The shape of an honest answer</h4><p>${esc(answerShape(state))}</p>` : ''}
+          <p class="qh-ref">${esc(q.refs)}</p>
+        </div></details>`;
+    }
+
+    function render() {
+      const r = assess(picked);
+      (document.getElementById('qh-count') as HTMLElement).textContent = `${r.total} ticked`;
+      const res = $('qh-result');
+      res.hidden = r.total === 0;
+      if (!r.total) return;
+      $('qh-headline').textContent = r.fixFirst.length
+        ? `${r.fixFirst.length} of ${r.total} topic${r.total === 1 ? '' : 's'} need work before you can answer with confidence.`
+        : r.open.length ? `Say where you are on ${r.open.length} more topic${r.open.length === 1 ? '' : 's'} to see your plan.`
+        : `You can show ${r.ready.length} of ${r.total}. Gather the evidence below before you reply.`;
+      $('qh-counts').innerHTML = [
+        ['is-no', r.counts.no, 'Not yet'], ['is-partly', r.counts.partly, 'Partly'], ['is-yes', r.counts.yes, 'Can show it'], ['is-open', r.counts.open, 'To answer']
+      ].map(([c, n, l]) => `<li class="qh-tag ${c}"><b>${n}</b> ${l}</li>`).join('');
+      const sec = (title: string, sub: string, rows: any[]) => rows.length
+        ? `<div class="qh-sec"><h3>${title}</h3><p class="small">${sub}</p>${rows.map((x) => detail(x.q, x.state)).join('')}</div>` : '';
+      $('qh-sections').innerHTML =
+        sec('Fix first', 'Biggest gaps first. Fix what you can, and be honest about the rest.', r.fixFirst) +
+        sec('Gather this evidence', 'You said you do these. Have the proof ready before you say yes.', r.ready) +
+        sec('Still to answer', 'Tick where you are on each to see what to do.', r.open);
+      $('qh-path').innerHTML = `<h3>Do you need a certificate?</h3>${pathway(asked, r).map((l) => `<p>${esc(l)}</p>`).join('')}`;
+      $('qh-sends-text').textContent = leadMessage(picked, asked) + '\n(plus your email and organisation)';
+    }
+
+    document.querySelectorAll<HTMLInputElement>('.qh-tick input').forEach((el) => el.addEventListener('change', () => {
+      const wrap = el.closest('.qh-q') as HTMLElement;
+      (wrap.querySelector('.qh-states') as HTMLElement).hidden = !el.checked;
+      if (el.checked) { picked[el.value] = ''; if (!started) { started = true; track('questionnaire_help_start'); } }
+      else { delete picked[el.value]; wrap.querySelectorAll<HTMLInputElement>('.qh-states input').forEach((x) => { x.checked = false; }); }
+      render();
+    }));
+    document.querySelectorAll<HTMLInputElement>('.qh-states input').forEach((el) => el.addEventListener('change', () => {
+      const id = (el.closest('.qh-q') as HTMLElement).dataset.id as string;
+      if (id in picked) picked[id] = el.value;
+      render();
+    }));
+    document.querySelectorAll<HTMLInputElement>('input[name="asked"]').forEach((el) => el.addEventListener('change', () => { asked = el.value; render(); }));
+
+    $('qh-copy').addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLButtonElement;
+      try { await navigator.clipboard.writeText(summaryText(picked, asked)); btn.textContent = 'Copied'; track('questionnaire_help_copy'); }
+      catch { btn.textContent = 'Could not copy on this device'; }
+      setTimeout(() => { btn.textContent = 'Copy my to-do list'; }, 2500);
+    });
+    document.querySelectorAll('[data-cta]').forEach((a) => a.addEventListener('click', () => track('cta_book_call_click', { location: 'questionnaire_help' })));
+
+    $('qh-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const email = ((document.getElementById('qh-email') as HTMLInputElement).value || '').trim();
+      const org = ((document.getElementById('qh-org') as HTMLInputElement).value || '').trim();
+      const err = $('qh-error');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.hidden = false; return; }
+      err.hidden = true;
+      const formName = 'Lead magnet: security questionnaire help';
+      const message = leadMessage(picked, asked) + '\nOrganisation: ' + (org || '(not given)');
+      const w = window as any;
+      if (typeof w.c365SendLead === 'function') {
+        w.c365SendLead({ email, company: org, form: formName, subject: 'Security questionnaire help', message, followup: false, leadType: 'questionnaire_help', track: { form_name: formName, resource: 'questionnaire-help' } });
+      }
+      try {
+        fetch(CONTACT_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+          body: JSON.stringify({ name: org || email, email, subject: 'Security questionnaire help enquiry (' + email + ')', message: message + (typeof w.c365LeadSource === 'function' ? w.c365LeadSource() : '') }) }).catch(() => {});
+      } catch { /* never block the page */ }
+      $('qh-lead-wrap').hidden = true;
+      $('qh-done').hidden = false;
+    });
+  </script>
+
+  <style is:global>
+    .qh-privacy { background: #FBEFE8; border: 1px solid #F0C8B2; border-left: 5px solid #BE4A1E; border-radius: 12px; padding: .9rem 1.2rem; margin-bottom: 1.25rem; font-size: .92rem; line-height: 1.55; color: #2A2724; }
+    .qh-step { background: #fff; border: 1px solid #E8E1D5; border-radius: 16px; padding: 1.5rem 1.6rem; margin-bottom: 1.25rem; }
+    .qh-step h2 { margin: .2rem 0 .75rem; font-size: 1.3rem; }
+    .qh-k { margin: 0; font-size: .72rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: #A63A12; }
+    .qh-count { display: inline-block; margin-left: .4rem; padding: .15rem .6rem; border-radius: 999px; background: #0B0B0C; color: #FAF7F1; font-size: .78rem; font-weight: 800; }
+    .qh-opts { display: flex; flex-wrap: wrap; gap: .45rem; }
+    .qh-pill { position: relative; cursor: pointer; }
+    .qh-pill input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+    .qh-pill span { display: inline-block; padding: .5rem .9rem; border-radius: 999px; border: 1.5px solid #DDD8CF; font-size: .85rem; font-weight: 700; color: #4A4740; background: #fff; }
+    .qh-pill:hover span { border-color: #BE4A1E; }
+    .qh-pill input:focus-visible + span { outline: 3px solid #BE4A1E; outline-offset: 2px; }
+    .qh-pill input:checked + span { background: #0B0B0C; border-color: #0B0B0C; color: #FAF7F1; }
+    .qh-group { border: 0; padding: 0; margin: 1.25rem 0 0; }
+    .qh-group legend { font-weight: 800; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: #6B6860; padding: 0; margin-bottom: .5rem; }
+    .qh-q { margin-bottom: .5rem; }
+    .qh-tick { position: relative; display: block; cursor: pointer; }
+    .qh-tick input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+    .qh-tick > span { display: block; border: 1.5px solid #DDD8CF; border-radius: 12px; padding: .75rem .95rem; background: #FAF7F1; }
+    .qh-tick b { display: block; font-size: .94rem; }
+    .qh-tick small { display: block; margin-top: .2rem; font-size: .8rem; color: #6B6860; line-height: 1.45; }
+    .qh-tick input:checked + span { border-color: #BE4A1E; background: #FBEFE8; box-shadow: inset 0 0 0 1px #BE4A1E; }
+    .qh-tick input:focus-visible + span { outline: 3px solid #BE4A1E; outline-offset: 2px; }
+    .qh-states { margin: .5rem 0 .2rem .9rem; padding-left: .9rem; border-left: 3px solid #BE4A1E; }
+    .qh-where { margin: 0 0 .4rem; font-size: .82rem; font-weight: 800; color: #2A2724; }
+    .qh-result { border: 2px solid #0B0B0C; }
+    .qh-counts { list-style: none; display: flex; flex-wrap: wrap; gap: .45rem; margin: 0 0 1.25rem; padding: 0; }
+    .qh-tag { display: inline-flex; gap: .35rem; align-items: center; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; padding: .3rem .65rem; border-radius: 6px; flex: none; }
+    .qh-tag.is-no { background: #A63A12; color: #fff; }
+    .qh-tag.is-partly { background: #B45309; color: #fff; }
+    .qh-tag.is-yes { background: #047857; color: #fff; }
+    .qh-tag.is-open { background: #F0EAE0; color: #4A4740; }
+    .qh-sec h3 { margin: 1.25rem 0 .1rem; }
+    .qh-item { border: 1px solid #E8E1D5; border-radius: 10px; margin: .5rem 0; background: #FFFCF8; }
+    .qh-item summary { cursor: pointer; padding: .7rem .9rem; display: flex; gap: .7rem; align-items: center; list-style: none; }
+    .qh-item summary::-webkit-details-marker { display: none; }
+    .qh-item summary .qh-tag { min-width: 88px; justify-content: center; }
+    .qh-item summary:focus-visible { outline: 3px solid #BE4A1E; outline-offset: 2px; }
+    .qh-body { padding: 0 1.1rem 1rem; font-size: .9rem; line-height: 1.6; color: #2A2724; }
+    .qh-body h4 { margin: .9rem 0 .2rem; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: #A63A12; }
+    .qh-body p, .qh-body ul { margin: 0; }
+    .qh-body ul { padding-left: 1.2rem; }
+    .qh-asked { font-style: italic; color: #4A4740; }
+    .qh-ref { margin-top: .8rem !important; font-size: .76rem; color: #6B6860; }
+    .qh-path { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid #F0EAE0; font-size: .92rem; line-height: 1.65; }
+    .qh-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1.25rem 0; }
+    .qh-actions .btn-hdk-ghost { color: #A63A12 !important; border-color: #BE4A1E !important; }
+    .qh-next { background: #0B0B0C; color: #FAF7F1; border-radius: 16px; padding: 1.5rem 1.75rem; }
+    .qh-next h3 { margin: 0 0 .3rem; color: #FAF7F1; }
+    .qh-next p { color: rgba(250,247,241,.78); }
+    .qh-next a { color: #F0A97F; }
+    .qh-row { display: flex; flex-wrap: wrap; gap: .6rem; margin: .8rem 0; }
+    .qh-row input { flex: 1 1 220px; min-height: 48px; font: inherit; padding: .6rem .9rem; border: 2px solid #DDD8CF; border-radius: 10px; background: #fff; color: #0B0B0C; }
+    .qh-row input:focus-visible { outline: 3px solid #F0A97F; outline-offset: 2px; }
+    .qh-error { color: #FCA5A5; font-weight: 700; font-size: .88rem; }
+    .qh-sends { margin: .8rem 0; font-size: .82rem; }
+    .qh-sends pre { white-space: pre-wrap; background: rgba(255,255,255,.08); border-radius: 8px; padding: .7rem .9rem; font-size: .78rem; color: rgba(250,247,241,.85); }
+    .qh-about { margin-top: 1.5rem; font-size: .9rem; line-height: 1.65; }
+    .qh-about h2 { font-size: 1.1rem; }
+  </style>
+</Base>

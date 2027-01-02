@@ -8,7 +8,6 @@ tags: ["ISO 27001", "FinTech", "Startup", "ISMS", "Risk Management"]
 timeline: "12 weeks"
 metrics:
   - "<strong>12 weeks</strong><small>Certified from a standing start</small>"
-  - "<strong>First-time pass</strong><small>ISO 27001:2022 certification audit</small>"
   - "<strong>50–60% less</strong><small>Time spent on security questionnaires</small>"
   - "<strong>2 contracts</strong><small>Enterprise deals unblocked post-certification</small>"
 # Structured dossier — situation/constraint/delivery/outcome, the same

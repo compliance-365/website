@@ -238,6 +238,64 @@
       font(BODY, 'normal', 7.6, C.muted); doc.text(ab, M, y); y += ab.length * 3.6 + 4;
       aboutDone = true;
     }
+    /* ---------- Summary for leadership (only for pages that pass d.summary) ---------- */
+    if (d.summary && d.answered) {
+      newPage();
+      var EO = { quick: 0, some: 1, programme: 2 };
+      var sm = (d.summary && d.summary !== true) ? d.summary : {};
+      /* Same order as the gap register that follows: not in place before partly, then quick wins first, then the checklist's own order. */
+      var top3 = gaps.map(function (q, i) { var g = guide[q.id] || {}; return { q: q, i: i, eff: g.eff || 'some', own: g.own || '', ex: (g.examples || [])[0] || '', start: g.start || '' }; })
+        .sort(function (a, b) { return (a.q.value - b.q.value) || (EO[a.eff] - EO[b.eff]) || (a.i - b.i); }).slice(0, 3);
+      var sp = function (t) { return String(t).split(' \u2014 ')[0].split(' - ')[0]; };
+      var para = function (txt, size, col, gap) { font(BODY, 'normal', size, col || C.ink); var L = doc.splitTextToSize(txt, CW); doc.text(L, M, y); y += L.length * (size * 0.47) + (gap == null ? 3 : gap); };
+      var head = function (t) { font(BODY, 'bold', 7.5, C.accentInk); spaced(t, M, y, 1); y += 6; };
+      font(BODY, 'bold', 7.5, C.accentInk); spaced('SUMMARY FOR YOUR LEADERSHIP', M, y, 1); y += 7;
+      font(HEAD, 'bold', 17, C.ink); doc.text('Where you stand and what to do first', M, y); y += 9;
+      var bestG = answeredGroups.slice().sort(function (a, b) { return b.pct - a.pct; })[0];
+      var worstG = answeredGroups.slice().sort(function (a, b) { return a.pct - b.pct; })[0];
+      var sum1 = org + ' scored ' + d.score + '% (' + d.band.label + '). ' +
+        (gaps.length
+          ? counts.no + ' of ' + d.total + ' areas are not in place and ' + counts.partial + ' are partly in place. ' + (bestG && worstG && bestG.pct !== worstG.pct ? bestG.title + ' is the strongest area. ' + (worstG.pct < 100 ? worstG.title + ' needs the most work.' : '') : '')
+          : 'Every area is marked as in place. The next job is to prove it with evidence.');
+      para(sum1, 10.5, C.ink, 2);
+      para(sm.disclaimer || 'This is a self-check built from your own answers. It is not an audit and does not promise certification.', 8.6, C.muted, 6);
+
+      if (top3.length) {
+        head('THE BIGGEST GAPS, AND HOW TO START');
+        top3.forEach(function (t, i) {
+          font(BODY, 'bold', 9.6, C.ink); var tl = doc.splitTextToSize((i + 1) + '.  ' + sp(t.q.label), CW);
+          font(BODY, 'normal', 8.8); var stl = t.start ? doc.splitTextToSize('First step: ' + t.start, CW - 6) : [];
+          var hl = t.ex ? doc.splitTextToSize('What good looks like: ' + t.ex, CW - 6) : [];
+          var hh = tl.length * 4.4 + stl.length * 4 + hl.length * 4 + (t.own ? 4.4 : 0) + 3;
+          need(hh + 2);
+          font(BODY, 'bold', 9.6, C.ink); doc.text(tl, M, y); y += tl.length * 4.4;
+          if (stl.length) { font(BODY, 'bold', 8.8, C.ink); doc.text(stl, M + 6, y); y += stl.length * 4; }
+          if (hl.length) { font(BODY, 'normal', 8.8, C.sub); doc.text(hl, M + 6, y); y += hl.length * 4; }
+          if (t.own) { font(BODY, 'normal', 8.2, C.muted); doc.text('Suggested owner: ' + t.own, M + 6, y); y += 4.4; }
+          y += 3;
+        });
+        y += 2;
+      }
+
+      if (d.cost && d.cost.rows && d.cost.rows.length) {
+        head('LIKELY COST');
+        if (d.cost.title !== 'By organisation size') {
+          para((d.cost.ours && d.cost.ours.length ? d.cost.ours : d.cost.rows.map(function (r) { return r[0] + ': ' + r[1]; })).join('. ') + '.' + (d.cost.tail != null ? d.cost.tail : ' Fees paid to an outside auditor are separate.') + ' Ranges from our published prices, not a quote. Details are on the cost page.', 9, C.ink, 5);
+        } else {
+          para('Ranges by organisation size are on the cost page of this report. They come from our published prices and are not a quote.', 9, C.ink, 5);
+        }
+      }
+
+      head('WHAT WE NEED FROM LEADERSHIP');
+      (sm.leadership || [
+        'Name an executive sponsor and confirm what is in scope.',
+        'Give the owners above time, and a date for each gap.',
+        'Ask for an independent review before you commit to an audit or assessment.'
+      ]).forEach(function (t) {
+        need(8); fill(C.accent); doc.circle(M + 1.2, y - 1, 0.8, 'F');
+        font(BODY, 'normal', 9, C.ink); var bl = doc.splitTextToSize(t, CW - 6); doc.text(bl, M + 5, y); y += bl.length * 4.2 + 1.6;
+      });
+    }
     /* ---------- Priority gaps ---------- */
     function cardParts(q) {
       var gd = guide[q.id] || {}, tw = CW - 20;
@@ -261,6 +319,10 @@
     function short(t) { return String(t).split(' \u2014 ')[0].split(' - ')[0]; }
     var ordered = [];
     [0, 1].forEach(function (val) { d.groups.forEach(function (g) { gaps.filter(function (q) { return q.value === val && q.group === g.key; }).forEach(function (q) { ordered.push(q); }); }); });
+    if (d.summary) {   // one order everywhere: not in place first, then quick wins first, then the checklist's own order
+      var EO2 = { quick: 0, some: 1, programme: 2 };
+      ordered = gaps.map(function (q, i) { q.i = i; return q; }).sort(function (a, b) { return (a.value - b.value) || (EO2[(guide[a.id] || {}).eff || 'some'] - EO2[(guide[b.id] || {}).eff || 'some']) || (a.i - b.i); });
+    }
     ordered.forEach(function (q, i) { q.n = i + 1; q.eff = (guide[q.id] || {}).eff || 'some'; q.own = (guide[q.id] || {}).own || ''; });
     if (ordered.length) {
       newPage();
@@ -429,6 +491,27 @@
       doc.text('Screens recorded in the Checkpoint demo, using sample data.', M, y); y += 5;
       font(BODY, 'bold', 9, C.accentInk); doc.textWithLink('Try the demo yourself, free and with no sign-up', M, y, { url: 'https://www.compliance365.com.au/checkpoint/?demo=1' }); y += 8;
     }
+    /* ---------- Likely cost (only for checklists that pass d.cost) ---------- */
+    if (d.cost && d.cost.rows && d.cost.rows.length) {
+      need(30 + d.cost.rows.length * 17);
+      if (y > 40) y += 4;
+      font(BODY, 'bold', 7.5, C.accentInk); spaced('LIKELY COST', M, y, 1); y += 7;
+      font(HEAD, 'bold', 17, C.ink); doc.text('What it may cost: ' + d.cost.title, M, y); y += 8;
+      d.cost.rows.forEach(function (r) {
+        font(BODY, 'normal', 8.2); var nl = doc.splitTextToSize(String(r[2] || ''), CW - 12);
+        var rh = 13 + nl.length * 3.8;
+        need(rh + 3);
+        fill(C.paper); draw(C.rule); doc.setLineWidth(0.3); doc.roundedRect(M, y, CW, rh, 2, 2, 'FD');
+        font(BODY, 'bold', 7, C.muted); spaced(String(r[0]).toUpperCase(), M + 5, y + 5.4, 0.5);
+        font(HEAD, 'bold', 13, C.accentInk); doc.text(String(r[1]), M + 5, y + 11.6);
+        font(BODY, 'normal', 8.2, C.sub); doc.text(nl, M + 5, y + 16.2);
+        y += rh + 3;
+      });
+      if (d.cost.foot) {
+        font(BODY, 'normal', 7.8, C.muted); var fl = doc.splitTextToSize(d.cost.foot, CW);
+        need(fl.length * 3.6 + 4); doc.text(fl, M, y + 2); y += fl.length * 3.6 + 6;
+      }
+    }
     /* ---------- Next steps ---------- */
     need(46);
     if (y > 40) y += 4;
@@ -467,7 +550,7 @@
     y += 44;
 
     /* ---------- Where to go next: links that belong to this framework ---------- */
-    var SVC = { 'ISO 27001': 'iso27001', 'ISO 27701': 'iso27701', 'ISO 42001': 'iso42001', 'SOC 2': 'soc2', 'Essential Eight': 'essential-eight', 'IS18': 'is18', 'DISP / ISM / IRAP': 'disp-ism-irap' };
+    var SVC = { 'ISO 27001': 'iso27001', 'ISO 27701': 'iso27701', 'ISO 42001': 'iso42001', 'NIST CSF': 'nist-csf', 'SOC 2': 'soc2', 'Essential Eight': 'essential-eight', 'IS18': 'is18', 'DISP / ISM / IRAP': 'disp-ism-irap' };
     var more = [];
     if (SVC[d.framework]) more.push([d.framework + ': how we deliver it', 'https://www.compliance365.com.au/services/' + SVC[d.framework] + '/']);
     more.push(['Try Checkpoint, our compliance platform, free with sample data', 'https://www.compliance365.com.au/checkpoint/?demo=1']);
@@ -499,7 +582,7 @@
         y += 6.5;
       }
       trackerHead();
-      gaps.slice().sort(function (a, b) { return a.value - b.value; }).forEach(function (q, i) {
+      ordered.slice().forEach(function (q, i) {
         font(BODY, 'normal', 8); var gl = doc.splitTextToSize(q.label, 76).slice(0, 3);
         var rh = Math.max(12, gl.length * 3.7 + 5);
         if (y + rh > H - 22) { newPage(); trackerHead(); }
