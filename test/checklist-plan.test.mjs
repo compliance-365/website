@@ -11,7 +11,7 @@ import { FIRST_STEPS } from '../src/data/checklist-first-steps.js';
 import { FRAMEWORKS, SIZES, estimate, audRange } from '../src/data/cost-estimator.js';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const SLUGS = ['iso42001', 'iso27001', 'essential-eight', 'iso27701', 'soc2', 'disp-ism-irap', 'is18'];
+const SLUGS = ['iso42001', 'iso27001', 'essential-eight', 'iso27701', 'soc2', 'disp-ism-irap', 'is18', 'nist-csf'];
 
 test('plan costs equal the cost estimator, for every size and every scope', () => {
   for (const slug of SLUGS) {
@@ -62,7 +62,8 @@ test('each framework says what the result is not, in its own words', () => {
   assert.match(WORDING['disp-ism-irap'].disclaimer, /not an IRAP assessment/);
   assert.match(WORDING.is18.disclaimer, /does not show that you comply/);
   for (const s of ['iso42001', 'iso27001', 'iso27701']) assert.match(WORDING[s].disclaimer, /does not promise certification/);
-  for (const s of ['soc2', 'essential-eight', 'disp-ism-irap', 'is18']) assert.doesNotMatch(WORDING[s].disclaimer + WORDING[s].review + WORDING[s].leadership.join(' '), /certification body/, `${s} is not a certification`);
+  assert.match(WORDING['nist-csf'].disclaimer, /framework, not a certification/);
+  for (const s of ['soc2', 'essential-eight', 'disp-ism-irap', 'is18', 'nist-csf']) assert.doesNotMatch(WORDING[s].disclaimer + WORDING[s].review + WORDING[s].leadership.join(' '), /certification body/, `${s} is not a certification`);
 });
 
 test('every question on every checklist has a first step, and none is left over', () => {
