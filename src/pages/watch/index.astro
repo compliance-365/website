@@ -30,6 +30,10 @@ const base = import.meta.env.BASE_URL || '/';
             </li>
           ))}
         </ul>
+        <div class="wl-next">
+          <a class="btn btn-primary" href={`${base}checkpoint-console/demo/`}>Try Checkpoint free</a>
+          <a class="btn btn-secondary" href={`${base}book/`}>Book a 30-minute call</a>
+        </div>
       </div>
     </section>
   </main>
@@ -46,5 +50,6 @@ const base = import.meta.env.BASE_URL || '/';
   .wl-card img { display:block; width:100%; height:auto; aspect-ratio:16/9; object-fit:cover; border-radius:10px; border:1px solid #2A2724; background:#0E0D0C; }
   .wl-t { display:block; font-weight:700; margin:.6rem 0 .1rem; }
   .wl-s { font-size:.8rem; color:#6B6860; }
+  .wl-next { display:flex; flex-wrap:wrap; gap:12px; margin-top:2.5rem; }
   .wl-card p { margin:.3rem 0 0; font-size:.92rem; color:#4A4740; }
 </style>
