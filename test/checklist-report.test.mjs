@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const CHECKLISTS = ['iso27001', 'iso27701', 'iso42001', 'soc2', 'essential-eight', 'disp-ism-irap', 'is18'];
+const CHECKLISTS = ['iso27001', 'iso27701', 'iso42001', 'soc2', 'essential-eight', 'disp-ism-irap', 'is18', 'nist-csf'];
 
 for (const name of CHECKLISTS) {
   test(`${name}: uses the shared report and publishes its guidance`, () => {
