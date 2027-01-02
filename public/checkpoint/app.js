@@ -13326,7 +13326,7 @@ function showModal(opts) {
     var el = document.getElementById('aiAuPractices');
     if (!el) return;
     var systems = S.aiSystems || [];
-    var ctrls = (S.controls || []).filter(function (c) { return c.fw === 'iso42001'; });
+    var ctrls = (S.controls || []).filter(function (c) { return c.fw === 'iso42001' && !isRetiredControl(c); });
     var aiRisks = (S.risks || []).filter(function (r) { return window.CheckpointLib.isAiRisk(r) && r.status !== 'Closed'; }).length;
     var cov = window.CheckpointLib.auAiPracticeCoverage(systems, ctrls, aiRisks);
     var chip = { covered: ['st-Implemented', 'Evidenced'], partly: ['st-Intreatment', 'Partly'], none: ['st-Notstarted', 'Not yet'] };
@@ -13592,7 +13592,16 @@ function showModal(opts) {
      target level. Single source of truth for readiness math, report
      generation, search indexing and control pickers, so none of them
      can silently disagree with what the SoA itself is showing. */
+  /* Controls a person retired (1.313.3), read from the retiredControls setting. Parsed once per value. */
+  var _retiredRaw = null, _retiredMap = {};
+  function retiredControls() {
+    var raw = (S && S.settings && S.settings.retiredControls) || '';
+    if (raw !== _retiredRaw) { _retiredRaw = raw; _retiredMap = window.CheckpointLib.retiredControlMap(raw); }
+    return _retiredMap;
+  }
+  function isRetiredControl(c) { return window.CheckpointLib.isRetiredControl(c, retiredControls()); }
   function isControlVisible(c) {
+    if (isRetiredControl(c)) return false;
     if (c.fw === 'essential8') {
       var lvl = e8LvlOfCode(c.id);
       return !!lvl && lvl <= e8Lvl(S.settings.e8TargetLevel);
@@ -17259,7 +17268,7 @@ function showModal(opts) {
   function evidenceCheckTargetsNow() {
     var ent = entitledFrameworks();
     return window.CheckpointLib.evidenceTargets({
-      controls: (S.controls || []).filter(function (c) { return ent.indexOf(c.fw) !== -1; }),
+      controls: (S.controls || []).filter(function (c) { return ent.indexOf(c.fw) !== -1 && !isRetiredControl(c); }),
       clauses: visibleClauses(), actions: S.actions || []
     });
   }
@@ -17333,7 +17342,7 @@ function showModal(opts) {
       scopeStatement: orgProfileValue('orgScopeStatement'),
       docs: (window._docs || S.documents || []).map(function (d) { return { name: d.name, status: docStatusOf(d) }; }),
       audits: S.audits || [], reviews: S.reviews || [], actions: S.actions || [], risks: S.risks || [], assets: S.assets || [], profile: S.settings || {},
-      controls: (S.controls || []).filter(function (c) { return c.fw === fw; }),
+      controls: (S.controls || []).filter(function (c) { return c.fw === fw && !isRetiredControl(c); }),
       reviewOverdue: (S.risks || []).filter(function (r) { return riskReviewStatus(r).due; }).map(function (r) { return r.id; }),
       expiredEvidence: (function () { var o = {}; ((evidenceCheckState() || {}).issues || []).forEach(function (x) { if (x.kind === 'control' && x.issue === 'stale') o[x.key] = x; }); return o; })(),
       aboveAppetite: risksAboveAppetite().map(function (r) { return r.id; })

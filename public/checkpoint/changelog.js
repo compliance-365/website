@@ -12,6 +12,14 @@
    release, since nothing enforces that automatically. */
 window.CHECKPOINT_CHANGELOG = [
   {
+    version: '1.313.3',
+    date: '2026-12-30',
+    entries: [
+      'Controls you have retired are now left out of view. A retired control is listed in a setting with the reason, for example a duplicate set of ISO 42001 controls. It no longer shows in the Statement of Applicability, readiness, reports, search or the evidence check. Nothing is deleted: the row, its notes and its history stay in SharePoint, and exports and backups still list it.',
+      'A client with nothing retired sees no change.'
+    ]
+  },
+  {
     version: '1.313.2',
     date: '2026-12-30',
     entries: [
