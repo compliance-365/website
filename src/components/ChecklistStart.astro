@@ -5,6 +5,7 @@
    nothing, and the strip of three info cards under the hero.
    Question count and time come from src/data/checklists.js. */
 import { CHECKLISTS } from '../data/checklists.js';
+import SampleReport from './SampleReport.astro';
 
 const { checklist } = Astro.props;
 const c = CHECKLISTS.find((x) => x.slug === checklist);
@@ -17,6 +18,7 @@ const minutes = c.time.replace(' min', ' minutes');
   <li>About {minutes}</li>
   <li>Free PDF report</li>
 </ul>
+<SampleReport slug={checklist} variant="strip" />
 <!-- Question 1, answered right here in the hero (Clarity, 8 Dec 2026:
      most visitors to a checklist never clicked Start). The buttons press
      the real question's buttons below, then move on to question 2, so

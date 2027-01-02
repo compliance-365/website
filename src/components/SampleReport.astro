@@ -1,0 +1,103 @@
+---
+/* Real pictures of the new PDF report (cover + leadership summary), so a
+   visitor can see what they will get. The pictures are pages 1 and 2 of each
+   framework's own sample PDF, made with made-up data, in
+   public/assets/sample-report/<slug>-01.jpg and -02.jpg. Re-make them if the
+   report layout changes. Tap or click a picture to enlarge it (plain link to
+   the full image if script is off).
+   variant "strip": small, for the top of a checklist page (dark hero).
+   variant "card":  larger, for beside the PDF button in the plan.
+   variant "pair":  larger, on a light background (service pages, /checklist/). */
+import { CHECKLISTS } from '../data/checklists.js';
+
+const { slug, variant = 'card' } = Astro.props;
+const c = CHECKLISTS.find((x) => x.slug === slug);
+if (!c) throw new Error(`SampleReport: no checklist "${slug}"`);
+const base = import.meta.env.BASE_URL || '/';
+const name = c.badge || c.title || slug;
+const pages = [
+  { n: '01', alt: `Sample ${name} report, cover page with the overall score and a bar for each area`, cap: 'Cover' },
+  { n: '02', alt: `Sample ${name} report, leadership summary page with the biggest gaps and how to start`, cap: 'Leadership summary' },
+];
+---
+
+<figure class={`sr sr-${variant}`} aria-label={`Sample ${name} report`}>
+  <div class="sr-pics">
+    {pages.map((p) => (
+      <a class="sr-pic" href={`${base}assets/sample-report/${slug}-${p.n}.jpg`} target="_blank" rel="noopener" data-sr-full>
+        <img src={`${base}assets/sample-report/${slug}-${p.n}.jpg`} alt={p.alt} width="900" height="1273" loading="lazy" decoding="async" />
+        <span class="sr-cap">{p.cap}</span>
+      </a>
+    ))}
+  </div>
+  <figcaption class="sr-note">
+    <strong>Your PDF report looks like this.</strong>
+    Sample pages with made-up data. Tap a page to enlarge.
+  </figcaption>
+</figure>
+
+<style is:global>
+  .sr { margin: 0; }
+  .sr-pics { display: flex; gap: 12px; }
+  .sr-pic { position: relative; display: block; flex: 0 0 auto; line-height: 0; border-radius: 6px; overflow: hidden; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.25); border: 1px solid rgba(0,0,0,.12); cursor: zoom-in; }
+  .sr-pic img { display: block; width: 100%; height: auto; }
+  .sr-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 8px; font: 700 11px/1.3 Arial, Helvetica, sans-serif; letter-spacing: .3px; color: #fff; background: rgba(11,11,12,.78); text-align: center; }
+  .sr-note { font: 14px/1.5 Arial, Helvetica, sans-serif; }
+  .sr-note strong { display: block; }
+  .sr-pic:focus-visible { outline: 3px solid #BE4A1E; outline-offset: 2px; }
+
+  .sr-strip { display: flex; gap: 16px; align-items: center; margin: 1.25rem 0 0; max-width: 560px; }
+  .sr-strip .sr-pic { width: 112px; }
+  .sr-strip .sr-cap { display: none; }
+  .sr-strip .sr-note { color: #E8E4DC; }
+  .sr-strip .sr-note strong { color: #fff; }
+
+  .sr-card, .sr-pair { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
+  .sr-card { margin: 0 0 1.75rem; padding: 1.25rem; background: #FAF7F1; border: 1px solid #DDD8CF; border-radius: 10px; }
+  .sr-card .sr-pic, .sr-pair .sr-pic { width: 190px; }
+  .sr-card .sr-note, .sr-pair .sr-note { flex: 1 1 200px; color: #3A3632; }
+  .sr-pair .sr-pics { flex: 0 0 auto; }
+  .sr-pair .sr-pic { width: 220px; }
+
+  @media (max-width: 560px) {
+    .sr-strip .sr-pic { width: 88px; }
+    .sr-card .sr-pic { width: calc(50% - 6px); }
+    .sr-card .sr-pics { width: 100%; }
+    .sr-pair .sr-pics { width: 100%; }
+    .sr-pair .sr-pic { width: calc(50% - 6px); }
+  }
+
+  dialog.sr-box { border: 0; padding: 0; background: transparent; max-width: 100vw; max-height: 100vh; width: 100vw; height: 100vh; overflow: auto; }
+  dialog.sr-box::backdrop { background: rgba(11,11,12,.85); }
+  .sr-box-in { min-height: 100%; display: flex; flex-direction: column; align-items: center; padding: 56px 12px 24px; }
+  .sr-box-in img { width: min(900px, 100%); height: auto; background: #fff; border-radius: 4px; }
+  .sr-box-note { color: #fff; font: 13px/1.4 Arial, Helvetica, sans-serif; margin: 0 0 10px; }
+  .sr-box-x { position: fixed; top: 10px; right: 12px; z-index: 2; padding: 10px 16px; font: 700 14px Arial, Helvetica, sans-serif; background: #fff; color: #0B0B0C; border: 0; border-radius: 8px; cursor: pointer; }
+</style>
+
+<script>
+  // One lightbox for every sample picture on the page.
+  if (!(window as any).__c365SampleBox) {
+    (window as any).__c365SampleBox = true;
+    document.addEventListener('click', (e) => {
+      const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[data-sr-full]');
+      if (!a || e.metaKey || e.ctrlKey || e.shiftKey || typeof HTMLDialogElement === 'undefined') return;
+      e.preventDefault();
+      const img = a.querySelector('img');
+      let box = document.querySelector<HTMLDialogElement>('dialog.sr-box');
+      if (!box) {
+        box = document.createElement('dialog');
+        box.className = 'sr-box';
+        box.setAttribute('aria-label', 'Sample report page');
+        box.innerHTML = '<button type="button" class="sr-box-x">Close</button><div class="sr-box-in"><p class="sr-box-note">Sample with made-up data</p><img alt="" /></div>';
+        document.body.appendChild(box);
+        box.addEventListener('click', (ev) => { if ((ev.target as HTMLElement).closest('img') === null) box!.close(); });
+      }
+      const big = box.querySelector('img')!;
+      big.src = a.href;
+      big.alt = img ? img.alt : '';
+      box.showModal();
+      box.scrollTop = 0;
+    });
+  }
+</script>
