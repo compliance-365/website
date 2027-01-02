@@ -281,3 +281,50 @@ test('home hero headline is option A and the old strapline is gone', async () =>
   assert.doesNotMatch(home, /Owned by you,/);
   assert.doesNotMatch(home, /Audit-ready in weeks\./);
 });
+
+describe('domain check report', () => {
+  const mk = (id, status, extra = {}) => ({ id, title: id, headline: id + ' headline', status, control: 'ISO 27001 A.5.14', ...extra });
+  test('report model puts fixes first and lists what to do', () => {
+    const m = C.reportModel('example.com.au', [mk('spf', 'pass'), mk('dmarc', 'fail', { fix: 'Add a DMARC record.' }), mk('hsts', 'warn', { fix: 'Turn on HSTS.' })], '1 January 2027');
+    assert.equal(m.items[0].id, undefined);
+    assert.equal(m.items[0].status, 'fail');
+    assert.deepEqual(m.todo.map((t) => t.fix), ['Add a DMARC record.', 'Turn on HSTS.']);
+    assert.match(m.bossLine, /1 setting that should be fixed/);
+    assert.match(m.items[0].why, /DMARC/);
+    assert.equal(m.cta.heading, 'Want help fixing these?');
+  });
+  test('when nothing is wrong the button wording still makes sense', () => {
+    const m = C.reportModel('example.com.au', [mk('spf', 'pass'), mk('dmarc', 'pass')], 'today');
+    assert.equal(m.todo.length, 0);
+    assert.doesNotMatch(m.cta.heading, /fixing/);
+    assert.match(m.bossLine, /look right/);
+    assert.match(m.bossLine, /small part/);
+  });
+  test('could-not-check is never presented as a pass or a fail', () => {
+    const m = C.reportModel('example.com.au', [mk('spf', 'pass'), mk('cert', 'unknown')], 'today');
+    assert.deepEqual(m.unknown, ['cert']);
+    assert.match(m.bossLine, /not a clean bill of health/);
+    assert.doesNotMatch(m.cta.heading, /fixing/);
+  });
+  test('report and page carry no personal branding and keep the honesty lines', () => {
+    const src = read('public/domain-check-report.js') + read('src/pages/check-your-domain.astro');
+    assert.doesNotMatch(src, /\bMatt\b|Nicholas|linkedin/i);
+    assert.match(read('public/domain-check-report.js'), /not an audit, a security assessment/);
+    assert.match(read('src/pages/check-your-domain.astro'), /dc-pdf/);
+  });
+});
+
+describe('SPF advice does not risk blocking real email', () => {
+  test('fixes say to list every sender and start with ~all', () => {
+    for (const recs of [['v=spf1 +all'], ['v=spf1 ?all'], ['v=spf1 include:a.com'], []]) {
+      const r = C.checkSpf(recs, { receivesMail: true });
+      assert.ok(r.fix, 'has fix');
+      assert.match(r.fix, /every service that genuinely sends email/);
+      assert.match(r.fix, /~all/);
+      assert.doesNotMatch(r.fix, /^Change the ending to -all/);
+    }
+  });
+  test('control label is spelled out', () => {
+    assert.equal(C.controlLabel('ISO 27001 A.5.14'), 'Related ISO 27001 control: A.5.14');
+  });
+});
