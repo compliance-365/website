@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildFacts } from '../src/data/chat-facts.js';
-import { AI_READINESS_REVIEW as R } from '../src/data/offers.js';
+import { AI_READINESS_REVIEW as R, ISO27001_GAP_REVIEW as G } from '../src/data/offers.js';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const chat = read('lambda/chat.js');
@@ -24,7 +24,11 @@ test('facts agree with the pages', () => {
   const page = read('src/pages/services/iso42001.astro');
   assert.ok(page.includes(`$${R.exGst.toLocaleString('en-US')} plus GST ($${R.incGst.toLocaleString('en-US')} including GST)`));
   assert.ok(page.includes(`up to ${R.upToPeople} people in scope`));
+  const p27 = read('src/pages/services/iso27001.astro');
+  assert.ok(p27.includes(`$${G.exGst.toLocaleString('en-US')} plus GST ($${G.incGst.toLocaleString('en-US')} including GST)`));
+  assert.ok(p27.includes(`up to ${G.upToPeople} people in scope`));
   const f = buildFacts();
+  assert.match(f, /ISO 27001 Gap Review/);
   assert.match(f, /AI Readiness Review/);
   assert.match(f, /Checkpoint is Compliance365's own compliance platform/);
   assert.match(f, /\$25k–\$40k under 50 staff/);
