@@ -18899,6 +18899,17 @@ function showModal(opts) {
   function audienceNames(users) {
     return users.slice(0, 6).map(function (u) { return u.name; }).join(', ') + (users.length > 6 ? ' and ' + (users.length - 6) + ' more' : '');
   }
+  /* 1.313.2: a reason the person must see stays in the panel (a toast is gone in three seconds, and it looked like the
+     button did nothing). Also toasted, as before. */
+  function panelNotice(statusId, html, toastText) {
+    var el = document.getElementById(statusId);
+    if (el) el.innerHTML = '<span class="panel-notice" role="status" style="color:var(--paper)">' + html + '</span>';
+    toast(toastText);
+  }
+  function whoAlready(users, open) {
+    var names = users.filter(function (u) { return open[String(u.upn).toLowerCase()]; });
+    return audienceNames(names.length ? names : users);
+  }
   var _audSeq = { training: 0, campaign: 0 };
   /* 1.313.1: who really gets it. Accounts with no mailbox or no licence are left out by default;
      the screen lists them and one tick puts them back. One named person is always included. */
@@ -19097,7 +19108,7 @@ function showModal(opts) {
     if (!users.length) { busy(false); toast('No eligible people found in the directory.'); return; }
     var res = await createAttestationCampaign(doc, users, { notify: true, changeNote: changeNote });
     busy(false);
-    if (!res.error && !res.rows.length) { toast('Everyone already has a request for this version (open or acknowledged), so nothing new was sent.'); renderAttestations(); renderNavCounts(); return; }
+    if (!res.error && !res.rows.length) { renderAttestations(); renderNavCounts(); toast('Everyone already has a request for this version (open or acknowledged), so nothing new was sent.'); await showModal({ title: 'Nothing new was sent', message: audienceNames(users) + (users.length === 1 ? ' already has' : ' already have') + ' a request (open or acknowledged) for "' + doc.name + '" version ' + (doc.version || '') + '.', confirmText: 'OK', cancelText: 'Close' }); return; }
     if (res.error) { warn(res.error); toastError('Stopped partway — re-run it from Policy attestation for whoever is missing.'); }
     else toast('<b>' + esc(doc.name) + '</b> sent to ' + res.rows.length + ' people' + (res.alreadyAsked ? ' (' + res.alreadyAsked + ' already had a request for this version)' : '') + (sp.leftOut.length && !includeLeft ? ' (' + sp.leftOut.length + ' left out: no mailbox or licence)' : '') + (res.sent && res.sent.failed ? ' (' + res.sent.failed + ' emails failed)' : '') + '.');
     renderAttestations(); renderNavCounts();
@@ -30095,6 +30106,7 @@ function showModal(opts) {
       if (!c) { toast('Choose a course first.'); return; }
       var statusEl = document.getElementById('trainingAssignStatus');
       var btn = document.getElementById('assignTrainingBtn');
+      statusEl.textContent = '';
 
       var pick = audienceKey('trainingAudience', 'trainingGroup'), fromLabel = audienceLabel('trainingAudience', 'trainingGroup');
       var users = window._trainingAudienceKey === pick ? window._trainingAudience : null;
@@ -30105,10 +30117,10 @@ function showModal(opts) {
         if (pick !== audienceKey('trainingAudience', 'trainingGroup')) { statusEl.textContent = ''; toast('The group changed while the people were being looked up. Press Assign again.'); return; }
         window._trainingAudience = users; window._trainingAudienceKey = pick;
       }
-      if (!users.length) { toast('That audience has no eligible recipients.'); return; }
+      if (!users.length) { panelNotice('trainingAssignStatus', 'That audience has no eligible recipients, so nothing was assigned.', 'That audience has no eligible recipients.'); return; }
       var leftOutT = window.CheckpointLib.audienceSplit(users).leftOut.length;
       users = audienceRecipients(users, 'training', pick);
-      if (!users.length) { toast('Everyone in that audience was left out (no mailbox or licence). Tick "Include them too" to assign anyway.'); return; }
+      if (!users.length) { var lo = 'Everyone in that audience was left out (no mailbox or licence), so nothing was assigned. Tick "Include them too" to assign anyway.'; panelNotice('trainingAssignStatus', esc(lo), lo); return; }
 
       /* Skip anyone who already has this course open. Re-running an
          assignment to catch new starters is a normal thing to do, and
@@ -30120,7 +30132,7 @@ function showModal(opts) {
       });
       var fresh = users.filter(function (u) { return !openAlready[String(u.upn).toLowerCase()]; });
       var skipped = users.length - fresh.length;
-      if (!fresh.length) { toast('Everyone in that audience already has this course open — nothing to assign.'); return; }
+      if (!fresh.length) { panelNotice('trainingAssignStatus', 'Nothing was assigned. ' + esc(whoAlready(users, openAlready)) + (users.length === 1 ? ' already has' : ' already have') + ' "' + esc(c.title) + '" open. Anyone who finishes it, or is marked Exempt, can be assigned it again.', 'Everyone in that audience already has this course open — nothing to assign.'); return; }
 
       var due = document.getElementById('trainingDue').value || '';
       var notify = document.getElementById('trainingNotify').checked;
@@ -30298,6 +30310,7 @@ function showModal(opts) {
       var doc = (window._docs || []).find(function (d) { return d.id === docId; });
       if (!doc) { toast('Choose an approved policy first.'); return; }
       var statusEl = document.getElementById('campaignLaunchStatus');
+      if (statusEl) statusEl.textContent = '';
       var btn = document.getElementById('launchCampaignBtn');
 
       var pick = audienceKey('campaignAudience', 'campaignGroup'), fromLabel = audienceLabel('campaignAudience', 'campaignGroup');
@@ -30308,15 +30321,15 @@ function showModal(opts) {
         if (pick !== audienceKey('campaignAudience', 'campaignGroup')) { statusEl.textContent = ''; toast('The group changed while the people were being looked up. Press Launch again.'); return; }
         window._campaignAudience = users; window._campaignAudienceKey = pick;
       }
-      if (!users.length) { toast('That audience has no eligible recipients.'); return; }
+      if (!users.length) { panelNotice('campaignLaunchStatus', 'That audience has no eligible recipients, so nothing was sent.', 'That audience has no eligible recipients.'); return; }
       var leftOutN = window.CheckpointLib.audienceSplit(users).leftOut.length;
       users = audienceRecipients(users, 'campaign', pick);
-      if (!users.length) { toast('Everyone in that audience was left out (no mailbox or licence). Tick "Include them too" to send anyway.'); return; }
+      if (!users.length) { var lo2 = 'Everyone in that audience was left out (no mailbox or licence), so nothing was sent. Tick "Include them too" to send anyway.'; panelNotice('campaignLaunchStatus', esc(lo2), lo2); return; }
 
       var notify = document.getElementById('campaignNotify').checked;
       var askAgain = !!(document.getElementById('campaignAskAgain') || {}).checked;
       var toAsk = window.CheckpointLib.attestationAudienceToAsk(users, S.attestations || [], doc.name, doc.version || '', { askAgain: askAgain });
-      if (!toAsk.ask.length) { toast('Everyone in that audience already has a request for this version (open or acknowledged), so there is nothing to send.'); return; }
+      if (!toAsk.ask.length) { panelNotice('campaignLaunchStatus', 'Nothing was sent. ' + esc(audienceNames(users)) + (users.length === 1 ? ' already has' : ' already have') + ' a request (open or acknowledged) for "' + esc(doc.name) + '" version ' + esc(doc.version || '') + '.', 'Everyone in that audience already has a request for this version (open or acknowledged), so there is nothing to send.'); return; }
       var ok = await showModal({
         title: 'Launch attestation campaign',
         message: 'Assign "' + doc.name + '" (v' + (doc.version || '—') + ') to ' + toAsk.ask.length + ' ' +
