@@ -19,13 +19,14 @@ const SCAN = { k: 'Tool', t: 'Microsoft 365 posture scan', d: 'A read-only check
 const DOMAIN = { k: 'Tool', t: 'Check your domain', d: 'Can someone forge email in your name?', u: 'check-your-domain/' };
 const COST = { k: 'Tool', t: 'Cost estimator', d: 'Year one and three years, by size', u: 'cost-estimator/' };
 const OVERLAP = { k: 'Tool', t: 'Framework overlap calculator', d: 'See which controls you only do once', u: 'framework-overlap-calculator/' };
+const QUEST = { k: 'Tool', t: 'Security questionnaire help', d: 'What each customer question really asks', u: 'security-questionnaire-help/' };
 const SOA = { k: 'Guide', t: 'How to write a Statement of Applicability', d: 'Step by step, with a sample table', u: 'resources/inside-statement-of-applicability/' };
 
 const MAP = {
   iso27001: ['ISO 27001', [list('iso27001', 'ISO 27001 readiness checklist'),
     { k: 'Guide', t: 'What ISO 27001 costs in Australia', d: 'Every cost, and what moves the price', u: 'resources/iso27001-cost-australia/' },
     { k: 'Guide', t: 'How an ISO 27001 audit works', d: 'Stage 1, Stage 2 and what auditors ask for', u: 'resources/iso27001-audit-australia/' }, SOA,
-    { k: 'PDF', t: 'ISO 27001 on Microsoft 365', d: 'A control-by-control checklist to download', u: 'resources/iso-27001-microsoft-365-checklist/' }]],
+    { k: 'PDF', t: 'ISO 27001 on Microsoft 365', d: 'A control-by-control checklist to download', u: 'resources/iso-27001-microsoft-365-checklist/' }, QUEST]],
   iso42001: ['ISO 42001', [list('iso42001', 'ISO 42001 readiness checklist'),
     { k: 'Guide', t: 'Who needs ISO 42001?', d: 'Five questions to decide', u: 'resources/who-needs-iso42001/' },
     { k: 'Template', t: 'AI impact assessment', d: 'A template to copy, with a filled-in example', u: 'resources/ai-impact-assessment/' },
@@ -35,13 +36,13 @@ const MAP = {
     { k: 'Guide', t: 'How an ISO 42001 audit works', d: 'Who can certify you, and what they check', u: 'resources/iso42001-audit-australia/' },
     { k: 'Guide', t: 'The ISO 42001 playbook', d: 'Build an AI management system step by step', u: 'blog/ai-governance-iso42001-playbook/' },
     { k: 'Tool', t: 'EU AI Act classifier', d: 'Which tier is your AI system in?', u: 'services/iso42001/#ai-act-classifier' },
-    { k: 'Tool', t: 'Automated decisions checker', d: 'Does your privacy policy need to change?', u: 'automated-decisions-checker/' }]],
+    { k: 'Tool', t: 'Automated decisions checker', d: 'Does your privacy policy need to change?', u: 'automated-decisions-checker/' }, QUEST]],
   iso27701: ['ISO 27701', [list('iso27701', 'ISO 27701 privacy checklist'),
     { k: 'Tool', t: 'Automated decisions checker', d: 'Does your privacy policy need to change?', u: 'automated-decisions-checker/' },
     { k: 'Guide', t: 'What a good ROPA looks like', d: 'Records of processing, done properly', u: 'resources/what-a-good-ropa-looks-like/' },
     { k: 'Guide', t: 'Privacy Act changes', d: 'What changed and what to do', u: 'resources/privacy-act-2024-readiness/' }]],
   soc2: ['SOC 2', [list('soc2', 'SOC 2 readiness checklist'),
-    { k: 'Guide', t: 'ISO 27001 or SOC 2?', d: 'Which one your buyers want', u: 'blog/iso27001-vs-soc2-australia/' }, OVERLAP, COST]],
+    { k: 'Guide', t: 'ISO 27001 or SOC 2?', d: 'Which one your buyers want', u: 'blog/iso27001-vs-soc2-australia/' }, OVERLAP, COST, QUEST]],
   'essential-eight': ['Essential Eight', [list('essential-eight', 'Essential Eight checklist'), SCAN,
     { k: 'Guide', t: 'The Essential Eight explained', d: 'All eight strategies and the maturity levels', u: 'resources/essential-eight-guide/' },
     { k: 'Guide', t: 'Essential Eight and ISO 27001 Annex A', d: 'What maps to what, with a free CSV', u: 'resources/essential-eight-to-iso27001-annex-a/' }, DOMAIN]],
