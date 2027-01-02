@@ -114,6 +114,32 @@ describe('approving a policy', { skip: skipReason || false }, () => {
   });
 });
 
+describe('send after approval when everyone already has a request', { skip: skipReason || false }, () => {
+  test('a box says so and names them, instead of a three-second message only', async () => {
+    await withApprovalFlow(async ({ approve, robot }) => {
+      const [a] = robot.pages;
+      await a.evaluate(() => {
+        const mk = (n) => ({ id: 'oid-' + n, upn: n + '@x.com', name: n, mail: n + '@x.com', hasMail: true, licensed: true });
+        window.Graph.listTenantUsers = async () => [mk('anna'), mk('ben')];
+      });
+      await approve('');
+      const modal = a.locator('#modalBox');
+      await a.waitForFunction(() => document.getElementById('modalBox').classList.contains('open') && /Ask staff to acknowledge/.test(document.getElementById('modalBox').innerText), null, { timeout: 20000 });
+      // Another window asks both people before this one presses Send now.
+      await a.evaluate(async () => {
+        const d = (window._docs || []).find((x) => /Malware/.test(x.name));
+        const row = (n, i) => ({ id: 'ATT-000' + i, campaign: 'CAMP-0001', docName: d.name, docVersion: d.version || '', docUrl: '', upn: n + '@x.com', userName: n, userId: 'oid-' + n, assigned: '2027-01-02', acknowledged: '', status: 'Assigned', note: '' });
+        await window.SpStore.addAttestations([row('anna', 1), row('ben', 2)]);
+      });
+      await modal.locator('.m-btns .btn', { hasText: 'Send now' }).click();
+      await a.waitForFunction(() => /Nothing new was sent/.test(document.getElementById('modalBox').innerText), null, { timeout: 20000 });
+      const t = await modal.innerText();
+      assert.match(t, /anna/); assert.match(t, /ben/); assert.match(t, /already have an open request/);
+      assert.equal(robot.items('Attestations').length, 2, 'nothing added');
+    });
+  });
+});
+
 describe('a control a person set back stays set back', { skip: skipReason || false }, () => {
   test('even when the audit log is empty at the next load', async () => {
     const robot = await openRobotWindows(browser, base, { count: 1 });
