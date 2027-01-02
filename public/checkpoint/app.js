@@ -30329,7 +30329,7 @@ function showModal(opts) {
       var notify = document.getElementById('campaignNotify').checked;
       var askAgain = !!(document.getElementById('campaignAskAgain') || {}).checked;
       var toAsk = window.CheckpointLib.attestationAudienceToAsk(users, S.attestations || [], doc.name, doc.version || '', { askAgain: askAgain });
-      if (!toAsk.ask.length) { panelNotice('campaignLaunchStatus', 'Nothing was sent. ' + esc(audienceNames(users)) + (users.length === 1 ? ' already has' : ' already have') + ' a request (open or acknowledged) for "' + esc(doc.name) + '" version ' + esc(doc.version || '') + '.', 'Everyone in that audience already has a request for this version (open or acknowledged), so there is nothing to send.'); return; }
+      if (!toAsk.ask.length) { panelNotice('campaignLaunchStatus', 'Nothing was sent. ' + esc(audienceNames(users)) + (users.length === 1 ? ' already has' : ' already have') + ' a request for "' + esc(doc.name) + '" version ' + esc(doc.version || '') + ' (open or acknowledged within the last year). Tick "Ask people again" to send anyway.', 'Everyone in that audience already has a request for this version, so there is nothing to send.'); return; }
       var ok = await showModal({
         title: 'Launch attestation campaign',
         message: 'Assign "' + doc.name + '" (v' + (doc.version || '—') + ') to ' + toAsk.ask.length + ' ' +
